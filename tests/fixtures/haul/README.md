@@ -9,4 +9,11 @@ and
 at commit `a3572ab7`. EDDI is under the Apache License 2.0; see
 `THIRD_PARTY_NOTICES.md`.
 
+`eddi-loadout-samples.jsonl`: two `Loadout` lines the game wrote (August 2024
+and June 2026), copied unchanged from EDDI's tests,
+[`Tests/ShipMonitorTests.cs`](https://github.com/EDCD/EDDI/blob/a3572ab7a3a541c4b1834738d1d85c6f69dd4202/Tests/ShipMonitorTests.cs)
+(lines 704 and 187, in that order) at the same commit, with the doubled quotes of C#'s
+verbatim strings made single. Haul takes the hold size (`CargoCapacity`) from
+them.
+
 `tests/test_plugin_events.py` sends them as ED-Finder's EDMC plugin would.

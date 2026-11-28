@@ -89,17 +89,19 @@ What was decided on 28 November:
   carriers are left out as sellers at first.
 - **The member's own carrier**: transfers change its totals at once, and the
   game's own figures reset them whenever they arrive.
-- **Eight new tables**, agreed: the commodity list, site readings, plugin
-  keys, two market tables and their fill record, and the carrier pair.
+- **Nine new tables**, agreed: the commodity list, site readings, plugin
+  keys, two market tables and their fill record, the carrier pair, and (agreed
+  the same evening, before `034` was applied anywhere) the member's ship: its
+  hold size and what is in its hold.
 - Builds are private, with a switch to share one with all members (a later
   step). Estimates for builds not started yet are a later step.
 
 | Step | What | State |
 |---|---|---|
-| 1 | The tables (migration `034`) | Built 28 November; applied on the Pi after the next full backup |
+| 1 | The tables (migration `034`; the ship's table added in 4a) | Built 28 November; applied on the Pi after the next full backup |
 | 2 | Plugin keys (2a) and the address that takes the plugin's data (2b) | Built 28 November |
 | 3 | The plugin | Built 28 November |
-| 4 | The Haul page: my builds, what each still needs, carrier and hold | **Next** |
+| 4 | The Haul page: my builds, what each still needs, carrier and hold. Built as two pull requests: 4a the ship's table, the hold size and the commodity list; 4b the page | 4a built 28 November; 4b **next** |
 | 5 | Markets kept each night | To do |
 | 6 | Where to buy and fewest stops | To do |
 | 7 | The carrier figures in full | To do |

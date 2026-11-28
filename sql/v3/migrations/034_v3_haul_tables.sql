@@ -2,8 +2,9 @@
 -- member is working on still needs, where to buy it, and what is on the
 -- member's own fleet carrier.
 --
--- "Haul — design", step 1. The owner agreed these eight tables on
--- 28 November 2026 (decisions 2 to 4, 9 and 10 in that document).
+-- "Haul — design", step 1. The owner agreed these tables on 28 November 2026
+-- (decisions 2 to 4, 9 and 10 in that document): eight that day, and the
+-- ninth, haul_ship, the same evening, before this file was applied anywhere.
 --
 --   v3_vocab.commodity            the game's goods: id, symbol, name, kind,
 --                                 and whether construction sites ask for it.
@@ -12,6 +13,8 @@
 --   v3_private.haul_site_reading  a member's readings of a construction site,
 --                                 one row each time the game's list differs
 --                                 from the member's last one for that site.
+--   v3_private.haul_ship          the ship the member flies now: its hold
+--                                 size, and the goods in its hold.
 --   v3_private.haul_carrier       the member's own fleet carrier.
 --   v3_private.haul_carrier_stock what is on it, good by good, and where each
 --                                 figure came from.
@@ -27,7 +30,7 @@
 -- and never adds up deliveries.
 --
 -- This file creates tables only. Every row is written by the site or by the
--- nightly work: the commodity list from a copy in the repository, markets
+-- nightly work: the commodity list from a file in the repository, markets
 -- from Spansh's galaxy_stations.json.gz in batches that can stop and carry
 -- on. Nothing reads these tables until a later build does, so the build and
 -- this migration can come in either order. Nothing that exists is changed.
@@ -55,8 +58,8 @@ CREATE TABLE IF NOT EXISTS v3_vocab.commodity (
     active boolean NOT NULL DEFAULT true
 );
 COMMENT ON TABLE v3_vocab.commodity IS
-    'The game''s goods, from the community table of the game''s ids (EDCD/FDevIDs commodity.csv), '
-    'filled by the nightly work from a copy kept in the repository.';
+    'The game''s goods, filled by the nightly work from a list kept in the repository, made '
+    'from EDDI''s table of the game''s goods (Apache-2.0).';
 
 -- -- Keys for the EDMC plugin ------------------------------------------------
 
@@ -104,6 +107,25 @@ CREATE TABLE IF NOT EXISTS v3_private.haul_site_reading (
 COMMENT ON TABLE v3_private.haul_site_reading IS
     'A member''s readings of a construction site: one row each time the game''s list for the '
     'site differs from the member''s last one. The newest row is the shopping list.';
+
+-- -- The ship the member flies now ---------------------------------------------
+
+CREATE TABLE IF NOT EXISTS v3_private.haul_ship (
+    owner_account_id uuid PRIMARY KEY REFERENCES v3_identity.account(account_id),
+    -- The hold size, in tonnes, from the journal's newest Loadout (its
+    -- CargoCapacity), and the time of that Loadout.
+    hold_size_t integer CHECK (hold_size_t BETWEEN 0 AND 100000),
+    hold_size_at timestamptz,
+    CHECK ((hold_size_t IS NULL) = (hold_size_at IS NULL)),
+    -- The goods in the hold, each {"symbol": ..., "tonnes": ...}, from the
+    -- game's own list of the hold, and the time of that list.
+    hold jsonb CHECK (jsonb_typeof(hold) = 'array'),
+    hold_at timestamptz,
+    CHECK ((hold IS NULL) = (hold_at IS NULL))
+);
+COMMENT ON TABLE v3_private.haul_ship IS
+    'The ship a member flies now, as their journal shows it: its hold size, and the goods in '
+    'its hold. The newest figures replace older ones. Private: never shown to other members.';
 
 -- -- The member's own fleet carrier -------------------------------------------
 

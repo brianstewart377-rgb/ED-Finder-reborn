@@ -74,7 +74,7 @@ from scripts.ratings_v4.canonical_stream import CanonicalSnapshot
 from shared_contracts import v3_system_archetype_model as model
 
 from . import apply as galaxy
-from . import economy_facts, economy_top
+from . import commodities, economy_facts, economy_top
 from . import reach
 from .normalize import NormalizedSystem, classify_material_change, normalize_system
 
@@ -766,6 +766,8 @@ class ApplyReport:
     # its ranked lists across the band (economy_top), written afresh from them.
     facts: economy_facts.FactsReport | None = None
     lists: economy_top.ListsReport | None = None
+    # Haul's commodity list, brought up to date from the file in the image.
+    commodities: commodities.CommoditiesReport | None = None
 
     def as_dict(self) -> dict[str, Any]:
         found = {
@@ -781,6 +783,8 @@ class ApplyReport:
             found["economy_facts"] = self.facts.as_dict()
         if self.lists is not None:
             found["economy_lists"] = self.lists.as_dict()
+        if self.commodities is not None:
+            found["commodities"] = self.commodities.as_dict()
         return found
 
     def lines(self) -> list[str]:
@@ -815,6 +819,8 @@ class ApplyReport:
             out += self.facts.lines()
         if self.lists is not None:
             out += self.lists.lines()
+        if self.commodities is not None:
+            out += self.commodities.lines()
         minutes, seconds = divmod(int(self.seconds), 60)
         out.append(f"Took {minutes} min {seconds} s.")
         return out
@@ -903,7 +909,8 @@ def apply_waiting(connection: psycopg.Connection[Any], *, limit: int | None = No
     beside the scores (``economy_facts``); the first fill of them carries on
     for up to ``fill_minutes`` at the end. Once a fill has finished, Find's
     ranked lists across the band are written afresh from the facts
-    (``economy_top``).
+    (``economy_top``). Haul's commodity list is brought up to date from the
+    file in the image first (``commodities``).
     """
     if not connection.autocommit:
         raise ValueError("the connection must be in autocommit mode")
@@ -915,6 +922,7 @@ def apply_waiting(connection: psycopg.Connection[Any], *, limit: int | None = No
     if not connection.execute("SELECT pg_try_advisory_lock(%s)", (galaxy.LOCK_KEY,)).fetchone()[0]:
         raise galaxy.UpdateError("a galaxy update or another scoring run is going on; this one did not start")
     try:
+        report.commodities = commodities.keep(connection)
         scorer = Scorer(connection)
         if reach.available(connection):
             report.reach_report = reach.update(connection, target, progress=progress)

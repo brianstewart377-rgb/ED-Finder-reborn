@@ -1,7 +1,7 @@
 """Haul's tables (migration 034). "Haul — design", step 1.
 
 The migration only creates tables: no statement in it reads or writes a row.
-It creates the eight tables the owner agreed on 28 November, in the agreed
+It creates the nine tables the owner agreed on 28 November, in the agreed
 schemas, and can run again. The private ones are in the two schemas the
 nightly small backup takes. The market tables hold a real station's market,
 taken from the twelve real Spansh records, and a station's goods go with it.
@@ -35,6 +35,7 @@ TABLES = {
     ("v3_vocab", "commodity"),
     ("v3_identity", "plugin_key"),
     ("v3_private", "haul_site_reading"),
+    ("v3_private", "haul_ship"),
     ("v3_private", "haul_carrier"),
     ("v3_private", "haul_carrier_stock"),
     ("v3_state", "haul_market_fill"),
@@ -82,14 +83,14 @@ def test_the_private_tables_are_in_the_schemas_the_small_backup_takes():
     backup = (ROOT / "deploy" / "backup.py").read_text(encoding="utf-8")
     assert '"EDFINDER_BACKUP_SCHEMAS": "v3_identity v3_private"' in backup
     private = {schema for schema, table in TABLES
-               if table in {"plugin_key", "haul_site_reading", "haul_carrier", "haul_carrier_stock"}}
+               if table in {"plugin_key", "haul_site_reading", "haul_ship", "haul_carrier", "haul_carrier_stock"}}
     assert private == {"v3_identity", "v3_private"}
 
 
 # -- in the database ------------------------------------------------------------------
 
 
-def test_the_migration_makes_eight_empty_tables_and_can_run_again(pi):
+def test_the_migration_makes_nine_empty_tables_and_can_run_again(pi):
     assert haul_tables(pi) == TABLES
     finder_seed.apply_migration(pi.connection, 34)
     assert haul_tables(pi) == TABLES
@@ -165,3 +166,22 @@ def test_a_plugin_key_is_kept_only_as_its_sha256(pi):
             "INSERT INTO v3_identity.plugin_key (plugin_key_id, account_id, key_sha256, label) "
             "VALUES (%s, %s, %s, 'twice')", (uuid.uuid4(), account, hashlib.sha256(key.encode()).digest()))
     assert pi.one("SELECT count(*) FROM v3_identity.plugin_key WHERE revoked_at IS NULL") == (1,)
+
+
+def test_a_ships_figures_come_with_their_time(pi):
+    connection = pi.connection
+    account = uuid.uuid4()
+    connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
+    connection.execute(
+        "INSERT INTO v3_private.haul_ship (owner_account_id, hold_size_t, hold_size_at) VALUES (%s, 784, now())",
+        (account,))
+    # A hold size without its time, or a hold that is not a list, is refused.
+    with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+        connection.execute("UPDATE v3_private.haul_ship SET hold_size_at = NULL")
+    with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+        connection.execute("UPDATE v3_private.haul_ship SET hold = '{}', hold_at = now()")
+    connection.execute(
+        "UPDATE v3_private.haul_ship SET hold = '[{\"symbol\": \"steel\", \"tonnes\": 784}]', hold_at = now()")
+    # One row per member.
+    with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
+        connection.execute("INSERT INTO v3_private.haul_ship (owner_account_id) VALUES (%s)", (account,))

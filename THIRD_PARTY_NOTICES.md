@@ -236,6 +236,20 @@ copied unchanged from the sample lines in the source of
 [EDDI](https://github.com/EDCD/EDDI) (`Events/ColonisationContributionEvent.cs`
 and `Events/ColonisationConstructionDepotEvent.cs`, commit
 `a3572ab7a3a541c4b1834738d1d85c6f69dd4202`). They are used only as test data.
+`tests/fixtures/haul/eddi-loadout-samples.jsonl` holds two `Loadout` lines from
+EDDI's `Tests/ShipMonitorTests.cs` at the same commit, also only as test data.
+
+License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
+as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
+
+## EDDI's table of the game's goods
+
+`apps/importer/src/spansh_delta/commodities.csv`, Haul's list of the game's
+goods (each good's number, symbol, English name and kind), was made from
+EDDI's `DataDefinitions/CommodityDefinition.cs` and its English names in
+`DataDefinitions/Properties/Commodities.resx` and `CommodityCategories.resx`,
+at commit `a3572ab7a3a541c4b1834738d1d85c6f69dd4202`. Goods EDDI gives only a
+stand-in number are left out.
 
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.

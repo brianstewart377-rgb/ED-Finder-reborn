@@ -52,6 +52,7 @@ from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "tests" / "fixtures" / "haul" / "eddi-colonisation-samples.jsonl"
+LOADOUTS = ROOT / "tests" / "fixtures" / "haul" / "eddi-loadout-samples.jsonl"
 SPANSH = ROOT / "tests" / "fixtures" / "ratings_v4_sources" / "spansh-system-dumps.zip"
 # A real system with a construction site among the twelve real Spansh records.
 SITE_SYSTEM = 7780836610810
@@ -125,6 +126,7 @@ async def link_the_commanders(connection):
 @pytest.fixture
 def database(events_database):
     events_database.execute("DELETE FROM v3_private.haul_site_reading")
+    events_database.execute("DELETE FROM v3_private.haul_ship")
     events_database.execute("DELETE FROM v3_identity.plugin_key")
     limiter.reset()
     return events_database
@@ -318,6 +320,58 @@ def test_good_names_are_the_games_symbols_in_lower_case():
     for bad in (None, 7, "", "$_name;", "Liquid oxygen", "x" * 81):
         with pytest.raises(readings.Refused):
             readings.symbol_of(bad)
+
+
+def loadouts() -> list[dict]:
+    """Two real Loadout lines: a Viper with 6 t of hold (August 2024) and a
+    Lakon miner with 257 t (June 2026)."""
+    return [json.loads(line) for line in LOADOUTS.read_text(encoding="utf-8").splitlines()]
+
+
+def ship(database) -> list[tuple]:
+    return database.execute(
+        "SELECT owner_account_id, hold_size_t, hold_size_at, hold FROM v3_private.haul_ship").fetchall()
+
+
+def test_the_hold_size_is_the_newest_loadouts_and_an_older_one_never_replaces_it(database):
+    old, new = loadouts()
+
+    async def scenario(client, pool, key):
+        answers = [(await send(client, key, [new, old])).json()]
+        # "Send past journals" sends the old one again, alone: it changes nothing.
+        answers.append((await send(client, key, [old])).json())
+        return answers
+
+    both, again = through_the_address(database, scenario)
+    assert (both["kept"], both["repeated"], both["refused"]) == (1, 1, 0)
+    assert (again["kept"], again["repeated"]) == (0, 1)
+    ((owner, size, at, hold),) = ship(database)
+    assert (owner, size, at, hold) == (MINE, 257, datetime(2026, 6, 4, 18, 54, 51, tzinfo=timezone.utc), None)
+
+
+def test_a_newer_loadout_replaces_the_hold_size(database):
+    old, new = loadouts()
+
+    async def scenario(client, pool, key):
+        await send(client, key, [old])
+        return (await send(client, key, [new])).json()
+
+    answer = through_the_address(database, scenario)
+    assert answer["kept"] == 1
+    assert [row[1] for row in ship(database)] == [257]
+
+
+def test_a_loadout_without_a_hold_size_is_refused(database):
+    _, new = loadouts()
+    broken = {key: value for key, value in new.items() if key != "CargoCapacity"}
+
+    async def scenario(client, pool, key):
+        return (await send(client, key, [broken])).json()
+
+    answer = through_the_address(database, scenario)
+    assert (answer["kept"], answer["refused"]) == (0, 1)
+    assert answer["reasons"] == ["event 0: CargoCapacity is not a whole number in range"]
+    assert ship(database) == []
 
 
 def test_the_address_answers_503_until_migration_034_is_applied(database):
