@@ -126,11 +126,11 @@
   <div class="haul-bar">
     <p class="state-copy" data-testid="haul-hold">
       {#if answer.hold_size_t}
-        Trips are counted at your ship's hold of {tonnes(answer.hold_size_t)},
-        {asOf(answer.hold_size_at)}.
+        Trips are counted at a hold of {tonnes(answer.hold_size_t)}, your newest
+        ship with a cargo hold, {asOf(answer.hold_size_at)}.
       {:else}
-        Haul learns your ship's hold size when the plugin sees your ship; until
-        then it cannot count trips.
+        Haul learns your hold size when the plugin sees a ship of yours with a
+        cargo hold; until then it cannot count trips.
       {/if}
     </p>
     <button

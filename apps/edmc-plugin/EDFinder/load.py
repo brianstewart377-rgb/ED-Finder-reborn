@@ -34,7 +34,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -103,6 +103,8 @@ def shown_name(name: Optional[str]) -> Optional[str]:
     text = name.strip()
     if text.startswith("$") and ";" in text:
         text = text.split(";", 1)[1].strip()
+    # "Orbital Construction Site: Womack Landing" is shown as its name.
+    text = re.sub(r"^\w+ Construction Site: +", "", text, count=1).strip()
     return text or None
 
 

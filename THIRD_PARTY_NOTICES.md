@@ -237,7 +237,9 @@ copied unchanged from the sample lines in the source of
 and `Events/ColonisationConstructionDepotEvent.cs`, commit
 `a3572ab7a3a541c4b1834738d1d85c6f69dd4202`). They are used only as test data.
 `tests/fixtures/haul/eddi-loadout-samples.jsonl` holds two `Loadout` lines from
-EDDI's `Tests/ShipMonitorTests.cs` at the same commit, also only as test data.
+EDDI's `Tests/ShipMonitorTests.cs` at the same commit, also only as test data, and
+`tests/fixtures/haul/eddi-fighter-loadout.jsonl` the `Loadout` line in EDDI's
+`Tests/Properties/fighterLoadout.json`.
 
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.

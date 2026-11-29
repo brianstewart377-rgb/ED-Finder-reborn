@@ -195,7 +195,8 @@ def test_a_sites_list_is_kept_once_named_and_never_added_up(database):
     # Sending the same batch again changes nothing.
     assert again.json()["kept"] == 0 and again.json()["repeated"] == 4
     rows = kept(database)
-    assert len(rows) == 2 and named(rows, site) == [True, True]
+    both = named(rows, site)
+    assert len(rows) == 2 and both == [True, True]
     for row, real in zip(rows, (first, second), strict=True):
         assert row[0] == MINE and row[1] == site["id"]
         assert (row[3], row[5]) == (site["system_id64"], "SpaceConstructionDepot")
@@ -221,7 +222,8 @@ def test_a_site_is_named_from_the_plugins_last_docked_line_or_a_later_one(databa
 
     through_the_address(database, scenario)
     rows = kept(database)
-    assert named(rows, site) == [True, True]
+    both = named(rows, site)
+    assert both == [True, True]
     # ...and is named by the latest reading that knew the site.
     assert all(row[3] == site["system_id64"] for row in rows)
 
@@ -238,7 +240,8 @@ def test_an_unnamed_reading_is_named_by_a_later_docked_line(database):
 
     before = through_the_address(database, scenario)
     assert [row[4] is None for row in before] == [True]
-    assert named(kept(database), site) == [True]
+    one = named(kept(database), site)
+    assert one == [True]
 
 
 def test_the_sites_name_is_read_from_the_record_and_never_written_here():
@@ -246,7 +249,8 @@ def test_the_sites_name_is_read_from_the_record_and_never_written_here():
     # name nor its system's.
     site = the_site()
     text = Path(__file__).read_text(encoding="utf-8")
-    assert site["name"] not in text and site["system_name"] not in text
+    present = site["name"] in text or site["system_name"] in text
+    assert not present
 
 
 def test_only_a_linked_commanders_journal_is_taken_with_a_live_key(database):
@@ -361,9 +365,9 @@ def test_a_newer_loadout_replaces_the_hold_size(database):
     assert [row[1] for row in ship(database)] == [257]
 
 
-def test_a_loadout_without_a_hold_size_is_refused(database):
+def test_a_loadout_with_a_hold_size_that_is_not_one_is_refused(database):
     _, new = loadouts()
-    broken = {key: value for key, value in new.items() if key != "CargoCapacity"}
+    broken = {**new, "CargoCapacity": -257}
 
     async def scenario(client, pool, key):
         return (await send(client, key, [broken])).json()
@@ -372,6 +376,26 @@ def test_a_loadout_without_a_hold_size_is_refused(database):
     assert (answer["kept"], answer["refused"]) == (0, 1)
     assert answer["reasons"] == ["event 0: CargoCapacity is not a whole number in range"]
     assert ship(database) == []
+
+
+def test_a_ship_with_no_hold_leaves_the_hold_size_as_it_is(database):
+    """A fighter's Loadout has no CargoCapacity (a real one, from EDDI's
+    tests); a ship with its hold taken out has 0 (the real Lakon line, an
+    hour later, with its hold emptied of racks). Neither changes the hold size
+    trips are counted at."""
+    _, new = loadouts()
+    fighter = json.loads((LOADOUTS.parent / "eddi-fighter-loadout.jsonl").read_text(encoding="utf-8"))
+    fighter["timestamp"] = "2026-06-04T19:10:00Z"
+    no_racks = {**new, "timestamp": "2026-06-04T19:54:51Z", "CargoCapacity": 0}
+
+    async def scenario(client, pool, key):
+        await send(client, key, [new])
+        return (await send(client, key, [fighter, no_racks])).json()
+
+    answer = through_the_address(database, scenario)
+    assert (answer["kept"], answer["repeated"], answer["refused"]) == (0, 2, 0)
+    assert [(row[1], row[2]) for row in ship(database)] == [
+        (257, datetime(2026, 6, 4, 18, 54, 51, tzinfo=timezone.utc))]
 
 
 def test_the_address_answers_503_until_migration_034_is_applied(database):

@@ -263,6 +263,8 @@ def test_a_colonisation_ship_is_shown_by_its_own_name_not_the_games_key():
     watcher.entry(MY_FID, docked)
     watcher.entry(MY_FID, {**depot(), "MarketID": docked["MarketID"]})
     assert watcher.site_lines[0].startswith("Judson Depot: ")
+    # A construction site is shown by its own name (a real one, from BGS-Tally's tests).
+    assert plugin.shown_name("Orbital Construction Site: Womack Landing") == "Womack Landing"
     # A plain name, as another real station in that test journal has, is kept.
     assert plugin.shown_name("Citroen Arsenal") == "Citroen Arsenal"
     assert plugin.shown_name(None) is None and plugin.shown_name("$EXT_PANEL_ColonisationShip;") is None

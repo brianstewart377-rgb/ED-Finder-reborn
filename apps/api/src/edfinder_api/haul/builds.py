@@ -12,9 +12,10 @@ each build on its own, and once in "all builds together", where every
 build's needs are added up first. Until the carrier and the hold are known
 (step 7) their columns are empty and nothing is taken off.
 
-Trips are the tonnes still to deliver divided by the hold size of the ship
-the member flies now, rounded up: every tonne left has to be carried to the
-site in the ship's hold, from wherever it is bought or stored.
+Trips are the tonnes still to deliver divided by the hold size of the
+member's newest ship with a cargo hold, rounded up: every tonne left has to
+be carried to the site in a ship's hold, from wherever it is bought or
+stored.
 
 All SQL is parameterised. Nothing is worked out ahead: the lists are a few
 hundred rows per member.
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -72,6 +74,7 @@ class Haul:
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
+CONSTRUCTION_SITE = re.compile(r"^\w+ Construction Site: +")
 # The kind the page gives a system's colonisation ship, whatever StationType
 # the journal reports for it (it reports a wrong one, such as SurfaceStation).
 COLONISATION_SHIP_TYPE = "ColonisationShip"
@@ -89,6 +92,9 @@ def shown_site(name: Optional[str], kind: Optional[str]) -> tuple[Optional[str],
         kind = COLONISATION_SHIP_TYPE
     if text.startswith("$") and ";" in text:
         text = text.split(";", 1)[1].strip()
+    # "Orbital Construction Site: Womack Landing": the kind says the first
+    # part, so the name is what follows it.
+    text = CONSTRUCTION_SITE.sub("", text, count=1).strip()
     return (text or None), kind
 
 

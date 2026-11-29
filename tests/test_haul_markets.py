@@ -129,7 +129,10 @@ def test_each_fixed_station_selling_a_construction_good_is_kept_with_exactly_tho
     for market_id, (system_id64, name, pad, updated, _) in stations(pi).items():
         record, station = by_id[market_id]
         pads = station.get("landingPads") or {}
-        assert system_id64 == record["id64"] and (name == station["name"]) is True
+        # The name is compared first and only the answer asserted, so that a
+        # failing test never prints a station's name.
+        same_name = name == station["name"]
+        assert system_id64 == record["id64"] and same_name
         assert pad == ("L" if pads.get("large") else "M" if pads.get("medium") else "S" if pads.get("small") else None)
         assert updated == datetime.fromisoformat(station["market"]["updateTime"])
     fill = pi.one("SELECT stations_read, stations_written, finished_at IS NOT NULL FROM v3_state.haul_market_fill "
