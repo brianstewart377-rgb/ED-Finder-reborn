@@ -1,0 +1,445 @@
+commodity_id,symbol,name,category
+128049152,platinum,Platinum,Metals
+128049153,palladium,Palladium,Metals
+128049154,gold,Gold,Metals
+128049155,silver,Silver,Metals
+128049156,bertrandite,Bertrandite,Minerals
+128049157,indite,Indite,Minerals
+128049158,gallite,Gallite,Minerals
+128049159,coltan,Coltan,Minerals
+128049160,uraninite,Uraninite,Minerals
+128049161,lepidolite,Lepidolite,Minerals
+128049162,cobalt,Cobalt,Metals
+128049163,rutile,Rutile,Minerals
+128049165,bauxite,Bauxite,Minerals
+128049166,water,Water,Chemicals
+128049168,beryllium,Beryllium,Metals
+128049169,indium,Indium,Metals
+128049170,gallium,Gallium,Metals
+128049171,tantalum,Tantalum,Metals
+128049172,uranium,Uranium,Metals
+128049173,lithium,Lithium,Metals
+128049174,titanium,Titanium,Metals
+128049175,copper,Copper,Metals
+128049176,aluminium,Aluminium,Metals
+128049177,algae,Algae,Foods
+128049178,fruitandvegetables,Fruit and Vegetables,Foods
+128049180,grain,Grain,Foods
+128049182,animalmeat,Animal Meat,Foods
+128049183,fish,Fish,Foods
+128049184,foodcartridges,Food Cartridges,Foods
+128049185,syntheticmeat,Synthetic Meat,Foods
+128049188,tea,Tea,Foods
+128049189,coffee,Coffee,Foods
+128049190,leather,Leather,Textiles
+128049191,naturalfabrics,Natural Fabrics,Textiles
+128049193,syntheticfabrics,Synthetic Fabrics,Textiles
+128049197,polymers,Polymers,Industrial Materials
+128049199,semiconductors,Semiconductors,Industrial Materials
+128049200,superconductors,Superconductors,Industrial Materials
+128049202,hydrogenfuel,Hydrogen Fuel,Chemicals
+128049203,mineraloil,Mineral Oil,Chemicals
+128049204,explosives,Explosives,Chemicals
+128049205,pesticides,Pesticides,Chemicals
+128049208,agriculturalmedicines,Agri-Medicines,Medicines
+128049209,performanceenhancers,Performance Enhancers,Medicines
+128049210,basicmedicines,Basic Medicines,Medicines
+128049212,basicnarcotics,Narcotics,Narcotics
+128049213,tobacco,Tobacco,Narcotics
+128049214,beer,Beer,Narcotics
+128049215,wine,Wine,Narcotics
+128049216,liquor,Liquor,Narcotics
+128049217,powergenerators,Power Generators,Machinery
+128049218,waterpurifiers,Water Purifiers,Machinery
+128049220,heliostaticfurnaces,Microbial Furnaces,Machinery
+128049221,mineralextractors,Mineral Extractors,Machinery
+128049222,cropharvesters,Crop Harvesters,Machinery
+128049223,marinesupplies,Marine Equipment,Machinery
+128049225,computercomponents,Computer Components,Technology
+128049226,hazardousenvironmentsuits,H.E. Suits,Technology
+128049227,robotics,Robotics,Technology
+128049228,autofabricators,Auto-Fabricators,Technology
+128049229,animalmonitors,Animal Monitors,Technology
+128049230,aquaponicsystems,Aquaponic Systems,Technology
+128049231,advancedcatalysers,Advanced Catalysers,Technology
+128049232,terrainenrichmentsystems,Land Enrichment Systems,Technology
+128049233,personalweapons,Personal Weapons,Weapons
+128049234,battleweapons,Battle Weapons,Weapons
+128049235,reactivearmour,Reactive Armour,Weapons
+128049236,nonlethalweapons,Non-Lethal Weapons,Weapons
+128049238,domesticappliances,Domestic Appliances,Consumer Items
+128049240,consumertechnology,Consumer Technology,Consumer Items
+128049241,clothing,Clothing,Consumer Items
+128049244,biowaste,Bio-waste,Waste
+128049245,toxicwaste,Toxic Waste,Waste
+128049246,chemicalwaste,Chemical Waste,Waste
+128049248,scrap,Scrap,Waste
+128049669,progenitorcells,Progenitor Cells,Medicines
+128049670,combatstabilisers,Combat Stabilisers,Medicines
+128049671,resonatingseparators,Resonating Separators,Technology
+128049672,bioreducinglichen,Bioreducing Lichen,Technology
+128064028,atmosphericextractors,Atmospheric Processors,Machinery
+128066403,drones,Limpet,Non-marketable
+128666746,eraninpearlwhisky,Eranin Pearl Whisky,Narcotics
+128666747,lavianbrandy,Lavian Brandy,Narcotics
+128666752,usscargoblackbox,Black Box,Salvage
+128666754,usscargotradedata,Trade Data,Salvage
+128666755,usscargomilitaryplans,Military Plans,Salvage
+128666756,usscargoancientartefact,Ancient Artifact,Salvage
+128666757,usscargorareartwork,Rare Artwork,Salvage
+128666758,usscargoexperimentalchemicals,Experimental Chemicals,Salvage
+128666759,usscargorebeltransmissions,Rebel Transmissions,Salvage
+128666760,usscargoprototypetech,Prototype Tech,Salvage
+128666761,usscargotechnicalblueprints,Technical Blueprints,Salvage
+128667019,hip10175bushmeat,HIP 10175 Bush Meat,Foods
+128667020,albinoquechuamammoth,Albino Quechua Mammoth,Foods
+128667021,utgaroarmillenialeggs,Utgaroar Millennial Eggs,Foods
+128667022,witchhaulkobebeef,Witchhaul Kobe Beef,Foods
+128667023,karsukilocusts,Karsuki Locusts,Foods
+128667024,giantirukamasnails,Giant Irukama Snails,Foods
+128667025,baltahsinevacuumkrill,Baltah Sine Vacuum Krill,Foods
+128667026,cetirabbits,Ceti Rabbits,Foods
+128667027,kachiriginleaches,Kachirigin Filter Leeches,Medicines
+128667028,lyraeweed,Lyrae Weed,Narcotics
+128667029,onionhead,Onion Head,Narcotics
+128667030,tarachtorspice,Tarach Spice,Narcotics
+128667031,wolf1301fesh,Wolf Fesh,Narcotics
+128667032,borasetanipathogenetics,Borasetani Pathogenetics,Weapons
+128667033,hip118311swarm,HIP 118311 Swarm,Weapons
+128667034,konggaale,Kongga Ale,Narcotics
+128667035,wuthielokufroth,Wuthielo Ku Froth,Narcotics
+128667036,alacarakmoskinart,Alacarakmo Skin Art,Consumer Items
+128667037,eleuthermals,Eleu Thermals,Consumer Items
+128667038,eshuumbrellas,Eshu Umbrellas,Consumer Items
+128667039,karetiicouture,Karetii Couture,Consumer Items
+128667040,njangarisaddles,Njangari Saddles,Consumer Items
+128667041,anynacoffee,Any Na Coffee,Foods
+128667042,cd75catcoffee,CD-75 Kitten Brand Coffee,Foods
+128667043,gomanyauponcoffee,Goman Yaupon Coffee,Foods
+128667044,volkhabbeedrones,Volkhab Bee Drones,Machinery
+128667045,kinagoinstruments,Kinago Violins,Consumer Items
+128667046,ngunamodernantiques,Nguna Modern Antiques,Consumer Items
+128667047,rajukrustoves,Rajukru Multi-Stoves,Consumer Items
+128667048,tiolcewaste2pasteunits,Tiolce Waste2Paste Units,Consumer Items
+128667049,chieridanimarinepaste,Chi Eridani Marine Paste,Foods
+128667050,esusekucaviar,Esuseku Caviar,Foods
+128667051,livehecateseaworms,Live Hecate Sea Worms,Foods
+128667052,helvetitjpearls,Helvetitj Pearls,Foods
+128667053,hip41181squid,HIP Proto-Squid,Foods
+128667054,coquimspongiformvictuals,Coquim Spongiform Victuals,Foods
+128667055,aerialedenapple,Eden Apples Of Aerial,Foods
+128667056,neritusberries,Neritus Berries,Foods
+128667057,ochoengchillies,Ochoeng Chillies,Foods
+128667058,deuringastruffles,Deuringas Truffles,Foods
+128667059,hr7221wheat,HR 7221 Wheat,Foods
+128667060,jarouarice,Jaroua Rice,Foods
+128667061,belalansrayleather,Belalans Ray Leather,Textiles
+128667062,damnacarapaces,Damna Carapaces,Textiles
+128667063,rapabaosnakeskins,Rapa Bao Snake Skins,Textiles
+128667064,vanayequirhinofur,Vanayequi Ceratomorpha Fur,Textiles
+128667065,bastsnakegin,Bast Snake Gin,Narcotics
+128667066,thrutiscream,Thrutis Cream,Narcotics
+128667068,aganipperush,Aganippe Rush,Medicines
+128667069,terramaterbloodbores,Terra Mater Blood Bores,Medicines
+128667070,holvaduellingblades,Holva Duelling Blades,Weapons
+128667071,kamorinhistoricweapons,Kamorin Historic Weapons,Weapons
+128667072,gilyasignatureweapons,Gilya Signature Weapons,Weapons
+128667073,deltaphoenicispalms,Delta Phoenicis Palms,Chemicals
+128667074,toxandjivirocide,Toxandji Virocide,Chemicals
+128667075,xihecompanions,Xihe Biomorphic Companions,Technology
+128667076,sanumameat,Sanuma Decorative Meat,Foods
+128667077,ethgrezeteabuds,Ethgreze Tea Buds,Foods
+128667078,ceremonialheiketea,Ceremonial Heike Tea,Foods
+128667079,tanmarktranquiltea,Tanmark Tranquil Tea,Foods
+128667080,azcancriformula42,AZ Cancri Formula 42,Technology
+128667081,kamitracigars,Kamitra Cigars,Narcotics
+128667082,rusanioldsmokey,Rusani Old Smokey,Narcotics
+128667083,yasokondileaf,Yaso Kondi Leaf,Narcotics
+128667084,chateaudeaegaeon,Chateau De Aegaeon,Narcotics
+128667085,watersofshintara,Waters Of Shintara,Medicines
+128667668,ophiuchiexinoartefacts,Ophiuch Exino Artefacts,Consumer Items
+128667669,bakedgreebles,Baked Greebles,Foods
+128667670,cetiaepyornisegg,Aepyornis Egg,Foods
+128667671,saxonwine,Saxon Wine,Narcotics
+128667672,centaurimegagin,Centauri Mega Gin,Narcotics
+128667673,anduligafireworks,Anduliga Fire Works,Chemicals
+128667674,bankiamphibiousleather,Banki Amphibious Leather,Textiles
+128667675,cherbonesbloodcrystals,Cherbones Blood Crystals,Minerals
+128667676,motronaexperiencejelly,Motrona Experience Jelly,Narcotics
+128667677,geawendancedust,Geawen Dance Dust,Narcotics
+128667678,gerasiangueuzebeer,Gerasian Gueuze Beer,Narcotics
+128667679,haidneblackbrew,Haidne Black Brew,Foods
+128667680,havasupaidreamcatcher,Havasupai Dream Catcher,Consumer Items
+128667681,burnhambiledistillate,Burnham Bile Distillate,Narcotics
+128667682,hiporganophosphates,HIP Organophosphates,Chemicals
+128667683,jaradharrepuzzlebox,Jaradharre Puzzle Box,Consumer Items
+128667684,korrokungpellets,Koro Kung Pellets,Chemicals
+128667685,lftvoidextractcoffee,Void Extract Coffee,Foods
+128667686,honestypills,Honesty Pills,Medicines
+128667687,noneuclidianexotanks,Non Euclidian Exotanks,Machinery
+128667688,ltthypersweet,LTT Hypersweet,Foods
+128667689,mechucoshightea,Mechucos High Tea,Foods
+128667690,medbstarlube,Medb Starlube,Industrial Materials
+128667691,mokojingbeastfeast,Mokojing Beast Feast,Foods
+128667692,mukusubiichitinos,Mukusubii Chitin-Os,Foods
+128667693,mulachigiantfungus,Mulachi Giant Fungus,Foods
+128667694,ngadandarifireopals,Ngadandari Fire Opals,Minerals
+128667695,tiegfriessynthsilk,Tiegfries Synth Silk,Textiles
+128667696,uzumokulowgwings,Uzumoku Low-G Wings,Consumer Items
+128667697,vherculisbodyrub,V Herculis Body Rub,Medicines
+128667698,wheemetewheatcakes,Wheemete Wheat Cakes,Foods
+128667699,vegaslimweed,Vega Slimweed,Medicines
+128667700,altairianskin,Altairian Skin,Consumer Items
+128667701,pavoniseargrubs,Pavonis Ear Grubs,Narcotics
+128667702,jotunmookah,Jotun Mookah,Consumer Items
+128667703,giantverrix,Giant Verrix,Machinery
+128667704,indibourbon,Indi Bourbon,Narcotics
+128667705,aroucaconventualsweets,Arouca Conventual Sweets,Foods
+128667706,taurichimes,Tauri Chimes,Medicines
+128667707,zeesszeantglue,Zeessze Ant Grub Glue,Consumer Items
+128667708,pantaaprayersticks,Pantaa Prayer Sticks,Medicines
+128667709,fujintea,Fujin Tea,Medicines
+128667710,chameleoncloth,Chameleon Cloth,Textiles
+128667711,orrerianviciousbrew,Orrerian Vicious Brew,Foods
+128667712,uszaiantreegrub,Uszaian Tree Grub,Foods
+128667713,momusbogspaniel,Momus Bog Spaniel,Consumer Items
+128667714,disomacorn,Diso Ma Corn,Foods
+128667715,leestianeviljuice,Leestian Evil Juice,Narcotics
+128667716,bluemilk,Azure Milk,Narcotics
+128667717,alieneggs,Leathery Eggs,Consumer Items
+128667718,alyabodilysoap,Alya Body Soap,Medicines
+128667719,vidavantianlace,Vidavantian Lace,Consumer Items
+128667760,transgeniconionhead,Lucan Onionhead,Narcotics
+128668017,jaquesquinentianstill,Jaques Quinentian Still,Consumer Items
+128668018,soontillrelics,Soontill Relics,Consumer Items
+128668547,unknownartifact,Thargoid Sensor,Salvage
+128668548,airelics,Ai Relics,Salvage
+128668549,hafnium178,Hafnium 178,Metals
+128668550,painite,Painite,Minerals
+128668551,antiquities,Antiquities,Salvage
+128668552,militaryintelligence,Military Intelligence,Salvage
+128671118,osmium,Osmium,Metals
+128671119,advert1,Ultra-Compact Processor Prototypes,Consumer Items
+128671289,aislingmediamaterials,Aisling Media Materials,Powerplay
+128671290,aislingmediaresources,Aisling Sealed Contracts,Powerplay
+128671291,aislingpromotionalmaterials,Aisling Programme Materials,Powerplay
+128671292,alliancetradeagreements,Alliance Trade Agreements,Powerplay
+128671293,alliancelegaslativecontracts,Alliance Legislative Contracts,Powerplay
+128671294,alliancelegaslativerecords,Alliance Legislative Records,Powerplay
+128671295,lavignycorruptiondossiers,Lavigny Corruption Reports,Powerplay
+128671296,lavignyfieldsupplies,Lavigny Field Supplies,Powerplay
+128671297,lavignygarisonsupplies,Lavigny Garrison Supplies,Powerplay
+128671298,restrictedpackage,Core Restricted Package,Powerplay
+128671300,liberalcampaignmaterials,Liberal Propaganda,Powerplay
+128671301,federalaid,Liberal Federal Aid,Powerplay
+128671302,federaltradecontracts,Liberal Federal Packages,Powerplay
+128671303,loanedarms,Marked Military Arms,Powerplay
+128671304,patreusfieldsupplies,Patreus Field Supplies,Powerplay
+128671305,patreusgarisonsupplies,Patreus Garrison Supplies,Powerplay
+128671306,restrictedintel,Archer's Restricted Intel,Powerplay
+128671307,republicanfieldsupplies,Archer's Field Supplies,Powerplay
+128671308,republicangarisonsupplies,Archer Garrison Supplies,Powerplay
+128671309,siriusfranchisepackage,Sirius Franchise Package,Powerplay
+128671310,siriuscommercialcontracts,Sirius Corporate Contracts,Powerplay
+128671311,siriusindustrialequipment,Sirius Industrial Equipment,Powerplay
+128671312,torvalcommercialcontracts,Torval Commercial Contracts,Powerplay
+128671313,imperialprisoner,Imperial Prisoner,Powerplay
+128671314,utopianpublicity,Utopian Publicity,Powerplay
+128671315,utopianfieldsupplies,Utopian Supplies,Powerplay
+128671316,utopiandissident,Utopian Dissident,Powerplay
+128671317,illicitconsignment,Kumo Contraband Package,Powerplay
+128671318,unmarkedweapons,Unmarked Military supplies,Powerplay
+128671319,onionheadsamples,Onionhead Samples,Powerplay
+128671320,counterculturesupport,Revolutionary supplies,Powerplay
+128671443,sap8corecontainer,Sap 8 Core Container,Salvage
+128671444,trinketsoffortune,Trinkets Of Hidden Fortune,Salvage
+128671445,markedslaves,Marked Slaves,Powerplay
+128671446,torvaldeeds,Torval Deed,Powerplay
+128671447,onionheadderivatives,Onionhead Derivatives,Powerplay
+128671450,outofdategoods,Out Of Date Goods,Powerplay
+128672121,thehuttonmug,The Hutton Mug,Consumer Items
+128672122,sothiscrystallinegold,Sothis Crystalline Gold,Metals
+128672123,wreckagecomponents,Salvageable Wreckage,Salvage
+128672124,encripteddatastorage,Encrypted Data Storage,Salvage
+128672125,occupiedcryopod,Occupied Escape Pod,Salvage
+128672126,personaleffects,Personal Effects,Salvage
+128672127,comercialsamples,Commercial Samples,Salvage
+128672128,tacticaldata,Tactical Data,Salvage
+128672129,assaultplans,Assault Plans,Salvage
+128672130,encryptedcorrespondence,Encrypted Correspondence,Salvage
+128672131,diplomaticbag,Diplomatic Bag,Salvage
+128672132,scientificresearch,Scientific Research,Salvage
+128672133,scientificsamples,Scientific Samples,Salvage
+128672134,politicalprisoner,Political Prisoner,Salvage
+128672135,hostage,Hostage,Salvage
+128672136,largeexplorationdatacash,Large Survey Data Cache,Salvage
+128672137,smallexplorationdatacash,Small Survey Data Cache,Salvage
+128672159,antiquejewellery,Antique Jewelry,Salvage
+128672160,preciousgems,Precious Gems,Salvage
+128672161,earthrelics,Earth Relics,Salvage
+128672162,genebank,Gene Bank,Salvage
+128672163,timecapsule,Time Capsule,Salvage
+128672294,cryolite,Cryolite,Minerals
+128672295,goslarite,Goslarite,Minerals
+128672296,moissanite,Moissanite,Minerals
+128672297,pyrophyllite,Pyrophyllite,Minerals
+128672298,lanthanum,Lanthanum,Metals
+128672299,thallium,Thallium,Metals
+128672300,bismuth,Bismuth,Metals
+128672301,thorium,Thorium,Metals
+128672302,ceramiccomposites,Ceramic Composites,Industrial Materials
+128672303,syntheticreagents,Synthetic Reagents,Chemicals
+128672304,nerveagents,Nerve Agents,Chemicals
+128672305,surfacestabilisers,Surface Stabilisers,Chemicals
+128672306,bootlegliquor,Bootleg Liquor,Narcotics
+128672307,geologicalequipment,Geological Equipment,Machinery
+128672308,thermalcoolingunits,Thermal Cooling Units,Machinery
+128672309,buildingfabricators,Building Fabricators,Machinery
+128672310,mutomimager,Muon Imager,Technology
+128672311,structuralregulators,Structural Regulators,Technology
+128672312,landmines,Landmines,Weapons
+128672313,skimercomponents,Skimmer Components,Machinery
+128672314,evacuationshelter,Evacuation Shelter,Consumer Items
+128672315,geologicalsamples,Geological Samples,Salvage
+128672431,personalgifts,Festive Gifts,Consumer Items
+128672432,crystallinespheres,Crystalline Spheres,Consumer Items
+128672701,metaalloys,Meta-Alloys,Industrial Materials
+128672775,taaffeite,Taaffeite,Minerals
+128672776,jadeite,Jadeite,Minerals
+128672810,unstabledatacore,Unstable Data Core,Salvage
+128672811,damagedescapepod,Damaged Escape Pod,Salvage
+128672812,onionheada,Onionhead Alpha Strain,Narcotics
+128673069,onionheadb,Onionhead Beta Strain,Narcotics
+128673845,praseodymium,Praseodymium,Metals
+128673846,bromellite,Bromellite,Minerals
+128673847,samarium,Samarium,Metals
+128673848,lowtemperaturediamond,Low Temperature Diamonds,Minerals
+128673850,hydrogenperoxide,Hydrogen Peroxide,Chemicals
+128673851,liquidoxygen,Liquid oxygen,Chemicals
+128673852,methanolmonohydratecrystals,Methanol Monohydrate,Minerals
+128673853,lithiumhydroxide,Lithium Hydroxide,Minerals
+128673854,methaneclathrate,Methane Clathrate,Minerals
+128673855,insulatingmembrane,Insulating Membrane,Industrial Materials
+128673856,cmmcomposite,CMM Composite,Industrial Materials
+128673857,coolinghoses,Micro-weave Cooling Hoses,Industrial Materials
+128673858,neofabricinsulation,Neofabric Insulation,Industrial Materials
+128673859,articulationmotors,Articulation Motors,Machinery
+128673860,hnshockmount,HN Shock Mount,Machinery
+128673861,emergencypowercells,Emergency Power Cells,Machinery
+128673862,powerconverter,Power Converter,Machinery
+128673863,powergridassembly,Energy Grid Assembly,Machinery
+128673864,powertransferconduits,Power Transfer Bus,Machinery
+128673865,radiationbaffle,Radiation Baffle,Machinery
+128673866,exhaustmanifold,Exhaust Manifold,Machinery
+128673867,reinforcedmountingplate,Reinforced Mounting Plate,Machinery
+128673868,heatsinkinterlink,Heatsink Interlink,Machinery
+128673869,magneticemittercoil,Magnetic Emitter Coil,Machinery
+128673870,modularterminals,Modular Terminals,Machinery
+128673871,nanobreakers,Nanobreakers,Technology
+128673872,telemetrysuite,Telemetry Suite,Technology
+128673873,microcontrollers,Micro Controllers,Technology
+128673874,iondistributor,Ion Distributor,Machinery
+128673875,diagnosticsensor,Hardware Diagnostic Sensor,Technology
+128673876,unknownartifact2,Thargoid Probe,Salvage
+128682044,conductivefabrics,Conductive Fabrics,Textiles
+128682045,militarygradefabrics,Military Grade Fabrics,Textiles
+128682046,advancedmedicines,Advanced Medicines,Medicines
+128682047,medicaldiagnosticequipment,Medical Diagnostic Equipment,Technology
+128682048,survivalequipment,Survival Equipment,Consumer Items
+128682049,datacore,Data Core,Salvage
+128682050,galactictravelguide,Galactic Travel Guide,Salvage
+128682051,mysteriousidol,Mysterious Idol,Salvage
+128682052,prohibitedresearchmaterials,Prohibited Research Materials,Salvage
+128682053,antimattercontainmentunit,Antimatter Containment Unit,Salvage
+128682054,spacepioneerrelics,Space Pioneer Relics,Salvage
+128682055,fossilremnants,Fossil Remnants,Salvage
+128727921,animaleffigies,Crom Silver Fesh,Narcotics
+128732183,ancientrelic,Ancient Relic,Salvage
+128732184,ancientorb,Ancient Orb,Salvage
+128732185,ancientcasket,Ancient Casket,Salvage
+128732186,ancienttablet,Ancient Tablet,Salvage
+128732187,ancienturn,Ancient Urn,Salvage
+128732188,ancienttotem,Ancient Totem,Salvage
+128732548,undergroundsupport,Grom Underground Support,Powerplay
+128732549,gromcounterintelligence,Grom Counter Intelligence,Powerplay
+128732550,gromwartrophies,Yuri Grom's Military Supplies,Powerplay
+128732551,shanscharisorchid,Shan's Charis Orchid,Consumer Items
+128737287,unknownresin,Thargoid Resin,Salvage
+128737288,unknownbiologicalmatter,Thargoid Biological Matter,Salvage
+128737289,unknowntechnologysamples,Thargoid Technology Samples,Salvage
+128740752,unknownartifact3,Thargoid Link,Salvage
+128748428,buckyballbeermats,Buckyball Beer Mats,Consumer Items
+128793113,harmasilversearum,Harma Silver Sea Rum,Narcotics
+128793114,platinumaloy,Platinum Alloy,Metals
+128793127,thargoidheart,Thargoid Heart,Salvage
+128793128,thargoidtissuesampletype1,Thargoid Cyclops Tissue Sample,Salvage
+128793129,thargoidtissuesampletype2,Thargoid Basilisk Tissue Sample,Salvage
+128793130,thargoidtissuesampletype3,Thargoid Medusa Tissue Sample,Salvage
+128824468,thargoidscouttissuesample,Thargoid Scout Tissue Sample,Salvage
+128888499,ancientkey,Ancient Key,Salvage
+128902652,thargoidtissuesampletype4,Thargoid Hydra Tissue Sample,Salvage
+128913661,nanomedicines,Nanomedicines,Medicines
+128922517,m_tissuesample_fluid,Mollusc Fluid,Salvage
+128922518,m_tissuesample_soft,Mollusc Soft tissue,Salvage
+128922519,m_tissuesample_nerves,Mollusc Brain Tissue,Salvage
+128922520,s_tissuesample_cells,Pod Core Tissue,Salvage
+128922521,s_tissuesample_surface,Pod Dead Tissue,Salvage
+128922522,s_tissuesample_core,Pod Surface Tissue,Salvage
+128922523,p_particulatesample,Anomaly Particles,Salvage
+128922781,s9_tissuesample_shell,Pod Tissue,Salvage
+128922782,m3_tissuesample_membrane,Mollusc Membrane,Salvage
+128922783,m3_tissuesample_mycelium,Mollusc Mycelium,Salvage
+128922784,m3_tissuesample_spores,Mollusc Spores,Salvage
+128922785,s6_tissuesample_mesoglea,Pod Mesoglea,Salvage
+128922786,s6_tissuesample_cells,Pod Outer Tissue,Salvage
+128922787,s6_tissuesample_coenosarc,Pod Shell Tissue,Salvage
+128924325,rhodplumsite,Rhodplumsite,Minerals
+128924326,serendibite,Serendibite,Minerals
+128924327,monazite,Monazite,Minerals
+128924328,musgravite,Musgravite,Minerals
+128924329,benitoite,Benitoite,Minerals
+128924330,grandidierite,Grandidierite,Minerals
+128924331,alexandrite,Alexandrite,Minerals
+128924332,opal,Void Opal,Minerals
+128924333,rockforthfertiliser,Rockforth Fertiliser,Chemicals
+128924334,agronomictreatment,Agronomic Treatment,Chemicals
+128961249,tritium,Tritium,Chemicals
+128983059,onionheadc,Onionhead Gamma Strain,Narcotics
+129002574,classifiedexperimentalequipment,Classified Experimental Equipment,Technology
+129015433,ancientrelictg,Unclassified Relic,Salvage
+129019258,thargoidtissuesampletype5,Thargoid Orthrus Tissue Sample,Salvage
+129019259,thargoidgeneratortissuesample,Caustic Tissue Sample,Salvage
+129022087,unocuppiedescapepod,Unoccupied Escape Pod,Salvage
+129022395,thargoidtissuesampletype6,Thargoid Glaive Tissue Sample,Salvage
+129022396,thargoidtissuesampletype7,Thargoid Scythe Tissue Sample,Salvage
+129022398,thargoidtissuesampletype9a,Titan Deep Tissue Sample,Salvage
+129022399,thargoidtissuesampletype9b,Titan Tissue Sample,Salvage
+129022400,thargoidtissuesampletype9c,Titan Partial Tissue Sample,Salvage
+129022402,thargoidtissuesampletype10a,Titan Maw Deep Tissue Sample,Salvage
+129022403,thargoidtissuesampletype10b,Titan Maw Tissue Sample,Salvage
+129022404,thargoidtissuesampletype10c,Titan Maw Partial Tissue Sample,Salvage
+129022405,unknownsack,Protective Membrane Scrap,Salvage
+129022406,thargoidpod,Thargoid Bio-storage Capsule,Salvage
+129022407,coralsap,Coral Sap,Salvage
+129022408,unknownmineral,Impure Spire Mineral,Salvage
+129022409,unknownrefinedmineral,Semi-Refined Spire Mineral,Salvage
+129030459,thargoidtitandrivecomponent,Thargoid Titan Drive Component,Salvage
+129030460,thargoidcystspecimen,Cyst Specimen,Salvage
+129030461,thargoidbonefragments,Bone Fragments,Salvage
+129030462,thargoidorgansample,Organ Sample,Salvage
+129031238,steel,Steel,Metals
+129031327,haematite,Haematite,Minerals
+129045961,curatedcommodity,Curated Commodity Package,Industrial Materials
+129046165,iridium,Iridium,Metals
+129046166,helium,Helium,Chemicals
+129046167,helium3,Helium 3,Chemicals
+129046168,bastnasite,Bastnasite,Minerals
+129046169,deuterium,Deuterium,Minerals
+129046170,thortveitite,Thortveitite,Minerals
+129046171,quartzpyroxenite,Quartz Pyroxenite,Minerals
+129046172,olivine,Olivine,Minerals
+129046173,periclasedunite,Periclase Dunite,Minerals
+129046174,sapphire,Sapphire,Minerals
+129046175,diamond,Diamond,Minerals
+129046176,ruby,Ruby,Minerals
+129046177,magnesite,Magnesite,Minerals

@@ -14,6 +14,11 @@ taken from the ``Docked`` event with the same market number: the plugin's last
 ``Docked`` before the batch, or one inside it. A ``Docked`` at a site also
 fills in the name of the member's earlier readings of that site that lack it.
 
+The hold size of the ship the member flies now comes from the newest
+``Loadout`` (its ``CargoCapacity``), for the Haul page's trips (step 4). An
+older ``Loadout`` never replaces a newer one, so "send past journals" can send
+old ones safely.
+
 Only the kinds in ``KINDS`` may be sent. The other kinds there (deliveries,
 claims, carrier and cargo events) are accepted and left for later steps;
 "send past journals" sends them again then.
@@ -30,6 +35,7 @@ from typing import Any, Mapping, Optional, Sequence
 
 DEPOT = "ColonisationConstructionDepot"
 DOCKED = "Docked"
+LOADOUT = "Loadout"
 KINDS = frozenset({
     DEPOT, DOCKED,
     "ColonisationContribution", "ColonisationSystemClaim", "ColonisationSystemClaimRelease",
@@ -39,6 +45,7 @@ KINDS = frozenset({
 })
 
 MAX_GOODS = 200
+MAX_HOLD = 100_000
 MAX_TONNES = 10_000_000
 MAX_CREDITS = 1_000_000_000
 BIGINT_MAX = 2 ** 63 - 1
@@ -155,6 +162,11 @@ def reading_of(event: Mapping[str, Any]) -> Reading:
                    [needs[symbol] for symbol in sorted(needs)])
 
 
+def hold_size_of(event: Mapping[str, Any]) -> int:
+    """The hold size, in tonnes, a ``Loadout`` event gives."""
+    return _whole(event.get("CargoCapacity"), MAX_HOLD, "CargoCapacity")
+
+
 @dataclass
 class Outcome:
     received: int = 0
@@ -184,8 +196,16 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     timed.sort(key=lambda item: (item[0], item[1]))
 
     docked = site_of(docked_before)
-    for _, position, event in timed:
+    loadouts: list[tuple[datetime, int]] = []
+    for moment, position, event in timed:
         kind = event["event"]
+        if kind == LOADOUT:
+            try:
+                loadouts.append((moment, hold_size_of(event)))
+            except Refused as refused:
+                outcome.refused += 1
+                outcome.reasons.append("event %d: %s" % (position, refused))
+            continue
         if kind == DOCKED:
             docked = site_of(event)
             if docked is not None:
@@ -207,8 +227,31 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.kept += 1
         else:
             outcome.repeated += 1
+    if loadouts:
+        # Only the newest matters; the ones before it in the batch are spent.
+        outcome.repeated += len(loadouts) - 1
+        moment, size = loadouts[-1]
+        if await _keep_hold_size(conn, account_id, size, moment):
+            outcome.kept += 1
+        else:
+            outcome.repeated += 1
     outcome.reasons = outcome.reasons[:20]
     return outcome
+
+
+async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:
+    """Keep the hold size unless the member's ship row has one from a
+    Loadout as new or newer."""
+    return bool(await conn.fetchval(
+        """
+        INSERT INTO v3_private.haul_ship AS ship (owner_account_id, hold_size_t, hold_size_at)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (owner_account_id) DO UPDATE
+           SET hold_size_t = excluded.hold_size_t, hold_size_at = excluded.hold_size_at
+         WHERE ship.hold_size_at IS NULL OR ship.hold_size_at < excluded.hold_size_at
+        RETURNING true
+        """,
+        account_id, size, moment))
 
 
 async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site]) -> bool:
@@ -257,5 +300,7 @@ async def _name_earlier_readings(conn: Any, account_id: uuid.UUID, site: Site) -
 
 
 async def ready(conn: Any) -> bool:
-    """Whether migration 034 has made the readings table."""
-    return bool(await conn.fetchval("SELECT to_regclass('v3_private.haul_site_reading') IS NOT NULL"))
+    """Whether migration 034 has made the readings table and the ship table."""
+    return bool(await conn.fetchval(
+        "SELECT to_regclass('v3_private.haul_site_reading') IS NOT NULL "
+        "AND to_regclass('v3_private.haul_ship') IS NOT NULL"))

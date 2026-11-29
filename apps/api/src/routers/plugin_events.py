@@ -8,8 +8,9 @@ journal is that of one of the member's own verified commanders, as the
 journal upload does; any other commander's is refused whole.
 
 Only the kinds of event Haul uses may be sent (``readings.KINDS``), at most
-500 at a time. Construction-site readings are kept now; the rest are taken
-up by later steps. Sending the same events twice changes nothing.
+500 at a time. Construction-site readings are kept now, and the hold size of
+the ship the member flies (from the newest Loadout); the rest are taken up by
+later steps. Sending the same events twice changes nothing.
 
 Until migration 034 has been applied the address answers 503.
 """
