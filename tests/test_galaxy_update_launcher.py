@@ -1250,3 +1250,77 @@ def test_the_service_runs_the_launcher_where_it_is_installed():
     service = (ROOT / "deploy" / "edfinder-galaxy-update.service").read_text(encoding="utf-8")
     assert "ExecStart=/usr/bin/python3 /opt/edfinder/galaxy_update.py run" in service.splitlines()
     assert "Type=oneshot" in service.splitlines()
+
+
+# -- Haul's markets ("Haul — design", step 5) ------------------------------------
+
+
+def stations_folder(tmp_path: Path, modified: str = MONDAY) -> Path:
+    """The state refresh's folder, with its stations file and the record of
+    the version it downloaded."""
+    folder = tmp_path / "state"
+    folder.mkdir()
+    (folder / tool.STATIONS_FILE).write_bytes(b"the stations file")
+    (folder / (tool.STATIONS_FILE + ".version")).write_text(json.dumps({"modified": modified}))
+    return folder
+
+
+def test_markets_run_until_the_stop_time_from_the_state_refreshs_file(spansh, docker, tmp_path, capsys):
+    folder = stations_folder(tmp_path)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(folder))
+    at = tool.datetime(2026, 11, 29, 3, 41, 20, tzinfo=tool.timezone.utc)
+    assert tool.cmd_markets(chosen, now=at) == 0
+    (call,) = docker.calls("run")
+    # Its own container name, the state refresh's folder read only, the live image.
+    assert call[call.index("--name") + 1] == "edfinder-haul-markets"
+    assert call[call.index("--volume") + 1] == "%s:/data:ro" % folder
+    assert call[call.index("-m"):] == [
+        "-m", "spansh_delta.haul_markets", "apply", "/data/galaxy_stations.json.gz",
+        "--minutes", "34", "--file-modified-at", tool.made_at({"modified": MONDAY})]
+    assert "Running the markets from " + IMAGE in capsys.readouterr().out
+    assert spansh.downloads() == []
+
+
+def test_markets_do_nothing_past_the_stop_time_or_without_the_file(spansh, docker, tmp_path, capsys):
+    folder = stations_folder(tmp_path)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(folder))
+    late = tool.datetime(2026, 11, 29, 4, 14, 30, tzinfo=tool.timezone.utc)
+    assert tool.cmd_markets(chosen, now=late) == 0
+    assert "it is past 04:15 UTC" in capsys.readouterr().out
+    empty = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(tmp_path / "nothing-here"))
+    assert tool.cmd_markets(empty, now=late) == 0
+    assert "there is no galaxy_stations.json.gz" in capsys.readouterr().out
+    assert docker.calls("run") == []
+
+
+def test_a_failed_markets_run_says_so_and_the_stop_time_can_be_set(spansh, docker, tmp_path, capsys):
+    folder = stations_folder(tmp_path)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(folder),
+                      EDFINDER_MARKETS_STOP_AT="05:00")
+    docker.state["run_exit"]["local"] = 1
+    docker.save()
+    at = tool.datetime(2026, 11, 29, 4, 30, tzinfo=tool.timezone.utc)
+    assert tool.cmd_markets(chosen, now=at) == 1
+    (call,) = docker.calls("run")
+    assert call[call.index("--minutes") + 1] == "30"
+    assert "FAILED: the markets ended with code 1" in capsys.readouterr().out
+    with pytest.raises(tool.UpdateError, match="is not a time like 04:15"):
+        settings(spansh, tmp_path / "galaxy", EDFINDER_MARKETS_STOP_AT="4:15am")
+
+
+def test_minutes_until_the_stop_time():
+    at = tool.datetime(2026, 11, 29, 3, 45, tzinfo=tool.timezone.utc)
+    assert tool.minutes_until("04:15", at) == 30
+    assert tool.minutes_until("04:15", at.replace(hour=5)) == 0
+
+
+def test_main_knows_markets_and_the_state_refresh_runs_them_after_it(spansh, docker, tmp_path, monkeypatch, capsys):
+    folder = stations_folder(tmp_path)
+    chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_REFRESH_DIR=str(folder))
+    monkeypatch.setattr(tool, "Settings", lambda: chosen)
+    assert tool.main(["markets", "--limit", "5"]) == 1
+    assert "--limit is not for markets" in capsys.readouterr().out
+    unit = (ROOT / "deploy" / "edfinder-state-refresh.service").read_text(encoding="utf-8")
+    assert [line for line in unit.splitlines() if line.startswith("ExecStart=")] == [
+        "ExecStart=/usr/bin/python3 /opt/edfinder/state_refresh.py run",
+        "ExecStart=/usr/bin/python3 /opt/edfinder/galaxy_update.py markets"]

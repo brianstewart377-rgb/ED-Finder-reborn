@@ -48,6 +48,16 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       Read only: the database is not touched.
     python3 galaxy_update.py run      fetch the file, then apply it
     python3 galaxy_update.py status   show the last update and the file on disk
+    python3 galaxy_update.py markets  keep Haul's station markets from the stations
+                                      file the state refresh downloaded
+                                      (spansh_delta.haul_markets), until
+                                      EDFINDER_MARKETS_STOP_AT (04:15 UTC), so
+                                      it is clear of the 04:30 update. Run
+                                      straight after the state refresh
+                                      (edfinder-state-refresh.service). Only
+                                      the stations whose market changed are
+                                      written; a run cut short carries on the
+                                      next night.
     python3 galaxy_update.py check-scores
                                       work scores out again from the file on
                                       disk and compare them with the stored
@@ -195,9 +205,20 @@ DEFAULTS: Dict[str, str] = {
     "EDFINDER_API_ENV_FILE": "/etc/ed-finder/v3-production/api.env",
     # "on": `run` also gives new scores to the systems on the waiting list.
     "EDFINDER_GALAXY_SCORES": "off",
+    # Where the state refresh keeps Spansh's stations file (as in
+    # state_refresh.py), for `markets`.
+    "EDFINDER_REFRESH_DIR": fetch.DEFAULTS["EDFINDER_REFRESH_DIR"],
+    # When `markets` stops each night, at the end of a batch (HH:MM, UTC). A
+    # run that starts after it does nothing that night.
+    "EDFINDER_MARKETS_STOP_AT": "04:15",
 }
 
 JOB_NAME = "edfinder-galaxy-update"
+# The markets job has a container name of its own, so it never stands in the
+# galaxy update's way.
+MARKETS_JOB_NAME = "edfinder-haul-markets"
+# The state refresh's stations file, which `markets` reads.
+STATIONS_FILE = "galaxy_stations.json.gz"
 
 # Spansh's files of recent changes, and how far back each is trusted to reach
 # (its own span, less a day).
@@ -277,6 +298,15 @@ LISTS_SQL = (
     "(SELECT count(*) FROM v3_state.economy_top t WHERE t.build_id = b.build_id) "
     "FROM v3_state.economy_top_build b WHERE b.is_current"
 )
+# Haul's markets (migration 034): the last run, and whether any run has read
+# the whole stations file.
+MARKETS_SQL = (
+    "SELECT to_char(f.started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), f.stations_read, "
+    "f.stations_written, coalesce(to_char(f.finished_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), ''), "
+    "(SELECT count(*) FROM v3_state.haul_market_station), "
+    "(SELECT count(*) FROM v3_state.haul_market_fill WHERE finished_at IS NOT NULL) "
+    "FROM v3_state.haul_market_fill f ORDER BY f.fill_id DESC LIMIT 1"
+)
 # What the database accepts from a local client. Names and methods only.
 RULES_SQL = (
     "SELECT type, array_to_string(database, ','), array_to_string(user_name, ','), "
@@ -327,6 +357,11 @@ class Settings:
         if values["EDFINDER_GALAXY_SCORES"] not in ("on", "off"):
             raise UpdateError("EDFINDER_GALAXY_SCORES must be on or off")
         self.scores = values["EDFINDER_GALAXY_SCORES"] == "on"
+        self.state_directory = Path(values["EDFINDER_REFRESH_DIR"])
+        stop = values["EDFINDER_MARKETS_STOP_AT"].strip()
+        if not re.match(r"^([01][0-9]|2[0-3]):[0-5][0-9]$", stop):
+            raise UpdateError("EDFINDER_MARKETS_STOP_AT: %r is not a time like 04:15" % stop)
+        self.markets_stop_at = stop
 
     def path(self, name: str) -> Path:
         return self.directory / name
@@ -600,10 +635,18 @@ JOBS = {
     "fill-parents": ("spansh_delta.parents", "apply", True),
     # The first half of catch-up: saves the changed systems into this folder.
     "catch-up-save": ("spansh_delta.recent", "save", True),
+    # Haul's markets, from the state refresh's stations file.
+    "markets": ("spansh_delta.haul_markets", "apply", True),
 }
 # Jobs that read the file as it downloads, and the one that writes here.
 FROM_ADDRESS = ("spansh_delta.parents", "spansh_delta.recent")
 WRITES_HERE = ("catch-up-save",)
+# Jobs that read the state refresh's folder rather than this update's.
+FROM_STATE_FOLDER = ("markets",)
+
+
+def job_name(command_name: str) -> str:
+    return MARKETS_JOB_NAME if command_name == "markets" else JOB_NAME
 
 
 def job_command(settings: Settings, route: str, image: str, command_name: str,
@@ -614,7 +657,7 @@ def job_command(settings: Settings, route: str, image: str, command_name: str,
     # Python as the container's first process ignores the polite stop signal,
     # so when systemd stopped this job (its time limit, or by hand) the job's
     # container went on working on its own, holding the name and the lock.
-    command = ["docker", "run", "--rm", "--init", "--name", JOB_NAME]
+    command = ["docker", "run", "--rm", "--init", "--name", job_name(command_name)]
     if route == "local":
         # Share the database container's network and connect as a local client.
         command += [
@@ -630,7 +673,9 @@ def job_command(settings: Settings, route: str, image: str, command_name: str,
         ]
     command += [
         "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1",
-        "--volume", "%s:/data%s" % (settings.directory, "" if command_name in WRITES_HERE else ":ro"),
+        "--volume", "%s:/data%s" % (
+            settings.state_directory if command_name in FROM_STATE_FOLDER else settings.directory,
+            "" if command_name in WRITES_HERE else ":ro"),
         "--security-opt", "no-new-privileges:true", "--pids-limit", "256",
         image, "python", "-m", module, mode,
     ]
@@ -653,17 +698,19 @@ def run_job(settings: Settings, command_name: str, version: Dict[str, Any],
     routes = ["local", "app"] if settings.connect == "auto" else [settings.connect]
     code = 1
     for position, route in enumerate(routes):
-        if docker("inspect", "--format", "{{.State.Status}}", JOB_NAME).returncode == 0:
+        name_in_use = job_name(command_name)
+        if docker("inspect", "--format", "{{.State.Status}}", name_in_use).returncode == 0:
             raise UpdateError(
-                "a container named %s already exists: another update is running, or one was "
-                "left behind. Look with: docker ps -a --filter name=%s" % (JOB_NAME, JOB_NAME))
+                "a container named %s already exists: another run is going on, or one was "
+                "left behind. Look with: docker ps -a --filter name=%s" % (name_in_use, name_in_use))
         if route == "app" and not os.path.isfile(settings.api_env_file):
             raise UpdateError("the API's settings file %s was not found" % settings.api_env_file)
         say("Running the %s from %s ..." % (
             {"run": "update", "score": "scoring", "reach": "work on reach",
              "colony-types": "colony type scoring", "speed-trial": "speed trial",
              "fill-parents": "fill-in of parents",
-             "catch-up-save": "first half of the catch-up"}.get(command_name, "check"), image)
+             "catch-up-save": "first half of the catch-up",
+             "markets": "markets"}.get(command_name, "check"), image)
             if position == 0 else
             "The database did not accept a local client. Trying the app's own connection "
             "settings instead ...")
@@ -681,6 +728,44 @@ def run_job(settings: Settings, command_name: str, version: Dict[str, Any],
         for line in rules:
             say(line)
     return code
+
+
+def minutes_until(stop_at: str, now: datetime) -> float:
+    """Minutes from ``now`` until today's ``stop_at`` (HH:MM, UTC); 0 once it
+    has passed."""
+    hour, minute = (int(part) for part in stop_at.split(":"))
+    now = now.astimezone(timezone.utc)
+    stop = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return max(0.0, (stop - now).total_seconds() / 60)
+
+
+def cmd_markets(settings: Settings, now: Optional[datetime] = None) -> int:
+    """Keep Haul's markets from the state refresh's stations file, until the
+    stop time."""
+    folder = settings.state_directory
+    stations = folder / STATIONS_FILE
+    if not stations.is_file():
+        say("Haul's markets: there is no %s in %s yet; the state refresh downloads it. "
+            "Nothing done." % (STATIONS_FILE, folder))
+        return 0
+    minutes = minutes_until(settings.markets_stop_at, now or datetime.now(timezone.utc))
+    if minutes < 1:
+        say("Haul's markets: it is past %s UTC, so there is no time before the galaxy update. "
+            "Nothing done tonight; the next night carries on." % settings.markets_stop_at)
+        return 0
+    with open(folder / "markets.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise UpdateError("Haul's markets are already being kept by another run") from None
+        os.chmod(folder, 0o755)
+        os.chmod(stations, 0o644)
+        version = fetch.read_record(folder / (STATIONS_FILE + ".version"))
+        extra: Tuple[str, ...] = ("--minutes", "%.0f" % minutes)
+        when = made_at(version)
+        if when:
+            extra += ("--file-modified-at", when)
+        return finished(run_job(settings, "markets", version, None, STATIONS_FILE, extra), "markets")
 
 
 def make_readable(settings: Settings, name: str) -> None:
@@ -925,6 +1010,22 @@ def cmd_status(settings: Settings) -> int:
         version, written, depth, places = lists[0]
         say("Find's lists across the band: written %s UTC for %s, %s places in all (up to %s a list)." % (
             written, version, thousands(places), thousands(depth)))
+    try:
+        markets = query(settings, MARKETS_SQL)
+    except UpdateError:
+        markets = None
+    if markets is None:
+        say("Haul's markets are not kept in this database (migration 034 has not been applied).")
+    elif not markets or len(markets[0]) != 6:
+        say("Haul's markets: no run yet. They are kept straight after each state refresh.")
+    else:
+        started, read, written, ended, held, whole = markets[0]
+        say("Haul's markets: the last run started %s UTC, read %s stations and wrote %s, and %s. "
+            "%s stations held.%s" % (
+                started, thousands(read), thousands(written),
+                "read the whole file (finished %s UTC)" % ended if ended else
+                "stopped at its time limit (the next night carries on)",
+                thousands(held), "" if whole != "0" else " The first pass has not finished yet."))
     if settings.url:
         say("Each run takes %s (EDFINDER_GALAXY_URL)." % settings.url)
     else:
@@ -946,7 +1047,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="Fetch Spansh's file of recent changes to the galaxy and apply it.")
     parser.add_argument("command", choices=("check", "run", "status", "check-scores", "score", "reach",
                                             "colony-types", "speed-trial", "check-parents",
-                                            "fill-parents", "catch-up"))
+                                            "fill-parents", "catch-up", "markets"))
     parser.add_argument("--limit", type=int, default=None,
                         help="stop after this many systems (for timing a very big file); "
                              "speed-trial: how many systems to take")
@@ -967,6 +1068,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         settings = Settings()
         if args.command == "status":
             return cmd_status(settings)
+        if args.command == "markets":
+            if args.limit is not None:
+                raise UpdateError("--limit is not for markets")
+            return cmd_markets(settings)
         return cmd_apply(settings, args.command, args.limit, since)
     except (UpdateError, fetch.RefreshError) as error:
         say("FAILED: %s" % error)

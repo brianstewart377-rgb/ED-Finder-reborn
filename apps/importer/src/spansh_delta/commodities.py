@@ -8,27 +8,38 @@ from EDDI's table of the game's goods (``DataDefinitions/CommodityDefinition.cs`
 and its English names, commit ``a3572ab7``; Apache-2.0, THIRD_PARTY_NOTICES.md),
 leaving out the goods EDDI gives only a stand-in number.
 
-Each scoring run (``scores.apply_waiting``) brings the table up to date from
-the file where migration 034 is applied: a new good is added, a good whose
-name, symbol or kind changed is written again, and a good no longer in the
-file is marked not active. Nothing else is touched, so a good the table has
-already is not written again. ``construction`` (whether construction sites
-ask for the good) is left alone: the nightly markets (step 5) set it.
+Whether construction sites ask for a good is ``construction_goods.txt``
+beside it: the 55 goods named in BGS-Tally's table of what each kind of
+facility costs to build (``data/base_costs.json``, commit ``a1b94916``; MIT,
+THIRD_PARTY_NOTICES.md). When that list changes, ``CONSTRUCTION_LIST_SINCE``
+moves to the day it changed, so the nightly markets (``haul_markets.py``)
+write every station again with the new list.
 
-About 450 rows, in one transaction. If it fails, the scoring run goes on and
-reports why.
+Each scoring run (``scores.apply_waiting``) and each nightly markets run bring
+the table up to date from the two files where migration 034 is applied: a new
+good is added, a good whose name, symbol, kind or ``construction`` changed is
+written again, and a good no longer in the list is marked not active. Nothing
+else is touched, so a good the table has already is not written again.
+
+About 450 rows, in one transaction. If it fails, the run goes on and reports
+why.
 """
 from __future__ import annotations
 
 import csv
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import psycopg
 
 FILE = Path(__file__).with_name("commodities.csv")
+CONSTRUCTION_FILE = Path(__file__).with_name("construction_goods.txt")
+# The day construction_goods.txt last changed: stations kept before it are
+# written again by the nightly markets.
+CONSTRUCTION_LIST_SINCE = datetime(2026, 11, 29, tzinfo=timezone.utc)
 TABLE = "v3_vocab.commodity"
 NOT_KEPT = "not kept in this database (migration 034 has not been applied)"
 _SYMBOL = re.compile(r"[a-z0-9_]+\Z")
@@ -61,6 +72,15 @@ def read(path: Path = FILE) -> list[Good]:
     return goods
 
 
+def construction_goods(path: Path = CONSTRUCTION_FILE) -> frozenset[str]:
+    """The symbols of the goods construction sites ask for."""
+    symbols = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
+               if line.strip() and not line.lstrip().startswith("#")]
+    if any(not _SYMBOL.match(symbol) for symbol in symbols) or len(set(symbols)) != len(symbols):
+        raise ValueError("%s is not a list of symbols, each once" % path.name)
+    return frozenset(symbols)
+
+
 def available(connection: psycopg.Connection[Any]) -> bool:
     """Whether this database has the table (migration 034)."""
     return connection.execute("SELECT to_regclass(%s) IS NOT NULL", (TABLE,)).fetchone()[0]
@@ -73,6 +93,7 @@ class CommoditiesReport:
     # Why nothing was done, when nothing was.
     skipped: str | None = None
     in_file: int = 0
+    construction: int = 0
     added: int = 0
     changed: int = 0
     no_longer_listed: int = 0
@@ -80,17 +101,19 @@ class CommoditiesReport:
     def as_dict(self) -> dict[str, Any]:
         if self.skipped is not None:
             return {"skipped": self.skipped}
-        return {"in_file": self.in_file, "added": self.added, "changed": self.changed,
-                "no_longer_listed": self.no_longer_listed}
+        return {"in_file": self.in_file, "construction": self.construction, "added": self.added,
+                "changed": self.changed, "no_longer_listed": self.no_longer_listed}
 
     def lines(self) -> list[str]:
         if self.skipped is not None:
             return ["Haul's commodity list: " + self.skipped]
-        return ["Haul's commodity list: %d goods in the file, %d added, %d changed, %d no longer listed"
-                % (self.in_file, self.added, self.changed, self.no_longer_listed)]
+        return ["Haul's commodity list: %d goods in the file (%d for construction), %d added, %d changed, "
+                "%d no longer listed"
+                % (self.in_file, self.construction, self.added, self.changed, self.no_longer_listed)]
 
 
-def keep(connection: psycopg.Connection[Any], path: Path = FILE) -> CommoditiesReport:
+def keep(connection: psycopg.Connection[Any], path: Path = FILE,
+         construction_path: Path = CONSTRUCTION_FILE) -> CommoditiesReport:
     """Bring the table up to date from the file. ``connection`` must be
     autocommit; the work is one transaction. Any failure is reported, not
     raised, so the scoring run goes on."""
@@ -98,9 +121,15 @@ def keep(connection: psycopg.Connection[Any], path: Path = FILE) -> CommoditiesR
         return CommoditiesReport(skipped=NOT_KEPT)
     try:
         goods = read(path)
+        building = construction_goods(construction_path)
     except (OSError, ValueError) as error:
         return CommoditiesReport(skipped="the file could not be read: %s" % error)
-    report = CommoditiesReport(in_file=len(goods))
+    unknown = building - {good.symbol for good in goods}
+    if unknown:
+        return CommoditiesReport(skipped="the construction list names goods the list of goods does not "
+                                         "have: %s" % ", ".join(sorted(unknown)))
+    report = CommoditiesReport(in_file=len(goods), construction=len(building))
+    flags = [good.symbol in building for good in goods]
     try:
         with connection.transaction():
             # A symbol that moved to another number would clash on the way
@@ -112,18 +141,20 @@ def keep(connection: psycopg.Connection[Any], path: Path = FILE) -> CommoditiesR
                 " WHERE c.symbol = f.symbol AND c.commodity_id <> f.commodity_id",
                 ([good.commodity_id for good in goods], [good.symbol for good in goods]))
             rows = connection.execute(
-                "INSERT INTO v3_vocab.commodity AS c (commodity_id, symbol, display_name, category, active) "
-                "SELECT commodity_id, symbol, display_name, category, true "
-                "  FROM unnest(%s::bigint[], %s::text[], %s::text[], %s::text[]) "
-                "       AS f(commodity_id, symbol, display_name, category) "
+                "INSERT INTO v3_vocab.commodity AS c (commodity_id, symbol, display_name, category, "
+                "       construction, active) "
+                "SELECT commodity_id, symbol, display_name, category, construction, true "
+                "  FROM unnest(%s::bigint[], %s::text[], %s::text[], %s::text[], %s::boolean[]) "
+                "       AS f(commodity_id, symbol, display_name, category, construction) "
                 "ON CONFLICT (commodity_id) DO UPDATE "
                 "   SET symbol = excluded.symbol, display_name = excluded.display_name, "
-                "       category = excluded.category, active = true "
-                " WHERE (c.symbol, c.display_name, c.category, c.active) "
-                "       IS DISTINCT FROM (excluded.symbol, excluded.display_name, excluded.category, true) "
+                "       category = excluded.category, construction = excluded.construction, active = true "
+                " WHERE (c.symbol, c.display_name, c.category, c.construction, c.active) "
+                "       IS DISTINCT FROM (excluded.symbol, excluded.display_name, excluded.category, "
+                "                         excluded.construction, true) "
                 "RETURNING (xmax = 0)",
                 ([good.commodity_id for good in goods], [good.symbol for good in goods],
-                 [good.name for good in goods], [good.category for good in goods])).fetchall()
+                 [good.name for good in goods], [good.category for good in goods], flags)).fetchall()
             report.added = sum(1 for (inserted,) in rows if inserted)
             report.changed = len(rows) - report.added
             report.no_longer_listed = connection.execute(
