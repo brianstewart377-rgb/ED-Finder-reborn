@@ -14,10 +14,11 @@ taken from the ``Docked`` event with the same market number: the plugin's last
 ``Docked`` before the batch, or one inside it. A ``Docked`` at a site also
 fills in the name of the member's earlier readings of that site that lack it.
 
-The hold size of the ship the member flies now comes from the newest
-``Loadout`` (its ``CargoCapacity``), for the Haul page's trips (step 4). An
-older ``Loadout`` never replaces a newer one, so "send past journals" can send
-old ones safely.
+The hold size comes from the newest ``Loadout`` of a ship with a cargo hold
+(its ``CargoCapacity``), for the Haul page's trips (step 4). A ship with no
+hold (a fighter, or a combat ship with none fitted) leaves it as it is, so
+trips are still counted at the member's hauler. An older ``Loadout`` never
+replaces a newer one, so "send past journals" can send old ones safely.
 
 Only the kinds in ``KINDS`` may be sent. The other kinds there (deliveries,
 claims, carrier and cargo events) are accepted and left for later steps;
@@ -162,9 +163,12 @@ def reading_of(event: Mapping[str, Any]) -> Reading:
                    [needs[symbol] for symbol in sorted(needs)])
 
 
-def hold_size_of(event: Mapping[str, Any]) -> int:
-    """The hold size, in tonnes, a ``Loadout`` event gives."""
-    return _whole(event.get("CargoCapacity"), MAX_HOLD, "CargoCapacity")
+def hold_size_of(event: Mapping[str, Any]) -> Optional[int]:
+    """The hold size, in tonnes, a ``Loadout`` event gives, or None for a
+    ship with no hold (no CargoCapacity, or 0)."""
+    if event.get("CargoCapacity") is None:
+        return None
+    return _whole(event.get("CargoCapacity"), MAX_HOLD, "CargoCapacity") or None
 
 
 @dataclass
@@ -201,10 +205,16 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
         kind = event["event"]
         if kind == LOADOUT:
             try:
-                loadouts.append((moment, hold_size_of(event)))
+                size = hold_size_of(event)
             except Refused as refused:
                 outcome.refused += 1
                 outcome.reasons.append("event %d: %s" % (position, refused))
+                continue
+            if size is None:
+                # A ship with no hold: nothing to keep.
+                outcome.repeated += 1
+            else:
+                loadouts.append((moment, size))
             continue
         if kind == DOCKED:
             docked = site_of(event)

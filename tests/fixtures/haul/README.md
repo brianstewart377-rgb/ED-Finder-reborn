@@ -16,6 +16,10 @@ and June 2026), copied unchanged from EDDI's tests,
 verbatim strings made single. Haul takes the hold size (`CargoCapacity`) from
 them.
 
+`eddi-fighter-loadout.jsonl`: a `Loadout` line the game wrote for a ship-launched
+fighter (May 2018), with no `CargoCapacity`, copied unchanged onto one line from
+EDDI's `Tests/Properties/fighterLoadout.json` at the same commit.
+
 `bgs-tally-colonisation-ship-docked.jsonl`: the game's `Docked` line at a
 system's colonisation ship, the first `Docked` at one in BGS-Tally's test
 journal

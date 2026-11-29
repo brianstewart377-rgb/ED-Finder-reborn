@@ -116,9 +116,12 @@ def names_of(depot: dict) -> dict[str, str]:
 
 
 def is_the_site(build: dict, site: dict) -> bool:
-    """Whether the build is the real site, named as it is. Compared here, not
-    in an assert, so that a failing test never prints a name."""
-    return (build["site_name"] == site["name"] and build["system_name"] == site["system_name"]
+    """Whether the build is the real site, named as the page shows it.
+    Compared here, and the answer kept in a variable before the assert, so
+    that a failing test never prints a name (pytest shows a helper's
+    arguments)."""
+    return (build["site_name"] == builds.shown_site(site["name"], None)[0]
+            and build["system_name"] == site["system_name"]
             and build["system_id64"] == str(site["system_id64"]) and build["market_id"] == site["id"])
 
 
@@ -148,7 +151,8 @@ def test_each_build_shows_what_the_game_says_is_left_newest_first(database):
     older, newer = answer["builds"][1], answer["builds"][0]
     # Newest reading first: EDDI's other depot, with no docking seen, so unnamed.
     assert newer["market_id"] == second["MarketID"] and newer["site_name"] is None
-    assert is_the_site(older, site)
+    found = is_the_site(older, site)
+    assert found
     for build, depot in ((older, first), (newer, second)):
         assert build["progress"] == pytest.approx(depot["ConstructionProgress"], abs=1e-6)
         left = left_of(depot)
@@ -261,6 +265,10 @@ def test_a_colonisation_ship_is_shown_by_its_own_name_and_kind(database):
 def test_site_names_are_shown_as_the_game_shows_them():
     assert builds.shown_site("$EXT_PANEL_ColonisationShip; Judson Depot", "SurfaceStation") == (
         "Judson Depot", "ColonisationShip")
+    # A construction site's kind is said by the page, so its name is what
+    # follows it (a real site's name, from BGS-Tally's tests).
+    assert builds.shown_site("Orbital Construction Site: Womack Landing", "SpaceConstructionDepot") == (
+        "Womack Landing", "SpaceConstructionDepot")
     # A plain name, as another real station in BGS-Tally's test journal has, is kept.
     assert builds.shown_site("Citroen Arsenal", "SurfaceStation") == ("Citroen Arsenal", "SurfaceStation")
     assert builds.shown_site(None, None) == (None, None)
