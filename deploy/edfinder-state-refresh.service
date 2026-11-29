@@ -11,6 +11,10 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /opt/edfinder/state_refresh.py run
+# Then keep Haul's station markets from the stations file it downloaded, until
+# 04:15 UTC (deploy/galaxy_update.py markets). It runs when the refresh has
+# ended well, including a night when Spansh had nothing new.
+ExecStart=/usr/bin/python3 /opt/edfinder/galaxy_update.py markets
 # Be gentle with the machine: this is background work.
 Nice=10
 IOSchedulingClass=best-effort
