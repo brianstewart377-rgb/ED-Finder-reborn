@@ -34,7 +34,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -52,6 +52,10 @@ KINDS = frozenset({
     "Commander", "LoadGame",
 })
 BATCH_MAX = 500
+# The web server in front of ED-Finder takes at most 1 MB a request, and 500
+# construction-site lists come to about 1.4 MB, so a batch is also cut at
+# this many bytes of events.
+BATCH_BYTES = 400_000
 SEND_EVERY_SECONDS = 5.0
 QUEUE_MAX = 20_000
 RETRY_SECONDS = (5, 15, 60, 300)
@@ -87,6 +91,21 @@ def good_name(name: Any) -> str:
     return text
 
 
+COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
+
+
+def shown_name(name: Optional[str]) -> Optional[str]:
+    """A station's name as the game shows it. For a system's colonisation ship
+    the journal writes a key first ("$EXT_PANEL_ColonisationShip; Judson
+    Depot"); the name is what follows it."""
+    if not isinstance(name, str):
+        return None
+    text = name.strip()
+    if text.startswith("$") and ";" in text:
+        text = text.split(";", 1)[1].strip()
+    return text or None
+
+
 def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3) -> tuple[str, str]:
     """Two lines for EDMC's window from the game's own list for a site: how far
     along it is and the tonnes still needed, then the goods most needed."""
@@ -99,7 +118,7 @@ def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3) -> 
     goods.sort(key=lambda item: (-item[0], item[1]))
     total = sum(left for left, _ in goods)
     progress = float(depot.get("ConstructionProgress") or 0.0)
-    where = site_name or "This site"
+    where = shown_name(site_name) or "This site"
     if depot.get("ConstructionComplete"):
         return "%s: finished" % where, ""
     if depot.get("ConstructionFailed"):
@@ -131,13 +150,19 @@ class Batch:
 
 def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
     """Group queued (number, fid, event, docked-before) items into batches, in
-    order, one commander and at most ``BATCH_MAX`` events each."""
+    order, one commander, at most ``BATCH_MAX`` events and about
+    ``BATCH_BYTES`` bytes of events each."""
     out: list[Batch] = []
+    size = 0
     for number, fid, event, docked in items:
-        if not out or out[-1].fid != fid or len(out[-1].events) >= BATCH_MAX:
+        weight = len(json.dumps(event, separators=(",", ":"))) + 1
+        if (not out or out[-1].fid != fid or len(out[-1].events) >= BATCH_MAX
+                or (out[-1].events and size + weight > BATCH_BYTES)):
             out.append(Batch(fid, docked))
+            size = 0
         out[-1].events.append(event)
         out[-1].last = number
+        size += weight
     return out
 
 
@@ -229,6 +254,8 @@ class Sender:
                 self.tell("Sent %s events · %s" % ("{:,}".format(self.sent), time.strftime("%H:%M")))
             elif status == 403:
                 self.tell("This commander is not linked to your ED-Finder account")
+            elif status == 413:
+                self.tell("ED-Finder found some events too big to take (413)")
             else:
                 self.tell("ED-Finder refused some events (%d)" % status)
 

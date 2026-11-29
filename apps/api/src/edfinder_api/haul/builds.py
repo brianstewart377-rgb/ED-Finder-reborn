@@ -71,6 +71,27 @@ class Haul:
     together: Table
 
 
+COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
+# The kind the page gives a system's colonisation ship, whatever StationType
+# the journal reports for it (it reports a wrong one, such as SurfaceStation).
+COLONISATION_SHIP_TYPE = "ColonisationShip"
+
+
+def shown_site(name: Optional[str], kind: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """A site's name and kind as the game shows them. The journal names a
+    system's colonisation ship with a key first ("$EXT_PANEL_ColonisationShip;
+    Judson Depot") and a wrong StationType; the name is what follows the key.
+    Readings keep what the game wrote; this is only for showing."""
+    if name is None:
+        return None, kind
+    text = name.strip()
+    if text.startswith(COLONISATION_SHIP):
+        kind = COLONISATION_SHIP_TYPE
+    if text.startswith("$") and ";" in text:
+        text = text.split(";", 1)[1].strip()
+    return (text or None), kind
+
+
 def trips(left_t: int, hold_size_t: Optional[int]) -> Optional[int]:
     """Trips at the hold size, or None when there is no hold size to count by."""
     if not hold_size_t or hold_size_t <= 0:
@@ -169,7 +190,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -
 
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
-              row["site_name"], row["site_type"], float(row["progress"]),
+              *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
               table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t))
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones]), names, carrier, hold,

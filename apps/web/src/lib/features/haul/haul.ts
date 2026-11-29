@@ -6,9 +6,12 @@ import type { HaulBuild, HaulTable } from '$lib/api/client';
 const SITE_TYPES: Readonly<Record<string, string>> = {
   SpaceConstructionDepot: 'Orbital site',
   PlanetaryConstructionDepot: 'Surface site',
+  // A system's first port is built at its colonisation ship.
+  ColonisationShip: 'System Colonisation Ship',
 };
 
-/** "Orbital site" or "Surface site", or null when the game did not say. */
+/** "Orbital site", "Surface site" or "System Colonisation Ship", or null
+ * when the game did not say. */
 export function siteType(type: string | null | undefined): string | null {
   if (!type) return null;
   return SITE_TYPES[type] ?? type;
