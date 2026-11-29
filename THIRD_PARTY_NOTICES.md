@@ -261,6 +261,9 @@ construction goods, is the list of goods named in
 [BGS-Tally](https://github.com/aussig/BGS-Tally)'s `data/base_costs.json` (what each
 kind of facility costs to build), at commit
 `a1b9491689d0a511d4e7403b26702f7f20766933`. Only the goods' names are taken.
+`tests/fixtures/haul/bgs-tally-colonisation-ship-docked.jsonl` is one `Docked`
+line from BGS-Tally's `tests/journal_config/colonisation_build_events.json` at
+the same commit, used only as test data.
 
 MIT License
 

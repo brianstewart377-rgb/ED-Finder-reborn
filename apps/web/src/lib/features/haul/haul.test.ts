@@ -18,6 +18,7 @@ describe('the Haul page’s words and numbers', () => {
   it('names the two kinds of construction site the game writes', () => {
     expect(siteType('SpaceConstructionDepot')).toBe('Orbital site');
     expect(siteType('PlanetaryConstructionDepot')).toBe('Surface site');
+    expect(siteType('ColonisationShip')).toBe('System Colonisation Ship');
     expect(siteType(null)).toBeNull();
   });
 

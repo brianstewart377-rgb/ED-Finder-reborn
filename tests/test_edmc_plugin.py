@@ -37,6 +37,7 @@ from edfinder_api.routers import plugin_download, plugin_events  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "apps" / "edmc-plugin" / "EDFinder" / "load.py"
 SAMPLES = ROOT / "tests" / "fixtures" / "haul" / "eddi-colonisation-samples.jsonl"
+SHIP_DOCKED = ROOT / "tests" / "fixtures" / "haul" / "bgs-tally-colonisation-ship-docked.jsonl"
 MY_FID, OTHER_FID = "F1000021", "F1000022"
 
 
@@ -244,6 +245,46 @@ def test_the_window_shows_the_games_own_figures_for_the_site():
         int(real["ConstructionProgress"] * 100), "{:,}".format(total))
     assert second == " · ".join("%s %s" % (name, "{:,}".format(amount)) for amount, name in left[:3])
     assert plugin.site_summary({**real, "ConstructionComplete": True}, "X") == ("X: finished", "")
+
+
+def colonisation_ship() -> dict:
+    """The game's real Docked line at a system's colonisation ship (from
+    BGS-Tally's tests), given a time."""
+    docked = json.loads(SHIP_DOCKED.read_text(encoding="utf-8"))
+    return {"timestamp": "2025-04-11T07:58:00Z", **docked}
+
+
+def test_a_colonisation_ship_is_shown_by_its_own_name_not_the_games_key():
+    out, _ = sender(Site())
+    watcher = plugin.Watcher(out)
+    docked = colonisation_ship()
+    assert docked["StationName"].startswith("$EXT_PANEL_ColonisationShip;")
+    assert docked["StationType"] == "SurfaceStation"
+    watcher.entry(MY_FID, docked)
+    watcher.entry(MY_FID, {**depot(), "MarketID": docked["MarketID"]})
+    assert watcher.site_lines[0].startswith("Judson Depot: ")
+    # A plain name, as another real station in that test journal has, is kept.
+    assert plugin.shown_name("Citroen Arsenal") == "Citroen Arsenal"
+    assert plugin.shown_name(None) is None and plugin.shown_name("$EXT_PANEL_ColonisationShip;") is None
+
+
+def test_batches_stay_well_under_the_web_servers_one_megabyte(monkeypatch):
+    # 500 real construction-site lists come to about 1.4 MB.
+    lines = [{**depot(), "timestamp": "2025-04-11T08:%02d:%02dZ" % divmod(n, 60)} for n in range(1, 501)]
+    items = [(n, MY_FID, line, colonisation_ship()) for n, line in enumerate(lines, start=1)]
+    assert len(json.dumps(lines)) > 1_000_000
+    out = plugin.batches(items)
+    assert len(out) >= 3 and [event for batch in out for event in batch.events] == lines
+    assert all(len(json.dumps(batch.body())) < 600_000 for batch in out)
+    assert [batch.last for batch in out][-1] == 500
+
+
+def test_a_batch_too_big_for_the_site_is_said():
+    site = Site(413)
+    out, told = sender(site)
+    out.add(MY_FID, samples()[0], None)
+    out.send_waiting()
+    assert told[-1] == "ED-Finder found some events too big to take (413)"
 
 
 def test_the_window_names_the_site_from_the_docking_and_clears_on_leaving():

@@ -16,4 +16,12 @@ and June 2026), copied unchanged from EDDI's tests,
 verbatim strings made single. Haul takes the hold size (`CargoCapacity`) from
 them.
 
+`bgs-tally-colonisation-ship-docked.jsonl`: the game's `Docked` line at a
+system's colonisation ship, the first `Docked` at one in BGS-Tally's test
+journal
+[`tests/journal_config/colonisation_build_events.json`](https://github.com/aussig/BGS-Tally/blob/a1b9491689d0a511d4e7403b26702f7f20766933/tests/journal_config/colonisation_build_events.json)
+(MIT), copied unchanged onto one line. The game names the ship with a key
+first (`$EXT_PANEL_ColonisationShip; ...`) and reports a wrong `StationType`.
+It has no `timestamp`; the tests give it one when they send it.
+
 `tests/test_plugin_events.py` sends them as ED-Finder's EDMC plugin would.

@@ -27,6 +27,7 @@ import math
 import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -46,6 +47,7 @@ from tests.test_plugin_events import (  # noqa: E402,F401
     ADDRESS, MINE, MY_FID, THEIRS, depot_lists, docked_at, events_database, loadouts, on_the_site, the_site)
 
 HAUL = "/api/v1/haul"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -233,6 +235,35 @@ def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(dat
     assert together[biggest]["to_buy"] == max(
         0, together[biggest]["left"] - left[biggest] // 2)
     assert answer["together"]["to_buy_t"] == sum(good["to_buy"] for good in together.values())
+
+
+def test_a_colonisation_ship_is_shown_by_its_own_name_and_kind(database):
+    """The game names a system's colonisation ship with a key first and
+    reports a wrong StationType; the page shows the name and the right kind.
+    The Docked line is real (BGS-Tally's tests)."""
+    docked = json.loads((ROOT / "tests" / "fixtures" / "haul" / "bgs-tally-colonisation-ship-docked.jsonl")
+                        .read_text(encoding="utf-8"))
+    docked["timestamp"] = "2025-04-11T09:59:00Z"
+    first, _ = depot_lists()
+
+    async def scenario(client, key):
+        await send(client, key, [docked, {**first, "MarketID": docked["MarketID"],
+                                          "timestamp": "2025-04-11T10:00:00Z"}])
+        return (await haul(client)).json()
+
+    (build,) = session(database, scenario)["builds"]
+    assert (build["site_name"], build["site_type"]) == ("Judson Depot", "ColonisationShip")
+    # What the game wrote is kept as it wrote it.
+    assert database.execute("SELECT site_name, site_type FROM v3_private.haul_site_reading").fetchone() == (
+        docked["StationName"], "SurfaceStation")
+
+
+def test_site_names_are_shown_as_the_game_shows_them():
+    assert builds.shown_site("$EXT_PANEL_ColonisationShip; Judson Depot", "SurfaceStation") == (
+        "Judson Depot", "ColonisationShip")
+    # A plain name, as another real station in BGS-Tally's test journal has, is kept.
+    assert builds.shown_site("Citroen Arsenal", "SurfaceStation") == ("Citroen Arsenal", "SurfaceStation")
+    assert builds.shown_site(None, None) == (None, None)
 
 
 def test_a_member_sees_only_their_own_builds(database):
