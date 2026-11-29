@@ -1,0 +1,382 @@
+<script lang="ts">
+  // The Haul page ("Haul — design", step 4): the member's unfinished builds,
+  // what each still needs, and all of them together. Every figure is the
+  // game's own list from the member's newest docking at the site, sent by
+  // ED-Finder's EDMC plugin.
+  import { onDestroy } from 'svelte';
+  import { resolve } from '$app/paths';
+  import { ApiError } from '@ed-finder/api-client/core';
+  import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
+  import {
+    asOf,
+    buildNames,
+    percentDone,
+    showsCarrier,
+    showsHold,
+    siteType,
+    tonnes,
+    tripsText,
+  } from './haul';
+  import type { HaulBuild } from '$lib/api/client';
+
+  /** "Site, System" once both are known; otherwise whichever is. */
+  function buildTitle(build: HaulBuild): string {
+    if (build.site_name && build.system_name)
+      return `${build.site_name}, ${build.system_name}`;
+    return build.site_name ?? build.system_name ?? 'A construction site';
+  }
+
+  let answer = $state<HaulAnswer | null>(null);
+  let loading = $state(false);
+  let notReady = $state(false);
+  let problem = $state<string | null>(null);
+  let chosen = $state<number | 'all'>('all');
+  let wasAuthenticated = false;
+  let generation = 0;
+
+  const builds = $derived(answer?.builds ?? []);
+  const chosenBuild = $derived(
+    chosen === 'all'
+      ? null
+      : (builds.find((build) => build.market_id === chosen) ?? null),
+  );
+  const table = $derived<HaulTable | null>(
+    chosenBuild ? chosenBuild.needs : (answer?.together ?? null),
+  );
+  const carrierColumn = $derived(table ? showsCarrier(table) : false);
+  const holdColumn = $derived(table ? showsHold(table) : false);
+  // Until the carrier or the hold is known, still to buy is still needed:
+  // one column says it.
+  const buyColumn = $derived(carrierColumn || holdColumn);
+
+  function explain(cause: unknown): string {
+    if (cause instanceof ApiError) {
+      const detail =
+        cause.body && typeof cause.body === 'object' && 'detail' in cause.body
+          ? (cause.body as { detail: unknown }).detail
+          : null;
+      if (typeof detail === 'string') return detail;
+    }
+    return cause instanceof Error ? cause.message : String(cause);
+  }
+
+  async function refresh(): Promise<void> {
+    const mine = ++generation;
+    loading = true;
+    problem = null;
+    try {
+      const next = await getHaul();
+      if (mine !== generation) return;
+      answer = next;
+      notReady = false;
+      if (
+        chosen !== 'all' &&
+        !next.builds.some((build) => build.market_id === chosen)
+      )
+        chosen = 'all';
+    } catch (cause) {
+      if (mine !== generation) return;
+      if (cause instanceof ApiError && cause.status === 503) notReady = true;
+      else problem = explain(cause);
+    } finally {
+      if (mine === generation) loading = false;
+    }
+  }
+
+  $effect(() => {
+    const authenticated = $auth.authenticated;
+    if (!authenticated) {
+      wasAuthenticated = false;
+      answer = null;
+      return;
+    }
+    if (!wasAuthenticated) {
+      wasAuthenticated = true;
+      void refresh();
+    }
+  });
+
+  onDestroy(() => {
+    generation += 1;
+  });
+</script>
+
+{#if $auth.loading}
+  <p role="status">Loading your account…</p>
+{:else if !$auth.authenticated}
+  <section class="identity-panel">
+    <h2>Sign in to see your builds</h2>
+    <p class="state-copy">
+      Haul lists the construction sites you are working on. Use the sign-in
+      button above to continue with Frontier.
+    </p>
+  </section>
+{:else if notReady}
+  <p role="status" data-testid="haul-not-ready">
+    Haul is not ready on this site yet.
+  </p>
+{:else if answer === null}
+  {#if problem}
+    <p role="alert" data-testid="haul-problem">{problem}</p>
+  {:else}
+    <p aria-live="polite">Loading your builds…</p>
+  {/if}
+{:else}
+  <div class="haul-bar">
+    <p class="state-copy" data-testid="haul-hold">
+      {#if answer.hold_size_t}
+        Trips are counted at your ship's hold of {tonnes(answer.hold_size_t)},
+        {asOf(answer.hold_size_at)}.
+      {:else}
+        Haul learns your ship's hold size when the plugin sees your ship; until
+        then it cannot count trips.
+      {/if}
+    </p>
+    <button
+      type="button"
+      class="secondary-button"
+      onclick={() => void refresh()}
+      disabled={loading}
+      data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
+    >
+  </div>
+  {#if problem}
+    <p role="alert" data-testid="haul-problem">{problem}</p>
+  {/if}
+  {#if builds.length === 0}
+    <section class="identity-panel" data-testid="haul-empty">
+      <h2>No builds yet</h2>
+      <p class="state-copy">
+        Haul lists the construction sites you dock at while ED-Finder's plugin
+        for EDMC is running. Get the plugin and a key on your
+        <a href={resolve('/account')}>Account page</a>, then dock at a site, or
+        press Send past journals in the plugin's settings.
+      </p>
+    </section>
+  {:else}
+    <div class="haul-layout">
+      <nav class="haul-builds" aria-label="Your builds">
+        <ul>
+          <li>
+            <button
+              type="button"
+              class="haul-build"
+              aria-pressed={chosen === 'all'}
+              onclick={() => (chosen = 'all')}
+              data-testid="haul-all"
+            >
+              <strong>All builds together</strong>
+              <span
+                >{builds.length === 1 ? '1 build' : `${builds.length} builds`}
+                · {tonnes(answer.together.left_t)} still needed</span
+              >
+            </button>
+          </li>
+          {#each builds as build (build.market_id)}
+            {@const names = buildNames(build)}
+            <li>
+              <button
+                type="button"
+                class="haul-build"
+                aria-pressed={chosen === build.market_id}
+                onclick={() => (chosen = build.market_id)}
+                data-testid={`haul-build-${build.market_id}`}
+              >
+                <strong>{names.system}</strong>
+                <span
+                  >{[names.site, siteType(build.site_type)]
+                    .filter(Boolean)
+                    .join(' · ')}</span
+                >
+                <span class="haul-progress">
+                  <meter
+                    min="0"
+                    max="100"
+                    value={percentDone(build.progress)}
+                    aria-label={`${names.site}: share done`}
+                  ></meter>
+                  {percentDone(build.progress)}% done · {tonnes(
+                    build.needs.left_t,
+                  )} still needed
+                </span>
+                <small>{asOf(build.read_at)}</small>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </nav>
+      {#if table}
+        <section class="haul-needs" aria-labelledby="haul-needs-heading">
+          <h2 id="haul-needs-heading">
+            {chosenBuild ? buildTitle(chosenBuild) : 'All builds together'}
+          </h2>
+          <p class="state-copy">
+            {#if chosenBuild}
+              The game's own list from your last docking there, {asOf(
+                chosenBuild.read_at,
+              )}.
+            {:else}
+              Every build's list added up. What is on your carrier and in your
+              hold is counted once.
+            {/if}
+          </p>
+          {#if table.goods.length === 0}
+            <p class="state-copy">Nothing more is needed.</p>
+          {:else}
+            <div class="haul-table-scroll">
+              <table class="haul-table" data-testid="haul-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Good</th>
+                    <th scope="col">Still needed</th>
+                    {#if carrierColumn}<th scope="col">On your carrier</th>{/if}
+                    {#if holdColumn}<th scope="col">In your hold</th>{/if}
+                    {#if buyColumn}<th scope="col">Still to buy</th>{/if}
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each table.goods as good (good.symbol)}
+                    <tr>
+                      <th scope="row">{good.name ?? good.symbol}</th>
+                      <td>{tonnes(good.left)}</td>
+                      {#if carrierColumn}<td>{tonnes(good.carrier ?? 0)}</td
+                        >{/if}
+                      {#if holdColumn}<td>{tonnes(good.hold ?? 0)}</td>{/if}
+                      {#if buyColumn}<td>{tonnes(good.to_buy)}</td>{/if}
+                    </tr>
+                  {/each}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total</th>
+                    <td data-testid="haul-left-total">{tonnes(table.left_t)}</td
+                    >
+                    {#if carrierColumn}<td></td>{/if}
+                    {#if holdColumn}<td></td>{/if}
+                    {#if buyColumn}<td data-testid="haul-buy-total"
+                        >{tonnes(table.to_buy_t)}</td
+                      >{/if}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <p class="state-copy" data-testid="haul-trips">
+              {#if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
+                About {tripsText(table.trips)} at your hold of {tonnes(
+                  answer.hold_size_t,
+                )}.
+              {:else}
+                Trips are counted once Haul knows your ship's hold size.
+              {/if}
+              {#if !carrierColumn && !holdColumn}
+                Your carrier and your hold are not taken off yet: that comes
+                with the plugin's next version.
+              {/if}
+            </p>
+          {/if}
+        </section>
+      {/if}
+    </div>
+  {/if}
+{/if}
+
+<style>
+  .haul-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .haul-layout {
+    display: grid;
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+  .haul-builds ul {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .haul-build {
+    display: grid;
+    gap: 0.25rem;
+    width: 100%;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .haul-build[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--panel-raised);
+  }
+  .haul-build span,
+  .haul-build small {
+    color: var(--text-muted);
+  }
+  .haul-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .haul-progress meter {
+    width: 5rem;
+  }
+  .haul-needs h2 {
+    margin: 0 0 0.25rem;
+    font-size: clamp(1.2rem, 2.2vw, 1.8rem);
+  }
+  .haul-table-scroll {
+    overflow-x: auto;
+  }
+  .haul-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .haul-table th,
+  .haul-table td {
+    padding: 0.45rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .haul-table th[scope='row'],
+  .haul-table thead th:first-child {
+    text-align: left;
+  }
+  .haul-table thead th {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+  .haul-table tfoot th,
+  .haul-table tfoot td {
+    font-weight: 700;
+    border-bottom: none;
+  }
+  @media (max-width: 760px) {
+    .haul-table th,
+    .haul-table td {
+      padding: 0.45rem 0.35rem;
+    }
+    .haul-table th[scope='row'] {
+      white-space: normal;
+    }
+    .haul-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .haul-bar {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>

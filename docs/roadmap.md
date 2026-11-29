@@ -101,8 +101,8 @@ What was decided on 28 November:
 | 1 | The tables (migration `034`; the ship's table added in 4a) | Built 28 November; applied on the Pi after the next full backup |
 | 2 | Plugin keys (2a) and the address that takes the plugin's data (2b) | Built 28 November |
 | 3 | The plugin | Built 28 November |
-| 4 | The Haul page: my builds, what each still needs, carrier and hold. Built as two pull requests: 4a the ship's table, the hold size and the commodity list; 4b the page | 4a built 28 November; 4b **next** |
-| 5 | Markets kept each night | To do |
+| 4 | The Haul page: my builds, what each still needs, carrier and hold. Built as two pull requests: 4a the ship's table, the hold size and the commodity list; 4b the page | Built 28 and 29 November |
+| 5 | Markets kept each night | **Next** |
 | 6 | Where to buy and fewest stops | To do |
 | 7 | The carrier figures in full | To do |
 | 8 | Sharing a build | To do |

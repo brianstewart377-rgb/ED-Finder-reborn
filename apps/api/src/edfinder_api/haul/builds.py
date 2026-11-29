@@ -1,0 +1,185 @@
+"""What a member's builds still need: the Haul page ("Haul — design", step 4).
+
+A build is a construction site the member has docked at. Its list is the
+member's newest reading of the site: the game's own figures, so what is left
+of a good is simply needed minus delivered (the first rule of Haul; deliveries
+are never added up). A build whose newest reading says it is complete or
+failed is no longer listed.
+
+Beside each good, what is already on the member's own carrier and in the
+ship's hold, and so what is still to buy. Those figures are counted toward
+each build on its own, and once in "all builds together", where every
+build's needs are added up first. Until the carrier and the hold are known
+(step 7) their columns are empty and nothing is taken off.
+
+Trips are the tonnes still to deliver divided by the hold size of the ship
+the member flies now, rounded up: every tonne left has to be carried to the
+site in the ship's hold, from wherever it is bought or stored.
+
+All SQL is parameterised. Nothing is worked out ahead: the lists are a few
+hundred rows per member.
+"""
+from __future__ import annotations
+
+import json
+import math
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Mapping, Optional, Sequence
+
+
+@dataclass(frozen=True)
+class Good:
+    symbol: str
+    name: Optional[str]
+    required: int
+    provided: int
+    left: int
+    carrier: Optional[int]
+    hold: Optional[int]
+    to_buy: int
+
+
+@dataclass
+class Table:
+    goods: list[Good] = field(default_factory=list)
+    left_t: int = 0
+    to_buy_t: int = 0
+    trips: Optional[int] = None
+
+
+@dataclass
+class Build:
+    market_id: int
+    read_at: datetime
+    system_id64: Optional[int]
+    system_name: Optional[str]
+    site_name: Optional[str]
+    site_type: Optional[str]
+    progress: float
+    table: Table
+
+
+@dataclass
+class Haul:
+    hold_size_t: Optional[int]
+    hold_size_at: Optional[datetime]
+    hold_at: Optional[datetime]
+    carrier_at: Optional[datetime]
+    builds: list[Build]
+    together: Table
+
+
+def trips(left_t: int, hold_size_t: Optional[int]) -> Optional[int]:
+    """Trips at the hold size, or None when there is no hold size to count by."""
+    if not hold_size_t or hold_size_t <= 0:
+        return None
+    return math.ceil(left_t / hold_size_t)
+
+
+def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
+          carrier: Optional[Mapping[str, int]], hold: Optional[Mapping[str, int]],
+          hold_size_t: Optional[int]) -> Table:
+    """The goods still needed, biggest first. ``needs`` holds each good's
+    symbol, required and provided; ``carrier`` and ``hold`` are None when not
+    known, so their columns stay empty and nothing is taken off."""
+    goods = []
+    for need in needs:
+        required, provided = int(need["required"]), int(need["provided"])
+        left = max(0, required - provided)
+        if left == 0:
+            continue
+        symbol = need["symbol"]
+        on_carrier = None if carrier is None else int(carrier.get(symbol, 0))
+        in_hold = None if hold is None else int(hold.get(symbol, 0))
+        to_buy = max(0, left - (on_carrier or 0) - (in_hold or 0))
+        goods.append(Good(symbol, names.get(symbol), required, provided, left, on_carrier, in_hold, to_buy))
+    goods.sort(key=lambda good: (-good.left, good.name or good.symbol))
+    left_t = sum(good.left for good in goods)
+    return Table(goods, left_t, sum(good.to_buy for good in goods), trips(left_t, hold_size_t))
+
+
+def added_up(lists: Sequence[Sequence[Mapping[str, Any]]]) -> list[dict]:
+    """Every build's needs added up, good by good. A build never counts as
+    having had more delivered than it needed, so what is left of a good is
+    the sum of what is left at each build."""
+    summed: dict[str, dict] = {}
+    for needs in lists:
+        for need in needs:
+            entry = summed.setdefault(need["symbol"], {"symbol": need["symbol"], "required": 0, "provided": 0})
+            required = int(need["required"])
+            entry["required"] += required
+            entry["provided"] += min(int(need["provided"]), required)
+    return list(summed.values())
+
+
+async def ready(conn: Any) -> bool:
+    """Whether migration 034 has made the tables the page reads."""
+    return bool(await conn.fetchval(
+        "SELECT to_regclass('v3_private.haul_site_reading') IS NOT NULL "
+        "AND to_regclass('v3_private.haul_ship') IS NOT NULL "
+        "AND to_regclass('v3_private.haul_carrier_stock') IS NOT NULL "
+        "AND to_regclass('v3_vocab.commodity') IS NOT NULL"))
+
+
+async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> Haul:
+    """The member's builds, each with its newest reading, and all of them
+    together. ``galaxy_schema`` is the published galaxy's schema, for the
+    systems' names, or None."""
+    readings = await conn.fetch(
+        """
+        SELECT DISTINCT ON (market_id)
+               market_id, read_at, system_id64, site_name, site_type, progress, complete, failed, needs
+          FROM v3_private.haul_site_reading
+         WHERE owner_account_id = $1
+         ORDER BY market_id, read_at DESC
+        """, account_id)
+    open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
+    open_ones.sort(key=lambda row: row["read_at"], reverse=True)
+
+    ship = await conn.fetchrow(
+        "SELECT hold_size_t, hold_size_at, hold, hold_at FROM v3_private.haul_ship WHERE owner_account_id = $1",
+        account_id)
+    hold_size_t = ship["hold_size_t"] if ship else None
+    hold = None
+    if ship and ship["hold"] is not None:
+        hold = {}
+        for item in _json(ship["hold"]):
+            hold[item["symbol"]] = hold.get(item["symbol"], 0) + int(item["tonnes"])
+
+    stock = await conn.fetch(
+        "SELECT symbol, sum(tonnes)::bigint AS tonnes, min(source_at) AS source_at "
+        "  FROM v3_private.haul_carrier_stock WHERE owner_account_id = $1 GROUP BY symbol",
+        account_id)
+    carrier = {row["symbol"]: int(row["tonnes"]) for row in stock} if stock else None
+    carrier_at = min(row["source_at"] for row in stock) if stock else None
+
+    needs_of = {row["market_id"]: _json(row["needs"]) for row in open_ones}
+    symbols = sorted({need["symbol"] for needs in needs_of.values() for need in needs})
+    names = {row["symbol"]: row["display_name"] for row in await conn.fetch(
+        "SELECT symbol, display_name FROM v3_vocab.commodity WHERE symbol = ANY($1::text[])", symbols)}
+
+    system_names: dict[int, str] = {}
+    systems = sorted({row["system_id64"] for row in open_ones if row["system_id64"] is not None})
+    if galaxy_schema and systems:
+        # The schema name is checked by v3_schema.current_generation_schema.
+        system_names = {row["id64"]: row["name"] for row in await conn.fetch(
+            f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", systems)}
+
+    builds = [
+        Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
+              row["site_name"], row["site_type"], float(row["progress"]),
+              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t))
+        for row in open_ones]
+    together = table(added_up([needs_of[row["market_id"]] for row in open_ones]), names, carrier, hold,
+                     hold_size_t)
+    return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
+                carrier_at, builds, together)
+
+
+def _json(value: Any) -> Any:
+    """asyncpg gives jsonb as text unless a codec is set."""
+    if isinstance(value, str):
+        return json.loads(value)
+    return value

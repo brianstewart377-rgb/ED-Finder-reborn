@@ -1193,6 +1193,128 @@ export type HttpValidationError = {
 };
 
 /**
+ * HaulAnswer
+ */
+export type HaulAnswer = {
+    /**
+     * Hold Size T
+     */
+    hold_size_t?: number | null;
+    /**
+     * Hold Size At
+     */
+    hold_size_at?: string | null;
+    /**
+     * Hold At
+     */
+    hold_at?: string | null;
+    /**
+     * Carrier At
+     */
+    carrier_at?: string | null;
+    /**
+     * Builds
+     */
+    builds: Array<HaulBuild>;
+    together: HaulTable;
+};
+
+/**
+ * HaulBuild
+ */
+export type HaulBuild = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Site Name
+     */
+    site_name?: string | null;
+    /**
+     * Site Type
+     */
+    site_type?: string | null;
+    /**
+     * Progress
+     */
+    progress: number;
+    needs: HaulTable;
+};
+
+/**
+ * HaulGood
+ */
+export type HaulGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Required
+     */
+    required: number;
+    /**
+     * Provided
+     */
+    provided: number;
+    /**
+     * Left
+     */
+    left: number;
+    /**
+     * Carrier
+     */
+    carrier?: number | null;
+    /**
+     * Hold
+     */
+    hold?: number | null;
+    /**
+     * To Buy
+     */
+    to_buy: number;
+};
+
+/**
+ * HaulTable
+ */
+export type HaulTable = {
+    /**
+     * Goods
+     */
+    goods: Array<HaulGood>;
+    /**
+     * Left T
+     */
+    left_t: number;
+    /**
+     * To Buy T
+     */
+    to_buy_t: number;
+    /**
+     * Trips
+     */
+    trips?: number | null;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -5066,3 +5188,19 @@ export type DownloadPluginResponses = {
      */
     200: unknown;
 };
+
+export type GetHaulData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/haul';
+};
+
+export type GetHaulResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulAnswer;
+};
+
+export type GetHaulResponse = GetHaulResponses[keyof GetHaulResponses];

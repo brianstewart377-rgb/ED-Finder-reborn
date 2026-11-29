@@ -140,6 +140,7 @@ describe('What a visitor does', () => {
         ['Explore', '/explore'],
         ['Inspect', '/inspect'],
         ['Plan', '/plan'],
+        ['Haul', '/haul'],
       ]);
     });
     cy.get('a.journey-step').then(($steps) => {
