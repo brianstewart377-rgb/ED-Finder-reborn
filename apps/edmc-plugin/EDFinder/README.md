@@ -17,6 +17,15 @@ and what it still needs, as the game itself writes it.
 6. Press **Send past journals** once, so builds you started before installing
    the plugin appear too.
 
+## Two commanders at once
+
+If you play two commanders at once on one PC, link both to the same
+ED-Finder account (Account page, **Link another identity**). EDMC itself
+follows only the game you started last, so the plugin reads the game's
+journal folder on its own and follows every journal file the game is
+writing: both commanders are sent as you play, each as itself. EDMC's main
+window shows the site of the game EDMC follows.
+
 ## What it sends
 
 Only the journal events ED-Finder's Haul page uses: the colonisation events,
