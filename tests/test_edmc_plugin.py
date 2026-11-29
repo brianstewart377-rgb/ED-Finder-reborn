@@ -94,31 +94,45 @@ def test_the_plugin_sends_exactly_the_kinds_the_site_takes():
     assert plugin.BATCH_MAX == plugin_events.MAX_EVENTS
 
 
-def test_only_kinds_the_site_takes_with_a_commander_and_never_the_beta(monkeypatch):
-    site = Site()
-    out, _ = sender(site)
-    watcher = plugin.Watcher(out)
+def commander(fid: str, when: str = "2025-04-11T07:00:00Z") -> dict:
+    return {"timestamp": when, "event": "Commander", "FID": fid, "Name": "Test Pilot"}
+
+
+def test_only_kinds_the_site_takes_and_only_once_the_commander_is_known():
+    out, _ = sender(Site())
+    reader = plugin.Reader(out)
     lines = samples()
-    watcher.entry(MY_FID, {"timestamp": "2025-04-11T07:59:00Z", "event": "FSDJump", "StarSystem": "Sol"})
-    watcher.entry(MY_FID, docked_at(lines[-2]["MarketID"]))
+    # Before the file says whose it is, nothing is queued.
+    reader.line(json.dumps(lines[0]))
+    reader.line(json.dumps(commander(MY_FID)))
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:59:00Z", "event": "FSDJump", "StarSystem": "Sol"}))
+    reader.line(json.dumps(docked_at(lines[-2]["MarketID"])))
     for line in lines:
-        watcher.entry(MY_FID, line)
-    watcher.entry(MY_FID, lines[0], is_beta=True)
-    watcher.entry(None, lines[0])
-    watcher.entry("not-a-fid", lines[0])
+        reader.line(json.dumps(line))
+    reader.line("not json")
+    reader.line("[]")
     queued = [(item[1], item[2]["event"]) for item in out.items]
-    assert queued == [(MY_FID, "Docked")] + [(MY_FID, line["event"]) for line in lines]
-    # Each event goes with the last docking before it.
-    assert out.items[0][3] is None and all(item[3]["event"] == "Docked" for item in list(out.items)[1:])
+    assert queued == [(MY_FID, "Commander"), (MY_FID, "Docked")] + [(MY_FID, line["event"]) for line in lines]
+    # Each event goes with the last docking before it, and none after leaving.
+    assert all(item[3]["event"] == "Docked" for item in list(out.items)[2:])
+    reader.line(json.dumps({"timestamp": "2025-04-11T09:00:00Z", "event": "Undocked"}))
+    reader.line(json.dumps(lines[0]))
+    assert out.items[-1][3] is None
+
+
+def test_the_games_beta_journals_are_never_read(tmp_path):
+    (tmp_path / "JournalBeta.2025-04-11T070000.01.log").write_text(json.dumps(commander(MY_FID)) + "\n")
+    (tmp_path / "Journal.2025-04-11T070000.01.log").write_text(json.dumps(commander(MY_FID)) + "\n")
+    assert [path.name for path in plugin.journal_files(tmp_path)] == ["Journal.2025-04-11T070000.01.log"]
 
 
 def test_whose_journal_it_is_is_sent_and_nothing_else_about_the_player():
     out, _ = sender(Site())
-    watcher = plugin.Watcher(out)
-    watcher.entry(MY_FID, {"timestamp": "2025-04-11T07:00:00Z", "event": "LoadGame", "FID": MY_FID,
-                           "Commander": "Test Pilot", "Credits": 123456789, "Loan": 0, "ShipName": "Test"})
-    watcher.entry(MY_FID, {"timestamp": "2025-04-11T07:00:01Z", "event": "Commander", "FID": MY_FID,
-                           "Name": "Test Pilot"})
+    reader = plugin.Reader(out)
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:00:00Z", "event": "LoadGame", "FID": MY_FID,
+                            "Commander": "Test Pilot", "Credits": 123456789, "Loan": 0, "ShipName": "Test"}))
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:00:01Z", "event": "Commander", "FID": MY_FID,
+                            "Name": "Test Pilot"}))
     assert [item[2] for item in out.items] == [
         {"timestamp": "2025-04-11T07:00:00Z", "event": "LoadGame", "FID": MY_FID},
         {"timestamp": "2025-04-11T07:00:01Z", "event": "Commander", "FID": MY_FID}]
@@ -255,13 +269,12 @@ def colonisation_ship() -> dict:
 
 
 def test_a_colonisation_ship_is_shown_by_its_own_name_not_the_games_key():
-    out, _ = sender(Site())
-    watcher = plugin.Watcher(out)
+    watcher = plugin.Watcher()
     docked = colonisation_ship()
     assert docked["StationName"].startswith("$EXT_PANEL_ColonisationShip;")
     assert docked["StationType"] == "SurfaceStation"
-    watcher.entry(MY_FID, docked)
-    watcher.entry(MY_FID, {**depot(), "MarketID": docked["MarketID"]})
+    watcher.entry(docked)
+    watcher.entry({**depot(), "MarketID": docked["MarketID"]})
     assert watcher.site_lines[0].startswith("Judson Depot: ")
     # A construction site is shown by its own name (a real one, from BGS-Tally's tests).
     assert plugin.shown_name("Orbital Construction Site: Womack Landing") == "Womack Landing"
@@ -290,14 +303,99 @@ def test_a_batch_too_big_for_the_site_is_said():
 
 
 def test_the_window_names_the_site_from_the_docking_and_clears_on_leaving():
-    out, _ = sender(Site())
-    watcher = plugin.Watcher(out)
+    watcher = plugin.Watcher()
     real = depot()
-    watcher.entry(MY_FID, docked_at(real["MarketID"]))
-    assert watcher.entry(MY_FID, real) is True
+    watcher.entry(docked_at(real["MarketID"]))
+    assert watcher.entry(real) is True
     assert watcher.site_lines[0].startswith("Construction site: ")
-    assert watcher.entry(MY_FID, {"timestamp": "2025-04-11T09:00:00Z", "event": "Undocked"}) is True
+    assert watcher.entry({"timestamp": "2025-04-11T09:00:00Z", "event": "Undocked"}) is True
     assert watcher.site_lines == ("", "")
+    # The game's beta is not shown.
+    assert watcher.entry(real, is_beta=True) is False
+
+
+# -- two games at once on one PC ---------------------------------------------------------------
+
+
+class Clock:
+    def __init__(self, now: float):
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def write(path, *entries, end="\n"):
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write("\n".join(json.dumps(entry) for entry in entries) + end)
+
+
+def test_both_games_on_one_pc_are_followed_each_as_its_own_commander(tmp_path):
+    """Two journal files written at once, as two games on one PC write them:
+    each line is sent once, with its own file's commander and docking, as soon
+    as the game has finished writing it."""
+    lines = samples()
+    mine = tmp_path / "Journal.2025-04-11T070000.01.log"
+    theirs = tmp_path / "Journal.2025-04-11T070100.01.log"
+    write(mine, commander(MY_FID), docked_at(lines[3]["MarketID"]))
+    write(theirs, commander(OTHER_FID, "2025-04-11T07:01:00Z"))
+    out, _ = sender(Site())
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(mine.stat().st_mtime + 5))
+    assert follower.look() == 3
+
+    # The game is part way through writing a line: it waits for the next look.
+    write(mine, lines[3])
+    write(theirs, lines[4])
+    with mine.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(lines[1])[:40])
+    assert follower.look() == 2
+    with mine.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(lines[1])[40:] + "\n")
+    assert follower.look() == 1
+    assert follower.look() == 0
+
+    sent = [(item[1], item[2]["event"], item[3] and item[3]["MarketID"]) for item in out.items]
+    assert sent == [
+        (MY_FID, "Commander", None), (MY_FID, "Docked", None), (OTHER_FID, "Commander", None),
+        (MY_FID, plugin.DEPOT, lines[3]["MarketID"]), (OTHER_FID, plugin.DEPOT, None),
+        (MY_FID, lines[1]["event"], lines[3]["MarketID"])]
+
+
+def test_files_from_before_the_plugin_started_and_files_left_alone(tmp_path):
+    lines = samples()
+    old = tmp_path / "Journal.2025-04-10T070000.01.log"
+    recent = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(old, commander(MY_FID), lines[0])
+    write(recent, commander(MY_FID), lines[1])
+    now = recent.stat().st_mtime + 60
+    os.utime(old, (now - plugin.FOLLOW_RECENT_SECONDS - 60,) * 2)
+    clock = Clock(now)
+    out, _ = sender(Site())
+    follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
+    # A file written to lately is read from its start; an old one is left to
+    # "Send past journals".
+    assert follower.look() == 2
+    assert [item[2]["timestamp"] for item in out.items] == ["2025-04-11T07:00:00Z", lines[1]["timestamp"]]
+    assert follower.files[old.name].done
+    # A file the game has stopped writing is no longer looked at.
+    clock.now = now + plugin.FOLLOW_RECENT_SECONDS + 1
+    assert follower.look() == 0 and follower.files[recent.name].done
+
+
+def test_nothing_is_read_while_edmc_does_not_know_the_journal_folder():
+    out, _ = sender(Site())
+    assert plugin.Follower(lambda: None, out).look() == 0 and not out.items
+
+
+def test_a_file_that_became_shorter_is_read_again(tmp_path):
+    lines = samples()
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID), lines[0], lines[1])
+    out, _ = sender(Site())
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(path.stat().st_mtime))
+    assert follower.look() == 3
+    path.write_text(json.dumps(commander(MY_FID)) + "\n", encoding="utf-8")
+    assert follower.look() == 1
 
 
 # -- the download -----------------------------------------------------------------------------

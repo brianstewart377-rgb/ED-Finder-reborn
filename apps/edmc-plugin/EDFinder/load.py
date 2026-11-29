@@ -9,13 +9,19 @@ Set up: make a key on ED-Finder's Account page, open EDMC's settings, the
 "ED-Finder" tab, and paste the key there. "Test connection" says whether it
 works. "Send past journals" sends what is already on this PC.
 
+The plugin reads the game's journal folder itself and follows every journal
+file the game is writing. EDMC follows only the game started last, so with
+two games running at once on one PC (two commanders hauling together) EDMC
+alone would see only one of them; this way both are sent, each with its own
+commander. EDMC's own journal feed is used only for the window.
+
 What is sent, and nothing else: the journal events listed in ``KINDS``, with
 your commander's Frontier ID so the site can check the commander is linked to
 your account, and the last station you docked at, so a construction site can
 be named. Nothing is sent from the game's beta.
 
-The work of sending happens on one background thread, as EDMC's rules for
-plugins require; the window is only ever changed from EDMC's main thread.
+The reading and the sending happen on background threads, as EDMC's rules
+for plugins require; the window is only ever changed from EDMC's main thread.
 
 ED-Finder's own code ("Haul — design", step 3). The way of sending (one
 thread, a queue, batches, a key) follows the pattern of techno314/carrier-ops;
@@ -34,7 +40,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.1.2"
+VERSION = "0.2.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -57,6 +63,12 @@ BATCH_MAX = 500
 # this many bytes of events.
 BATCH_BYTES = 400_000
 SEND_EVERY_SECONDS = 5.0
+# How often the journal folder is looked at for new lines.
+FOLLOW_EVERY_SECONDS = 2.0
+# Journal files written to this recently when the plugin starts are read from
+# their start (a game started before EDMC); older ones are left to "Send past
+# journals". A file not written to for this long is no longer looked at.
+FOLLOW_RECENT_SECONDS = 2 * 60 * 60
 QUEUE_MAX = 20_000
 RETRY_SECONDS = (5, 15, 60, 300)
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
@@ -273,22 +285,19 @@ class Sender:
 
 
 class Watcher:
-    """Turns journal entries into queued events and keeps what the window shows."""
+    """Keeps what EDMC's window shows about the construction site you are
+    docked at, from EDMC's own journal feed. Sending is the Follower's."""
 
-    def __init__(self, sender: Sender):
-        self.sender = sender
+    def __init__(self) -> None:
         self.docked: Optional[dict] = None
         self.site_lines: tuple[str, str] = ("", "")
 
-    def entry(self, fid: Optional[str], entry: dict, is_beta: bool = False) -> bool:
-        """Queue one journal entry if ED-Finder takes it. True when the site
-        summary changed."""
+    def entry(self, entry: dict, is_beta: bool = False) -> bool:
+        """True when the site summary changed."""
         if is_beta or not isinstance(entry, dict):
             return False
         kind = entry.get("event")
         changed = False
-        if kind in KINDS and fid and FID.fullmatch(fid):
-            self.sender.add(fid, slim(entry), self.docked)
         if kind == "Docked":
             self.docked = dict(entry)
             if "ConstructionDepot" not in str(entry.get("StationType") or ""):
@@ -314,34 +323,51 @@ def journal_files(folder: Path) -> list[Path]:
     return sorted(path for path in folder.iterdir() if JOURNAL_FILE.fullmatch(path.name))
 
 
+class Reader:
+    """Reads one journal file's lines in order, knowing whose file it is (its
+    Commander or LoadGame line) and where that commander last docked, and
+    queues the events ED-Finder takes."""
+
+    def __init__(self, sender: Sender):
+        self.sender = sender
+        self.fid: Optional[str] = None
+        self.docked: Optional[dict] = None
+
+    def line(self, text: str) -> bool:
+        """One line of the file. True when an event was queued."""
+        try:
+            entry = json.loads(text)
+        except ValueError:
+            return False
+        if not isinstance(entry, dict):
+            return False
+        kind = entry.get("event")
+        if kind in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
+            self.fid = entry["FID"]
+        queued = False
+        if kind in KINDS and self.fid and FID.fullmatch(self.fid):
+            self.sender.add(self.fid, slim(entry), self.docked)
+            queued = True
+        if kind == "Docked":
+            self.docked = entry
+        elif kind == "Undocked":
+            self.docked = None
+        return queued
+
+
 def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None]) -> int:
     """Queue the events ED-Finder takes from every journal file in the folder,
     each with the commander and docking of its own file. Returns how many."""
     count = 0
     files = journal_files(folder)
     for number, path in enumerate(files, start=1):
-        fid: Optional[str] = None
-        docked: Optional[dict] = None
+        reader = Reader(sender)
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError as failure:
             logger.info("ED-Finder: could not read %s: %s", path.name, failure)
             continue
-        for line in lines:
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict):
-                continue
-            kind = entry.get("event")
-            if kind in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
-                fid = entry["FID"]
-            if kind in KINDS and fid and FID.fullmatch(fid):
-                sender.add(fid, slim(entry), docked)
-                count += 1
-            if kind == "Docked":
-                docked = entry
+        count += sum(1 for line in lines if reader.line(line))
         if number % 20 == 0:
             tell("Reading past journals: %d of %d files" % (number, len(files)))
     tell("Past journals queued: %s events from %d files" % ("{:,}".format(count), len(files)))
@@ -349,11 +375,106 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
     return count
 
 
+class Followed:
+    """How far one journal file has been read."""
+
+    def __init__(self, sender: Sender, offset: int, changed_at: float):
+        self.reader = Reader(sender)
+        self.offset = offset
+        self.changed_at = changed_at
+        self.done = False
+
+
+class Follower:
+    """Follows every journal file the game is writing, as the game writes it.
+
+    Each look (``look``) reads the new whole lines of each file written to
+    lately; a line the game has not finished writing waits for the next look.
+    Files already there when the plugin starts are read from their start if
+    written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone."""
+
+    def __init__(self, folder: Callable[[], Optional[Path]], sender: Sender,
+                 clock: Callable[[], float] = time.time):
+        self.folder = folder
+        self.sender = sender
+        self.clock = clock
+        self.started = clock()
+        self.files: dict[str, Followed] = {}
+        self.thread: Optional[threading.Thread] = None
+        self.stopping = threading.Event()
+
+    def look(self) -> int:
+        """Read what is new; return how many events were queued."""
+        now = self.clock()
+        queued = 0
+        folder = self.folder()
+        if folder is None:
+            return 0
+        for path in journal_files(folder):
+            followed = self.files.get(path.name)
+            if followed is not None and followed.done:
+                continue
+            try:
+                size, changed_at = path.stat().st_size, path.stat().st_mtime
+            except OSError:
+                continue
+            if followed is None:
+                old = changed_at < self.started - FOLLOW_RECENT_SECONDS
+                followed = Followed(self.sender, size if old else 0, changed_at)
+                followed.done = old
+                self.files[path.name] = followed
+                if old:
+                    continue
+            if size < followed.offset:
+                # The file is shorter than what was read: read it again.
+                followed.offset = 0
+                followed.reader = Reader(self.sender)
+            if size > followed.offset:
+                queued += self._read_new(path, followed)
+                followed.changed_at = changed_at
+            elif now - followed.changed_at > FOLLOW_RECENT_SECONDS:
+                followed.done = True
+        if queued:
+            self.sender.wake.set()
+        return queued
+
+    @staticmethod
+    def _read_new(path: Path, followed: Followed) -> int:
+        try:
+            with path.open("rb") as handle:
+                handle.seek(followed.offset)
+                data = handle.read()
+        except OSError as failure:
+            logger.info("ED-Finder: could not read %s: %s", path.name, failure)
+            return 0
+        end = data.rfind(b"\n")
+        if end < 0:
+            return 0
+        followed.offset += end + 1
+        text = data[:end].decode("utf-8", errors="replace")
+        return sum(1 for line in text.splitlines() if line.strip() and followed.reader.line(line))
+
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self.run, name="ED-Finder journals", daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stopping.set()
+
+    def run(self) -> None:
+        while not self.stopping.wait(FOLLOW_EVERY_SECONDS):
+            try:
+                self.look()
+            except Exception as failure:  # noqa: BLE001 - keep following whatever one look meets
+                logger.warning("ED-Finder: reading the journals failed: %s", failure)
+
+
 # -- EDMC's hooks ------------------------------------------------------------------------
 # Everything below needs EDMC; everything above can be tested without it.
 
 _sender: Optional[Sender] = None
 _watcher: Optional[Watcher] = None
+_follower: Optional[Follower] = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
@@ -407,15 +528,26 @@ def _show_site() -> None:
     _ui["goods"]["text"] = second
 
 
+def _journal_folder() -> Optional[Path]:
+    """The game's journal folder as EDMC knows it; None when EDMC does not."""
+    config = _config()
+    folder = config.get_str("journaldir") or config.default_journal_dir
+    return Path(folder) if folder else None
+
+
 def plugin_start3(plugin_dir: str) -> str:
-    global _sender, _watcher
+    global _sender, _watcher, _follower
     _sender = Sender(_post, _settings, _tell)
-    _watcher = Watcher(_sender)
+    _watcher = Watcher()
+    _follower = Follower(_journal_folder, _sender)
     _sender.start()
+    _follower.start()
     return PLUGIN_NAME
 
 
 def plugin_stop() -> None:
+    if _follower is not None:
+        _follower.stop()
     if _sender is not None:
         _sender.stop()
 
@@ -505,8 +637,10 @@ def _test_connection(cmdr: str) -> None:
 def _send_past_journals() -> None:
     if _sender is None:
         return
-    config = _config()
-    folder = Path(config.get_str("journaldir") or config.default_journal_dir)
+    folder = _journal_folder()
+    if folder is None:
+        _say_in_prefs("EDMC does not know where the game's journals are: set the folder in EDMC's Configuration tab.")
+        return
     _say_in_prefs("Reading past journals… progress appears in EDMC's main window.")
     threading.Thread(target=queue_past_journals, args=(folder, _sender, _tell),
                      name="ED-Finder past journals", daemon=True).start()
@@ -522,8 +656,6 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
     fid = state.get("FID") if isinstance(state, dict) else None
     if fid:
         _last_fid["fid"] = fid
-    if _watcher.entry(fid, entry, is_beta):
+    if _watcher.entry(entry, is_beta):
         _show_site()
-    if entry.get("event") == DEPOT and _sender is not None:
-        _sender.wake.set()
     return None
