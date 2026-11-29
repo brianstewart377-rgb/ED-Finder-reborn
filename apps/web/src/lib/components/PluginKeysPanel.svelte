@@ -139,7 +139,7 @@
     <div class="identity-panel-heading">
       <div>
         <p class="eyebrow">Haul</p>
-        <h2 id="plugin-keys-heading">Keys for the EDMC plugin</h2>
+        <h2 id="plugin-keys-heading">The EDMC plugin</h2>
       </div>
     </div>
     <p class="identity-panel-copy">
@@ -148,16 +148,19 @@
       window. It needs a key: make one here and paste it into the plugin's
       settings. Make one key for each PC.
     </p>
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
+    <p>
+      <a
+        class="primary-button"
+        href="/api/v1/plugin/download"
+        download
+        data-testid="plugin-download">Download the EDMC plugin</a
+      >
+    </p>
+    <!-- eslint-enable svelte/no-navigation-without-resolve -->
     <ol class="plugin-steps" data-testid="plugin-steps">
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
       <li>
-        <a href="/api/v1/plugin/download" download data-testid="plugin-download"
-          >Download the plugin</a
-        > and unzip it.
-      </li>
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      <li>
-        In EDMC open File, Settings, Plugins, press Open, and put the
+        Unzip it. In EDMC open File, Settings, Plugins, press Open, and put the
         <code>EDFinder</code> folder there. Restart EDMC.
       </li>
       <li>
@@ -258,6 +261,14 @@
 {/if}
 
 <style>
+  .plugin-steps {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.75rem 0 1rem;
+    padding-left: 1.4rem;
+    list-style: decimal;
+    line-height: 1.5;
+  }
   .plugin-key-shown {
     border: 1px solid var(--border-strong, currentColor);
     border-radius: 6px;
