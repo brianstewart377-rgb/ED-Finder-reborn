@@ -4,10 +4,10 @@
   // game's own list from the member's newest docking at the site, sent by
   // ED-Finder's EDMC plugin.
   import { onDestroy } from 'svelte';
-  import { resolve } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
   import {
     asOf,
     buildNames,
@@ -149,12 +149,16 @@
       <h2>No builds yet</h2>
       <p class="state-copy">
         Haul lists the construction sites you dock at while ED-Finder's plugin
-        for EDMC is running. Get the plugin and a key on your
-        <a href={resolve('/account')}>Account page</a>, then dock at a site, or
-        press Send past journals in the plugin's settings.
+        for EDMC is running. Set it up below, then dock at a site, or press Send
+        past journals in the plugin's settings.
       </p>
     </section>
+    <PluginKeysPanel />
   {:else}
+    <details class="haul-setup" data-testid="haul-setup">
+      <summary>The EDMC plugin: download it, and your keys</summary>
+      <PluginKeysPanel />
+    </details>
     <div class="haul-layout">
       <nav class="haul-builds" aria-label="Your builds">
         <ul>
@@ -288,6 +292,14 @@
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;
+  }
+  .haul-setup {
+    margin-bottom: 1rem;
+  }
+  .haul-setup summary {
+    cursor: pointer;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
   }
   .haul-layout {
     display: grid;

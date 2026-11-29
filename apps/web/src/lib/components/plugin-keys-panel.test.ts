@@ -57,9 +57,12 @@ describe('keys for the EDMC plugin on the Account page', () => {
     const link = await screen.findByTestId('plugin-download');
     expect(link.getAttribute('href')).toBe('/api/v1/plugin/download');
     expect(link.hasAttribute('download')).toBe(true);
+    // A button anyone can see, not a link inside a sentence.
+    expect(link).toHaveTextContent('Download the EDMC plugin');
+    expect(link).toHaveClass('primary-button');
     expect(
       screen.getByTestId('plugin-steps').querySelectorAll('li'),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
   });
 
   it('shows a new key once, then lists it by name only', async () => {

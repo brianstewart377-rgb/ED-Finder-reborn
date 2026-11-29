@@ -15,7 +15,12 @@ import type { HaulAnswer, HaulGood, HaulTable } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import HaulBoard from './HaulBoard.svelte';
 
-vi.mock('$lib/api/client', () => ({ getHaul: vi.fn() }));
+vi.mock('$lib/api/client', () => ({
+  getHaul: vi.fn(),
+  getPluginKeys: vi.fn(),
+  makePluginKey: vi.fn(),
+  cancelPluginKey: vi.fn(),
+}));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
   return { auth: { ...writable({}), signIn: vi.fn() } };
@@ -148,6 +153,7 @@ function signIn(): void {
 describe('the Haul page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(api.getPluginKeys).mockResolvedValue([]);
     signIn();
   });
   afterEach(() => cleanup());
@@ -178,6 +184,14 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       'at your hold of 257 t. Your carrier and your hold are not taken off yet',
     );
+  });
+
+  it('keeps the plugin a click away once there are builds', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    const setup = await screen.findByTestId('haul-setup');
+    expect(setup).not.toHaveAttribute('open');
+    expect(within(setup).getByTestId('plugin-download')).toBeTruthy();
   });
 
   it('shows one build’s list, biggest first, with its share done', async () => {
@@ -242,10 +256,13 @@ describe('the Haul page', () => {
       together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
     });
     render(HaulBoard);
-    const empty = await screen.findByTestId('haul-empty');
-    expect(
-      within(empty).getByRole('link', { name: 'Account page' }),
-    ).toHaveAttribute('href', '/account');
+    await screen.findByTestId('haul-empty');
+    // The plugin is right there to download, with its keys.
+    expect(await screen.findByTestId('plugin-download')).toHaveAttribute(
+      'href',
+      '/api/v1/plugin/download',
+    );
+    expect(screen.queryByTestId('haul-setup')).toBeNull();
     expect(screen.getByTestId('haul-hold')).toHaveTextContent(
       'until then it cannot count trips',
     );

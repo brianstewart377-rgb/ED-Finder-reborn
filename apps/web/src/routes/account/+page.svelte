@@ -21,8 +21,8 @@
   {:else if $auth.authenticated}
     {#key $auth.user?.account_id}
       <AccountIdentityPanel />
-      <JournalAccountPanel />
       <PluginKeysPanel />
+      <JournalAccountPanel />
     {/key}
   {:else if $auth.error}
     <p role="status">
