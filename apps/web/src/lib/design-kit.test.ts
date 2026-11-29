@@ -183,6 +183,7 @@ const adoptedComponents = [
   'lib/components/GalaxyImpactPanel.svelte',
   'lib/features/explore/WatchlistPanel.svelte',
   'lib/galaxy-map/GalaxyMap.svelte',
+  'lib/features/haul/HaulBoard.svelte',
   ...readdirSync(resolve(sourceRoot, 'lib/features/plan'))
     .filter((name) => name.endsWith('.svelte'))
     .map((name) => `lib/features/plan/${name}`),

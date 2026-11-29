@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import type { HaulBuild } from '$lib/api/client';
+import {
+  asOf,
+  buildNames,
+  percentDone,
+  showsCarrier,
+  showsHold,
+  siteType,
+  tonnes,
+  tripsText,
+} from './haul';
+
+const utc = { locale: 'en-GB', timeZone: 'UTC' };
+const now = new Date('2025-04-11T15:00:00Z');
+
+describe('the Haul page’s words and numbers', () => {
+  it('names the two kinds of construction site the game writes', () => {
+    expect(siteType('SpaceConstructionDepot')).toBe('Orbital site');
+    expect(siteType('PlanetaryConstructionDepot')).toBe('Surface site');
+    expect(siteType(null)).toBeNull();
+  });
+
+  it('never rounds a site up to finished', () => {
+    // EDDI's real depot samples: 24.1349% and 90.2384% done.
+    expect(percentDone(0.241349)).toBe(24);
+    expect(percentDone(0.902384)).toBe(90);
+    expect(percentDone(0.996)).toBe(99);
+    expect(percentDone(1)).toBe(100);
+    expect(percentDone(1.2)).toBe(100);
+  });
+
+  it('says when a list is from in plain words', () => {
+    expect(asOf('2025-04-11T14:02:00Z', now, utc)).toBe('as of 14:02 today');
+    expect(asOf('2025-04-10T14:02:00Z', now, utc)).toBe(
+      'as of 14:02 yesterday',
+    );
+    expect(asOf('2025-03-02T08:05:00Z', now, utc)).toBe(
+      'as of 2 Mar 2025, 08:05',
+    );
+    expect(asOf(null, now, utc)).toBe('');
+    expect(asOf('not a time', now, utc)).toBe('');
+  });
+
+  it('counts tonnes and trips', () => {
+    expect(tonnes(10593, 'en-GB')).toBe('10,593 t');
+    expect(tripsText(1)).toBe('1 trip');
+    expect(tripsText(42)).toBe('42 trips');
+  });
+
+  it('shows the carrier’s and the hold’s columns only once they are known', () => {
+    const unknown = {
+      goods: [
+        {
+          symbol: 'steel',
+          name: 'Steel',
+          required: 1,
+          provided: 0,
+          left: 1,
+          carrier: null,
+          hold: null,
+          to_buy: 1,
+        },
+      ],
+      left_t: 1,
+      to_buy_t: 1,
+      trips: null,
+    };
+    expect(showsCarrier(unknown)).toBe(false);
+    expect(showsHold(unknown)).toBe(false);
+    const known = {
+      ...unknown,
+      goods: [{ ...unknown.goods[0], carrier: 0, hold: 0 }],
+    };
+    expect(showsCarrier(known)).toBe(true);
+    expect(showsHold(known)).toBe(true);
+  });
+
+  it('says so when a site or its system is not named yet', () => {
+    const build = {
+      system_name: null,
+      site_name: null,
+    } as unknown as HaulBuild;
+    expect(buildNames(build)).toEqual({
+      system: 'System not known yet',
+      site: 'Site not named yet',
+    });
+    expect(
+      buildNames({ ...build, system_name: 'Col 285 Sector BW-U c3-5' }).system,
+    ).toBe('Col 285 Sector BW-U c3-5');
+  });
+});

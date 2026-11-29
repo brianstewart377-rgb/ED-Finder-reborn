@@ -1,0 +1,282 @@
+"""The Haul page's data (``GET /api/v1/haul``, routers/haul.py and
+edfinder_api/haul/builds.py). "Haul — design", step 4.
+
+What must hold: a member sees only their own builds, each from their newest
+reading of the site, newest first, with the system's name; what is left of a
+good is the game's needed minus delivered, never a sum of deliveries; a build
+the game marks complete drops off; the carrier and the hold are taken off
+what is still to buy, once in "all builds together", and their columns stay
+empty until they are known; trips are the tonnes left at the hold size of the
+ship flown now; and the address answers 401 without a sign-in and 503 until
+migration 034 is applied.
+
+The lists are real: EDDI's published depot samples, sent through the
+plugin's address as the plugin would, one of them on the real construction
+site among the twelve real Spansh records (tests/test_plugin_events.py). The
+hold size is from a real Loadout line. The carrier's and the hold's figures
+are written straight into their tables, as step 7 will; their tonnes are the
+real depot's own amounts. Names are never printed: they are compared in
+helpers that give back true or false.
+"""
+from __future__ import annotations
+
+import asyncio
+import copy
+import json
+import math
+import os
+import uuid
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+os.environ.setdefault("CORS_ORIGINS", "https://haul-page-test.invalid")
+
+from edfinder_api.auth import AuthenticatedUser  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.haul import builds, keys, readings  # noqa: E402
+from edfinder_api.routers import haul as haul_route  # noqa: E402
+from edfinder_api.routers import plugin_events as events_route  # noqa: E402
+from spansh_delta import commodities  # noqa: E402
+from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
+from tests.test_plugin_events import (  # noqa: E402,F401
+    ADDRESS, MINE, MY_FID, THEIRS, depot_lists, docked_at, events_database, loadouts, on_the_site, the_site)
+
+HAUL = "/api/v1/haul"
+
+
+@pytest.fixture
+def database(events_database, monkeypatch):
+    """No readings, ship, carrier or keys yet; the commodity list filled as
+    the nightly work fills it; "who is asking" read from a header."""
+    for table in ("v3_private.haul_site_reading", "v3_private.haul_ship", "v3_private.haul_carrier_stock",
+                  "v3_private.haul_carrier", "v3_identity.plugin_key"):
+        events_database.execute("DELETE FROM %s" % table)
+    commodities.keep(events_database)
+    limiter.reset()
+
+    async def who_is_asking(request):
+        account = {"mine": MINE, "theirs": THEIRS}.get(request.headers.get("X-Test-Account", ""))
+        if account is None:
+            return None
+        return AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
+                                 recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
+    monkeypatch.setattr(haul_route, "get_request_user", who_is_asking)
+    return events_database
+
+
+def session(connection, scenario):
+    """Run ``scenario(client, key)`` against the plugin's address and the Haul
+    page's, with a live plugin key of MINE's."""
+    async def run():
+        pool = await the_apis_own_pool(connection)
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(events_route.router)
+        app.include_router(haul_route.router)
+        app.dependency_overrides[get_pool] = lambda: pool
+        try:
+            async with pool.acquire() as conn, conn.transaction():
+                _, key = await keys.make_key(conn, MINE, "gaming PC")
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="http://haul.test") as client:
+                return await scenario(client, key)
+        finally:
+            await pool.close()
+    return asyncio.run(run())
+
+
+async def send(client, key, events, docked=None):
+    body = {"fid": MY_FID, "plugin_version": "0.1.0", "events": events}
+    if docked is not None:
+        body["docked"] = docked
+    answer = await client.post(ADDRESS, json=body, headers={"Authorization": "Bearer %s" % key})
+    assert answer.status_code == 200
+    return answer.json()
+
+
+async def haul(client, who="mine"):
+    return await client.get(HAUL, headers={"X-Test-Account": who})
+
+
+def left_of(depot: dict) -> dict[str, int]:
+    """What is left of each good by the game's own figures."""
+    return {good["Name"][1:-len("_name;")].lower(): good["RequiredAmount"] - good["ProvidedAmount"]
+            for good in depot["ResourcesRequired"]
+            if good["RequiredAmount"] > good["ProvidedAmount"]}
+
+
+def names_of(depot: dict) -> dict[str, str]:
+    return {good["Name"][1:-len("_name;")].lower(): good["Name_Localised"] for good in depot["ResourcesRequired"]}
+
+
+def is_the_site(build: dict, site: dict) -> bool:
+    """Whether the build is the real site, named as it is. Compared here, not
+    in an assert, so that a failing test never prints a name."""
+    return (build["site_name"] == site["name"] and build["system_name"] == site["system_name"]
+            and build["system_id64"] == str(site["system_id64"]) and build["market_id"] == site["id"])
+
+
+def two_builds(database):
+    """The real site, docked at and read at 10:00; and EDDI's other depot,
+    read at 11:00 with no docking seen; and a Loadout of 257 t."""
+    site = the_site()
+    first, second = depot_lists()
+    _, newer_loadout = loadouts()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        other = copy.deepcopy(second)
+        other["timestamp"] = "2025-04-11T11:00:00Z"
+        await send(client, key, [other, newer_loadout])
+        return (await haul(client)).json()
+    return site, first, second, session(database, scenario)
+
+
+# -- the page's answer --------------------------------------------------------------
+
+
+def test_each_build_shows_what_the_game_says_is_left_newest_first(database):
+    site, first, second, answer = two_builds(database)
+    assert answer["hold_size_t"] == 257 and answer["carrier_at"] is None and answer["hold_at"] is None
+    older, newer = answer["builds"][1], answer["builds"][0]
+    # Newest reading first: EDDI's other depot, with no docking seen, so unnamed.
+    assert newer["market_id"] == second["MarketID"] and newer["site_name"] is None
+    assert is_the_site(older, site)
+    for build, depot in ((older, first), (newer, second)):
+        assert build["progress"] == pytest.approx(depot["ConstructionProgress"], abs=1e-6)
+        left = left_of(depot)
+        assert {good["symbol"]: good["left"] for good in build["needs"]["goods"]} == left
+        assert [good["left"] for good in build["needs"]["goods"]] == sorted(left.values(), reverse=True)
+        # Names are the game's own, from the commodity list.
+        assert all(good["name"] == names_of(depot)[good["symbol"]] for good in build["needs"]["goods"])
+        # Nothing known of the carrier or the hold: nothing taken off.
+        assert all(good["carrier"] is None and good["hold"] is None and good["to_buy"] == good["left"]
+                   for good in build["needs"]["goods"])
+        assert build["needs"]["left_t"] == sum(left.values()) == build["needs"]["to_buy_t"]
+        assert build["needs"]["trips"] == math.ceil(sum(left.values()) / 257)
+
+
+def test_all_builds_together_adds_up_what_each_has_left(database):
+    _, first, second, answer = two_builds(database)
+    together = answer["together"]
+    summed: dict[str, int] = {}
+    for depot in (first, second):
+        for symbol, left in left_of(depot).items():
+            summed[symbol] = summed.get(symbol, 0) + left
+    assert {good["symbol"]: good["left"] for good in together["goods"]} == summed
+    assert together["left_t"] == sum(summed.values())
+    assert together["trips"] == math.ceil(sum(summed.values()) / 257)
+
+
+def test_a_build_the_game_marks_complete_drops_off(database):
+    site = the_site()
+    first, _ = depot_lists()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        before = (await haul(client)).json()
+        done = on_the_site(first, site, "2025-04-12T10:00:00Z")
+        done["ConstructionComplete"] = True
+        await send(client, key, [done])
+        return before, (await haul(client)).json()
+
+    before, after = session(database, scenario)
+    assert len(before["builds"]) == 1 and after["builds"] == []
+    # No Loadout was sent, so there is no hold size to count trips by.
+    assert after["together"] == {"goods": [], "left_t": 0, "to_buy_t": 0, "trips": None}
+
+
+def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(database):
+    first, second = depot_lists()
+    left = left_of(first)
+    biggest, *_, smallest = sorted(left, key=lambda symbol: (-left[symbol], symbol))
+    carrier_id = first["MarketID"] + 1
+    database.execute("INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id) VALUES (%s, %s)",
+                     (MINE, carrier_id))
+    # On the carrier: half the biggest need, and more than the smallest.
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, source_at) "
+        "VALUES (%s, %s, %s, %s, 'market', now()), (%s, %s, %s, %s, 'market', now())",
+        (MINE, carrier_id, biggest, left[biggest] // 2, MINE, carrier_id, smallest, left[smallest] + 5))
+    # In the hold: the smallest need again.
+    database.execute(
+        "INSERT INTO v3_private.haul_ship (owner_account_id, hold, hold_at) VALUES (%s, %s, now())",
+        (MINE, '[{"symbol": "%s", "tonnes": %d}]' % (smallest, left[smallest])))
+
+    site = the_site()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z"),
+                                 on_the_site(second, {**site, "id": second["MarketID"]}, "2025-04-11T11:00:00Z")])
+        return (await haul(client)).json()
+
+    answer = session(database, scenario)
+    assert answer["carrier_at"] is not None and answer["hold_at"] is not None and answer["hold_size_t"] is None
+    build = next(build for build in answer["builds"] if build["market_id"] == site["id"])
+    goods = {good["symbol"]: good for good in build["needs"]["goods"]}
+    assert (goods[biggest]["carrier"], goods[biggest]["hold"], goods[biggest]["to_buy"]) == (
+        left[biggest] // 2, 0, left[biggest] - left[biggest] // 2)
+    assert goods[smallest]["to_buy"] == 0
+    others = [good for symbol, good in goods.items() if symbol not in (biggest, smallest)]
+    assert all(good["carrier"] == 0 and good["hold"] == 0 and good["to_buy"] == good["left"] for good in others)
+    # No hold size yet: no trips.
+    assert build["needs"]["trips"] is None
+    # Together, the carrier and the hold count once, against the summed need.
+    together = {good["symbol"]: good for good in answer["together"]["goods"]}
+    assert together[biggest]["to_buy"] == max(
+        0, together[biggest]["left"] - left[biggest] // 2)
+    assert answer["together"]["to_buy_t"] == sum(good["to_buy"] for good in together.values())
+
+
+def test_a_member_sees_only_their_own_builds(database):
+    first, _ = depot_lists()
+    reading = readings.reading_of(first)
+    database.execute(
+        "INSERT INTO v3_private.haul_site_reading (owner_account_id, market_id, read_at, progress, complete, "
+        "failed, needs) VALUES (%s, %s, now(), %s, false, false, %s)",
+        (THEIRS, reading.market_id, reading.progress, json.dumps(reading.needs)))
+
+    async def scenario(client, key):
+        return (await haul(client, "mine")).json(), (await haul(client, "theirs")).json()
+
+    mine, theirs = session(database, scenario)
+    assert mine["builds"] == [] and [build["market_id"] for build in theirs["builds"]] == [first["MarketID"]]
+
+
+def test_the_page_needs_a_sign_in_and_migration_034(database):
+    async def scenario(client, key):
+        return (await client.get(HAUL)).status_code
+
+    assert session(database, scenario) == 401
+    database.execute("ALTER TABLE v3_private.haul_ship RENAME TO haul_ship_hidden")
+    try:
+        async def hidden(client, key):
+            return await haul(client)
+        answer = session(database, hidden)
+        assert (answer.status_code, answer.json()["detail"]) == (503, haul_route.NOT_READY)
+    finally:
+        database.execute("ALTER TABLE v3_private.haul_ship_hidden RENAME TO haul_ship")
+
+
+# -- the sums on their own ------------------------------------------------------------
+
+
+def test_trips_round_up_and_need_a_hold_size():
+    assert builds.trips(0, 257) == 0
+    assert builds.trips(257, 257) == 1 and builds.trips(258, 257) == 2
+    assert builds.trips(500, None) is None and builds.trips(500, 0) is None
+
+
+def test_a_good_never_counts_more_delivered_than_needed_when_added_up():
+    first, second = depot_lists()
+    one, two = readings.reading_of(first).needs, readings.reading_of(second).needs
+    over = [dict(need, provided=need["required"] + 100) for need in one]
+    together = builds.table(builds.added_up([over, two]), {}, None, None, None)
+    assert {good.symbol: good.left for good in together.goods} == left_of(second)

@@ -8,6 +8,7 @@
     { href: '/explore', label: 'Explore' },
     { href: '/inspect', label: 'Inspect' },
     { href: '/plan', label: 'Plan' },
+    { href: '/haul', label: 'Haul' },
   ] as const;
 </script>
 

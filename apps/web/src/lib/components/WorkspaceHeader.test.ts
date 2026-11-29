@@ -11,7 +11,7 @@ vi.mock('$app/state', () => ({ page }));
 afterEach(cleanup);
 
 describe('WorkspaceHeader', () => {
-  it.each(['/', '/explore', '/inspect', '/plan', '/plan?system=42'])(
+  it.each(['/', '/explore', '/inspect', '/plan', '/plan?system=42', '/haul'])(
     'shows the product journey and marks only the current page at %s',
     (path) => {
       page.url = new URL(path, 'http://localhost');
@@ -25,8 +25,14 @@ describe('WorkspaceHeader', () => {
         'Explore',
         'Inspect',
         'Plan',
+        'Haul',
       ]);
-      for (const [index, href] of ['/explore', '/inspect', '/plan'].entries()) {
+      for (const [index, href] of [
+        '/explore',
+        '/inspect',
+        '/plan',
+        '/haul',
+      ].entries()) {
         expect(links[index]).toHaveAttribute('href', href);
         if (page.url.pathname === href) {
           expect(links[index]).toHaveAttribute('aria-current', 'page');

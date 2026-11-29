@@ -1,0 +1,278 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@ed-finder/api-client/core';
+import * as api from '$lib/api/client';
+import type { HaulAnswer, HaulGood, HaulTable } from '$lib/api/client';
+import { auth, type AuthState } from '$lib/auth/auth';
+import HaulBoard from './HaulBoard.svelte';
+
+vi.mock('$lib/api/client', () => ({ getHaul: vi.fn() }));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: { ...writable({}), signIn: vi.fn() } };
+});
+
+// EDDI's two real depot lists (tests/fixtures/haul), as the site answers
+// for them: what is left of each good is needed minus delivered.
+interface Depot {
+  event: string;
+  MarketID: number;
+  timestamp: string;
+  ConstructionProgress: number;
+  ResourcesRequired: {
+    Name: string;
+    Name_Localised: string;
+    RequiredAmount: number;
+    ProvidedAmount: number;
+  }[];
+}
+const depots = readFileSync(
+  resolve(
+    process.cwd(),
+    '../../tests/fixtures/haul/eddi-colonisation-samples.jsonl',
+  ),
+  'utf8',
+)
+  .trim()
+  .split('\n')
+  .map((line) => JSON.parse(line) as Depot)
+  .filter((event) => event.event === 'ColonisationConstructionDepot');
+
+function goodsOf(depot: Depot): HaulGood[] {
+  return depot.ResourcesRequired.filter(
+    (good) => good.RequiredAmount > good.ProvidedAmount,
+  )
+    .map((good) => {
+      const left = good.RequiredAmount - good.ProvidedAmount;
+      return {
+        symbol: good.Name.slice(1, -'_name;'.length).toLowerCase(),
+        name: good.Name_Localised,
+        required: good.RequiredAmount,
+        provided: good.ProvidedAmount,
+        left,
+        carrier: null,
+        hold: null,
+        to_buy: left,
+      };
+    })
+    .sort((a, b) => b.left - a.left);
+}
+
+// Both lists added up, good by good, as the site adds them up.
+function addedUp(lists: HaulGood[][]): HaulGood[] {
+  const summed = new Map<string, HaulGood>();
+  for (const good of lists.flat()) {
+    const before = summed.get(good.symbol);
+    summed.set(
+      good.symbol,
+      before
+        ? {
+            ...before,
+            required: before.required + good.required,
+            provided: before.provided + good.provided,
+            left: before.left + good.left,
+            to_buy: before.to_buy + good.to_buy,
+          }
+        : good,
+    );
+  }
+  return [...summed.values()].sort((a, b) => b.left - a.left);
+}
+
+function tableOf(goods: HaulGood[], hold: number | null): HaulTable {
+  const left = goods.reduce((sum, good) => sum + good.left, 0);
+  return {
+    goods,
+    left_t: left,
+    to_buy_t: goods.reduce((sum, good) => sum + good.to_buy, 0),
+    trips: hold ? Math.ceil(left / hold) : null,
+  };
+}
+
+function answerFor(hold: number | null): HaulAnswer {
+  const [first, second] = depots;
+  return {
+    hold_size_t: hold,
+    hold_size_at: hold ? '2026-06-04T18:54:51Z' : null,
+    hold_at: null,
+    carrier_at: null,
+    builds: [
+      {
+        market_id: second.MarketID,
+        read_at: second.timestamp,
+        system_id64: null,
+        system_name: null,
+        site_name: null,
+        site_type: null,
+        progress: second.ConstructionProgress,
+        needs: tableOf(goodsOf(second), hold),
+      },
+      {
+        market_id: first.MarketID,
+        read_at: first.timestamp,
+        system_id64: null,
+        system_name: 'Col 285 Sector BW-U c3-5',
+        site_name: null,
+        site_type: 'SpaceConstructionDepot',
+        progress: first.ConstructionProgress,
+        needs: tableOf(goodsOf(first), hold),
+      },
+    ],
+    together: tableOf(addedUp([goodsOf(first), goodsOf(second)]), hold),
+  };
+}
+
+function signIn(): void {
+  (auth as typeof auth & { set: (value: AuthState) => void }).set({
+    authenticated: true,
+    loading: false,
+    user: {
+      account_id: 'account-one',
+      commander_name: 'Test Commander',
+      is_owner: false,
+    },
+    ownerClaimAvailable: false,
+    error: null,
+  });
+}
+
+describe('the Haul page', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    signIn();
+  });
+  afterEach(() => cleanup());
+
+  it('shows all builds together first, with trips at the hold size', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const table = await screen.findByTestId('haul-table');
+    expect(screen.getByTestId('haul-all')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(table).getAllByRole('row')).toHaveLength(
+      answer.together.goods.length + 2,
+    );
+    expect(screen.getByTestId('haul-left-total')).toHaveTextContent(
+      `${answer.together.left_t.toLocaleString()} t`,
+    );
+    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
+      `About ${answer.together.trips} trips at your hold of 257 t.`,
+    );
+    // The carrier and the hold are not known yet: no columns for them, and
+    // still to buy would only repeat still needed.
+    expect(within(table).queryByText('On your carrier')).toBeNull();
+    expect(within(table).queryByText('In your hold')).toBeNull();
+    expect(within(table).queryByText('Still to buy')).toBeNull();
+    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
+      'at your hold of 257 t. Your carrier and your hold are not taken off yet',
+    );
+  });
+
+  it('shows one build’s list, biggest first, with its share done', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const build = answer.builds[1];
+    const button = await screen.findByTestId(`haul-build-${build.market_id}`);
+    expect(button).toHaveTextContent('Col 285 Sector BW-U c3-5');
+    expect(button).toHaveTextContent('Site not named yet · Orbital site');
+    expect(button).toHaveTextContent('24% done');
+    await fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    // The site is not named yet, so the heading is the system's name.
+    expect(
+      screen.getByRole('heading', { name: 'Col 285 Sector BW-U c3-5' }),
+    ).toBeTruthy();
+    const rows = within(screen.getByTestId('haul-table')).getAllByRole('row');
+    const names = rows
+      .slice(1, -1)
+      .map((row) => within(row).getByRole('rowheader').textContent);
+    expect(names).toEqual(build.needs.goods.map((good) => good.name));
+  });
+
+  it('shows the carrier’s and the hold’s columns once they are known', async () => {
+    const answer = answerFor(257);
+    const first = answer.builds[1].needs.goods[0];
+    answer.builds[1].needs.goods[0] = {
+      ...first,
+      carrier: Math.floor(first.left / 2),
+      hold: 0,
+      to_buy: first.left - Math.floor(first.left / 2),
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await fireEvent.click(
+      await screen.findByTestId(`haul-build-${answer.builds[1].market_id}`),
+    );
+    const table = screen.getByTestId('haul-table');
+    expect(within(table).getByText('On your carrier')).toBeTruthy();
+    expect(within(table).getByText('In your hold')).toBeTruthy();
+    expect(within(table).getByText('Still to buy')).toBeTruthy();
+    const changed = answer.builds[1].needs.goods[0];
+    const cells = within(within(table).getAllByRole('row')[1]).getAllByRole(
+      'cell',
+    );
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      `${changed.left.toLocaleString()} t`,
+      `${(changed.carrier ?? 0).toLocaleString()} t`,
+      '0 t',
+      `${changed.to_buy.toLocaleString()} t`,
+    ]);
+  });
+
+  it('says how to start when there are no builds', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({
+      hold_size_t: null,
+      hold_size_at: null,
+      hold_at: null,
+      carrier_at: null,
+      builds: [],
+      together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
+    });
+    render(HaulBoard);
+    const empty = await screen.findByTestId('haul-empty');
+    expect(
+      within(empty).getByRole('link', { name: 'Account page' }),
+    ).toHaveAttribute('href', '/account');
+    expect(screen.getByTestId('haul-hold')).toHaveTextContent(
+      'until then it cannot count trips',
+    );
+  });
+
+  it('says so while Haul is not ready on the site', async () => {
+    vi.mocked(api.getHaul).mockRejectedValue(
+      new ApiError(503, '/api/v1/haul', {
+        detail: 'Haul is not ready on this site yet.',
+      }),
+    );
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-not-ready')).toBeTruthy();
+  });
+
+  it('asks a visitor to sign in, and asks the site nothing', async () => {
+    (auth as typeof auth & { set: (value: AuthState) => void }).set({
+      authenticated: false,
+      loading: false,
+      user: null,
+      ownerClaimAvailable: false,
+      error: null,
+    });
+    render(HaulBoard);
+    expect(
+      screen.getByRole('heading', { name: 'Sign in to see your builds' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(api.getHaul).not.toHaveBeenCalled());
+  });
+});
