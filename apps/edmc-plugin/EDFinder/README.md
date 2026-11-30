@@ -11,7 +11,8 @@ and what it still needs, as the game itself writes it.
 3. In EDMC open **File → Settings → Plugins**, press **Open** to open the
    plugins folder, and put the `EDFinder` folder there.
 4. Restart EDMC. In **File → Settings**, open the **ED-Finder** tab, paste
-   the key, and press **OK**.
+   the key, and press **OK**. (**Test connection** and **Send past
+   journals** save the key too.)
 5. With the game running, press **Test connection** in that tab. EDMC's main
    window should say "Connected to ED-Finder".
 6. Press **Send past journals** once, so builds you started before installing
