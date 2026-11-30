@@ -40,7 +40,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -71,6 +71,9 @@ FOLLOW_EVERY_SECONDS = 2.0
 FOLLOW_RECENT_SECONDS = 2 * 60 * 60
 QUEUE_MAX = 20_000
 RETRY_SECONDS = (5, 15, 60, 300)
+# What the window says while events wait and none can be sent.
+NO_KEY = "Not sending: paste your key in Settings and press OK"
+KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settings and press OK"
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
 JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
 
@@ -202,6 +205,8 @@ class Sender:
         self.dropped = 0
         self.sent = 0
         self.failures = 0
+        # Why nothing is being sent, as last said in the window.
+        self.held: Optional[str] = None
         self.thread: Optional[threading.Thread] = None
 
     # Called from EDMC's main thread, or from the past-journals thread.
@@ -212,6 +217,8 @@ class Sender:
                 self.dropped += 1
             self.numbered += 1
             self.items.append((self.numbered, fid, event, docked))
+            # Something else may have been said since: say it again.
+            self.held = None
 
     def settings_changed(self) -> None:
         self.key_refused = False
@@ -230,18 +237,38 @@ class Sender:
             self.wake.wait(SEND_EVERY_SECONDS)
             self.wake.clear()
             if not self.stopping.is_set():
-                self.send_waiting()
+                self.one_round()
+
+    def one_round(self) -> None:
+        """One round of sending. Whatever goes wrong in it is said and
+        written to EDMC's log, and the next round tries again: the sending
+        must never stop without a word."""
+        try:
+            self.send_waiting()
+        except Exception as failure:  # noqa: BLE001 - see the docstring
+            logger.exception("ED-Finder: sending failed")
+            self.failures += 1
+            self.held = None
+            self.tell("Not sending: an error (%s), see EDMC's log; will try again" % type(failure).__name__)
+            self.wait_before_retry()
 
     def send_waiting(self) -> None:
         """Send everything queued, batch by batch. Keeps a batch that could not
         be sent for the next try; drops one the site refused as malformed."""
         key, site = self.settings()
-        if not key or self.key_refused:
-            return
         with self.lock:
             waiting = list(self.items)
         if not waiting:
             return
+        if not key or self.key_refused:
+            # Kept until the key is put right, and said, so the window never
+            # looks as if all is well while nothing goes.
+            reason = KEY_REFUSED if key else NO_KEY
+            if reason != self.held:
+                self.held = reason
+                self.tell(reason)
+            return
+        self.held = None
         for batch in batches(waiting):
             try:
                 status = self.post(site.rstrip("/") + ADDRESS, batch.body(), key)
@@ -592,13 +619,20 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     return frame
 
 
-def prefs_changed(cmdr: str, is_beta: bool) -> None:
+def _save_settings() -> None:
+    """Save the key and address as typed in the ED-Finder tab. EDMC saves a
+    plugin's settings only on OK; the tab's buttons save them too, so that the
+    key tested, and the key past journals go with, is the key that is used."""
     config = _config()
     if _ui.get("key_var") is not None:
         config.set(KEY_SETTING, _ui["key_var"].get().strip())
         config.set(SITE_SETTING, _ui["site_var"].get().strip() or DEFAULT_SITE)
     if _sender is not None:
         _sender.settings_changed()
+
+
+def prefs_changed(cmdr: str, is_beta: bool) -> None:
+    _save_settings()
 
 
 def _say_in_prefs(text: str) -> None:
@@ -608,8 +642,8 @@ def _say_in_prefs(text: str) -> None:
 
 
 def _test_connection(cmdr: str) -> None:
-    key = _ui["key_var"].get().strip() if _ui.get("key_var") else ""
-    site = (_ui["site_var"].get().strip() if _ui.get("site_var") else "") or DEFAULT_SITE
+    _save_settings()
+    key, site = _settings()
     fid = _last_fid.get("fid")
     if not key:
         _say_in_prefs("Paste your key first.")
@@ -637,6 +671,7 @@ def _test_connection(cmdr: str) -> None:
 def _send_past_journals() -> None:
     if _sender is None:
         return
+    _save_settings()
     folder = _journal_folder()
     if folder is None:
         _say_in_prefs("EDMC does not know where the game's journals are: set the folder in EDMC's Configuration tab.")

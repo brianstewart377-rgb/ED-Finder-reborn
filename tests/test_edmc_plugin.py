@@ -24,6 +24,8 @@ import importlib.util
 import io
 import json
 import os
+import threading
+import time
 import zipfile
 from pathlib import Path
 
@@ -204,12 +206,117 @@ def test_a_batch_the_site_refused_is_dropped_and_said():
     assert "not linked" in told[0] and "refused some events (422)" in told[1]
 
 
-def test_without_a_key_nothing_is_sent():
+def test_without_a_key_nothing_is_sent_and_the_window_says_so():
     site = Site()
-    out, _ = sender(site, key="")
+    out, told = sender(site, key="")
+    out.send_waiting()
+    assert told == []
     out.add(MY_FID, samples()[0], None)
     out.send_waiting()
-    assert site.posted == [] and len(out.items) == 1
+    out.send_waiting()
+    assert site.posted == [] and len(out.items) == 1 and told == [plugin.NO_KEY]
+    # Once more events wait (after "Past journals queued", say), it is said again.
+    out.add(MY_FID, samples()[1], None)
+    out.send_waiting()
+    assert told == [plugin.NO_KEY, plugin.NO_KEY]
+
+
+def test_after_a_refused_key_the_window_keeps_saying_nothing_is_sent():
+    site = Site(401)
+    out, told = sender(site)
+    out.add(MY_FID, samples()[0], None)
+    out.send_waiting()
+    out.add(MY_FID, samples()[1], None)
+    out.send_waiting()
+    assert len(site.posted) == 1 and told[-1] == plugin.KEY_REFUSED and len(out.items) == 2
+
+
+def test_an_error_while_sending_is_said_and_the_next_round_tries_again(monkeypatch):
+    monkeypatch.setattr(plugin, "RETRY_SECONDS", (0,))
+    readings_of_settings = []
+
+    def settings():
+        readings_of_settings.append(1)
+        if len(readings_of_settings) == 1:
+            raise ValueError("the settings could not be read")
+        return "edfp_key", "https://ed-finder.test/"
+
+    site, told = Site(200), []
+    out = plugin.Sender(site.post, settings, told.append)
+    out.add(MY_FID, samples()[0], None)
+    out.one_round()
+    assert told == ["Not sending: an error (ValueError), see EDMC's log; will try again"] and out.items
+    out.one_round()
+    assert not out.items and told[-1].startswith("Sent 1 events")
+
+
+class FakeConfig:
+    """Stands in for EDMC's settings."""
+    default_journal_dir = None
+    shutting_down = False
+
+    def __init__(self, **saved):
+        self.saved = dict(saved)
+
+    def get_str(self, name):
+        return self.saved.get(name)
+
+    def set(self, name, value):
+        self.saved[name] = value
+
+
+class Box:
+    """Stands in for a text box in the ED-Finder tab."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def get(self):
+        return self.text
+
+
+@pytest.fixture
+def settings_tab(monkeypatch):
+    """The ED-Finder tab with a new key typed in but OK not yet pressed, and
+    a sender stopped by the old key."""
+    config = FakeConfig(**{plugin.KEY_SETTING: "edfp_old"})
+    monkeypatch.setattr(plugin, "_config", lambda: config)
+    monkeypatch.setitem(plugin._ui, "key_var", Box(" edfp_new "))
+    monkeypatch.setitem(plugin._ui, "site_var", Box(""))
+    out, _ = sender(Site())
+    out.key_refused = True
+    monkeypatch.setattr(plugin, "_sender", out)
+    return config, out
+
+
+def test_testing_the_connection_saves_and_tests_the_key_that_will_be_used(settings_tab, monkeypatch):
+    config, out = settings_tab
+    posted, done = [], threading.Event()
+
+    def post(url, body, key):
+        posted.append((url, body, key))
+        done.set()
+        return 200
+
+    monkeypatch.setattr(plugin, "_post", post)
+    monkeypatch.setitem(plugin._last_fid, "fid", MY_FID)
+    plugin._test_connection("Test Pilot")
+    assert done.wait(5)
+    assert plugin._settings() == ("edfp_new", plugin.DEFAULT_SITE) and not out.key_refused
+    assert posted == [(plugin.DEFAULT_SITE + plugin.ADDRESS,
+                       {"fid": MY_FID, "plugin_version": plugin.VERSION, "events": []}, "edfp_new")]
+
+
+def test_sending_past_journals_saves_the_key_they_go_with(settings_tab, tmp_path):
+    config, out = settings_tab
+    config.saved["journaldir"] = str(tmp_path)
+    write(tmp_path / "Journal.2025-04-11T070000.01.log", commander(MY_FID), samples()[0])
+    plugin._send_past_journals()
+    deadline = time.monotonic() + 5
+    while len(out.items) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert len(out.items) == 2
+    assert plugin._settings()[0] == "edfp_new" and not out.key_refused
 
 
 def test_items_dropped_from_a_full_queue_never_remove_unsent_ones(monkeypatch):
