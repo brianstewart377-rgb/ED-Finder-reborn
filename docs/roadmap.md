@@ -1,6 +1,6 @@
 # Roadmap
 
-As it stands on 28 November 2026. The plan this follows is
+As it stands on 1 December 2026. The plan this follows is
 [`plan-2026-11-08.pdf`](plan-2026-11-08.pdf). Where the order has changed
 since, the owner's decision and its date are given here.
 
@@ -113,16 +113,38 @@ site's needs are only in the docked player's journal (no public feed carries
 them). A survey of 129 other colonisation projects is in the document
 "Colonisation projects on GitHub: what they are and what we can use".
 
+The order from here, set on 1 December (the owner left it to what makes
+sense in the code): Haul step 6 now, since it needs nothing from the ratings
+fill; Find's new page (ratings step 6) once the fill has finished; then Haul
+steps 7 and 8; then the Plan work below.
+
+## Plan: a layout solver, and what comes before it
+
+Agreed on 1 December, from the second tab ("Plan and Haul: what to take
+next") of the document "Colonisation projects on GitHub: what they are and
+what we can use". You say what a system should be good at, and Plan proposes
+which facilities to build on which body, within its slots and points. The
+method is EDCPS's (gaborauth/ed-colonisation-planner, GPL-3.0: read for the
+idea, nothing copied); the solver is HiGHS (MIT). It runs on the Pi, with the
+same rules as Find and Plan's check, provided a speed trial there shows it
+runs well.
+
+| Step | What | State |
+|---|---|---|
+| P2 | The rulebook checks the survey raised (the Dodecahedron's score, port costs after the fifth port, the first-port weighting, three body rules), each against the Mega Guide | To do |
+| P3, P4 | Plan counts cargo and the system stats, from DaftMav's "Colonization Construction" sheet (the owner has the author's permission) | To do |
+| S0 | Speed trial of the solver on the Pi with a full-size system | To do |
+| S1 | Counts and points: slots, points, rising port costs, prerequisites | To do |
+| S2 | Links between facilities and ports, checked exactly by Plan's evaluation | To do |
+| S3 | What-ifs: leave a slot empty; may demolish | To do |
+| S4 | Stat floors, such as "security at least medium" | To do |
+
 ## Next, in this order
 
 1. **The map's other two jobs.** All of a player's colonies on the map,
    planned ones too; and the nearby systems that sell what a build needs. The
    second uses what Haul builds.
 2. **BGS.**
-
-Also agreed, smaller:
-
-- **A maths solver on Plan** (HiGHS), after the ratings rebuild.
 
 ## Housekeeping on the Pi
 
