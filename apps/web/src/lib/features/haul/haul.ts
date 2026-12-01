@@ -96,3 +96,68 @@ export function buildNames(build: HaulBuild): { system: string; site: string } {
     site: build.site_name ?? 'Site not named yet',
   };
 }
+
+/** "12.3 ly"; "0 ly" for a station in the build's own system. */
+export function lightYears(distance: number): string {
+  if (distance < 0.05) return '0 ly';
+  return `${distance.toLocaleString(undefined, { maximumFractionDigits: 1 })} ly`;
+}
+
+/** "1,234 ls from the star", or empty when not known. */
+export function fromArrival(distance: number | null | undefined): string {
+  if (distance === null || distance === undefined) return '';
+  return `${Math.round(distance).toLocaleString()} ls from the star`;
+}
+
+const PAD_NAMES: Readonly<Record<string, string>> = {
+  S: 'small pad',
+  M: 'medium pad',
+  L: 'large pad',
+};
+
+/** "large pad", or "pad not known". */
+export function padText(pad: string | null | undefined): string {
+  return (pad && PAD_NAMES[pad]) || 'pad not known';
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** How old a market's figures are: "today", "1 day old", "45 days old".
+ * Empty when the time is not a time. */
+export function ageText(
+  value: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.valueOf())) return '';
+  const days = Math.max(0, Math.floor((now.valueOf() - date.valueOf()) / DAY));
+  if (days === 0) return 'today';
+  return days === 1 ? '1 day old' : `${days.toLocaleString()} days old`;
+}
+
+/** "5,000 cr". */
+export function credits(price: number): string {
+  return `${price.toLocaleString()} cr`;
+}
+
+const PAD_KEY = 'edfinder.haul.pad';
+
+/** The pad size the member picked last, on this browser; large if none. */
+export function rememberedPad(): 'S' | 'M' | 'L' {
+  try {
+    const pad = globalThis.localStorage?.getItem(PAD_KEY);
+    if (pad === 'S' || pad === 'M' || pad === 'L') return pad;
+  } catch {
+    // Storage can be missing or refused; large is the first guess.
+  }
+  return 'L';
+}
+
+export function rememberPad(pad: 'S' | 'M' | 'L'): void {
+  try {
+    globalThis.localStorage?.setItem(PAD_KEY, pad);
+  } catch {
+    // Not remembered, which only means asking again.
+  }
+}

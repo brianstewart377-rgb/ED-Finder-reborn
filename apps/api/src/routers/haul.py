@@ -1,24 +1,30 @@
-"""The Haul page's data (``GET /api/v1/haul``). "Haul — design", step 4.
+"""The Haul page's data. "Haul — design", steps 4 and 6.
+
+``GET /api/v1/haul`` (step 4):
 
 A signed-in member's unfinished builds, each with what it still needs, what
 is already on their carrier and in their hold, and so what is still to buy;
 and all of them added up. Only the member's own readings are read: a build
 is private until a later step lets a member share one.
 
-Until migration 034 has been applied the address answers 503.
+``GET /api/v1/haul/builds/{market_id}/sellers`` (step 6): where to buy what
+one of those builds still needs, and the fewest stops that cover it, from the
+markets the Pi keeps each night (``edfinder_api.haul.sellers``).
+
+Until migration 034 has been applied the addresses answer 503.
 """
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from edfinder_api.auth import get_request_user
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds
+from edfinder_api.haul import builds, sellers
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
@@ -105,3 +111,130 @@ async def get_haul(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> 
                           progress=build.progress, needs=_table(build.table))
                 for build in found.builds],
         together=_table(found.together))
+
+
+class HaulOffer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_id: int
+    station_name: str
+    station_type: Optional[str] = None
+    system_id64: str
+    system_name: Optional[str] = None
+    distance_ly: float
+    distance_to_arrival_ls: Optional[float] = None
+    # The largest landing pad, L, M or S; empty when not known.
+    largest_pad: Optional[str] = None
+    # When a player last reported this market.
+    market_updated_at: datetime
+    # Not reported for over 30 days.
+    old: bool
+
+
+class HaulSeller(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    station: HaulOffer
+    price: int
+    supply: int
+    # Enough in stock for all that is still to buy of the good.
+    enough: bool
+
+
+class HaulGoodSellers(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    name: Optional[str] = None
+    to_buy: int
+    sellers: list[HaulSeller]
+
+
+class HaulStopGood(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    name: Optional[str] = None
+    tonnes: int
+    # Less in stock than was still to buy of it.
+    short: bool
+
+
+class HaulStop(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    station: HaulOffer
+    tonnes: int
+    goods: list[HaulStopGood]
+
+
+class HaulSellersAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_id: int
+    system_name: Optional[str] = None
+    radius_ly: int
+    pad: str
+    cheapest_first: bool
+    hide_old: bool
+    # When the nightly markets were last read whole; empty before the first time.
+    markets_as_of: Optional[datetime] = None
+    # False when the build's system is not in the galaxy data, so nothing could be looked up.
+    position_known: bool
+    goods: list[HaulGoodSellers]
+    # Up to five stations that cover the most tonnes, nearest first.
+    stops: list[HaulStop]
+    # Tonnes still to buy that the stops do not cover.
+    not_covered: list[HaulStopGood]
+
+
+def _offer(offer: sellers.Offer, old: bool, names: dict[int, str]) -> HaulOffer:
+    return HaulOffer(market_id=offer.market_id, station_name=offer.station_name, station_type=offer.station_type,
+                     system_id64=str(offer.system_id64), system_name=names.get(offer.system_id64),
+                     distance_ly=round(offer.distance_ly, 2),
+                     distance_to_arrival_ls=None if offer.distance_to_arrival_ls is None
+                     else round(offer.distance_to_arrival_ls),
+                     largest_pad=offer.largest_pad, market_updated_at=offer.market_updated_at, old=old)
+
+
+@router.get("/builds/{market_id}/sellers", response_model=HaulSellersAnswer, operation_id="getHaulSellers")
+async def get_sellers(
+    request: Request,
+    market_id: int,
+    reach: int = Query(50, description="Light years from the build's system: 50 or 150"),
+    pad: Literal["S", "M", "L"] = Query("L", description="The ship's pad size; bigger pads count too"),
+    order: Literal["nearest", "cheapest"] = Query("nearest"),
+    old: Literal["show", "hide"] = Query("show", description="Markets not reported for over 30 days"),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulSellersAnswer:
+    if reach not in sellers.RADII:
+        raise HTTPException(422, "reach must be 50 or 150")
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    galaxy = await current_generation_schema(pool)
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn) or not await sellers.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        try:
+            found = await sellers.load(conn, user.account_id, market_id, galaxy, radius_ly=reach, pad=pad,
+                                       cheapest_first=order == "cheapest", hide_old=old == "hide")
+        except sellers.NoSuchBuild:
+            raise HTTPException(404, "No unfinished build of yours at that site") from None
+    names = found.system_names
+    return HaulSellersAnswer(
+        market_id=found.market_id, system_name=found.system_name, radius_ly=found.radius_ly, pad=found.pad,
+        cheapest_first=found.cheapest_first, hide_old=found.hide_old, markets_as_of=found.markets_as_of,
+        position_known=found.position_known,
+        goods=[HaulGoodSellers(symbol=good.symbol, name=good.name, to_buy=good.to_buy,
+                               sellers=[HaulSeller(station=_offer(seller.offer, seller.old, names),
+                                                   price=seller.offer.price, supply=seller.offer.supply,
+                                                   enough=seller.enough)
+                                        for seller in good.sellers])
+               for good in found.goods],
+        stops=[HaulStop(station=_offer(stop.offer, stop.old, names), tonnes=stop.tonnes,
+                        goods=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
+                               for good in stop.goods])
+               for stop in found.stops],
+        not_covered=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
+                     for good in found.not_covered])

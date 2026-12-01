@@ -1293,6 +1293,180 @@ export type HaulGood = {
 };
 
 /**
+ * HaulGoodSellers
+ */
+export type HaulGoodSellers = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * To Buy
+     */
+    to_buy: number;
+    /**
+     * Sellers
+     */
+    sellers: Array<HaulSeller>;
+};
+
+/**
+ * HaulOffer
+ */
+export type HaulOffer = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Station Name
+     */
+    station_name: string;
+    /**
+     * Station Type
+     */
+    station_type?: string | null;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Distance To Arrival Ls
+     */
+    distance_to_arrival_ls?: number | null;
+    /**
+     * Largest Pad
+     */
+    largest_pad?: string | null;
+    /**
+     * Market Updated At
+     */
+    market_updated_at: string;
+    /**
+     * Old
+     */
+    old: boolean;
+};
+
+/**
+ * HaulSeller
+ */
+export type HaulSeller = {
+    station: HaulOffer;
+    /**
+     * Price
+     */
+    price: number;
+    /**
+     * Supply
+     */
+    supply: number;
+    /**
+     * Enough
+     */
+    enough: boolean;
+};
+
+/**
+ * HaulSellersAnswer
+ */
+export type HaulSellersAnswer = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Radius Ly
+     */
+    radius_ly: number;
+    /**
+     * Pad
+     */
+    pad: string;
+    /**
+     * Cheapest First
+     */
+    cheapest_first: boolean;
+    /**
+     * Hide Old
+     */
+    hide_old: boolean;
+    /**
+     * Markets As Of
+     */
+    markets_as_of?: string | null;
+    /**
+     * Position Known
+     */
+    position_known: boolean;
+    /**
+     * Goods
+     */
+    goods: Array<HaulGoodSellers>;
+    /**
+     * Stops
+     */
+    stops: Array<HaulStop>;
+    /**
+     * Not Covered
+     */
+    not_covered: Array<HaulStopGood>;
+};
+
+/**
+ * HaulStop
+ */
+export type HaulStop = {
+    station: HaulOffer;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Goods
+     */
+    goods: Array<HaulStopGood>;
+};
+
+/**
+ * HaulStopGood
+ */
+export type HaulStopGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Short
+     */
+    short: boolean;
+};
+
+/**
  * HaulTable
  */
 export type HaulTable = {
@@ -5204,3 +5378,56 @@ export type GetHaulResponses = {
 };
 
 export type GetHaulResponse = GetHaulResponses[keyof GetHaulResponses];
+
+export type GetHaulSellersData = {
+    body?: never;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: {
+        /**
+         * Reach
+         *
+         * Light years from the build's system: 50 or 150
+         */
+        reach?: number;
+        /**
+         * Pad
+         *
+         * The ship's pad size; bigger pads count too
+         */
+        pad?: 'S' | 'M' | 'L';
+        /**
+         * Order
+         */
+        order?: 'nearest' | 'cheapest';
+        /**
+         * Old
+         *
+         * Markets not reported for over 30 days
+         */
+        old?: 'show' | 'hide';
+    };
+    url: '/api/v1/haul/builds/{market_id}/sellers';
+};
+
+export type GetHaulSellersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulSellersError = GetHaulSellersErrors[keyof GetHaulSellersErrors];
+
+export type GetHaulSellersResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulSellersAnswer;
+};
+
+export type GetHaulSellersResponse = GetHaulSellersResponses[keyof GetHaulSellersResponses];

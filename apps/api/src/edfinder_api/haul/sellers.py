@@ -1,0 +1,303 @@
+"""Where to buy what a build still needs ("Haul — design", part 7; step 6).
+
+For one of a member's builds, and each good still to buy there:
+
+* **Which stations count.** Fixed stations within 50 ly of the build's system,
+  or 150 ly when the member asks, that have the good in stock. Fleet
+  carriers are not kept at all (the nightly markets leave them out).
+* **Pad size.** Only stations whose largest pad is the member's choice or
+  bigger. A station whose pads are not known counts only for small pads.
+* **Order.** Stations with enough in stock for all that is still to buy of
+  the good come first; then the nearest in light years; then the nearest to
+  their system's arrival star. The member can put the cheapest first instead
+  (still those with enough first).
+* **Up to five** stations per good.
+* **Age, always shown.** A market not reported for over 30 days is marked
+  old, not hidden, unless the member hides old markets.
+* **Fewest stops.** For the whole build: the station that covers the most
+  tonnes still to buy, those tonnes taken off, and again, up to five stops,
+  then listed nearest first. Adapted from the ``make_plan`` of
+  Yokeshi/Elit-Dangerous-colony-sourcing (MIT; see THIRD_PARTY_NOTICES.md),
+  which picks by the number of goods a station covers; Haul picks by tonnes,
+  as its design says. A good answer, not a perfect one.
+
+Everything comes from the Pi's own tables: the markets the nightly work keeps
+from Spansh's stations file (``v3_state.haul_market_station`` and
+``haul_market``) and the inhabited systems' positions that reach is worked out
+from (``v3_state.reach_anchor``, refreshed weekly). Nothing is asked of any
+other site while the page is served.
+
+A station in a system that is not yet counted as inhabited (a colony whose
+population has not been reported, or that is newer than the week's reach) is
+not found: the lookup goes through the inhabited systems' positions.
+
+The database keeps, per good, only the best 50 offers in the chosen order, so
+a busy area does not send tens of thousands of rows to Python; the fewest
+stops are picked from those.
+
+All SQL is parameterised.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any, Mapping, Optional, Sequence
+
+from edfinder_api.haul import builds
+
+RADII = (50, 150)
+# A pad and every bigger one.
+PADS = {"S": ("S", "M", "L"), "M": ("M", "L"), "L": ("L",)}
+PER_GOOD = 5
+STOPS = 5
+# Offers per good the database hands over.
+OFFERS_PER_GOOD = 50
+OLD_AFTER = timedelta(days=30)
+
+
+@dataclass(frozen=True)
+class Offer:
+    market_id: int
+    station_name: str
+    station_type: Optional[str]
+    system_id64: int
+    distance_ly: float
+    distance_to_arrival_ls: Optional[float]
+    largest_pad: Optional[str]
+    market_updated_at: datetime
+    symbol: str
+    price: int
+    supply: int
+
+
+@dataclass(frozen=True)
+class Seller:
+    offer: Offer
+    # Enough in stock for all that is still to buy of the good.
+    enough: bool
+    old: bool
+
+
+@dataclass
+class GoodSellers:
+    symbol: str
+    name: Optional[str]
+    to_buy: int
+    sellers: list[Seller] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class StopGood:
+    symbol: str
+    name: Optional[str]
+    tonnes: int
+    # The station has less than was still to buy of this good.
+    short: bool
+
+
+@dataclass
+class Stop:
+    offer: Offer
+    old: bool
+    goods: list[StopGood]
+
+    @property
+    def tonnes(self) -> int:
+        return sum(good.tonnes for good in self.goods)
+
+
+@dataclass
+class Sellers:
+    market_id: int
+    system_name: Optional[str]
+    radius_ly: int
+    pad: str
+    cheapest_first: bool
+    hide_old: bool
+    # When the nightly markets were last read whole, or None before the first time.
+    markets_as_of: Optional[datetime]
+    # False when the build's system is not in the galaxy data, so nothing can be looked up.
+    position_known: bool
+    goods: list[GoodSellers]
+    stops: list[Stop]
+    # Tonnes still to buy that the stops do not cover, good by good.
+    not_covered: list[StopGood]
+    system_names: dict[int, str] = field(default_factory=dict)
+
+
+class NoSuchBuild(LookupError):
+    """The member has no unfinished build at that site."""
+
+
+def is_old(updated_at: datetime, now: datetime) -> bool:
+    return now - updated_at > OLD_AFTER
+
+
+def ranked(offers: Sequence[Offer], to_buy: int, cheapest_first: bool) -> list[Offer]:
+    """A good's offers in the page's order: enough in stock first; then the
+    cheapest when asked; then nearest in light years; then nearest to the
+    arrival star; then the market's number, so the order never wobbles."""
+    def key(offer: Offer) -> tuple:
+        return (offer.supply < to_buy, offer.price if cheapest_first else 0, offer.distance_ly,
+                offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else float("inf"),
+                offer.market_id)
+    return sorted(offers, key=key)
+
+
+def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
+                 names: Mapping[str, Optional[str]], now: datetime) -> tuple[list[Stop], list[StopGood]]:
+    """Up to five stations that cover the most tonnes still to buy, picked one
+    at a time, then listed nearest first; and what they leave uncovered.
+
+    Adapted from ``make_plan`` in Yokeshi/Elit-Dangerous-colony-sourcing
+    (MIT): each round takes the station that covers the most of what is
+    still uncovered, nearer winning a tie. Yokeshi counts goods; this counts
+    tonnes, and takes off what a short station can supply rather than the
+    whole good."""
+    remaining = {symbol: tonnes for symbol, tonnes in to_buy.items() if tonnes > 0}
+    stations: dict[int, Offer] = {}
+    stock: dict[int, dict[str, int]] = {}
+    for offer in offers:
+        if offer.symbol not in remaining:
+            continue
+        stations.setdefault(offer.market_id, offer)
+        stock.setdefault(offer.market_id, {})[offer.symbol] = offer.supply
+
+    def nearness(market_id: int) -> tuple:
+        offer = stations[market_id]
+        arrival = offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else float("inf")
+        return (offer.distance_ly, arrival, market_id)
+
+    stops: list[Stop] = []
+    while remaining and len(stops) < STOPS:
+        best, best_tonnes = None, 0
+        for market_id in sorted(stock, key=nearness):
+            tonnes = sum(min(supply, remaining.get(symbol, 0)) for symbol, supply in stock[market_id].items())
+            if tonnes > best_tonnes:
+                best, best_tonnes = market_id, tonnes
+        if best is None:
+            break
+        goods = []
+        for symbol, supply in sorted(stock.pop(best).items()):
+            wanted = remaining.get(symbol, 0)
+            if wanted <= 0:
+                continue
+            taken = min(supply, wanted)
+            goods.append(StopGood(symbol, names.get(symbol), taken, supply < wanted))
+            if taken == wanted:
+                del remaining[symbol]
+            else:
+                remaining[symbol] = wanted - taken
+        goods.sort(key=lambda good: (-good.tonnes, good.name or good.symbol))
+        offer = stations[best]
+        stops.append(Stop(offer, is_old(offer.market_updated_at, now), goods))
+    stops.sort(key=lambda stop: nearness(stop.offer.market_id))
+    left = [StopGood(symbol, names.get(symbol), tonnes, True) for symbol, tonnes in remaining.items()]
+    left.sort(key=lambda good: (-good.tonnes, good.name or good.symbol))
+    return stops, left
+
+
+OFFERS_SQL = """
+WITH wanted AS (
+    SELECT c.commodity_id, c.symbol, w.to_buy
+      FROM unnest($4::text[], $5::int[]) AS w(symbol, to_buy)
+      JOIN v3_vocab.commodity c ON c.symbol = w.symbol
+), here AS (
+    SELECT $1::float8 AS x, $2::float8 AS y, $3::float8 AS z, $6::float8 AS r
+), near AS (
+    SELECT a.system_id64, cube_distance(a.position, cube(array[here.x, here.y, here.z])) AS ly
+      FROM here, v3_state.reach_anchor a
+     WHERE a.position <@ cube(array[here.x - here.r, here.y - here.r, here.z - here.r],
+                              array[here.x + here.r, here.y + here.r, here.z + here.r])
+       AND cube_distance(a.position, cube(array[here.x, here.y, here.z])) <= here.r
+), offers AS (
+    SELECT s.market_id, s.station_name, s.station_type, s.system_id64, near.ly,
+           s.distance_to_arrival_ls, s.largest_pad, s.market_updated_at,
+           w.symbol, m.buy_price, m.supply,
+           row_number() OVER (
+               PARTITION BY w.commodity_id
+               ORDER BY (m.supply >= w.to_buy) DESC,
+                        CASE WHEN $9::boolean THEN m.buy_price ELSE 0 END,
+                        near.ly, s.distance_to_arrival_ls NULLS LAST, s.market_id) AS place
+      FROM near
+      JOIN v3_state.haul_market_station s ON s.system_id64 = near.system_id64
+      JOIN v3_state.haul_market m ON m.market_id = s.market_id
+      JOIN wanted w ON w.commodity_id = m.commodity_id
+     WHERE (s.largest_pad = ANY($7::text[]) OR ($10::boolean AND s.largest_pad IS NULL))
+       AND ($8::boolean OR s.market_updated_at >= now() - interval '30 days')
+)
+SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
+       market_updated_at, symbol, buy_price, supply
+  FROM offers
+ WHERE place <= $11::int
+"""
+
+
+async def ready(conn: Any) -> bool:
+    """Whether the tables the lookup reads exist."""
+    return bool(await conn.fetchval(
+        "SELECT to_regclass('v3_state.haul_market_station') IS NOT NULL "
+        "AND to_regclass('v3_state.haul_market') IS NOT NULL "
+        "AND to_regclass('v3_state.haul_market_fill') IS NOT NULL "
+        "AND to_regclass('v3_state.reach_anchor') IS NOT NULL"))
+
+
+async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Optional[str], *,
+               radius_ly: int = 50, pad: str = "L", cheapest_first: bool = False,
+               hide_old: bool = False, now: Optional[datetime] = None) -> Sellers:
+    """Where to buy what the member's build at ``market_id`` still needs.
+    Raises NoSuchBuild when the member has no unfinished build there."""
+    if radius_ly not in RADII:
+        raise ValueError("radius_ly must be one of %s" % (RADII,))
+    if pad not in PADS:
+        raise ValueError("pad must be S, M or L")
+    now = now or datetime.now(timezone.utc)
+    haul = await builds.load(conn, account_id, galaxy_schema)
+    build = next((found for found in haul.builds if found.market_id == market_id), None)
+    if build is None:
+        raise NoSuchBuild(market_id)
+    to_buy = {good.symbol: good.to_buy for good in build.table.goods if good.to_buy > 0}
+    names = {good.symbol: good.name for good in build.table.goods}
+    markets_as_of = await conn.fetchval(
+        "SELECT max(finished_at) FROM v3_state.haul_market_fill WHERE finished_at IS NOT NULL")
+
+    position = None
+    if galaxy_schema and build.system_id64 is not None:
+        # The schema name is checked by v3_schema.current_generation_schema.
+        position = await conn.fetchrow(
+            f"SELECT x_ly, y_ly, z_ly FROM {galaxy_schema}.systems WHERE id64 = $1", build.system_id64)
+
+    offers: list[Offer] = []
+    if position is not None and to_buy:
+        symbols = sorted(to_buy)
+        rows = await conn.fetch(
+            OFFERS_SQL, float(position["x_ly"]), float(position["y_ly"]), float(position["z_ly"]),
+            symbols, [to_buy[symbol] for symbol in symbols], float(radius_ly), list(PADS[pad]),
+            not hide_old, cheapest_first, pad == "S", OFFERS_PER_GOOD)
+        offers = [Offer(int(row["market_id"]), row["station_name"], row["station_type"], int(row["system_id64"]),
+                        float(row["ly"]), None if row["distance_to_arrival_ls"] is None
+                        else float(row["distance_to_arrival_ls"]), row["largest_pad"], row["market_updated_at"],
+                        row["symbol"], int(row["buy_price"]), int(row["supply"]))
+                  for row in rows]
+
+    by_good: dict[str, list[Offer]] = {}
+    for offer in offers:
+        by_good.setdefault(offer.symbol, []).append(offer)
+    goods = []
+    for good in build.table.goods:
+        if good.to_buy <= 0:
+            continue
+        best = ranked(by_good.get(good.symbol, []), good.to_buy, cheapest_first)[:PER_GOOD]
+        goods.append(GoodSellers(good.symbol, good.name, good.to_buy,
+                                 [Seller(offer, offer.supply >= good.to_buy, is_old(offer.market_updated_at, now))
+                                  for offer in best]))
+    stops, not_covered = fewest_stops(offers, to_buy, names, now) if position is not None else ([], [])
+
+    system_names: dict[int, str] = {}
+    shown = sorted({seller.offer.system_id64 for good in goods for seller in good.sellers}
+                   | {stop.offer.system_id64 for stop in stops})
+    if galaxy_schema and shown:
+        system_names = {int(row["id64"]): row["name"] for row in await conn.fetch(
+            f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", shown)}
+    return Sellers(market_id, build.system_name, radius_ly, pad, cheapest_first, hide_old, markets_as_of,
+                   position is not None, goods, stops, not_covered, system_names)

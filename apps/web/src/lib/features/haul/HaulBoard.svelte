@@ -8,6 +8,7 @@
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import WhereToBuy from './WhereToBuy.svelte';
   import {
     asOf,
     buildNames,
@@ -57,6 +58,9 @@
           ? (cause.body as { detail: unknown }).detail
           : null;
       if (typeof detail === 'string') return detail;
+      // A page in place of an answer (Cloudflare's, when the site is down):
+      // say so plainly rather than show the page's text.
+      return 'The site could not be reached. Try again in a minute.';
     }
     return cause instanceof Error ? cause.message : String(cause);
   }
@@ -277,6 +281,15 @@
                 Your carrier and your hold are not taken off yet: that comes
                 with the plugin's next version.
               {/if}
+            </p>
+          {/if}
+          {#if chosenBuild}
+            {#key chosenBuild.market_id}
+              <WhereToBuy marketId={chosenBuild.market_id} />
+            {/key}
+          {:else if table.goods.length > 0}
+            <p class="state-copy" data-testid="haul-where-pick">
+              Choose a build on the left to see where to buy what it needs.
             </p>
           {/if}
         </section>
