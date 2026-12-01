@@ -103,7 +103,7 @@ What was decided on 28 November:
 | 3 | The plugin | Built 28 November |
 | 4 | The Haul page: my builds, what each still needs, carrier and hold. Built as two pull requests: 4a the ship's table, the hold size and the commodity list; 4b the page | Built 28 and 29 November |
 | 5 | Markets kept each night | Built 29 November |
-| 6 | Where to buy and fewest stops | **Next** |
+| 6 | Where to buy and fewest stops, under each build on the Haul page | Built 1 December; its speed on the Pi still to be measured ("Haul — design", part 10) |
 | 7 | The carrier figures in full | To do |
 | 8 | Sharing a build | To do |
 
@@ -114,9 +114,9 @@ them). A survey of 129 other colonisation projects is in the document
 "Colonisation projects on GitHub: what they are and what we can use".
 
 The order from here, set on 1 December (the owner left it to what makes
-sense in the code): Haul step 6 now, since it needs nothing from the ratings
-fill; Find's new page (ratings step 6) once the fill has finished; then Haul
-steps 7 and 8; then the Plan work below.
+sense in the code): Haul step 6 first, since it needs nothing from the
+ratings fill (built 1 December); Find's new page (ratings step 6) once the
+fill has finished; then Haul steps 7 and 8; then the Plan work below.
 
 ## Plan: a layout solver, and what comes before it
 

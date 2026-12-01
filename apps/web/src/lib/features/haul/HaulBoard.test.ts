@@ -17,6 +17,7 @@ import HaulBoard from './HaulBoard.svelte';
 
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
+  getHaulSellers: vi.fn(),
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
   cancelPluginKey: vi.fn(),
@@ -154,6 +155,8 @@ describe('the Haul page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+    // Where to buy has its own tests (WhereToBuy.test.ts); here it only waits.
+    vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
     signIn();
   });
   afterEach(() => cleanup());
@@ -183,6 +186,22 @@ describe('the Haul page', () => {
     expect(within(table).queryByText('Still to buy')).toBeNull();
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       'at your hold of 257 t. Your carrier and your hold are not taken off yet',
+    );
+  });
+
+  it('shows where to buy for one build, and asks for a build first', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-where-pick');
+    expect(screen.queryByTestId('haul-where')).toBeNull();
+    expect(api.getHaulSellers).not.toHaveBeenCalled();
+    const build = answer.builds[1];
+    await fireEvent.click(screen.getByTestId(`haul-build-${build.market_id}`));
+    expect(await screen.findByTestId('haul-where')).toBeTruthy();
+    expect(screen.queryByTestId('haul-where-pick')).toBeNull();
+    expect(vi.mocked(api.getHaulSellers).mock.calls[0][0]).toBe(
+      build.market_id,
     );
   });
 
@@ -276,6 +295,20 @@ describe('the Haul page', () => {
     );
     render(HaulBoard);
     expect(await screen.findByTestId('haul-not-ready')).toBeTruthy();
+  });
+
+  it('says the site could not be reached rather than showing an error page', async () => {
+    vi.mocked(api.getHaul).mockRejectedValue(
+      new ApiError(
+        530,
+        '/api/v1/haul',
+        '<!DOCTYPE html><html><body>Error 1033</body></html>',
+      ),
+    );
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-problem')).toHaveTextContent(
+      'The site could not be reached. Try again in a minute.',
+    );
   });
 
   it('asks a visitor to sign in, and asks the site nothing', async () => {

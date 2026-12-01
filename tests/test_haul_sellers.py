@@ -1,0 +1,325 @@
+"""Where to buy what a build still needs (``GET /api/v1/haul/builds/{id}/sellers``,
+routers/haul.py and edfinder_api/haul/sellers.py). "Haul — design", part 7,
+step 6.
+
+What must hold: for each good still to buy, only fixed stations within the
+chosen reach of the build's system, with the good in stock and a pad at least
+the chosen size; those with enough for all of it first, then the nearest (or
+the cheapest, when asked), then the nearest to the arrival star; at most five
+a good; each market's age shown and markets over 30 days old marked, or left
+out when asked. And the fewest stops: up to five stations, each time the one
+that covers the most tonnes still uncovered, nearer winning a tie, listed
+nearest first, with what they leave uncovered. The address answers 401
+without a sign-in, 404 for a build that is not the member's, and 503 until
+the tables exist.
+
+The data is real. The stations and their markets are those in the twelve
+real Spansh records (tests/fixtures/ratings_v4_sources), read by the nightly
+market code itself; the build is a real EDDI depot list on the real
+construction site among them, as on the Haul page's tests; distances are
+between the records' own positions. Expected answers are worked out here the
+plain way and compared. Station and system names are never printed.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import math
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from edfinder_api.haul import sellers
+from spansh_delta import commodities, haul_markets
+from tests.test_haul_page import database, send, session  # noqa: F401
+from tests.test_plugin_events import (  # noqa: F401
+    SITE_SYSTEM, SPANSH, depot_lists, docked_at, events_database, on_the_site, the_site)
+
+MADE = datetime(2026, 11, 29, 2, 10, tzinfo=timezone.utc)
+NOW = datetime.now(timezone.utc)
+
+
+def records() -> list[dict]:
+    with zipfile.ZipFile(SPANSH) as archive:
+        return [json.loads(archive.read(name))["system"] for name in archive.namelist() if name.endswith(".json")]
+
+
+def position(record: dict) -> tuple[float, float, float]:
+    coords = record["coords"]
+    return float(coords["x"]), float(coords["y"]), float(coords["z"])
+
+
+def construction() -> frozenset[int]:
+    building = commodities.construction_goods()
+    with commodities.FILE.open(encoding="utf-8", newline="") as handle:
+        return frozenset(int(row["commodity_id"]) for row in csv.DictReader(handle) if row["symbol"] in building)
+
+
+def symbols() -> dict[int, str]:
+    with commodities.FILE.open(encoding="utf-8", newline="") as handle:
+        return {int(row["commodity_id"]): row["symbol"] for row in csv.DictReader(handle)}
+
+
+def offers_near(where: tuple[float, float, float], reach: float, pad: str = "S") -> list[sellers.Offer]:
+    """Every offer within ``reach`` ly of ``where``, read from the real records
+    by the nightly market code, for stations with a pad at least ``pad``."""
+    found, named, wanted = [], symbols(), construction()
+    for record in records():
+        if not record.get("population"):
+            continue
+        distance = math.dist(position(record), where)
+        if distance > reach:
+            continue
+        for station in haul_markets.stations_of(record, wanted):
+            fits = station.largest_pad in sellers.PADS[pad] or (pad == "S" and station.largest_pad is None)
+            if not fits:
+                continue
+            for commodity_id, price, supply in station.goods:
+                found.append(sellers.Offer(station.market_id, station.name, station.station_type,
+                                           station.system_id64, distance, station.distance_ls,
+                                           station.largest_pad, station.market_updated_at,
+                                           named[commodity_id], price, supply))
+    return found
+
+
+def to_buy_of(depot: dict) -> dict[str, int]:
+    return {good["Name"][1:-len("_name;")].lower(): good["RequiredAmount"] - good["ProvidedAmount"]
+            for good in depot["ResourcesRequired"] if good["RequiredAmount"] > good["ProvidedAmount"]}
+
+
+def busiest() -> tuple[float, float, float]:
+    """The real inhabited system with the most other inhabited ones within
+    150 ly: where several stations compete."""
+    places = [position(record) for record in records() if record.get("population")]
+    return max(places, key=lambda here: sum(1 for there in places if math.dist(here, there) <= 150))
+
+
+def plain_stops(offers, to_buy):
+    """The fewest stops worked out the plain way: each round, every station's
+    cover of what is left, the biggest taken, nearer winning a tie."""
+    left = {symbol: tonnes for symbol, tonnes in to_buy.items() if tonnes > 0}
+    stock: dict[int, dict[str, int]] = {}
+    where: dict[int, tuple] = {}
+    for offer in offers:
+        if offer.symbol in left:
+            stock.setdefault(offer.market_id, {})[offer.symbol] = offer.supply
+            arrival = offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else math.inf
+            where[offer.market_id] = (offer.distance_ly, arrival, offer.market_id)
+    picked = []
+    while left and len(picked) < 5:
+        covers = {market: sum(min(supply, left.get(symbol, 0)) for symbol, supply in goods.items())
+                  for market, goods in stock.items()}
+        if not covers or max(covers.values()) == 0:
+            break
+        best = min((market for market in covers if covers[market] == max(covers.values())), key=where.get)
+        took = {}
+        for symbol, supply in stock.pop(best).items():
+            if left.get(symbol, 0) > 0:
+                took[symbol] = (min(supply, left[symbol]), supply < left[symbol])
+                left[symbol] -= took[symbol][0]
+                if left[symbol] == 0:
+                    del left[symbol]
+        picked.append((best, took))
+    picked.sort(key=lambda stop: where[stop[0]])
+    return picked, left
+
+
+# -- the rules, on real markets ----------------------------------------------------------------
+
+
+def test_each_good_lists_stations_with_enough_first_then_nearest_or_cheapest():
+    offers = offers_near(busiest(), 150)
+    assert len({offer.market_id for offer in offers}) >= 5
+    to_buy = to_buy_of(depot_lists()[0])
+    by_good: dict[str, list] = {}
+    for offer in offers:
+        by_good.setdefault(offer.symbol, []).append(offer)
+    for symbol, tonnes in to_buy.items():
+        for cheapest in (False, True):
+            order = sellers.ranked(by_good.get(symbol, []), tonnes, cheapest)
+            assert sorted(order, key=lambda offer: (
+                offer.supply < tonnes, offer.price if cheapest else 0, offer.distance_ly,
+                math.inf if offer.distance_to_arrival_ls is None else offer.distance_to_arrival_ls,
+                offer.market_id)) == order
+            enough = [offer.supply >= tonnes for offer in order]
+            assert enough == sorted(enough, reverse=True)
+
+
+def test_the_fewest_stops_take_the_biggest_cover_each_time_and_list_nearest_first():
+    offers = offers_near(busiest(), 150)
+    to_buy = to_buy_of(depot_lists()[0])
+    stops, not_covered = sellers.fewest_stops(offers, to_buy, {}, NOW)
+    picked, left = plain_stops(offers, to_buy)
+    assert 2 <= len(stops) <= sellers.STOPS
+    assert [stop.offer.market_id for stop in stops] == [market for market, _ in picked]
+    for stop, (_, took) in zip(stops, picked, strict=True):
+        assert {good.symbol: (good.tonnes, good.short) for good in stop.goods} == took
+    assert {good.symbol: good.tonnes for good in not_covered} == left
+    # Every tonne still to buy is either at a stop or left uncovered, once.
+    assert sum(stop.tonnes for stop in stops) + sum(good.tonnes for good in not_covered) == sum(to_buy.values())
+    distances = [stop.offer.distance_ly for stop in stops]
+    assert distances == sorted(distances)
+
+
+def test_with_nothing_to_buy_there_are_no_stops():
+    offers = offers_near(busiest(), 150)
+    assert sellers.fewest_stops(offers, {}, {}, NOW) == ([], [])
+
+
+def test_a_market_over_30_days_old_is_marked_old():
+    updated = datetime(2026, 7, 9, 19, 41, tzinfo=timezone.utc)
+    assert sellers.is_old(updated, datetime(2026, 8, 9, 19, 42, tzinfo=timezone.utc))
+    assert not sellers.is_old(updated, datetime(2026, 8, 8, 19, 41, tzinfo=timezone.utc))
+
+
+# -- the address, on the test database ----------------------------------------------------------
+
+
+@pytest.fixture
+def markets(database):
+    """The nightly markets kept from the real records, and the inhabited
+    systems' positions that reach is worked out from."""
+    for table in ("v3_state.haul_market", "v3_state.haul_market_station", "v3_state.haul_market_fill",
+                  "v3_state.reach_anchor"):
+        database.execute("DELETE FROM %s" % table)
+    haul_markets.keep(database, Path("unused"), MADE, progress=False, systems=records())
+    for record in records():
+        if record.get("population"):
+            database.execute("INSERT INTO v3_state.reach_anchor (system_id64, position) "
+                             "VALUES (%s, cube(array[%s, %s, %s]::float8[]))", (record["id64"], *position(record)))
+    return database
+
+
+NAMES = ("station_name", "system_name", "site_name")
+
+
+def nameless(found):
+    """The answer without any station or system name, so that no assert,
+    failing or not, can print one."""
+    if isinstance(found, dict):
+        return {key: nameless(value) for key, value in found.items() if key not in NAMES}
+    if isinstance(found, list):
+        return [nameless(value) for value in found]
+    return found
+
+
+def answered(response) -> dict:
+    """A 200 answer's body, without names."""
+    status = response.status_code
+    assert status == 200
+    return nameless(response.json())
+
+
+def sellers_of(answer: dict) -> dict[str, list[int]]:
+    return {good["symbol"]: [seller["station"]["market_id"] for seller in good["sellers"]]
+            for good in answer["goods"]}
+
+
+def ask(who="mine", each=({},)):
+    """Dock at the real site and read EDDI's first depot list there, then ask
+    where to buy, once for each set of options in ``each``."""
+    site = the_site()
+    first = depot_lists()[0]
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        answers = []
+        for options in each:
+            answer = await client.get("/api/v1/haul/builds/%d/sellers" % site["id"], params=options,
+                                      headers={"X-Test-Account": who} if who else {})
+            answers.append(answer)
+        return answers
+    return site, first, scenario
+
+
+def expected_sellers(site, depot, pad, reach) -> dict[str, list[int]]:
+    near = offers_near(position(next(r for r in records() if r["id64"] == SITE_SYSTEM)), reach, pad)
+    found = {}
+    for symbol, tonnes in to_buy_of(depot).items():
+        order = sellers.ranked([offer for offer in near if offer.symbol == symbol], tonnes, False)
+        found[symbol] = [offer.market_id for offer in order[:sellers.PER_GOOD]]
+    return found
+
+
+def test_each_good_shows_the_stations_in_reach_with_the_pad_and_their_age(markets):
+    site, first, scenario = ask(each=[{}, {"pad": "M"}, {"reach": 150}])
+    large, medium, far = (answered(response) for response in session(markets, scenario))
+    assert large["position_known"] and large["markets_as_of"] is not None
+    assert (large["radius_ly"], large["pad"], large["cheapest_first"], large["hide_old"]) == (50, "L", False, False)
+    large_sellers, medium_sellers, far_sellers = sellers_of(large), sellers_of(medium), sellers_of(far)
+    assert large_sellers == expected_sellers(site, first, "L", 50)
+    assert medium_sellers == expected_sellers(site, first, "M", 50)
+    # No other inhabited system is within 150 ly of this one, so the wider reach finds the same.
+    assert far_sellers == large_sellers
+    assert any(large_sellers.values())
+    pads = {seller["station"]["largest_pad"] for good in medium["goods"] for seller in good["sellers"]}
+    assert pads <= {"M", "L"}
+    for good in large["goods"]:
+        assert good["to_buy"] == to_buy_of(first)[good["symbol"]]
+        for seller in good["sellers"]:
+            updated = datetime.fromisoformat(seller["station"]["market_updated_at"])
+            assert seller["station"]["old"] == (NOW - updated > sellers.OLD_AFTER)
+            assert seller["enough"] == (seller["supply"] >= good["to_buy"])
+            assert seller["station"]["largest_pad"] == "L"
+
+
+def test_the_stops_cover_what_they_can_and_say_what_is_left(markets):
+    site, first, scenario = ask(each=[{"pad": "M"}])
+    answer = answered(session(markets, scenario)[0])
+    home = position(next(r for r in records() if r["id64"] == SITE_SYSTEM))
+    picked, left = plain_stops(offers_near(home, 50, "M"), to_buy_of(first))
+    assert [stop["station"]["market_id"] for stop in answer["stops"]] == [market for market, _ in picked]
+    for stop, (_, took) in zip(answer["stops"], picked, strict=True):
+        assert {good["symbol"]: (good["tonnes"], good["short"]) for good in stop["goods"]} == took
+        assert stop["tonnes"] == sum(tonnes for tonnes, _ in took.values())
+    assert {good["symbol"]: good["tonnes"] for good in answer["not_covered"]} == left
+
+
+def test_old_markets_can_be_left_out(markets):
+    site, first, scenario = ask(each=[{"old": "hide", "pad": "S"}])
+    answer = answered(session(markets, scenario)[0])
+    assert answer["hide_old"]
+    home = position(next(r for r in records() if r["id64"] == SITE_SYSTEM))
+    recent = {offer.market_id for offer in offers_near(home, 50, "S") if not sellers.is_old(offer.market_updated_at, NOW)}
+    for good in answer["goods"]:
+        assert all(seller["station"]["market_id"] in recent for seller in good["sellers"])
+    if not recent:
+        assert answer["stops"] == [] and sum(g["tonnes"] for g in answer["not_covered"]) == sum(
+            to_buy_of(first).values())
+
+
+def test_cheapest_first_keeps_stations_with_enough_ahead(markets):
+    site, first, scenario = ask(each=[{"order": "cheapest", "pad": "S"}])
+    answer = answered(session(markets, scenario)[0])
+    for good in answer["goods"]:
+        enough = [seller["enough"] for seller in good["sellers"]]
+        assert enough == sorted(enough, reverse=True)
+        for flag in (True, False):
+            prices = [seller["price"] for seller in good["sellers"] if seller["enough"] is flag]
+            assert prices == sorted(prices)
+
+
+def test_the_address_answers_only_the_members_own_build(markets):
+    _, _, theirs = ask(who="theirs")
+    assert [answer.status_code for answer in session(markets, theirs)] == [404]
+    _, _, nobody = ask(who=None)
+    assert [answer.status_code for answer in session(markets, nobody)] == [401]
+    _, _, odd = ask(each=[{"reach": 100}, {"pad": "XL"}])
+    assert [answer.status_code for answer in session(markets, odd)] == [422, 422]
+
+
+def test_an_unknown_site_is_not_found(markets):
+    async def scenario(client, key):
+        return await client.get("/api/v1/haul/builds/1/sellers", headers={"X-Test-Account": "mine"})
+    assert session(markets, scenario).status_code == 404
+
+
+def test_the_address_answers_503_until_the_tables_exist(markets, monkeypatch):
+    async def not_yet(conn):
+        return False
+    monkeypatch.setattr(sellers, "ready", not_yet)
+    _, _, scenario = ask()
+    assert [answer.status_code for answer in session(markets, scenario)] == [503]

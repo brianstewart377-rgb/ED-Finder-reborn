@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { HaulBuild } from '$lib/api/client';
 import {
+  ageText,
   asOf,
   buildNames,
+  credits,
+  fromArrival,
+  lightYears,
+  padText,
+  rememberPad,
+  rememberedPad,
   percentDone,
   showsCarrier,
   showsHold,
@@ -89,5 +96,28 @@ describe('the Haul page’s words and numbers', () => {
     expect(
       buildNames({ ...build, system_name: 'Col 285 Sector BW-U c3-5' }).system,
     ).toBe('Col 285 Sector BW-U c3-5');
+  });
+
+  it('says how far, how old and how big for where to buy', () => {
+    expect(lightYears(0)).toBe('0 ly');
+    expect(lightYears(82.54)).toBe('82.5 ly');
+    expect(fromArrival(null)).toBe('');
+    expect(fromArrival(1234.4)).toBe('1,234 ls from the star');
+    expect(padText('L')).toBe('large pad');
+    expect(padText(null)).toBe('pad not known');
+    expect(credits(5103)).toBe('5,103 cr');
+    expect(ageText('2025-04-11T09:00:00Z', now)).toBe('today');
+    expect(ageText('2025-04-10T09:00:00Z', now)).toBe('1 day old');
+    expect(ageText('2025-02-01T09:00:00Z', now)).toBe('69 days old');
+    expect(ageText('not a time', now)).toBe('');
+  });
+
+  it('remembers the pad size on this browser, large until picked', () => {
+    localStorage.clear();
+    expect(rememberedPad()).toBe('L');
+    rememberPad('S');
+    expect(rememberedPad()).toBe('S');
+    localStorage.setItem('edfinder.haul.pad', 'XL');
+    expect(rememberedPad()).toBe('L');
   });
 });
