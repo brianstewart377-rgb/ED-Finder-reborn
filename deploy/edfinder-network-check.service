@@ -1,0 +1,26 @@
+# Keep the Pi on the home network (deploy/network_check.py). Every two
+# minutes it asks the router to answer. With no answer for 6 minutes it makes
+# the Pi's connection again; for 15 minutes it restarts the Pi, but not while
+# a backup is running, not in the Pi's first 15 minutes, and not twice within
+# 6 hours. Added after the Pi's Wi-Fi froze for ten hours on 1 December 2026.
+#
+# It runs all the time and looks every two minutes itself, rather than being
+# started by a timer, so that the system log does not get two lines every two
+# minutes. It writes to the log only when the router stops or starts
+# answering, and while it does not.
+#
+# By hand, changing nothing:
+#     sudo python3 /opt/edfinder/network_check.py --look
+# What it has said:
+#     journalctl -u edfinder-network-check.service -n 30 --no-pager
+[Unit]
+Description=ED-Finder: keep the Pi on the home network
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/edfinder/network_check.py
+Restart=always
+RestartSec=30s
+
+[Install]
+WantedBy=multi-user.target

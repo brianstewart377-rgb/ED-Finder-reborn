@@ -584,6 +584,26 @@ In order:
       time before, after it was seen using most of one processor core;
       nothing in ED-Finder used it. systemd went on listing the removed
       service as failed until `sudo systemctl reset-failed influxdb.service`.
+- [ ] (1 Dec) **The Pi's Wi-Fi froze and the site was gone for ten hours.**
+      The Pi reaches the router by Wi-Fi. At 03:35 UTC, five minutes into
+      the nightly refresh's downloads from Spansh (two files of 4.7 GB, at
+      about 26 MB a second), the Wi-Fi stopped carrying anything while still
+      looking connected: the download timed out, every lookup through the
+      router timed out, and visitors got Cloudflare's error 1033. The Wi-Fi
+      chip reported no error and the signal is good (-57 dBm at 5 GHz). It
+      lasted until the owner pulled the plug at 13:24; the night's refresh,
+      markets and galaxy update did not run. The same downloads had caused a
+      single failed lookup on 28 and 29 Nov. What was done:
+      - The Wi-Fi's power saving turned off (`iw`, and saved with `nmcli`).
+      - `deploy/network_check.py`, run all the time by
+        `edfinder-network-check.service`: every two minutes it pings the
+        router; with no answer it makes the connection again after 6
+        minutes, and restarts the Pi after 15 (the owner agreed), not while
+        a backup runs and not twice within 6 hours.
+      - Still to do: a cable to the Pi. The owner will not move the Pi and
+        its drive to the router (the cats), so a FRITZ! repeater with a
+        network socket goes by the Pi, joined to the FRITZ!Box 4060 by Wi-Fi,
+        with a cable from it to the Pi.
 - [x] (14 Nov) **Find's usual first searches, run after the nightly jobs.**
       A job that reads a lot of the database pushes what Find needs out of
       memory, and the next visitor's first search then waits on the drive.
