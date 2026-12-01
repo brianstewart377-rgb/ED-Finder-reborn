@@ -103,7 +103,7 @@ What was decided on 28 November:
 | 3 | The plugin | Built 28 November |
 | 4 | The Haul page: my builds, what each still needs, carrier and hold. Built as two pull requests: 4a the ship's table, the hold size and the commodity list; 4b the page | Built 28 and 29 November |
 | 5 | Markets kept each night | Built 29 November |
-| 6 | Where to buy and fewest stops, under each build on the Haul page | Built 1 December; its speed on the Pi still to be measured ("Haul — design", part 10) |
+| 6 | Where to buy and fewest stops, under each build on the Haul page | Built 1 December. Speed measured on the Pi the same day ("Haul — design", part 10), all 55 goods around Sol, the busiest place: 50 ly in 0.04 s; 150 ly in 0.6 s, or 2.4 s straight after the night's market fill |
 | 7 | The carrier figures in full | To do |
 | 8 | Sharing a build | To do |
 
