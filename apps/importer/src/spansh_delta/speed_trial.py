@@ -29,8 +29,8 @@ only.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 import random
 import resource
 import sys
@@ -45,18 +45,23 @@ from edfinder_api.cpe.body_facts import (
     PAIRS,
     BodyFacts,
     best_for_pair,
-    body_facts,
     purest,
     strongest,
 )
-from edfinder_api.cpe.economy import EconomyBody, EconomySystem
-from edfinder_api.routers.plan_economy_facts import (
-    aggregate_reserve_levels,
-    economy_kind,
-    economy_topology,
-    galaxy_body_facts,
+# The reading and the planner's inputs are the API's own (find_inputs.py):
+# Find's search works a page's cards out again by the same code. The names are
+# kept here for the nightly scoring and the tests that use them.
+from edfinder_api.find_inputs import (  # noqa: F401
+    BODIES_SQL,
+    RINGS_SQL,
+    SIGNALS_SQL,
+    PlannerInputs,
+    SystemRows,
+    facts_for,
+    gather,
+    mechanics,
+    planner_inputs,
 )
-from edfinder_api.routers.plan_slot_predictions import predict_surface_slots
 
 from .apply import EXIT_NO_CONNECTION, Refused, _reason, connect, preflight, say
 
@@ -75,62 +80,16 @@ REACH_SQL = "SELECT systems FROM v3_state.reach_log ORDER BY reach_id DESC LIMIT
 SAMPLE_SQL = (
     "SELECT system_id64 FROM v3_state.system_reach TABLESAMPLE BERNOULLI (%s) REPEATABLE (%s)"
 )
-# As the Plan page reads a system's bodies (routers/plan.py), for many systems
-# at once, with the facts it makes from them: the class (migration 027), tidal
-# lock, and the words for volcanism and terraforming.
-BODIES_SQL = """
-SELECT body.system_id64, body.body_pk, body.name, body.direct_parent_body_pk,
-       body_type.public_code AS body_type, body.is_main_star, body.is_landable,
-       body.radius_km, body.surface_gravity_g, body.surface_temperature_k,
-       body.surface_pressure_atm, atmosphere.display_name AS atmosphere,
-       terraforming.display_name AS terraforming_state,
-       volcanism.display_name AS volcanism, body.is_tidally_locked, body.body_class,
-       body.spectral_class, body.signals_complete, body.lifecycle_state
-  FROM {schema}.bodies body
-  LEFT JOIN v3_vocab.body_type body_type USING (body_type_id)
-  LEFT JOIN v3_vocab.atmosphere_classification atmosphere USING (atmosphere_classification_id)
-  LEFT JOIN v3_vocab.terraforming_state terraforming USING (terraforming_state_id)
-  LEFT JOIN v3_vocab.volcanism_type volcanism USING (volcanism_type_id)
- WHERE body.system_id64 = ANY(%s::bigint[])
-"""
-RINGS_SQL = """
-SELECT ring.system_id64, ring.body_pk, ring.kind, reserve_type.display_name AS reserve,
-       ring.lifecycle_state
-  FROM {schema}.rings ring
-  LEFT JOIN v3_vocab.reserve_type reserve_type USING (reserve_type_id)
- WHERE ring.system_id64 = ANY(%s::bigint[])
-"""
-SIGNALS_SQL = """
-SELECT body.system_id64, signal.body_pk,
-       COALESCE(SUM(signal.signal_count) FILTER
-           (WHERE signal_type.display_name = 'Geological'), 0) AS geological_signals,
-       COALESCE(SUM(signal.signal_count) FILTER
-           (WHERE signal_type.display_name = 'Biological'), 0) AS biological_signals
-  FROM {schema}.body_signal_current signal
-  JOIN {schema}.bodies body USING (body_pk)
-  JOIN v3_vocab.signal_type signal_type USING (signal_type_id)
- WHERE body.system_id64 = ANY(%s::bigint[])
-   AND signal_type.display_name IN ('Geological', 'Biological')
- GROUP BY body.system_id64, signal.body_pk
-"""
 
 
 # -- reading ------------------------------------------------------------------
 
 
-@dataclass
-class SystemRows:
-    """One system's rows, as the queries above give them."""
-
-    bodies: list[dict[str, Any]] = field(default_factory=list)
-    rings: list[dict[str, Any]] = field(default_factory=list)
-    signals: dict[int, dict[str, Any]] = field(default_factory=dict)
-
-
 def _rows(connection: psycopg.Connection[Any], statement: str, schema: str,
           system_ids: Sequence[int]) -> Iterator[dict[str, Any]]:
     cursor = connection.execute(
-        sql.SQL(statement).format(schema=sql.Identifier(schema)), (list(system_ids),))
+        sql.SQL(statement).format(schema=sql.Identifier(schema), ids=sql.Placeholder()),
+        (list(system_ids),))
     names = [column.name for column in cursor.description]
     for row in cursor:
         yield dict(zip(names, row, strict=True))
@@ -139,91 +98,14 @@ def _rows(connection: psycopg.Connection[Any], statement: str, schema: str,
 def read(connection: psycopg.Connection[Any], schema: str,
          system_ids: Sequence[int]) -> dict[int, SystemRows]:
     """These systems' bodies, rings and signals, from the galaxy tables."""
-    found = {system_id: SystemRows() for system_id in system_ids}
-    for row in _rows(connection, BODIES_SQL, schema, system_ids):
-        found[row["system_id64"]].bodies.append(row)
-    for row in _rows(connection, RINGS_SQL, schema, system_ids):
-        found[row["system_id64"]].rings.append(row)
-    for row in _rows(connection, SIGNALS_SQL, schema, system_ids):
-        found[row["system_id64"]].signals[row["body_pk"]] = row
-    for rows in found.values():
-        rows.bodies.sort(key=lambda body: body["body_pk"])
-    return found
-
-
-# -- what the planner is given ---------------------------------------------------
-
-
-@dataclass(frozen=True)
-class PlannerInputs:
-    """What the Plan page gives the planner for one system, made from the
-    galaxy tables alone."""
-
-    bodies: tuple[EconomyBody, ...]
-    system: EconomySystem
-    # The Plan page's ground-slot prediction for each body (None: none made).
-    slots: Mapping[str, int | None]
-    rows: Mapping[str, Mapping[str, Any]]
-
-
-def mechanics(rows: SystemRows) -> tuple[dict[int, dict[str, Any]], list[dict[str, Any]], set[int]]:
-    """The body facts the Plan page makes (``galaxy_body_facts``), the belts, and the
-    bodies that have rings."""
-    belts, ringed = [], set()
-    for ring in rows.rings:
-        if ring["lifecycle_state"] != "ACTIVE":
-            continue
-        if ring["kind"] == "BELT":
-            belts.append({"body_pk": ring["body_pk"], "reserve": ring["reserve"],
-                          "lifecycle_state": ring["lifecycle_state"]})
-        else:
-            ringed.add(ring["body_pk"])
-    return galaxy_body_facts(rows.bodies, rows.rings), belts, ringed
-
-
-def planner_inputs(rows: SystemRows) -> PlannerInputs:
-    """The planner's inputs for one system, as the Plan page makes them
-    (routers/plan.py), from these rows alone."""
-    facts, belts, ringed = mechanics(rows)
-    topology = economy_topology(rows.bodies)
-    reserve, _ = aggregate_reserve_levels(rows.bodies, facts, belts)
-    kinds = {body_pk: economy_kind(fact["body_class"], fact["spectral_class"])
-             for body_pk, fact in facts.items()}
-    belt_parents = {belt["body_pk"] for belt in belts}
-    bodies, slots, by_ref = [], {}, {}
-    for row in rows.bodies:
-        if row["lifecycle_state"] != "ACTIVE":
-            continue
-        body_pk, ref = row["body_pk"], str(row["body_pk"])
-        fact = facts.get(body_pk)
-        signal = rows.signals.get(body_pk)
-        parent, binary = topology.get(body_pk, (None, None))
-        bodies.append(EconomyBody(
-            body_ref=ref, parent_ref=parent, in_binary_pair=bool(binary),
-            kind=kinds.get(body_pk),
-            tidally_locked=fact["tidally_locked"] if fact else None,
-            volcanism=fact["volcanism"] if fact else None,
-            terraformable=fact["terraformable"] if fact else None,
-            has_rings=body_pk in ringed or body_pk in belt_parents,
-            geological_signals=signal["geological_signals"] if signal else 0,
-            biological_signals=signal["biological_signals"] if signal else 0,
-        ))
-        slots[ref] = predict_surface_slots(row, fact, signal).predicted_surface_slots
-        by_ref[ref] = row
-    active = set(kinds.values())
-    system = EconomySystem(
-        reserve=reserve, has_black_hole="black_hole" in active,
-        has_white_dwarf="white_dwarf" in active, has_neutron_star="neutron_star" in active)
-    return PlannerInputs(tuple(bodies), system, slots, by_ref)
+    return gather(
+        system_ids,
+        list(_rows(connection, BODIES_SQL, schema, system_ids)),
+        list(_rows(connection, RINGS_SQL, schema, system_ids)),
+        list(_rows(connection, SIGNALS_SQL, schema, system_ids)))
 
 
 # -- working out ---------------------------------------------------------------
-
-
-def facts_for(inputs: PlannerInputs) -> list[BodyFacts]:
-    """Each body's facts, by the planner's own code (cpe/body_facts.py)."""
-    landable = {ref: row["is_landable"] is True for ref, row in inputs.rows.items()}
-    return body_facts(inputs.bodies, inputs.system, inputs.slots, landable)
 
 
 def best_bodies(facts: Sequence[BodyFacts]) -> tuple[

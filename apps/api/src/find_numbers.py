@@ -46,6 +46,10 @@ STRONGEST_STEPS: Final[Steps] = ((10, 0, 8), (10, 0, 6), (1, 15, 4), (10, 0, 6),
 PUREST_STEPS: Final[Steps] = ((1, 15, 4), (1, 0, 1), (10, 0, 8), (10, 0, 6), (1, 0, 3), (1, 0, 1))
 PAIR_STEPS: Final[Steps] = ((1, 15, 4), (10, 0, 8), (10, 0, 8), (10, 0, 6), (10, 0, 6), (10, 0, 7),
                             (1, 0, 3), (1, 0, 1))
+# Every order ends with the same two steps of room, in four bits: the build
+# body's ground slots, then whether it has rings or a belt that counts. What
+# stands above them is what the rules say of the body.
+ROOM_BITS: Final = 4
 # Change this when the layout above, ECONOMIES or PAIRS (cpe/body_facts.py)
 # change, or when what a facts row holds changes. A fill for a new layout
 # writes every row afresh, and Find reads nothing until one has finished, so
@@ -137,6 +141,18 @@ def unpack(number: int, steps: Sequence[tuple[int, int, int]]) -> tuple[float, .
         values.append(round(((number & ((1 << bits) - 1)) - offset) / scale, 2))
         number >>= bits
     return tuple(reversed(values))
+
+
+def rules_part(number: int) -> int:
+    """A number without its room: two systems whose best bodies the rules
+    call equal have the same."""
+    return number >> ROOM_BITS
+
+
+def room_part(number: int) -> tuple[int, bool]:
+    """A number's room: the build body's ground slots, and whether it has
+    rings or a belt that counts."""
+    return (number >> 1) & 7, bool(number & 1)
 
 
 def read_strongest(number: int) -> dict[str, Any]:

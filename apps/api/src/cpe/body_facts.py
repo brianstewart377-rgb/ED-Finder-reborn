@@ -13,13 +13,13 @@ penalties. Unknowns count as absent (no guessed signals or reserves).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cache
 import itertools
 
 from .catalogue import planner_facilities
-from .economy import EconomyBody, EconomySystem, _Evaluation
+from .economy import EconomyBody, EconomyItem, EconomySystem, _Evaluation, _Item
 from .plan import Site
 
 # The seven economies a player builds for. Contraband and Terraforming are
@@ -50,6 +50,24 @@ def best_tiers() -> Mapping[str, Mapping[str, int]]:
     return out
 
 
+@cache
+def best_facilities() -> Mapping[str, Mapping[str, tuple[str, ...]]]:
+    """Per economy, the facilities that are not ports and give the biggest
+    strong link (``best_tiers``), in orbit and on the ground: their ids in
+    the planner's catalogue, in order."""
+    tiers = best_tiers()
+    out: dict[str, dict[str, list[str]]] = {name: {'orbital': [], 'surface': []} for name in ECONOMIES}
+    for facility_id, template in sorted(planner_facilities().items()):
+        if template.is_port or template.economy not in out:
+            continue
+        base = round(template.strong_link_value * 100)
+        if template.can_go_orbital and base == tiers[template.economy]['orbital']:
+            out[template.economy]['orbital'].append(facility_id)
+        if template.can_go_surface and base == tiers[template.economy]['surface']:
+            out[template.economy]['surface'].append(facility_id)
+    return {name: {place: tuple(ids) for place, ids in places.items()} for name, places in out.items()}
+
+
 @dataclass(frozen=True)
 class BodyFacts:
     """What Find shows for one body.
@@ -77,16 +95,26 @@ class BodyFacts:
         return round(self.starts.get(economy, 0.0)
                      + self.ground_slots * self.ground_adds.get(economy, 0.0), 2)
 
+    def pair_split(self, first: str, second: str) -> tuple[int, float, float]:
+        """The ground slots shared out between two economies as best helps
+        the weaker: how many go to the first, and each one's ground part."""
+        best, split = None, (0, 0.0, 0.0)
+        for share in range(self.ground_slots + 1):
+            one = self.starts.get(first, 0.0) + share * self.ground_adds.get(first, 0.0)
+            two = self.starts.get(second, 0.0) + (self.ground_slots - share) * self.ground_adds.get(second, 0.0)
+            totals = (round(min(one, two), 2), round(max(one, two), 2))
+            # Of shares that do equally well, the one giving the first economy
+            # the fewest slots is kept.
+            if best is None or totals > best:
+                best, split = totals, (share, round(one, 2), round(two, 2))
+        return split
+
     def pair_totals(self, first: str, second: str) -> tuple[float, float]:
         """The weaker and the stronger of the two economies' ground parts,
         with the ground slots shared out between them as best helps the
         weaker."""
-        best = (0.0, 0.0)
-        for share in range(self.ground_slots + 1):
-            one = self.starts.get(first, 0.0) + share * self.ground_adds.get(first, 0.0)
-            two = self.starts.get(second, 0.0) + (self.ground_slots - share) * self.ground_adds.get(second, 0.0)
-            best = max(best, (round(min(one, two), 2), round(max(one, two), 2)))
-        return best
+        _, one, two = self.pair_split(first, second)
+        return min(one, two), max(one, two)
 
     def third_economies(self, *chosen: str) -> int:
         """How many economies the port there would have beyond the two at the
@@ -100,48 +128,115 @@ class BodyFacts:
         return self.ground_slots, 'Extraction' in chosen and self.ringed
 
 
+# Where a facility that adds to a port can be: in orbit, on the ground, or a
+# small port nested in orbit beside a bigger one.
+ORBIT, GROUND, NESTED = 'orbital', 'surface', 'nested'
+# The rules a facility's strong link rests on beside its bonuses (which
+# ``modified_item`` cites itself), and a nested port's.
+_LINK_RULES = ('RB-0015', 'RB-0017')
+_NESTED_RULES = ('RB-0015', 'RB-0017', 'RB-0020')
+
+
+def _body_items(
+    evaluation: _Evaluation, body: EconomyBody, on_ground: bool,
+) -> tuple[dict[str, _Item], dict[str, list[tuple[str, _Item]]]]:
+    """The engine's own items for one body: what a colony port there starts
+    with, by economy; and, by economy, each way a facility there adds to it
+    (where it is, and its strong link)."""
+    tiers = best_tiers()
+    orbital = Site('port', 'coriolis_station', body.body_ref, 'orbital', 'complete')
+    ground = Site('hub', 'refinery', body.body_ref, 'surface', 'complete')
+    own = evaluation.own_economies(orbital)
+    links: dict[str, list[tuple[str, _Item]]] = {}
+    for name in ECONOMIES:
+        ways = []
+        for place, site in ((ORBIT, orbital), (GROUND, ground)):
+            base = tiers[name][place]
+            if base == 0 or (place == GROUND and not on_ground):
+                continue
+            ways.append((place, evaluation.modified_item(site, name, 'strong_link', base, _LINK_RULES)))
+        if name == 'Industrial' or (name == 'Refinery' and 'Refinery' in own):
+            ways.append((NESTED, evaluation.modified_item(
+                orbital, name, 'strong_link', NESTED_LINK, _NESTED_RULES)))
+        links[name] = ways
+    return own, links
+
+
+def _on_ground(body_ref: str, ground_slots: Mapping[str, int | None],
+               landable: Mapping[str, bool]) -> bool:
+    """Whether facilities can go on the body's ground."""
+    slots = ground_slots.get(body_ref)
+    return landable.get(body_ref) is True and (slots is None or slots > 0)
+
+
 def body_facts(
     bodies: Sequence[EconomyBody],
     system: EconomySystem,
     ground_slots: Mapping[str, int | None],
     landable: Mapping[str, bool],
+    only: Collection[str] | None = None,
 ) -> list[BodyFacts]:
     """The facts for every body a port could go at (its kind is known).
 
     ``ground_slots``: each body's predicted ground slots (None: none made);
-    ``landable``: whether each body can be landed on.
+    ``landable``: whether each body can be landed on. ``only``: the bodies to
+    give facts for, where not all are wanted (the others still count as
+    parents).
     """
-    tiers = best_tiers()
     evaluation = _Evaluation([], bodies, system)
     found = []
     for body in bodies:
-        if body.kind is None:
+        if body.kind is None or (only is not None and body.body_ref not in only):
             continue
         slots = ground_slots.get(body.body_ref)
-        on_ground = landable.get(body.body_ref) is True and (slots is None or slots > 0)
-        orbital = Site('port', 'coriolis_station', body.body_ref, 'orbital', 'complete')
-        ground = Site('hub', 'refinery', body.body_ref, 'surface', 'complete')
-        starts = {name: item.value / 100 for name, item in evaluation.own_economies(orbital).items()}
+        on_ground = _on_ground(body.body_ref, ground_slots, landable)
+        own, links = _body_items(evaluation, body, on_ground)
+        starts = {name: item.value / 100 for name, item in own.items()}
         adds, ground_adds = {}, {}
-        for name in ECONOMIES:
+        for name, ways in links.items():
             best = 0.0
-            for place, site in (('orbital', orbital), ('surface', ground)):
-                base = tiers[name][place]
-                if base == 0 or (place == 'surface' and not on_ground):
-                    continue
-                value = evaluation.modified_item(site, name, 'strong_link', base, ()).value / 100
-                best = max(best, value)
-                if place == 'surface':
-                    ground_adds[name] = value
-            if name == 'Industrial' or (name == 'Refinery' and 'Refinery' in starts):
-                nested = evaluation.modified_item(orbital, name, 'strong_link', NESTED_LINK, ())
-                best = max(best, nested.value / 100)
+            for place, item in ways:
+                best = max(best, item.value / 100)
+                if place == GROUND:
+                    ground_adds[name] = item.value / 100
             adds[name] = round(best, 2)
         found.append(BodyFacts(
             body.body_ref, body.kind, starts, adds, ground_adds,
             (slots or 0) if on_ground else 0, body.has_rings,
         ))
     return found
+
+
+@dataclass(frozen=True)
+class BodyReasons:
+    """Where one body's numbers come from, as the engine's own items: each has
+    its base, the bonuses and penalties that applied, and the rules cited.
+
+    ``starts``: by economy, what a colony port there starts with. ``adds``:
+    by economy, each way a facility there adds to the port, as (where, item);
+    where is ``ORBIT``, ``GROUND`` or ``NESTED``.
+    """
+
+    starts: Mapping[str, EconomyItem]
+    adds: Mapping[str, tuple[tuple[str, EconomyItem], ...]]
+
+
+def body_reasons(
+    bodies: Sequence[EconomyBody],
+    system: EconomySystem,
+    ground_slots: Mapping[str, int | None],
+    landable: Mapping[str, bool],
+    body_ref: str,
+) -> BodyReasons:
+    """The items behind one body's facts (``body_facts`` gives the same
+    numbers: both are made by ``_body_items``)."""
+    body = next(item for item in bodies if item.body_ref == body_ref)
+    evaluation = _Evaluation([], bodies, system)
+    own, links = _body_items(evaluation, body, _on_ground(body_ref, ground_slots, landable))
+    return BodyReasons(
+        {name: item.public() for name, item in own.items()},
+        {name: tuple((place, item.public()) for place, item in ways) for name, ways in links.items()},
+    )
 
 
 def _first(candidates: Sequence[BodyFacts], key: Callable[[BodyFacts], tuple]) -> BodyFacts | None:

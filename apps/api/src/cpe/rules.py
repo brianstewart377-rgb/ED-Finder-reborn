@@ -21,6 +21,9 @@ class Rule:
     quote: str
     page: int | None
     value: Mapping[str, Any] | None = None
+    # Every guide page its sources name, lowest first; ``page`` is the first
+    # source's, which need not be the lowest.
+    pages: tuple[int, ...] = ()
 
 
 def _freeze(value: Any) -> Any:
@@ -48,6 +51,7 @@ def _rulebook() -> tuple[str, dict[str, Rule]]:
             quote=source['quote'],
             page=source.get('page'),
             value=_freeze(item['value']),
+            pages=tuple(sorted({entry['page'] for entry in item['sources'] if entry.get('page') is not None})),
         )
     return data['release_tag'], rules
 

@@ -106,6 +106,20 @@ file is held as reference data within ED-Finder's Frontier noncommercial
 fan-project posture and is not endorsed by Frontier Developments. Its checksum is in
 its entry in `assets/PROVENANCE.json`.
 
+## The guide's table of economy compatibilities, on Find's cards
+
+`apps/api/src/find_card.py` holds, as data, the "Summary table of
+compatibilities" from page 72 of the **Elite Dangerous Colonization Mega Guide**
+version 2.3.0 (CMDR Mechan and contributing CMDRs,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see the section
+above): for each two economies, which of the guide's four colours their cell
+has. The table is made of coloured cells with no words in them, so it was read
+cell by cell from the guide's own document on 2 December 2026. Find's cards show
+it for economies in third place or lower, as the guide does, with the guide's
+own note that the colours are its authors' best assessment. The same file cites
+guide pages for the notes a card carries. The table's content stays under
+CC BY-SA 4.0.
+
 ## Frontier Developments fan-media boundary
 
 Frontier's [official Elite Dangerous media guidance](https://customersupport.frontier.co.uk/hc/en-us/articles/4404292442642-How-can-I-use-Elite-Dangerous-media)

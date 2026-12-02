@@ -124,7 +124,7 @@ def test_a_search_across_the_band_names_its_list():
     (band(("Refinery", "Refinery")), "A pair is two different economies"),
     (band(("Mining",)), "Unknown economy"),
     ({"scope": "galaxy", "economies": ["Refinery"]}, "scope must be 'near' or 'band'"),
-    ({"economies": [], "reference_coords": AT_SOL}, "Only a search across the band can be made with none"),
+    ({"scope": "band", "economies": [], "order": "nearest"}, "order is for one economy; with none"),
     ({"scope": "near", "economies": ["Refinery"]}, "reference_coords must include x, y and z"),
 ])
 def test_a_request_that_cannot_be_answered_is_refused(body, why):
@@ -464,7 +464,7 @@ def test_the_route_answers_a_search_across_the_band(near, monkeypatch):
     for bad in ({"scope": "band", "economies": ["Refinery"], "radius_ly": 100},
                 {"scope": "band", "economies": [], "order": "strongest"},
                 {"scope": "everywhere", "economies": ["Refinery"]},
-                {"scope": "near", "economies": []},
+                {"scope": "band", "economies": [], "order": "nearest"},
                 {"economies": ["Refinery"]}):
         status, _, asked = post(monkeypatch, bad, real)
         assert status == 422 and asked == [], bad
