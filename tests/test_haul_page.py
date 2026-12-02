@@ -304,6 +304,86 @@ def test_the_page_needs_a_sign_in_and_migration_034(database):
         database.execute("ALTER TABLE v3_private.haul_ship_hidden RENAME TO haul_ship")
 
 
+# -- every site, for Plan ---------------------------------------------------------------
+
+
+async def all_sites(client, who="mine"):
+    return await client.get(HAUL + "/sites", headers={"X-Test-Account": who})
+
+
+def test_plan_is_given_every_site_finished_and_failed_ones_too_newest_first(database):
+    site = the_site()
+    first, second = depot_lists()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        other = copy.deepcopy(second)
+        other["timestamp"] = "2025-04-11T11:00:00Z"
+        await send(client, key, [other])
+        building = (await all_sites(client)).json()
+        done = on_the_site(first, site, "2025-04-12T10:00:00Z")
+        done["ConstructionComplete"] = True
+        gone = copy.deepcopy(second)
+        gone["timestamp"] = "2025-04-13T10:00:00Z"
+        gone["ConstructionFailed"] = True
+        await send(client, key, [done, gone])
+        return building, (await all_sites(client)).json(), (await haul(client)).json()
+
+    building, after, page = session(database, scenario)
+    # Both being built: the newest reading first, each with the game's own figures.
+    newer, older = building["sites"]
+    assert (newer["market_id"], newer["state"], newer["site_name"]) == (second["MarketID"], "building", None)
+    found = is_the_site(older, site)
+    assert found and older["state"] == "building"
+    for answer, depot in ((older, first), (newer, second)):
+        assert answer["left_t"] == sum(left_of(depot).values())
+        assert answer["progress"] == pytest.approx(depot["ConstructionProgress"], abs=1e-6)
+    # Finished and failed sites stay on this list, though the Haul page drops them.
+    failed, complete = after["sites"]
+    assert (failed["market_id"], failed["state"]) == (second["MarketID"], "failed")
+    found = is_the_site(complete, site)
+    assert found and complete["state"] == "complete"
+    assert page["builds"] == []
+
+
+def test_plan_is_given_only_the_members_own_sites(database):
+    first, _ = depot_lists()
+    reading = readings.reading_of(first)
+    database.execute(
+        "INSERT INTO v3_private.haul_site_reading (owner_account_id, market_id, read_at, progress, complete, "
+        "failed, needs) VALUES (%s, %s, now(), %s, false, false, %s)",
+        (THEIRS, reading.market_id, reading.progress, json.dumps(reading.needs)))
+
+    async def scenario(client, key):
+        return (await all_sites(client, "mine")).json(), (await all_sites(client, "theirs")).json()
+
+    mine, theirs = session(database, scenario)
+    assert mine == {"sites": []}
+    assert [(found["market_id"], found["state"]) for found in theirs["sites"]] == [(first["MarketID"], "building")]
+
+
+def test_the_list_of_sites_needs_a_sign_in_and_migration_034(database):
+    async def scenario(client, key):
+        return (await client.get(HAUL + "/sites")).status_code
+
+    assert session(database, scenario) == 401
+    database.execute("ALTER TABLE v3_private.haul_ship RENAME TO haul_ship_hidden")
+    try:
+        async def hidden(client, key):
+            return await all_sites(client)
+        answer = session(database, hidden)
+        assert (answer.status_code, answer.json()["detail"]) == (503, haul_route.NOT_READY)
+    finally:
+        database.execute("ALTER TABLE v3_private.haul_ship_hidden RENAME TO haul_ship")
+
+
+def test_a_failed_build_is_failed_whatever_else_the_game_says():
+    assert builds.state_of(False, False) == "building"
+    assert builds.state_of(True, False) == "complete"
+    assert builds.state_of(False, True) == builds.state_of(True, True) == "failed"
+
+
 # -- the sums on their own ------------------------------------------------------------
 
 

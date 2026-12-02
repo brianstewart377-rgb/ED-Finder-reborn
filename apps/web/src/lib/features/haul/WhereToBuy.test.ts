@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { inflateRawSync } from 'node:zlib';
 import {
   cleanup,
   fireEvent,
@@ -19,63 +18,17 @@ import type {
   HaulTable,
 } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
+import {
+  spanshRecords,
+  type SpanshGood,
+  type SpanshStation,
+} from './__fixtures__/real-sites';
 import WhereToBuy from './WhereToBuyTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({
   getHaulSellers: vi.fn(),
   autocompleteSystems: vi.fn(),
 }));
-
-// The real Spansh records (tests/fixtures/ratings_v4_sources), read from
-// their zip with nothing but Node's own inflate.
-interface SpanshGood {
-  symbol: string;
-  name: string;
-  buyPrice: number;
-  supply: number;
-}
-interface SpanshStation {
-  id: number;
-  name: string;
-  type?: string;
-  distanceToArrival?: number;
-  landingPads?: { large?: number; medium?: number; small?: number };
-  market?: { updateTime: string; commodities: SpanshGood[] };
-}
-interface SpanshSystem {
-  id64: number;
-  name: string;
-  coords: { x: number; y: number; z: number };
-  stations?: SpanshStation[];
-}
-
-function records(): SpanshSystem[] {
-  const zip = readFileSync(
-    resolve(
-      process.cwd(),
-      '../../tests/fixtures/ratings_v4_sources/spansh-system-dumps.zip',
-    ),
-  );
-  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
-  const count = zip.readUInt16LE(end + 10);
-  let at = zip.readUInt32LE(end + 16);
-  const found: SpanshSystem[] = [];
-  for (let entry = 0; entry < count; entry += 1) {
-    const method = zip.readUInt16LE(at + 10);
-    const size = zip.readUInt32LE(at + 20);
-    const nameLength = zip.readUInt16LE(at + 28);
-    const extra = zip.readUInt16LE(at + 30);
-    const comment = zip.readUInt16LE(at + 32);
-    const local = zip.readUInt32LE(at + 42);
-    const start =
-      local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-    const body = zip.subarray(start, start + size);
-    const text = (method === 8 ? inflateRawSync(body) : body).toString('utf8');
-    found.push((JSON.parse(text) as { system: SpanshSystem }).system);
-    at += 46 + nameLength + extra + comment;
-  }
-  return found;
-}
 
 // EDDI's first real depot list (tests/fixtures/haul): what is still to buy.
 const depot = readFileSync(
@@ -112,7 +65,7 @@ const toBuy = depot
 
 const NOW = new Date();
 const DAY = 24 * 60 * 60 * 1000;
-const systems = records();
+const systems = spanshRecords();
 const sol = systems.find((system) => system.name === 'Sol')!;
 const alioth = systems.find((system) => system.name === 'Alioth')!;
 

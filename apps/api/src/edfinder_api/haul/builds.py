@@ -64,6 +64,22 @@ class Build:
 
 
 @dataclass
+class Site:
+    """One of the member's construction sites at its newest reading,
+    finished or not: what Plan lists beside a system's plan."""
+    market_id: int
+    read_at: datetime
+    system_id64: Optional[int]
+    system_name: Optional[str]
+    site_name: Optional[str]
+    site_type: Optional[str]
+    progress: float
+    # "building", "complete" or "failed", by the game's own flags.
+    state: str
+    left_t: int
+
+
+@dataclass
 class Haul:
     hold_size_t: Optional[int]
     hold_size_at: Optional[datetime]
@@ -150,18 +166,51 @@ async def ready(conn: Any) -> bool:
         "AND to_regclass('v3_vocab.commodity') IS NOT NULL"))
 
 
+NEWEST_READINGS_SQL = """
+    SELECT DISTINCT ON (market_id)
+           market_id, read_at, system_id64, site_name, site_type, progress, complete, failed, needs
+      FROM v3_private.haul_site_reading
+     WHERE owner_account_id = $1
+     ORDER BY market_id, read_at DESC
+"""
+
+
+async def _system_names(conn: Any, galaxy_schema: Optional[str], rows: Sequence[Mapping[str, Any]]) -> dict[int, str]:
+    systems = sorted({row["system_id64"] for row in rows if row["system_id64"] is not None})
+    if not galaxy_schema or not systems:
+        return {}
+    # The schema name is checked by v3_schema.current_generation_schema.
+    return {row["id64"]: row["name"] for row in await conn.fetch(
+        f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", systems)}
+
+
+def state_of(complete: bool, failed: bool) -> str:
+    """A site's state by the game's own flags; a failed build stays failed."""
+    if failed:
+        return "failed"
+    return "complete" if complete else "building"
+
+
+async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> list[Site]:
+    """Every construction site the member has a reading of, finished ones
+    too, each at its newest reading, newest first."""
+    readings = await conn.fetch(NEWEST_READINGS_SQL, account_id)
+    system_names = await _system_names(conn, galaxy_schema, readings)
+    found = []
+    for row in readings:
+        left = sum(max(0, int(need["required"]) - int(need["provided"])) for need in _json(row["needs"]))
+        found.append(Site(row["market_id"], row["read_at"], row["system_id64"],
+                          system_names.get(row["system_id64"]), *shown_site(row["site_name"], row["site_type"]),
+                          float(row["progress"]), state_of(row["complete"], row["failed"]), left))
+    found.sort(key=lambda site: site.read_at, reverse=True)
+    return found
+
+
 async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> Haul:
     """The member's builds, each with its newest reading, and all of them
     together. ``galaxy_schema`` is the published galaxy's schema, for the
     systems' names, or None."""
-    readings = await conn.fetch(
-        """
-        SELECT DISTINCT ON (market_id)
-               market_id, read_at, system_id64, site_name, site_type, progress, complete, failed, needs
-          FROM v3_private.haul_site_reading
-         WHERE owner_account_id = $1
-         ORDER BY market_id, read_at DESC
-        """, account_id)
+    readings = await conn.fetch(NEWEST_READINGS_SQL, account_id)
     open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
 
@@ -187,12 +236,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -
     names = {row["symbol"]: row["display_name"] for row in await conn.fetch(
         "SELECT symbol, display_name FROM v3_vocab.commodity WHERE symbol = ANY($1::text[])", symbols)}
 
-    system_names: dict[int, str] = {}
-    systems = sorted({row["system_id64"] for row in open_ones if row["system_id64"] is not None})
-    if galaxy_schema and systems:
-        # The schema name is checked by v3_schema.current_generation_schema.
-        system_names = {row["id64"]: row["name"] for row in await conn.fetch(
-            f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", systems)}
+    system_names = await _system_names(conn, galaxy_schema, open_ones)
 
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),

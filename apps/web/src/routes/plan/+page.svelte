@@ -1,8 +1,8 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
+  import PlanChooser from '$lib/features/plan/PlanChooser.svelte';
   import PlanWorkspace from '$lib/features/plan/PlanWorkspace.svelte';
   import {
     planTabUrl,
@@ -13,6 +13,8 @@
   import { selectedSystem } from '$lib/persistence/stores';
 
   const rawSystem = $derived(page.url.searchParams.get('system'));
+  // "?choose" shows the list of systems, whatever system was open last.
+  const choosing = $derived(page.url.searchParams.has('choose'));
   const activeTab = $derived(readPlanTab(page.url.searchParams));
   function selectTab(tab: PlanTab): void {
     // Same-system navigation retains the keyed planner while updating page.url
@@ -26,6 +28,7 @@
     });
   }
   const systemId = $derived.by((): Id64 | null => {
+    if (choosing) return null;
     if (rawSystem === null) return $selectedSystem.value;
     try {
       return parseId64(rawSystem);
@@ -52,16 +55,9 @@
       ontabchange={selectTab}
     />{/key}
 {:else}
-  <main class="product-page inspect-page">
-    <h1>Colony planner</h1>
-    <p>
-      {rawSystem !== null
-        ? 'Choose a valid system ID64.'
-        : 'Pick a system in Explore or Inspect first.'}
-    </p>
-    <nav aria-label="Choose a system">
-      <a class="primary-button" href={resolve('/explore')}>Explore</a>
-      <a class="secondary-button" href={resolve('/inspect')}>Inspect</a>
-    </nav>
-  </main>
+  <PlanChooser
+    problem={!choosing && rawSystem !== null
+      ? 'That is not a system number. Choose a system below.'
+      : null}
+  />
 {/if}

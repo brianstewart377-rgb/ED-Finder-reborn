@@ -7,6 +7,9 @@ is already on their carrier and in their hold, and so what is still to buy;
 and all of them added up. Only the member's own readings are read: a build
 is private until a later step lets a member share one.
 
+``GET /api/v1/haul/sites``: every construction site the member has a reading
+of, finished ones too, for Plan to list beside a system's plan.
+
 ``GET /api/v1/haul/builds/{market_id}/sellers`` (step 6): where to buy what
 one of those builds still needs, and the fewest stops that cover it, from the
 markets the Pi keeps each night (``edfinder_api.haul.sellers``).
@@ -111,6 +114,50 @@ async def get_haul(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> 
                           progress=build.progress, needs=_table(build.table))
                 for build in found.builds],
         together=_table(found.together))
+
+
+class HaulSite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_id: int
+    # When the game wrote the list this is from.
+    read_at: datetime
+    # A system's number does not fit a JavaScript number, so it is text.
+    system_id64: Optional[str] = None
+    system_name: Optional[str] = None
+    site_name: Optional[str] = None
+    site_type: Optional[str] = None
+    # The game's own share done, from 0 to 1.
+    progress: float
+    state: Literal["building", "complete", "failed"]
+    # Tonnes still to deliver, by the game's own figures.
+    left_t: int
+
+
+class HaulSitesAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sites: list[HaulSite]
+
+
+@router.get("/sites", response_model=HaulSitesAnswer, operation_id="getHaulSites")
+async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> HaulSitesAnswer:
+    """Every construction site the member has a reading of, newest first.
+    Only the member's own."""
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    galaxy = await current_generation_schema(pool)
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        found = await builds.sites(conn, user.account_id, galaxy)
+    return HaulSitesAnswer(sites=[
+        HaulSite(market_id=site.market_id, read_at=site.read_at,
+                 system_id64=None if site.system_id64 is None else str(site.system_id64),
+                 system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
+                 progress=site.progress, state=site.state, left_t=site.left_t)
+        for site in found])
 
 
 class HaulOffer(BaseModel):
