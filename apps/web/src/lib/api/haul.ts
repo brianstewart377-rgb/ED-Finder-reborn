@@ -38,6 +38,14 @@ export interface HaulSellersOptions {
   pad: HaulPad;
   cheapestFirst: boolean;
   hideOld: boolean;
+  /** Only stations with enough of a good for all that is still to buy of it. */
+  onlyEnough: boolean;
+  /** No ports or settlements on a body's surface. */
+  noSurface: boolean;
+  /** The furthest from the arrival star, in light seconds; null for no limit. */
+  maxArrivalLs: number | null;
+  /** A system to measure distances from instead of the build's; null for the build's. */
+  nearId64: string | null;
 }
 
 export const getHaul = async (signal?: AbortSignal): Promise<HaulAnswer> =>
@@ -46,7 +54,16 @@ export const getHaul = async (signal?: AbortSignal): Promise<HaulAnswer> =>
 /** Where to buy what one build still needs ("Haul — design", part 7). */
 export const getHaulSellers = async (
   marketId: number,
-  { reach, pad, cheapestFirst, hideOld }: HaulSellersOptions,
+  {
+    reach,
+    pad,
+    cheapestFirst,
+    hideOld,
+    onlyEnough,
+    noSurface,
+    maxArrivalLs,
+    nearId64,
+  }: HaulSellersOptions,
   signal?: AbortSignal,
 ): Promise<HaulSellersAnswer> =>
   (
@@ -57,6 +74,10 @@ export const getHaulSellers = async (
         pad,
         order: cheapestFirst ? 'cheapest' : 'nearest',
         old: hideOld ? 'hide' : 'show',
+        enough: onlyEnough ? 'only' : 'any',
+        surface: noSurface ? 'hide' : 'show',
+        ...(maxArrivalLs === null ? {} : { arrival: maxArrivalLs }),
+        ...(nearId64 === null ? {} : { near: nearId64 }),
       },
       throwOnError: true,
       signal,

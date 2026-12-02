@@ -6,7 +6,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,10 +16,15 @@ import type {
   HaulSellersAnswer,
   HaulStop,
   HaulStopGood,
+  HaulTable,
 } from '$lib/api/client';
-import WhereToBuy from './WhereToBuy.svelte';
+import { parseId64 } from '$lib/domain/id64';
+import WhereToBuy from './WhereToBuyTestHost.svelte';
 
-vi.mock('$lib/api/client', () => ({ getHaulSellers: vi.fn() }));
+vi.mock('$lib/api/client', () => ({
+  getHaulSellers: vi.fn(),
+  autocompleteSystems: vi.fn(),
+}));
 
 // The real Spansh records (tests/fixtures/ratings_v4_sources), read from
 // their zip with nothing but Node's own inflate.
@@ -215,6 +219,11 @@ function answerFor(): HaulSellersAnswer {
     pad: 'L',
     cheapest_first: false,
     hide_old: false,
+    only_enough: false,
+    no_surface: false,
+    max_arrival_ls: null,
+    near_id64: null,
+    near_name: null,
     markets_as_of: '2026-11-29T02:10:00Z',
     position_known: true,
     goods,
@@ -230,6 +239,29 @@ function answerFor(): HaulSellersAnswer {
 
 const answer = answerFor();
 
+// What the build still needs, as the Haul page has it: the same real list.
+const needs: HaulTable = {
+  goods: toBuy.map((want) => ({
+    symbol: want.symbol,
+    name: want.name,
+    required: want.tonnes,
+    provided: 0,
+    left: want.tonnes,
+    carrier: null,
+    hold: null,
+    to_buy: want.tonnes,
+  })),
+  left_t: toBuy.reduce((sum, want) => sum + want.tonnes, 0),
+  to_buy_t: toBuy.reduce((sum, want) => sum + want.tonnes, 0),
+  trips: null,
+};
+const SITE = 3954301442;
+
+async function findStations(): Promise<HTMLElement> {
+  await fireEvent.click(screen.getByTestId('haul-find'));
+  return screen.findByTestId('haul-sellers');
+}
+
 describe('where to buy', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -238,18 +270,22 @@ describe('where to buy', () => {
   });
   afterEach(() => cleanup());
 
-  it('asks for large pads within 50 ly, nearest first, old markets shown', async () => {
-    render(WhereToBuy, { marketId: 3954301442 });
-    await screen.findByTestId('haul-sellers');
-    expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
+  it('asks nothing until Find stations, then large pads within 50 ly of the build', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    expect(await screen.findByTestId('haul-where-start')).toBeTruthy();
+    expect(api.getHaulSellers).not.toHaveBeenCalled();
+    await findStations();
     expect(vi.mocked(api.getHaulSellers).mock.calls[0].slice(0, 2)).toEqual([
-      3954301442,
+      SITE,
       {
-        marketId: 3954301442,
         pad: 'L',
         reach: 50,
         cheapestFirst: false,
         hideOld: false,
+        onlyEnough: false,
+        noSurface: false,
+        maxArrivalLs: null,
+        nearId64: null,
       },
     ]);
     expect(screen.getByTestId('haul-pad-L')).toHaveAttribute(
@@ -260,11 +296,14 @@ describe('where to buy', () => {
       'href',
       'https://spansh.co.uk',
     );
+    expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
+      'Stations within 150 ly of the build, with a large pad or bigger.',
+    );
   });
 
   it('lists each good’s stations, says which are short or old, and which have none', async () => {
-    render(WhereToBuy, { marketId: 3954301442 });
-    const table = await screen.findByTestId('haul-sellers');
+    render(WhereToBuy, { marketId: SITE, needs });
+    const table = await findStations();
     const sold = answer.goods.filter((good) => good.sellers.length > 0);
     const unsold = answer.goods.filter((good) => good.sellers.length === 0);
     expect(sold.length).toBeGreaterThan(0);
@@ -291,9 +330,11 @@ describe('where to buy', () => {
   });
 
   it('lists the fewest stops in order, and what they leave', async () => {
-    render(WhereToBuy, { marketId: 3954301442 });
-    const stops = await screen.findByTestId('haul-stops');
-    const items = within(stops).getAllByRole('listitem');
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const items = within(screen.getByTestId('haul-stops')).getAllByRole(
+      'listitem',
+    );
     expect(answer.stops.length).toBeGreaterThan(0);
     expect(
       items.map((item) => item.querySelector('strong')?.textContent),
@@ -305,47 +346,111 @@ describe('where to buy', () => {
     else expect(screen.queryByTestId('haul-not-covered')).toBeNull();
   });
 
-  it('asks again for a medium pad, and remembers it next time', async () => {
-    render(WhereToBuy, { marketId: 3954301442 });
-    await screen.findByTestId('haul-sellers');
+  it('sends the options picked, and remembers them and the answer next time', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
     await fireEvent.click(screen.getByTestId('haul-pad-M'));
-    await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(api.getHaulSellers).mock.calls[1][1]).toMatchObject({
+    await fireEvent.click(screen.getByTestId('haul-reach-150'));
+    await fireEvent.click(screen.getByTestId('haul-only-enough'));
+    await fireEvent.click(screen.getByTestId('haul-no-surface'));
+    await fireEvent.click(screen.getByTestId('haul-cheapest'));
+    await fireEvent.click(screen.getByTestId('haul-hide-old'));
+    await fireEvent.change(screen.getByTestId('haul-arrival'), {
+      target: { value: '1000' },
+    });
+    expect(api.getHaulSellers).not.toHaveBeenCalled();
+    await findStations();
+    expect(vi.mocked(api.getHaulSellers).mock.calls[0][1]).toEqual({
       pad: 'M',
+      reach: 150,
+      cheapestFirst: true,
+      hideOld: true,
+      onlyEnough: true,
+      noSurface: true,
+      maxArrivalLs: 1000,
+      nearId64: null,
     });
     cleanup();
-    render(WhereToBuy, { marketId: 3954301442 });
-    await screen.findByTestId('haul-sellers');
-    expect(vi.mocked(api.getHaulSellers).mock.calls[2][1]).toMatchObject({
-      pad: 'M',
-    });
+    render(WhereToBuy, { marketId: SITE, needs });
+    // The last answer is shown again without asking the site.
+    expect(await screen.findByTestId('haul-sellers')).toBeTruthy();
+    expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
+      'You searched',
+    );
+    expect(screen.queryByTestId('haul-where-stale')).toBeNull();
     expect(screen.getByTestId('haul-pad-M')).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    expect(screen.getByTestId('haul-reach-150')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    for (const box of [
+      'haul-only-enough',
+      'haul-no-surface',
+      'haul-cheapest',
+      'haul-hide-old',
+    ])
+      expect(screen.getByTestId(box)).toBeChecked();
+    expect(screen.getByTestId('haul-arrival')).toHaveValue('1000');
   });
 
-  it('asks again for 150 ly, cheapest first, and without old markets', async () => {
-    render(WhereToBuy, { marketId: 3954301442 });
-    await screen.findByTestId('haul-sellers');
-    await fireEvent.click(screen.getByTestId('haul-reach-150'));
-    await fireEvent.click(screen.getByTestId('haul-cheapest'));
-    await fireEvent.click(screen.getByTestId('haul-hide-old'));
-    await waitFor(() => expect(api.getHaulSellers).toHaveBeenCalledTimes(4));
-    expect(vi.mocked(api.getHaulSellers).mock.calls[3][1]).toMatchObject({
-      reach: 150,
-      cheapestFirst: true,
-      hideOld: true,
+  it('measures from another system when one is picked', async () => {
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [
+        {
+          id64: parseId64(String(sol.id64)),
+          name: sol.name,
+          x: sol.coords.x,
+          y: sol.coords.y,
+          z: sol.coords.z,
+        },
+      ],
+    } as Awaited<ReturnType<typeof api.autocompleteSystems>>);
+    render(WhereToBuy, { marketId: SITE, needs });
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: /Search near/ }),
+      { target: { value: 'Sol' } },
+    );
+    await fireEvent.click(await screen.findByRole('option', { name: /Sol/ }));
+    await findStations();
+    expect(vi.mocked(api.getHaulSellers).mock.calls[0][1]).toMatchObject({
+      nearId64: String(sol.id64),
     });
   });
 
-  it('says so while it is not ready, or when the build’s place is not known', async () => {
+  it('says when the build’s needs have changed since the last search', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    cleanup();
+    const delivered = {
+      ...needs,
+      goods: needs.goods.map((good, index) =>
+        index === 0 ? { ...good, to_buy: good.to_buy - 1 } : good,
+      ),
+    };
+    render(WhereToBuy, { marketId: SITE, needs: delivered });
+    expect(await screen.findByTestId('haul-where-stale')).toBeTruthy();
+  });
+
+  it('keeps another build’s search apart', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    cleanup();
+    render(WhereToBuy, { marketId: SITE + 1, needs });
+    expect(await screen.findByTestId('haul-where-start')).toBeTruthy();
+    expect(screen.queryByTestId('haul-sellers')).toBeNull();
+  });
+
+  it('says so while it is not ready, or when the place is not known', async () => {
     vi.mocked(api.getHaulSellers).mockRejectedValue(
       new ApiError(503, '/api/v1/haul/builds/1/sellers', {
         detail: 'Haul is not ready on this site yet.',
       }),
     );
-    render(WhereToBuy, { marketId: 1 });
+    render(WhereToBuy, { marketId: 1, needs });
+    await fireEvent.click(screen.getByTestId('haul-find'));
     expect(await screen.findByTestId('haul-where-not-ready')).toBeTruthy();
     cleanup();
     vi.mocked(api.getHaulSellers).mockResolvedValue({
@@ -355,8 +460,11 @@ describe('where to buy', () => {
       stops: [],
       not_covered: [],
     });
-    render(WhereToBuy, { marketId: 1 });
-    expect(await screen.findByTestId('haul-where-unplaced')).toBeTruthy();
+    render(WhereToBuy, { marketId: 2, needs });
+    await fireEvent.click(screen.getByTestId('haul-find'));
+    expect(await screen.findByTestId('haul-where-unplaced')).toHaveTextContent(
+      "this build's system",
+    );
   });
 
   it('says the site could not be reached rather than showing an error page', async () => {
@@ -367,7 +475,8 @@ describe('where to buy', () => {
         '<!DOCTYPE html><html><body>Error 1033</body></html>',
       ),
     );
-    render(WhereToBuy, { marketId: 1 });
+    render(WhereToBuy, { marketId: 1, needs });
+    await fireEvent.click(screen.getByTestId('haul-find'));
     expect(await screen.findByTestId('haul-where-problem')).toHaveTextContent(
       'The site could not be reached. Try again in a minute.',
     );

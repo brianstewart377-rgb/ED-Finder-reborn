@@ -8,8 +8,12 @@ import {
   fromArrival,
   lightYears,
   padText,
-  rememberPad,
-  rememberedPad,
+  needsChanged,
+  rememberOptions,
+  rememberSearch,
+  rememberedOptions,
+  rememberedSearch,
+  DEFAULT_OPTIONS,
   percentDone,
   showsCarrier,
   showsHold,
@@ -112,12 +116,57 @@ describe('the Haul page’s words and numbers', () => {
     expect(ageText('not a time', now)).toBe('');
   });
 
-  it('remembers the pad size on this browser, large until picked', () => {
+  it('remembers the search options on this browser, the defaults until picked', () => {
     localStorage.clear();
-    expect(rememberedPad()).toBe('L');
-    rememberPad('S');
-    expect(rememberedPad()).toBe('S');
-    localStorage.setItem('edfinder.haul.pad', 'XL');
-    expect(rememberedPad()).toBe('L');
+    expect(rememberedOptions()).toEqual(DEFAULT_OPTIONS);
+    const picked = {
+      ...DEFAULT_OPTIONS,
+      pad: 'S' as const,
+      onlyEnough: true,
+      maxArrivalLs: 5000,
+    };
+    rememberOptions(picked);
+    expect(rememberedOptions()).toEqual(picked);
+    localStorage.setItem(
+      'edfinder.haul.options',
+      JSON.stringify({
+        pad: 'XL',
+        reach: 75,
+        onlyEnough: 'yes',
+        maxArrivalLs: 7,
+      }),
+    );
+    expect(rememberedOptions()).toEqual(DEFAULT_OPTIONS);
+    localStorage.setItem('edfinder.haul.options', '{not json');
+    expect(rememberedOptions()).toEqual(DEFAULT_OPTIONS);
+  });
+
+  it('keeps the last search of the ten builds searched most recently', () => {
+    localStorage.clear();
+    for (let build = 1; build <= 11; build += 1)
+      rememberSearch(build, {
+        answer: { build },
+        searchedAt: `2026-12-02T05:${String(build).padStart(2, '0')}:00Z`,
+      });
+    expect(rememberedSearch(1)).toBeNull();
+    expect(rememberedSearch<{ build: number }>(11)?.answer.build).toBe(11);
+    expect(rememberedSearch<{ build: number }>(2)?.answer.build).toBe(2);
+  });
+
+  it('sees when what a build needs has changed since a search', () => {
+    const then = [
+      { symbol: 'steel', to_buy: 100 },
+      { symbol: 'polymers', to_buy: 20 },
+    ];
+    expect(
+      needsChanged(then, [...then, { symbol: 'titanium', to_buy: 0 }]),
+    ).toBe(false);
+    expect(needsChanged(then, [{ symbol: 'steel', to_buy: 100 }])).toBe(true);
+    expect(
+      needsChanged(then, [
+        { symbol: 'steel', to_buy: 90 },
+        { symbol: 'polymers', to_buy: 20 },
+      ]),
+    ).toBe(true);
   });
 });

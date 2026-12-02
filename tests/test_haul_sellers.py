@@ -22,6 +22,7 @@ plain way and compared. Station and system names are never printed.
 """
 from __future__ import annotations
 
+import asyncio
 import csv
 import json
 import math
@@ -33,7 +34,7 @@ import pytest
 
 from edfinder_api.haul import sellers
 from spansh_delta import commodities, haul_markets
-from tests.test_haul_page import database, send, session  # noqa: F401
+from tests.test_haul_page import database, send, session, the_apis_own_pool  # noqa: F401
 from tests.test_plugin_events import (  # noqa: F401
     SITE_SYSTEM, SPANSH, depot_lists, docked_at, events_database, on_the_site, the_site)
 
@@ -62,9 +63,12 @@ def symbols() -> dict[int, str]:
         return {int(row["commodity_id"]): row["symbol"] for row in csv.DictReader(handle)}
 
 
-def offers_near(where: tuple[float, float, float], reach: float, pad: str = "S") -> list[sellers.Offer]:
+def offers_near(where: tuple[float, float, float], reach: float, pad: str = "S", *, surface: bool = True,
+                arrival: float | None = None) -> list[sellers.Offer]:
     """Every offer within ``reach`` ly of ``where``, read from the real records
-    by the nightly market code, for stations with a pad at least ``pad``."""
+    by the nightly market code, for stations with a pad at least ``pad``;
+    without surface ports when ``surface`` is false; and only stations known
+    to be within ``arrival`` ls of their star when it is given."""
     found, named, wanted = [], symbols(), construction()
     for record in records():
         if not record.get("population"):
@@ -75,6 +79,11 @@ def offers_near(where: tuple[float, float, float], reach: float, pad: str = "S")
         for station in haul_markets.stations_of(record, wanted):
             fits = station.largest_pad in sellers.PADS[pad] or (pad == "S" and station.largest_pad is None)
             if not fits:
+                continue
+            kind = (station.station_type or "").lower()
+            if not surface and ("planetary" in kind or "settlement" in kind):
+                continue
+            if arrival is not None and (station.distance_ls is None or station.distance_ls > arrival):
                 continue
             for commodity_id, price, supply in station.goods:
                 found.append(sellers.Offer(station.market_id, station.name, station.station_type,
@@ -192,7 +201,7 @@ def markets(database):
     return database
 
 
-NAMES = ("station_name", "system_name", "site_name")
+NAMES = ("station_name", "system_name", "site_name", "near_name")
 
 
 def nameless(found):
@@ -235,11 +244,17 @@ def ask(who="mine", each=({},)):
     return site, first, scenario
 
 
-def expected_sellers(site, depot, pad, reach) -> dict[str, list[int]]:
-    near = offers_near(position(next(r for r in records() if r["id64"] == SITE_SYSTEM)), reach, pad)
+def record_of(id64: int) -> dict:
+    return next(record for record in records() if record["id64"] == id64)
+
+
+def expected_sellers(site, depot, pad, reach, *, centre=SITE_SYSTEM, only_enough=False, surface=True,
+                     arrival=None) -> dict[str, list[int]]:
+    near = offers_near(position(record_of(centre)), reach, pad, surface=surface, arrival=arrival)
     found = {}
     for symbol, tonnes in to_buy_of(depot).items():
-        order = sellers.ranked([offer for offer in near if offer.symbol == symbol], tonnes, False)
+        offers = [offer for offer in near if offer.symbol == symbol and (not only_enough or offer.supply >= tonnes)]
+        order = sellers.ranked(offers, tonnes, False)
         found[symbol] = [offer.market_id for offer in order[:sellers.PER_GOOD]]
     return found
 
@@ -323,3 +338,92 @@ def test_the_address_answers_503_until_the_tables_exist(markets, monkeypatch):
     monkeypatch.setattr(sellers, "ready", not_yet)
     _, _, scenario = ask()
     assert [answer.status_code for answer in session(markets, scenario)] == [503]
+
+
+# -- narrowing the search, as Raven Colonial's market search offers ------------------------------
+
+SOL = 10477373803
+# A real inhabited system whose stations include two settlements selling building goods.
+WITH_SETTLEMENTS = 2037701937507
+
+
+def test_settlements_count_as_on_a_surface():
+    assert sellers.on_surface("Settlement") and sellers.on_surface("Odyssey Settlement")
+    assert sellers.on_surface("Planetary Port") and sellers.on_surface("Planetary Outpost")
+    assert not any(sellers.on_surface(kind) for kind in ("Outpost", "Orbis Starport", "Asteroid base", None))
+
+
+def test_only_stations_with_enough_when_asked(markets):
+    site, first, scenario = ask(each=[{"enough": "only", "pad": "S"}])
+    answer = answered(session(markets, scenario)[0])
+    assert answer["only_enough"]
+    found = sellers_of(answer)
+    assert found == expected_sellers(site, first, "S", 50, only_enough=True)
+    assert any(found.values())
+    assert all(seller["enough"] for good in answer["goods"] for seller in good["sellers"])
+
+
+def test_distances_from_another_system_when_named(markets):
+    site, first, scenario = ask(each=[{"near": str(SOL)}])
+    answer = answered(session(markets, scenario)[0])
+    assert answer["near_id64"] == str(SOL) and answer["position_known"]
+    found = sellers_of(answer)
+    assert found == expected_sellers(site, first, "L", 50, centre=SOL)
+    assert found != expected_sellers(site, first, "L", 50)
+
+
+def test_surface_ports_can_be_left_out(markets):
+    # Within 2,000 ls of the star, so that the settlements are among the five shown.
+    near = {"near": str(WITH_SETTLEMENTS), "pad": "S", "arrival": 2000}
+    site, first, scenario = ask(each=[near, {**near, "surface": "hide"}])
+    shown, hidden = (answered(response) for response in session(markets, scenario))
+    assert not shown["no_surface"] and hidden["no_surface"]
+    assert sellers_of(shown) == expected_sellers(site, first, "S", 50, centre=WITH_SETTLEMENTS, arrival=2000)
+    assert sellers_of(hidden) == expected_sellers(site, first, "S", 50, centre=WITH_SETTLEMENTS, arrival=2000,
+                                                  surface=False)
+    kinds = {seller["station"]["station_type"] for good in hidden["goods"] for seller in good["sellers"]}
+    assert not any(sellers.on_surface(kind) for kind in kinds)
+
+
+def test_the_lookup_leaves_out_the_real_settlements_when_asked(markets):
+    """The real settlements sell nothing the real depot lists need, so the
+    lookup itself is asked for one good they do sell, water purifiers."""
+    where = position(record_of(WITH_SETTLEMENTS))
+
+    async def kinds(no_surface):
+        pool = await the_apis_own_pool(markets)
+        try:
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(sellers.OFFERS_SQL, *where, ["waterpurifiers"], [1], 50.0, ["S", "M", "L"],
+                                        True, False, True, 50, False, no_surface, None,
+                                        ["%" + word + "%" for word in sellers.SURFACE_WORDS])
+        finally:
+            await pool.close()
+        return {row["station_type"] for row in rows}
+    shown, hidden = asyncio.run(kinds(False)), asyncio.run(kinds(True))
+    assert "Settlement" in shown
+    assert not any(sellers.on_surface(kind) for kind in hidden)
+
+
+def test_stations_far_from_their_star_can_be_left_out(markets):
+    site, first, scenario = ask(each=[{"near": str(SOL), "arrival": 1000}])
+    answer = answered(session(markets, scenario)[0])
+    assert answer["max_arrival_ls"] == 1000
+    found = sellers_of(answer)
+    assert found == expected_sellers(site, first, "L", 50, centre=SOL, arrival=1000)
+    assert found != expected_sellers(site, first, "L", 50, centre=SOL)
+    assert all(seller["station"]["distance_to_arrival_ls"] <= 1000
+               for good in answer["goods"] for seller in good["sellers"])
+
+
+def test_odd_narrowing_is_refused(markets):
+    _, _, scenario = ask(each=[{"arrival": 0}, {"near": "0"}, {"near": "Sol"}, {"near": str(2 ** 63)},
+                               {"enough": "some"}, {"surface": "no"}])
+    assert [answer.status_code for answer in session(markets, scenario)] == [422] * 6
+
+
+def test_an_unknown_system_to_measure_from_finds_nothing(markets):
+    _, _, scenario = ask(each=[{"near": "1"}])
+    answer = answered(session(markets, scenario)[0])
+    assert not answer["position_known"]
+    assert all(good["sellers"] == [] for good in answer["goods"]) and answer["stops"] == []

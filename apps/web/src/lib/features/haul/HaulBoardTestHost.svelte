@@ -1,0 +1,12 @@
+<script lang="ts">
+  // The Haul page's board as the app renders it: inside the app's query
+  // client, which the system picker in Where to buy needs.
+  import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
+  import HaulBoard from './HaulBoard.svelte';
+
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+</script>
+
+<QueryClientProvider {client}><HaulBoard /></QueryClientProvider>
