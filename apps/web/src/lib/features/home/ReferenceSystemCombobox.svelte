@@ -10,11 +10,13 @@
   let {
     selected = $bindable<AutocompleteSystem | null>(null),
     inputId = 'home-reference-system',
+    label = 'Reference system',
     invalid = false,
     describedBy,
   }: {
     selected?: AutocompleteSystem | null;
     inputId?: string;
+    label?: string;
     invalid?: boolean;
     describedBy?: string;
   } = $props();
@@ -103,7 +105,7 @@
 </script>
 
 <div class="reference-system">
-  <label for={inputId}>Reference system</label>
+  <label for={inputId}>{label}</label>
   <input
     bind:this={input}
     id={inputId}

@@ -1408,6 +1408,26 @@ export type HaulSellersAnswer = {
      */
     hide_old: boolean;
     /**
+     * Only Enough
+     */
+    only_enough: boolean;
+    /**
+     * No Surface
+     */
+    no_surface: boolean;
+    /**
+     * Max Arrival Ls
+     */
+    max_arrival_ls?: number | null;
+    /**
+     * Near Id64
+     */
+    near_id64?: string | null;
+    /**
+     * Near Name
+     */
+    near_name?: string | null;
+    /**
      * Markets As Of
      */
     markets_as_of?: string | null;
@@ -5410,6 +5430,30 @@ export type GetHaulSellersData = {
          * Markets not reported for over 30 days
          */
         old?: 'show' | 'hide';
+        /**
+         * Enough
+         *
+         * Only stations with enough for all of a good
+         */
+        enough?: 'any' | 'only';
+        /**
+         * Surface
+         *
+         * Ports and settlements on a body's surface
+         */
+        surface?: 'show' | 'hide';
+        /**
+         * Arrival
+         *
+         * The furthest from the arrival star, in light seconds
+         */
+        arrival?: number | null;
+        /**
+         * Near
+         *
+         * A system's id64 to measure distances from, instead of the build's
+         */
+        near?: string | null;
     };
     url: '/api/v1/haul/builds/{market_id}/sellers';
 };

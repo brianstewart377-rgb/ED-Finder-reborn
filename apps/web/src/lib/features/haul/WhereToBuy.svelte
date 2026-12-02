@@ -1,41 +1,57 @@
 <script lang="ts">
   // Where to buy what one build still needs ("Haul — design", part 7):
   // fixed stations near the build with the goods in stock, read each night
-  // from Spansh's galaxy file. Nothing is asked of another site while the
-  // page is open.
+  // from Spansh's galaxy file. As in Raven Colonial's market search, nothing
+  // is looked up until the member presses Find stations, and the last answer
+  // for each build is kept on the browser. Nothing is asked of another site.
+  import { untrack } from 'svelte';
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getHaulSellers,
+    type AutocompleteSystem,
     type HaulOffer,
     type HaulPad,
     type HaulSellersAnswer,
+    type HaulTable,
   } from '$lib/api/client';
+  import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import {
+    ARRIVAL_CHOICES,
     ageText,
+    arrivalText,
     asOf,
     credits,
     fromArrival,
     lightYears,
+    needsChanged,
     padText,
-    rememberPad,
-    rememberedPad,
+    rememberOptions,
+    rememberSearch,
+    rememberedOptions,
+    rememberedSearch,
     tonnes,
+    type SearchOptions,
   } from './haul';
 
-  let { marketId }: { marketId: number } = $props();
+  let { marketId, needs }: { marketId: number; needs: HaulTable } = $props();
 
-  let pad = $state<HaulPad>(rememberedPad());
-  let reach = $state<50 | 150>(50);
-  let cheapestFirst = $state(false);
-  let hideOld = $state(false);
-  let answer = $state<HaulSellersAnswer | null>(null);
+  const kept = untrack(() => rememberedSearch<HaulSellersAnswer>(marketId));
+  let options = $state<SearchOptions>(rememberedOptions());
+  let near = $state<AutocompleteSystem | null>(null);
+  let answer = $state<HaulSellersAnswer | null>(kept?.answer ?? null);
+  let searchedAt = $state<string | null>(kept?.searchedAt ?? null);
   let loading = $state(false);
   let notReady = $state(false);
   let problem = $state<string | null>(null);
   let generation = 0;
 
   const PADS: readonly HaulPad[] = ['S', 'M', 'L'];
+  const stale = $derived(
+    answer !== null &&
+      answer.position_known &&
+      needsChanged(answer.goods, needs.goods),
+  );
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -49,21 +65,22 @@
     return cause instanceof Error ? cause.message : String(cause);
   }
 
-  async function load(options: {
-    marketId: number;
-    pad: HaulPad;
-    reach: 50 | 150;
-    cheapestFirst: boolean;
-    hideOld: boolean;
-  }): Promise<void> {
+  async function find(): Promise<void> {
     const mine = ++generation;
+    const chosen = { ...options };
+    rememberOptions(chosen);
     loading = true;
     problem = null;
     try {
-      const next = await getHaulSellers(options.marketId, options);
+      const next = await getHaulSellers(marketId, {
+        ...chosen,
+        nearId64: near ? String(near.id64) : null,
+      });
       if (mine !== generation) return;
       answer = next;
+      searchedAt = new Date().toISOString();
       notReady = false;
+      rememberSearch(marketId, { answer: next, searchedAt });
     } catch (cause) {
       if (mine !== generation) return;
       if (cause instanceof ApiError && cause.status === 503) notReady = true;
@@ -73,18 +90,9 @@
     }
   }
 
-  $effect(() => {
-    void load({ marketId, pad, reach, cheapestFirst, hideOld });
-  });
-
   onDestroy(() => {
     generation += 1;
   });
-
-  function pickPad(next: HaulPad): void {
-    pad = next;
-    rememberPad(next);
-  }
 
   function place(station: HaulOffer): string {
     return [
@@ -100,6 +108,19 @@
       ? `${station.station_name}, ${station.system_name}`
       : station.station_name;
   }
+
+  /** What the answer was searched with, in words. */
+  function searchedWith(found: HaulSellersAnswer): string {
+    const parts = [
+      `Stations within ${found.radius_ly} ly of ${found.near_name ?? 'the build'}`,
+      `with a ${padText(found.pad)} or bigger`,
+    ];
+    if (found.max_arrival_ls) parts.push(arrivalText(found.max_arrival_ls));
+    if (found.no_surface) parts.push('not on a surface');
+    if (found.only_enough) parts.push('with enough for all of a good');
+    if (found.hide_old) parts.push('reported in the last 30 days');
+    return `${parts.join(', ')}${found.cheapest_first ? ', cheapest first' : ''}.`;
+  }
 </script>
 
 <section
@@ -108,15 +129,21 @@
   data-testid="haul-where"
 >
   <h3 id="where-to-buy-heading">Where to buy</h3>
-  <div class="where-controls">
+  <form
+    class="where-controls"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void find();
+    }}
+  >
     <fieldset>
       <legend>Your ship's pad</legend>
       {#each PADS as size (size)}
         <button
           type="button"
           class="secondary-button"
-          aria-pressed={pad === size}
-          onclick={() => pickPad(size)}
+          aria-pressed={options.pad === size}
+          onclick={() => (options.pad = size)}
           data-testid={`haul-pad-${size}`}>{size}</button
         >
       {/each}
@@ -127,16 +154,51 @@
         <button
           type="button"
           class="secondary-button"
-          aria-pressed={reach === ly}
-          onclick={() => (reach = ly)}
+          aria-pressed={options.reach === ly}
+          onclick={() => (options.reach = ly)}
           data-testid={`haul-reach-${ly}`}>{ly} ly</button
         >
       {/each}
     </fieldset>
     <label>
+      From the star
+      <select bind:value={options.maxArrivalLs} data-testid="haul-arrival">
+        {#each ARRIVAL_CHOICES as choice (choice)}
+          <option value={choice}
+            >{choice === null
+              ? 'Any distance'
+              : `Up to ${choice.toLocaleString()} ls`}</option
+          >
+        {/each}
+      </select>
+    </label>
+    <div class="where-near">
+      <ReferenceSystemCombobox
+        bind:selected={near}
+        inputId={`haul-near-${marketId}`}
+        label="Search near (leave empty for the build's system)"
+      />
+    </div>
+    <label>
       <input
         type="checkbox"
-        bind:checked={cheapestFirst}
+        bind:checked={options.onlyEnough}
+        data-testid="haul-only-enough"
+      />
+      Only stations with enough
+    </label>
+    <label>
+      <input
+        type="checkbox"
+        bind:checked={options.noSurface}
+        data-testid="haul-no-surface"
+      />
+      No surface ports or settlements
+    </label>
+    <label>
+      <input
+        type="checkbox"
+        bind:checked={options.cheapestFirst}
         data-testid="haul-cheapest"
       />
       Cheapest first
@@ -144,12 +206,18 @@
     <label>
       <input
         type="checkbox"
-        bind:checked={hideOld}
+        bind:checked={options.hideOld}
         data-testid="haul-hide-old"
       />
       Hide markets over 30 days old
     </label>
-  </div>
+    <button
+      type="submit"
+      class="primary-button"
+      disabled={loading}
+      data-testid="haul-find">{loading ? 'Looking…' : 'Find stations'}</button
+    >
+  </form>
 
   {#if notReady}
     <p role="status" data-testid="haul-where-not-ready">
@@ -158,23 +226,33 @@
     </p>
   {:else if problem}
     <p role="alert" data-testid="haul-where-problem">{problem}</p>
-  {:else if answer === null}
-    <p aria-live="polite">Looking for stations…</p>
+  {/if}
+  {#if answer === null}
+    {#if !notReady && !problem && !loading}
+      <p class="state-copy" data-testid="haul-where-start">
+        Pick your options and press Find stations.
+      </p>
+    {/if}
   {:else if !answer.position_known}
     <p class="state-copy" data-testid="haul-where-unplaced">
-      Haul does not know where this build's system is yet, so it cannot find
-      stations near it.
+      Haul does not know where {answer.near_id64
+        ? 'that system'
+        : "this build's system"} is yet, so it cannot find stations near it.
     </p>
   {:else}
-    <p class="state-copy" aria-live="polite">
-      {loading ? 'Looking again… ' : ''}Stations within {answer.radius_ly} ly with
-      a {padText(answer.pad)} or bigger. Markets from
+    <p class="state-copy" aria-live="polite" data-testid="haul-where-summary">
+      {searchedWith(answer)} Markets from
       <a href="https://spansh.co.uk" target="_blank" rel="noopener noreferrer"
         >Spansh</a
       >{#if answer.markets_as_of}, read {asOf(answer.markets_as_of)}{/if}; each
       one's age is shown.
+      {#if searchedAt}You searched {asOf(searchedAt)}.{/if}
     </p>
-
+    {#if stale}
+      <p role="status" data-testid="haul-where-stale">
+        This build's needs have changed since; press Find stations again.
+      </p>
+    {/if}
     {#if answer.goods.length === 0}
       <p class="state-copy">Nothing is left to buy for this build.</p>
     {:else}
@@ -182,7 +260,7 @@
       {#if answer.stops.length === 0}
         <p class="state-copy" data-testid="haul-stops-none">
           No station in reach sells what is still to buy. Try 150 ly, a smaller
-          pad, or showing old markets.
+          pad, fewer limits, or showing old markets.
         </p>
       {:else}
         <ol class="haul-stops" data-testid="haul-stops">
@@ -310,6 +388,10 @@
     border: none;
     margin: 0;
     padding: 0;
+  }
+  .where-near {
+    flex: 1 1 18rem;
+    max-width: 28rem;
   }
   .where-controls legend {
     float: left;

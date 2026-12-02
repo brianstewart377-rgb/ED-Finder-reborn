@@ -177,6 +177,15 @@ class HaulSellersAnswer(BaseModel):
     pad: str
     cheapest_first: bool
     hide_old: bool
+    # Only stations with enough of a good for all that is still to buy of it.
+    only_enough: bool
+    # No ports or settlements on a body's surface.
+    no_surface: bool
+    # The furthest a station may be from its arrival star, in light seconds; empty for no limit.
+    max_arrival_ls: Optional[int] = None
+    # The system distances are measured from, when the member named one other than the build's.
+    near_id64: Optional[str] = None
+    near_name: Optional[str] = None
     # When the nightly markets were last read whole; empty before the first time.
     markets_as_of: Optional[datetime] = None
     # False when the build's system is not in the galaxy data, so nothing could be looked up.
@@ -205,10 +214,19 @@ async def get_sellers(
     pad: Literal["S", "M", "L"] = Query("L", description="The ship's pad size; bigger pads count too"),
     order: Literal["nearest", "cheapest"] = Query("nearest"),
     old: Literal["show", "hide"] = Query("show", description="Markets not reported for over 30 days"),
+    enough: Literal["any", "only"] = Query("any", description="Only stations with enough for all of a good"),
+    surface: Literal["show", "hide"] = Query("show", description="Ports and settlements on a body's surface"),
+    arrival: Optional[int] = Query(None, ge=1, le=sellers.MAX_ARRIVAL_LS,
+                                   description="The furthest from the arrival star, in light seconds"),
+    near: Optional[str] = Query(None, pattern=r"^[1-9][0-9]{0,18}$",
+                                description="A system's id64 to measure distances from, instead of the build's"),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> HaulSellersAnswer:
     if reach not in sellers.RADII:
         raise HTTPException(422, "reach must be 50 or 150")
+    near_id64 = None if near is None else int(near)
+    if near_id64 is not None and near_id64 >= 2 ** 63:
+        raise HTTPException(422, "near is not a system's id64")
     user = await get_request_user(request)
     if user is None:
         raise HTTPException(401, "Sign-in required")
@@ -218,13 +236,18 @@ async def get_sellers(
             raise HTTPException(503, NOT_READY)
         try:
             found = await sellers.load(conn, user.account_id, market_id, galaxy, radius_ly=reach, pad=pad,
-                                       cheapest_first=order == "cheapest", hide_old=old == "hide")
+                                       cheapest_first=order == "cheapest", hide_old=old == "hide",
+                                       only_enough=enough == "only", no_surface=surface == "hide",
+                                       max_arrival_ls=arrival, near_id64=near_id64)
         except sellers.NoSuchBuild:
             raise HTTPException(404, "No unfinished build of yours at that site") from None
     names = found.system_names
     return HaulSellersAnswer(
         market_id=found.market_id, system_name=found.system_name, radius_ly=found.radius_ly, pad=found.pad,
-        cheapest_first=found.cheapest_first, hide_old=found.hide_old, markets_as_of=found.markets_as_of,
+        cheapest_first=found.cheapest_first, hide_old=found.hide_old, only_enough=found.only_enough,
+        no_surface=found.no_surface, max_arrival_ls=found.max_arrival_ls,
+        near_id64=None if found.near_id64 is None else str(found.near_id64), near_name=found.near_name,
+        markets_as_of=found.markets_as_of,
         position_known=found.position_known,
         goods=[HaulGoodSellers(symbol=good.symbol, name=good.name, to_buy=good.to_buy,
                                sellers=[HaulSeller(station=_offer(seller.offer, seller.old, names),

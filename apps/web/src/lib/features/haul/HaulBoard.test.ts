@@ -13,11 +13,12 @@ import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { HaulAnswer, HaulGood, HaulTable } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
-import HaulBoard from './HaulBoard.svelte';
+import HaulBoard from './HaulBoardTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
   getHaulSellers: vi.fn(),
+  autocompleteSystems: vi.fn(),
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
   cancelPluginKey: vi.fn(),
@@ -154,6 +155,7 @@ function signIn(): void {
 describe('the Haul page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
     // Where to buy has its own tests (WhereToBuy.test.ts); here it only waits.
     vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
@@ -200,6 +202,9 @@ describe('the Haul page', () => {
     await fireEvent.click(screen.getByTestId(`haul-build-${build.market_id}`));
     expect(await screen.findByTestId('haul-where')).toBeTruthy();
     expect(screen.queryByTestId('haul-where-pick')).toBeNull();
+    // Nothing is looked up until Find stations is pressed.
+    expect(api.getHaulSellers).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByTestId('haul-find'));
     expect(vi.mocked(api.getHaulSellers).mock.calls[0][0]).toBe(
       build.market_id,
     );

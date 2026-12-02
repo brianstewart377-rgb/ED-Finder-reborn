@@ -14,6 +14,12 @@ For one of a member's builds, and each good still to buy there:
 * **Up to five** stations per good.
 * **Age, always shown.** A market not reported for over 30 days is marked
   old, not hidden, unless the member hides old markets.
+* **Narrowing, when asked** (as Raven Colonial's market search offers):
+  only stations with enough of a good for all that is still to buy of it;
+  no surface ports or settlements; no station further than a given number
+  of light seconds from its arrival star (a station whose distance is not
+  known is then left out); and distances measured from another system the
+  member names, such as a hub near a build out past the bubble.
 * **Fewest stops.** For the whole build: the station that covers the most
   tonnes still to buy, those tonnes taken off, and again, up to five stops,
   then listed nearest first. Adapted from the ``make_plan`` of
@@ -53,6 +59,17 @@ STOPS = 5
 # Offers per good the database hands over.
 OFFERS_PER_GOOD = 50
 OLD_AFTER = timedelta(days=30)
+# The furthest from the arrival star a member can ask for, in light seconds.
+MAX_ARRIVAL_LS = 1_000_000
+# Spansh's names for ports on a body's surface: "Planetary Port", "Planetary
+# Outpost", "Settlement", "Odyssey Settlement". A station whose kind is not
+# known counts as not on a surface.
+SURFACE_WORDS = ("planetary", "settlement")
+
+
+def on_surface(station_type: Optional[str]) -> bool:
+    kind = (station_type or "").lower()
+    return any(word in kind for word in SURFACE_WORDS)
 
 
 @dataclass(frozen=True)
@@ -114,6 +131,12 @@ class Sellers:
     pad: str
     cheapest_first: bool
     hide_old: bool
+    only_enough: bool
+    no_surface: bool
+    max_arrival_ls: Optional[int]
+    # The system distances are measured from, when not the build's own.
+    near_id64: Optional[int]
+    near_name: Optional[str]
     # When the nightly markets were last read whole, or None before the first time.
     markets_as_of: Optional[datetime]
     # False when the build's system is not in the galaxy data, so nothing can be looked up.
@@ -225,6 +248,9 @@ WITH wanted AS (
       JOIN wanted w ON w.commodity_id = m.commodity_id
      WHERE (s.largest_pad = ANY($7::text[]) OR ($10::boolean AND s.largest_pad IS NULL))
        AND ($8::boolean OR s.market_updated_at >= now() - interval '30 days')
+       AND (NOT $12::boolean OR m.supply >= w.to_buy)
+       AND (NOT $13::boolean OR NOT (lower(coalesce(s.station_type, '')) LIKE ANY ($15::text[])))
+       AND ($14::float8 IS NULL OR s.distance_to_arrival_ls <= $14::float8)
 )
 SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
        market_updated_at, symbol, buy_price, supply
@@ -244,13 +270,17 @@ async def ready(conn: Any) -> bool:
 
 async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Optional[str], *,
                radius_ly: int = 50, pad: str = "L", cheapest_first: bool = False,
-               hide_old: bool = False, now: Optional[datetime] = None) -> Sellers:
+               hide_old: bool = False, only_enough: bool = False, no_surface: bool = False,
+               max_arrival_ls: Optional[int] = None, near_id64: Optional[int] = None,
+               now: Optional[datetime] = None) -> Sellers:
     """Where to buy what the member's build at ``market_id`` still needs.
     Raises NoSuchBuild when the member has no unfinished build there."""
     if radius_ly not in RADII:
         raise ValueError("radius_ly must be one of %s" % (RADII,))
     if pad not in PADS:
         raise ValueError("pad must be S, M or L")
+    if max_arrival_ls is not None and not 0 < max_arrival_ls <= MAX_ARRIVAL_LS:
+        raise ValueError("max_arrival_ls must be from 1 to %d" % MAX_ARRIVAL_LS)
     now = now or datetime.now(timezone.utc)
     haul = await builds.load(conn, account_id, galaxy_schema)
     build = next((found for found in haul.builds if found.market_id == market_id), None)
@@ -262,10 +292,12 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
         "SELECT max(finished_at) FROM v3_state.haul_market_fill WHERE finished_at IS NOT NULL")
 
     position = None
-    if galaxy_schema and build.system_id64 is not None:
+    centre = near_id64 if near_id64 is not None else build.system_id64
+    if galaxy_schema and centre is not None:
         # The schema name is checked by v3_schema.current_generation_schema.
         position = await conn.fetchrow(
-            f"SELECT x_ly, y_ly, z_ly FROM {galaxy_schema}.systems WHERE id64 = $1", build.system_id64)
+            f"SELECT name, x_ly, y_ly, z_ly FROM {galaxy_schema}.systems WHERE id64 = $1", centre)
+    near_name = position["name"] if position is not None and near_id64 is not None else None
 
     offers: list[Offer] = []
     if position is not None and to_buy:
@@ -273,7 +305,9 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
         rows = await conn.fetch(
             OFFERS_SQL, float(position["x_ly"]), float(position["y_ly"]), float(position["z_ly"]),
             symbols, [to_buy[symbol] for symbol in symbols], float(radius_ly), list(PADS[pad]),
-            not hide_old, cheapest_first, pad == "S", OFFERS_PER_GOOD)
+            not hide_old, cheapest_first, pad == "S", OFFERS_PER_GOOD, only_enough, no_surface,
+            None if max_arrival_ls is None else float(max_arrival_ls),
+            ["%" + word + "%" for word in SURFACE_WORDS])
         offers = [Offer(int(row["market_id"]), row["station_name"], row["station_type"], int(row["system_id64"]),
                         float(row["ly"]), None if row["distance_to_arrival_ls"] is None
                         else float(row["distance_to_arrival_ls"]), row["largest_pad"], row["market_updated_at"],
@@ -299,5 +333,6 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
     if galaxy_schema and shown:
         system_names = {int(row["id64"]): row["name"] for row in await conn.fetch(
             f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", shown)}
-    return Sellers(market_id, build.system_name, radius_ly, pad, cheapest_first, hide_old, markets_as_of,
+    return Sellers(market_id, build.system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
+                   no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
                    position is not None, goods, stops, not_covered, system_names)

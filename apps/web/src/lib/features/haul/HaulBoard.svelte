@@ -285,7 +285,10 @@
           {/if}
           {#if chosenBuild}
             {#key chosenBuild.market_id}
-              <WhereToBuy marketId={chosenBuild.market_id} />
+              <WhereToBuy
+                marketId={chosenBuild.market_id}
+                needs={chosenBuild.needs}
+              />
             {/key}
           {:else if table.goods.length > 0}
             <p class="state-copy" data-testid="haul-where-pick">

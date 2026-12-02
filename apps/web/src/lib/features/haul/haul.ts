@@ -141,23 +141,149 @@ export function credits(price: number): string {
   return `${price.toLocaleString()} cr`;
 }
 
-const PAD_KEY = 'edfinder.haul.pad';
-
-/** The pad size the member picked last, on this browser; large if none. */
-export function rememberedPad(): 'S' | 'M' | 'L' {
-  try {
-    const pad = globalThis.localStorage?.getItem(PAD_KEY);
-    if (pad === 'S' || pad === 'M' || pad === 'L') return pad;
-  } catch {
-    // Storage can be missing or refused; large is the first guess.
-  }
-  return 'L';
+/** The search options a member picks, other than the system to search
+ * near, which belongs to one build. */
+export interface SearchOptions {
+  pad: 'S' | 'M' | 'L';
+  reach: 50 | 150;
+  cheapestFirst: boolean;
+  hideOld: boolean;
+  onlyEnough: boolean;
+  noSurface: boolean;
+  maxArrivalLs: number | null;
 }
 
-export function rememberPad(pad: 'S' | 'M' | 'L'): void {
+export const DEFAULT_OPTIONS: Readonly<SearchOptions> = {
+  pad: 'L',
+  reach: 50,
+  cheapestFirst: false,
+  hideOld: false,
+  onlyEnough: false,
+  noSurface: false,
+  maxArrivalLs: null,
+};
+
+/** The choices offered for the furthest from the arrival star. */
+export const ARRIVAL_CHOICES: readonly (number | null)[] = [
+  null,
+  1_000,
+  5_000,
+  10_000,
+  50_000,
+];
+
+const OPTIONS_KEY = 'edfinder.haul.options';
+const FOUND_KEY = 'edfinder.haul.found';
+// The last search of this many builds is kept on the browser.
+const FOUND_KEEP = 10;
+
+function storage(): Storage | null {
   try {
-    globalThis.localStorage?.setItem(PAD_KEY, pad);
+    return globalThis.localStorage ?? null;
   } catch {
-    // Not remembered, which only means asking again.
+    return null;
   }
+}
+
+/** The options the member picked last, on this browser; the defaults
+ * otherwise, or for any that are not right. */
+export function rememberedOptions(): SearchOptions {
+  let saved: Record<string, unknown> = {};
+  try {
+    const text = storage()?.getItem(OPTIONS_KEY);
+    const parsed: unknown = text ? JSON.parse(text) : null;
+    if (parsed && typeof parsed === 'object')
+      saved = parsed as Record<string, unknown>;
+  } catch {
+    // Storage can be missing, refused or garbled: the defaults then.
+  }
+  const flag = (key: keyof SearchOptions): boolean =>
+    typeof saved[key] === 'boolean'
+      ? (saved[key] as boolean)
+      : (DEFAULT_OPTIONS[key] as boolean);
+  return {
+    pad:
+      saved.pad === 'S' || saved.pad === 'M' || saved.pad === 'L'
+        ? saved.pad
+        : DEFAULT_OPTIONS.pad,
+    reach: saved.reach === 150 ? 150 : 50,
+    cheapestFirst: flag('cheapestFirst'),
+    hideOld: flag('hideOld'),
+    onlyEnough: flag('onlyEnough'),
+    noSurface: flag('noSurface'),
+    maxArrivalLs: ARRIVAL_CHOICES.includes(saved.maxArrivalLs as number)
+      ? (saved.maxArrivalLs as number)
+      : null,
+  };
+}
+
+export function rememberOptions(options: SearchOptions): void {
+  try {
+    storage()?.setItem(OPTIONS_KEY, JSON.stringify(options));
+  } catch {
+    // Not remembered, which only means picking again.
+  }
+}
+
+/** A build's last search on this browser: the answer and when it was asked. */
+export interface FoundSearch<Answer> {
+  answer: Answer;
+  searchedAt: string;
+}
+
+function foundAll<Answer>(): Record<string, FoundSearch<Answer>> {
+  try {
+    const text = storage()?.getItem(FOUND_KEY);
+    const parsed: unknown = text ? JSON.parse(text) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+      return parsed as Record<string, FoundSearch<Answer>>;
+  } catch {
+    // Garbled or refused: as if nothing was kept.
+  }
+  return {};
+}
+
+export function rememberedSearch<Answer>(
+  marketId: number,
+): FoundSearch<Answer> | null {
+  const found = foundAll<Answer>()[String(marketId)];
+  if (!found || typeof found.searchedAt !== 'string' || !found.answer)
+    return null;
+  return found;
+}
+
+/** Keeps a build's last search, and only the newest searches of
+ * FOUND_KEEP builds. */
+export function rememberSearch<Answer>(
+  marketId: number,
+  found: FoundSearch<Answer>,
+): void {
+  const all = { ...foundAll<Answer>(), [String(marketId)]: found };
+  const newest = Object.entries(all)
+    .sort(([, a], [, b]) => b.searchedAt.localeCompare(a.searchedAt))
+    .slice(0, FOUND_KEEP);
+  try {
+    storage()?.setItem(FOUND_KEY, JSON.stringify(Object.fromEntries(newest)));
+  } catch {
+    // Full or refused: the search is simply not kept.
+  }
+}
+
+/** Whether what a build still needs has changed since a search: a good
+ * added or gone, or a different amount still to buy. */
+export function needsChanged(
+  searched: readonly { symbol: string; to_buy: number }[],
+  now: readonly { symbol: string; to_buy: number }[],
+): boolean {
+  const then = new Map(searched.map((good) => [good.symbol, good.to_buy]));
+  const current = now.filter((good) => good.to_buy > 0);
+  if (current.length !== then.size) return true;
+  return current.some((good) => then.get(good.symbol) !== good.to_buy);
+}
+
+/** "within 1,000 ls of the star", or empty for no limit. */
+export function arrivalText(limit: number | null): string {
+  return limit === null
+    ? ''
+    : `within ${limit.toLocaleString()} ls of the star`;
 }
