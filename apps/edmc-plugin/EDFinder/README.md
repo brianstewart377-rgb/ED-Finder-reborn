@@ -1,8 +1,10 @@
 # ED-Finder plugin for EDMC
 
 Sends your construction sites' shopping lists to your ED-Finder account, and
-shows the site you are docked at in EDMC's main window: how far along it is
-and what it still needs, as the game itself writes it.
+shows the site you are docked at in EDMC's main window: how far along it is,
+what it still needs, as the game itself writes it, and how many trips that is
+in the ship you are flying. Below it are two buttons: **Send past journals**
+and **Open Haul page**.
 
 ## Installing
 
@@ -15,8 +17,8 @@ and what it still needs, as the game itself writes it.
    journals** save the key too.)
 5. With the game running, press **Test connection** in that tab. EDMC's main
    window should say "Connected to ED-Finder".
-6. Press **Send past journals** once, so builds you started before installing
-   the plugin appear too.
+6. Press **Send past journals** once (in EDMC's main window, or in that tab),
+   so builds you started before installing the plugin appear too.
 
 ## Two commanders at once
 
