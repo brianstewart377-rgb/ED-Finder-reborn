@@ -104,8 +104,12 @@ What was decided on 28 November:
 | 4 | The Haul page: my builds, what each still needs, carrier and hold. Built as two pull requests: 4a the ship's table, the hold size and the commodity list; 4b the page | Built 28 and 29 November |
 | 5 | Markets kept each night | Built 29 November |
 | 6 | Where to buy and fewest stops, under each build on the Haul page | Built 1 December. Speed measured on the Pi the same day ("Haul — design", part 10), all 55 goods around Sol, the busiest place: 50 ly in 0.04 s; 150 ly in 0.6 s, or 2.4 s straight after the night's market fill. On 2 December, after a look at Raven Colonial's market search: nothing is looked up until Find stations is pressed, the last answer per build is kept on the browser, and four more options (only stations with enough, no surface ports, a limit on distance from the star, and searching near another system) |
-| 7 | The carrier figures in full | To do |
+| 7 | The carrier figures in full, including the carrier's cargo from EDMC's own copy of the member's carrier data | To do |
 | 8 | Sharing a build | To do |
+| 9 | The plugin's part of EDMC's main window: the docked site's trips in the ship flown, and **Send past journals** and **Open Haul page** there rather than only in Settings (plugin 0.3.0) | Built 2 December |
+| 10 | A tracker window from the plugin: goods still needed, what is in the ship and on the carrier, and trips left, for one build or for all builds or the builds the member ticks, added together (as Raven Colonial's "Track All"); no other plugin needed | To do |
+| 11 | The same tracker drawn over the game, through the separate EDMCModernOverlay plugin for members who have it: on the left by default, with a right-hand setting that grows leftwards so no column falls off the screen, and a nudge setting | To do |
+| 12 | Builds planned ahead: a build started on ED-Finder (from a Plan layout) before its site exists, joined to the construction site the first time the member docks there. Builds already join their sites on their own, from docking | To do |
 
 The two read-only checks that had to come first were done on 28 November:
 Spansh's stations file carries each station's market, and a construction
@@ -117,6 +121,12 @@ The order from here, set on 1 December (the owner left it to what makes
 sense in the code): Haul step 6 first, since it needs nothing from the
 ratings fill (built 1 December); Find's new page (ratings step 6) once the
 fill has finished; then Haul steps 7 and 8; then the Plan work below.
+On 2 December, after a look at a community plugin for Raven Colonial (MIT,
+github.com/Fenris159/ravencolonial_edmc), the owner asked for the plugin's
+buttons in EDMC's main window (step 9, done), an in-game overlay, and for
+ED-Finder's plugin to cover what that one does: steps 10 to 12, after Haul
+steps 7 and 8. ED-Finder keeps its own plugin rather than adapting that one,
+which is built around Raven Colonial's own server.
 
 ## Plan: a layout solver, and what comes before it
 

@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "apps" / "edmc-plugin" / "EDFinder" / "load.py"
 SAMPLES = ROOT / "tests" / "fixtures" / "haul" / "eddi-colonisation-samples.jsonl"
 SHIP_DOCKED = ROOT / "tests" / "fixtures" / "haul" / "bgs-tally-colonisation-ship-docked.jsonl"
+LOADOUTS = ROOT / "tests" / "fixtures" / "haul" / "eddi-loadout-samples.jsonl"
 MY_FID, OTHER_FID = "F1000021", "F1000022"
 
 
@@ -55,6 +56,11 @@ plugin = load_plugin()
 
 def samples() -> list[dict]:
     return [json.loads(line) for line in SAMPLES.read_text(encoding="utf-8").splitlines()]
+
+
+def loadouts() -> list[dict]:
+    """Two real Loadout lines: a Viper with 6 t of hold and a Lakon miner with 257 t."""
+    return [json.loads(line) for line in LOADOUTS.read_text(encoding="utf-8").splitlines()]
 
 
 def depot() -> dict:
@@ -419,6 +425,59 @@ def test_the_window_names_the_site_from_the_docking_and_clears_on_leaving():
     assert watcher.site_lines == ("", "")
     # The game's beta is not shown.
     assert watcher.entry(real, is_beta=True) is False
+
+
+def test_the_window_says_how_many_trips_the_site_needs_in_the_ship_flown():
+    # Two real Loadout lines: a Viper with 6 t of hold and a Lakon miner with 257 t.
+    viper, lakon = loadouts()
+    watcher = plugin.Watcher()
+    real = depot()
+    watcher.entry(docked_at(real["MarketID"]))
+    watcher.entry(real)
+    still = sum(good["RequiredAmount"] - good["ProvidedAmount"] for good in real["ResourcesRequired"])
+    assert still > 257 and "trip" not in watcher.site_lines[0]
+    assert watcher.entry(lakon) is True
+    assert watcher.site_lines[0].endswith(", %s trips in this ship" % "{:,}".format(-(-still // 257)))
+    assert watcher.entry(viper) is True
+    assert watcher.site_lines[0].endswith(", %s trips in this ship" % "{:,}".format(-(-still // 6)))
+    # Away from a site, a new ship changes nothing shown.
+    watcher.entry({"timestamp": "2025-04-11T09:00:00Z", "event": "Undocked"})
+    assert watcher.entry(lakon) is False and watcher.site_lines == ("", "")
+    assert plugin.site_summary({**real, "ResourcesRequired": [{**real["ResourcesRequired"][0],
+                                                               "RequiredAmount": 10, "ProvidedAmount": 0}]},
+                               "X", hold=257)[0] == "X: %d%% done, 10 t still needed, 1 trip in this ship" % int(
+        real["ConstructionProgress"] * 100)
+
+
+def test_the_haul_page_button_opens_the_members_own_ed_finder():
+    assert plugin.haul_page("") == "https://ed-finder.app/haul"
+    assert plugin.haul_page(" https://ed-finder.app/ ") == "https://ed-finder.app/haul"
+
+
+def test_the_main_windows_send_button_keeps_a_key_typed_but_not_saved_out(settings_tab, tmp_path, monkeypatch):
+    """A key typed in the settings tab and left with Cancel is not saved by
+    the main window's button; the journals wait for the key that was saved."""
+    config, out = settings_tab
+    config.saved["journaldir"] = str(tmp_path)
+    write(tmp_path / "Journal.2025-04-11T070000.01.log", commander(MY_FID), samples()[0])
+    told = []
+    monkeypatch.setattr(plugin, "_tell", told.append)
+    plugin._send_past_journals_now()
+    deadline = time.monotonic() + 5
+    while len(out.items) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert len(out.items) == 2
+    assert plugin._settings()[0] == "edfp_old"
+    assert told[0] == "Reading past journals…"
+
+
+def test_a_closed_settings_window_is_not_written_to(monkeypatch):
+    class Gone:
+        def __setitem__(self, key, value):
+            raise RuntimeError('invalid command name ".!frame.!label"')
+    monkeypatch.setitem(plugin._ui, "prefs_status", Gone())
+    plugin._say_in_prefs("Reading past journals…")
+    assert "prefs_status" not in plugin._ui
 
 
 # -- two games at once on one PC ---------------------------------------------------------------

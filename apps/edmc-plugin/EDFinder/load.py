@@ -2,12 +2,14 @@
 
 It sends the journal events ED-Finder's Haul page uses to the member's
 ED-Finder account, and shows the construction site you are docked at in
-EDMC's main window: how far along it is and what it still needs, as the game
-itself writes it.
+EDMC's main window: how far along it is, what it still needs, as the game
+itself writes it, and how many trips that is in the ship you are flying.
+The main window also has "Send past journals", which sends what is already
+on this PC, and "Open Haul page".
 
 Set up: make a key on ED-Finder's Account page, open EDMC's settings, the
 "ED-Finder" tab, and paste the key there. "Test connection" says whether it
-works. "Send past journals" sends what is already on this PC.
+works.
 
 The plugin reads the game's journal folder itself and follows every journal
 file the game is writing. EDMC follows only the game started last, so with
@@ -40,7 +42,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -123,9 +125,11 @@ def shown_name(name: Optional[str]) -> Optional[str]:
     return text or None
 
 
-def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3) -> tuple[str, str]:
+def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3,
+                 hold: Optional[int] = None) -> tuple[str, str]:
     """Two lines for EDMC's window from the game's own list for a site: how far
-    along it is and the tonnes still needed, then the goods most needed."""
+    along it is, the tonnes still needed and, when the ship's hold size is
+    known, how many trips that is; then the goods most needed."""
     goods = []
     for good in depot.get("ResourcesRequired") or []:
         left = int(good.get("RequiredAmount") or 0) - int(good.get("ProvidedAmount") or 0)
@@ -141,6 +145,9 @@ def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3) -> 
     if depot.get("ConstructionFailed"):
         return "%s: failed" % where, ""
     first = "%s: %d%% done, %s t still needed" % (where, int(progress * 100), "{:,}".format(total))
+    if hold and hold > 0 and total > 0:
+        trips = -(-total // hold)
+        first += ", %s %s in this ship" % ("{:,}".format(trips), "trip" if trips == 1 else "trips")
     second = " · ".join("%s %s" % (label, "{:,}".format(left)) for left, label in goods[:top])
     return first, second
 
@@ -317,6 +324,9 @@ class Watcher:
 
     def __init__(self) -> None:
         self.docked: Optional[dict] = None
+        self.depot: Optional[dict] = None
+        # The hold size of the ship being flown, from the game's Loadout line.
+        self.hold: Optional[int] = None
         self.site_lines: tuple[str, str] = ("", "")
 
     def entry(self, entry: dict, is_beta: bool = False) -> bool:
@@ -328,18 +338,31 @@ class Watcher:
         if kind == "Docked":
             self.docked = dict(entry)
             if "ConstructionDepot" not in str(entry.get("StationType") or ""):
+                self.depot = None
                 changed = self.site_lines != ("", "")
                 self.site_lines = ("", "")
         elif kind == "Undocked":
+            self.depot = None
             changed = self.site_lines != ("", "")
             self.site_lines = ("", "")
         elif kind == DEPOT:
-            name = None
-            if self.docked is not None and self.docked.get("MarketID") == entry.get("MarketID"):
-                name = self.docked.get("StationName")
-            lines = site_summary(entry, name)
-            changed = lines != self.site_lines
-            self.site_lines = lines
+            self.depot = dict(entry)
+            changed = self._summarise()
+        elif kind == "Loadout":
+            capacity = entry.get("CargoCapacity")
+            self.hold = capacity if isinstance(capacity, int) and capacity >= 0 else None
+            changed = self.depot is not None and self._summarise()
+        return changed
+
+    def _summarise(self) -> bool:
+        if self.depot is None:
+            return False
+        name = None
+        if self.docked is not None and self.docked.get("MarketID") == self.depot.get("MarketID"):
+            name = self.docked.get("StationName")
+        lines = site_summary(self.depot, name, hold=self.hold)
+        changed = lines != self.site_lines
+        self.site_lines = lines
         return changed
 
 
@@ -579,6 +602,16 @@ def plugin_stop() -> None:
         _sender.stop()
 
 
+def haul_page(site: str) -> str:
+    """The address of the Haul page on the member's ED-Finder."""
+    return (site.strip() or DEFAULT_SITE).rstrip("/") + "/haul"
+
+
+def _open_haul_page() -> None:
+    import webbrowser
+    webbrowser.open(haul_page(_settings()[1]))
+
+
 def plugin_app(parent: Any) -> Any:
     import tkinter as tk
     frame = tk.Frame(parent)
@@ -591,6 +624,10 @@ def plugin_app(parent: Any) -> Any:
     _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
     _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
+    buttons = tk.Frame(frame)
+    buttons.grid(row=3, column=0, columnspan=2, sticky=tk.W)
+    tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
+    tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
     return frame
@@ -616,6 +653,8 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
         row=3, column=1, sticky=tk.W, padx=10, pady=6)
     _ui["prefs_status"].grid(row=4, column=0, columnspan=2, sticky=tk.W, padx=10)
+    nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
+        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
 
 
@@ -638,7 +677,10 @@ def prefs_changed(cmdr: str, is_beta: bool) -> None:
 def _say_in_prefs(text: str) -> None:
     label = _ui.get("prefs_status")
     if label is not None:
-        label["text"] = text
+        try:
+            label["text"] = text
+        except Exception:  # noqa: BLE001 - the settings window has been closed
+            _ui.pop("prefs_status", None)
 
 
 def _test_connection(cmdr: str) -> None:
@@ -669,16 +711,32 @@ def _test_connection(cmdr: str) -> None:
 
 
 def _send_past_journals() -> None:
+    """The settings tab's button: the key typed there is saved first, so
+    that the journals go with it."""
     if _sender is None:
         return
     _save_settings()
+    if _queue_past_journals(_say_in_prefs):
+        _say_in_prefs("Reading past journals… progress appears in EDMC's main window.")
+
+
+def _send_past_journals_now() -> None:
+    """The main window's button: the key saved already. Anything typed in a
+    settings tab closed without OK is not saved by this."""
+    _queue_past_journals(_tell)
+
+
+def _queue_past_journals(say: Callable[[str], None]) -> bool:
+    if _sender is None:
+        return False
     folder = _journal_folder()
     if folder is None:
-        _say_in_prefs("EDMC does not know where the game's journals are: set the folder in EDMC's Configuration tab.")
-        return
-    _say_in_prefs("Reading past journals… progress appears in EDMC's main window.")
+        say("EDMC does not know where the game's journals are: set the folder in EDMC's Configuration tab.")
+        return False
+    _tell("Reading past journals…")
     threading.Thread(target=queue_past_journals, args=(folder, _sender, _tell),
                      name="ED-Finder past journals", daemon=True).start()
+    return True
 
 
 _last_fid: dict = {}
