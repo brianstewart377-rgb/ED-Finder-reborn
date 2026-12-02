@@ -45,6 +45,7 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import PlanHaulSites from './PlanHaulSites.svelte';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
   import SummaryPane from './SummaryPane.svelte';
@@ -646,6 +647,9 @@
         <p class="plan-muted">
           ID64 <code>{systemId}</code> · Kept in this browser
         </p>
+        <a class="plan-change-system" href={resolve('/plan?choose=1')}
+          >Choose another system</a
+        >
       </div>
       <div class="plan-header-actions">
         <button
@@ -779,6 +783,13 @@
         </p>
       </section>
     {/if}
+    <PlanHaulSites
+      {systemId}
+      {model}
+      onstatus={(id, status) =>
+        change((current) => updateSite(current, id, { status }))}
+      onstep={jumpToStep}
+    />
     <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
       {#each PLAN_TABS as tab (tab.id)}
         <button

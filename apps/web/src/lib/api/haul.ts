@@ -9,6 +9,8 @@ import type {
   HaulOffer,
   HaulSeller,
   HaulSellersAnswer,
+  HaulSite,
+  HaulSitesAnswer,
   HaulStop,
   HaulStopGood,
   HaulTable,
@@ -16,6 +18,7 @@ import type {
 import {
   getHaul as getHaulCall,
   getHaulSellers as getHaulSellersCall,
+  getHaulSites as getHaulSitesCall,
 } from './generated/sdk.gen';
 
 export type {
@@ -26,6 +29,8 @@ export type {
   HaulOffer,
   HaulSeller,
   HaulSellersAnswer,
+  HaulSite,
+  HaulSitesAnswer,
   HaulStop,
   HaulStopGood,
   HaulTable,
@@ -83,3 +88,10 @@ export const getHaulSellers = async (
       signal,
     })
   ).data;
+
+/** Every construction site the member has a reading of, finished ones too,
+ * newest first: what Plan lists beside a system's plan. */
+export const getHaulSites = async (
+  signal?: AbortSignal,
+): Promise<HaulSitesAnswer> =>
+  (await getHaulSitesCall({ throwOnError: true, signal })).data;

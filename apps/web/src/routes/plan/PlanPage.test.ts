@@ -5,6 +5,7 @@ import { get } from 'svelte/store';
 import { queryClient } from '$lib/api/query';
 import { getPlanSystem, getV3PlanCatalogue, listV3PlanBodies } from '$lib/api';
 import { colonyProjects, selectedSystem } from '$lib/persistence/stores';
+import { parseId64 } from '$lib/domain/id64';
 import { compactPlanFixture } from '$lib/features/plan/__fixtures__/compact-plan';
 import { v3System } from '$lib/api/v3-system-fixtures';
 import PlanPageTestHost from './PlanPageTestHost.svelte';
@@ -128,5 +129,49 @@ describe('Plan task URL integration', () => {
     expect(
       await screen.findByRole('tab', { name: 'Build order' }),
     ).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('choosing a system', () => {
+  it('lists systems to choose from when none has been opened', async () => {
+    renderPage('');
+    expect(
+      await screen.findByRole('heading', { name: 'Colony planner' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Systems you are building in' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'System name' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('opens the system looked at last, and "?choose" shows the list instead', async () => {
+    selectedSystem.set(parseId64('42'));
+    const first = renderPage('');
+    expect(
+      await screen.findByRole('tab', { name: 'System layout' }),
+    ).toBeInTheDocument();
+    // The planner says how to get to another system.
+    expect(
+      screen.getByRole('link', { name: 'Choose another system' }),
+    ).toHaveAttribute('href', '/plan?choose=1');
+    first.unmount();
+    renderPage('?choose=1');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Systems you are building in',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'System layout' })).toBeNull();
+    expect(get(selectedSystem).value).toBe('42');
+  });
+
+  it('says so when the address names no system', async () => {
+    renderPage('?system=not-a-number');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That is not a system number. Choose a system below.',
+    );
   });
 });

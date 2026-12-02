@@ -100,6 +100,43 @@
   background: var(--neon-soft);
   font-weight: 650;
 }
+/* The way to the list of systems, in plain view under the system's name. */
+.plan-change-system {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  font-size: 0.85rem;
+}
+/* The member's real construction sites here, from Haul. */
+.plan-haul-sites {
+  margin-bottom: 1rem;
+}
+.plan-haul-sites summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.plan-haul-sites ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-haul-sites li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+.plan-haul-sites button {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.85rem;
+}
+.plan-haul-sites p {
+  margin: 0;
+}
 /* Import is a disclosure with the import choices inside it. */
 .plan-import {
   position: relative;

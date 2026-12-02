@@ -1450,6 +1450,58 @@ export type HaulSellersAnswer = {
 };
 
 /**
+ * HaulSite
+ */
+export type HaulSite = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Read At
+     */
+    read_at: string;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Site Name
+     */
+    site_name?: string | null;
+    /**
+     * Site Type
+     */
+    site_type?: string | null;
+    /**
+     * Progress
+     */
+    progress: number;
+    /**
+     * State
+     */
+    state: 'building' | 'complete' | 'failed';
+    /**
+     * Left T
+     */
+    left_t: number;
+};
+
+/**
+ * HaulSitesAnswer
+ */
+export type HaulSitesAnswer = {
+    /**
+     * Sites
+     */
+    sites: Array<HaulSite>;
+};
+
+/**
  * HaulStop
  */
 export type HaulStop = {
@@ -5398,6 +5450,22 @@ export type GetHaulResponses = {
 };
 
 export type GetHaulResponse = GetHaulResponses[keyof GetHaulResponses];
+
+export type GetHaulSitesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/haul/sites';
+};
+
+export type GetHaulSitesResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulSitesAnswer;
+};
+
+export type GetHaulSitesResponse = GetHaulSitesResponses[keyof GetHaulSitesResponses];
 
 export type GetHaulSellersData = {
     body?: never;

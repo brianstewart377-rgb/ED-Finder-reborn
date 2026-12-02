@@ -141,7 +141,7 @@ runs well.
 
 | Step | What | State |
 |---|---|---|
-| P0 | Getting a plan into Plan, asked for on 2 December. (a) **Import from Raven** with no file: the member's browser asks Raven Colonial's site for the system once, when the button is pressed; an empty plan shows that button and how to get a file instead. (b) Plan shows the member's real construction sites from Haul, and lists the systems they are building in | (a) built 2 December; (b) to do |
+| P0 | Getting a plan into Plan, asked for on 2 December. (a) **Import from Raven** with no file: the member's browser asks Raven Colonial's site for the system once, when the button is pressed; an empty plan shows that button and how to get a file instead. (b) Plan lists the systems the member is building in (from Haul), the plans kept in the browser, and any system by name, and has "Choose another system"; beside a system's plan it shows the member's real construction sites there, how far along each is, and which step of the plan has its name, with a button to move that step on. The game does not say what a site is building, so a site is never added to the plan by itself | Built 2 December |
 | P2 | The rulebook checks the survey raised (the Dodecahedron's score, port costs after the fifth port, the first-port weighting, three body rules), each against the Mega Guide | To do |
 | P3, P4 | Plan counts cargo and the system stats, from DaftMav's "Colonization Construction" sheet (the owner has the author's permission) | To do |
 | S0 | Speed trial of the solver on the Pi with a full-size system | To do |
