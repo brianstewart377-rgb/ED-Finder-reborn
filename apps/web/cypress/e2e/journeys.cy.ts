@@ -371,6 +371,11 @@ describe('What a visitor does', () => {
       cy.contains('summary', 'Import');
       cy.contains('button', 'Now').should('not.exist');
     });
+    // An empty plan says how to bring one from Raven Colonial.
+    cy.get('[data-testid=plan-start]').within(() => {
+      cy.contains('button', 'Import from Raven');
+      cy.contains('button', 'Import a Raven file');
+    });
     // Now / After the plan sits with the points it changes.
     cy.get('[data-plan-summary]').within(() => {
       cy.contains('[role=group]', 'After the plan');

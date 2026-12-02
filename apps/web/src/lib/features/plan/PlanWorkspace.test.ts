@@ -34,6 +34,7 @@ import {
 } from './model';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import ravenLayout from './__fixtures__/raven-workspace-layout.json';
+import { RAVEN_API, RAVEN_NO_PLAN, RAVEN_UNREACHABLE } from './raven-fetch';
 import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
@@ -352,9 +353,10 @@ describe('Raven layout import', () => {
     render(PlanWorkspaceTestHost);
     const input = screen.getByLabelText('Import Raven Colonial layout file');
     const click = vi.spyOn(input, 'click');
-    await fireEvent.click(screen.getByText('Import'));
+    const menu = document.querySelector<HTMLElement>('.plan-import')!;
+    await fireEvent.click(within(menu).getByText('Import'));
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Import from Raven' }),
+      within(menu).getByRole('button', { name: 'Import a Raven file' }),
     );
     expect(click).toHaveBeenCalledOnce();
     expect(input).toHaveAttribute('accept', 'application/json,.json');
@@ -460,8 +462,19 @@ describe('Raven layout import', () => {
     expect(Object.keys(get(colonyProjects).value.state.projects)).toEqual([]);
   });
 
+  it('keeps every digit of a large system id written as a number, as Raven Colonial writes it', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(PlanWorkspaceTestHost);
+    await uploadRaven(
+      '{"v":6,"id64":9007199254740993,"name":"Far Lantern","sites":[]}',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "This Raven layout is for Far Lantern (9007199254740993). Open that system's planner to import it.",
+    );
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
   it.each([
-    '{"v":6,"id64":9007199254740993,"name":"Far Lantern","sites":[]}',
     '{"v":6,"id64":"42","name":"Test System","sites":[{"id":9007199254740993,"name":"Lumen Port","buildType":"plutus","status":"plan"}]}',
   ])(
     'rejects unsafe numeric ids from raw file text without rounding or importing: %s',
@@ -505,6 +518,125 @@ describe('Raven layout import', () => {
       expect(confirm).not.toHaveBeenCalled();
     },
   );
+
+  /** Raven Colonial's answer as its site gives it: numbers, not text, for
+   * the system's number and the version. */
+  const ravenAnswer = JSON.stringify({ ...ravenLayout, v: 6, id64: 42 });
+  function ravenSite(status: number, text = '') {
+    const fetcher = vi.fn(async () => ({
+      status,
+      ok: status >= 200 && status < 300,
+      text: async () => text,
+    }));
+    vi.stubGlobal('fetch', fetcher);
+    return fetcher;
+  }
+
+  it('shows an empty plan how to bring one from Raven, and stops once it has sites', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(PlanWorkspaceTestHost);
+    const start = screen.getByTestId('plan-start');
+    expect(start).toHaveTextContent('No plan for this system yet');
+    expect(start).toHaveTextContent(
+      'press the pencil button (“Edit system data”), then Download',
+    );
+    const input = screen.getByLabelText('Import Raven Colonial layout file');
+    const click = vi.spyOn(input, 'click').mockImplementation(() => {});
+    await fireEvent.click(screen.getByTestId('plan-start-raven-file'));
+    expect(click).toHaveBeenCalledOnce();
+    await uploadRaven(JSON.stringify(ravenLayout));
+    expect(screen.queryByTestId('plan-start')).toBeNull();
+  });
+
+  it('Import from Raven asks Raven Colonial for this system once and imports its answer', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fetcher = ravenSite(200, ravenAnswer);
+    render(PlanWorkspaceTestHost);
+    await fireEvent.click(screen.getByTestId('plan-start-raven'));
+    await advance(0);
+    expect(fetcher).toHaveBeenCalledOnce();
+    const [url, options] = fetcher.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(`${RAVEN_API}/api/v2/system/42`);
+    // Nothing of the member's goes to Raven Colonial with the question.
+    expect(options.credentials).toBe('omit');
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      "Replace this system's planner sites and slot counts with 3 sites from Raven Colonial? 1 will be Unplaced and 1 items need checking. The first site becomes the Primary Port.",
+    );
+    expect(
+      screen.getByText('3 sites imported from Raven Colonial.'),
+    ).toBeInTheDocument();
+    const record = Object.values(get(colonyProjects).value.state.projects)[0];
+    expect(
+      recordToPlanner(record).sites.map((site) => [site.name, site.status]),
+    ).toEqual([
+      ['Lumen Port', 'planned'],
+      ['Echo Relay', 'building'],
+      ['Far Lantern', 'complete'],
+    ]);
+  });
+
+  it('Import from Raven is in the Import menu too, and changes nothing when the answer is declined', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const fetcher = ravenSite(200, ravenAnswer);
+    render(PlanWorkspaceTestHost);
+    const menu = document.querySelector<HTMLDetailsElement>('.plan-import')!;
+    await fireEvent.click(within(menu).getByText('Import'));
+    await advance(0);
+    expect(menu.open).toBe(true);
+    await fireEvent.click(
+      within(menu).getByRole('button', { name: 'Import from Raven' }),
+    );
+    await advance(0);
+    expect(menu.open).toBe(false);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(Object.keys(get(colonyProjects).value.state.projects)).toEqual([]);
+  });
+
+  it.each([
+    [404, '', RAVEN_NO_PLAN],
+    [500, '', RAVEN_UNREACHABLE],
+    [
+      200,
+      '<html>',
+      "Raven Colonial's answer is not a Raven Colonial layout (it is not valid JSON).",
+    ],
+    [
+      200,
+      JSON.stringify({ ...ravenLayout, sites: [] }),
+      'Raven Colonial has no sites for this system yet.',
+    ],
+  ])(
+    'says so plainly when Raven Colonial answers %s',
+    async (status, text, message) => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      ravenSite(status, text);
+      render(PlanWorkspaceTestHost);
+      await fireEvent.click(screen.getByTestId('plan-start-raven'));
+      await advance(0);
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(Object.keys(get(colonyProjects).value.state.projects)).toEqual([]);
+      // The button can be pressed again.
+      expect(screen.getByTestId('plan-start-raven')).toBeEnabled();
+    },
+  );
+
+  it('says so when Raven Colonial cannot be reached at all', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
+    render(PlanWorkspaceTestHost);
+    await fireEvent.click(screen.getByTestId('plan-start-raven'));
+    await advance(0);
+    expect(screen.getByRole('alert')).toHaveTextContent(RAVEN_UNREACHABLE);
+  });
 
   it('rejects files larger than the import limit', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -972,7 +1104,7 @@ describe('Review and DRAFT export', () => {
     return screen.getByRole('dialog', { name: 'Review & export' });
   }
 
-  it('keeps both imports inside one Import menu that starts closed and closes after a choice, Escape or an outside click', async () => {
+  it('keeps the imports inside one Import menu that starts closed and closes after a choice, Escape or an outside click', async () => {
     seedReviewPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
@@ -983,7 +1115,7 @@ describe('Review and DRAFT export', () => {
     expect(summary).toHaveTextContent('Import');
     expect(
       [...(menu?.querySelectorAll('button') ?? [])].map((b) => b.textContent),
-    ).toEqual(['Import plan', 'Import from Raven']);
+    ).toEqual(['Import from Raven', 'Import a Raven file', 'Import plan']);
 
     const open = async () => {
       await fireEvent.click(summary);

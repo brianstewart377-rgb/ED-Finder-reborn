@@ -78,7 +78,29 @@
     white-space: nowrap;
   }
 }
-/* Import is a disclosure with the two file choices inside it. */
+/* An empty plan says how to start one, with the Raven import in plain view. */
+.plan-start {
+  display: grid;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.plan-start h2,
+.plan-start p {
+  margin: 0;
+}
+.plan-start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* Review & export stays the page's one orange action; this one is marked in
+   the workspace's own highlight. */
+.plan-start-actions .plan-start-main {
+  border-color: var(--neon);
+  background: var(--neon-soft);
+  font-weight: 650;
+}
+/* Import is a disclosure with the import choices inside it. */
 .plan-import {
   position: relative;
 }

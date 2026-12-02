@@ -19,6 +19,7 @@
   import { resolvePlanLocations } from './locations';
   import { parseRavenLayout } from './raven-import';
   import { ravenToPlannerModel } from './raven-apply';
+  import { fetchRavenLayout, keepId64Digits } from './raven-fetch';
   import {
     emptyPlan,
     recordToPlanner,
@@ -158,6 +159,7 @@
   let reviewOpen = $state(false);
   let reviewTrigger = $state<HTMLButtonElement>();
   let importNotes = $state<{ code: string; detail: string }[]>([]);
+  let ravenBusy = $state(false);
   let active = true;
   onDestroy(() => {
     active = false;
@@ -527,76 +529,103 @@
         throw new Error('Plan files must be no larger than 2 MB.');
       const text = await file.text();
       if (!active) return;
-      let raw: unknown;
-      try {
-        raw = JSON.parse(text, (key: string, value: unknown) => {
-          // Reject rounded numeric identifiers at the file boundary. String
-          // identifiers retain their exact digits through JSON decoding.
-          if (
-            ['id64', 'id', 'num', 'bodyNum'].includes(key) &&
-            typeof value === 'number' &&
-            !Number.isSafeInteger(value)
-          )
-            throw new Error(
-              `This Raven layout contains a numeric ${key} that is not a safe integer; its exact digits cannot be imported. Use a string for a large system or site id.`,
-            );
-          return value;
-        });
-      } catch (error) {
-        if (error instanceof SyntaxError)
-          throw new Error(
-            'This file is not a Raven Colonial layout (it is not valid JSON).',
-          );
-        throw error;
-      }
-      const result = parseRavenLayout(raw);
-      if (!result.ok || !result.system)
-        throw new Error(
-          result.errors[0]?.detail ??
-            'This file is not a Raven Colonial layout.',
-        );
-      if (!bodies.data)
-        throw new Error(
-          'Wait for the system bodies to load before importing a plan.',
-        );
-      if (result.system.id64 !== systemId)
-        throw new Error(
-          `This Raven layout is for ${result.system.name} (${result.system.id64}). Open that system's planner to import it.`,
-        );
-      if (!catalogue.data)
-        throw new Error(
-          'Wait for the planner catalogue to load before importing a Raven layout.',
-        );
-      const { model: candidate, warnings } = ravenToPlannerModel(
-        result,
-        bodies.data,
-        facilities,
-      );
-      if (candidate.sites[0] && !isPort(candidate.sites[0].facility_id))
-        throw new Error(
-          "This plan's first site is not a port, so it cannot be the Primary Port.",
-        );
-      rejectInvalidLocations(candidate, bodies.data);
-      const count = candidate.sites.length;
-      const unplaced = candidate.sites.filter(
-        (site) => site.body_ref === null,
-      ).length;
-      if (
-        !window.confirm(
-          `Replace this system's planner sites and slot counts with ${count} sites from Raven Colonial? ${unplaced} will be Unplaced and ${warnings.length} items need checking. The first site becomes the Primary Port.`,
-        )
-      )
-        return;
-      if (!change((current) => replacePlan(current, candidate))) return;
-      importNotes = warnings;
-      await tick();
-      if (active) announcement = `${count} sites imported from Raven Colonial.`;
+      await applyRaven(keepId64Digits(text), 'This file');
     } catch (error) {
       actionError =
         error instanceof Error
           ? error.message
           : 'The Raven layout file could not be read.';
     }
+  }
+  /** Import from Raven: asks Raven Colonial for this system, with no file. */
+  async function fetchRaven(): Promise<void> {
+    importOpen = false;
+    if (ravenBusy) return;
+    ravenBusy = true;
+    actionError = '';
+    try {
+      const text = await fetchRavenLayout(systemId);
+      if (!active) return;
+      await applyRaven(text, "Raven Colonial's answer");
+    } catch (error) {
+      if (active)
+        actionError =
+          error instanceof Error
+            ? error.message
+            : 'Raven Colonial could not be read.';
+    } finally {
+      ravenBusy = false;
+    }
+  }
+  /** Checks a Raven layout's text, asks before replacing, and applies it.
+   * ``what`` names where the text came from, for the messages. */
+  async function applyRaven(text: string, what: string): Promise<void> {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text, (key: string, value: unknown) => {
+        // Reject rounded numeric identifiers at the boundary. A system's
+        // number has already been quoted (keepId64Digits); string
+        // identifiers keep their exact digits through JSON decoding.
+        if (
+          ['id64', 'id', 'num', 'bodyNum'].includes(key) &&
+          typeof value === 'number' &&
+          !Number.isSafeInteger(value)
+        )
+          throw new Error(
+            `This Raven layout contains a numeric ${key} that is not a safe integer; its exact digits cannot be imported. Use a string for a large system or site id.`,
+          );
+        return value;
+      });
+    } catch (error) {
+      if (error instanceof SyntaxError)
+        throw new Error(
+          `${what} is not a Raven Colonial layout (it is not valid JSON).`,
+        );
+      throw error;
+    }
+    const result = parseRavenLayout(raw);
+    if (!result.ok || !result.system)
+      throw new Error(
+        result.errors[0]?.detail ?? `${what} is not a Raven Colonial layout.`,
+      );
+    if (!bodies.data)
+      throw new Error(
+        'Wait for the system bodies to load before importing a plan.',
+      );
+    if (result.system.id64 !== systemId)
+      throw new Error(
+        `This Raven layout is for ${result.system.name} (${result.system.id64}). Open that system's planner to import it.`,
+      );
+    if (!catalogue.data)
+      throw new Error(
+        'Wait for the planner catalogue to load before importing a Raven layout.',
+      );
+    const { model: candidate, warnings } = ravenToPlannerModel(
+      result,
+      bodies.data,
+      facilities,
+    );
+    if (candidate.sites.length === 0)
+      throw new Error('Raven Colonial has no sites for this system yet.');
+    if (candidate.sites[0] && !isPort(candidate.sites[0].facility_id))
+      throw new Error(
+        "This plan's first site is not a port, so it cannot be the Primary Port.",
+      );
+    rejectInvalidLocations(candidate, bodies.data);
+    const count = candidate.sites.length;
+    const unplaced = candidate.sites.filter(
+      (site) => site.body_ref === null,
+    ).length;
+    if (
+      !window.confirm(
+        `Replace this system's planner sites and slot counts with ${count} sites from Raven Colonial? ${unplaced} will be Unplaced and ${warnings.length} items need checking. The first site becomes the Primary Port.`,
+      )
+    )
+      return;
+    if (!change((current) => replacePlan(current, candidate))) return;
+    importNotes = warnings;
+    await tick();
+    if (active) announcement = `${count} sites imported from Raven Colonial.`;
   }
 </script>
 
@@ -640,13 +669,19 @@
             <button
               type="button"
               onkeydown={importKeydown}
-              onclick={() => chooseImport(fileInput)}>Import plan</button
+              disabled={ravenBusy}
+              onclick={fetchRaven}>Import from Raven</button
             >
             <button
               type="button"
               onkeydown={importKeydown}
               onclick={() => chooseImport(ravenFileInput)}
-              >Import from Raven</button
+              >Import a Raven file</button
+            >
+            <button
+              type="button"
+              onkeydown={importKeydown}
+              onclick={() => chooseImport(fileInput)}>Import plan</button
             >
           </div>
         </details>
@@ -709,6 +744,41 @@
       >
     </section>
   {:else if bodies.data}
+    {#if model.sites.length === 0}
+      <section
+        class="plan-pane plan-start"
+        aria-labelledby="plan-start-heading"
+        data-testid="plan-start"
+      >
+        <h2 id="plan-start-heading">No plan for this system yet</h2>
+        <p>
+          Add a facility to a body below to start one, or bring in the plan you
+          already have on Raven Colonial.
+        </p>
+        <div class="plan-start-actions">
+          <button
+            type="button"
+            class="plan-start-main"
+            disabled={ravenBusy}
+            onclick={fetchRaven}
+            data-testid="plan-start-raven"
+            >{ravenBusy
+              ? 'Asking Raven Colonial…'
+              : 'Import from Raven'}</button
+          >
+          <button
+            type="button"
+            onclick={() => chooseImport(ravenFileInput)}
+            data-testid="plan-start-raven-file">Import a Raven file</button
+          >
+        </div>
+        <p class="plan-muted">
+          Import from Raven asks Raven Colonial's site for this system once,
+          from your browser. For a file instead: on Raven Colonial open the
+          system, press the pencil button (“Edit system data”), then Download.
+        </p>
+      </section>
+    {/if}
     <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
       {#each PLAN_TABS as tab (tab.id)}
         <button
