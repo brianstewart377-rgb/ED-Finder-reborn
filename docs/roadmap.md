@@ -46,7 +46,7 @@ new search gets its page in step 6, which is being built now.
 | 3 | One set of rules for Find and Plan | Done 23 November |
 | 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
-| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now** |
+| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now.** The search's answer carries each system's card (built 2 December, below); the page is next |
 | 7 | The system page and Compare use the new facts | To do |
 | 8 | Retire the old scores, tier letters and colony types | To do |
 
@@ -72,13 +72,35 @@ Checked on 2 December, before step 6 was started:
   own does not make the range narrower, so the body count alone sets it
   (`apps/api/src/find_room.py`, `tests/test_find_room.py`).
 
-Step 6 also carries: a search near a system with no economy chosen (nearest
-first), the browser journeys for the new search, and the gentle warning on
-cards for bodies near white dwarfs and neutron stars (decision 9).
+Step 6 is built in parts:
+
+- **The card, in the search's answer** (built 2 December). For the systems of
+  the page it answers, the search reads their bodies and works each card out
+  again with the planner's own code: the body to build on, what each facility
+  adds and what a port starts with for each economy asked for, with the rules
+  behind every number; the "up to" ground part; the port's other economies,
+  marked by the guide's own table for economies in third place or lower
+  (p. 72); the system's room, with the orbital-slot range; what is not known
+  (reserves, signals, volcanism, tidal lock, bodies not found yet), with the
+  numbers at the worst and the best reserves; and the guide's two bugs that
+  bear on a pick (orbital sites that can drift out of reach at white dwarfs,
+  neutron stars and black holes, and at one of a close pair of bodies; farm
+  ports on a planet's surface that produce nothing). Each result
+  says what put it below the one before it where the rules call them equal:
+  fewer ground slots, no rings for an asteroid base, fewer known bodies, or
+  nothing Find can measure.
+- **A search near a system with no economy chosen** (built 2 December):
+  nearest first. Its cards, and those of the search across the band with no
+  economy, show the system's two strongest economies. That is now defined:
+  the two economies whose best body stands highest in the Strongest order;
+  economies that stand level are shown as level.
+- **The page**: the economy and pair picker, Strongest and Purest, the card
+  and its "Why here?", with the browser journeys. To do.
 
 Not in step 6: showing counts players have read in the game in place of the
-range. ED-Finder keeps no such counts yet (the Plan page takes them for one
-plan at a time), and a table for them needs its design agreed first.
+orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes
+them for one plan at a time). The owner agreed on 2 December that it should
+be done; the table it needs has to have its design agreed first.
 
 ## Also now: Haul
 

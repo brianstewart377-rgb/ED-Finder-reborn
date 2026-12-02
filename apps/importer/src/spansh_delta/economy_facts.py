@@ -74,6 +74,7 @@ from edfinder_api.cpe.body_facts import (
     strongest,
     strongest_key,
 )
+from edfinder_api.find_inputs import known_bodies, system_ground_slots
 from edfinder_api.find_numbers import (  # noqa: F401  (PackError and pack are used through this module)
     COUNT_COLUMNS,
     COUNT_MAX,
@@ -100,8 +101,6 @@ FILL_MINUTES = 120
 # The fill says how far it has got this often. Every minute, as the galaxy
 # update does, was 120 lines a run and pushed the rest out of the log.
 FILL_PROGRESS_SECONDS = 600
-# The body types counted in bodies_known: not barycentres or belt clusters.
-COUNTED_BODY_TYPES = ("star", "planet")
 
 # -- one system ---------------------------------------------------------------
 
@@ -123,14 +122,12 @@ def _best(found: BodyFacts | None, key: tuple | None, steps: Sequence[tuple[int,
 
 def system_facts(system_id64: int, rows: SystemRows) -> SystemFacts:
     """One system's row, from its rows in the galaxy tables."""
-    known = sum(1 for body in rows.bodies
-                if body["lifecycle_state"] == "ACTIVE" and body["body_type"] in COUNTED_BODY_TYPES)
+    known = known_bodies(rows)
     if not known:
         return SystemFacts(system_id64, 0, 0, None, None, None)
     inputs = planner_inputs(rows)
     facts = facts_for(inputs)
-    ground = sum(slots for ref, slots in inputs.slots.items()
-                 if slots and inputs.rows[ref]["is_landable"] is True)
+    ground = system_ground_slots(inputs)
     by_strength, by_purity, by_pair = [], [], []
     for economy in ECONOMIES:
         found = strongest(facts, economy)

@@ -1,7 +1,7 @@
 """Find by economy: ``POST /api/find/economy`` (``find_economy.py``).
 
-Ratings rebuild, build step 5: the new search, beside ``/api/local/search``,
-which it does not change. No page calls it yet.
+Ratings rebuild, build steps 5 and 6: the new search, beside
+``/api/local/search``, which it does not change.
 
 One search implementation, as for the other search routes: a request that
 cannot be answered is refused (422) before the database is touched, facts
@@ -28,7 +28,8 @@ from edfinder_api.routers.search import _count_budget_ms, _search_unavailable
 router = APIRouter(tags=['search'])
 
 # Bump when what a kept answer holds changes.
-CACHE_VERSION = 'v2'
+#   v3 (2 December 2026): each result carries its card.
+CACHE_VERSION = 'v3'
 
 
 def _cache_key(body: dict) -> str:

@@ -1,0 +1,589 @@
+"""Find's card for one system, worked out again from the galaxy tables.
+
+Ratings rebuild ("Ratings rebuild — design"), build step 6. The facts table
+stores only where each system's best body stands in Find's orders. What a
+card shows is not stored: for the systems of the page it is answering, the
+search reads their bodies and works the card out here, by the code the
+nightly scoring used for the stored numbers (``find_inputs.py``,
+``cpe/body_facts.py``), which is the Plan page's own engine.
+
+A card names the body to build on and gives, for each economy asked for, the
+two game numbers (what each facility there adds to the port, and what the
+port starts with) and the ground part that can be added up. Every number
+comes with the engine's own items: its base, each bonus and penalty that
+applied, and the rules cited, so that the page can say why.
+
+Nothing here guesses. What is not known (reserves, signals, volcanism, tidal
+lock, bodies not found yet) counts as absent in the numbers, as it does in
+the order, and is named on the card as not known.
+
+With no economy asked for, a card shows the system's two strongest
+economies. That is defined here (the design left it open, second review,
+row 15): the two economies whose best body stands highest in the Strongest
+order, compared as that order compares bodies. Economies that stand level
+are level; they are listed in the order of ``ECONOMIES``, and the card says
+which others are level with the last one shown.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from functools import cache
+from typing import Any, Final
+
+from edfinder_api.cpe.body_facts import (
+    ECONOMIES,
+    GROUND,
+    ORBIT,
+    BodyFacts,
+    BodyReasons,
+    best_facilities,
+    best_for_pair,
+    body_facts,
+    body_reasons,
+    pair_key,
+    purest,
+    purest_key,
+    strongest,
+    strongest_key,
+)
+from edfinder_api.cpe.economy import EconomyItem
+from edfinder_api.cpe.rules import rule
+from edfinder_api.find_inputs import (
+    PlannerInputs,
+    SystemRows,
+    facts_for,
+    known_bodies,
+    landable,
+    planner_inputs,
+    system_ground_slots,
+)
+from edfinder_api.find_numbers import PAIR_STEPS, PUREST_STEPS, STRONGEST_STEPS, PackError, pack
+from edfinder_api.find_room import MIN_BODIES, orbital_range
+
+ORDER_STRONGEST: Final = "strongest"
+ORDER_PUREST: Final = "purest"
+ORDER_PAIR: Final = "pair"
+# The slot rule never gives a body more ground slots than this
+# (ingest/slot_prediction.py); the guide says up to 10 are possible, though
+# more than 7 is very rare (p. 67). A card shows it as "7 or more".
+GROUND_SLOTS_LIMIT: Final = 7
+# How many economies a card shows where none was asked for.
+STRONGEST_SHOWN: Final = 2
+
+# -- the guide's notes that are not rules of the rulebook ---------------------------
+#
+# Mega Guide 2.3.0, by page, for what a card says beside its numbers.
+GUIDE_PAGES: Final[Mapping[str, tuple[int, ...]]] = {
+    # What each kind of body gives a port, and what rings, organics and
+    # geologicals add (the rulebook's RB-0011 names no page for the second).
+    "body_economies": (49,),
+    # A specialised outpost (Industrial, Scientific, Military) starts with
+    # its own economy at any body.
+    "specialised_port": (48,),
+    # The top two economies of a port always tolerate each other.
+    "top_two": (69, 71),
+    # How economies in third place or lower get on with the others.
+    "third_economies": (72,),
+    # The guide's "pure" market recommendations.
+    "pure_market": (51, 52),
+    # The first port's place is fixed by the game: the flag in the system map.
+    "first_port": (65,),
+    # Large planets have more slots: up to 10, more than 7 very rare.
+    "ground_slots": (67,),
+    # A small port nested beside a bigger one passes its economies on.
+    "nested_port": (96,),
+    # More people, more goods: the square root of population.
+    "population": (79,),
+    # Bug: orbital sites that move away and cannot be reached.
+    "orbit_drift": (93,),
+    # Bug: farm ports on a planet's surface that produce no farm goods at
+    # all. Ports in orbit do not have it.
+    "planetary_farm_port_bug": (88, 93),
+}
+
+# The guide's table of bonuses and penalties runs over three pages, an economy
+# after another: Agriculture on p. 55 (its last line, organics, on p. 56);
+# Extraction, High Tech, Industrial with Refinery, and Tourism on p. 56;
+# Tourism's last line, a neutron star, on p. 57. The rocky-ice penalty on
+# farms is from the guide's farm case study (p. 88), added to ED-Finder's
+# rulebook by the owner's decision.
+_CONDITION_PAGES: Final[Mapping[str, tuple[int, ...]]] = {
+    "Agriculture": (55,), "Extraction": (56,), "HighTech": (56,), "Industrial": (56,),
+    "Refinery": (56,), "Tourism": (56,),
+}
+_CONDITION_PAGES_APART: Final[Mapping[tuple[str, str], tuple[int, ...]]] = {
+    ("Agriculture", "on_or_orbiting_body_with_organics"): (55, 56),
+    ("Agriculture", "on_or_orbiting_rocky_ice_body"): (88,),
+    ("Tourism", "system_with_neutron_star"): (57,),
+}
+
+
+def condition_pages(economy: str, condition: str) -> tuple[int, ...]:
+    """The guide's page for one bonus or penalty on one economy."""
+    return _CONDITION_PAGES_APART.get((economy, condition), _CONDITION_PAGES.get(economy, ()))
+
+# The guide's "Summary table of compatibilities" (p. 72): how two economies
+# get on at one port when one of them sits in third place or lower. It is a
+# table of coloured cells with no words in them, so it is not in the text the
+# rulebook cites; it was read cell by cell from the guide's own document
+# (version 2.3.0) on 2 December 2026. The guide calls the colours its
+# authors' best assessment, and its Appendix D (p. 100 on) lists the goods
+# behind each. Rows and columns in the guide's order; "-" is an economy
+# with itself.
+COMPATIBILITY_ORDER: Final = (
+    "Agriculture", "Extraction", "Refinery", "Industrial", "HighTech", "Tourism", "Military",
+    "Terraforming", "Service",
+)
+COMPATIBILITY_ROWS: Final = (
+    "-RRRRRRRG",
+    "R-YRRGOGY",
+    "RY-RRGRRY",
+    "RRR-RRRRY",
+    "RRRR-RRRY",
+    "RGGRR-OGO",
+    "RORRRO-OO",
+    "RGRRRGO-O",
+    "GYYYYOOO-",
+)
+# The guide's legend: green is highly compatible (significant boosted
+# overlap, minimal cannibalization); yellow is compatible (some or minimal
+# boosted overlap, little cannibalization); orange is somewhat incompatible
+# (some cannibalization); red is incompatible (significant cannibalization).
+COMPATIBILITY_COLOURS: Final = {"G": "green", "Y": "yellow", "O": "orange", "R": "red"}
+
+
+def compatibility(first: str, second: str) -> str | None:
+    """The guide's colour for two economies at one port, one of them in third
+    place or lower. None for an economy with itself, or one not in the table."""
+    if first == second or first not in COMPATIBILITY_ORDER or second not in COMPATIBILITY_ORDER:
+        return None
+    letter = COMPATIBILITY_ROWS[COMPATIBILITY_ORDER.index(first)][COMPATIBILITY_ORDER.index(second)]
+    return COMPATIBILITY_COLOURS[letter]
+
+
+# -- what a number rests on -----------------------------------------------------------
+
+# What has to be known about a body or its system to settle each bonus or
+# penalty of the rulebook (RB-0018). Where it is not known, the bonus or
+# penalty is left out of the numbers, and the card says so.
+_NEEDS: Final[Mapping[str, str]] = {
+    "system_major_or_pristine_resources": "reserve",
+    "system_low_or_depleted_resources": "reserve",
+    "on_or_orbiting_body_with_volcanism": "volcanism",
+    "on_or_orbiting_planet_tidally_locked_to_star": "tidal_lock",
+    "orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star": "tidal_lock",
+    "on_moon_tidally_locked_to_planet_tidally_locked_to_star": "tidal_lock",
+    "on_or_orbiting_body_with_organics": "signals",
+    "on_or_orbiting_body_with_geologicals": "signals",
+}
+# Reserves stand for the worst and the best a system can have.
+_RESERVE_LOW: Final = "depleted"
+_RESERVE_HIGH: Final = "pristine"
+# The stars the guide calls non-main-sequence.
+_DRIFTING_KINDS: Final = frozenset({"white_dwarf", "neutron_star", "black_hole"})
+_POPULATION_KINDS: Final = frozenset({"earth_like_world", "water_world"})
+# The kinds of body that are stars (as cpe/economy.py has them), and the kinds
+# with no ground for volcanism: nothing is "not known" about it there.
+STAR_KINDS: Final = frozenset({"black_hole", "neutron_star", "white_dwarf", "brown_dwarf", "other_star"})
+_NO_VOLCANISM_KINDS: Final = STAR_KINDS | {"gas_giant"}
+
+
+@cache
+def needs_of(economy: str) -> frozenset[str]:
+    """What the bonuses and penalties on one economy's links depend on."""
+    conditions = rule("RB-0018").value["economies"].get(economy, {})
+    return frozenset(
+        _NEEDS[condition["condition"]]
+        for direction in ("boosts", "decreases")
+        for condition in conditions.get(direction, ())
+        if condition["status"] != "Disputed" and condition["condition"] in _NEEDS
+    )
+
+
+@cache
+def _kinds_without_signals() -> frozenset[str]:
+    """Bodies that cannot carry geological or biological signals (RB-0027)."""
+    return frozenset(rule("RB-0027").value["bodies_without_geological_or_biological_overrides"])
+
+
+def explain(rule_id: str) -> dict[str, Any]:
+    """A rule in words, with every guide page its sources name."""
+    item = rule(rule_id)
+    return {"id": item.id, "title": item.title, "status": item.status, "statement": item.statement,
+            "quote": item.quote, "page": item.page, "pages": list(item.pages)}
+
+
+def _item(item: EconomyItem, economy: str) -> dict[str, Any]:
+    return {
+        "value": item.value,
+        "base": item.base,
+        "modifiers": [{"condition": condition, "delta": delta,
+                       "pages": list(condition_pages(economy, condition))}
+                      for condition, delta in item.modifiers],
+        "floored": item.floored,
+        "rule_ids": list(item.rule_ids),
+    }
+
+
+def _ways(reasons: BodyReasons, economy: str) -> list[dict[str, Any]]:
+    """Each way a facility at the body adds to the port's economy; the best
+    of them is what "each facility adds" quotes."""
+    ways = reasons.adds.get(economy, ())
+    top = max((item.value for _, item in ways), default=0.0)
+    facilities = best_facilities()[economy]
+    return [{
+        "where": where,
+        **_item(item, economy),
+        "best": item.value == top,
+        # The facilities that give this link; none named for a nested port.
+        "facility_ids": list(facilities[where]) if where in (ORBIT, GROUND) else [],
+    } for where, item in ways]
+
+
+def _population(kind: str) -> list[dict[str, Any]]:
+    """What a port grows to in about a year at an Earth-like world or a water
+    world, as the guide measured it (RB-0024, p. 79): the two cases big
+    enough to change what a player builds. The rulebook's other measured
+    rows (a small outpost at an icy body, a planetary outpost) are not shown.
+    """
+    if kind not in _POPULATION_KINDS:
+        return []
+    return [{"port": row["port"], "people": row["k"]}
+            for row in rule("RB-0024").value["rows"] if row["body"] == kind and row["k"]]
+
+
+def _tidal_lock_not_known(body: Any, bodies: Mapping[str, Any]) -> bool:
+    """Whether the farm penalty for a tidally locked body could apply and
+    cannot be settled, as the engine reads it (cpe/economy.py): a planet
+    locked to its star; or a moon locked to its planet, where the planet is
+    locked to its star too. A star has no such penalty."""
+    parent = bodies.get(body.parent_ref)
+    if parent is None or parent.kind is None or body.tidally_locked is False:
+        return False
+    if parent.kind in STAR_KINDS:
+        return body.tidally_locked is None
+    grandparent = bodies.get(parent.parent_ref)
+    if grandparent is None or grandparent.kind not in STAR_KINDS or parent.tidally_locked is False:
+        return False
+    return body.tidally_locked is None or parent.tidally_locked is None
+
+
+def _unknowns(economies: Sequence[str], inputs: PlannerInputs, body_ref: str) -> list[str]:
+    """What is not known that the numbers of these economies at this body
+    depend on, in a fixed order. Only what could apply to the body: a star
+    has no volcanism to scan for, and no tidal lock that bears on farms."""
+    bodies = {item.body_ref: item for item in inputs.bodies}
+    body = bodies[body_ref]
+    row = inputs.rows[body_ref]
+    needs = frozenset().union(*(needs_of(economy) for economy in economies))
+    found = []
+    if "reserve" in needs and inputs.system.reserve is None:
+        found.append("reserve")
+    # Signals also add economies to what the port starts with (RB-0011),
+    # whatever was asked for. "No signals recorded" is all the galaxy file
+    # says: a body scanned and found to have none looks the same in it as
+    # one nobody has scanned (``signals_recorded`` on the body).
+    if (row["is_landable"] is True and row["signals_complete"] is not True
+            and body.kind not in _kinds_without_signals()):
+        found.append("signals")
+    if "volcanism" in needs and body.volcanism is None and body.kind not in _NO_VOLCANISM_KINDS:
+        found.append("volcanism")
+    if "tidal_lock" in needs and _tidal_lock_not_known(body, bodies):
+        found.append("tidal_lock")
+    return found
+
+
+def _ground_parts(body: BodyFacts, economies: Sequence[str]) -> tuple[dict[str, float], dict[str, int] | None]:
+    """Each economy's ground part and, for a pair, how the ground slots are
+    shared out between the two."""
+    if len(economies) == 1:
+        return {economies[0]: body.total(economies[0])}, None
+    first, second = economies
+    share, one, two = body.pair_split(first, second)
+    return {first: one, second: two}, {first: share, second: body.ground_slots - share}
+
+
+def _if_reserve(economies: Sequence[str], inputs: PlannerInputs, body_ref: str,
+                slots_used: Mapping[str, int]) -> dict[str, dict[str, dict[str, float]]]:
+    """Where the system's reserves are not known: each economy's numbers at
+    this body with the worst reserves and with the best. Only for economies
+    whose links reserves bear on (Extraction, Industrial and Refinery).
+
+    The ground slots stay shared out as the card shows them
+    (``slots_used``), so that the range is of the number shown: reserves
+    change what a facility adds, not which slots the card gave it.
+    """
+    touched = [economy for economy in economies if "reserve" in needs_of(economy)]
+    if inputs.system.reserve is not None or not touched:
+        return {}
+    out: dict[str, dict[str, dict[str, float]]] = {economy: {} for economy in touched}
+    for label, level in (("low", _RESERVE_LOW), ("high", _RESERVE_HIGH)):
+        (variant,) = body_facts(inputs.bodies, replace(inputs.system, reserve=level),
+                                inputs.slots, landable(inputs), only={body_ref})
+        for economy in touched:
+            starts = variant.starts.get(economy, 0.0)
+            out[economy][label] = {
+                "each_facility_adds": variant.adds[economy],
+                "port_starts_with": starts,
+                "ground_part": round(
+                    starts + slots_used[economy] * variant.ground_adds.get(economy, 0.0), 2),
+            }
+    return out
+
+
+def _also_at_that_port(reasons: BodyReasons, economies: Sequence[str]) -> list[dict[str, Any]]:
+    """The other economies a colony port at the body starts with, strongest
+    first, and where each would sit once the asked-for ones are built up.
+
+    The top two economies of a port tolerate each other, whatever they are
+    (RB-0021; guide p. 69, 71). So with one economy asked for, the strongest
+    of the others sits second and does no harm: it gets no mark. The rest
+    sit third or lower, where the guide's table (p. 72) says how each gets
+    on with the top two: the ones asked for, and the one sitting second
+    where that is known. Where several are equally strong at the top of the
+    others, one of them will sit second and the rest lower; which is not
+    known (the guide presumes the order of the alphabet), so each is marked
+    for the case that it does not.
+    """
+    others = sorted(((name, item) for name, item in reasons.starts.items() if name not in economies),
+                    key=lambda found: (-found[1].value, found[0]))
+    strongest_other = others[0][1].value if others else None
+    level_at_the_top = [name for name, item in others if item.value == strongest_other]
+    pair = len(economies) > 1
+    # The port's top two, as far as they are known.
+    top = list(economies) if pair or len(level_at_the_top) != 1 else [*economies, level_at_the_top[0]]
+    out = []
+    for name, item in others:
+        if pair or item.value != strongest_other:
+            place = "third_or_lower"
+        else:
+            place = "second" if len(level_at_the_top) == 1 else "second_or_lower"
+        out.append({
+            "economy": name,
+            **_item(item, name),
+            "place": place,
+            "marks": [] if place == "second" else [
+                {"against": other, "colour": compatibility(name, other)} for other in top if other != name],
+        })
+    return out
+
+
+def _body(inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
+    row = inputs.rows[body.body_ref]
+    can_land = row["is_landable"]
+    slots = inputs.slots.get(body.body_ref) if can_land is True else None
+    return {
+        "id": body.body_ref,
+        "name": row["name"],
+        "kind": body.kind,
+        "body_class": row["body_class"],
+        "is_main_star": row["is_main_star"],
+        "is_landable": can_land,
+        "radius_km": row["radius_km"],
+        "gravity_g": row["surface_gravity_g"],
+        "distance_from_arrival_ls": row["distance_from_arrival_ls"],
+        # Predicted, on a body that can be landed on; None where no
+        # prediction could be made, or the body cannot be landed on.
+        "ground_slots": slots,
+        "ground_slots_at_limit": slots is not None and slots >= GROUND_SLOTS_LIMIT,
+        # Rings or an asteroid belt: room for an asteroid base.
+        "has_rings": body.ringed,
+        # The galaxy file has signals for it. Without them, either it has
+        # none or nobody has scanned it: the file does not say which.
+        "signals_recorded": row["signals_complete"] is True,
+    }
+
+
+def _pick(economies: Sequence[str], inputs: PlannerInputs, body: BodyFacts) -> dict[str, Any]:
+    """One body, for one economy or for a pair."""
+    reasons = body_reasons(inputs.bodies, inputs.system, inputs.slots, landable(inputs), body.body_ref)
+    parts, shares = _ground_parts(body, economies)
+    slots_used = {economy: body.ground_slots if shares is None else shares[economy] for economy in economies}
+    if_reserve = _if_reserve(economies, inputs, body.body_ref, slots_used)
+    numbers = []
+    for economy in economies:
+        start = reasons.starts.get(economy)
+        numbers.append({
+            "economy": economy,
+            # The best of the ways below: a facility that is not a port, in
+            # orbit or on the ground, or (Industrial and Refinery) a small
+            # port nested in orbit.
+            "each_facility_adds": body.adds[economy],
+            "ways": _ways(reasons, economy),
+            # A colony port (Coriolis, Orbis and the like); 0 where the body
+            # does not give the economy.
+            "port_starts_with": body.starts.get(economy, 0.0),
+            "port_start": _item(start, economy) if start is not None else None,
+            # What one facility on the ground adds; None where none can go.
+            "ground_adds": body.ground_adds.get(economy),
+            # "Up to": what the port starts with, plus a facility on every
+            # ground slot this economy is given.
+            "ground_part": parts[economy],
+            "ground_slots_used": slots_used[economy],
+            "if_reserve": if_reserve.get(economy),
+        })
+    galaxy_body = next(item for item in inputs.bodies if item.body_ref == body.body_ref)
+    warnings = []
+    # The guide's bug list (p. 93): orbital sites can move out of reach
+    # around non-main-sequence stars, and around binary bodies close to each
+    # other. It also names large stars and closely orbiting moons, which
+    # nothing here can tell.
+    if body.kind in _DRIFTING_KINDS:
+        warnings.append("orbit_drift_star")
+    if galaxy_body.in_binary_pair:
+        warnings.append("orbit_drift_pair")
+    # The bug is in farm ports on a planet's surface, not in farms: named
+    # where such a port could be built, that is, where the body has ground.
+    if "Agriculture" in economies and GROUND in {where for where, _ in reasons.adds["Agriculture"]}:
+        warnings.append("planetary_farm_port_bug")
+    return {
+        "economies": list(economies),
+        "body": _body(inputs, body),
+        "numbers": numbers,
+        "also_at_that_port": _also_at_that_port(reasons, economies),
+        # How many economies the port would have beyond its top two.
+        "third_economies": body.third_economies(*economies),
+        "population": _population(body.kind),
+        "warnings": warnings,
+        "unknowns": _unknowns(economies, inputs, body.body_ref),
+        # Only with no economy asked for (``build_card``).
+        "level_with_previous": None,
+    }
+
+
+def _room(inputs: PlannerInputs | None, rows: SystemRows, known: int, bodies_total: int | None) -> dict[str, Any]:
+    active = [body for body in rows.bodies if body["lifecycle_state"] == "ACTIVE"]
+    kinds = {} if inputs is None else {body.body_ref: body.kind for body in inputs.bodies}
+    can_land = [body for body in active if body["is_landable"] is True]
+    span = orbital_range(known)
+    return {
+        "bodies_known": known,
+        # As the game counts the system's bodies, where that is recorded.
+        "bodies_total": bodies_total,
+        "landable_bodies": len(can_land),
+        # Predicted, all the system's bodies together; and whether any body
+        # is at the rule's limit of 7, so that the sum is "or more".
+        "ground_slots": 0 if inputs is None else system_ground_slots(inputs),
+        "ground_slots_at_limit": inputs is not None and any(
+            (slots or 0) >= GROUND_SLOTS_LIMIT and inputs.rows[ref]["is_landable"] is True
+            for ref, slots in inputs.slots.items()),
+        # Of the whole system, for the bodies known; None under
+        # ``orbital_min_bodies``: too uncertain.
+        "orbital_slots": None if span is None else {"low": span[0], "high": span[1]},
+        "orbital_min_bodies": MIN_BODIES,
+        # Bodies that can be landed on with no signals recorded: either
+        # they have none or nobody has scanned them (``signals_recorded``).
+        "landable_without_signals_recorded": sum(
+            1 for body in can_land
+            if body["signals_complete"] is not True
+            and kinds.get(str(body["body_pk"])) not in _kinds_without_signals()),
+    }
+
+
+def _number(key: tuple, steps: Sequence[tuple[int, int, int]]) -> int | None:
+    try:
+        return pack(key, steps)
+    except PackError:
+        return None
+
+
+def _best(order: str, economies: Sequence[str], facts: Sequence[BodyFacts]) -> tuple[BodyFacts | None, int | None]:
+    """The system's best body in the asked order, and the number that stands
+    for it (``spansh_delta.economy_facts`` stores the same)."""
+    if order == ORDER_PAIR:
+        found = best_for_pair(facts, *economies)
+        return found, None if found is None else _number(pair_key(found, *economies), PAIR_STEPS)
+    if order == ORDER_PUREST:
+        found = purest(facts, economies[0])
+        return found, None if found is None else _number(purest_key(found, economies[0]), PUREST_STEPS)
+    found = strongest(facts, economies[0])
+    return found, None if found is None else _number(strongest_key(found, economies[0]), STRONGEST_STEPS)
+
+
+def strongest_economies(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts]], list[str], list[bool]]:
+    """A system's strongest economies, as the Strongest order compares
+    bodies: the first ``STRONGEST_SHOWN`` with each one's best body; the
+    others that stand level with the last of those; and, for each one shown,
+    whether it stands level with the one before it."""
+    ranked = []
+    for economy in ECONOMIES:
+        found = strongest(facts, economy)
+        if found is not None:
+            ranked.append((strongest_key(found, economy), economy, found))
+    # Stable: economies that stand level stay in the order of ECONOMIES.
+    ranked.sort(key=lambda entry: entry[0], reverse=True)
+    shown = ranked[:STRONGEST_SHOWN]
+    also_level = [economy for key, economy, _ in ranked[STRONGEST_SHOWN:] if key == shown[-1][0]]
+    level = [position > 0 and key == shown[position - 1][0] for position, (key, _, _) in enumerate(shown)]
+    return [(economy, found) for _, economy, found in shown], also_level, level
+
+
+def build_card(
+    economies: Sequence[str],
+    order: str,
+    rows: SystemRows,
+    *,
+    stored_number: int | None = None,
+    stored_bodies_known: int | None = None,
+    stored_ground_slots: int | None = None,
+    bodies_total: int | None = None,
+) -> dict[str, Any]:
+    """The card for one system.
+
+    ``economies`` and ``order`` are the search's: one economy with
+    "strongest" or "purest", two with "pair", or none (any other order).
+    ``stored_number``, ``stored_bodies_known`` and ``stored_ground_slots``
+    are what the search's row had, where it had them: ``in_step`` says
+    whether this card, worked out from the galaxy tables as they are now,
+    gives the same. It does not where the tables have changed since the
+    nightly scoring last read the system, or where the row was written
+    under another rulebook while a new fill is under way; the system's
+    place in the list is then not up to date. ``bodies_total`` is the game's
+    count of the system's bodies.
+    """
+    known = known_bodies(rows)
+    inputs = planner_inputs(rows) if known else None
+    facts = facts_for(inputs) if inputs is not None else []
+    picks: list[dict[str, Any]] = []
+    also_level: list[str] = []
+    number: int | None = None
+    if economies:
+        found, number = _best(order, economies, facts)
+        if found is not None:
+            picks.append(_pick(economies, inputs, found))
+    else:
+        shown, also_level, level = strongest_economies(facts)
+        for (economy, found), is_level in zip(shown, level, strict=True):
+            picks.append({**_pick((economy,), inputs, found), "level_with_previous": is_level})
+        number = None if inputs is None else system_ground_slots(inputs)
+    ground = 0 if inputs is None else system_ground_slots(inputs)
+    in_step = ((stored_bodies_known is None or stored_bodies_known == known)
+               and (stored_ground_slots is None or stored_ground_slots == ground)
+               and (stored_number is None or stored_number == number))
+    return {
+        "picks": picks,
+        # With no economy asked for: the economies level with the last shown.
+        "also_level": also_level,
+        "room": _room(inputs, rows, known, bodies_total),
+        "in_step": in_step,
+    }
+
+
+def rule_ids_of(card: Mapping[str, Any]) -> set[str]:
+    """Every rule a card's numbers cite."""
+    cited: set[str] = set()
+    for pick in card["picks"]:
+        for numbers in pick["numbers"]:
+            for way in numbers["ways"]:
+                cited.update(way["rule_ids"])
+            if numbers["port_start"] is not None:
+                cited.update(numbers["port_start"]["rule_ids"])
+        for other in pick["also_at_that_port"]:
+            cited.update(other["rule_ids"])
+        if pick["also_at_that_port"]:
+            cited.add("RB-0021")
+        if pick["population"]:
+            cited.update(("RB-0023", "RB-0024"))
+    return cited

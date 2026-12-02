@@ -1,11 +1,11 @@
 """Find: systems in order for one economy or for a pair, near a point or
 across the whole band.
 
-Ratings rebuild ("Ratings rebuild — design"), build step 5. Beside the old
-search (``local_search.py``), which it does not change.
+Ratings rebuild ("Ratings rebuild — design"), build steps 5 and 6. Beside the
+old search (``local_search.py``), which it does not change.
 
 A search names one economy, with the order Strongest or Purest, or two
-economies together. It has one of two scopes.
+economies together, or none. It has one of two scopes.
 
 **Near a point** (``scope`` "near", the default): a point with a radius. It reads
 ``v3_state.economy_facts`` (migrations 031 to 033), which the nightly
@@ -21,6 +21,9 @@ The order of the systems is the design's:
   2. more known bodies first, which stands for the system's orbital room
      (decision 10);
   3. systems still level are level; the nearer is listed first.
+
+With no economy named, the systems near the point are listed nearest first,
+whatever their bodies.
 
 How it is read:
 
@@ -52,11 +55,19 @@ can say "6 of the best 20,000 for Refinery" and not "6 in the galaxy".
 
 Nothing here guesses: a system whose row has 0 for the asked order has no
 body that suits it, and is left out.
+
+**The cards** (step 6). The rows above say where a system stands, not why.
+For the systems of the page it answers, and only those, a search reads
+their bodies from the galaxy tables and works each one's card out again by
+the planner's own code (``find_card.py``): the body to build on, the two
+numbers for each economy with the rules behind them, the port's other
+economies, the room, and what is not known. Each result also says what put
+it below the one before it, where the rules call their best bodies equal.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 import time
 from typing import Any, Final
@@ -64,11 +75,14 @@ from typing import Any, Final
 import asyncpg
 from fastapi import HTTPException
 
-from edfinder_api import find_cells
+from edfinder_api import find_card, find_cells
+from edfinder_api.config import log
 from edfinder_api.claim_rule import apply_claim_notes, claim_notes, not_claimed_sql
 from edfinder_api.cpe.body_facts import ECONOMIES, PAIRS
+from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.fake_systems import not_fake_sql
 from edfinder_api.find_count import _bounded_v3_total, count_within, total_from_short_page
+from edfinder_api.find_inputs import BODIES_SQL, RINGS_SQL, SIGNALS_SQL, SystemRows, gather
 from edfinder_api.find_numbers import list_no as list_number
 from edfinder_api.find_numbers import (
     COUNT_COLUMNS,
@@ -79,6 +93,8 @@ from edfinder_api.find_numbers import (
     read_pair,
     read_purest,
     read_strongest,
+    room_part,
+    rules_part,
 )
 from edfinder_api.local_search import body_filter_bounds
 from edfinder_api.ranking.profile import (
@@ -88,6 +104,7 @@ from edfinder_api.ranking.profile import (
 )
 from edfinder_api.ranking.ranking_sql import CURRENT_GENERATION_PIN
 from edfinder_api.reach_rule import DEFAULT_REACH_LY, checked_reach, in_reach_sql
+from edfinder_api.v3_schema import current_generation_schema
 
 FACTS = "v3_state.economy_facts"
 FILLS = "v3_state.economy_facts_fill"
@@ -104,8 +121,15 @@ ORDER_PUREST = "purest"
 ORDER_PAIR = "pair"
 # Across the band with no economy named: most ground slots, then most bodies.
 ORDER_GROUND_SLOTS = "ground_slots"
+# Near a point with no economy named: the nearest first.
+ORDER_NEAREST = "nearest"
 ONE_ECONOMY_ORDERS = (ORDER_STRONGEST, ORDER_PUREST)
+# The orders whose numbers hold the steps of a best body.
+_BODY_ORDERS = (ORDER_STRONGEST, ORDER_PUREST, ORDER_PAIR)
 DEFAULT_PAGE_SIZE = 50
+# Cards are worked out for the systems a page shows. A bigger page than any
+# page of the site asks for is answered without them.
+CARDS_PAGE_MAX = 50
 _READERS = {ORDER_STRONGEST: read_strongest, ORDER_PUREST: read_purest, ORDER_PAIR: read_pair}
 # The search row's columns a result carries, beside its name and main star.
 _COUNTS = ("body_count", "station_count", *BODY_COUNT_COLUMNS)
@@ -145,15 +169,18 @@ def prepare(body: dict[str, Any]) -> EconomySearch:
         raise _refuse(f"scope must be {SCOPE_NEAR!r} or {SCOPE_BAND!r}.")
     economies = body.get("economies")
     if not isinstance(economies, (list, tuple)) or len(economies) > 2:
-        raise _refuse("economies must name one economy, or two for a pair.")
-    if not economies and scope == SCOPE_NEAR:
-        raise _refuse("economies must name one economy, or two for a pair. "
-                      "Only a search across the band can be made with none.")
+        raise _refuse("economies must name one economy, two for a pair, or none.")
     for economy in economies:
         if economy not in ECONOMIES:
             raise _refuse(f"Unknown economy {economy!r}. Valid values: {list(ECONOMIES)}")
     order = body.get("order")
-    if not economies:
+    if not economies and scope == SCOPE_NEAR:
+        if order not in (None, ORDER_NEAREST):
+            raise _refuse("order is for one economy; with none, the systems near a point are "
+                          "listed nearest first.")
+        # No column of numbers: a system's place is its distance.
+        named, order, column, index, list_no = (), ORDER_NEAREST, "", 0, 0
+    elif not economies:
         if order not in (None, ORDER_GROUND_SLOTS):
             raise _refuse("order is for one economy; with none, systems are in order of their ground slots.")
         named, order, column, index, list_no = (), ORDER_GROUND_SLOTS, "ground_slots", 0, LIST_NO_ECONOMY
@@ -234,9 +261,19 @@ def _in_sphere(search: EconomySearch, params: _Params) -> tuple[list[str], str]:
     x, y, z = (params.add(value) for value in search.centre)
     squared = f"(f.x_ly - {x}) ^ 2 + (f.y_ly - {y}) ^ 2 + (f.z_ly - {z}) ^ 2"
     reach = params.add(search.radius_ly * search.radius_ly)
-    number = f"f.{search.column}[{int(search.index)}]"
-    where = [f"f.cell = ANY({cells}::bigint[])", f"{squared} <= {reach}", f"{number} > 0"]
+    where = [f"f.cell = ANY({cells}::bigint[])", f"{squared} <= {reach}"]
+    if search.order != ORDER_NEAREST:
+        # No body suits the asked order: left out.
+        where.append(f"{_number_sql(search)} > 0")
     return where + count_filters(search.bounds, params, "f."), f"sqrt({squared})"
+
+
+def _number_sql(search: EconomySearch) -> str:
+    """A facts row's number for the asked order; none where systems are
+    listed nearest first."""
+    if search.order == ORDER_NEAREST:
+        return "NULL::bigint"
+    return f"f.{search.column}[{int(search.index)}]"
 
 
 # The largest whole number PostgreSQL's bigint holds.
@@ -277,6 +314,11 @@ def _rules(search: EconomySearch, params: _Params, system_id_sql: str) -> list[s
 
 
 ORDER_SQL = "{0}number DESC, {0}bodies_known DESC, {0}distance ASC, {0}system_id64 ASC"
+NEAREST_SQL = "{0}distance ASC, {0}system_id64 ASC"
+
+
+def _order_sql(search: EconomySearch) -> str:
+    return NEAREST_SQL if search.order == ORDER_NEAREST else ORDER_SQL
 
 
 def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
@@ -301,6 +343,7 @@ def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
     where = "\n          AND ".join(conditions)
     rules = "\n               AND ".join(_rules(search, params, "c.system_id64"))
     limit, offset = params.add(search.size), params.add(search.offset)
+    order = _order_sql(search)
     return (
         "SELECT k.system_id64, k.number, k.bodies_known, k.ground_slots,\n"
         "       k.x_ly, k.y_ly, k.z_ly, k.distance\n"
@@ -309,19 +352,19 @@ def page_query(search: EconomySearch) -> tuple[str, list[Any]]:
         "           c.x_ly, c.y_ly, c.z_ly, c.distance,\n"
         f"           (   {rules}) AS kept\n"
         "    FROM (\n"
-        f"        SELECT f.system_id64, f.{search.column}[{int(search.index)}] AS number,\n"
+        f"        SELECT f.system_id64, {_number_sql(search)} AS number,\n"
         "               f.bodies_known, f.ground_slots, f.x_ly, f.y_ly, f.z_ly,\n"
         f"               {distance} AS distance\n"
         f"        FROM {FACTS} f\n"
         f"        WHERE {where}\n"
-        f"        ORDER BY {ORDER_SQL.format('')}\n"
+        f"        ORDER BY {order.format('')}\n"
         "        OFFSET 0\n"
         "    ) c\n"
-        f"    ORDER BY {ORDER_SQL.format('c.')}\n"
+        f"    ORDER BY {order.format('c.')}\n"
         "    OFFSET 0\n"
         ") k\n"
         "WHERE k.kept\n"
-        f"ORDER BY {ORDER_SQL.format('k.')}\n"
+        f"ORDER BY {order.format('k.')}\n"
         f"LIMIT {limit} OFFSET {offset}"
     ), params.values
 
@@ -410,6 +453,80 @@ DETAILS_SQL = (
     f"WHERE s.derived_generation_id = {CURRENT_GENERATION_PIN} "
     "AND s.system_id64 = ANY($1::bigint[])"
 )
+# The game's own count of each system's bodies, where the galaxy file gives it.
+TOTALS_SQL = "SELECT id64, source_body_count FROM {schema}.systems WHERE id64 = ANY({ids}::bigint[])"
+
+
+# -- the cards ------------------------------------------------------------------------
+
+
+async def galaxy_rows(
+    connection: asyncpg.Connection, system_ids: list[int],
+) -> tuple[dict[int, SystemRows], dict[int, int | None]]:
+    """These systems as the galaxy tables have them: their bodies, rings and
+    signals (as the nightly scoring reads them, ``find_inputs.py``), and the
+    game's count of each one's bodies."""
+    schema = await current_generation_schema(connection)  # type: ignore[arg-type]
+    if schema is None:
+        raise HTTPException(503, "The galaxy tables are not published in this database yet.")
+
+    def statement(text: str) -> str:
+        return text.format(schema=schema, ids="$1")
+
+    bodies = await connection.fetch(statement(BODIES_SQL), system_ids)
+    rings = await connection.fetch(statement(RINGS_SQL), system_ids)
+    signals = await connection.fetch(statement(SIGNALS_SQL), system_ids)
+    totals = await connection.fetch(statement(TOTALS_SQL), system_ids)
+    return (gather(system_ids, bodies, rings, signals),
+            {row["id64"]: row["source_body_count"] for row in totals})
+
+
+def cards_for(search: EconomySearch, rows: list[Any], galaxy: dict[int, SystemRows],
+              totals: dict[int, int | None]) -> dict[int, dict[str, Any] | None]:
+    """Each system's card, by the planner's own code. Work for a processor,
+    not the database: it is run off the event loop.
+
+    One odd system must not take the page with it (the nightly scoring
+    guards each system the same way): a card that cannot be worked out is
+    None, and the log says which system and why.
+    """
+    cards: dict[int, dict[str, Any] | None] = {}
+    for row in rows:
+        system_id64 = row["system_id64"]
+        try:
+            cards[system_id64] = find_card.build_card(
+                search.economies, search.order, galaxy[system_id64],
+                stored_number=None if row["number"] is None else int(row["number"]),
+                stored_bodies_known=int(row["bodies_known"]),
+                stored_ground_slots=int(row["ground_slots"]),
+                bodies_total=totals.get(system_id64))
+        except (ArithmeticError, LookupError, TypeError, ValueError) as error:
+            log.warning("find_economy: no card for system %s: %s: %s",
+                        system_id64, type(error).__name__, error)
+            cards[system_id64] = None
+    return cards
+
+
+def level_with_previous(search: EconomySearch, row: Any, previous: Any) -> str | None:
+    """What put a system below the one before it in the list, where the rules
+    call their best bodies equal: fewer ground slots on the build body, no
+    rings or belt for an asteroid base, or fewer known bodies. "level" where
+    Find can tell no difference at all. None where the rules themselves put
+    it lower, where there is no system before it, or where the order is not
+    one of best bodies."""
+    if previous is None or search.order not in _BODY_ORDERS:
+        return None
+    above, here = int(previous["number"]), int(row["number"])
+    if rules_part(above) != rules_part(here):
+        return None
+    (slots_above, rings_above), (slots_here, rings_here) = room_part(above), room_part(here)
+    if slots_above != slots_here:
+        return "ground_slots"
+    if rings_above != rings_here:
+        return "asteroid_base"
+    if int(previous["bodies_known"]) != int(row["bodies_known"]):
+        return "bodies_known"
+    return "level"
 
 
 # -- whether the facts can be read ----------------------------------------------------
@@ -506,7 +623,8 @@ async def lists_state(connection: asyncpg.Connection, list_no: int) -> dict[str,
 # -- the search ---------------------------------------------------------------------
 
 
-def _record(row: asyncpg.Record, details: asyncpg.Record, search: EconomySearch) -> dict[str, Any]:
+def _record(row: asyncpg.Record, details: asyncpg.Record, search: EconomySearch,
+            card: dict[str, Any] | None = None, previous: asyncpg.Record | None = None) -> dict[str, Any]:
     if search.scope == SCOPE_NEAR:
         coords = {"x": row["x_ly"], "y": row["y_ly"], "z": row["z_ly"]}
         distance, place = round(float(row["distance"]), 2), None
@@ -516,6 +634,7 @@ def _record(row: asyncpg.Record, details: asyncpg.Record, search: EconomySearch)
             search.centre, (coords["x"], coords["y"], coords["z"])), 2)
         place = int(row["place"])
     reader = _READERS.get(search.order)
+    number = None if row["number"] is None else int(row["number"])
     return {
         "id64": row["system_id64"],
         "id": str(row["system_id64"]),
@@ -526,9 +645,11 @@ def _record(row: asyncpg.Record, details: asyncpg.Record, search: EconomySearch)
         **{column: details[column] for column in _COUNTS},
         "bodies_known": int(row["bodies_known"]),
         "ground_slots": int(row["ground_slots"]),
-        "order_number": int(row["number"]),
+        "order_number": number,
         "place": place,
-        "best_body": None if reader is None else reader(int(row["number"])),
+        "best_body": None if reader is None or number is None else reader(number),
+        "level_with_previous": level_with_previous(search, row, previous),
+        "card": card,
     }
 
 
@@ -541,6 +662,12 @@ async def answer(
     started = time.time()
     search = prepare(body)
     lists = None
+    # One system before the page is read with it, to say what put the first
+    # of the page below it.
+    lead = 1 if search.offset > 0 and search.order in _BODY_ORDERS else 0
+    asked = replace(search, offset=search.offset - lead, size=search.size + lead)
+    galaxy: dict[int, SystemRows] = {}
+    totals: dict[int, int | None] = {}
     async with pool.acquire() as connection:
         # One snapshot for the fill, the lists, the page, its details and its count.
         async with connection.transaction(isolation="repeatable_read", readonly=True):
@@ -550,23 +677,37 @@ async def answer(
             state = await facts_state(connection)
             if search.scope == SCOPE_BAND:
                 lists = await lists_state(connection, search.list_no)
-                page_sql, page_params = band_page_query(search, lists["build_id"], lists["depth"])
+                page_sql, page_params = band_page_query(asked, lists["build_id"], lists["depth"])
                 count_sql, count_params = band_count_query(search, lists["build_id"], lists["depth"])
             else:
-                page_sql, page_params = page_query(search)
+                page_sql, page_params = page_query(asked)
                 count_sql, count_params = count_query(search)
-            rows = await connection.fetch(page_sql, *page_params)
+            fetched = await connection.fetch(page_sql, *page_params)
+            before, rows = (fetched[0] if lead and fetched else None), fetched[lead:]
             ids = [row["system_id64"] for row in rows]
             details = {found["system_id64"]: found
                        for found in await connection.fetch(DETAILS_SQL, ids)} if ids else {}
             notes = await claim_notes(connection, ids)
+            with_cards = bool(ids) and search.size <= CARDS_PAGE_MAX
+            if with_cards:
+                galaxy, totals = await galaxy_rows(connection, ids)
             qualifying = total_from_short_page(len(rows), search.size, search.offset)
             if qualifying is None:
                 # Last, and in a savepoint: a count that runs out of time must
                 # not take the page with it.
                 qualifying = await count_within(connection, count_sql, count_params, count_budget_ms)
-    results = [_record(row, details[row["system_id64"]], search) for row in rows]
+    # The connection is back in the pool before the cards are worked out.
+    try:
+        cards = await run_cpu_bound(cards_for, search, rows, galaxy, totals) if with_cards else {}
+    except CpuWorkBusy as error:
+        raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
+    results = []
+    for row in rows:
+        results.append(_record(row, details[row["system_id64"]], search,
+                               cards.get(row["system_id64"]), before))
+        before = row
     apply_claim_notes(results, notes)
+    cited = sorted(set().union(*(find_card.rule_ids_of(card) for card in cards.values() if card)))
     counted = qualifying is not None
     if not counted:
         # Not a count: how many matches this page shows there to be.
@@ -587,4 +728,8 @@ async def answer(
         "reach_ly": search.reach_ly,
         "facts": state,
         "lists": lists,
+        # Each rule the cards cite, in words, with its guide pages; and the
+        # guide's pages for what a card says beside its numbers.
+        "rules": {rule_id: find_card.explain(rule_id) for rule_id in cited},
+        "guide_pages": {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()},
     }

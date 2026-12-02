@@ -126,8 +126,9 @@ def test_one_economy_and_a_pair_name_their_column_of_numbers():
 
 
 @pytest.mark.parametrize("change, said", [
-    ({"economies": []}, "one economy, or two"),
-    ({"economies": ["Refinery", "Industrial", "Tourism"]}, "one economy, or two"),
+    ({"economies": ["Refinery", "Industrial", "Tourism"]}, "one economy, two for a pair, or none"),
+    ({"economies": [], "order": "strongest"}, "listed nearest first"),
+    ({"economies": [], "order": "ground_slots"}, "listed nearest first"),
     ({"economies": ["Mining"]}, "Unknown economy 'Mining'"),
     ({"economies": ["Refinery", "Refinery"]}, "two different economies"),
     ({"economies": ["Refinery", "Industrial"], "order": "purest"}, "a pair has one order"),

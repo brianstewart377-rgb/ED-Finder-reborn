@@ -518,6 +518,386 @@ export type CandidateSpecialisationResponse = {
 };
 
 /**
+ * CardBody
+ */
+export type CardBody = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Kind
+     */
+    kind: 'black_hole' | 'neutron_star' | 'white_dwarf' | 'brown_dwarf' | 'other_star' | 'earth_like_world' | 'water_world' | 'ammonia_world' | 'gas_giant' | 'high_metal_content_world' | 'metal_rich_body' | 'rocky_ice_body' | 'rocky_body' | 'icy_body';
+    /**
+     * Body Class
+     */
+    body_class?: string | null;
+    /**
+     * Is Main Star
+     */
+    is_main_star?: boolean | null;
+    /**
+     * Is Landable
+     */
+    is_landable?: boolean | null;
+    /**
+     * Radius Km
+     */
+    radius_km?: number | null;
+    /**
+     * Gravity G
+     */
+    gravity_g?: number | null;
+    /**
+     * Distance From Arrival Ls
+     */
+    distance_from_arrival_ls?: number | null;
+    /**
+     * Ground Slots
+     */
+    ground_slots?: number | null;
+    /**
+     * Ground Slots At Limit
+     */
+    ground_slots_at_limit: boolean;
+    /**
+     * Has Rings
+     */
+    has_rings: boolean;
+    /**
+     * Signals Recorded
+     */
+    signals_recorded: boolean;
+};
+
+/**
+ * CardIfReserve
+ *
+ * The numbers with the worst reserves a system can have, and the best.
+ */
+export type CardIfReserve = {
+    low: CardReserveNumbers;
+    high: CardReserveNumbers;
+};
+
+/**
+ * CardItem
+ *
+ * One number as the planner's engine made it: its base, each bonus and
+ * penalty that applied, and the rules it cites.
+ */
+export type CardItem = {
+    /**
+     * Value
+     */
+    value: number;
+    /**
+     * Base
+     */
+    base: number;
+    /**
+     * Modifiers
+     */
+    modifiers: Array<CardModifier>;
+    /**
+     * Floored
+     */
+    floored: boolean;
+    /**
+     * Rule Ids
+     */
+    rule_ids: Array<string>;
+};
+
+/**
+ * CardMark
+ *
+ * The guide's colour (p. 72) for an economy sitting in third place or
+ * lower against one of the port's top two. None where the guide's table
+ * has none.
+ */
+export type CardMark = {
+    /**
+     * Against
+     */
+    against: string;
+    /**
+     * Colour
+     */
+    colour?: 'green' | 'yellow' | 'orange' | 'red' | null;
+};
+
+/**
+ * CardModifier
+ *
+ * A bonus or penalty of the rulebook that applied (RB-0018), with the
+ * guide's page for it.
+ */
+export type CardModifier = {
+    /**
+     * Condition
+     */
+    condition: string;
+    /**
+     * Delta
+     */
+    delta: number;
+    /**
+     * Pages
+     */
+    pages: Array<number>;
+};
+
+/**
+ * CardNumbers
+ *
+ * One economy at the body.
+ */
+export type CardNumbers = {
+    /**
+     * Economy
+     */
+    economy: 'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction';
+    /**
+     * Each Facility Adds
+     */
+    each_facility_adds: number;
+    /**
+     * Ways
+     */
+    ways: Array<CardWay>;
+    /**
+     * Port Starts With
+     */
+    port_starts_with: number;
+    port_start?: CardItem | null;
+    /**
+     * Ground Adds
+     */
+    ground_adds?: number | null;
+    /**
+     * Ground Part
+     */
+    ground_part: number;
+    /**
+     * Ground Slots Used
+     */
+    ground_slots_used: number;
+    if_reserve?: CardIfReserve | null;
+};
+
+/**
+ * CardOrbitalSlots
+ */
+export type CardOrbitalSlots = {
+    /**
+     * Low
+     */
+    low: number;
+    /**
+     * High
+     */
+    high: number;
+};
+
+/**
+ * CardOtherEconomy
+ *
+ * Another economy a colony port at the body starts with.
+ */
+export type CardOtherEconomy = {
+    /**
+     * Value
+     */
+    value: number;
+    /**
+     * Base
+     */
+    base: number;
+    /**
+     * Modifiers
+     */
+    modifiers: Array<CardModifier>;
+    /**
+     * Floored
+     */
+    floored: boolean;
+    /**
+     * Rule Ids
+     */
+    rule_ids: Array<string>;
+    /**
+     * Economy
+     */
+    economy: string;
+    /**
+     * Place
+     */
+    place: 'second' | 'second_or_lower' | 'third_or_lower';
+    /**
+     * Marks
+     */
+    marks: Array<CardMark>;
+};
+
+/**
+ * CardPick
+ *
+ * One body, for one economy or for a pair.
+ */
+export type CardPick = {
+    /**
+     * Economies
+     */
+    economies: Array<'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction'>;
+    body: CardBody;
+    /**
+     * Numbers
+     */
+    numbers: Array<CardNumbers>;
+    /**
+     * Also At That Port
+     */
+    also_at_that_port: Array<CardOtherEconomy>;
+    /**
+     * Third Economies
+     */
+    third_economies: number;
+    /**
+     * Population
+     */
+    population: Array<CardPopulation>;
+    /**
+     * Warnings
+     */
+    warnings: Array<'orbit_drift_star' | 'orbit_drift_pair' | 'planetary_farm_port_bug'>;
+    /**
+     * Unknowns
+     */
+    unknowns: Array<'reserve' | 'signals' | 'volcanism' | 'tidal_lock'>;
+    /**
+     * Level With Previous
+     */
+    level_with_previous?: boolean | null;
+};
+
+/**
+ * CardPopulation
+ *
+ * What a port of this kind at this kind of body grows to in about a
+ * year, as the guide measured it (RB-0024).
+ */
+export type CardPopulation = {
+    /**
+     * Port
+     */
+    port: string;
+    /**
+     * People
+     */
+    people: number;
+};
+
+/**
+ * CardReserveNumbers
+ */
+export type CardReserveNumbers = {
+    /**
+     * Each Facility Adds
+     */
+    each_facility_adds: number;
+    /**
+     * Port Starts With
+     */
+    port_starts_with: number;
+    /**
+     * Ground Part
+     */
+    ground_part: number;
+};
+
+/**
+ * CardRoom
+ */
+export type CardRoom = {
+    /**
+     * Bodies Known
+     */
+    bodies_known: number;
+    /**
+     * Bodies Total
+     */
+    bodies_total?: number | null;
+    /**
+     * Landable Bodies
+     */
+    landable_bodies: number;
+    /**
+     * Ground Slots
+     */
+    ground_slots: number;
+    /**
+     * Ground Slots At Limit
+     */
+    ground_slots_at_limit: boolean;
+    orbital_slots?: CardOrbitalSlots | null;
+    /**
+     * Orbital Min Bodies
+     */
+    orbital_min_bodies: number;
+    /**
+     * Landable Without Signals Recorded
+     */
+    landable_without_signals_recorded: number;
+};
+
+/**
+ * CardWay
+ *
+ * One way a facility at the body adds to the port: in orbit, on the
+ * ground, or as a small port nested in orbit beside a bigger one.
+ */
+export type CardWay = {
+    /**
+     * Value
+     */
+    value: number;
+    /**
+     * Base
+     */
+    base: number;
+    /**
+     * Modifiers
+     */
+    modifiers: Array<CardModifier>;
+    /**
+     * Floored
+     */
+    floored: boolean;
+    /**
+     * Rule Ids
+     */
+    rule_ids: Array<string>;
+    /**
+     * Where
+     */
+    where: 'orbital' | 'surface' | 'nested';
+    /**
+     * Best
+     */
+    best: boolean;
+    /**
+     * Facility Ids
+     */
+    facility_ids: Array<string>;
+};
+
+/**
  * ContributionRow
  */
 export type ContributionRow = {
@@ -565,6 +945,28 @@ export type CoordsModel = {
      * Z
      */
     z?: number | null;
+};
+
+/**
+ * EconomyCard
+ *
+ * What Find shows for one system, worked out again from the galaxy
+ * tables for the page that shows it.
+ */
+export type EconomyCard = {
+    /**
+     * Picks
+     */
+    picks: Array<CardPick>;
+    /**
+     * Also Level
+     */
+    also_level: Array<'Agriculture' | 'Refinery' | 'Industrial' | 'HighTech' | 'Military' | 'Tourism' | 'Extraction'>;
+    room: CardRoom;
+    /**
+     * In Step
+     */
+    in_step: boolean;
 };
 
 /**
@@ -798,7 +1200,7 @@ export type EconomySearchRequest = {
     /**
      * Order
      */
-    order?: 'strongest' | 'purest' | 'pair' | 'ground_slots' | null;
+    order?: 'strongest' | 'purest' | 'pair' | 'ground_slots' | 'nearest' | null;
     reference_coords?: CoordsModel | null;
     /**
      * Radius Ly
@@ -866,7 +1268,7 @@ export type EconomySearchResponse = {
     /**
      * Order
      */
-    order: 'strongest' | 'purest' | 'pair' | 'ground_slots';
+    order: 'strongest' | 'purest' | 'pair' | 'ground_slots' | 'nearest';
     /**
      * Radius Ly
      */
@@ -877,6 +1279,18 @@ export type EconomySearchResponse = {
     reach_ly: 250 | 500;
     facts: EconomyFactsState;
     lists?: EconomyListsState | null;
+    /**
+     * Rules
+     */
+    rules?: {
+        [key: string]: RuleExplanation;
+    };
+    /**
+     * Guide Pages
+     */
+    guide_pages?: {
+        [key: string]: Array<number>;
+    };
 };
 
 /**
@@ -923,7 +1337,7 @@ export type EconomySearchRow = {
     /**
      * Order Number
      */
-    order_number: number;
+    order_number?: number | null;
     /**
      * Place
      */
@@ -932,6 +1346,11 @@ export type EconomySearchRow = {
      * Best Body
      */
     best_body?: EconomyStrongestBody | EconomyPurestBody | EconomyPairBody | null;
+    /**
+     * Level With Previous
+     */
+    level_with_previous?: 'ground_slots' | 'asteroid_base' | 'bodies_known' | 'level' | null;
+    card?: EconomyCard | null;
     /**
      * Body Count
      */
@@ -2813,6 +3232,42 @@ export type RingV1 = {
      * Signals
      */
     signals: Array<RingSignalV1>;
+};
+
+/**
+ * RuleExplanation
+ *
+ * A rule of the rulebook, in words.
+ */
+export type RuleExplanation = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Statement
+     */
+    statement: string;
+    /**
+     * Quote
+     */
+    quote: string;
+    /**
+     * Page
+     */
+    page?: number | null;
+    /**
+     * Pages
+     */
+    pages: Array<number>;
 };
 
 /**

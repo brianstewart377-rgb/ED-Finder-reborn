@@ -6,6 +6,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from edfinder_api.cpe.economy import BodyKind
 from edfinder_api.models import BodyFilters, CoordsModel
 from edfinder_api.models_economy import EconomyName
 from edfinder_api.ranking.profile import (
@@ -19,12 +20,13 @@ class EconomySearchRequest(BaseModel):
     # Where to look: near a point (reference_coords and radius_ly), or across
     # the whole band, in the ranked lists the nightly scoring writes.
     scope:            Literal['near', 'band']  = 'near'
-    # One economy, or two for a pair. Across the band it may be empty: the
-    # systems with the most ground slots, then the most known bodies.
+    # One economy, or two for a pair, or none. With none: near a point, the
+    # nearest systems first; across the band, the systems with the most
+    # ground slots, then the most known bodies.
     economies:        list[EconomyName]        = Field(max_length=2)
     # For one economy: strongest (the default) or purest. A pair has one
     # order, and so has a search with no economy.
-    order:            Optional[Literal['strongest', 'purest', 'pair', 'ground_slots']] = None
+    order:            Optional[Literal['strongest', 'purest', 'pair', 'ground_slots', 'nearest']] = None
     # Near: the point to look around. Across the band: where distances are
     # given from, if anywhere.
     reference_coords: Optional[CoordsModel]    = None
@@ -95,6 +97,221 @@ class EconomyPairBody(_BestBody):
     port_starts_with_both:       float
 
 
+# -- the card (find_card.py) ------------------------------------------------------------
+
+
+class CardModifier(BaseModel):
+    """A bonus or penalty of the rulebook that applied (RB-0018), with the
+    guide's page for it."""
+    model_config = ConfigDict(extra='forbid')
+
+    condition: str
+    delta:     float
+    pages:     list[int]
+
+
+class CardItem(BaseModel):
+    """One number as the planner's engine made it: its base, each bonus and
+    penalty that applied, and the rules it cites."""
+    model_config = ConfigDict(extra='forbid')
+
+    value:     float
+    base:      float
+    modifiers: list[CardModifier]
+    # Raised to the least a strong link can be (RB-0019).
+    floored:   bool
+    rule_ids:  list[str]
+
+
+class CardWay(CardItem):
+    """One way a facility at the body adds to the port: in orbit, on the
+    ground, or as a small port nested in orbit beside a bigger one."""
+    where:        Literal['orbital', 'surface', 'nested']
+    # The best of the ways: what "each facility adds" quotes.
+    best:         bool
+    # The facilities that give this link, in the planner's catalogue; none
+    # named for a nested port.
+    facility_ids: list[str]
+
+
+class CardReserveNumbers(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    each_facility_adds: float
+    port_starts_with:   float
+    ground_part:        float
+
+
+class CardIfReserve(BaseModel):
+    """The numbers with the worst reserves a system can have, and the best."""
+    model_config = ConfigDict(extra='forbid')
+
+    low:  CardReserveNumbers
+    high: CardReserveNumbers
+
+
+class CardNumbers(BaseModel):
+    """One economy at the body."""
+    model_config = ConfigDict(extra='forbid')
+
+    economy:            EconomyName
+    # The best of the ways below: a facility that is not a port, in orbit or
+    # on the ground, or (Industrial and Refinery) a small port nested in orbit.
+    each_facility_adds: float
+    ways:               list[CardWay]
+    # A colony port (Coriolis, Orbis and the like); 0 where the body does
+    # not give the economy, and then port_start is None.
+    port_starts_with:   float
+    port_start:         Optional[CardItem] = None
+    # What one facility on the ground adds; None where none can go.
+    ground_adds:        Optional[float] = None
+    # "Up to": what the port starts with, plus a facility on each of the
+    # ground slots this economy is given (all of them, or its share of a pair).
+    ground_part:        float
+    ground_slots_used:  int
+    # Only where the system's reserves are not known and bear on this economy.
+    if_reserve:         Optional[CardIfReserve] = None
+
+
+class CardMark(BaseModel):
+    """The guide's colour (p. 72) for an economy sitting in third place or
+    lower against one of the port's top two. None where the guide's table
+    has none."""
+    model_config = ConfigDict(extra='forbid')
+
+    against: str
+    colour:  Optional[Literal['green', 'yellow', 'orange', 'red']] = None
+
+
+class CardOtherEconomy(CardItem):
+    """Another economy a colony port at the body starts with."""
+    economy: str
+    # Where it would sit once the asked-for economies are built up. Second
+    # does no harm. "second_or_lower": level with others at the top of the
+    # rest, so one of them will sit second and the others lower; which is
+    # not known.
+    place:   Literal['second', 'second_or_lower', 'third_or_lower']
+    # None for one sitting second. For "second_or_lower", they hold only if
+    # it ends up lower than second.
+    marks:   list[CardMark]
+
+
+class CardBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    id:         str
+    name:       str
+    kind:       BodyKind
+    body_class: Optional[str] = None
+    is_main_star: Optional[bool] = None
+    is_landable:  Optional[bool] = None
+    radius_km:    Optional[float] = None
+    gravity_g:    Optional[float] = None
+    distance_from_arrival_ls: Optional[float] = None
+    # Predicted. None where no prediction could be made, or the body cannot
+    # be landed on.
+    ground_slots:          Optional[int] = None
+    # The rule gives no more than 7: show "7 or more".
+    ground_slots_at_limit: bool
+    # Rings or an asteroid belt: room for an asteroid base.
+    has_rings:        bool
+    # The galaxy file has signals for it. Without them, either it has none
+    # or nobody has scanned it: the file does not say which.
+    signals_recorded: bool
+
+
+class CardPopulation(BaseModel):
+    """What a port of this kind at this kind of body grows to in about a
+    year, as the guide measured it (RB-0024)."""
+    model_config = ConfigDict(extra='forbid')
+
+    port:   str
+    people: int
+
+
+class CardPick(BaseModel):
+    """One body, for one economy or for a pair."""
+    model_config = ConfigDict(extra='forbid')
+
+    economies:         list[EconomyName]
+    body:              CardBody
+    numbers:           list[CardNumbers]
+    also_at_that_port: list[CardOtherEconomy]
+    # How many economies the port would have beyond its top two.
+    third_economies:   int
+    population:        list[CardPopulation]
+    # The guide's bugs that bear on the pick: orbital sites that can move out
+    # of reach (at a white dwarf, neutron star or black hole; at one of a
+    # pair of bodies); farm ports on the surface that produce nothing.
+    warnings:          list[Literal['orbit_drift_star', 'orbit_drift_pair', 'planetary_farm_port_bug']]
+    # What is not known that these numbers depend on; counted as absent.
+    # "signals": none are recorded for the body (see its signals_recorded).
+    unknowns:          list[Literal['reserve', 'signals', 'volcanism', 'tidal_lock']]
+    # With no economy asked for: this economy stands level with the one
+    # shown before it.
+    level_with_previous: Optional[bool] = None
+
+
+class CardOrbitalSlots(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    low:  int
+    high: int
+
+
+class CardRoom(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    bodies_known:    int
+    # As the game counts the system's bodies, where that is recorded.
+    bodies_total:    Optional[int] = None
+    landable_bodies: int
+    # Predicted, all the system's bodies together; "or more" where a body is
+    # at the rule's limit of 7.
+    ground_slots:          int
+    ground_slots_at_limit: bool
+    # An estimate for the whole system from its known bodies (find_room.py):
+    # about 8 systems in 10 fall inside. None under orbital_min_bodies.
+    orbital_slots:      Optional[CardOrbitalSlots] = None
+    orbital_min_bodies: int
+    # Bodies that can be landed on with no signals recorded.
+    landable_without_signals_recorded: int
+
+
+class EconomyCard(BaseModel):
+    """What Find shows for one system, worked out again from the galaxy
+    tables for the page that shows it."""
+    model_config = ConfigDict(extra='forbid')
+
+    # One for an economy or a pair; with no economy asked for, the system's
+    # two strongest economies, each with its own body. Empty where the
+    # system has no body that suits, or no known bodies.
+    picks:      list[CardPick]
+    # With no economy asked for: the economies level with the last shown.
+    also_level: list[EconomyName]
+    room:       CardRoom
+    # False where the galaxy tables, read now, do not give what the search's
+    # row has: they changed since the nightly scoring last read the system,
+    # or a new rulebook is being filled in. The system's place in the list
+    # is then not up to date. (An answer is kept for an hour, so this can
+    # outlast the scoring that puts it right by that long.)
+    in_step:    bool
+
+
+class RuleExplanation(BaseModel):
+    """A rule of the rulebook, in words."""
+    model_config = ConfigDict(extra='forbid')
+
+    id:        str
+    title:     str
+    status:    str
+    statement: str
+    quote:     str
+    # The first source's page of the guide, and every page its sources name.
+    page:      Optional[int] = None
+    pages:     list[int]
+
+
 class EconomySearchRow(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -112,13 +329,22 @@ class EconomySearchRow(BaseModel):
     bodies_known:  int
     ground_slots:  int
     # Where the system stands in the asked order: higher is first. Systems
-    # with the same number and the same bodies_known are level.
-    order_number:  int
+    # with the same number and the same bodies_known are level. None where
+    # systems are listed nearest first.
+    order_number:  Optional[int] = None
     # Across the band: the system's place in its ranked list, 1 for the best.
     place:         Optional[int] = None
     # Which of the three shapes it has goes with the answer's `order`. None
-    # where no economy was asked for: the order number is the ground slots.
+    # where no economy was asked for.
     best_body:     EconomyStrongestBody | EconomyPurestBody | EconomyPairBody | None = None
+    # What put the system below the one before it, where the rules call
+    # their best bodies equal; "level" where Find can tell no difference.
+    # None where the rules put it lower, or it is the first.
+    level_with_previous: Optional[Literal['ground_slots', 'asteroid_base', 'bodies_known', 'level']] = None
+    # None on a page of more than 50 systems (cards are worked out for the
+    # systems a page of the site shows), and for a system whose card could
+    # not be worked out.
+    card:          Optional[EconomyCard] = None
     # The search row's counts.
     body_count:          Optional[int] = None
     station_count:       Optional[int] = None
@@ -185,10 +411,14 @@ class EconomySearchResponse(BaseModel):
     source:   str
     scope:     Literal['near', 'band']
     economies: list[EconomyName]
-    order:     Literal['strongest', 'purest', 'pair', 'ground_slots']
+    order:     Literal['strongest', 'purest', 'pair', 'ground_slots', 'nearest']
     # None across the band.
     radius_ly: Optional[float] = None
     reach_ly:  Literal[250, 500]
     facts:     EconomyFactsState
     # Across the band only.
     lists:     Optional[EconomyListsState] = None
+    # Each rule the cards cite, in words; and the guide's pages for what a
+    # card says beside its numbers (find_card.GUIDE_PAGES).
+    rules:       dict[str, RuleExplanation] = Field(default_factory=dict)
+    guide_pages: dict[str, list[int]] = Field(default_factory=dict)
