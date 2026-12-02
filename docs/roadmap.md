@@ -1,6 +1,6 @@
 # Roadmap
 
-As it stands on 1 December 2026. The plan this follows is
+As it stands on 2 December 2026. The plan this follows is
 [`plan-2026-11-08.pdf`](plan-2026-11-08.pdf). Where the order has changed
 since, the owner's decision and its date are given here.
 
@@ -37,30 +37,48 @@ numbers that come from the game's rules. The design, the decisions and the
 reviews are in the document "Ratings rebuild — design".
 
 Eight steps. Five are built; nothing on screen has changed yet, because the
-new search gets its page in step 6.
+new search gets its page in step 6, which is being built now.
 
 | Step | What | State |
 |---|---|---|
 | 1 | Speed trial, and the ground-slot rule put right | Done 22 November |
 | 2 | Body facts made without the old scorer | Done 22 November |
 | 3 | One set of rules for Find and Plan | Done 23 November |
-| 4 | Find's facts for each system, kept every night | Built. The fill of all 41 million systems in reach starts again on 28 November and should finish about 3 December |
-| 5 | The search on those facts: near a system, and across the whole band | Built as the API. It answers once the fill has finished |
-| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Next** |
+| 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
+| 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
+| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now** |
 | 7 | The system page and Compare use the new facts | To do |
 | 8 | Retire the old scores, tier letters and colony types | To do |
 
-Before step 6 is built:
+Checked on 2 December, before step 6 was started:
 
-- measure both searches on the Pi once the fill has finished, read how long
-  the nightly lists take to write, and settle whether 250 ly is the right
-  limit for a search near a system;
-- recheck the orbital ranges against ED-Finder's own body counts for the
-  systems on the owner's sheet (decision 10 in the design).
+- **The new search is quick enough on the Pi, so 250 ly stays the limit for a
+  search near a system.** Each one on first asking, and counted in full.
+  Around Sol, the busiest place: Refinery within 100 ly in 0.28 s and within
+  250 ly in 0.78 s; High Tech by Purest in 0.42 s; Refinery and Industrial
+  together in 0.32 s. Agriculture within 250 ly of Maia in 0.69 s. Across the
+  whole band: Refinery 1.18 s, High Tech and Tourism together 0.94 s, no
+  economy 0.71 s. The 36 lists across the band take 1 min 36 s to write after
+  each run.
+- **The orbital-slot range holds for ED-Finder's own body counts** (decision
+  10 in the design). For 370 systems on the owner's sheet with every orbital
+  count read in the game, ED-Finder holds the same number of bodies as the
+  sheet lists in 341, and more in the other 29, where the sheet lists only
+  part of the system. It never holds fewer. The range on the card is now
+  drawn from the 332 of those 341 with 7 or more bodies: 13 to 20 slots for
+  10 bodies, 24 to 34 for 20, 35 to 48 for 30. 282 of the 332 (85%) fall
+  inside, and at least 8 in 10 at every size. Under 7 bodies the card gives
+  no range. Counting stars, moons, gas giants, ringed or icy bodies on their
+  own does not make the range narrower, so the body count alone sets it
+  (`apps/api/src/find_room.py`, `tests/test_find_room.py`).
 
 Step 6 also carries: a search near a system with no economy chosen (nearest
 first), the browser journeys for the new search, and the gentle warning on
 cards for bodies near white dwarfs and neutron stars (decision 9).
+
+Not in step 6: showing counts players have read in the game in place of the
+range. ED-Finder keeps no such counts yet (the Plan page takes them for one
+plan at a time), and a table for them needs its design agreed first.
 
 ## Also now: Haul
 
