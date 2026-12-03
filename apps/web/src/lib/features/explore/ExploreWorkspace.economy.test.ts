@@ -265,19 +265,19 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.getByText('Showing 10 of 1,000 (results 1–10)'),
     ).toBeInTheDocument();
-    expect(said(document.querySelector('[data-economy-key]'))).toBe(
+    expect(said(document.querySelector('[data-economy-key] p'))).toBe(
       'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
     );
-    // Each result: its line (name, star, room), then its card.
+    // Each result: one line (name, star, the economy, the body, the room),
+    // with its details shut.
     const first = rows()[0];
     expect(said(first.querySelector('.result-select'))).toBe(
-      'HD 52057 B (Blue-White) Star 51 bodies · 33 landable',
+      'HD 52057 B (Blue-White) Star Refinery up to 9.8 at HD 52057 16 i · 51 bodies · 33 landable pure',
     );
-    expect(said(first.querySelector('.build-at'))).toBe(
-      'Build at HD 52057 16 i, Rocky body',
-    );
-    for (const row of rows())
-      expect(row.querySelectorAll('[data-economy-card]')).toHaveLength(1);
+    for (const row of rows()) {
+      expect(row.querySelectorAll('[data-economy-summary]')).toHaveLength(1);
+      expect(row.querySelector('[data-economy-card]')).toBeNull();
+    }
     // The old Find's column headings and scores are not here.
     expect(document.querySelector('.result-columns')).toBeNull();
     expect(screen.queryByText(/Colony potential/iu)).toBeNull();
@@ -298,7 +298,7 @@ describe('Find by economy on the Explore page', () => {
       screen.getByText('Within 250 LY of Sol · strongest Refinery body first'),
     ).toBeInTheDocument();
     expect(said(rows()[0].querySelector('.result-select'))).toBe(
-      'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 LY 11 bodies · 7 landable',
+      'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 LY Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2 · 11 bodies · 7 landable',
     );
 
     await fireEvent.click(screen.getByRole('button', { name: 'Purest' }));
@@ -399,12 +399,16 @@ describe('Find by economy on the Explore page', () => {
       'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given.',
     );
     await waitFor(() =>
-      expect(
-        [...rows()[0].querySelectorAll('tbody tr th')].map((cell) =>
-          said(cell),
-        ),
-      ).toEqual(['Industrial', 'Refinery']),
+      expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
+        'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2 · 11 bodies · 7 landable pure pair',
+      ),
     );
+    await fireEvent.click(
+      within(rows()[0]).getByRole('button', { name: /^Details of /u }),
+    );
+    expect(
+      [...rows()[0].querySelectorAll('tbody tr th')].map((cell) => said(cell)),
+    ).toEqual(['Industrial', 'Refinery']);
   });
 
   it('opens "Why here?" beside a result, from its button or its line', async () => {
@@ -493,15 +497,23 @@ describe('Find by economy on the Explore page', () => {
       ),
     ).toBeInTheDocument();
     expect(said(document.querySelector('[data-economy-key]'))).toContain(
-      'Each result names its two strongest economies, and the body where each does best.',
+      'Each result names its strongest economies, and the body where each does best.',
     );
-    // Each result's table is named for the body to build on.
-    for (const row of rows())
+    // Its line names the two, in brief; its details have a table for each
+    // body to build on, named for it.
+    expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
+      'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3 · 122 bodies · 74 landable',
+    );
+    for (const row of rows().slice(0, 3)) {
+      await fireEvent.click(
+        within(row).getByRole('button', { name: /^Details of /u }),
+      );
       expect(
         within(row).getAllByRole('table', {
           name: /^Its strongest economies Build at /u,
         }).length,
       ).toBeGreaterThan(0);
+    }
   });
 
   it('asks for the systems with the most room from the button', async () => {
@@ -675,13 +687,15 @@ describe('Find by economy on the Explore page', () => {
       screen.getByText('Within 250 LY of Sol · nearest first'),
     ).toBeInTheDocument();
     expect(said(rows()[0].querySelector('.result-select'))).toBe(
-      "Teegarden's star M (Red dwarf) Star 12.43 LY 8 bodies · 7 landable",
+      "Teegarden's star M (Red dwarf) Star 12.43 LY High Tech or Tourism up to 6.0 at Teegarden's star 2 · 8 bodies · 7 landable",
     );
     // A system none of whose bodies are known says so on its line.
     const unknown = rows().find((row) =>
       said(row).startsWith("Witch's Reach"),
     )!;
-    expect(said(unknown.querySelector('.result-room'))).toBe('no bodies known');
+    expect(said(unknown.querySelector('[data-economy-summary]'))).toBe(
+      'None of its bodies are known yet.',
+    );
   });
 
   it('asks for the next page, and for a page of another size', async () => {
@@ -856,7 +870,9 @@ describe('Find by economy on the Explore page', () => {
     expect(screen.queryByText(old[0].name)).toBeNull();
     answerEconomy(recorded('refinery-near-sol'));
     await waitFor(() => expect(rows()).toHaveLength(10));
-    expect(document.querySelectorAll('[data-economy-card]')).toHaveLength(10);
+    expect(document.querySelectorAll('[data-economy-summary]')).toHaveLength(
+      10,
+    );
 
     // And the other way, to a page of the old Find that does not come: the
     // new Find's cards do not stay under the old Find's heading.
@@ -866,8 +882,72 @@ describe('Find by economy on the Explore page', () => {
     });
     await screen.findByRole('heading', { name: 'Near Sol' });
     await waitFor(() =>
-      expect(document.querySelectorAll('[data-economy-card]')).toHaveLength(0),
+      expect(document.querySelectorAll('[data-economy-summary]')).toHaveLength(
+        0,
+      ),
     );
     expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0);
+  });
+
+  it('opens a result’s details under it, and shuts them again', async () => {
+    open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
+      anchor: SOL_ANCHOR,
+    });
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const [first, second] = rows();
+    const details = within(first).getByRole('button', {
+      name: 'Details of Col 285 Sector GD-F b26-1',
+    });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    const panel = document.getElementById(
+      details.getAttribute('aria-controls')!,
+    )!;
+    expect(panel).not.toBeVisible();
+    await fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).toBeVisible();
+    expect(said(panel.querySelector('.build-at'))).toBe(
+      'Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world',
+    );
+    // Pin, Compare and Watch are with the details; Inspect and "Why here?"
+    // stay on the line.
+    expect(
+      within(panel).getByRole('button', { name: /^Pin /u }),
+    ).toBeInTheDocument();
+    expect(
+      within(first).getByRole('link', { name: /^Inspect / }),
+    ).toBeInTheDocument();
+    // One result's details open; the next one's stay shut.
+    expect(second.querySelector('[data-economy-card]')).toBeNull();
+    await fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    expect(first.querySelector('[data-economy-card]')).toBeNull();
+  });
+
+  it('shows "How to read a result" until it is shut, and keeps it shut', async () => {
+    open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
+      anchor: SOL_ANCHOR,
+    });
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const guide =
+      document.querySelector<HTMLDetailsElement>('[data-economy-key]')!;
+    expect(said(guide.querySelector('summary'))).toBe('How to read a result');
+    expect(guide.open).toBe(true);
+    expect(guide.querySelectorAll('li')).toHaveLength(5);
+    // Shut, it is remembered in this browser...
+    guide.open = false;
+    await fireEvent(guide, new Event('toggle'));
+    expect(localStorage.getItem('ed-finder:find-help-seen:v1')).toContain(
+      'shut',
+    );
+    // ...and is shut on the next visit.
+    cleanup();
+    open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
+      anchor: SOL_ANCHOR,
+    });
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    expect(
+      document.querySelector<HTMLDetailsElement>('[data-economy-key]')!.open,
+    ).toBe(false);
   });
 });

@@ -115,6 +115,17 @@ export const density = createPersistedStore({
   crossTab: CROSS_TAB,
   persistInitial: true,
 });
+/**
+ * Whether this browser has shut Find's short guide, "How to read a result".
+ * Not part of the application stores: nothing else reads it, and it is not
+ * synced with a profile.
+ */
+export const findHelpSeen = createPersistedStore({
+  key: PERSISTENCE_KEYS.findHelpSeen,
+  initial: () => '',
+  codec: rawStringCodec(),
+  crossTab: CROSS_TAB,
+});
 export const adminToken = createPersistedStore({
   key: PERSISTENCE_KEYS.adminToken,
   area: 'session',

@@ -14,6 +14,8 @@ import {
   economyHeading,
   emptyWords,
   facilityWords,
+  HELP,
+  HOW_TO_READ,
   groundSlotsWords,
   groundSum,
   guidePage,
@@ -38,11 +40,14 @@ import {
   reserveRangeWords,
   roomBrief,
   roomLineWords,
+  roomWords,
   scopeWords,
   sharesWords,
   signalsWords,
   signedAmount,
   specialisedPortWords,
+  summaryPlaces,
+  summaryWords,
   systemGroundWords,
   unknownNames,
   unknownWords,
@@ -764,7 +769,7 @@ describe('the search, in words', () => {
       'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
     );
     expect(keyWords({ ...pages, economies: [] })).toBe(
-      'Each result names its two strongest economies, and the body where each does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+      'Each result names its strongest economies, and the body where each does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
     );
     // An answer that names no page for it says nothing of the guide.
     expect(keyWords({ guide_pages: {}, economies: ['Refinery'] })).toMatch(
@@ -908,5 +913,80 @@ describe('the search, in words', () => {
     expect(specialisedPortWords(context)).toBe(
       '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body (guide p. 48).',
     );
+  });
+
+  it('says a result in one line: each economy, how far it goes, and where', () => {
+    const line = (answer: string, system: string) =>
+      summaryWords(
+        summaryPlaces(
+          recorded(answer as never).results.find(
+            (each) => each.name === system,
+          )!.card!.picks,
+        ),
+      );
+    // One economy.
+    expect(line('refinery-band', 'HD 52057')).toBe(
+      'Refinery up to 9.8 at HD 52057 16 i',
+    );
+    // A pair: one body, each economy with its share of the ground slots.
+    expect(
+      line('industrial-refinery-near-sol', 'Col 285 Sector GD-F b26-1'),
+    ).toBe(
+      'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2',
+    );
+    // None asked for: both at one body, said once.
+    expect(line('none-band', 'Hypoae Ain RM-Z c27-18')).toBe(
+      'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3',
+    );
+    // Two that stand level, with the same numbers: one item.
+    expect(line('none-near-sol', "Teegarden's star")).toBe(
+      "High Tech or Tourism up to 6.0 at Teegarden's star 2",
+    );
+    // Each at its own body.
+    expect(line('none-near-sol', 'Hermitage')).toBe(
+      'Extraction up to 5.0 at Hermitage 4 a · Industrial up to 5.0 at Hermitage 1 a',
+    );
+    // Nothing to say where nothing suits.
+    expect(summaryPlaces([])).toEqual([]);
+    expect(summaryWords([])).toBe('');
+  });
+
+  it('puts every economy that stands level in one item', () => {
+    // Since 3 December the API sends the economies level with the second
+    // as picks of their own. No recorded answer has that yet: Teegarden's
+    // star's card, with Military made a third that stands level too.
+    const card = recorded('none-near-sol').results.find(
+      (each) => each.name === "Teegarden's star",
+    )!.card!;
+    const [, second] = card.picks;
+    const third = {
+      ...second,
+      economies: ['Military'],
+      numbers: [{ ...second.numbers[0], economy: 'Military' }],
+      level_with_previous: true,
+    } as typeof second;
+    expect(summaryWords(summaryPlaces([...card.picks, third]))).toBe(
+      "High Tech or Tourism or Military up to 6.0 at Teegarden's star 2",
+    );
+  });
+
+  it('has plain help for each word a result uses, and a short guide', () => {
+    expect(Object.keys(HELP).sort()).toEqual([
+      'each_facility_adds',
+      'port_starts_with',
+      'room',
+      'up_to',
+      'up_to_pair',
+    ]);
+    for (const words of Object.values(HELP)) {
+      expect(words.length).toBeLessThan(260);
+      expect(words).toMatch(/^[A-Z].*\.$/u);
+    }
+    expect(HOW_TO_READ).toHaveLength(5);
+    expect(HOW_TO_READ.join(' ')).toContain('"Why here?"');
+    expect(HOW_TO_READ.join(' ')).toContain('"Details"');
+    // The room's words, with and without "Room:" before them.
+    const room = systems.find((each) => each.name === 'HD 52057')!.card!.room;
+    expect(roomLineWords(room)).toBe(`Room: ${roomWords(room)}`);
   });
 });

@@ -78,6 +78,7 @@ describe('persistence compatibility', () => {
       'ed-finder:selected-system-context',
       'ed_density_v1',
       'ed-finder:map-layers:v1',
+      'ed-finder:find-help-seen:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual(['ed_admin_token']);
   });

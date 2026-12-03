@@ -5,7 +5,10 @@
     EconomyFindContext,
     EconomySystem,
   } from '$lib/api/client';
+  import { economyColour } from '$lib/features/plan/economy-presentation';
+  import Term from './Term.svelte';
   import {
+    HELP,
     alternativesWords,
     amount,
     arrivalWords,
@@ -20,7 +23,7 @@
     otherBrief,
     outOfStepWords,
     populationWords,
-    roomLineWords,
+    roomWords,
     sharesWords,
     unknownNames,
     unknownWords,
@@ -28,27 +31,23 @@
     worstColour,
   } from './economy-words';
 
-  // One result of Find by economy: the body to build on, the game's two
-  // numbers for each economy asked for with what they add up to, the port's
-  // other economies, the system's room, and what is not known. Every number
-  // is the API's; "Why here?" gives the rule behind each.
+  // The details of one result of Find by economy: the body to build on, the
+  // game's two numbers for each economy asked for with what they add up to,
+  // the port's other economies, the system's room, and what is not known.
+  // Every number is the API's; "Why here?" gives the rule behind each.
   let {
     system,
     context,
-    onwhy,
   }: {
     system: EconomySystem;
     /** What the answer was asked for, and the guide's pages it names. */
     context: EconomyFindContext;
-    /** "Why here?" was pressed. */
-    onwhy: (event: MouseEvent) => void;
   } = $props();
 
   // Each table is named by the line above it that says where to build.
   const uid = $props.id();
   const card = $derived(system.card);
   const asked = $derived(context.economies.length > 0);
-  const name = $derived(system.name ?? `System ${system.id64}`);
 
   // With no economy asked for, a card is the system's two strongest
   // economies, one line of numbers each. The body to build on is said once
@@ -100,15 +99,27 @@
   >
 {/snippet}
 
-{#snippet columns()}
+{#snippet columns(pair: boolean)}
   <thead>
     <tr>
       <th scope="col">Economy</th>
-      <th scope="col">Each facility adds</th>
-      <th scope="col">Port starts with</th>
-      <th scope="col">Up to</th>
+      <th scope="col"
+        ><Term label="Each facility adds" help={HELP.each_facility_adds} /></th
+      >
+      <th scope="col"
+        ><Term label="Port starts with" help={HELP.port_starts_with} /></th
+      >
+      <th scope="col"
+        ><Term label="Up to" help={pair ? HELP.up_to_pair : HELP.up_to} /></th
+      >
     </tr>
   </thead>
+{/snippet}
+
+{#snippet economyName(economy: string)}
+  <span class="economy" style:color={economyColour(economy)}
+    >{economyLabel(economy)}</span
+  >
 {/snippet}
 
 <div class="economy-card" data-economy-card={system.id64}>
@@ -149,19 +160,19 @@
               class="numbers"
               aria-labelledby={`${uid}-strongest ${uid}-place-${index}`}
             >
-              {@render columns()}
+              {@render columns(false)}
               <tbody>
                 {#each place.lines as line (line.pick.economies.join('+'))}
                   {@const numbers = line.pick.numbers[0]}
                   <tr data-card-pick={line.pick.economies.join('+')}>
                     <th scope="row"
-                      >{economiesLabel(line.pick.economies)}<span class="share"
+                      >{@render economyName(numbers.economy)}<span class="share"
                         >{line.level}</span
                       ></th
                     >
                     <td>{amount(numbers.each_facility_adds)}</td>
                     <td>{amount(numbers.port_starts_with)}</td>
-                    <td>{amount(numbers.ground_part)}</td>
+                    <td class="up-to">{amount(numbers.ground_part)}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -195,14 +206,14 @@
             {@render where(pick.body, `${uid}-pick-${position}`)}
           </p>
           <table class="numbers" aria-labelledby={`${uid}-pick-${position}`}>
-            {@render columns()}
+            {@render columns(pick.numbers.length > 1)}
             <tbody>
               {#each pick.numbers as numbers (numbers.economy)}
                 <tr>
-                  <th scope="row">{economyLabel(numbers.economy)}</th>
+                  <th scope="row">{@render economyName(numbers.economy)}</th>
                   <td>{amount(numbers.each_facility_adds)}</td>
                   <td>{amount(numbers.port_starts_with)}</td>
-                  <td>{amount(numbers.ground_part)}</td>
+                  <td class="up-to">{amount(numbers.ground_part)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -252,20 +263,11 @@
       </p>
     {/if}
   {/if}
-  <div class="card-foot">
-    {#if card && card.room.bodies_known > 0}
-      <p class="room" data-card-room>{roomLineWords(card.room)}</p>
-    {/if}
-    <button
-      type="button"
-      class="why-here"
-      data-inspect-popout-trigger
-      data-why-here
-      aria-haspopup="dialog"
-      aria-label={`Why here? ${name}`}
-      onclick={onwhy}>Why here?</button
-    >
-  </div>
+  {#if card && card.room.bodies_known > 0}
+    <p class="room" data-card-room>
+      <Term label="Room" help={HELP.room} />: {roomWords(card.room)}
+    </p>
+  {/if}
 </div>
 
 <style>
@@ -333,6 +335,13 @@
   .numbers tbody th {
     font-weight: 600;
   }
+  .numbers .up-to {
+    color: var(--text);
+    font-weight: 700;
+  }
+  .build-at :global(strong) {
+    color: var(--text);
+  }
   /* Two tables in one card line up: the first column is as wide in each. */
   .numbers th:first-child {
     min-width: 6.25rem;
@@ -367,21 +376,5 @@
   }
   .take-care {
     color: var(--warn);
-  }
-  .card-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.35rem 1rem;
-  }
-  .card-foot .room {
-    flex: 1 1 24rem;
-    min-width: 0;
-  }
-  .why-here {
-    flex: none;
-    padding: 0.3rem 0.8rem;
-    font-size: 0.8rem;
   }
 </style>

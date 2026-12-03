@@ -3,7 +3,9 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { tick, untrack } from 'svelte';
-  import { ArrowRight, Sparkles } from '@lucide/svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { ArrowRight, ChevronDown, Sparkles } from '@lucide/svelte';
+  import { findHelpSeen } from '$lib/persistence/stores';
   import {
     ApiError,
     getSystem,
@@ -37,12 +39,13 @@
   import {
     economyHeading,
     emptyWords,
+    HOW_TO_READ,
     keyWords,
-    roomBrief,
     scopeWords,
   } from './economy-words';
   import EconomyPicker from './EconomyPicker.svelte';
   import EconomyResultCard from './EconomyResultCard.svelte';
+  import EconomySummary from './EconomySummary.svelte';
   import EconomyWhy from './EconomyWhy.svelte';
   import {
     inspectHref,
@@ -304,6 +307,23 @@
   const economyRows = $derived(
     new Map((economyAnswer?.results ?? []).map((row) => [row.id64, row])),
   );
+  // The results whose details are open. A result's line says the most; its
+  // details open under it, one by one.
+  const openDetails = new SvelteSet<string>();
+  function toggleDetails(id64: string): void {
+    if (openDetails.has(id64)) openDetails.delete(id64);
+    else openDetails.add(id64);
+  }
+  // "How to read a result" is open until this browser has shut it once.
+  findHelpSeen.hydrate();
+  const helpOpen = $derived(
+    $findHelpSeen.hydrated && $findHelpSeen.value !== 'shut',
+  );
+  function shutHelp(event: Event): void {
+    const open = (event.currentTarget as HTMLDetailsElement).open;
+    if (open === helpOpen) return;
+    findHelpSeen.set(open ? '' : 'shut');
+  }
   // The rows carry the Finder's scores (and the header names them) once the
   // shown page is the one the picker asked for.
   const rankedList = $derived(
@@ -1309,9 +1329,18 @@
           <span>Map coordinates unavailable for the selected system.</span>
         {/if}
         {#if economyAnswer && systems.length > 0}
-          <p class="economy-key" data-economy-key>
-            {keyWords(economyAnswer.economy)}
-          </p>
+          <details
+            class="how-to-read"
+            data-economy-key
+            open={helpOpen}
+            ontoggle={shutHelp}
+          >
+            <summary>How to read a result</summary>
+            <p>{keyWords(economyAnswer.economy)}</p>
+            <ul>
+              {#each HOW_TO_READ as point (point)}<li>{point}</li>{/each}
+            </ul>
+          </details>
         {/if}
       </div>
 
@@ -1503,11 +1532,12 @@
                       ? `${system.distance.toFixed(2)} LY`
                       : `${system.distance.toFixed(1)} ly`}{/if}</span
                 >
-                {#if economySystem}
-                  <span class="result-facts result-room"
-                    >{economySystem.card
-                      ? roomBrief(economySystem.card.room)
-                      : ''}</span
+                {#if economySystem && economyAnswer}
+                  <span class="result-facts"
+                    ><EconomySummary
+                      system={economySystem}
+                      context={economyAnswer.economy}
+                    /></span
                   >
                 {:else if rankedList}
                   <FinderResultLine
@@ -1526,6 +1556,32 @@
                 {/if}
               </button>
               <div class="result-actions">
+                {#if economySystem && economyAnswer}
+                  <button
+                    type="button"
+                    class="details-toggle secondary-button"
+                    data-details-toggle
+                    aria-expanded={openDetails.has(system.id64)}
+                    aria-controls={`economy-details-${system.id64}`}
+                    aria-label={`Details of ${system.name ?? system.id64}`}
+                    onclick={() => toggleDetails(system.id64)}
+                    >Details <ChevronDown
+                      aria-hidden="true"
+                      size={14}
+                      class="details-chevron"
+                    /></button
+                  >
+                  <button
+                    type="button"
+                    class="why-here secondary-button"
+                    data-why-here
+                    data-inspect-popout-trigger
+                    aria-haspopup="dialog"
+                    aria-label={`Why here? ${system.name ?? system.id64}`}
+                    onclick={(event) => openResult(event, system)}
+                    >Why here?</button
+                  >
+                {/if}
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
                 <a
                   class="inspect-link secondary-button"
@@ -1540,14 +1596,25 @@
                   Inspect <ArrowRight aria-hidden="true" size={16} />
                 </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                <SystemActions {system} />
+                {#if !economySystem}<SystemActions {system} />{/if}
               </div>
               {#if economySystem && economyAnswer}
-                <EconomyResultCard
-                  system={economySystem}
-                  context={economyAnswer.economy}
-                  onwhy={(event) => openResult(event, system)}
-                />
+                <!-- A result of Find by economy: its details, when opened. -->
+                <div
+                  class="economy-details"
+                  id={`economy-details-${system.id64}`}
+                  hidden={!openDetails.has(system.id64)}
+                >
+                  {#if openDetails.has(system.id64)}
+                    <EconomyResultCard
+                      system={economySystem}
+                      context={economyAnswer.economy}
+                    />
+                    <div class="economy-details-actions">
+                      <SystemActions {system} />
+                    </div>
+                  {/if}
+                </div>
               {/if}
               {#if !FINDER_F4_ENABLED && selectedId === system.id64}
                 <!-- The selected result's actions, under its line. -->
@@ -2367,12 +2434,25 @@
     gap: 0.35rem;
     padding: 0.35rem 0.75rem 0.35rem 0;
   }
-  .result-list .inspect-link {
+  .result-list .inspect-link,
+  .result-list .details-toggle,
+  .result-list .why-here {
     min-width: 0;
     height: auto;
     margin: 0;
     padding: 0.3rem 0.7rem;
     font-size: 0.8rem;
+  }
+  .details-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .details-toggle :global(.details-chevron) {
+    transition: transform 0.15s ease;
+  }
+  .details-toggle[aria-expanded='true'] :global(.details-chevron) {
+    transform: rotate(180deg);
   }
   .result-details {
     grid-column: 1 / -1;
@@ -2458,21 +2538,54 @@
   .search-scope p {
     margin: 0;
   }
-  .search-scope .economy-key {
+  /* The short guide to a result: open until it is shut once. */
+  .how-to-read {
     flex-basis: 100%;
     font-size: 0.8rem;
+  }
+  .how-to-read summary {
+    width: max-content;
+    color: var(--neon-hi);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .how-to-read p,
+  .how-to-read ul {
+    margin: 0.4rem 0 0;
+  }
+  .how-to-read ul {
+    display: grid;
+    gap: 0.25rem;
+    padding-left: 1.1rem;
   }
   /* A result of Find by economy: its line, then its card under the whole
      line. The line's third part is the system's room in brief. */
   .result-list li.economy-result {
     align-items: start;
   }
-  .result-list li.economy-result > :global(.economy-card) {
+  .result-list li.economy-result > .economy-details {
     grid-column: 1 / -1;
   }
-  .result-room {
-    color: var(--text-muted);
-    white-space: nowrap;
+  /* Unless the list is narrow, a result of Find by economy is one line:
+     the system, its line in brief, and its buttons beside them. */
+  @container (min-width: 44rem) {
+    .result-list li.economy-result {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+    }
+    .result-list li.economy-result .result-select {
+      grid-template-columns: minmax(12rem, 1fr) auto minmax(14rem, 2.2fr);
+    }
+    .result-list li.economy-result .result-actions {
+      flex-wrap: nowrap;
+      padding: 0.35rem 0.75rem 0.35rem 0;
+    }
+  }
+  .economy-details-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0 0.75rem 0.7rem 1rem;
   }
   .result-popout .claim-note {
     margin: 0;

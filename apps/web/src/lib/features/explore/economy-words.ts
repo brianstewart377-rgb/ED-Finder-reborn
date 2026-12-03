@@ -554,7 +554,12 @@ export const bodiesMissing = (room: EconomyCardRoom): boolean =>
 
 /** A card's line on the system's room, whole. */
 export function roomLineWords(room: EconomyCardRoom): string {
-  const line = `Room: ${systemGroundWords(room)}; ${orbitalWords(room)}.`;
+  return `Room: ${roomWords(room)}`;
+}
+
+/** The same, without "Room:" before it (the page puts its help there). */
+export function roomWords(room: EconomyCardRoom): string {
+  const line = `${systemGroundWords(room)}; ${orbitalWords(room)}.`;
   if (!bodiesMissing(room)) return line;
   return `${line} Only ${whole(room.bodies_known)} of its ${whole(room.bodies_total ?? 0)} bodies ${room.bodies_known === 1 ? 'is' : 'are'} known, so it may be better than this.`;
 }
@@ -661,7 +666,7 @@ export function keyWords(
   const asked = context.economies.length;
   const names =
     asked === 0
-      ? 'Each result names its two strongest economies, and the body where each does best.'
+      ? 'Each result names its strongest economies, and the body where each does best.'
       : asked === 1
         ? 'Each result names the body where the economy does best.'
         : 'Each result names the one body that suits both economies best.';
@@ -727,6 +732,106 @@ export function emptyWords(asked: {
   return `${where} ${found}. Find lists only systems that are free to claim and within ${whole(asked.reach)} LY of inhabited space.`;
 }
 
+/**
+ * What the words in a result mean, for the help beside them (pointed at or
+ * tapped). Plain words, and nothing the numbers do not show.
+ */
+export const HELP = {
+  each_facility_adds:
+    "What one facility of this economy adds to a port on this body. It is the game's own number: the link, plus the body's bonuses and minus its penalties.",
+  port_starts_with:
+    'What a colony port here starts with, before anything else is built. A body that does not give a port this economy starts it at 0.0; facilities then bring it.',
+  up_to:
+    "How far the economy can be built up here: the port's start, plus a facility on every ground slot of the body. Facilities in orbit add more, but nobody knows how many orbital slots a body has until it is checked in game.",
+  up_to_pair:
+    "How far each economy can be built up here: the port's start, plus a facility on each ground slot that economy is given. The body's ground slots are shared out between the two.",
+  room: 'How much there is to build on in the whole system: the ground slots predicted on its bodies, and a likely range of orbital slots.',
+} as const;
+
+/**
+ * The short guide to a result, under "How to read a result". It is open the
+ * first time someone uses the page, and stays shut once they shut it.
+ */
+export const HOW_TO_READ: readonly string[] = [
+  'Each line is a system. In colour: the economy, and how far it can be built up there ("up to"); then the body to build at.',
+  '"Details" opens the numbers behind it: what each facility adds, what a port there starts with, the port\'s other economies, and the system\'s room. Lines in yellow are things to take care of.',
+  '"Why here?" shows how every number is made up, with the page of the guide it comes from.',
+  "Each economy keeps its own colour wherever it is named. A dot beside another economy is the guide's table of how a third economy gets on with the top two: green well, yellow fairly, orange badly, red not at all. The words beside it say the same.",
+  'Point at, or tap, a word with a dotted line under it to see what it means.',
+];
+
+/** One economy on a result's line, or several that stand level. */
+export interface SummaryItem {
+  readonly economies: readonly string[];
+  /** "Up to", the same for each of them: that is what level means here. */
+  readonly upTo: number;
+}
+
+/** What a result's line says: the economies, and the body to build at. */
+export interface SummaryPlace {
+  readonly body: EconomyCardBody;
+  readonly items: readonly SummaryItem[];
+}
+
+/**
+ * A result's line, as parts. For an economy, or a pair, its body and each
+ * economy's "up to". With none asked for, the strongest economies grouped by
+ * the body each does best at, those that stand level in one item ("High Tech
+ * or Tourism"): their numbers are the same.
+ */
+export function summaryPlaces(
+  picks: readonly Pick<
+    EconomyCardPick,
+    'body' | 'numbers' | 'level_with_previous' | 'economies'
+  >[],
+): SummaryPlace[] {
+  const places: { body: EconomyCardBody; items: SummaryItem[] }[] = [];
+  for (const pick of picks) {
+    const last = places[places.length - 1];
+    const here = last && last.body.id === pick.body.id ? last : null;
+    if (pick.economies.length > 1 || pick.numbers.length > 1) {
+      // A pair: one body, each economy with its own share of the slots.
+      places.push({
+        body: pick.body,
+        items: pick.numbers.map((numbers) => ({
+          economies: [numbers.economy],
+          upTo: numbers.ground_part,
+        })),
+      });
+      continue;
+    }
+    const upTo = pick.numbers[0]?.ground_part ?? 0;
+    const previous = here?.items[here.items.length - 1];
+    if (here && previous && pick.level_with_previous && previous.upTo === upTo)
+      here.items[here.items.length - 1] = {
+        economies: [...previous.economies, ...pick.economies],
+        upTo,
+      };
+    else if (here) here.items.push({ economies: pick.economies, upTo });
+    else
+      places.push({
+        body: pick.body,
+        items: [{ economies: pick.economies, upTo }],
+      });
+  }
+  return places;
+}
+
+/** A result's line in words, as it reads on the page. */
+export function summaryWords(places: readonly SummaryPlace[]): string {
+  return places
+    .map(
+      (place) =>
+        `${place.items
+          .map(
+            (item) =>
+              `${item.economies.map(economyLabel).join(' or ')} up to ${amount(item.upTo)}`,
+          )
+          .join(' · ')} at ${place.body.name}`,
+    )
+    .join(' · ');
+}
+
 /** What each choice of the picker sorts by, in one sentence. */
 export const ORDER_HELP = {
   strongest:
@@ -735,7 +840,7 @@ export const ORDER_HELP = {
     'Purest: the body whose port would have the fewest economies in third place or lower, where they can do harm. One other economy sits second and does none.',
   pair: 'A pair: one body that suits both, with the fewest other economies at its port.',
   nearest:
-    'No economy: the nearest systems, each with its two strongest economies.',
+    'No economy: the nearest systems, each with its strongest economies.',
   ground_slots:
     'No economy: the systems with the most ground slots, each with its two strongest economies.',
 } as const;

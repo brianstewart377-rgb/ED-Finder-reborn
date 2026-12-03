@@ -69,7 +69,8 @@ ORDER_PAIR: Final = "pair"
 # (ingest/slot_prediction.py); the guide says up to 10 are possible, though
 # more than 7 is very rare (p. 67). A card shows it as "7 or more".
 GROUND_SLOTS_LIMIT: Final = 7
-# How many economies a card shows where none was asked for.
+# How many economies a card shows where none was asked for, besides those
+# that stand level with the last of them.
 STRONGEST_SHOWN: Final = 2
 
 # -- the guide's notes that are not rules of the rulebook ---------------------------
@@ -502,22 +503,25 @@ def _best(order: str, economies: Sequence[str], facts: Sequence[BodyFacts]) -> t
     return found, None if found is None else _number(strongest_key(found, economies[0]), STRONGEST_STEPS)
 
 
-def strongest_economies(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts]], list[str], list[bool]]:
+def strongest_economies(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts]], list[bool]]:
     """A system's strongest economies, as the Strongest order compares
-    bodies: the first ``STRONGEST_SHOWN`` with each one's best body; the
-    others that stand level with the last of those; and, for each one shown,
+    bodies: the first ``STRONGEST_SHOWN`` and every other that stands level
+    with the last of those, each with its best body; and, for each one,
     whether it stands level with the one before it."""
     ranked = []
     for economy in ECONOMIES:
         found = strongest(facts, economy)
         if found is not None:
             ranked.append((strongest_key(found, economy), economy, found))
-    # Stable: economies that stand level stay in the order of ECONOMIES.
+    # Stable: economies that stand level stay in the order of ECONOMIES,
+    # which is the order the game puts them in (guide p. 71).
     ranked.sort(key=lambda entry: entry[0], reverse=True)
     shown = ranked[:STRONGEST_SHOWN]
-    also_level = [economy for key, economy, _ in ranked[STRONGEST_SHOWN:] if key == shown[-1][0]]
+    # One level with the last shown is shown too: nothing Find can measure
+    # puts it below.
+    shown += [entry for entry in ranked[STRONGEST_SHOWN:] if entry[0] == shown[-1][0]]
     level = [position > 0 and key == shown[position - 1][0] for position, (key, _, _) in enumerate(shown)]
-    return [(economy, found) for _, economy, found in shown], also_level, level
+    return [(economy, found) for _, economy, found in shown], level
 
 
 def build_card(
@@ -547,14 +551,13 @@ def build_card(
     inputs = planner_inputs(rows) if known else None
     facts = facts_for(inputs) if inputs is not None else []
     picks: list[dict[str, Any]] = []
-    also_level: list[str] = []
     number: int | None = None
     if economies:
         found, number = _best(order, economies, facts)
         if found is not None:
             picks.append(_pick(economies, inputs, found))
     else:
-        shown, also_level, level = strongest_economies(facts)
+        shown, level = strongest_economies(facts)
         for (economy, found), is_level in zip(shown, level, strict=True):
             picks.append({**_pick((economy,), inputs, found), "level_with_previous": is_level})
         number = None if inputs is None else system_ground_slots(inputs)
@@ -564,8 +567,10 @@ def build_card(
                and (stored_number is None or stored_number == number))
     return {
         "picks": picks,
-        # With no economy asked for: the economies level with the last shown.
-        "also_level": also_level,
+        # Empty since 3 December 2026: the economies level with the last
+        # shown are now picks themselves. Kept so that a page loaded before
+        # still reads the answer.
+        "also_level": [],
         "room": _room(inputs, rows, known, bodies_total),
         "in_step": in_step,
     }

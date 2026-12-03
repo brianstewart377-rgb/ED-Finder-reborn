@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
 import EconomyResultCard from './EconomyResultCard.svelte';
 import { RECORDED_NAMES, recorded } from './economy-fixtures';
@@ -33,13 +33,12 @@ const said = (element: Element | null): string =>
   (element?.textContent ?? '').replace(/\s+/gu, ' ').trim();
 
 function show(system: EconomySystem, context: EconomyFindContext) {
-  const onwhy = vi.fn();
   const { container } = render(EconomyResultCard, {
-    props: { system, context, onwhy },
+    props: { system, context },
   });
   const card = container.querySelector(`[data-economy-card="${system.id64}"]`)!;
   expect(card).not.toBeNull();
-  return { card, onwhy, container };
+  return { card, container };
 }
 
 // Each recorded answer of a search that names an economy or a pair, and the
@@ -325,23 +324,67 @@ describe('a result of Find by economy', () => {
     );
     expect(card.querySelector('table')).toBeNull();
     expect(card.querySelector('[data-card-room]')).toBeNull();
-    expect(
-      within(card as HTMLElement).getByRole('button', { name: /^Why here\?/u }),
-    ).toBeInTheDocument();
   });
 
-  it('opens "Why here?" from its own button, named for the system', async () => {
-    const answer = named[0];
-    const system = answer.results[0];
-    const { onwhy } = show(system, answer.economy);
-    const why = screen.getByRole('button', {
-      name: `Why here? ${system.name}`,
+  it('says what its words mean, to a pointer, a tap or the keyboard', async () => {
+    const answer = recorded('refinery-near-sol');
+    show(answer.results[0], answer.economy);
+    const term = screen.getByRole('button', { name: 'Up to' });
+    expect(term).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    // The pointer on it.
+    await fireEvent.mouseEnter(term);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      "How far the economy can be built up here: the port's start, plus a facility on every ground slot of the body.",
+    );
+    expect(term).toHaveAccessibleDescription(
+      screen.getByRole('tooltip').textContent!,
+    );
+    await fireEvent.mouseLeave(term);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    // A tap, and a second tap.
+    await fireEvent.click(term);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    await fireEvent.click(term);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    // The keyboard's focus, and Escape.
+    await fireEvent.focus(screen.getByRole('button', { name: 'Room' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'How much there is to build on in the whole system',
+    );
+    await fireEvent.keyDown(screen.getByRole('button', { name: 'Room' }), {
+      key: 'Escape',
     });
-    expect(why).toHaveAttribute('aria-haspopup', 'dialog');
-    // A click on it must not count as a click outside the pop-out it opens.
-    expect(why).toHaveAttribute('data-inspect-popout-trigger');
-    await fireEvent.click(why);
-    expect(onwhy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    // Each column's word has its help.
+    for (const word of ['Each facility adds', 'Port starts with', 'Up to'])
+      expect(screen.getByRole('columnheader', { name: word })).toContainElement(
+        screen.getByRole('button', { name: word }),
+      );
+  });
+
+  it('says for a pair that "up to" counts the slots each economy is given', async () => {
+    const answer = recorded('industrial-refinery-near-sol');
+    show(answer.results[0], answer.economy);
+    await fireEvent.mouseEnter(screen.getByRole('button', { name: 'Up to' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      "the port's start, plus a facility on each ground slot that economy is given. The body's ground slots are shared out between the two.",
+    );
+  });
+
+  it('shows each economy in its own colour', () => {
+    const answer = recorded('none-near-sol');
+    const system = answer.results.find((each) => each.name === 'Hermitage')!;
+    const { card } = show(system, answer.economy);
+    const names = [...card.querySelectorAll('tbody th .economy')];
+    expect(names.map((name) => said(name))).toEqual([
+      'Extraction',
+      'Industrial',
+    ]);
+    // Two economies, two colours; and the words say which is which.
+    const colours = names.map((name) => (name as HTMLElement).style.color);
+    expect(colours.every((colour) => colour.length > 0)).toBe(true);
+    expect(new Set(colours).size).toBe(2);
   });
 
   it('has no accessibility violations, for an economy, a pair and none', async () => {

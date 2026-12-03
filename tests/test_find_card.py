@@ -694,15 +694,18 @@ def test_with_no_economy_the_systems_near_a_point_are_listed_nearest_first(near,
 
 def test_with_no_economy_a_card_shows_the_systems_two_strongest_economies(near):
     """The two economies whose best body stands highest in the Strongest
-    order; ones that stand level are level, in the order of ECONOMIES."""
+    order, and every other that stands level with the second; ones that
+    stand level are level, in the order of ECONOMIES."""
     # Sol, by hand: Persephone's Extraction, up to 7.4 (above); then High
     # Tech, whose facilities gain 0.4 from Persephone's geological signals:
-    # five at 1.2 make 6.0. Tourism gains the same and stands level with it.
+    # five at 1.2 make 6.0. Tourism gains the same and stands level with it,
+    # so it is shown too.
     card = card_of(near, SOL)
     assert [(pick["economies"], pick["body"]["name"], pick["numbers"][0]["ground_part"], pick["level_with_previous"])
             for pick in card["picks"]] == [(["Extraction"], "Persephone", 7.4, False),
-                                           (["HighTech"], "Persephone", 6.0, False)]
-    assert card["also_level"] == ["Tourism"]
+                                           (["HighTech"], "Persephone", 6.0, False),
+                                           (["Tourism"], "Persephone", 6.0, True)]
+    assert card["also_level"] == []
     for response in (ask(near, NO_ECONOMY), ask(near, band((), reach_ly=500))):
         assert response["results"]
         for row in response["results"]:
@@ -713,14 +716,15 @@ def test_with_no_economy_a_card_shows_the_systems_two_strongest_economies(near):
                 ((strongest_key(strongest(bodies, economy), economy), -position, economy)
                  for position, economy in enumerate(ECONOMIES) if strongest(bodies, economy) is not None),
                 reverse=True)
-            assert [pick["economies"] for pick in card["picks"]] == [[economy] for _, _, economy in ranked[:2]]
-            for (key, _, economy), pick in zip(ranked[:2], card["picks"], strict=True):
+            shown = ranked[:2] + [entry for entry in ranked[2:] if entry[0] == ranked[1][0]]
+            assert [pick["economies"] for pick in card["picks"]] == [[economy] for _, _, economy in shown]
+            for (key, _, economy), pick in zip(shown, card["picks"], strict=True):
                 assert pick["body"]["id"] == strongest(bodies, economy).body_ref
                 (entry,) = pick["numbers"]
                 assert (entry["ground_part"], entry["each_facility_adds"]) == key[:2]
-            assert card["picks"][0]["level_with_previous"] is False
-            assert card["picks"][1]["level_with_previous"] == (ranked[0][0] == ranked[1][0])
-            assert card["also_level"] == [economy for key, _, economy in ranked[2:] if key == ranked[1][0]]
+            assert [pick["level_with_previous"] for pick in card["picks"]] == [
+                position > 0 and key == shown[position - 1][0] for position, (key, _, _) in enumerate(shown)]
+            assert card["also_level"] == []
     # Across the band the number is the system's ground slots, and a card is in step with it.
     for row in ask(near, band((), reach_ly=500))["results"]:
         assert row["order_number"] == row["ground_slots"] == row["card"]["room"]["ground_slots"]
