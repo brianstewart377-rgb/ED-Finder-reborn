@@ -102,17 +102,18 @@ function theSystemsPageAnswers(): void {
   }
 }
 
+/** "How to read a result" opens over the page on a first visit: shut it. */
+function shutTheGuide(): void {
+  cy.contains('[role=dialog] button', 'Got it').click();
+  cy.get('[role=dialog]').should('not.exist');
+}
+
 /**
  * Find by economy (the new Find, reached with `?by=economy` until it is the
  * default), answered with what the live site answered a signed-out visitor
  * on 3 December 2026. A search nothing was recorded for is left to the
  * catch-all above, which fails the journey.
  */
-/** "How to read a result" opens over the page on a first visit: shut it. */
-function shutTheGuide(): void {
-  cy.contains('[role=dialog] button', 'Got it').click();
-  cy.get('[role=dialog]').should('not.exist');
-}
 
 function findByEconomyAnswers(): void {
   const recorded: Array<[string, Record<string, unknown>]> = [

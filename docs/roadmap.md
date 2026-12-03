@@ -129,6 +129,12 @@ Step 6 is built in parts:
   that from a small button. And the guide's page numbers, which were in
   nearly every sentence, are now only in the rules at the foot of "Why
   here?".
+- **On Inspect too** (3 December): the system map in the Bodies tab was
+  cramped, with room going spare around it. Where the list of bodies
+  stands beside the map, the tab now fills the window below its tabs and
+  the map fills the tab: in a window 934 pixels tall the map is about 700
+  pixels tall, where it was 405. The "System map" heading row has gone
+  (the tab says what it is); the number of bodies is in the list's line.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

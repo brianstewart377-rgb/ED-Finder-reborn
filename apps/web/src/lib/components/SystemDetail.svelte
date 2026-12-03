@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import {
     ApiError,
     getSystem,
@@ -59,6 +59,67 @@
   let overviewPanel = $state<HTMLDivElement>();
   let bodiesPanel = $state<HTMLDivElement>();
   let stationsPanel = $state<HTMLDivElement>();
+
+  // The Bodies tab is as tall as the window below its tabs (app.css), and
+  // the map takes all of it that the map's buttons and the key under it
+  // leave. Only where the list stands beside the map; below that width the
+  // list goes under it.
+  const MAP_LEAST_PX = 352;
+  // The width below which app.css puts the list under the map.
+  const NARROWEST_BESIDE_PX = 1001;
+  let mapHeight = $state<number | null>(null);
+  function fitMap(): void {
+    if (tab !== 'bodies' || !bodiesPanel) return;
+    const stage = bodiesPanel.querySelector<HTMLElement>('.system-map-stage');
+    const section = bodiesPanel.querySelector<HTMLElement>('.system-map-panel');
+    const key =
+      bodiesPanel.querySelector<HTMLDetailsElement>('.system-map-key');
+    // An open key is read below the map: the map keeps its height.
+    if (!stage || !section || key?.open) return;
+    if (window.innerWidth < NARROWEST_BESIDE_PX) {
+      if (mapHeight !== null) mapHeight = null;
+      return;
+    }
+    const panel = bodiesPanel.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    // From the top of the tab's content to the map, and from the map to the
+    // foot of the key, whatever the tab is scrolled to.
+    const above = box.top - panel.top + bodiesPanel.scrollTop;
+    const below = section.getBoundingClientRect().bottom - box.bottom;
+    const padding = parseFloat(getComputedStyle(bodiesPanel).paddingBottom);
+    const room =
+      bodiesPanel.clientHeight -
+      above -
+      below -
+      (Number.isNaN(padding) ? 0 : padding);
+    const next = Math.max(MAP_LEAST_PX, Math.floor(room));
+    // A pixel or two either way is not worth a new layout, and could
+    // otherwise go back and forth for ever.
+    if (mapHeight === null || Math.abs(next - mapHeight) > 2) mapHeight = next;
+  }
+  $effect(() => {
+    // Measured again for a new map, which can come after the tab is drawn.
+    if (tab !== 'bodies' || !bodiesPanel || !mapTree) return;
+    // Measured when the tab, the map's section or the window changes size;
+    // never as part of this effect, which would then hang on the height it
+    // sets. A size seen by the watcher is measured at the next frame, so
+    // the browser is not asked for a new layout while it reports one.
+    let frame = 0;
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fitMap);
+    });
+    watch.observe(bodiesPanel);
+    const section = bodiesPanel.querySelector('.system-map-panel');
+    if (section) watch.observe(section);
+    window.addEventListener('resize', fitMap);
+    untrack(fitMap);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      window.removeEventListener('resize', fitMap);
+    };
+  });
 
   function focusTab(next: InspectTab): void {
     tablist
@@ -494,6 +555,7 @@
     <div
       bind:this={bodiesPanel}
       id={`${tabId}-panel-bodies`}
+      class="bodies-tab"
       role="tabpanel"
       aria-labelledby={`${tabId}-tab-bodies`}
       tabindex="0"
@@ -501,11 +563,16 @@
       inert={tab !== 'bodies'}
     >
       {#if detail.data.bodies.length > 0}
-        <section class="system-map-panel" aria-labelledby={`${headingId}-map`}>
-          <div class="system-map-heading">
-            <h2 id={`${headingId}-map`}>System map</h2>
-            <span>{integer(detail.data.bodies.length)} catalogue bodies</span>
-          </div>
+        <section
+          class="system-map-panel"
+          aria-labelledby={`${headingId}-map`}
+          style:--system-map-height={mapHeight === null
+            ? null
+            : `${mapHeight}px`}
+        >
+          <!-- The tab says what this is; its heading is for screen readers,
+               and the room is the map's. -->
+          <h2 class="system-map-title" id={`${headingId}-map`}>System map</h2>
           <div class="system-map-layout">
             <div class="system-map-main">
               {#if mapTree}
@@ -635,7 +702,11 @@
                   </article>
                 {:else}
                   <p class="system-body-empty">
-                    Select a body in the map or the list for details.
+                    {integer(detail.data.bodies.length)} catalogue {detail.data
+                      .bodies.length === 1
+                      ? 'body'
+                      : 'bodies'}. Select one in the map or the list for
+                    details.
                   </p>
                 {/if}
                 <ol aria-label="System bodies">
@@ -820,6 +891,15 @@
     background: var(--panel);
     border-radius: var(--radius, 0.7rem);
     padding: 0.75rem;
+  }
+
+  /* Where the list stands beside the map, the Bodies tab fills the window
+     below its tabs, once scrolled to them: the map is the point of it.
+     Narrower, the tab keeps its height, so a phone's page still scrolls. */
+  @media (min-width: 1001px) {
+    [role='tabpanel'].bodies-tab {
+      height: calc(100dvh - 5.5rem);
+    }
   }
 
   [role='tabpanel'][hidden] {
