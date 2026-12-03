@@ -35,8 +35,12 @@ function withSavedRankingIdentity(snapshot: CompareEntry): CompareEntry {
  * legacy fallback below only ever sees the overall potential.
  */
 export function snapshotFromExplore(system: ExploreSystem): CompareEntry {
+  // A result of Find by economy carries its card, which is worked out
+  // afresh with every answer: it is not kept with a pin or a comparison.
+  const kept: ExploreSystem & { card?: unknown } = { ...system };
+  delete kept.card;
   return {
-    ...system,
+    ...kept,
     name: system.name?.trim() || `System ${system.id64}`,
     archetype_score:
       system.archetype_score ?? system.overall_development_potential ?? null,

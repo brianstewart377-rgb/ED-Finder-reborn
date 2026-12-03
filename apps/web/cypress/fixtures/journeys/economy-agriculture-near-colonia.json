@@ -1,0 +1,1241 @@
+{
+  "results": [
+    {
+      "id64": 2825979220275,
+      "id": "2825979220275",
+      "name": "Eol Prou BA-Q d5-82",
+      "coords": { "x": -9577.9375, "y": -1013.34375, "z": 19895.625 },
+      "distance": 143.28,
+      "main_star": "Neutron Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 50,
+      "ground_slots": 43,
+      "order_number": 371406062,
+      "place": null,
+      "best_body": {
+        "third_economies": 2,
+        "ground_slots": 7,
+        "asteroid_base_room": false,
+        "ground_part": 9.8,
+        "each_facility_adds": 1.2,
+        "port_starts_with": 1.4
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Agriculture"],
+            "body": {
+              "id": "2053644256060166451",
+              "name": "Eol Prou BA-Q d5-82 BCDE 6 a",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 2668.15825,
+              "gravity_g": 0.404251860915672,
+              "distance_from_arrival_ls": 28125.981048,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Agriculture",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_space_farm"]
+                  },
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["surface_settlement_agriculture_t2_l"]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "on_or_orbiting_body_with_organics",
+                      "delta": 0.4,
+                      "pages": [55, 56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 9.8,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 2,
+            "population": [],
+            "warnings": ["planetary_farm_port_bug"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 50,
+          "bodies_total": 50,
+          "landable_bodies": 30,
+          "ground_slots": 43,
+          "ground_slots_at_limit": true,
+          "orbital_slots": { "low": 57, "high": 76 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 26
+        },
+        "in_step": true
+      },
+      "body_count": 60,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 7,
+      "landable_count": 30,
+      "terraformable_count": 4,
+      "bio_signal_total": 1,
+      "geo_signal_total": 12,
+      "neutron_count": 1,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 9,
+      "metal_rich_count": 0,
+      "rocky_count": 28,
+      "rocky_ice_count": 0,
+      "icy_count": 0,
+      "other_star_count": 4,
+      "ring_count": 13,
+      "walkable_count": 29
+    },
+    {
+      "id64": 79708281980089,
+      "id": "79708281980089",
+      "name": "Eol Prou MM-P b21-36",
+      "coords": { "x": -9502.03125, "y": -870.4375, "z": 19889.0625 },
+      "distance": 94.6,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 27,
+      "ground_slots": 63,
+      "order_number": 371406062,
+      "place": null,
+      "best_body": {
+        "third_economies": 2,
+        "ground_slots": 7,
+        "asteroid_base_room": false,
+        "ground_part": 9.8,
+        "each_facility_adds": 1.2,
+        "port_starts_with": 1.4
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Agriculture"],
+            "body": {
+              "id": "252281287414727865",
+              "name": "Eol Prou MM-P b21-36 A 4",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 2688.6045,
+              "gravity_g": 0.408197410013256,
+              "distance_from_arrival_ls": 47.134327,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Agriculture",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_space_farm"]
+                  },
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["surface_settlement_agriculture_t2_l"]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "on_or_orbiting_body_with_organics",
+                      "delta": 0.4,
+                      "pages": [55, 56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 9.8,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 2,
+            "population": [],
+            "warnings": ["planetary_farm_port_bug"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 27,
+          "bodies_total": null,
+          "landable_bodies": 21,
+          "ground_slots": 63,
+          "ground_slots_at_limit": true,
+          "orbital_slots": { "low": 32, "high": 43 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 19
+        },
+        "in_step": true
+      },
+      "body_count": 27,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 21,
+      "terraformable_count": 4,
+      "bio_signal_total": 4,
+      "geo_signal_total": 6,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 12,
+      "metal_rich_count": 0,
+      "rocky_count": 1,
+      "rocky_ice_count": 0,
+      "icy_count": 10,
+      "other_star_count": 2,
+      "ring_count": 3,
+      "walkable_count": 17
+    },
+    {
+      "id64": 67812860474,
+      "id": "67812860474",
+      "name": "Eol Prou WY-P c6-0",
+      "coords": { "x": -9576.4375, "y": -819.15625, "z": 19714.875 },
+      "distance": 138.24,
+      "main_star": null,
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 51,
+      "ground_slots": 87,
+      "order_number": 358824172,
+      "place": null,
+      "best_body": {
+        "third_economies": 1,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "ground_part": 8.6,
+        "each_facility_adds": 1.2,
+        "port_starts_with": 1.4
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Agriculture"],
+            "body": {
+              "id": "1945555106836914746",
+              "name": "Eol Prou WY-P c6-0 B 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 2929.36825,
+              "gravity_g": 0.450444988273682,
+              "distance_from_arrival_ls": 268260.937612,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Agriculture",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_space_farm"]
+                  },
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["surface_settlement_agriculture_t2_l"]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "on_or_orbiting_body_with_organics",
+                      "delta": 0.4,
+                      "pages": [55, 56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 1,
+            "population": [],
+            "warnings": ["planetary_farm_port_bug"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 51,
+          "bodies_total": 56,
+          "landable_bodies": 34,
+          "ground_slots": 87,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 58, "high": 77 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 18
+        },
+        "in_step": true
+      },
+      "body_count": 56,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 4,
+      "landable_count": 34,
+      "terraformable_count": 6,
+      "bio_signal_total": 12,
+      "geo_signal_total": 20,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 15,
+      "metal_rich_count": 0,
+      "rocky_count": 2,
+      "rocky_ice_count": 0,
+      "icy_count": 28,
+      "other_star_count": 0,
+      "ring_count": 7,
+      "walkable_count": 26
+    },
+    {
+      "id64": 34814929211691,
+      "id": "34814929211691",
+      "name": "Eol Prou XY-R d4-1013",
+      "coords": { "x": -9394.75, "y": -927.40625, "z": 19840.15625 },
+      "distance": 140.53,
+      "main_star": "A (Blue-White) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 50,
+      "ground_slots": 66,
+      "order_number": 358824172,
+      "place": null,
+      "best_body": {
+        "third_economies": 1,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "ground_part": 8.6,
+        "each_facility_adds": 1.2,
+        "port_starts_with": 1.4
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Agriculture"],
+            "body": {
+              "id": "2305877824142905643",
+              "name": "Eol Prou XY-R d4-1013 C 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 2956.43325,
+              "gravity_g": 0.456280411950648,
+              "distance_from_arrival_ls": 46946.517838,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Agriculture",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_space_farm"]
+                  },
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["surface_settlement_agriculture_t2_l"]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "on_or_orbiting_body_with_organics",
+                      "delta": 0.4,
+                      "pages": [55, 56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 1,
+            "population": [],
+            "warnings": ["planetary_farm_port_bug"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 50,
+          "bodies_total": 50,
+          "landable_bodies": 35,
+          "ground_slots": 66,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 57, "high": 76 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 25
+        },
+        "in_step": true
+      },
+      "body_count": 55,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 5,
+      "landable_count": 35,
+      "terraformable_count": 1,
+      "bio_signal_total": 4,
+      "geo_signal_total": 21,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 12,
+      "metal_rich_count": 0,
+      "rocky_count": 29,
+      "rocky_ice_count": 0,
+      "icy_count": 1,
+      "other_star_count": 3,
+      "ring_count": 8,
+      "walkable_count": 32
+    },
+    {
+      "id64": 950250981516,
+      "id": "950250981516",
+      "name": "Eol Prou FQ-Y e221",
+      "coords": { "x": -9471.03125, "y": -901.53125, "z": 19635.78125 },
+      "distance": 182.53,
+      "main_star": "B (Blue-White) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 45,
+      "ground_slots": 60,
+      "order_number": 358824172,
+      "place": null,
+      "best_body": {
+        "third_economies": 1,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "ground_part": 8.6,
+        "each_facility_adds": 1.2,
+        "port_starts_with": 1.4
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Agriculture"],
+            "body": {
+              "id": "2630103132635351180",
+              "name": "Eol Prou FQ-Y e221 12 f",
+              "kind": "rocky_body",
+              "body_class": "Rocky body",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 3818.5755,
+              "gravity_g": 0.499004690527174,
+              "distance_from_arrival_ls": 5439.604229,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Agriculture",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_space_farm"]
+                  },
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [55, 56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["surface_settlement_agriculture_t2_l"]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "on_or_orbiting_body_with_organics",
+                      "delta": 0.4,
+                      "pages": [55, 56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Refinery",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Agriculture", "colour": "red" },
+                  { "against": "Refinery", "colour": "red" }
+                ]
+              }
+            ],
+            "third_economies": 1,
+            "population": [],
+            "warnings": ["planetary_farm_port_bug"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 45,
+          "bodies_total": 45,
+          "landable_bodies": 30,
+          "ground_slots": 60,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 52, "high": 69 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 0
+        },
+        "in_step": true
+      },
+      "body_count": 52,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 30,
+      "terraformable_count": 3,
+      "bio_signal_total": 2,
+      "geo_signal_total": 23,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 5,
+      "metal_rich_count": 1,
+      "rocky_count": 31,
+      "rocky_ice_count": 0,
+      "icy_count": 0,
+      "other_star_count": 5,
+      "ring_count": 13,
+      "walkable_count": 28
+    }
+  ],
+  "count": 5,
+  "total": 1000,
+  "total_is_capped": true,
+  "total_is_counted": true,
+  "query_ms": 1832,
+  "source": "facts:cre-knowledge-v0.5.0+edfinder.1/facts-2",
+  "scope": "near",
+  "economies": ["Agriculture"],
+  "order": "strongest",
+  "radius_ly": 250.0,
+  "reach_ly": 250,
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "lists": null,
+  "rules": {
+    "RB-0010": {
+      "id": "RB-0010",
+      "title": "Base inheritable economies by local body",
+      "status": "Confirmed",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+      "page": null,
+      "pages": [49]
+    },
+    "RB-0011": {
+      "id": "RB-0011",
+      "title": "Local body modifiers add economies",
+      "status": "Confirmed",
+      "statement": "Rings (including stars with asteroid belts) add Extraction; organics add Agriculture and Terraforming; geologicals add Extraction and Industrial.",
+      "quote": "\"Has rings (includes stars with asteroid belts)\": \"Extraction\"",
+      "page": null,
+      "pages": []
+    },
+    "RB-0012": {
+      "id": "RB-0012",
+      "title": "Body economies and modifiers do not stack",
+      "status": "Confirmed",
+      "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+      "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0013": {
+      "id": "RB-0013",
+      "title": "Volcanism adds 0.4 to the port's own Extraction",
+      "status": "Confirmed",
+      "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+      "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0014": {
+      "id": "RB-0014",
+      "title": "Rings and geologicals do not boost an intrinsic Extraction body",
+      "status": "Extracted",
+      "statement": "On a body whose intrinsic economy is already Extraction (high metal content or metal-rich), rings and geologicals do not add Extraction strength; geologicals still add an Industrial market.",
+      "quote": "Geologicals (and rings) do not boost extraction on a planet with an intrinsic extraction economy",
+      "page": 51,
+      "pages": [51]
+    },
+    "RB-0015": {
+      "id": "RB-0015",
+      "title": "Strong link base strength by facility tier",
+      "status": "Extracted",
+      "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+      "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+      "page": 53,
+      "pages": [53]
+    },
+    "RB-0017": {
+      "id": "RB-0017",
+      "title": "Strong links form only on the same body",
+      "status": "Likely",
+      "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+      "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+      "page": null,
+      "pages": [7, 55]
+    },
+    "RB-0018": {
+      "id": "RB-0018",
+      "title": "Strong link modifiers by economy",
+      "status": "Likely",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+      "page": 55,
+      "pages": [2, 55, 56]
+    },
+    "RB-0019": {
+      "id": "RB-0019",
+      "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+      "status": "Extracted",
+      "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+      "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+      "page": 57,
+      "pages": [57]
+    },
+    "RB-0021": {
+      "id": "RB-0021",
+      "title": "Top-two economies protect their supply, not their demand",
+      "status": "Likely",
+      "statement": "The goods produced by a port's two strongest economies are not consumed by other economies linked to that port: supply of the top two is protected, and demand for goods the top two supply is disregarded. Demand of the top two is not protected: it is netted against the supply of any economy outside the top two, and supply and demand of all other economies are netted together. Economies are ranked by strength; the tie-breaker for equal strength is unknown (presumed alphabetical).",
+      "quote": "the goods produced by the top two economies will no longer be consumed by ports or settlements linked to that economy",
+      "page": null,
+      "pages": [69]
+    },
+    "RB-0027": {
+      "id": "RB-0027",
+      "title": "Bodies that cannot carry geological or biological overrides",
+      "status": "Extracted",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "quote": "Note: Gas Giants cannot have geological or biological overrides",
+      "page": 70,
+      "pages": [70]
+    },
+    "RB-0028": {
+      "id": "RB-0028",
+      "title": "Modifiers also apply to a port's own economies",
+      "status": "Confirmed",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star.",
+      "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+      "page": 2,
+      "pages": [2]
+    }
+  },
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}

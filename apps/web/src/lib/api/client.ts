@@ -139,6 +139,7 @@ client.interceptors.error.use((error, response, request) => {
 // own; the app still reaches them through here.
 export * from './auth';
 export * from './find';
+export * from './find-economy';
 export * from './journal';
 export * from './map';
 export * from './plan';

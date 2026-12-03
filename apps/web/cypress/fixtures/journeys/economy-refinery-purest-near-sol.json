@@ -1,0 +1,1868 @@
+{
+  "results": [
+    {
+      "id64": 2871319864825,
+      "id": "2871319864825",
+      "name": "Col 285 Sector GD-F b26-1",
+      "coords": { "x": 104.21875, "y": -20.21875, "z": 195.40625 },
+      "distance": 222.38,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 11,
+      "ground_slots": 15,
+      "order_number": 16615630,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 7,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 9.8,
+        "each_facility_adds": 1.2
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "324262044490540537",
+              "name": "Col 285 Sector GD-F b26-1 2",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 6241.296,
+              "gravity_g": 0.63842653206893,
+              "distance_from_arrival_ls": 1139.219052,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 9.8,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 11,
+          "bodies_total": 11,
+          "landable_bodies": 7,
+          "ground_slots": 15,
+          "ground_slots_at_limit": true,
+          "orbital_slots": { "low": 14, "high": 21 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 7
+        },
+        "in_step": true
+      },
+      "body_count": 11,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 1,
+      "landable_count": 7,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 2,
+      "icy_count": 7,
+      "other_star_count": 1,
+      "ring_count": 2,
+      "walkable_count": 6
+    },
+    {
+      "id64": 668001248689,
+      "id": "668001248689",
+      "name": "Pegasi Sector ZF-O b6-0",
+      "coords": { "x": -209.96875, "y": -129.625, "z": 21.21875 },
+      "distance": 247.67,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 17,
+      "ground_slots": 25,
+      "order_number": 16603340,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 8.6,
+        "each_facility_adds": 1.2
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "684547811361564081",
+              "name": "Pegasi Sector ZF-O b6-0 A 4",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 6672.846,
+              "gravity_g": 0.78360079535026,
+              "distance_from_arrival_ls": 1625.415316,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 17,
+          "bodies_total": 17,
+          "landable_bodies": 6,
+          "ground_slots": 25,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 21, "high": 29 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 5
+        },
+        "in_step": true
+      },
+      "body_count": 19,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 0,
+      "landable_count": 6,
+      "terraformable_count": 0,
+      "bio_signal_total": 1,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 3,
+      "metal_rich_count": 0,
+      "rocky_count": 2,
+      "rocky_ice_count": 1,
+      "icy_count": 9,
+      "other_star_count": 2,
+      "ring_count": 1,
+      "walkable_count": 3
+    },
+    {
+      "id64": 22661723661825,
+      "id": "22661723661825",
+      "name": "Col 285 Sector NU-C b27-10",
+      "coords": { "x": 54.5, "y": -82.0625, "z": 226.34375 },
+      "distance": 246.85,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 33,
+      "ground_slots": 37,
+      "order_number": 16591050,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 5,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 7.4,
+        "each_facility_adds": 1.2
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "1333088151425328641",
+              "name": "Col 285 Sector NU-C b27-10 B 5",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 4174.58,
+              "gravity_g": 0.377682165799939,
+              "distance_from_arrival_ls": 15640.774211,
+              "ground_slots": 5,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 7.4,
+                "ground_slots_used": 5,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 33,
+          "bodies_total": 33,
+          "landable_bodies": 21,
+          "ground_slots": 37,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 38, "high": 52 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 13
+        },
+        "in_step": true
+      },
+      "body_count": 36,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 21,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 17,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 3,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 1,
+      "icy_count": 25,
+      "other_star_count": 2,
+      "ring_count": 1,
+      "walkable_count": 20
+    },
+    {
+      "id64": 673102374265,
+      "id": "673102374265",
+      "name": "Col 285 Sector JR-I b11-0",
+      "coords": { "x": 155.09375, "y": 120.5625, "z": -120.53125 },
+      "distance": 230.47,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 15,
+      "ground_slots": 24,
+      "order_number": 16574604,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.8,
+        "each_facility_adds": 0.8
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "360288643292013945",
+              "name": "Col 285 Sector JR-I b11-0 B 3",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 6118.415,
+              "gravity_g": 0.634775466503518,
+              "distance_from_arrival_ls": 176675.15534,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 0.8,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.8,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.4,
+                    "base": 0.4,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.0,
+                "port_start": {
+                  "value": 1.0,
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 0.8,
+                "ground_part": 5.8,
+                "ground_slots_used": 6,
+                "if_reserve": {
+                  "low": {
+                    "each_facility_adds": 0.4,
+                    "port_starts_with": 0.6,
+                    "ground_part": 3.0
+                  },
+                  "high": {
+                    "each_facility_adds": 1.2,
+                    "port_starts_with": 1.4,
+                    "ground_part": 8.6
+                  }
+                }
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": ["reserve", "signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 15,
+          "bodies_total": 15,
+          "landable_bodies": 4,
+          "ground_slots": 24,
+          "ground_slots_at_limit": true,
+          "orbital_slots": { "low": 19, "high": 27 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 3
+        },
+        "in_step": true
+      },
+      "body_count": 17,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 0,
+      "landable_count": 4,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 2,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 4,
+      "icy_count": 9,
+      "other_star_count": 2,
+      "ring_count": 0,
+      "walkable_count": 0
+    },
+    {
+      "id64": 2868635313641,
+      "id": "2868635313641",
+      "name": "Col 285 Sector UB-I b24-1",
+      "coords": { "x": -90.4375, "y": -67.96875, "z": 166.75 },
+      "distance": 201.5,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 10,
+      "ground_slots": 6,
+      "order_number": 16574604,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.8,
+        "each_facility_adds": 0.8
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "288233244787025385",
+              "name": "Col 285 Sector UB-I b24-1 A 3",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 6198.9635,
+              "gravity_g": 0.629769042520648,
+              "distance_from_arrival_ls": 893.370468,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 0.8,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.8,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.4,
+                    "base": 0.4,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.0,
+                "port_start": {
+                  "value": 1.0,
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 0.8,
+                "ground_part": 5.8,
+                "ground_slots_used": 6,
+                "if_reserve": {
+                  "low": {
+                    "each_facility_adds": 0.4,
+                    "port_starts_with": 0.6,
+                    "ground_part": 3.0
+                  },
+                  "high": {
+                    "each_facility_adds": 1.2,
+                    "port_starts_with": 1.4,
+                    "ground_part": 8.6
+                  }
+                }
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["reserve"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 10,
+          "bodies_total": 10,
+          "landable_bodies": 1,
+          "ground_slots": 6,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 13, "high": 20 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 0
+        },
+        "in_step": true
+      },
+      "body_count": 13,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 0,
+      "landable_count": 1,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 3,
+      "icy_count": 4,
+      "other_star_count": 3,
+      "ring_count": 0,
+      "walkable_count": 0
+    },
+    {
+      "id64": 9468658132465,
+      "id": "9468658132465",
+      "name": "Col 285 Sector BC-H b25-4",
+      "coords": { "x": 117.34375, "y": 14.46875, "z": 187.09375 },
+      "distance": 221.32,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 6,
+      "ground_slots": 20,
+      "order_number": 16574604,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 6,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.8,
+        "each_facility_adds": 0.8
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "108095859715024369",
+              "name": "Col 285 Sector BC-H b25-4 B 1",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5926.3705,
+              "gravity_g": 0.623765677577241,
+              "distance_from_arrival_ls": 22071.657212,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 0.8,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.8,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.4,
+                    "base": 0.4,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.0,
+                "port_start": {
+                  "value": 1.0,
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 0.8,
+                "ground_part": 5.8,
+                "ground_slots_used": 6,
+                "if_reserve": {
+                  "low": {
+                    "each_facility_adds": 0.4,
+                    "port_starts_with": 0.6,
+                    "ground_part": 3.0
+                  },
+                  "high": {
+                    "each_facility_adds": 1.2,
+                    "port_starts_with": 1.4,
+                    "ground_part": 8.6
+                  }
+                }
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["reserve", "signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 6,
+          "bodies_total": 6,
+          "landable_bodies": 3,
+          "ground_slots": 20,
+          "ground_slots_at_limit": true,
+          "orbital_slots": null,
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 3
+        },
+        "in_step": true
+      },
+      "body_count": 6,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 0,
+      "landable_count": 3,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 1,
+      "icy_count": 3,
+      "other_star_count": 2,
+      "ring_count": 0,
+      "walkable_count": 0
+    },
+    {
+      "id64": 5067926545857,
+      "id": "5067926545857",
+      "name": "Col 285 Sector PO-P b19-2",
+      "coords": { "x": -73.34375, "y": -213.03125, "z": 73.15625 },
+      "distance": 236.88,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 29,
+      "ground_slots": 32,
+      "order_number": 16566470,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 3,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.0,
+        "each_facility_adds": 1.2
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "396321835135149505",
+              "name": "Col 285 Sector PO-P b19-2 6",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 3812.5145,
+              "gravity_g": 0.39207300907515,
+              "distance_from_arrival_ls": 62.62581,
+              "ground_slots": 3,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 5.0,
+                "ground_slots_used": 3,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 29,
+          "bodies_total": 29,
+          "landable_bodies": 21,
+          "ground_slots": 32,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 34, "high": 46 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 17
+        },
+        "in_step": true
+      },
+      "body_count": 29,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 3,
+      "landable_count": 21,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 8,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 2,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 6,
+      "icy_count": 17,
+      "other_star_count": 1,
+      "ring_count": 1,
+      "walkable_count": 21
+    },
+    {
+      "id64": 9465168078193,
+      "id": "9465168078193",
+      "name": "Arietis Sector NI-T b3-4",
+      "coords": { "x": -129.0, "y": -122.40625, "z": -133.34375 },
+      "distance": 222.27,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 26,
+      "ground_slots": 22,
+      "order_number": 16566470,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 3,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.0,
+        "each_facility_adds": 1.2
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "648527811509429617",
+              "name": "Arietis Sector NI-T b3-4 C 6",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 4106.28325,
+              "gravity_g": 0.371206485163659,
+              "distance_from_arrival_ls": 353936.872955,
+              "ground_slots": 3,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 5.0,
+                "ground_slots_used": 3,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 26,
+          "bodies_total": 26,
+          "landable_bodies": 15,
+          "ground_slots": 22,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 31, "high": 42 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 0
+        },
+        "in_step": true
+      },
+      "body_count": 29,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 15,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 6,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 2,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 3,
+      "icy_count": 15,
+      "other_star_count": 3,
+      "ring_count": 1,
+      "walkable_count": 15
+    },
+    {
+      "id64": 11669291804081,
+      "id": "11669291804081",
+      "name": "Col 285 Sector HQ-U b17-5",
+      "coords": { "x": 240.5625, "y": -57.15625, "z": 15.8125 },
+      "distance": 247.76,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 16,
+      "ground_slots": 16,
+      "order_number": 16566470,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 3,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.0,
+        "each_facility_adds": 1.2
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "180155654386623921",
+              "name": "Col 285 Sector HQ-U b17-5 4",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 4154.53875,
+              "gravity_g": 0.532908738656062,
+              "distance_from_arrival_ls": 883.955652,
+              "ground_slots": 3,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 5.0,
+                "ground_slots_used": 3,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": ["signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 16,
+          "bodies_total": 16,
+          "landable_bodies": 8,
+          "ground_slots": 16,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 20, "high": 28 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 8
+        },
+        "in_step": true
+      },
+      "body_count": 17,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 8,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 6,
+      "icy_count": 7,
+      "other_star_count": 1,
+      "ring_count": 2,
+      "walkable_count": 8
+    },
+    {
+      "id64": 7268024198481,
+      "id": "7268024198481",
+      "name": "Hyades Sector BL-W b2-3",
+      "coords": { "x": 2.8125, "y": -18.40625, "z": -223.4375 },
+      "distance": 224.21,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 23,
+      "ground_slots": 31,
+      "order_number": 16566410,
+      "place": null,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 5,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 5.0,
+        "each_facility_adds": 0.8
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Refinery"],
+            "body": {
+              "id": "180151253119018321",
+              "name": "Hyades Sector BL-W b2-3 A 2",
+              "kind": "rocky_ice_body",
+              "body_class": "Rocky Ice world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5455.56,
+              "gravity_g": 0.518445702049556,
+              "distance_from_arrival_ls": 981.319611,
+              "ground_slots": 5,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Refinery",
+                "each_facility_adds": 0.8,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.8,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": ["refinery"]
+                  },
+                  {
+                    "value": 0.4,
+                    "base": 0.4,
+                    "modifiers": [],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.0,
+                "port_start": {
+                  "value": 1.0,
+                  "base": 1.0,
+                  "modifiers": [],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 0.8,
+                "ground_part": 5.0,
+                "ground_slots_used": 5,
+                "if_reserve": {
+                  "low": {
+                    "each_facility_adds": 0.4,
+                    "port_starts_with": 0.6,
+                    "ground_part": 2.6
+                  },
+                  "high": {
+                    "each_facility_adds": 1.2,
+                    "port_starts_with": 1.4,
+                    "ground_part": 7.4
+                  }
+                }
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": ["reserve", "signals"],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 23,
+          "bodies_total": 23,
+          "landable_bodies": 8,
+          "ground_slots": 31,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 27, "high": 38 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 6
+        },
+        "in_step": true
+      },
+      "body_count": 26,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 0,
+      "landable_count": 8,
+      "terraformable_count": 0,
+      "bio_signal_total": 2,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 3,
+      "icy_count": 18,
+      "other_star_count": 2,
+      "ring_count": 0,
+      "walkable_count": 4
+    }
+  ],
+  "count": 10,
+  "total": 1000,
+  "total_is_capped": true,
+  "total_is_counted": true,
+  "query_ms": 370,
+  "source": "facts:cre-knowledge-v0.5.0+edfinder.1/facts-2",
+  "scope": "near",
+  "economies": ["Refinery"],
+  "order": "purest",
+  "radius_ly": 250.0,
+  "reach_ly": 250,
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "lists": null,
+  "rules": {
+    "RB-0010": {
+      "id": "RB-0010",
+      "title": "Base inheritable economies by local body",
+      "status": "Confirmed",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+      "page": null,
+      "pages": [49]
+    },
+    "RB-0012": {
+      "id": "RB-0012",
+      "title": "Body economies and modifiers do not stack",
+      "status": "Confirmed",
+      "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+      "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0015": {
+      "id": "RB-0015",
+      "title": "Strong link base strength by facility tier",
+      "status": "Extracted",
+      "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+      "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+      "page": 53,
+      "pages": [53]
+    },
+    "RB-0017": {
+      "id": "RB-0017",
+      "title": "Strong links form only on the same body",
+      "status": "Likely",
+      "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+      "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+      "page": null,
+      "pages": [7, 55]
+    },
+    "RB-0018": {
+      "id": "RB-0018",
+      "title": "Strong link modifiers by economy",
+      "status": "Likely",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+      "page": 55,
+      "pages": [2, 55, 56]
+    },
+    "RB-0019": {
+      "id": "RB-0019",
+      "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+      "status": "Extracted",
+      "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+      "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+      "page": 57,
+      "pages": [57]
+    },
+    "RB-0020": {
+      "id": "RB-0020",
+      "title": "Several ports on one body: which port receives the links",
+      "status": "Extracted",
+      "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
+      "quote": "In the event multiple ports are present, the highest tier port will be linked to. If both ports are of the same tier, the port which was built first will be selected",
+      "page": 59,
+      "pages": [59, 60]
+    },
+    "RB-0021": {
+      "id": "RB-0021",
+      "title": "Top-two economies protect their supply, not their demand",
+      "status": "Likely",
+      "statement": "The goods produced by a port's two strongest economies are not consumed by other economies linked to that port: supply of the top two is protected, and demand for goods the top two supply is disregarded. Demand of the top two is not protected: it is netted against the supply of any economy outside the top two, and supply and demand of all other economies are netted together. Economies are ranked by strength; the tie-breaker for equal strength is unknown (presumed alphabetical).",
+      "quote": "the goods produced by the top two economies will no longer be consumed by ports or settlements linked to that economy",
+      "page": null,
+      "pages": [69]
+    },
+    "RB-0027": {
+      "id": "RB-0027",
+      "title": "Bodies that cannot carry geological or biological overrides",
+      "status": "Extracted",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "quote": "Note: Gas Giants cannot have geological or biological overrides",
+      "page": 70,
+      "pages": [70]
+    },
+    "RB-0028": {
+      "id": "RB-0028",
+      "title": "Modifiers also apply to a port's own economies",
+      "status": "Confirmed",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star.",
+      "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+      "page": 2,
+      "pages": [2]
+    }
+  },
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}

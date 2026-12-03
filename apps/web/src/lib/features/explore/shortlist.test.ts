@@ -6,6 +6,7 @@ import {
   PERSISTENCE_KEYS,
   snapshotRankingIdentity,
 } from '$lib/persistence/storage';
+import { recorded } from './economy-fixtures';
 import {
   snapshotFromExplore,
   snapshotFromPin,
@@ -290,5 +291,26 @@ describe('Finder shortlist actions', () => {
       distance_reference: null,
       ranking_provenance: null,
     });
+  });
+
+  it('does not keep a result’s card with a pin or a comparison', () => {
+    // A result of Find by economy, as the live site answered it: its card is
+    // worked out afresh with every answer, and is some 2,000 characters.
+    const row = recorded('refinery-band').results[0];
+    expect(row.card).not.toBeNull();
+    expect(JSON.stringify(row.card).length).toBeGreaterThan(1500);
+    const snapshot = snapshotFromExplore(row);
+    expect('card' in snapshot).toBe(false);
+    expect(snapshot.id64).toBe(row.id64);
+    expect(snapshot.name).toBe(row.name);
+    // The row itself still has its card.
+    expect(row.card).not.toBeNull();
+    togglePin(pins, snapshot);
+    toggleComparison(compare, snapshot);
+    for (const key of [PERSISTENCE_KEYS.pins, PERSISTENCE_KEYS.compare]) {
+      const kept = localStorage.getItem(key) ?? '';
+      expect(kept).toContain(row.name!);
+      expect(kept).not.toContain('"picks"');
+    }
   });
 });

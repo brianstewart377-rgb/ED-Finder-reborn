@@ -1,0 +1,1118 @@
+{
+  "results": [
+    {
+      "id64": 17312498765,
+      "id": "17312498765",
+      "name": "Eol Prou GG-Y f32",
+      "coords": { "x": -9511.03125, "y": -995.40625, "z": 19962.09375 },
+      "distance": null,
+      "main_star": "Black Hole",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 41,
+      "ground_slots": 48,
+      "order_number": 17072681165376,
+      "place": 1,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "weaker_ground_part": 1.4,
+        "stronger_ground_part": 2.2,
+        "weaker_each_facility_adds": 1.2,
+        "stronger_each_facility_adds": 2.0,
+        "port_starts_with_both": 3.6
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["HighTech", "Tourism"],
+            "body": {
+              "id": "2089670244412408909",
+              "name": "Eol Prou GG-Y f32 B 5",
+              "kind": "ammonia_world",
+              "body_class": "Ammonia world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 18483.904,
+              "gravity_g": 2.51510370143775,
+              "distance_from_arrival_ls": 19279.883026,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.4,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              },
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 2.0,
+                "ways": [
+                  {
+                    "value": 2.0,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 2.2,
+                "port_start": {
+                  "value": 2.2,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 2.2,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 41,
+          "bodies_total": 41,
+          "landable_bodies": 25,
+          "ground_slots": 48,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 47, "high": 63 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 13
+        },
+        "in_step": true
+      },
+      "body_count": 44,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 1,
+      "gas_giant_count": 6,
+      "landable_count": 25,
+      "terraformable_count": 0,
+      "bio_signal_total": 14,
+      "geo_signal_total": 19,
+      "neutron_count": 1,
+      "black_hole_count": 1,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 19,
+      "rocky_ice_count": 0,
+      "icy_count": 13,
+      "other_star_count": 0,
+      "ring_count": 10,
+      "walkable_count": 21
+    },
+    {
+      "id64": 6296279240987,
+      "id": "6296279240987",
+      "name": "Eol Prou NH-V d2-183",
+      "coords": { "x": -9708.4375, "y": -1020.15625, "z": 19659.90625 },
+      "distance": null,
+      "main_star": "White Dwarf (DB) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 44,
+      "ground_slots": 46,
+      "order_number": 17072647602688,
+      "place": 12,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "weaker_ground_part": 1.4,
+        "stronger_ground_part": 1.8,
+        "weaker_each_facility_adds": 1.2,
+        "stronger_each_facility_adds": 1.6,
+        "port_starts_with_both": 3.2
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["HighTech", "Tourism"],
+            "body": {
+              "id": "396323063487844635",
+              "name": "Eol Prou NH-V d2-183 AB 2",
+              "kind": "ammonia_world",
+              "body_class": "Ammonia world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 11415.141,
+              "gravity_g": 1.16552666462731,
+              "distance_from_arrival_ls": 129.850302,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.4,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              },
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_white_dwarf",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_white_dwarf",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.8,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 44,
+          "bodies_total": null,
+          "landable_bodies": 22,
+          "ground_slots": 46,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 50, "high": 67 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 22
+        },
+        "in_step": true
+      },
+      "body_count": 44,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 1,
+      "gas_giant_count": 6,
+      "landable_count": 22,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 1,
+      "hmc_count": 1,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 0,
+      "icy_count": 33,
+      "other_star_count": 2,
+      "ring_count": 7,
+      "walkable_count": 22
+    },
+    {
+      "id64": 165147301,
+      "id": "165147301",
+      "name": "HD 158143",
+      "coords": { "x": 542.46875, "y": -191.375, "z": 2777.25 },
+      "distance": null,
+      "main_star": "B (Blue-White) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 40,
+      "ground_slots": 51,
+      "order_number": 17072647602688,
+      "place": 17,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "weaker_ground_part": 1.4,
+        "stronger_ground_part": 1.8,
+        "weaker_each_facility_adds": 1.2,
+        "stronger_each_facility_adds": 1.6,
+        "port_starts_with_both": 3.2
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["HighTech", "Tourism"],
+            "body": {
+              "id": "2053641430246093477",
+              "name": "HD 158143 B 2 g",
+              "kind": "ammonia_world",
+              "body_class": "Ammonia world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 3581.95825,
+              "gravity_g": 0.463492199449373,
+              "distance_from_arrival_ls": 57360.840353,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.4,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              },
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.8,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 40,
+          "bodies_total": 40,
+          "landable_bodies": 26,
+          "ground_slots": 51,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 46, "high": 62 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 19
+        },
+        "in_step": true
+      },
+      "body_count": 43,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 2,
+      "gas_giant_count": 3,
+      "landable_count": 26,
+      "terraformable_count": 0,
+      "bio_signal_total": 6,
+      "geo_signal_total": 9,
+      "neutron_count": 0,
+      "black_hole_count": 1,
+      "white_dwarf_count": 0,
+      "hmc_count": 2,
+      "metal_rich_count": 0,
+      "rocky_count": 29,
+      "rocky_ice_count": 0,
+      "icy_count": 0,
+      "other_star_count": 3,
+      "ring_count": 6,
+      "walkable_count": 22
+    },
+    {
+      "id64": 2896494086563,
+      "id": "2896494086563",
+      "name": "Stock 1 Sector KS-T d3-84",
+      "coords": { "x": -1009.59375, "y": 72.5, "z": 568.0 },
+      "distance": null,
+      "main_star": "Neutron Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 33,
+      "ground_slots": 58,
+      "order_number": 17072647602688,
+      "place": 30,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "weaker_ground_part": 1.4,
+        "stronger_ground_part": 1.8,
+        "weaker_each_facility_adds": 1.2,
+        "stronger_each_facility_adds": 1.6,
+        "port_starts_with_both": 3.2
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["HighTech", "Tourism"],
+            "body": {
+              "id": "1044838010044041635",
+              "name": "Stock 1 Sector KS-T d3-84 C 5",
+              "kind": "ammonia_world",
+              "body_class": "Ammonia world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 3365.9705,
+              "gravity_g": 0.52742255531763,
+              "distance_from_arrival_ls": 504910.367148,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.4,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              },
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.8,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 33,
+          "bodies_total": 33,
+          "landable_bodies": 18,
+          "ground_slots": 58,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 38, "high": 52 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 0
+        },
+        "in_step": true
+      },
+      "body_count": 38,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 1,
+      "gas_giant_count": 1,
+      "landable_count": 18,
+      "terraformable_count": 4,
+      "bio_signal_total": 9,
+      "geo_signal_total": 0,
+      "neutron_count": 1,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 16,
+      "metal_rich_count": 0,
+      "rocky_count": 3,
+      "rocky_ice_count": 0,
+      "icy_count": 9,
+      "other_star_count": 2,
+      "ring_count": 1,
+      "walkable_count": 10
+    },
+    {
+      "id64": 87247816284,
+      "id": "87247816284",
+      "name": "Pro Aec NS-U e2-20",
+      "coords": { "x": 1507.625, "y": 53.53125, "z": 8525.34375 },
+      "distance": null,
+      "main_star": "Neutron Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 32,
+      "ground_slots": 29,
+      "order_number": 17072647602688,
+      "place": 36,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "weaker_ground_part": 1.4,
+        "stronger_ground_part": 1.8,
+        "weaker_each_facility_adds": 1.2,
+        "stronger_each_facility_adds": 1.6,
+        "port_starts_with_both": 3.2
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["HighTech", "Tourism"],
+            "body": {
+              "id": "1441151968006375004",
+              "name": "Pro Aec NS-U e2-20 B 6",
+              "kind": "ammonia_world",
+              "body_class": "Ammonia world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 3948.9245,
+              "gravity_g": 0.635037932089324,
+              "distance_from_arrival_ls": 34075.514949,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.4,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              },
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 1.8,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 32,
+          "bodies_total": 32,
+          "landable_bodies": 14,
+          "ground_slots": 29,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 37, "high": 50 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 8
+        },
+        "in_step": true
+      },
+      "body_count": 33,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 1,
+      "gas_giant_count": 3,
+      "landable_count": 14,
+      "terraformable_count": 0,
+      "bio_signal_total": 12,
+      "geo_signal_total": 9,
+      "neutron_count": 1,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 4,
+      "metal_rich_count": 0,
+      "rocky_count": 17,
+      "rocky_ice_count": 0,
+      "icy_count": 3,
+      "other_star_count": 2,
+      "ring_count": 4,
+      "walkable_count": 11
+    }
+  ],
+  "count": 5,
+  "total": 1000,
+  "total_is_capped": true,
+  "total_is_counted": true,
+  "query_ms": 819,
+  "source": "lists:cre-knowledge-v0.5.0+edfinder.1/facts-2",
+  "scope": "band",
+  "economies": ["HighTech", "Tourism"],
+  "order": "pair",
+  "radius_ly": null,
+  "reach_ly": 250,
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "lists": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "build_id": 2,
+    "written_at": "2026-12-03T05:10:38.615700+00:00",
+    "depth": 20000,
+    "places": 20000
+  },
+  "rules": {
+    "RB-0010": {
+      "id": "RB-0010",
+      "title": "Base inheritable economies by local body",
+      "status": "Confirmed",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+      "page": null,
+      "pages": [49]
+    },
+    "RB-0012": {
+      "id": "RB-0012",
+      "title": "Body economies and modifiers do not stack",
+      "status": "Confirmed",
+      "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+      "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0015": {
+      "id": "RB-0015",
+      "title": "Strong link base strength by facility tier",
+      "status": "Extracted",
+      "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+      "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+      "page": 53,
+      "pages": [53]
+    },
+    "RB-0017": {
+      "id": "RB-0017",
+      "title": "Strong links form only on the same body",
+      "status": "Likely",
+      "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+      "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+      "page": null,
+      "pages": [7, 55]
+    },
+    "RB-0018": {
+      "id": "RB-0018",
+      "title": "Strong link modifiers by economy",
+      "status": "Likely",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+      "page": 55,
+      "pages": [2, 55, 56]
+    },
+    "RB-0019": {
+      "id": "RB-0019",
+      "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+      "status": "Extracted",
+      "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+      "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+      "page": 57,
+      "pages": [57]
+    },
+    "RB-0027": {
+      "id": "RB-0027",
+      "title": "Bodies that cannot carry geological or biological overrides",
+      "status": "Extracted",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "quote": "Note: Gas Giants cannot have geological or biological overrides",
+      "page": 70,
+      "pages": [70]
+    },
+    "RB-0028": {
+      "id": "RB-0028",
+      "title": "Modifiers also apply to a port's own economies",
+      "status": "Confirmed",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star.",
+      "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+      "page": 2,
+      "pages": [2]
+    }
+  },
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}

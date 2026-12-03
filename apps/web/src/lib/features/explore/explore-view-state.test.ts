@@ -469,6 +469,122 @@ describe('Explore shareable view state', () => {
   });
 });
 
+describe('Find by economy in the address', () => {
+  it('is off unless the address asks for it, and then changes nothing', () => {
+    const { view } = createView('?archetype=paradise&min-tier=A&near=42');
+    expect(view.economyState).toEqual({
+      on: false,
+      economies: [],
+      order: 'strongest',
+    });
+    expect(view.rankingState.archetype).toBe('paradise');
+    expect(view.rankingUrlReady).toBe(true);
+    // With the Finder's switch off, the address options are not even read.
+    const off = createView('?by=economy&economy=Refinery', {}, false).view;
+    expect(off.parsedEconomy).toBeNull();
+    expect(off.economyState.on).toBe(false);
+    expect(off.hasResultsIntent).toBe(false);
+    expect(off.rankingUrlReady).toBe(true);
+  });
+
+  it('shows the picker and searches nothing until something is asked for', () => {
+    const { view } = createView('?by=economy');
+    expect(view.economyState.on).toBe(true);
+    expect(view.rankingUrlReady).toBe(true);
+    expect(view.nearOnly).toBe(true);
+    expect(view.hasResultsIntent).toBe(false);
+    // A system, an economy, a page of the list, or the button that asks for
+    // the systems with most room: each is something asked for.
+    for (const [search, state] of [
+      ['?by=economy&near=42', {}],
+      ['?by=economy&economy=Refinery', {}],
+      ['?page_size=10&by=economy', {}],
+      ['?by=economy', { finderRequested: true }],
+    ] as const)
+      expect(createView(search, state).view.hasResultsIntent).toBe(true);
+  });
+
+  it('keeps the page and drops colony types and tiers', () => {
+    const { view } = createView(
+      '?archetype=paradise&min-tier=A&page_size=10&offset=20&by=economy&economy=Refinery',
+    );
+    expect(view.rankingState).toEqual({
+      ...DEFAULT_RANKING_STATE,
+      pageSize: 10,
+      offset: 20,
+    });
+    expect(view.rankingUrlReady).toBe(false);
+    expect(view.canonicalSearch).toBe(
+      '?page_size=10&offset=20&by=economy&economy=Refinery',
+    );
+  });
+
+  it.each([
+    ['?by=economy', '?by=economy'],
+    ['?economy=Refinery&by=economy', '?by=economy&economy=Refinery'],
+    [
+      '?by=economy&economy=Tourism,HighTech',
+      '?by=economy&economy=HighTech+Tourism',
+    ],
+    [
+      '?by=economy&economy=Refinery&order=purest&near=42&radius=100&reach=500&bodies=elw_count:1-&offset=50&selected=7',
+      '?offset=50&selected=7&by=economy&economy=Refinery&order=purest&near=42&radius=100&bodies=elw_count%3A1-&reach=500',
+    ],
+    // What the old Find has no use for is taken out of its address.
+    ['?economy=Refinery&order=purest&near=42', '?near=42'],
+    ['?by=type&near=42', '?near=42'],
+  ])('has one address for a search: %s', (search, canonical) => {
+    const { view } = createView(search);
+    expect(view.canonicalSearch).toBe(canonical);
+    // And that address is its own: nothing more is changed on arriving at it.
+    const arrived = createView(canonical).view;
+    expect(arrived.canonicalSearch).toBe(canonical);
+    expect(arrived.rankingUrlReady).toBe(true);
+  });
+
+  it('says what it could not keep of the address', () => {
+    expect(createView('?by=economy&economy=Mining').view.parsedEconomy).toEqual(
+      {
+        state: { on: true, economies: [], order: 'strongest' },
+        issues: ['The economy link option was not understood.'],
+      },
+    );
+  });
+
+  it('keeps a named economy when the system searched near cannot be used', () => {
+    // An economy is a search in its own right, like a colony type: without
+    // its system it looks across the band. With no economy the search was
+    // only for what is near, so its page goes with the system.
+    const named = createView('?by=economy&economy=Refinery&offset=50&near=x');
+    expect(named.view.rejectedNear).toBe(true);
+    expect(named.view.nearOnly).toBe(false);
+    expect(named.view.canonicalSearch).toBe(
+      '?offset=50&by=economy&economy=Refinery',
+    );
+    const none = createView('?by=economy&offset=50&near=x');
+    expect(none.view.nearOnly).toBe(true);
+    expect(none.view.canonicalSearch).toBe('?by=economy');
+  });
+
+  it('restores a saved address the same way', () => {
+    const { view } = createView();
+    const restored = view.restore(
+      new URLSearchParams(
+        'archetype=paradise&page_size=10&by=economy&economy=Tourism,HighTech&order=purest&near=42',
+      ),
+    );
+    expect(restored.search.toString()).toBe(
+      'page_size=10&by=economy&economy=HighTech+Tourism&near=42',
+    );
+    expect(restored.state.finderRequested).toBe(true);
+    const lost = view.restore(
+      new URLSearchParams('by=economy&offset=50&near=x'),
+    );
+    expect(lost.search.toString()).toBe('by=economy');
+    expect(lost.state.finderRequested).toBe(false);
+  });
+});
+
 describe('existing Explore browser preferences', () => {
   it('loads legacy saved, compare, selected-system and layer keys without a new persistence format', () => {
     localStorage.setItem(

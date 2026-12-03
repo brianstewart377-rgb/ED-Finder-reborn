@@ -1,0 +1,38 @@
+{
+  "results": [],
+  "count": 0,
+  "total": 0,
+  "total_is_capped": false,
+  "total_is_counted": true,
+  "query_ms": 149,
+  "source": "facts:cre-knowledge-v0.5.0+edfinder.1/facts-2",
+  "scope": "near",
+  "economies": ["Refinery"],
+  "order": "strongest",
+  "radius_ly": 250.0,
+  "reach_ly": 250,
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "lists": null,
+  "rules": {},
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}

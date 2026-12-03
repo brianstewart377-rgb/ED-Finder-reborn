@@ -72,6 +72,10 @@ export function createSelectedSystem(source: {
       viewState.rankingUrlReady &&
       viewState.urlSelection !== null &&
       !selectedOnPage &&
+      // The star searched near is not looked up: where it is came with it.
+      // (Chosen while a page of results is on screen, it would otherwise
+      // be asked for in the moment before it is kept as the selection.)
+      anchor?.id64 !== viewState.urlSelection &&
       (viewState.retainedSelectedSystem?.id64 !== viewState.urlSelection ||
         !chosenFromFind(viewState.retainedSelectedSystem)) &&
       (!viewState.hasResultsIntent || !results.isPending),

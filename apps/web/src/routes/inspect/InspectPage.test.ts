@@ -51,6 +51,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemRatings: vi.fn(),
   autocompleteSystems: vi.fn(),
   searchExploreSystems: vi.fn(),
+  findByEconomy: vi.fn(),
   getArchetypeRankings: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
 }));

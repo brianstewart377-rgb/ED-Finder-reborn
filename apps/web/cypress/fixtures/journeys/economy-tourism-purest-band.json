@@ -1,0 +1,1064 @@
+{
+  "results": [
+    {
+      "id64": 6782816561308,
+      "id": "6782816561308",
+      "name": "Eol Prou PX-U e2-1579",
+      "coords": { "x": -9487.5625, "y": -1027.6875, "z": 19941.78125 },
+      "distance": null,
+      "main_star": "Black Hole",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 29,
+      "ground_slots": 13,
+      "order_number": 16542080,
+      "place": 2,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 2.6,
+        "each_facility_adds": 2.4
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Tourism"],
+            "body": {
+              "id": "252208361949309084",
+              "name": "Eol Prou PX-U e2-1579 B 1",
+              "kind": "water_world",
+              "body_class": "Water world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 6004.3415,
+              "gravity_g": 1.07753166105843,
+              "distance_from_arrival_ls": 5453.284995,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 2.4,
+                "ways": [
+                  {
+                    "value": 2.4,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "orbiting_water_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_white_dwarf",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 2.6,
+                "port_start": {
+                  "value": 2.6,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "orbiting_water_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_white_dwarf",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 2.6,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "orbiting_water_world",
+                    "delta": 0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [{ "port": "Tier 3 orbital", "people": 1825000000 }],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 29,
+          "bodies_total": 29,
+          "landable_bodies": 19,
+          "ground_slots": 13,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 34, "high": 46 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 19
+        },
+        "in_step": true
+      },
+      "body_count": 31,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 19,
+      "terraformable_count": 1,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 1,
+      "black_hole_count": 1,
+      "white_dwarf_count": 2,
+      "hmc_count": 1,
+      "metal_rich_count": 1,
+      "rocky_count": 19,
+      "rocky_ice_count": 0,
+      "icy_count": 0,
+      "other_star_count": 1,
+      "ring_count": 3,
+      "walkable_count": 19
+    },
+    {
+      "id64": 688255494,
+      "id": "688255494",
+      "name": "Eoch Flyuae BA-A g10",
+      "coords": { "x": -8056.21875, "y": -744.3125, "z": 16909.3125 },
+      "distance": null,
+      "main_star": "Black Hole",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 12,
+      "ground_slots": 4,
+      "order_number": 16542080,
+      "place": 6,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 2.6,
+        "each_facility_adds": 2.4
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Tourism"],
+            "body": {
+              "id": "504403158953751046",
+              "name": "Eoch Flyuae BA-A g10 E 1",
+              "kind": "water_world",
+              "body_class": "Water world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 5173.5665,
+              "gravity_g": 0.891379014989293,
+              "distance_from_arrival_ls": 229242.464561,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 2.4,
+                "ways": [
+                  {
+                    "value": 2.4,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "orbiting_water_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_white_dwarf",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 2.6,
+                "port_start": {
+                  "value": 2.6,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "orbiting_water_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_white_dwarf",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 2.6,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "orbiting_water_world",
+                    "delta": 0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [{ "port": "Tier 3 orbital", "people": 1825000000 }],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 12,
+          "bodies_total": 12,
+          "landable_bodies": 4,
+          "ground_slots": 4,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 15, "high": 22 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 4
+        },
+        "in_step": true
+      },
+      "body_count": 15,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 0,
+      "landable_count": 4,
+      "terraformable_count": 2,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 3,
+      "black_hole_count": 1,
+      "white_dwarf_count": 1,
+      "hmc_count": 2,
+      "metal_rich_count": 0,
+      "rocky_count": 4,
+      "rocky_ice_count": 0,
+      "icy_count": 0,
+      "other_star_count": 0,
+      "ring_count": 0,
+      "walkable_count": 4
+    },
+    {
+      "id64": 866352343,
+      "id": "866352343",
+      "name": "Skaude AA-A h103",
+      "coords": { "x": -5013.96875, "y": -521.09375, "z": 10055.6875 },
+      "distance": null,
+      "main_star": "Black Hole",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 59,
+      "ground_slots": 51,
+      "order_number": 16537920,
+      "place": 8,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 2.2,
+        "each_facility_adds": 2.0
+      },
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Tourism"],
+            "body": {
+              "id": "720575941245631703",
+              "name": "Skaude AA-A h103 AB 4 b",
+              "kind": "water_world",
+              "body_class": "Water world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 3805.47075,
+              "gravity_g": 0.496764453961456,
+              "distance_from_arrival_ls": 1897.564448,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 2.0,
+                "ways": [
+                  {
+                    "value": 2.0,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "orbiting_water_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 2.2,
+                "port_start": {
+                  "value": 2.2,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "orbiting_water_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 2.2,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "orbiting_water_world",
+                    "delta": 0.4,
+                    "pages": [55]
+                  },
+                  {
+                    "condition": "on_or_orbiting_planet_tidally_locked_to_star",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [{ "port": "Tier 3 orbital", "people": 1825000000 }],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 59,
+          "bodies_total": null,
+          "landable_bodies": 23,
+          "ground_slots": 51,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 67, "high": 88 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 23
+        },
+        "in_step": true
+      },
+      "body_count": 59,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 3,
+      "ammonia_count": 0,
+      "gas_giant_count": 1,
+      "landable_count": 23,
+      "terraformable_count": 4,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 1,
+      "black_hole_count": 2,
+      "white_dwarf_count": 0,
+      "hmc_count": 2,
+      "metal_rich_count": 0,
+      "rocky_count": 38,
+      "rocky_ice_count": 0,
+      "icy_count": 2,
+      "other_star_count": 10,
+      "ring_count": 7,
+      "walkable_count": 23
+    },
+    {
+      "id64": 1160901094,
+      "id": "1160901094",
+      "name": "Floarps AA-A g17",
+      "coords": { "x": -1221.3125, "y": -928.0, "z": 14414.90625 },
+      "distance": null,
+      "main_star": "Black Hole",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 59,
+      "ground_slots": 54,
+      "order_number": 16537920,
+      "place": 9,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 2.2,
+        "each_facility_adds": 2.0
+      },
+      "level_with_previous": "level",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Tourism"],
+            "body": {
+              "id": "36028798179865062",
+              "name": "Floarps AA-A g17 A",
+              "kind": "black_hole",
+              "body_class": "Black Hole",
+              "is_main_star": true,
+              "is_landable": null,
+              "radius_km": 16.494671580074158,
+              "gravity_g": null,
+              "distance_from_arrival_ls": 0.0,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 2.0,
+                "ways": [
+                  {
+                    "value": 2.0,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_white_dwarf",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 2.2,
+                "port_start": {
+                  "value": 2.2,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_white_dwarf",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 2.2,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "HighTech",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_star"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 59,
+          "bodies_total": null,
+          "landable_bodies": 41,
+          "ground_slots": 54,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 67, "high": 88 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 41
+        },
+        "in_step": true
+      },
+      "body_count": 59,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 2,
+      "landable_count": 41,
+      "terraformable_count": 0,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 1,
+      "black_hole_count": 1,
+      "white_dwarf_count": 1,
+      "hmc_count": 0,
+      "metal_rich_count": 1,
+      "rocky_count": 47,
+      "rocky_ice_count": 0,
+      "icy_count": 1,
+      "other_star_count": 5,
+      "ring_count": 7,
+      "walkable_count": 41
+    },
+    {
+      "id64": 17312498765,
+      "id": "17312498765",
+      "name": "Eol Prou GG-Y f32",
+      "coords": { "x": -9511.03125, "y": -995.40625, "z": 19962.09375 },
+      "distance": null,
+      "main_star": "Black Hole",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 41,
+      "ground_slots": 48,
+      "order_number": 16537920,
+      "place": 17,
+      "best_body": {
+        "third_economies": 0,
+        "ground_slots": 0,
+        "asteroid_base_room": false,
+        "port_starts_with_it": true,
+        "ground_part": 2.2,
+        "each_facility_adds": 2.0
+      },
+      "level_with_previous": "bodies_known",
+      "card": {
+        "picks": [
+          {
+            "economies": ["Tourism"],
+            "body": {
+              "id": "2089670244412408909",
+              "name": "Eol Prou GG-Y f32 B 5",
+              "kind": "ammonia_world",
+              "body_class": "Ammonia world",
+              "is_main_star": null,
+              "is_landable": false,
+              "radius_km": 18483.904,
+              "gravity_g": 2.51510370143775,
+              "distance_from_arrival_ls": 19279.883026,
+              "ground_slots": null,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Tourism",
+                "each_facility_adds": 2.0,
+                "ways": [
+                  {
+                    "value": 2.0,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "orbiting_ammonia_world",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_black_hole",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "system_with_neutron_star",
+                        "delta": 0.4,
+                        "pages": [57]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_space_bar",
+                      "tourism_installation"
+                    ]
+                  }
+                ],
+                "port_starts_with": 2.2,
+                "port_start": {
+                  "value": 2.2,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "orbiting_ammonia_world",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_black_hole",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "system_with_neutron_star",
+                      "delta": 0.4,
+                      "pages": [57]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": null,
+                "ground_part": 2.2,
+                "ground_slots_used": 0,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "orbiting_ammonia_world",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "HighTech",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": [],
+            "level_with_previous": null
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 41,
+          "bodies_total": 41,
+          "landable_bodies": 25,
+          "ground_slots": 48,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 47, "high": 63 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 13
+        },
+        "in_step": true
+      },
+      "body_count": 44,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 1,
+      "gas_giant_count": 6,
+      "landable_count": 25,
+      "terraformable_count": 0,
+      "bio_signal_total": 14,
+      "geo_signal_total": 19,
+      "neutron_count": 1,
+      "black_hole_count": 1,
+      "white_dwarf_count": 0,
+      "hmc_count": 0,
+      "metal_rich_count": 0,
+      "rocky_count": 19,
+      "rocky_ice_count": 0,
+      "icy_count": 13,
+      "other_star_count": 0,
+      "ring_count": 10,
+      "walkable_count": 21
+    }
+  ],
+  "count": 5,
+  "total": 1000,
+  "total_is_capped": true,
+  "total_is_counted": true,
+  "query_ms": 479,
+  "source": "lists:cre-knowledge-v0.5.0+edfinder.1/facts-2",
+  "scope": "band",
+  "economies": ["Tourism"],
+  "order": "purest",
+  "radius_ly": null,
+  "reach_ly": 250,
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "lists": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "build_id": 2,
+    "written_at": "2026-12-03T05:10:38.615700+00:00",
+    "depth": 20000,
+    "places": 20000
+  },
+  "rules": {
+    "RB-0010": {
+      "id": "RB-0010",
+      "title": "Base inheritable economies by local body",
+      "status": "Confirmed",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+      "page": null,
+      "pages": [49]
+    },
+    "RB-0012": {
+      "id": "RB-0012",
+      "title": "Body economies and modifiers do not stack",
+      "status": "Confirmed",
+      "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+      "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0015": {
+      "id": "RB-0015",
+      "title": "Strong link base strength by facility tier",
+      "status": "Extracted",
+      "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+      "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+      "page": 53,
+      "pages": [53]
+    },
+    "RB-0017": {
+      "id": "RB-0017",
+      "title": "Strong links form only on the same body",
+      "status": "Likely",
+      "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+      "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+      "page": null,
+      "pages": [7, 55]
+    },
+    "RB-0018": {
+      "id": "RB-0018",
+      "title": "Strong link modifiers by economy",
+      "status": "Likely",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+      "page": 55,
+      "pages": [2, 55, 56]
+    },
+    "RB-0019": {
+      "id": "RB-0019",
+      "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+      "status": "Extracted",
+      "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+      "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+      "page": 57,
+      "pages": [57]
+    },
+    "RB-0021": {
+      "id": "RB-0021",
+      "title": "Top-two economies protect their supply, not their demand",
+      "status": "Likely",
+      "statement": "The goods produced by a port's two strongest economies are not consumed by other economies linked to that port: supply of the top two is protected, and demand for goods the top two supply is disregarded. Demand of the top two is not protected: it is netted against the supply of any economy outside the top two, and supply and demand of all other economies are netted together. Economies are ranked by strength; the tie-breaker for equal strength is unknown (presumed alphabetical).",
+      "quote": "the goods produced by the top two economies will no longer be consumed by ports or settlements linked to that economy",
+      "page": null,
+      "pages": [69]
+    },
+    "RB-0023": {
+      "id": "RB-0023",
+      "title": "Production grows with the square root of population",
+      "status": "Extracted",
+      "statement": "A facility's supply and demand grow with the square root of its own population. Population raises only that facility's production, not other facilities in the system. Other factors being equal, a Coriolis's population-driven production is 18.11% of an Orbis's.",
+      "quote": "Supply and Demand increase with the square root of population",
+      "page": 79,
+      "pages": [76, 79]
+    },
+    "RB-0024": {
+      "id": "RB-0024",
+      "title": "Population by body and port",
+      "status": "Extracted",
+      "statement": "Measured population values by local body and port, as printed in the guide's table. 'Rapid build' is the population at day C+15; 'inflection' is at day C+100 (space ports) or C+120 (planetary ports); 'K' is the asymptotic population after about a year. Values the guide marks TBD are null.",
+      "quote": "Earth-Like World Tier 3 - Orbital 957,230 610m 1,525m 3,100m TBD",
+      "page": 79,
+      "pages": [79]
+    },
+    "RB-0027": {
+      "id": "RB-0027",
+      "title": "Bodies that cannot carry geological or biological overrides",
+      "status": "Extracted",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "quote": "Note: Gas Giants cannot have geological or biological overrides",
+      "page": 70,
+      "pages": [70]
+    },
+    "RB-0028": {
+      "id": "RB-0028",
+      "title": "Modifiers also apply to a port's own economies",
+      "status": "Confirmed",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star.",
+      "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+      "page": 2,
+      "pages": [2]
+    }
+  },
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}

@@ -7,9 +7,12 @@
 // are passed in as functions so that they stay live.
 import {
   type DistanceAnchor,
+  type EconomyFindContext,
+  type EconomySystem,
   type ExploreSearchRequest,
   type ExploreSystem,
   type FinderPageEnvelope,
+  findByEconomy,
   getArchetypeRankings,
   pageIsUncounted,
   searchExploreSystems,
@@ -18,6 +21,7 @@ import { queryClient, queryKeys } from '$lib/api/query';
 import { FINDER_F4_ENABLED } from '$lib/config';
 import { createQuery } from '@tanstack/svelte-query';
 import { untrack } from 'svelte';
+import { selectEconomyRequest } from './economy-state';
 import {
   type FinderRankingState,
   lastPageCorrection,
@@ -32,11 +36,26 @@ import type { ExploreAnchor } from './navigation';
 export type FinderResponse = {
   results: readonly ExploreSystem[];
   page: FinderPageEnvelope;
+  /** Find by economy only: what the answer was asked for and read from. */
+  economy?: EconomyFindContext;
   finderState?: FinderRankingState;
   finderIdentity?: string;
   /** Keep retained rows labelled with the radius that produced them. */
   searchRadius?: SearchRadius | null;
 };
+
+/** An answer of Find by economy: each of its rows carries its card. */
+export type EconomyFinderResponse = Omit<
+  FinderResponse,
+  'results' | 'economy'
+> & {
+  results: readonly EconomySystem[];
+  economy: EconomyFindContext;
+};
+
+export const isEconomyResponse = (
+  response: FinderResponse | null | undefined,
+): response is EconomyFinderResponse => response?.economy !== undefined;
 
 export function createFinderResults(source: {
   viewState: () => ExploreViewState;
@@ -60,16 +79,24 @@ export function createFinderResults(source: {
       (!viewState.nearId || anchor !== null),
   );
   const finderRequest = $derived.by(() => {
-    const selected = selectFinderRequest(
-      viewState.rankingState,
-      anchor ? { x: anchor.x, y: anchor.y, z: anchor.z } : null,
-      {
-        enabled: FINDER_F4_ENABLED,
-        radius: effectiveRadius,
-        reach: viewState.reach,
-        filtered: Object.keys(viewState.bodyFilters).length > 0,
-      },
-    );
+    const near = anchor ? { x: anchor.x, y: anchor.y, z: anchor.z } : null;
+    if (FINDER_F4_ENABLED && viewState.economyState.on)
+      return selectEconomyRequest(
+        viewState.economyState,
+        viewState.rankingState,
+        near,
+        {
+          radius: viewState.radius,
+          reach: viewState.reach,
+          bodyFilters: viewState.bodyFilters,
+        },
+      );
+    const selected = selectFinderRequest(viewState.rankingState, near, {
+      enabled: FINDER_F4_ENABLED,
+      radius: effectiveRadius,
+      reach: viewState.reach,
+      filtered: Object.keys(viewState.bodyFilters).length > 0,
+    });
     if (selected.kind === 'any' && Object.keys(viewState.bodyFilters).length)
       return {
         ...selected,
@@ -86,11 +113,17 @@ export function createFinderResults(source: {
   const finderQueryKey = $derived(
     finderRequest.kind === 'rankings'
       ? queryKeys.rankings(finderRequest.request)
-      : queryKeys.explore(
-          finderRequest.request,
-          anchorReference,
-          FINDER_F4_ENABLED ? finderRequest.pageSize : null,
-        ),
+      : finderRequest.kind === 'economy'
+        ? queryKeys.findByEconomy(
+            finderRequest.request,
+            anchorReference,
+            finderRequest.pageSize,
+          )
+        : queryKeys.explore(
+            finderRequest.request,
+            anchorReference,
+            FINDER_F4_ENABLED ? finderRequest.pageSize : null,
+          ),
   );
   const finderIdentity = $derived(JSON.stringify(finderQueryKey));
   const results = createQuery<FinderResponse>(() => {
@@ -115,19 +148,26 @@ export function createFinderResults(source: {
     const state = viewState.rankingState;
     const identity = finderIdentity;
     const searchRadius =
-      request.kind === 'any' && reference ? effectiveRadius : null;
+      request.kind !== 'rankings' && reference ? effectiveRadius : null;
     return {
       queryKey: finderQueryKey,
       gcTime: resultCache.gcTime(finderQueryKey),
       queryFn: async ({ signal }: { signal: AbortSignal }) => ({
         ...(request.kind === 'rankings'
           ? await getArchetypeRankings(request.request, signal)
-          : await searchExploreSystems(
-              request.request,
-              signal,
-              reference,
-              request.pageSize,
-            )),
+          : request.kind === 'economy'
+            ? await findByEconomy(
+                request.request,
+                signal,
+                reference,
+                request.pageSize,
+              )
+            : await searchExploreSystems(
+                request.request,
+                signal,
+                reference,
+                request.pageSize,
+              )),
         finderState: state,
         finderIdentity: identity,
         searchRadius,
@@ -173,11 +213,18 @@ export function createFinderResults(source: {
       ...(viewState.displayedResultsKey ? [viewState.displayedResultsKey] : []),
     ]);
   });
-  const displayedResults = $derived(
-    viewState.hasResultsIntent
-      ? (results.data ?? (FINDER_F4_ENABLED ? retainedResults : undefined))
-      : undefined,
-  );
+  const displayedResults = $derived.by(() => {
+    if (!viewState.hasResultsIntent) return undefined;
+    const shown =
+      results.data ?? (FINDER_F4_ENABLED ? retainedResults : undefined);
+    // Rows kept while another search loads, or after one fails, are rows of
+    // the same Find. Those of the other one would sit under a heading and a
+    // scope that are not theirs.
+    return shown &&
+      isEconomyResponse(shown) !== (finderRequest.kind === 'economy')
+      ? undefined
+      : shown;
+  });
   // Only F4 retains previous rows while a new query loads. The default-off
   // path replaces its list with a loading state until the current query arrives.
   const displayedSearchRadius = $derived(
@@ -214,7 +261,7 @@ export function createFinderResults(source: {
     FINDER_F4_ENABLED &&
       currentResponse &&
       !results.isFetching &&
-      finderRequest.kind === 'any' &&
+      finderRequest.kind !== 'rankings' &&
       results.data !== undefined &&
       pageIsUncounted(results.data.page)
       ? finderRequest
@@ -226,19 +273,39 @@ export function createFinderResults(source: {
   function askForTheCountLater() {
     const request = pageToCount;
     const reference = anchorReference;
+    // The same search, by whichever of the two it was, told to wait.
+    const byEconomy =
+      request?.kind === 'economy'
+        ? { ...request.request, wait_for_count: true }
+        : null;
     const asked =
       request?.kind === 'any'
         ? { ...request.request, wait_for_count: true }
         : null;
     return {
-      queryKey: asked
-        ? queryKeys.explore(asked, reference, request!.pageSize)
-        : ([...queryKeys.all, 'explore', 'count', null] as const),
-      queryFn: ({ signal }: { signal: AbortSignal }) => {
-        if (!asked || !request) throw new Error('No count is asked for');
-        return searchExploreSystems(asked, signal, reference, request.pageSize);
+      queryKey: byEconomy
+        ? queryKeys.findByEconomy(byEconomy, reference, request!.pageSize)
+        : asked
+          ? queryKeys.explore(asked, reference, request!.pageSize)
+          : ([...queryKeys.all, 'explore', 'count', null] as const),
+      queryFn: ({
+        signal,
+      }: {
+        signal: AbortSignal;
+      }): Promise<{ page: FinderPageEnvelope }> => {
+        if (!request) throw new Error('No count is asked for');
+        if (byEconomy)
+          return findByEconomy(byEconomy, signal, reference, request.pageSize);
+        if (asked)
+          return searchExploreSystems(
+            asked,
+            signal,
+            reference,
+            request.pageSize,
+          );
+        throw new Error('No count is asked for');
       },
-      enabled: asked !== null,
+      enabled: byEconomy !== null || asked !== null,
       // A count that is in does not change until the search does.
       staleTime: Infinity,
       retry: 0,

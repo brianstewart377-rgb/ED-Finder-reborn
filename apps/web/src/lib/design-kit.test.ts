@@ -32,6 +32,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
   searchExploreSystems: vi.fn(),
+  findByEconomy: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getAuthSession: vi.fn(),
 }));
@@ -178,6 +179,9 @@ const adoptedComponents = [
   'lib/features/explore/ExploreMapWindow.svelte',
   'lib/features/explore/BodyFilters.svelte',
   'lib/features/explore/ArchetypePicker.svelte',
+  'lib/features/explore/EconomyPicker.svelte',
+  'lib/features/explore/EconomyResultCard.svelte',
+  'lib/features/explore/EconomyWhy.svelte',
   'lib/features/explore/FinderResultRanking.svelte',
   'lib/components/SystemDetail.svelte',
   'lib/components/GalaxyImpactPanel.svelte',
