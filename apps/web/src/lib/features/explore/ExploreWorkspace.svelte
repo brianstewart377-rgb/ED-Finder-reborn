@@ -4,8 +4,13 @@
   import { page } from '$app/state';
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { ArrowRight, ChevronDown, Sparkles } from '@lucide/svelte';
-  import { findHelpSeen } from '$lib/persistence/stores';
+  import {
+    ArrowRight,
+    ChevronDown,
+    CircleHelp,
+    Sparkles,
+  } from '@lucide/svelte';
+  import { findGuideSeen } from '$lib/persistence/stores';
   import {
     ApiError,
     getSystem,
@@ -39,13 +44,13 @@
   import {
     economyHeading,
     emptyWords,
-    HOW_TO_READ,
     keyWords,
     scopeWords,
   } from './economy-words';
   import EconomyPicker from './EconomyPicker.svelte';
   import EconomyResultCard from './EconomyResultCard.svelte';
   import EconomySummary from './EconomySummary.svelte';
+  import FindGuide from './FindGuide.svelte';
   import EconomyWhy from './EconomyWhy.svelte';
   import {
     inspectHref,
@@ -314,15 +319,21 @@
     if (openDetails.has(id64)) openDetails.delete(id64);
     else openDetails.add(id64);
   }
-  // "How to read a result" is open until this browser has shut it once.
-  findHelpSeen.hydrate();
-  const helpOpen = $derived(
-    $findHelpSeen.hydrated && $findHelpSeen.value !== 'shut',
-  );
-  function shutHelp(event: Event): void {
-    const open = (event.currentTarget as HTMLDetailsElement).open;
-    if (open === helpOpen) return;
-    findHelpSeen.set(open ? '' : 'shut');
+  // "How to read a result" opens over the page by itself the first time
+  // results of Find by economy are on screen in this browser; after that,
+  // only from its button.
+  findGuideSeen.hydrate();
+  let guideOpen = $state(false);
+  let guideOffered = false;
+  $effect(() => {
+    if (guideOffered || !economyAnswer || systems.length === 0) return;
+    if (!$findGuideSeen.hydrated) return;
+    guideOffered = true;
+    if ($findGuideSeen.value !== 'seen') untrack(() => (guideOpen = true));
+  });
+  function closeGuide(): void {
+    guideOpen = false;
+    findGuideSeen.set('seen');
   }
   // The rows carry the Finder's scores (and the header names them) once the
   // shown page is the one the picker asked for.
@@ -1329,20 +1340,22 @@
           <span>Map coordinates unavailable for the selected system.</span>
         {/if}
         {#if economyAnswer && systems.length > 0}
-          <details
-            class="how-to-read"
+          <button
+            type="button"
+            class="secondary-button pill-action how-to-read"
             data-economy-key
-            open={helpOpen}
-            ontoggle={shutHelp}
+            aria-haspopup="dialog"
+            onclick={() => (guideOpen = true)}
+            ><CircleHelp aria-hidden="true" size={15} /> How to read a result</button
           >
-            <summary>How to read a result</summary>
-            <p>{keyWords(economyAnswer.economy)}</p>
-            <ul>
-              {#each HOW_TO_READ as point (point)}<li>{point}</li>{/each}
-            </ul>
-          </details>
         {/if}
       </div>
+      {#if guideOpen && economyAnswer}
+        <FindGuide
+          intro={keyWords(economyAnswer.economy)}
+          onclose={closeGuide}
+        />
+      {/if}
 
       {#if FINDER_F4_ENABLED && viewState.hasResultsIntent}
         <div role="status" aria-live="polite" class="ranking-status">
@@ -2538,25 +2551,10 @@
   .search-scope p {
     margin: 0;
   }
-  /* The short guide to a result: open until it is shut once. */
   .how-to-read {
-    flex-basis: 100%;
-    font-size: 0.8rem;
-  }
-  .how-to-read summary {
-    width: max-content;
-    color: var(--neon-hi);
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .how-to-read p,
-  .how-to-read ul {
-    margin: 0.4rem 0 0;
-  }
-  .how-to-read ul {
-    display: grid;
-    gap: 0.25rem;
-    padding-left: 1.1rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
   }
   /* A result of Find by economy: its line, then its card under the whole
      line. The line's third part is the system's room in brief. */

@@ -922,7 +922,6 @@ def test_a_system_with_no_known_bodies_has_a_card_with_no_picks():
 # -- the page's words -----------------------------------------------------------------------
 
 WEB = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "lib" / "features" / "explore"
-PAGE_FILES = ("economy-words.ts", "EconomyResultCard.svelte", "EconomyWhy.svelte", "ExploreWorkspace.svelte")
 
 
 def test_the_page_has_words_for_everything_a_card_can_name():
@@ -941,20 +940,6 @@ def test_the_page_has_words_for_everything_a_card_can_name():
     without_words = [name for name in (*kinds, *sorted(conditions), *sorted(facilities))
                      if f"\n  {name}:" not in words]
     assert without_words == []
-
-
-def test_the_page_asks_only_for_guide_pages_the_answer_carries():
-    """A note of the guide is looked up by its name in the answer's
-    ``guide_pages``. A name the answer does not carry would leave the note
-    with no page, and nothing would say so."""
-    asked = set()
-    for name in PAGE_FILES:
-        text = (WEB / name).read_text(encoding="utf-8")
-        asked.update(re.findall(r"(?:guidePage|pageNote)\(\s*context,\s*'([a-z_]+)'", text))
-        asked.update(re.findall(r"guide_pages\.([a-z_]+)", text))
-    assert len(asked) >= 9
-    not_carried = sorted(asked - set(find_card.GUIDE_PAGES))
-    assert not_carried == []
 
 
 def test_the_page_never_asks_for_a_page_too_big_for_cards():

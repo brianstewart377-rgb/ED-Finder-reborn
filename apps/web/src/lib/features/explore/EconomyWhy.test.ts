@@ -20,7 +20,7 @@ import {
   placeWords,
   reserveRangeWords,
   signalsWords,
-  specialisedPortWords,
+  SPECIALISED_PORT_WORDS,
   WAY_WORDS,
 } from './economy-words';
 
@@ -93,7 +93,7 @@ describe('"Why here?"', () => {
             );
             expect(text).toContain(
               numbers.port_start
-                ? `That is ${itemSum(numbers.port_start, 'from the body (p. 49)')}.`
+                ? `That is ${itemSum(numbers.port_start, 'from the body')}.`
                 : `This body does not give a port ${economyLabel(numbers.economy)}`,
             );
             expect(text).toContain(`Up to ${amount(numbers.ground_part)}:`);
@@ -124,7 +124,7 @@ describe('"Why here?"', () => {
           expect(said(section).includes("the guide's table says")).toBe(marked);
           // Which ports "port starts with" is true of, once for each body.
           expect(said(section.querySelector('[data-why-colony-port]'))).toBe(
-            specialisedPortWords(answer.economy),
+            SPECIALISED_PORT_WORDS,
           );
           // No signals on record: said here, and never as "not scanned".
           const signals = section.querySelector('[data-why-signals]');
@@ -142,7 +142,7 @@ describe('"Why here?"', () => {
           expect(room).toContain(orbitalWords(system.card!.room));
         }
         expect(room).toContain(
-          "Your first port's place is fixed by the game: look for the flag in the system map (guide p. 65).",
+          "Your first port's place is fixed by the game: look for the flag in the system map.",
         );
         if (system.level_with_previous)
           expect(said(why)).toContain(LEVEL_WORDS[system.level_with_previous]);
@@ -232,32 +232,32 @@ describe('"Why here?" checked by hand', () => {
     const why = whyOf('refinery-band', 'HD 52057');
     expect(said(why.querySelector('h3'))).toBe('Refinery at HD 52057 16 i');
     expect(lines(why, '[data-way]')).toEqual([
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system (p. 56). Built as: Refinery hub.',
-      'A small port nested in orbit beside the main one: 0.8. That is 0.4 for the link, +0.4 for major or pristine reserves in the system (p. 56). A small port passes its economy on to the main one (guide p. 96).',
+      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
+      'A small port nested in orbit beside the main one: 0.8. That is 0.4 for the link, +0.4 for major or pristine reserves in the system. A small port passes its economy on to the main one.',
     ]);
     const text = said(why.querySelector('[data-why-economy="Refinery"]'));
     expect(text).toContain(
-      'A port here starts with 1.4. That is 1.0 from the body (p. 49), +0.4 for major or pristine reserves in the system (p. 56).',
+      'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
     );
     expect(text).toContain(
       "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of its 7 ground slots.",
     );
     // Seven is where the slot rule stops; the guide says a few have more.
     expect(said(why)).toContain(
-      'The ground-slot rule stops at 7; a few bodies have more (guide p. 67), and then "up to" is higher.',
+      'The ground-slot rule stops at 7; a few bodies have more, and then "up to" is higher.',
     );
     expect(said(why)).toContain(
-      'Nothing else at that port. A port here starts with no other economy (guide p. 51, 52).',
+      'Nothing else at that port. A port here starts with no other economy.',
     );
     expect(said(why.querySelector('[data-why-signals]'))).toBe(
       'No signals are on record for HD 52057 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
     );
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the system All 51 bodies known. 33 of them can be landed on; 81 or more ground slots predicted in the system. The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range. Your first port's place is fixed by the game: look for the flag in the system map (guide p. 65).",
+      "Room in the system All 51 bodies known. 33 of them can be landed on; 81 or more ground slots predicted in the system. The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range. Your first port's place is fixed by the game: look for the flag in the system map.",
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
-      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body (guide p. 48).',
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
     );
     // The rules, each headed by the id the others name it by.
     expect(lines(why, '[data-why-rule] strong')).toEqual([
@@ -276,27 +276,27 @@ describe('"Why here?" checked by hand', () => {
   it('Agriculture where the port has two more economies', () => {
     const why = whyOf('agriculture-near-sol', 'HIP 40136');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 0.8. That is 0.4 for the link, +0.4 for biological signals on the body (p. 55, 56). Built as: Space Farm.',
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for biological signals on the body (p. 55, 56). Built as: large Agriculture settlement.',
+      'In orbit: 0.8. That is 0.4 for the link, +0.4 for biological signals on the body. Built as: Space Farm.',
+      'On the ground: 1.2. That is 0.8 for the link, +0.4 for biological signals on the body. Built as: large Agriculture settlement.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
-      'Extraction 1.4. That is 1.0 from the body (p. 49), +0.4 for major or pristine reserves in the system (p. 56). It would sit second, which does no harm.',
-      "Terraforming 1.0. That is 1.0 from the body (p. 49). It would sit third or lower, where the guide's table has it incompatible with Agriculture; highly compatible with Extraction.",
+      'Extraction 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system. It would sit second, which does no harm.',
+      "Terraforming 1.0. That is 1.0 from the body. It would sit third or lower, where the guide's table has it incompatible with Agriculture; highly compatible with Extraction.",
     ]);
     // One of them sits lower than second, so the guide's table is named.
     expect(said(why)).toContain(
-      "Also at that port. A port's top two economies always get on (guide p. 69, 71); the guide's table says how a third gets on with them (guide p. 72). That table is its authors' best assessment, not a rule of the game.",
+      "Also at that port. A port's top two economies always get on; the guide's table says how a third gets on with them. That table is its authors' best assessment, not a rule of the game.",
     );
   });
 
   it('Refinery where the port’s only other economy sits second', () => {
     const why = whyOf('refinery-band', 'Graea Hypue OM-H b15-19');
     expect(lines(why, '[data-why-other]')).toEqual([
-      'Industrial 1.4. That is 1.0 from the body (p. 49), +0.4 for major or pristine reserves in the system (p. 56). It would sit second, which does no harm.',
+      'Industrial 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system. It would sit second, which does no harm.',
     ]);
     // Nothing sits lower than second: the guide's table has no part here.
     expect(said(why)).toContain(
-      "Also at that port. A port's top two economies always get on (guide p. 69, 71).",
+      "Also at that port. A port's top two economies always get on.",
     );
     expect(said(why)).not.toContain("the guide's table");
   });
@@ -315,7 +315,7 @@ describe('"Why here?" checked by hand', () => {
       "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots (4).",
     );
     expect(lines(why, '[data-why-economy="Industrial"] [data-way]')[0]).toBe(
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system (p. 56). Built as: Industrial hub or large Industrial settlement.',
+      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Industrial hub or large Industrial settlement.',
     );
   });
 
@@ -328,13 +328,13 @@ describe('"Why here?" checked by hand', () => {
     ]);
     const tourism = said(why.querySelector('[data-why-economy="Tourism"]'));
     expect(tourism).toContain(
-      'A port here starts with 1.4. That is 1.0 from the body (p. 49), +0.4 for a white dwarf in the system (p. 56).',
+      'A port here starts with 1.4. That is 1.0 from the body, +0.4 for a white dwarf in the system.',
     );
     expect(tourism).toContain(
       "Up to 1.4: the port's 1.4; nothing can be built on the ground here. Facilities in orbit add to it.",
     );
     expect(said(why)).toContain(
-      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game (guide p. 93).',
+      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game.',
     );
     expect(said(why.querySelector('[data-why-room]'))).toContain(
       'All 2 bodies known. None of them can be landed on. For the whole system, orbital slots very uncertain with fewer than 7 bodies known; check in game.',
@@ -345,7 +345,7 @@ describe('"Why here?" checked by hand', () => {
     const why = whyOf('none-near-sol', "Witch's Reach");
     expect(why.querySelector('[data-why-pick]')).toBeNull();
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the system None of its bodies are known yet, so nothing can be said of its room. Your first port's place is fixed by the game: look for the flag in the system map (guide p. 65).",
+      "Room in the system None of its bodies are known yet, so nothing can be said of its room. Your first port's place is fixed by the game: look for the flag in the system map.",
     );
   });
 
@@ -363,7 +363,7 @@ describe('"Why here?" checked by hand', () => {
       'In orbit: 0.8. That is 0.8 for the link. Built as: Medical installation or Research Station.',
     );
     expect(hightech).toContain(
-      'A port here starts with 0.0. This body does not give a port High Tech (guide p. 49); facilities bring it.',
+      'A port here starts with 0.0. This body does not give a port High Tech; facilities bring it.',
     );
     expect(hightech).toContain(
       "Up to 0.0: the port's 0.0; nothing can be built on the ground here. Facilities in orbit add to it.",
@@ -376,13 +376,13 @@ describe('"Why here?" checked by hand', () => {
   it('a water world: four bonuses, each with its page, and the guide’s population', () => {
     const why = whyOf('tourism-purest-band', 'Eol Prou PX-U e2-1579');
     expect(lines(why, '[data-way]')).toEqual([
-      'In orbit: 2.4. That is 0.8 for the link, +0.4 for a black hole in the system (p. 56), +0.4 for orbiting a water world (p. 56), +0.4 for a white dwarf in the system (p. 56), +0.4 for a neutron star in the system (p. 57). Built as: Space Bar or Tourist installation.',
+      'In orbit: 2.4. That is 0.8 for the link, +0.4 for a black hole in the system, +0.4 for orbiting a water world, +0.4 for a white dwarf in the system, +0.4 for a neutron star in the system. Built as: Space Bar or Tourist installation.',
     ]);
     expect(lines(why, '[data-why-other]')).toEqual([
-      'Agriculture 1.4. That is 1.0 from the body (p. 49), +0.4 for orbiting a water world (p. 55). It would sit second, which does no harm.',
+      'Agriculture 1.4. That is 1.0 from the body, +0.4 for orbiting a water world. It would sit second, which does no harm.',
     ]);
     expect(said(why)).toContain(
-      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year (guide p. 79). More people means more goods.',
+      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year. More people means more goods.',
     );
   });
 

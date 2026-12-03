@@ -140,6 +140,19 @@ function open(query: string, state: App.PageState = {}) {
   });
 }
 
+const GUIDE_SEEN = 'ed-finder:find-guide-seen:v1';
+/** What "How to read a result" says first, read from its pop-up, shut after. */
+async function guideIntro(): Promise<string> {
+  await fireEvent.click(
+    screen.getByRole('button', { name: 'How to read a result' }),
+  );
+  const guide = await screen.findByRole('dialog', {
+    name: 'How to read a result',
+  });
+  const intro = said(guide.querySelector('.intro'));
+  await fireEvent.click(within(guide).getByRole('button', { name: 'Got it' }));
+  return intro;
+}
 const said = (element: Element | null): string =>
   (element?.textContent ?? '').replace(/\s+/gu, ' ').trim();
 const results = () => screen.getByRole('list', { name: 'System results' });
@@ -153,6 +166,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   queryClient.clear();
   localStorage.clear();
+  // "How to read a result" opens over the page on a first visit. These
+  // tests are of the page beneath it, so the guide counts as seen, except
+  // in the one test of the guide itself.
+  localStorage.setItem(GUIDE_SEEN, 'seen');
   resetFakeMaps();
   forgetMapLeftAt();
   featureGate.enabled = true;
@@ -265,8 +282,17 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.getByText('Showing 10 of 1,000 (results 1–10)'),
     ).toBeInTheDocument();
-    expect(said(document.querySelector('[data-economy-key] p'))).toBe(
-      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'How to read a result' }),
+    );
+    expect(
+      said(
+        (
+          await screen.findByRole('dialog', { name: 'How to read a result' })
+        ).querySelector('.intro'),
+      ),
+    ).toBe(
+      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
     // Each result: one line (name, star, the economy, the body, the room),
     // with its details shut.
@@ -395,7 +421,7 @@ describe('Find by economy on the Explore page', () => {
     ).toBeInTheDocument();
     // A pair has one order of its own: no Strongest or Purest.
     expect(screen.queryByRole('button', { name: 'Purest' })).toBeNull();
-    expect(said(document.querySelector('[data-economy-key]'))).toContain(
+    expect(await guideIntro()).toContain(
       'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given.',
     );
     await waitFor(() =>
@@ -426,7 +452,7 @@ describe('Find by economy on the Explore page', () => {
       }),
     ).toBeInTheDocument();
     expect(said(dialog)).toContain(
-      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system (p. 56). Built as: Refinery hub.',
+      'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
     );
     // The pop-out is the result's: it selects the system, and offers the
     // map and its page.
@@ -496,7 +522,7 @@ describe('Find by economy on the Explore page', () => {
         'Up to 250 LY from inhabited space · the 20,000 systems with the most ground slots',
       ),
     ).toBeInTheDocument();
-    expect(said(document.querySelector('[data-economy-key]'))).toContain(
+    expect(await guideIntro()).toContain(
       'Each result names its strongest economies, and the body where each does best.',
     );
     // Its line names the two, in brief; its details have a table for each
@@ -924,30 +950,66 @@ describe('Find by economy on the Explore page', () => {
     expect(first.querySelector('[data-economy-card]')).toBeNull();
   });
 
-  it('shows "How to read a result" until it is shut, and keeps it shut', async () => {
+  it('opens "How to read a result" over the page once, and again from its button', async () => {
+    localStorage.removeItem(GUIDE_SEEN);
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
       anchor: SOL_ANCHOR,
     });
     await waitFor(() => expect(rows()).toHaveLength(10));
-    const guide =
-      document.querySelector<HTMLDetailsElement>('[data-economy-key]')!;
-    expect(said(guide.querySelector('summary'))).toBe('How to read a result');
-    expect(guide.open).toBe(true);
-    expect(guide.querySelectorAll('li')).toHaveLength(5);
-    // Shut, it is remembered in this browser...
-    guide.open = false;
-    await fireEvent(guide, new Event('toggle'));
-    expect(localStorage.getItem('ed-finder:find-help-seen:v1')).toContain(
-      'shut',
+    // The first time, it opens by itself, over the page.
+    const guide = await screen.findByRole('dialog', {
+      name: 'How to read a result',
+    });
+    expect(guide).toHaveAttribute('aria-modal', 'true');
+    expect(said(guide.querySelector('.intro'))).toBe(
+      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
-    // ...and is shut on the next visit.
+    expect(
+      [...guide.querySelectorAll('li strong')].map((lead) => said(lead)),
+    ).toEqual([
+      'The line.',
+      'Details',
+      'Why here?',
+      'Colours.',
+      'Dotted words.',
+    ]);
+    const gotIt = within(guide).getByRole('button', { name: 'Got it' });
+    await waitFor(() => expect(gotIt).toHaveFocus());
+    // It takes no room on the page itself: only its button is there.
+    const button = screen.getByRole('button', {
+      name: 'How to read a result',
+    });
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+    await fireEvent.click(gotIt);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(localStorage.getItem('ed-finder:find-guide-seen:v1')).toContain(
+      'seen',
+    );
+    // Its button opens it again; Escape shuts it.
+    await fireEvent.click(button);
+    expect(
+      await screen.findByRole('dialog', { name: 'How to read a result' }),
+    ).toBeInTheDocument();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // On the next visit, it does not open by itself.
     cleanup();
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
       anchor: SOL_ANCHOR,
     });
     await waitFor(() => expect(rows()).toHaveLength(10));
     expect(
-      document.querySelector<HTMLDetailsElement>('[data-economy-key]')!.open,
-    ).toBe(false);
+      screen.getByRole('button', { name: 'How to read a result' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not open "How to read a result" by itself on the old Find', async () => {
+    open(`page_size=10&${NEAR_SOL}`, { anchor: SOL_ANCHOR });
+    await screen.findByRole('heading', { name: 'Near Sol' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'How to read a result' }),
+    ).toBeNull();
   });
 });

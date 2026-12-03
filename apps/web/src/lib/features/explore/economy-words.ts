@@ -51,28 +51,14 @@ export const signedAmount = (delta: number): string =>
 
 const whole = (value: number): string => value.toLocaleString('en-US');
 
-/** "p. 56" or "p. 88, 93"; nothing for no pages. */
+/**
+ * "p. 56" or "p. 88, 93"; nothing for no pages. The guide's pages are named
+ * in one place only, the rules behind the numbers at the foot of "Why
+ * here?": in every sentence they were more than most players want to read.
+ */
 export const pagesWords = (
   pages: readonly number[] | null | undefined,
 ): string => (pages?.length ? `p. ${pages.join(', ')}` : '');
-
-/** " (guide p. 93)", or nothing where the answer names no page. */
-export function guidePage(
-  context: Pick<EconomyFindContext, 'guide_pages'>,
-  note: string,
-): string {
-  const pages = pagesWords(context.guide_pages[note]);
-  return pages ? ` (guide ${pages})` : '';
-}
-
-/** " (p. 49)": a page inside a sum, as its bonuses name theirs. */
-export function pageNote(
-  context: Pick<EconomyFindContext, 'guide_pages'>,
-  note: string,
-): string {
-  const pages = pagesWords(context.guide_pages[note]);
-  return pages ? ` (${pages})` : '';
-}
 
 // -- bodies ---------------------------------------------------------------------------
 
@@ -174,12 +160,11 @@ export const CONDITION_WORDS: Readonly<Record<string, string>> = {
 export const conditionWords = (condition: string): string =>
   CONDITION_WORDS[condition] ?? condition.replaceAll('_', ' ');
 
-/** "+0.4 for a white dwarf in the system (p. 56)". */
+/** "+0.4 for a white dwarf in the system". */
 export function modifierWords(
-  modifier: EconomyCardItem['modifiers'][number],
+  modifier: Pick<EconomyCardItem['modifiers'][number], 'condition' | 'delta'>,
 ): string {
-  const pages = pagesWords(modifier.pages);
-  return `${signedAmount(modifier.delta)} for ${conditionWords(modifier.condition)}${pages ? ` (${pages})` : ''}`;
+  return `${signedAmount(modifier.delta)} for ${conditionWords(modifier.condition)}`;
 }
 
 /**
@@ -461,16 +446,15 @@ export function signalsWords(
 export function warningWords(
   warning: EconomyCardPick['warnings'][number],
   pick: Pick<EconomyCardPick, 'body'>,
-  context: Pick<EconomyFindContext, 'guide_pages'>,
 ): string {
   const known: string = warning;
   if (warning === 'orbit_drift_star')
-    return `Take care in orbit: sites around a ${BODY_KIND_WORDS[pick.body.kind] ?? 'star of this kind'} can move out of reach, a bug in the game${guidePage(context, 'orbit_drift')}.`;
+    return `Take care in orbit: sites around a ${BODY_KIND_WORDS[pick.body.kind] ?? 'star of this kind'} can move out of reach, a bug in the game.`;
   // The galaxy data says which bodies are a pair, not how close they are.
   if (warning === 'orbit_drift_pair')
-    return `Take care in orbit: ${pick.body.name} is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game${guidePage(context, 'orbit_drift')}.`;
+    return `Take care in orbit: ${pick.body.name} is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.`;
   if (warning === 'planetary_farm_port_bug')
-    return `Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game${guidePage(context, 'planetary_farm_port_bug')}. A port in orbit does not have it.`;
+    return `Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.`;
   // A warning this page has no words for yet is shown as the API names it,
   // never as one of the others.
   return `Take care: ${known.replaceAll('_', ' ')}.`;
@@ -488,7 +472,6 @@ export function peopleWords(people: number): string {
 /** What the guide measured ports to grow to at this kind of body. */
 export function populationWords(
   pick: Pick<EconomyCardPick, 'population' | 'body'>,
-  context: Pick<EconomyFindContext, 'guide_pages'>,
 ): string | null {
   if (!pick.population.length) return null;
   const kind = BODY_KIND_WORDS[pick.body.kind] ?? pick.body.kind;
@@ -497,7 +480,7 @@ export function populationWords(
       ? `a ${row.port} port growing to about ${peopleWords(row.people)} people in about a year`
       : `a ${row.port} port to about ${peopleWords(row.people)}`,
   );
-  return `People: at ${/^[aeiou]/iu.test(kind) ? 'an' : 'a'} ${kind}, the guide measured ${inWords(rows, 'and')}${guidePage(context, 'population')}. More people means more goods.`;
+  return `People: at ${/^[aeiou]/iu.test(kind) ? 'an' : 'a'} ${kind}, the guide measured ${inWords(rows, 'and')}. More people means more goods.`;
 }
 
 // -- the system's room, and its place in the list ---------------------------------------------
@@ -661,7 +644,7 @@ export function scopeWords(asked: {
  * counts only the ground slots it is given.
  */
 export function keyWords(
-  context: Pick<EconomyFindContext, 'economies' | 'guide_pages'>,
+  context: Pick<EconomyFindContext, 'economies'>,
 ): string {
   const asked = context.economies.length;
   const names =
@@ -671,7 +654,7 @@ export function keyWords(
         ? 'Each result names the body where the economy does best.'
         : 'Each result names the one body that suits both economies best.';
   const slots = asked > 1 ? 'the economy is given' : 'it has';
-  return `${names} "Up to" is what a port there starts with, plus a facility on every ground slot ${slots}. Your first port's place is fixed by the game: the flag in the system map${guidePage(context, 'first_port')}.`;
+  return `${names} "Up to" is what a port there starts with, plus a facility on every ground slot ${slots}. Your first port's place is fixed by the game: the flag in the system map.`;
 }
 
 /**
@@ -699,11 +682,8 @@ export function alternativesWords(
 }
 
 /** "Why here?": which ports "port starts with" is true of. */
-export function specialisedPortWords(
-  context: Pick<EconomyFindContext, 'guide_pages'>,
-): string {
-  return `"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body${guidePage(context, 'specialised_port')}.`;
-}
+export const SPECIALISED_PORT_WORDS =
+  '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.';
 
 /**
  * Why a search found nothing, as far as the page can tell. With body
@@ -749,15 +729,35 @@ export const HELP = {
 } as const;
 
 /**
- * The short guide to a result, under "How to read a result". It is open the
- * first time someone uses the page, and stays shut once they shut it.
+ * The short guide to a result, "How to read a result". It opens over the
+ * page the first time someone uses it, and after that only when asked for.
  */
-export const HOW_TO_READ: readonly string[] = [
-  'Each line is a system. In colour: the economy, and how far it can be built up there ("up to"); then the body to build at.',
-  '"Details" opens the numbers behind it: what each facility adds, what a port there starts with, the port\'s other economies, and the system\'s room. Lines in yellow are things to take care of.',
-  '"Why here?" shows how every number is made up, with the page of the guide it comes from.',
-  "Each economy keeps its own colour wherever it is named. A dot beside another economy is the guide's table of how a third economy gets on with the top two: green well, yellow fairly, orange badly, red not at all. The words beside it say the same.",
-  'Point at, or tap, a word with a dotted line under it to see what it means.',
+export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
+  {
+    lead: 'The line.',
+    words:
+      'Each line is a system. In colour, the economy and how far it can be built up there ("up to"); then the body to build at, and the room in the system.',
+  },
+  {
+    lead: 'Details',
+    words:
+      "opens the numbers behind the line: what each facility adds, what a port there starts with, the port's other economies, and the system's room. Lines in yellow are things to take care of.",
+  },
+  {
+    lead: 'Why here?',
+    words:
+      "shows how every number is made up. At its foot are the guide's rules behind them, each with its page in the guide.",
+  },
+  {
+    lead: 'Colours.',
+    words:
+      "Each economy keeps its own colour wherever it is named. A dot beside another economy is the guide's table of how a third economy gets on with the top two: green well, yellow fairly, orange badly, red not at all. The words beside it say the same.",
+  },
+  {
+    lead: 'Dotted words.',
+    words:
+      'Point at, or tap, a word with a dotted line under it to see what it means.',
+  },
 ];
 
 /** One economy on a result's line, or several that stand level. */
