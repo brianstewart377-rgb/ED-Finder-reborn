@@ -24,6 +24,7 @@ export const PERSISTENCE_KEYS = {
   selectedSystem: 'ed-finder:selected-system-context',
   density: 'ed_density_v1',
   mapLayers: 'ed-finder:map-layers:v1',
+  findHelpSeen: 'ed-finder:find-help-seen:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -42,6 +43,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.selectedSystem,
   PERSISTENCE_KEYS.density,
   PERSISTENCE_KEYS.mapLayers,
+  PERSISTENCE_KEYS.findHelpSeen,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;

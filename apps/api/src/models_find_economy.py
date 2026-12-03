@@ -284,10 +284,12 @@ class EconomyCard(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     # One for an economy or a pair; with no economy asked for, the system's
-    # two strongest economies, each with its own body. Empty where the
-    # system has no body that suits, or no known bodies.
+    # two strongest economies and any that stand level with the second,
+    # each with its own body. Empty where the system has no body that suits,
+    # or no known bodies.
     picks:      list[CardPick]
-    # With no economy asked for: the economies level with the last shown.
+    # Always empty: the economies level with the last shown are picks
+    # themselves. Kept so that a page loaded before still reads the answer.
     also_level: list[EconomyName]
     room:       CardRoom
     # False where the galaxy tables, read now, do not give what the search's

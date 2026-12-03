@@ -93,7 +93,8 @@ Step 6 is built in parts:
   nearest first. Its cards, and those of the search across the band with no
   economy, show the system's two strongest economies. That is now defined:
   the two economies whose best body stands highest in the Strongest order;
-  economies that stand level are shown as level.
+  economies that stand level are shown as level, and since 3 December every
+  one level with the second is shown too.
 - **The page** (built 3 December): the economy and pair picker, Strongest
   and Purest, a card for each result and its "Why here?", with three browser
   journeys played from what the live site answered that day. It is the
@@ -109,13 +110,20 @@ Step 6 is built in parts:
 - **To do:** the owner's look at the page on the live site; then make it the
   page Find opens with, and add its searches to the warm-up that runs after
   each deploy and each nightly job.
-- **Asked of the owner** (3 December): Purest, as built in step 3, counts
-  only economies in third place or lower, so a port with one other economy
-  stands level with a pure market and the stronger of the two is listed
-  first. Of the ten "purest" Refinery systems near Sol, all ten have
-  Industrial as a second economy. The page says what the order does. Whether
-  pure markets should come first is his to decide; it would change the
-  stored order, so the nightly work would write every system again.
+- **Decided 3 December** (the owner left both to Claude): Purest stays as
+  built in step 3. It counts only economies in third place or lower, so a
+  port with one other economy stands level with a pure market, and the
+  stronger of the two is listed first: the guide says the top two
+  economies of a port can be mixed "without any negative repercussions"
+  (p. 69). The page says what the order does. And "no signals on record"
+  stays in "Why here?" only, not on every card.
+- **The owner's first look** (3 December): too much on each result, too
+  little to say what the words mean, and everything in one colour. So each
+  result is now one line (the economy in its colour, how far it goes, the
+  body), with its numbers under "Details"; the words have help when
+  pointed at or tapped; "How to read a result" is open on a first visit;
+  and the economies that stand level with a system's second strongest are
+  shown with it (the API sends them).
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

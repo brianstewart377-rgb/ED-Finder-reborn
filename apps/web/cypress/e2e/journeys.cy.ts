@@ -422,9 +422,18 @@ describe('What a visitor does', () => {
     );
     cy.contains('Showing 10 of 1,000 (results 1–10)');
     cy.get('[data-system-result]').should('have.length', 10);
+    // The short guide is open on a first visit.
+    cy.get('[data-economy-key]').should('contain.text', 'How to read a result');
+    cy.get('[data-economy-key]').should('have.attr', 'open');
     cy.get(`li[data-system-result="${HD_52057}"]`).within(() => {
       cy.contains('HD 52057');
-      cy.contains('51 bodies · 33 landable');
+      // One line: the economy, how far it goes, the body, the room.
+      cy.contains(
+        '[data-economy-summary]',
+        'Refinery up to 9.8 at HD 52057 16 i · 51 bodies · 33 landable',
+      );
+      cy.get('[data-economy-card]').should('not.exist');
+      cy.contains('button', 'Details').click();
       cy.contains('Build at HD 52057 16 i, Rocky body');
       cy.contains('7 or more ground slots (predicted)');
       // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
@@ -437,6 +446,14 @@ describe('What a visitor does', () => {
       });
       cy.contains('Nothing else at that port: a pure market.');
       cy.contains('orbital slots probably 58 to 77 across these 51 bodies');
+      // A word's meaning, with the pointer on it.
+      cy.contains('th button', 'Up to').trigger('mouseenter');
+      cy.get('[role=tooltip]').should(
+        'contain.text',
+        'How far the economy can be built up here',
+      );
+      cy.contains('th button', 'Up to').trigger('mouseleave');
+      cy.get('[role=tooltip]').should('not.exist');
       cy.contains('button', 'Why here?').click();
     });
     cy.wait('@chosen');
@@ -503,6 +520,10 @@ describe('What a visitor does', () => {
       .should('contain.text', 'Col 285 Sector NU-C b27-10');
     // Each result of this order has one other economy, which sits second
     // and does no harm, and none below it.
+    cy.get('[data-details-toggle]').should('have.length', 10);
+    cy.get('[data-details-toggle]').each(($button) => {
+      cy.wrap($button).click();
+    });
     cy.get('[data-system-result] .also').should(($lines) => {
       expect($lines).to.have.length(10);
       for (const line of $lines.toArray())
@@ -534,7 +555,12 @@ describe('What a visitor does', () => {
       .first()
       .within(() => {
         // The first system is the same one as for Refinery alone, at the
-        // same body: its card is the pair's once it names the pair.
+        // same body: its line is the pair's once it names the pair.
+        cy.contains(
+          '[data-economy-summary]',
+          'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2',
+        );
+        cy.contains('button', 'Details').click();
         cy.contains('.kit-chip', 'Industrial + Refinery');
         cy.contains('Col 285 Sector GD-F b26-1');
         cy.contains('Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world');
