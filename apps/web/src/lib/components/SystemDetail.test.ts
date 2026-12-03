@@ -182,9 +182,13 @@ describe('shared system detail', () => {
     expect(
       within(bodies).getByRole('list', { name: 'System bodies' }),
     ).toBeVisible();
-    // A one-line heading: the name is already the page's title.
+    // Its heading is for screen readers: the tab says what it is, and the
+    // room is the map's. The number of bodies is beside the list.
     expect(
       within(bodies).getByRole('heading', { level: 2, name: 'System map' }),
+    ).toHaveClass('system-map-title');
+    expect(
+      within(bodies).getByText(/catalogue bodies\. Select one/u),
     ).toBeVisible();
     // The key is folded away under the map until it is asked for.
     const key = within(bodies).getByText(
@@ -209,6 +213,77 @@ describe('shared system detail', () => {
     const stations = await openTab('Stations');
     expect(within(stations).getByText('Reference Port')).toBeVisible();
     expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(3);
+  });
+
+  it('fits the map to the Bodies tab, which is as tall as the window below its tabs', async () => {
+    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
+    const window_ = { width: window.innerWidth, height: window.innerHeight };
+    const size = (width: number, height: number) => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: width,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: height,
+      });
+      window.dispatchEvent(new Event('resize'));
+    };
+    try {
+      size(1754, 934);
+      render(SystemDetailTestHost, {
+        props: { id64: parseId64('10477373803') },
+      });
+      const bodies = await openTab('Bodies');
+      expect(bodies).toHaveClass('bodies-tab');
+      const section = bodies.querySelector<HTMLElement>('.system-map-panel')!;
+      const stage = bodies.querySelector<HTMLElement>('.system-map-stage')!;
+      // The tab 846 pixels tall from 225 down (a window 934 tall, scrolled
+      // to the tabs); the map's buttons take it to 360, and the key under
+      // the map ends 35 pixels below it.
+      let tall = 846;
+      Object.defineProperty(bodies, 'clientHeight', {
+        configurable: true,
+        get: () => tall,
+      });
+      vi.spyOn(bodies, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 98, y: 225, width: 1600, height: 846 }),
+      );
+      vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 98, y: 360, width: 1210, height: 405 }),
+      );
+      vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 98, y: 235, width: 1600, height: 565 }),
+      );
+      const height = () =>
+        section.style.getPropertyValue('--system-map-height');
+      size(1754, 934);
+      // 846, less the 135 above the map and the 35 below it: 676, where it
+      // was 405.
+      await waitFor(() => expect(height()).toBe('676px'));
+      // Scrolled within the tab, the same.
+      bodies.scrollTop = 40;
+      size(1754, 934);
+      expect(height()).toBe('676px');
+      bodies.scrollTop = 0;
+      // A shorter tab: never less than 22rem.
+      tall = 400;
+      size(1754, 500);
+      await waitFor(() => expect(height()).toBe('352px'));
+      // With the key open, the map keeps its height.
+      tall = 846;
+      bodies.querySelector<HTMLDetailsElement>('.system-map-key')!.open = true;
+      size(1754, 934);
+      expect(height()).toBe('352px');
+      bodies.querySelector<HTMLDetailsElement>('.system-map-key')!.open = false;
+      size(1754, 934);
+      await waitFor(() => expect(height()).toBe('676px'));
+      // Where the list goes under the map, the map keeps its own height.
+      size(900, 934);
+      await waitFor(() => expect(height()).toBe(''));
+    } finally {
+      size(window_.width, window_.height);
+    }
   });
 
   it('automatically activates arrow, Home and End navigation with roving focus and wraparound', async () => {

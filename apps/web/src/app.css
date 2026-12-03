@@ -890,28 +890,20 @@ footer {
 .system-map-panel {
   margin-top: 2rem;
 }
-/* In Inspect's Bodies tab the map is the first thing, and its height is what
-   is left of the tab's own height after the one-line heading, the toolbar
-   and the closed map key, so the whole map, and the column beside it, show
-   without scrolling. */
+/* In Inspect's Bodies tab the map is the first thing. This height is where
+   it starts; the page then sets it to fill the tab, which is as tall as the
+   window below the tabs, so the whole map and the column beside it show. */
 [role='tabpanel'] > .system-map-panel {
   --system-map-height: clamp(18rem, calc(min(70dvh, 54rem) - 12rem), 44rem);
   margin-top: 0;
 }
-.system-map-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem 1rem;
-}
-.system-map-heading h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-.system-map-heading > span {
-  color: var(--neon);
-  font-size: 0.76rem;
+/* Only for screen readers: the Bodies tab says what the map is. */
+.system-map-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 .system-map-truth-note {
@@ -922,7 +914,6 @@ footer {
 .system-map-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem);
-  border-top: 1px solid var(--line);
 }
 .system-map-main {
   min-width: 0;
