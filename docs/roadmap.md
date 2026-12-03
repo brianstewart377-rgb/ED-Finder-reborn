@@ -124,6 +124,11 @@ Step 6 is built in parts:
   pointed at or tapped; "How to read a result" is open on a first visit;
   and the economies that stand level with a system's second strongest are
   shown with it (the API sends them).
+- **His second look** (3 December): "How to read a result" took room above
+  the list. It now opens over the page once, the first time, and after
+  that from a small button. And the guide's page numbers, which were in
+  nearly every sentence, are now only in the rules at the foot of "Why
+  here?".
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

@@ -116,12 +116,12 @@ export const density = createPersistedStore({
   persistInitial: true,
 });
 /**
- * Whether this browser has shut Find's short guide, "How to read a result".
- * Not part of the application stores: nothing else reads it, and it is not
- * synced with a profile.
+ * Whether this browser has seen Find's short guide, "How to read a result",
+ * which opens by itself only until it has. Not part of the application
+ * stores: nothing else reads it, and it is not synced with a profile.
  */
-export const findHelpSeen = createPersistedStore({
-  key: PERSISTENCE_KEYS.findHelpSeen,
+export const findGuideSeen = createPersistedStore({
+  key: PERSISTENCE_KEYS.findGuideSeen,
   initial: () => '',
   codec: rawStringCodec(),
   crossTab: CROSS_TAB,

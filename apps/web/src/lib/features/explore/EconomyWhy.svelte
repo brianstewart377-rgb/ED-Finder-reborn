@@ -17,19 +17,17 @@
     facilityWords,
     groundSlotsWords,
     groundSum,
-    guidePage,
     itemSum,
     landableWords,
     LEVEL_WORDS,
     orbitalWords,
     outOfStepWords,
-    pageNote,
     placeWords,
     populationWords,
     reserveRangeWords,
     ruleWords,
     signalsWords,
-    specialisedPortWords,
+    SPECIALISED_PORT_WORDS,
     WAY_WORDS,
     warningWords,
   } from './economy-words';
@@ -46,10 +44,8 @@
   } = $props();
 
   const card = $derived(system.card);
-  // What a body gives a port, with the guide's page for that table.
-  const fromTheBody = $derived(
-    `${BASE_WORDS.port}${pageNote(context, 'body_economies')}`,
-  );
+  // What a body gives a port.
+  const fromTheBody = BASE_WORDS.port;
 
   /** The rules one card cites, in the rulebook's order. */
   const rules = $derived.by((): EconomyRule[] => {
@@ -107,7 +103,7 @@
     {#each card.picks as pick, position (position)}
       {@const arrival = arrivalWords(pick.body)}
       {@const signals = signalsWords(pick)}
-      {@const people = populationWords(pick, context)}
+      {@const people = populationWords(pick)}
       <section class="why-pick" data-why-pick={pick.economies.join('+')}>
         <h3>
           {economiesLabel(pick.economies)} at {pick.body.name}
@@ -140,7 +136,7 @@
                   That is {itemSum(way, BASE_WORDS.way)}.{built
                     ? ` Built as: ${built}.`
                     : way.where === 'nested'
-                      ? ` A small port passes its economy on to the main one${guidePage(context, 'nested_port')}.`
+                      ? ` A small port passes its economy on to the main one.`
                       : ''}
                 </li>
               {/each}
@@ -154,9 +150,8 @@
               {#if numbers.port_start}
                 That is {itemSum(numbers.port_start, fromTheBody)}.
               {:else}
-                This body does not give a port {economyLabel(
-                  numbers.economy,
-                )}{guidePage(context, 'body_economies')}; facilities bring it.
+                This body does not give a port {economyLabel(numbers.economy)};
+                facilities bring it.
               {/if}
             </p>
             <p>
@@ -175,20 +170,19 @@
           "Up to" counts ground slots only: nobody knows how many orbital slots
           one body has until it is checked in game.{pick.body
             .ground_slots_at_limit
-            ? ` The ground-slot rule stops at ${pick.body.ground_slots}; a few bodies have more${guidePage(context, 'ground_slots')}, and then "up to" is higher.`
+            ? ` The ground-slot rule stops at ${pick.body.ground_slots}; a few bodies have more, and then "up to" is higher.`
             : ''}
         </p>
         <p class="why-body" data-why-colony-port>
-          {specialisedPortWords(context)}
+          {SPECIALISED_PORT_WORDS}
         </p>
         {#if pick.also_at_that_port.length}
           <p>
             <strong>Also at that port.</strong> A port's top two economies
-            always get on{guidePage(
-              context,
-              'top_two',
-            )}{pick.also_at_that_port.some((other) => other.marks.length > 0)
-              ? `; the guide's table says how a third gets on with them${guidePage(context, 'third_economies')}. That table is its authors' best assessment, not a rule of the game.`
+            always get on{pick.also_at_that_port.some(
+              (other) => other.marks.length > 0,
+            )
+              ? "; the guide's table says how a third gets on with them. That table is its authors' best assessment, not a rule of the game."
               : '.'}
           </p>
           <ul>
@@ -204,8 +198,8 @@
           </ul>
         {:else}
           <p>
-            <strong>Nothing else at that port.</strong> A port here starts with
-            no other economy{guidePage(context, 'pure_market')}.
+            <strong>Nothing else at that port.</strong> A port here starts with no
+            other economy.
           </p>
         {/if}
         {#if signals}<p data-why-signals>{signals}</p>{/if}
@@ -222,7 +216,7 @@
           </p>
         {/if}
         {#each pick.warnings as warning (warning)}
-          <p class="take-care">{warningWords(warning, pick, context)}</p>
+          <p class="take-care">{warningWords(warning, pick)}</p>
         {/each}
         {#if people}<p>{people}</p>{/if}
       </section>
@@ -246,7 +240,7 @@
       {/if}
       <p>
         Your first port's place is fixed by the game: look for the flag in the
-        system map{guidePage(context, 'first_port')}.
+        system map.
       </p>
     </section>
     {#if !card.in_step}<p class="take-care">{outOfStepWords(context)}</p>{/if}

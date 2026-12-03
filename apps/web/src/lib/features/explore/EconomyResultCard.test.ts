@@ -268,9 +268,7 @@ describe('a result of Find by economy', () => {
           );
           const warnings = [...card.querySelectorAll('[data-card-warning]')];
           expect(warnings.map((warning) => said(warning))).toEqual(
-            pick.warnings.map((warning) =>
-              warningWords(warning, pick, answer.economy),
-            ),
+            pick.warnings.map((warning) => warningWords(warning, pick)),
           );
         } else {
           // With no economy asked for, what is not known of either pick is
@@ -470,7 +468,7 @@ describe('cards checked by hand', () => {
         said(note),
       ),
     ).toEqual([
-      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game (guide p. 88, 93). A port in orbit does not have it.",
+      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.",
     ]);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
       'Room: 38 ground slots predicted in the system; orbital slots probably 33 to 45 across these 28 bodies; check each body in game.',
@@ -545,7 +543,7 @@ describe('cards checked by hand', () => {
         said(note),
       ),
     ).toEqual([
-      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game (guide p. 93).',
+      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game.',
     ]);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
       'Room: nothing to land on in the system; orbital slots very uncertain with fewer than 7 bodies known; check in game.',
@@ -619,7 +617,7 @@ describe('cards checked by hand', () => {
         said(note),
       ),
     ).toEqual([
-      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game (guide p. 93).',
+      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.',
     ]);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
       'Room: 48 ground slots predicted in the system; orbital slots probably 47 to 63 across these 41 bodies; check each body in game.',
@@ -643,7 +641,7 @@ describe('cards checked by hand', () => {
     );
     expect(card.querySelector('.also .other[data-compatibility]')).toBeNull();
     expect(said(card)).toContain(
-      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year (guide p. 79). More people means more goods.',
+      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year. More people means more goods.',
     );
   });
 

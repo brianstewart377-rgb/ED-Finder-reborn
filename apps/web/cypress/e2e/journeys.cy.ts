@@ -108,6 +108,12 @@ function theSystemsPageAnswers(): void {
  * on 3 December 2026. A search nothing was recorded for is left to the
  * catch-all above, which fails the journey.
  */
+/** "How to read a result" opens over the page on a first visit: shut it. */
+function shutTheGuide(): void {
+  cy.contains('[role=dialog] button', 'Got it').click();
+  cy.get('[role=dialog]').should('not.exist');
+}
+
 function findByEconomyAnswers(): void {
   const recorded: Array<[string, Record<string, unknown>]> = [
     [
@@ -422,9 +428,13 @@ describe('What a visitor does', () => {
     );
     cy.contains('Showing 10 of 1,000 (results 1–10)');
     cy.get('[data-system-result]').should('have.length', 10);
-    // The short guide is open on a first visit.
-    cy.get('[data-economy-key]').should('contain.text', 'How to read a result');
-    cy.get('[data-economy-key]').should('have.attr', 'open');
+    // The short guide opens over the page on a first visit, and shuts.
+    cy.get('[role=dialog]')
+      .should('contain.text', 'How to read a result')
+      .and('contain.text', 'Dotted words.');
+    cy.contains('[role=dialog] button', 'Got it').click();
+    cy.get('[role=dialog]').should('not.exist');
+    cy.contains('button', 'How to read a result').should('be.visible');
     cy.get(`li[data-system-result="${HD_52057}"]`).within(() => {
       cy.contains('HD 52057');
       // One line: the economy, how far it goes, the body, the room.
@@ -466,15 +476,15 @@ describe('What a visitor does', () => {
       cy.contains('h3', 'Refinery at HD 52057 16 i');
       // Each number, as it is made up, with the guide's page.
       cy.contains(
-        'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system (p. 56). Built as: Refinery hub.',
+        'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
       );
       cy.contains(
-        'A port here starts with 1.4. That is 1.0 from the body (p. 49), +0.4 for major or pristine reserves in the system (p. 56).',
+        'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
       );
       cy.contains("Up to 9.8: the port's 1.4, plus 7 × 1.2");
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
-      cy.contains('look for the flag in the system map (guide p. 65)');
+      cy.contains('look for the flag in the system map');
       cy.contains('button', 'Show on map');
       cy.contains('a', 'Inspect');
     });
@@ -488,6 +498,7 @@ describe('What a visitor does', () => {
     suggestionsForSol();
     visit('/explore?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
+    shutTheGuide();
     searchNearSol();
     cy.wait('@economy');
 
@@ -536,6 +547,7 @@ describe('What a visitor does', () => {
     suggestionsForSol();
     visit('/explore?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
+    shutTheGuide();
     searchNearSol();
     cy.wait('@economy');
     cy.contains('label', 'Together with').find('select').select('Industrial');
@@ -548,9 +560,13 @@ describe('What a visitor does', () => {
     cy.location('search').should('include', 'economy=Industrial+Refinery');
     // A pair has one order of its own.
     cy.contains('button', 'Purest').should('not.exist');
+    // The guide says what a pair's result names.
+    cy.contains('button', 'How to read a result').click();
     cy.contains(
+      '[role=dialog]',
       'Each result names the one body that suits both economies best.',
     );
+    shutTheGuide();
     cy.get('[data-system-result]')
       .first()
       .within(() => {

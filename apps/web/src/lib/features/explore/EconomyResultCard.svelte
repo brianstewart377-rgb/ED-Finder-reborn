@@ -80,7 +80,7 @@
     const said: string[] = [];
     for (const pick of card?.picks ?? [])
       for (const warning of pick.warnings) {
-        const words = warningWords(warning, pick, context);
+        const words = warningWords(warning, pick);
         if (!said.includes(words)) said.push(words);
       }
     return said;
@@ -197,7 +197,7 @@
     {:else}
       {#each card.picks as pick, position (position)}
         {@const notKnown = unknownWords(pick)}
-        {@const people = populationWords(pick, context)}
+        {@const people = populationWords(pick)}
         {@const shares = sharesWords(pick)}
         {@const noGround = noGroundWords(pick.numbers)}
         <section class="pick" data-card-pick={pick.economies.join('+')}>
@@ -243,7 +243,7 @@
           {/if}
           {#each pick.warnings as warning (warning)}
             <p class="card-note take-care" data-card-warning={warning}>
-              {warningWords(warning, pick, context)}
+              {warningWords(warning, pick)}
             </p>
           {/each}
           {#if people}<p class="card-note">{people}</p>{/if}

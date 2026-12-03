@@ -18,7 +18,6 @@ import {
   HOW_TO_READ,
   groundSlotsWords,
   groundSum,
-  guidePage,
   inWords,
   itemSum,
   keyWords,
@@ -45,7 +44,7 @@ import {
   sharesWords,
   signalsWords,
   signedAmount,
-  specialisedPortWords,
+  SPECIALISED_PORT_WORDS,
   summaryPlaces,
   summaryWords,
   systemGroundWords,
@@ -108,8 +107,6 @@ describe('numbers and lists, as the guide writes them', () => {
       '',
       '',
     ]);
-    expect(guidePage(context, 'first_port')).toBe(' (guide p. 65)');
-    expect(guidePage(context, 'no such note')).toBe('');
   });
 
   it('writes people in millions and billions', () => {
@@ -226,14 +223,12 @@ describe('how a number is made up', () => {
       modifierWords({
         condition: 'system_with_white_dwarf',
         delta: 0.4,
-        pages: [56],
       }),
-    ).toBe('+0.4 for a white dwarf in the system (p. 56)');
+    ).toBe('+0.4 for a white dwarf in the system');
     expect(
       modifierWords({
         condition: 'on_or_orbiting_icy_body',
         delta: -0.4,
-        pages: [],
       }),
     ).toBe('−0.4 for an icy body');
     // What is orbited is said as that: nothing is built on such a world.
@@ -241,9 +236,8 @@ describe('how a number is made up', () => {
       modifierWords({
         condition: 'orbiting_earth_like_world',
         delta: 0.4,
-        pages: [56],
       }),
-    ).toBe('+0.4 for orbiting an Earth-like world (p. 56)');
+    ).toBe('+0.4 for orbiting an Earth-like world');
   });
 
   it('adds every way of every recorded card up to the number shown', () => {
@@ -554,31 +548,31 @@ describe('what is not known, and what to take care with', () => {
     expect(words).not.toMatch(/not scanned|unscanned/iu);
   });
 
-  it('says each warning gently, with the guide’s page', () => {
+  it('says each warning gently', () => {
     // Each said of a recorded pick that carries it.
     const dwarf = pickAt('Charick Drift A');
     expect(dwarf.warnings).toEqual(['orbit_drift_star']);
-    expect(warningWords('orbit_drift_star', dwarf, context)).toBe(
-      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game (guide p. 93).',
+    expect(warningWords('orbit_drift_star', dwarf)).toBe(
+      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game.',
     );
     const hole = pickAt('Floarps AA-A g17 A');
     expect(hole.warnings).toEqual(['orbit_drift_star']);
-    expect(warningWords('orbit_drift_star', hole, context)).toBe(
-      'Take care in orbit: sites around a black hole can move out of reach, a bug in the game (guide p. 93).',
+    expect(warningWords('orbit_drift_star', hole)).toBe(
+      'Take care in orbit: sites around a black hole can move out of reach, a bug in the game.',
     );
     const paired = pickAt('Eol Prou GG-Y f32 B 5');
     expect(paired.warnings).toEqual(['orbit_drift_pair']);
-    expect(warningWords('orbit_drift_pair', paired, context)).toBe(
-      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game (guide p. 93).',
+    expect(warningWords('orbit_drift_pair', paired)).toBe(
+      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.',
     );
     const farm = pickAt('HIP 40136 A 4');
     expect(farm.warnings).toEqual(['planetary_farm_port_bug']);
-    expect(warningWords('planetary_farm_port_bug', farm, context)).toBe(
-      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game (guide p. 88, 93). A port in orbit does not have it.",
+    expect(warningWords('planetary_farm_port_bug', farm)).toBe(
+      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.",
     );
     // A warning this page has no words for yet is shown as the API names
     // it, never as one of the others.
-    expect(warningWords('some_new_bug' as never, farm, context)).toBe(
+    expect(warningWords('some_new_bug' as never, farm)).toBe(
       'Take care: some new bug.',
     );
   });
@@ -586,31 +580,26 @@ describe('what is not known, and what to take care with', () => {
   it('gives the guide’s measured populations where a pick has them', () => {
     let measured = 0;
     for (const pick of picks) {
-      expect(populationWords(pick, context) !== null).toBe(
-        pick.population.length > 0,
-      );
+      expect(populationWords(pick) !== null).toBe(pick.population.length > 0);
       measured += pick.population.length > 0 ? 1 : 0;
     }
     expect(measured).toBeGreaterThan(0);
     // By hand: a water world, where the guide measured 1,825 million.
-    expect(populationWords(pickAt('Eol Prou PX-U e2-1579 B 1'), context)).toBe(
-      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year (guide p. 79). More people means more goods.',
+    expect(populationWords(pickAt('Eol Prou PX-U e2-1579 B 1'))).toBe(
+      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year. More people means more goods.',
     );
     // No recorded answer has an Earth-like world. Its two rows are the
     // rulebook's (RB-0024), written out here.
     expect(
-      populationWords(
-        {
-          body: { ...pickAt('HD 52057 16 i').body, kind: 'earth_like_world' },
-          population: [
-            { port: 'Tier 3 orbital', people: 3_100_000_000 },
-            { port: 'Tier 2 orbital', people: 100_000_000 },
-          ],
-        },
-        context,
-      ),
+      populationWords({
+        body: { ...pickAt('HD 52057 16 i').body, kind: 'earth_like_world' },
+        population: [
+          { port: 'Tier 3 orbital', people: 3_100_000_000 },
+          { port: 'Tier 2 orbital', people: 100_000_000 },
+        ],
+      }),
     ).toBe(
-      'People: at an Earth-like world, the guide measured a Tier 3 orbital port growing to about 3.1 billion people in about a year and a Tier 2 orbital port to about 100 million (guide p. 79). More people means more goods.',
+      'People: at an Earth-like world, the guide measured a Tier 3 orbital port growing to about 3.1 billion people in about a year and a Tier 2 orbital port to about 100 million. More people means more goods.',
     );
   });
 });
@@ -759,21 +748,15 @@ describe('the search, in words', () => {
   });
 
   it('says above the results what each card names and what "up to" counts', () => {
-    const pages = { guide_pages: context.guide_pages };
-    expect(context.guide_pages.first_port).toEqual([65]);
-    expect(keyWords({ ...pages, economies: ['Refinery'] })).toBe(
-      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+    expect(keyWords({ economies: ['Refinery'] })).toBe(
+      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
     // A pair is built at one body, and its ground slots are shared out.
-    expect(keyWords({ ...pages, economies: ['Industrial', 'Refinery'] })).toBe(
-      'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+    expect(keyWords({ economies: ['Industrial', 'Refinery'] })).toBe(
+      'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
-    expect(keyWords({ ...pages, economies: [] })).toBe(
-      'Each result names its strongest economies, and the body where each does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
-    );
-    // An answer that names no page for it says nothing of the guide.
-    expect(keyWords({ guide_pages: {}, economies: ['Refinery'] })).toMatch(
-      /the flag in the system map\.$/u,
+    expect(keyWords({ economies: [] })).toBe(
+      'Each result names its strongest economies, and the body where each does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
   });
 
@@ -909,9 +892,8 @@ describe('the search, in words', () => {
   });
 
   it('says which ports "port starts with" is true of', () => {
-    expect(context.guide_pages.specialised_port).toEqual([48]);
-    expect(specialisedPortWords(context)).toBe(
-      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body (guide p. 48).',
+    expect(SPECIALISED_PORT_WORDS).toBe(
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body.',
     );
   });
 
@@ -982,9 +964,15 @@ describe('the search, in words', () => {
       expect(words.length).toBeLessThan(260);
       expect(words).toMatch(/^[A-Z].*\.$/u);
     }
-    expect(HOW_TO_READ).toHaveLength(5);
-    expect(HOW_TO_READ.join(' ')).toContain('"Why here?"');
-    expect(HOW_TO_READ.join(' ')).toContain('"Details"');
+    expect(HOW_TO_READ.map((point) => point.lead)).toEqual([
+      'The line.',
+      'Details',
+      'Why here?',
+      'Colours.',
+      'Dotted words.',
+    ]);
+    // Each point reads as a sentence after its lead word.
+    for (const point of HOW_TO_READ) expect(point.words).toMatch(/\.$/u);
     // The room's words, with and without "Room:" before them.
     const room = systems.find((each) => each.name === 'HD 52057')!.card!.room;
     expect(roomLineWords(room)).toBe(`Room: ${roomWords(room)}`);
