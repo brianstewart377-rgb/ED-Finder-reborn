@@ -48,6 +48,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
   searchExploreSystems: vi.fn(),
+  findByEconomy: vi.fn(),
   getArchetypeRankings: vi.fn(),
   getSystem: vi.fn(),
   getSystemSummary: vi.fn(),

@@ -5,6 +5,7 @@ import type {
   ArchetypeRankingsRequest,
   CatalogueViewportRequest,
   DistanceAnchor,
+  EconomyFindRequest,
   ExploreSearchRequest,
   RatingsIdentity,
 } from './client';
@@ -70,6 +71,23 @@ export const queryKeys = {
       ...queryKeys.all,
       'explore',
       'results',
+      JSON.stringify(request),
+      anchorIdentity(anchor),
+      pageSize ?? request.size ?? null,
+    ] as const,
+  /**
+   * Find by economy: the request as sent, the system searched near (its
+   * rows' distances are from it), and the page size of the address.
+   */
+  findByEconomy: (
+    request: EconomyFindRequest,
+    anchor: DistanceAnchor | null = null,
+    pageSize: number | null = null,
+  ) =>
+    [
+      ...queryKeys.all,
+      'explore',
+      'by-economy',
       JSON.stringify(request),
       anchorIdentity(anchor),
       pageSize ?? request.size ?? null,

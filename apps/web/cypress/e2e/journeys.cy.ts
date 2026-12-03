@@ -102,6 +102,51 @@ function theSystemsPageAnswers(): void {
   }
 }
 
+/**
+ * Find by economy (the new Find, reached with `?by=economy` until it is the
+ * default), answered with what the live site answered a signed-out visitor
+ * on 3 December 2026. A search nothing was recorded for is left to the
+ * catch-all above, which fails the journey.
+ */
+function findByEconomyAnswers(): void {
+  const recorded: Array<[string, Record<string, unknown>]> = [
+    [
+      'refinery-band',
+      { scope: 'band', economies: ['Refinery'], order: 'strongest' },
+    ],
+    [
+      'refinery-near-sol',
+      { scope: 'near', economies: ['Refinery'], order: 'strongest' },
+    ],
+    [
+      'refinery-purest-near-sol',
+      { scope: 'near', economies: ['Refinery'], order: 'purest' },
+    ],
+    [
+      'industrial-refinery-near-sol',
+      { scope: 'near', economies: ['Industrial', 'Refinery'] },
+    ],
+  ];
+  const AT_SOL = { x: 0, y: 0, z: 0 };
+  cy.intercept('POST', '/api/find/economy', (request) => {
+    const asked = request.body as Record<string, unknown>;
+    for (const [file, search] of recorded) {
+      // The whole request, as the page has to send it for that answer: ten
+      // to a page from the first, within 250 LY of inhabited space and, near
+      // a system, within 250 LY of Sol.
+      const whole =
+        search.scope === 'near'
+          ? { ...search, reference_coords: AT_SOL, radius_ly: 250 }
+          : search;
+      const expected = { ...whole, reach_ly: 250, size: 10, from: 0 };
+      if (Cypress._.isEqual(asked, expected)) {
+        request.reply({ fixture: `journeys/economy-${file}.json` });
+        return;
+      }
+    }
+  }).as('economy');
+}
+
 function searchNearSol(): void {
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');
@@ -354,6 +399,165 @@ describe('What a visitor does', () => {
       .should('be.visible')
       .within(() => cy.contains('button', 'Retry'));
     cy.get('li[data-system-result]').should('have.length', 0);
+  });
+
+  // -- Find by economy: the new Find, not yet the default --
+
+  it('finds the best systems for an economy, and is told why one is there', () => {
+    findByEconomyAnswers();
+    const HD_52057 = '168288845';
+    // Opening a result selects it, and the bar above the page asks for its
+    // name (recorded from the live site on 3 December 2026).
+    cy.intercept('GET', `/api/v1/systems/${HD_52057}`, {
+      fixture: 'journeys/hd-52057-system.json',
+    }).as('chosen');
+    visit('/explore?page_size=10&by=economy&economy=Refinery');
+    cy.wait('@economy');
+
+    cy.contains('h2', 'Best for Refinery').should('be.visible');
+    // The list is 20,000 systems deep, and the page says so: these are not
+    // "the best in the galaxy".
+    cy.contains(
+      'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+    );
+    cy.contains('Showing 10 of 1,000 (results 1–10)');
+    cy.get('[data-system-result]').should('have.length', 10);
+    cy.get(`li[data-system-result="${HD_52057}"]`).within(() => {
+      cy.contains('HD 52057');
+      cy.contains('51 bodies · 33 landable');
+      cy.contains('Build at HD 52057 16 i, Rocky body');
+      cy.contains('7 or more ground slots (predicted)');
+      // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
+      cy.contains('tbody tr', 'Refinery').within(() => {
+        cy.get('td').should(($cells) => {
+          expect(
+            $cells.toArray().map((cell) => cell.textContent?.trim()),
+          ).to.deep.equal(['1.2', '1.4', '9.8']);
+        });
+      });
+      cy.contains('Nothing else at that port: a pure market.');
+      cy.contains('orbital slots probably 58 to 77 across these 51 bodies');
+      cy.contains('button', 'Why here?').click();
+    });
+    cy.wait('@chosen');
+
+    cy.get('[role=dialog]')
+      .should('have.length', 1)
+      .and('have.attr', 'aria-labelledby')
+      .then((id) => cy.get(`#${id}`).should('have.text', 'Why here? HD 52057'));
+    cy.get('[role=dialog]').within(() => {
+      cy.contains('h3', 'Refinery at HD 52057 16 i');
+      // Each number, as it is made up, with the guide's page.
+      cy.contains(
+        'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system (p. 56). Built as: Refinery hub.',
+      );
+      cy.contains(
+        'A port here starts with 1.4. That is 1.0 from the body (p. 49), +0.4 for major or pristine reserves in the system (p. 56).',
+      );
+      cy.contains("Up to 9.8: the port's 1.4, plus 7 × 1.2");
+      // What the galaxy data cannot tell is said as that, not as a guess.
+      cy.contains('either it has none, or nobody has scanned it');
+      cy.contains('look for the flag in the system map (guide p. 65)');
+      cy.contains('button', 'Show on map');
+      cy.contains('a', 'Inspect');
+    });
+    cy.get('body').type('{esc}');
+    cy.get('[role=dialog]').should('not.exist');
+    cy.location('search').should('include', `selected=${HD_52057}`);
+  });
+
+  it('finds an economy near a system, strongest first and then purest first', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    visit('/explore?page_size=10&by=economy&economy=Refinery');
+    cy.wait('@economy');
+    searchNearSol();
+    cy.wait('@economy');
+
+    cy.contains('h2', 'Refinery near Sol').should('be.visible');
+    cy.contains('Within 250 LY of Sol · strongest Refinery body first');
+    cy.get('[data-system-result]').should('have.length', 10);
+    cy.get('[data-system-result]')
+      .eq(0)
+      .should('contain.text', 'Col 285 Sector GD-F b26-1')
+      .and('contain.text', '222.38 LY');
+    cy.get('[data-system-result]')
+      .eq(2)
+      .should('contain.text', 'Col 285 Sector OC-V d2-86');
+    cy.contains('button', 'Strongest').should(
+      'have.attr',
+      'aria-pressed',
+      'true',
+    );
+
+    // One click to the other order: the fewest economies below second place.
+    cy.contains('button', 'Purest').click();
+    cy.wait('@economy');
+    cy.contains(
+      'Within 250 LY of Sol · Refinery ports with the fewest third economies first',
+    );
+    cy.location('search').should('include', 'order=purest');
+    cy.contains('button', 'Purest').should('have.attr', 'aria-pressed', 'true');
+    cy.get('[data-system-result]')
+      .eq(2)
+      .should('contain.text', 'Col 285 Sector NU-C b27-10');
+    // Each result of this order has one other economy, which sits second
+    // and does no harm, and none below it.
+    cy.get('[data-system-result] .also').should(($lines) => {
+      expect($lines).to.have.length(10);
+      for (const line of $lines.toArray())
+        expect(line.textContent).to.match(/\(second\)\.\s*$/u);
+    });
+  });
+
+  it('finds one body for two economies together', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    visit('/explore?page_size=10&by=economy&economy=Refinery');
+    cy.wait('@economy');
+    searchNearSol();
+    cy.wait('@economy');
+    cy.contains('label', 'Together with').find('select').select('Industrial');
+    cy.wait('@economy');
+
+    cy.contains('h2', 'Industrial + Refinery near Sol').should('be.visible');
+    cy.contains(
+      'Within 250 LY of Sol · best body for Industrial + Refinery first',
+    );
+    cy.location('search').should('include', 'economy=Industrial+Refinery');
+    // A pair has one order of its own.
+    cy.contains('button', 'Purest').should('not.exist');
+    cy.contains(
+      'Each result names the one body that suits both economies best.',
+    );
+    cy.get('[data-system-result]')
+      .first()
+      .within(() => {
+        // The first system is the same one as for Refinery alone, at the
+        // same body: its card is the pair's once it names the pair.
+        cy.contains('.kit-chip', 'Industrial + Refinery');
+        cy.contains('Col 285 Sector GD-F b26-1');
+        cy.contains('Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world');
+        // The body's seven ground slots are shared out between the two.
+        cy.get('tbody tr').should(($lines) => {
+          expect(
+            $lines
+              .toArray()
+              .map((line) =>
+                [...line.querySelectorAll('th, td')].map((cell) =>
+                  cell.textContent?.replace(/\s+/gu, ' ').trim(),
+                ),
+              ),
+          ).to.deep.equal([
+            ['Industrial', '1.2', '1.4', '5.0'],
+            ['Refinery', '1.2', '1.4', '6.2'],
+          ]);
+        });
+        cy.contains(
+          'Its ground slots are shared out: 3 for Industrial, 4 for Refinery.',
+        );
+        cy.contains('Nothing else at that port: a pure pair.');
+      });
   });
 
   it('opens the planner for a system, and is told what its marks mean', () => {

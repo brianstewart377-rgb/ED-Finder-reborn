@@ -1,6 +1,6 @@
 # Roadmap
 
-As it stands on 2 December 2026. The plan this follows is
+As it stands on 3 December 2026. The plan this follows is
 [`plan-2026-11-08.pdf`](plan-2026-11-08.pdf). Where the order has changed
 since, the owner's decision and its date are given here.
 
@@ -46,7 +46,7 @@ new search gets its page in step 6, which is being built now.
 | 3 | One set of rules for Find and Plan | Done 23 November |
 | 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
-| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now.** The search's answer carries each system's card (built 2 December, below); the page is next |
+| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now.** Built 3 December, and reached only at `/explore?by=economy` until the owner has looked at it on the live site (below). Making it the page Find opens with is the last part |
 | 7 | The system page and Compare use the new facts | To do |
 | 8 | Retire the old scores, tier letters and colony types | To do |
 
@@ -94,8 +94,28 @@ Step 6 is built in parts:
   economy, show the system's two strongest economies. That is now defined:
   the two economies whose best body stands highest in the Strongest order;
   economies that stand level are shown as level.
-- **The page**: the economy and pair picker, Strongest and Purest, the card
-  and its "Why here?", with the browser journeys. To do.
+- **The page** (built 3 December): the economy and pair picker, Strongest
+  and Purest, a card for each result and its "Why here?", with three browser
+  journeys played from what the live site answered that day. It is the
+  Explore page with `?by=economy` in the address, and nothing links to it
+  yet: the old Find is still what members see.
+- **The cards' speed on the Pi** (measured 3 December, first asking, 50
+  systems with their cards): Refinery within 250 ly of Sol 1.2 s, a pair
+  there 0.7 s, Refinery across the band 0.8 s, no economy near Sol 0.4 s, no
+  economy across the band 2.3 s. The search itself is 0.15 to 0.35 s of
+  each; the rest is the cards, about half a millisecond a body, and the list
+  with no economy is of the biggest systems (5,038 bodies in its 50). An
+  answer is kept for an hour.
+- **To do:** the owner's look at the page on the live site; then make it the
+  page Find opens with, and add its searches to the warm-up that runs after
+  each deploy and each nightly job.
+- **Asked of the owner** (3 December): Purest, as built in step 3, counts
+  only economies in third place or lower, so a port with one other economy
+  stands level with a pure market and the stronger of the two is listed
+  first. Of the ten "purest" Refinery systems near Sol, all ten have
+  Industrial as a second economy. The page says what the order does. Whether
+  pure markets should come first is his to decide; it would change the
+  stored order, so the nightly work would write every system again.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

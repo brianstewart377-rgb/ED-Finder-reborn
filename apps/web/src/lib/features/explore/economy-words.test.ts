@@ -1,0 +1,912 @@
+import { describe, expect, it } from 'vitest';
+import type { EconomyCardPick, EconomySystem } from '$lib/api/client';
+import { RECORDED_NAMES, recorded } from './economy-fixtures';
+import {
+  alternativesWords,
+  amount,
+  arrivalWords,
+  BODY_KIND_WORDS,
+  bodyKindWords,
+  COLOUR_WORDS,
+  CONDITION_WORDS,
+  conditionWords,
+  economiesLabel,
+  economyHeading,
+  emptyWords,
+  facilityWords,
+  groundSlotsWords,
+  groundSum,
+  guidePage,
+  inWords,
+  itemSum,
+  keyWords,
+  landableWords,
+  LEVEL_WORDS,
+  marksWords,
+  modifierWords,
+  noGroundWords,
+  nothingElseWords,
+  orbitalWords,
+  ORDER_HELP,
+  orderWords,
+  otherBrief,
+  outOfStepWords,
+  pagesWords,
+  peopleWords,
+  placeWords,
+  populationWords,
+  reserveRangeWords,
+  roomBrief,
+  roomLineWords,
+  scopeWords,
+  sharesWords,
+  signalsWords,
+  signedAmount,
+  specialisedPortWords,
+  systemGroundWords,
+  unknownNames,
+  unknownWords,
+  warningWords,
+  worstColour,
+} from './economy-words';
+
+// Every system of every recorded answer, with its card. The sentences are
+// held to these real cards. Where a sentence has a turn that no recorded
+// card takes, what the function is given is written out in the test, and
+// the test says so.
+const answers = RECORDED_NAMES.map((name) => recorded(name));
+const systems: EconomySystem[] = answers.flatMap((answer) => [
+  ...answer.results,
+]);
+const picks: EconomyCardPick[] = systems.flatMap((system) => [
+  ...(system.card?.picks ?? []),
+]);
+const context = answers[0].economy;
+/** The recorded pick at a body, by the body's name. */
+const pickAt = (body: string): EconomyCardPick => {
+  const found = picks.find((pick) => pick.body.name === body);
+  if (!found) throw new Error(`No recorded pick at ${body}`);
+  return found;
+};
+/** A recorded system's room, by the system's name. */
+const roomOf = (system: string) => {
+  const found = systems.find((each) => each.name === system);
+  if (!found?.card) throw new Error(`No recorded card for ${system}`);
+  return found.card.room;
+};
+
+describe('numbers and lists, as the guide writes them', () => {
+  it('writes a game number with one decimal, or two where it needs them', () => {
+    expect([1.2, 6, 0, 0.05, 7.4000000001, 11.399999, 0.1].map(amount)).toEqual(
+      ['1.2', '6.0', '0.0', '0.05', '7.4', '11.4', '0.1'],
+    );
+    expect([0.4, -0.4, 0.05].map(signedAmount)).toEqual([
+      '+0.4',
+      '−0.4',
+      '+0.05',
+    ]);
+  });
+
+  it('joins names the way a sentence does', () => {
+    expect(inWords([])).toBe('');
+    expect(inWords(['a'])).toBe('a');
+    expect(inWords(['a', 'b'])).toBe('a or b');
+    expect(inWords(['a', 'b', 'c'], 'and')).toBe('a, b and c');
+    expect(economiesLabel(['HighTech', 'Tourism'])).toBe('High Tech + Tourism');
+  });
+
+  it('names guide pages, and nothing where there are none', () => {
+    expect(pagesWords([56])).toBe('p. 56');
+    expect(pagesWords([88, 93])).toBe('p. 88, 93');
+    expect([pagesWords([]), pagesWords(null), pagesWords(undefined)]).toEqual([
+      '',
+      '',
+      '',
+    ]);
+    expect(guidePage(context, 'first_port')).toBe(' (guide p. 65)');
+    expect(guidePage(context, 'no such note')).toBe('');
+  });
+
+  it('writes people in millions and billions', () => {
+    expect(
+      [3_100_000_000, 1_825_000_000, 100_000_000, 136_850].map(peopleWords),
+    ).toEqual(['3.1 billion', '1.8 billion', '100 million', '136,850']);
+  });
+});
+
+describe('bodies', () => {
+  it('has plain words for each kind, and uses the game’s class where on record', () => {
+    for (const [kind, words] of Object.entries(BODY_KIND_WORDS)) {
+      expect(words).not.toContain('_');
+      expect(words).not.toBe(kind);
+    }
+    expect(picks.length).toBeGreaterThan(0);
+    for (const pick of picks) {
+      const words = bodyKindWords(pick.body);
+      expect(words).toBe(
+        pick.body.body_class ?? BODY_KIND_WORDS[pick.body.kind],
+      );
+      expect(words).not.toContain('_');
+    }
+    expect(bodyKindWords({ kind: 'white_dwarf', body_class: null })).toBe(
+      'white dwarf',
+    );
+  });
+
+  it('counts ground slots, or says why there are none to count', () => {
+    const body = {
+      kind: 'rocky_body',
+      is_landable: true,
+      ground_slots: 3,
+      ground_slots_at_limit: false,
+    } as const;
+    expect(groundSlotsWords(body)).toBe('3 ground slots (predicted)');
+    expect(groundSlotsWords({ ...body, ground_slots: 1 })).toBe(
+      '1 ground slot (predicted)',
+    );
+    // The slot rule stops at 7; the guide says a few bodies have more.
+    expect(
+      groundSlotsWords({
+        ...body,
+        ground_slots: 7,
+        ground_slots_at_limit: true,
+      }),
+    ).toBe('7 or more ground slots (predicted)');
+    expect(groundSlotsWords({ ...body, ground_slots: null })).toBe(
+      'ground slots not predicted',
+    );
+    expect(groundSlotsWords({ ...body, is_landable: false })).toBe(
+      'nothing to land on',
+    );
+    expect(groundSlotsWords({ ...body, is_landable: null })).toBe(
+      'not known whether it can be landed on',
+    );
+    // A star or a gas giant is never landed on, whatever is on record.
+    for (const kind of ['white_dwarf', 'other_star', 'gas_giant'] as const)
+      expect(groundSlotsWords({ ...body, kind, is_landable: null })).toBe(
+        'nothing to land on',
+      );
+    // And every recorded body gets one of these, never a code.
+    for (const pick of picks)
+      expect(groundSlotsWords(pick.body)).toMatch(
+        /^(\d+( or more)? ground slots? \(predicted\)|nothing to land on|ground slots not predicted|not known whether it can be landed on)$/u,
+      );
+  });
+
+  it('says how far a body is from the arrival star', () => {
+    expect(
+      arrivalWords({ distance_from_arrival_ls: 101986.86, is_main_star: null }),
+    ).toBe('101,987 ls from the arrival star');
+    expect(
+      arrivalWords({ distance_from_arrival_ls: 0, is_main_star: null }),
+    ).toBe('at the arrival star');
+    expect(
+      arrivalWords({ distance_from_arrival_ls: 0, is_main_star: true }),
+    ).toBe("the system's main star");
+    expect(
+      arrivalWords({ distance_from_arrival_ls: null, is_main_star: null }),
+    ).toBeNull();
+  });
+});
+
+describe('how a number is made up', () => {
+  it('has words for every bonus and penalty the recorded cards carry', () => {
+    const conditions = new Set<string>();
+    for (const pick of picks) {
+      for (const numbers of pick.numbers) {
+        for (const way of numbers.ways)
+          for (const modifier of way.modifiers)
+            conditions.add(modifier.condition);
+        for (const modifier of numbers.port_start?.modifiers ?? [])
+          conditions.add(modifier.condition);
+      }
+      for (const other of pick.also_at_that_port)
+        for (const modifier of other.modifiers)
+          conditions.add(modifier.condition);
+    }
+    expect(conditions.size).toBeGreaterThan(0);
+    // Its own words, not the code with its underscores taken out.
+    const withoutWords = [...conditions].filter(
+      (condition) => CONDITION_WORDS[condition] === undefined,
+    );
+    expect(withoutWords).toEqual([]);
+    for (const condition of conditions)
+      expect(conditionWords(condition)).toBe(CONDITION_WORDS[condition]);
+    // One not in the rulebook yet is still shown readably.
+    expect(conditionWords('orbiting_a_new_thing')).toBe('orbiting a new thing');
+  });
+
+  it('writes a bonus as the design does: amount, what it is for, the page', () => {
+    expect(
+      modifierWords({
+        condition: 'system_with_white_dwarf',
+        delta: 0.4,
+        pages: [56],
+      }),
+    ).toBe('+0.4 for a white dwarf in the system (p. 56)');
+    expect(
+      modifierWords({
+        condition: 'on_or_orbiting_icy_body',
+        delta: -0.4,
+        pages: [],
+      }),
+    ).toBe('−0.4 for an icy body');
+    // What is orbited is said as that: nothing is built on such a world.
+    expect(
+      modifierWords({
+        condition: 'orbiting_earth_like_world',
+        delta: 0.4,
+        pages: [56],
+      }),
+    ).toBe('+0.4 for orbiting an Earth-like world (p. 56)');
+  });
+
+  it('adds every way of every recorded card up to the number shown', () => {
+    let ways = 0;
+    for (const pick of picks)
+      for (const numbers of pick.numbers)
+        for (const way of numbers.ways) {
+          ways += 1;
+          const sum = itemSum(way, 'for the link');
+          expect(sum.startsWith(`${amount(way.base)} for the link`)).toBe(true);
+          for (const modifier of way.modifiers)
+            expect(sum).toContain(modifierWords(modifier));
+          // Raised to the least a link can be: the words say so.
+          expect(sum.includes('the least a link can be')).toBe(way.floored);
+          if (!way.floored)
+            expect(
+              way.base + way.modifiers.reduce((all, one) => all + one.delta, 0),
+            ).toBeCloseTo(way.value, 6);
+        }
+    expect(ways).toBeGreaterThan(0);
+  });
+
+  it('names the facilities of every recorded way in words', () => {
+    let named = 0;
+    for (const pick of picks)
+      for (const numbers of pick.numbers)
+        for (const way of numbers.ways) {
+          const words = facilityWords(way.facility_ids);
+          expect(words).not.toContain('_');
+          // A small nested port is the only way with no facility to name.
+          expect(words === '').toBe(way.facility_ids.length === 0);
+          expect(way.facility_ids.length === 0).toBe(way.where === 'nested');
+          named += way.facility_ids.length;
+        }
+    expect(named).toBeGreaterThan(0);
+    expect(facilityWords(['refinery'])).toBe('Refinery hub');
+    // The three sizes of one settlement are one name.
+    expect(
+      facilityWords([
+        'hightech_research',
+        'surface_hub_scientific',
+        'surface_settlement_research_bio_t1_m',
+        'surface_settlement_research_bio_t1_s',
+        'surface_settlement_research_bio_t2_l',
+      ]),
+    ).toBe('High Tech hub, Scientific hub or Research Bio settlement');
+  });
+
+  it('says what "up to" adds up from, for every recorded number', () => {
+    for (const pick of picks)
+      for (const numbers of pick.numbers) {
+        const sum = groundSum(numbers);
+        if (numbers.ground_adds == null || numbers.ground_slots_used === 0) {
+          expect(sum).toBeNull();
+          expect(numbers.ground_part).toBeCloseTo(numbers.port_starts_with, 6);
+        } else {
+          expect(sum).toBe(
+            `${numbers.ground_slots_used} × ${amount(numbers.ground_adds)}`,
+          );
+          expect(
+            numbers.port_starts_with +
+              numbers.ground_slots_used * numbers.ground_adds,
+          ).toBeCloseTo(numbers.ground_part, 6);
+        }
+      }
+  });
+
+  it('says how a pair shares the ground slots, and nothing where there are none', () => {
+    const pairs = picks.filter((pick) => pick.numbers.length > 1);
+    const singles = picks.filter((pick) => pick.numbers.length === 1);
+    expect(singles.length).toBeGreaterThan(0);
+    // One economy has the body's ground slots to itself: nothing to say.
+    for (const pick of singles) expect(sharesWords(pick)).toBeNull();
+    let onTheGround = 0;
+    let inOrbitOnly = 0;
+    for (const pick of pairs) {
+      const [first, second] = pick.numbers;
+      const shared = first.ground_slots_used + second.ground_slots_used;
+      if (pick.body.is_landable === true) {
+        // The two shares are all of the body's ground slots.
+        onTheGround += 1;
+        expect(shared).toBe(pick.body.ground_slots);
+        expect(sharesWords(pick)).toBe(
+          `Its ground slots are shared out: ${first.ground_slots_used} for ${economiesLabel([first.economy])}, ${second.ground_slots_used} for ${economiesLabel([second.economy])}.`,
+        );
+      } else {
+        // An ammonia world: nothing to land on, so nothing to share out.
+        inOrbitOnly += 1;
+        expect(shared).toBe(0);
+        expect(sharesWords(pick)).toBeNull();
+      }
+    }
+    expect(onTheGround).toBeGreaterThan(0);
+    expect(inOrbitOnly).toBeGreaterThan(0);
+    // By hand: a rocky ice body's seven ground slots, and an ammonia world.
+    const shared = pairs.find(
+      (pick) => pick.body.name === 'Col 285 Sector GD-F b26-1 2',
+    )!;
+    expect(sharesWords(shared)).toBe(
+      'Its ground slots are shared out: 3 for Industrial, 4 for Refinery.',
+    );
+    expect(sharesWords(pickAt('Eol Prou GG-Y f32 B 5'))).toBeNull();
+  });
+
+  it('says so where "up to" counts no ground slot at all', () => {
+    const none =
+      'No ground slots are counted here, so "up to" is the port\'s start alone. Facilities in orbit add to it.';
+    let without = 0;
+    for (const pick of picks) {
+      const counted = pick.numbers.some((each) => each.ground_slots_used > 0);
+      if (!counted) without += 1;
+      expect(noGroundWords(pick.numbers)).toBe(counted ? null : none);
+      // No ground slot is counted only where none is predicted.
+      expect(counted).toBe((pick.body.ground_slots ?? 0) > 0);
+    }
+    expect(without).toBeGreaterThan(0);
+    // A white dwarf, an ammonia world and a water world; and a rocky body.
+    for (const body of [
+      'Charick Drift A',
+      'Eol Prou GG-Y f32 B 5',
+      'Eol Prou PX-U e2-1579 B 1',
+    ])
+      expect(noGroundWords(pickAt(body).numbers)).toBe(none);
+    expect(noGroundWords(pickAt('HD 52057 16 i').numbers)).toBeNull();
+  });
+
+  it('says two economies at one body cannot both have all its ground slots', () => {
+    const either =
+      'Each "up to" takes every ground slot there: it is one or the other, not both.';
+    // Where no economy was asked for, a card has two picks.
+    const cards = answers
+      .filter((answer) => answer.economy.economies.length === 0)
+      .flatMap((answer) => answer.results.map((system) => system.card!));
+    let said = 0;
+    for (const card of cards) {
+      const lines = card.picks.map((pick) => pick.numbers[0]);
+      const oneBody =
+        new Set(card.picks.map((pick) => pick.body.id)).size === 1;
+      if (card.picks.length < 2 || !oneBody) continue;
+      const words = alternativesWords(lines);
+      const onGround = lines.some((each) => each.ground_slots_used > 0);
+      expect(words).toBe(onGround ? either : null);
+      // Each of the two was given every ground slot the body has.
+      if (onGround)
+        for (const each of lines)
+          expect(each.ground_slots_used).toBe(card.picks[0].body.ground_slots);
+      said += onGround ? 1 : 0;
+    }
+    expect(said).toBeGreaterThan(0);
+    // One line has nothing to be the other of.
+    expect(alternativesWords([pickAt('HD 52057 16 i').numbers[0]])).toBeNull();
+  });
+
+  it('gives the numbers both ways where reserves are not known', () => {
+    const unknown = picks.flatMap((pick) =>
+      pick.numbers.filter((numbers) => numbers.if_reserve),
+    );
+    const known = picks.flatMap((pick) =>
+      pick.numbers.filter((numbers) => !numbers.if_reserve),
+    );
+    expect(known.length).toBeGreaterThan(0);
+    for (const numbers of known) expect(reserveRangeWords(numbers)).toBeNull();
+    for (const numbers of unknown) {
+      const range = numbers.if_reserve!;
+      // The number shown lies between the worst and the best.
+      expect(range.low.ground_part).toBeLessThanOrEqual(numbers.ground_part);
+      expect(range.high.ground_part).toBeGreaterThanOrEqual(
+        numbers.ground_part,
+      );
+      expect(reserveRangeWords(numbers)).toBe(
+        `with the worst reserves each facility adds ${amount(range.low.each_facility_adds)} (up to ${amount(range.low.ground_part)}); with the best, ${amount(range.high.each_facility_adds)} (up to ${amount(range.high.ground_part)})`,
+      );
+    }
+  });
+});
+
+describe("the port's other economies", () => {
+  const others = picks.flatMap((pick) => [...pick.also_at_that_port]);
+
+  it('says where each would sit, and marks only those lower than second', () => {
+    expect(others.length).toBeGreaterThan(0);
+    for (const other of others) {
+      const brief = otherBrief(other);
+      const words = placeWords(other);
+      expect(
+        brief.startsWith(
+          `${economiesLabel([other.economy])} ${amount(other.value)} (`,
+        ),
+      ).toBe(true);
+      if (other.place === 'second') {
+        // The top two of a port always get on: no mark, no colour.
+        expect(other.marks).toEqual([]);
+        expect(brief.endsWith('(second)')).toBe(true);
+        expect(words).toBe('would sit second, which does no harm');
+      } else {
+        expect(brief).toContain(
+          other.place === 'second_or_lower'
+            ? 'second or lower'
+            : 'third or lower',
+        );
+        const worst = worstColour(other);
+        for (const mark of other.marks)
+          if (mark.colour) expect(words).toContain(COLOUR_WORDS[mark.colour]);
+        expect(words.includes("the guide's table")).toBe(worst !== null);
+      }
+    }
+  });
+
+  it('writes the marks in the guide’s own words, worst first', () => {
+    expect(
+      marksWords({
+        marks: [
+          { against: 'HighTech', colour: 'red' },
+          { against: 'Tourism', colour: 'green' },
+        ],
+      }),
+    ).toBe('incompatible with High Tech; highly compatible with Tourism');
+    expect(
+      marksWords({
+        marks: [
+          { against: 'Refinery', colour: 'red' },
+          { against: 'Extraction', colour: 'red' },
+        ],
+      }),
+    ).toBe('incompatible with Refinery and Extraction');
+    expect(
+      worstColour({
+        marks: [
+          { against: 'HighTech', colour: 'yellow' },
+          { against: 'Tourism', colour: 'orange' },
+          { against: 'Refinery', colour: null },
+        ],
+      }),
+    ).toBe('orange');
+    expect(worstColour({ marks: [] })).toBeNull();
+    expect(Object.values(COLOUR_WORDS)).toEqual([
+      'highly compatible with',
+      'compatible with',
+      'somewhat incompatible with',
+      'incompatible with',
+    ]);
+  });
+
+  it('calls a port with nothing else a pure market, or a pure pair', () => {
+    expect(nothingElseWords({ economies: ['Refinery'] })).toBe(
+      'Nothing else at that port: a pure market.',
+    );
+    expect(nothingElseWords({ economies: ['HighTech', 'Tourism'] })).toBe(
+      'Nothing else at that port: a pure pair.',
+    );
+  });
+});
+
+describe('what is not known, and what to take care with', () => {
+  it('names each thing not known, and leaves signals to "Why here?"', () => {
+    let seen = 0;
+    for (const pick of picks) {
+      const words = unknownWords(pick);
+      const named = pick.unknowns.filter((unknown) => unknown !== 'signals');
+      expect(words).toHaveLength(named.length);
+      seen += named.length;
+      named.forEach((unknown, index) => {
+        if (unknown === 'volcanism') expect(words[index]).toBe('volcanism');
+        if (unknown === 'tidal_lock') expect(words[index]).toBe('tidal lock');
+        if (unknown === 'reserve')
+          expect(words[index]).toMatch(/^reserves( \(.*with the worst.*\))?$/u);
+      });
+      expect(signalsWords(pick) !== null).toBe(
+        pick.unknowns.includes('signals'),
+      );
+    }
+    expect(seen).toBeGreaterThan(0);
+    // By hand: a rocky ice body whose system's reserves are not on record.
+    expect(unknownWords(pickAt('Col 285 Sector UB-I b24-1 A 3'))).toEqual([
+      'reserves (up to 3.0 with the worst, 8.6 with the best)',
+    ]);
+    // No recorded pick has a tidal lock that is not known: a recorded pick,
+    // given that one. And a thing this page has no name for yet is shown as
+    // the API names it, not dropped.
+    const pick = pickAt('HD 52057 16 i');
+    expect(unknownWords({ ...pick, unknowns: ['tidal_lock'] })).toEqual([
+      'tidal lock',
+    ]);
+    expect(
+      unknownWords({ ...pick, unknowns: ['something_new' as never] }),
+    ).toEqual(['something new']);
+  });
+
+  it('names what is not known of several picks once each, without the numbers', () => {
+    // WISE 2056+1459: reserves not on record for Industrial and Extraction,
+    // volcanism not on record for Extraction.
+    const system = systems.find((each) => each.name === 'WISE 2056+1459')!;
+    expect(system.card!.picks.map((pick) => pick.unknowns)).toEqual([
+      ['reserve'],
+      ['reserve', 'volcanism'],
+    ]);
+    expect(unknownNames(system.card!.picks)).toEqual(['reserves', 'volcanism']);
+    // Signals alone are left to "Why here?", here too.
+    expect(unknownNames([{ unknowns: ['signals'] }])).toEqual([]);
+    expect(unknownNames([])).toEqual([]);
+  });
+
+  it('never says a body was not scanned: the data cannot tell', () => {
+    const pick = picks.find((each) => each.unknowns.includes('signals'))!;
+    const words = signalsWords(pick)!;
+    expect(words).toContain(`No signals are on record for ${pick.body.name}`);
+    expect(words).toContain('either it has none, or nobody has scanned it');
+    expect(words).not.toMatch(/not scanned|unscanned/iu);
+  });
+
+  it('says each warning gently, with the guide’s page', () => {
+    // Each said of a recorded pick that carries it.
+    const dwarf = pickAt('Charick Drift A');
+    expect(dwarf.warnings).toEqual(['orbit_drift_star']);
+    expect(warningWords('orbit_drift_star', dwarf, context)).toBe(
+      'Take care in orbit: sites around a white dwarf can move out of reach, a bug in the game (guide p. 93).',
+    );
+    const hole = pickAt('Floarps AA-A g17 A');
+    expect(hole.warnings).toEqual(['orbit_drift_star']);
+    expect(warningWords('orbit_drift_star', hole, context)).toBe(
+      'Take care in orbit: sites around a black hole can move out of reach, a bug in the game (guide p. 93).',
+    );
+    const paired = pickAt('Eol Prou GG-Y f32 B 5');
+    expect(paired.warnings).toEqual(['orbit_drift_pair']);
+    expect(warningWords('orbit_drift_pair', paired, context)).toBe(
+      'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game (guide p. 93).',
+    );
+    const farm = pickAt('HIP 40136 A 4');
+    expect(farm.warnings).toEqual(['planetary_farm_port_bug']);
+    expect(warningWords('planetary_farm_port_bug', farm, context)).toBe(
+      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game (guide p. 88, 93). A port in orbit does not have it.",
+    );
+    // A warning this page has no words for yet is shown as the API names
+    // it, never as one of the others.
+    expect(warningWords('some_new_bug' as never, farm, context)).toBe(
+      'Take care: some new bug.',
+    );
+  });
+
+  it('gives the guide’s measured populations where a pick has them', () => {
+    let measured = 0;
+    for (const pick of picks) {
+      expect(populationWords(pick, context) !== null).toBe(
+        pick.population.length > 0,
+      );
+      measured += pick.population.length > 0 ? 1 : 0;
+    }
+    expect(measured).toBeGreaterThan(0);
+    // By hand: a water world, where the guide measured 1,825 million.
+    expect(populationWords(pickAt('Eol Prou PX-U e2-1579 B 1'), context)).toBe(
+      'People: at a water world, the guide measured a Tier 3 orbital port growing to about 1.8 billion people in about a year (guide p. 79). More people means more goods.',
+    );
+    // No recorded answer has an Earth-like world. Its two rows are the
+    // rulebook's (RB-0024), written out here.
+    expect(
+      populationWords(
+        {
+          body: { ...pickAt('HD 52057 16 i').body, kind: 'earth_like_world' },
+          population: [
+            { port: 'Tier 3 orbital', people: 3_100_000_000 },
+            { port: 'Tier 2 orbital', people: 100_000_000 },
+          ],
+        },
+        context,
+      ),
+    ).toBe(
+      'People: at an Earth-like world, the guide measured a Tier 3 orbital port growing to about 3.1 billion people in about a year and a Tier 2 orbital port to about 100 million (guide p. 79). More people means more goods.',
+    );
+  });
+});
+
+describe("the system's room, and its place in the list", () => {
+  it('sums up every recorded system’s room', () => {
+    const totals = { all: 0, some: 0, notOnRecord: 0 };
+    for (const system of systems) {
+      const room = system.card!.room;
+      const known = room.bodies_known;
+      const total = room.bodies_total ?? null;
+      const all = total !== null && total <= known;
+      if (total === null) totals.notOnRecord += 1;
+      else if (all) totals.all += 1;
+      else totals.some += 1;
+      const count = `${known} ${known === 1 ? 'body' : 'bodies'}`;
+      expect(roomBrief(room)).toBe(
+        known === 0
+          ? 'no bodies known'
+          : `${total === null ? `${count} known` : all ? count : `${known} of ${total} bodies known`} · ${room.landable_bodies} landable`,
+      );
+      // "In the system" is said only where every body of it is known.
+      expect(systemGroundWords(room)).toMatch(
+        room.landable_bodies === 0
+          ? all
+            ? /^nothing to land on in the system$/u
+            : /^nothing to land on among its known bodies$/u
+          : all
+            ? /^[\d,]+( or more)? ground slots? predicted in the system$/u
+            : /^[\d,]+( or more)? ground slots? predicted on its known bodies$/u,
+      );
+      const orbital = orbitalWords(room);
+      if (room.orbital_slots)
+        expect(orbital).toBe(
+          `orbital slots probably ${room.orbital_slots.low} to ${room.orbital_slots.high} across these ${known} bodies; check each body in game`,
+        );
+      else expect(orbital).toContain('very uncertain');
+    }
+    // The recorded answers have systems of all three sorts.
+    expect(totals.all).toBeGreaterThan(0);
+    expect(totals.some).toBe(1);
+    expect(totals.notOnRecord).toBeGreaterThan(0);
+  });
+
+  it('says of a system only what its known bodies can tell', () => {
+    // Every body known: HD 52057, 51 of 51.
+    expect(roomBrief(roomOf('HD 52057'))).toBe('51 bodies · 33 landable');
+    expect(roomLineWords(roomOf('HD 52057'))).toBe(
+      'Room: 81 or more ground slots predicted in the system; orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
+    );
+    expect(landableWords(roomOf('HD 52057'))).toBe(
+      "33 of them can be landed on; 81 or more ground slots predicted in the system. The prediction is this site's; the game is the only sure source.",
+    );
+    // Five bodies nobody has found yet: Eol Prou WY-P c6-0, 51 of 56.
+    const partly = roomOf('Eol Prou WY-P c6-0');
+    expect(roomBrief(partly)).toBe('51 of 56 bodies known · 34 landable');
+    expect(roomLineWords(partly)).toBe(
+      'Room: 87 ground slots predicted on its known bodies; orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
+    );
+    expect(landableWords(partly)).toBe(
+      "34 of them can be landed on; 87 ground slots predicted on its known bodies. The prediction is this site's; the game is the only sure source.",
+    );
+    // The game's count is not on record: Eol Prou NH-V d2-183, 44 known.
+    const uncounted = roomOf('Eol Prou NH-V d2-183');
+    expect(uncounted.bodies_total).toBeNull();
+    expect(roomBrief(uncounted)).toBe('44 bodies known · 22 landable');
+    expect(roomLineWords(uncounted)).toBe(
+      'Room: 46 ground slots predicted on its known bodies; orbital slots probably 50 to 67 across these 44 bodies; check each body in game.',
+    );
+    // Two stars and nothing else: Charick Drift, 2 of 2.
+    expect(roomLineWords(roomOf('Charick Drift'))).toBe(
+      'Room: nothing to land on in the system; orbital slots very uncertain with fewer than 7 bodies known; check in game.',
+    );
+    expect(landableWords(roomOf('Charick Drift'))).toBe(
+      'None of them can be landed on.',
+    );
+    // One star: EE Leonis.
+    expect(roomBrief(roomOf('EE Leonis'))).toBe('1 body · 0 landable');
+    expect(landableWords(roomOf('EE Leonis'))).toBe('It cannot be landed on.');
+    // None of its bodies known: Witch's Reach.
+    expect(roomBrief(roomOf("Witch's Reach"))).toBe('no bodies known');
+    // No recorded system has one known body of several, nor one body that
+    // can be landed on: EE Leonis's room, given eight more bodies not found
+    // yet, and then given ground.
+    const one = roomOf('EE Leonis');
+    expect(roomLineWords({ ...one, bodies_total: 9 })).toBe(
+      'Room: nothing to land on among its known bodies; orbital slots very uncertain with fewer than 7 bodies known; check in game. Only 1 of its 9 bodies is known, so it may be better than this.',
+    );
+    expect(landableWords({ ...one, landable_bodies: 1, ground_slots: 3 })).toBe(
+      "It can be landed on; 3 ground slots predicted in the system. The prediction is this site's; the game is the only sure source.",
+    );
+    expect(
+      systemGroundWords({
+        ...one,
+        landable_bodies: 1,
+        ground_slots: 7,
+        ground_slots_at_limit: true,
+      }),
+    ).toBe('7 or more ground slots predicted in the system');
+    expect(
+      systemGroundWords({ ...one, landable_bodies: 1, ground_slots: 1 }),
+    ).toBe('1 ground slot predicted in the system');
+  });
+
+  it('says why a system’s place in the list is not up to date', () => {
+    // No recorded answer was taken while Find's facts were being worked out
+    // again, so that one is the recorded answer told that they are.
+    expect(context.facts.updating).toBe(false);
+    expect(outOfStepWords(context)).toBe(
+      'The galaxy data for this system changed after it was last scored. Its place in this list is from before the change; the next scoring run puts it right.',
+    );
+    expect(
+      outOfStepWords({ facts: { ...context.facts, updating: true } }),
+    ).toBe(
+      "Find's facts are being worked out again, and this system's place in the list is still the old one. It is put right as that work reaches it.",
+    );
+  });
+
+  it('says what put a system below the one above it', () => {
+    expect(Object.keys(LEVEL_WORDS).sort()).toEqual([
+      'asteroid_base',
+      'bodies_known',
+      'ground_slots',
+      'level',
+    ]);
+    for (const words of Object.values(LEVEL_WORDS))
+      expect(words).toMatch(/level with the system above/iu);
+    expect(LEVEL_WORDS.level).toContain('orbital slots will decide');
+  });
+});
+
+describe('the search, in words', () => {
+  it('heads the results by what was asked for and where', () => {
+    const one = { economies: ['Refinery'], order: 'strongest' };
+    const pair = { economies: ['HighTech', 'Tourism'], order: 'pair' };
+    expect(economyHeading(one, 'Sol')).toBe('Refinery near Sol');
+    expect(economyHeading(pair, 'Sol')).toBe('High Tech + Tourism near Sol');
+    expect(economyHeading({ economies: [], order: 'nearest' }, 'Sol')).toBe(
+      'Near Sol',
+    );
+    expect(economyHeading(one, null)).toBe('Best for Refinery');
+    expect(economyHeading(pair, null)).toBe('Best for High Tech + Tourism');
+    expect(economyHeading({ economies: [], order: 'ground_slots' }, null)).toBe(
+      'Most room to build',
+    );
+  });
+
+  it('says above the results what each card names and what "up to" counts', () => {
+    const pages = { guide_pages: context.guide_pages };
+    expect(context.guide_pages.first_port).toEqual([65]);
+    expect(keyWords({ ...pages, economies: ['Refinery'] })).toBe(
+      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+    );
+    // A pair is built at one body, and its ground slots are shared out.
+    expect(keyWords({ ...pages, economies: ['Industrial', 'Refinery'] })).toBe(
+      'Each result names the one body that suits both economies best. "Up to" is what a port there starts with, plus a facility on every ground slot the economy is given. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+    );
+    expect(keyWords({ ...pages, economies: [] })).toBe(
+      'Each result names its two strongest economies, and the body where each does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map (guide p. 65).',
+    );
+    // An answer that names no page for it says nothing of the guide.
+    expect(keyWords({ guide_pages: {}, economies: ['Refinery'] })).toMatch(
+      /the flag in the system map\.$/u,
+    );
+  });
+
+  it('says how the systems are ordered', () => {
+    expect(orderWords({ economies: ['Refinery'], order: 'strongest' })).toBe(
+      'strongest Refinery body first',
+    );
+    // Purest is the fewest economies in third place or lower. A second one
+    // does no harm, so a port with one is level with a pure market: of the
+    // ten recorded Refinery results in that order, none is a pure market.
+    expect(orderWords({ economies: ['Refinery'], order: 'purest' })).toBe(
+      'Refinery ports with the fewest third economies first',
+    );
+    expect(ORDER_HELP.purest).toBe(
+      'Purest: the body whose port would have the fewest economies in third place or lower, where they can do harm. One other economy sits second and does none.',
+    );
+    const purest = recorded('refinery-purest-near-sol');
+    expect(
+      purest.results.map((system) =>
+        system.card!.picks[0].also_at_that_port.map((other) => other.place),
+      ),
+    ).toEqual(Array.from({ length: 10 }, () => ['second']));
+    expect(
+      orderWords({ economies: ['HighTech', 'Tourism'], order: 'pair' }),
+    ).toBe('best body for High Tech + Tourism first');
+    expect(orderWords({ economies: [], order: 'nearest' })).toBe(
+      'nearest first',
+    );
+    expect(orderWords({ economies: [], order: 'ground_slots' })).toBe(
+      'most ground slots first',
+    );
+  });
+
+  it('says where a search looks, and how deep its list goes', () => {
+    const refinery = { economies: ['Refinery'], order: 'strongest' };
+    const sol = { name: 'Sol', radius: 250 };
+    const band = { near: null, reach: 250, depth: 20000, filtered: false };
+    expect(
+      scopeWords({
+        ...refinery,
+        near: sol,
+        reach: 500,
+        depth: null,
+        filtered: true,
+      }),
+    ).toBe('Within 250 LY of Sol · strongest Refinery body first');
+    // Across the band, the list's depth is said once an answer has given it.
+    expect(scopeWords({ ...refinery, ...band, depth: null })).toBe(
+      'Up to 250 LY from inhabited space · strongest Refinery body first',
+    );
+    expect(scopeWords({ ...refinery, ...band })).toBe(
+      'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+    );
+    // Body filters thin the list after it is read: said, where they are on.
+    expect(
+      scopeWords({ ...refinery, ...band, reach: 500, filtered: true }),
+    ).toBe(
+      'Up to 500 LY from inhabited space · the best 20,000 for Refinery, then your body filters · strongest Refinery body first',
+    );
+    expect(
+      scopeWords({
+        economies: [],
+        order: 'ground_slots',
+        ...band,
+        filtered: true,
+      }),
+    ).toBe(
+      'Up to 250 LY from inhabited space · the 20,000 systems with the most ground slots, then your body filters',
+    );
+    expect(
+      scopeWords({
+        economies: [],
+        order: 'nearest',
+        near: sol,
+        reach: 250,
+        depth: null,
+        filtered: false,
+      }),
+    ).toBe('Within 250 LY of Sol · nearest first');
+    // The recorded answers across the band all read a list 20,000 deep.
+    for (const answer of answers)
+      if (answer.economy.scope === 'band')
+        expect(answer.economy.lists?.depth).toBe(20000);
+  });
+
+  it('says why a search found nothing, and blames the filters only where they are on', () => {
+    const near = { name: 'Sol', radius: 250 };
+    const rest =
+      ' Find lists only systems that are free to claim and within 250 LY of inhabited space.';
+    expect(
+      emptyWords({
+        economies: ['Refinery'],
+        near,
+        reach: 250,
+        filtered: false,
+      }),
+    ).toBe(`No system within 250 LY of Sol suits Refinery.${rest}`);
+    // With filters on, it is not said that nothing suits the economy.
+    expect(
+      emptyWords({ economies: ['Refinery'], near, reach: 250, filtered: true }),
+    ).toBe(
+      `No system within 250 LY of Sol both suits Refinery and passes your body filters.${rest}`,
+    );
+    expect(
+      emptyWords({ economies: [], near, reach: 250, filtered: false }),
+    ).toBe(`No system within 250 LY of Sol can be listed.${rest}`);
+    expect(
+      emptyWords({ economies: [], near, reach: 250, filtered: true }),
+    ).toBe(`No system within 250 LY of Sol passes your body filters.${rest}`);
+    expect(
+      emptyWords({
+        economies: ['HighTech', 'Tourism'],
+        near: null,
+        reach: 500,
+        filtered: true,
+      }),
+    ).toBe(
+      'None of the best systems for High Tech + Tourism passes your body filters. Find lists only systems that are free to claim and within 500 LY of inhabited space.',
+    );
+    expect(
+      emptyWords({ economies: [], near: null, reach: 250, filtered: true }),
+    ).toBe(
+      `None of the systems with the most ground slots passes your body filters.${rest}`,
+    );
+    expect(
+      emptyWords({
+        economies: ['Refinery'],
+        near: null,
+        reach: 250,
+        filtered: false,
+      }),
+    ).toBe(`None of the best systems for Refinery can be listed.${rest}`);
+  });
+
+  it('says which ports "port starts with" is true of', () => {
+    expect(context.guide_pages.specialised_port).toEqual([48]);
+    expect(specialisedPortWords(context)).toBe(
+      '"Port starts with" is for a colony port: a Coriolis, an Orbis and the like. A specialised outpost (Industrial, Scientific, Military) starts with a fixed amount of its own economy at any body (guide p. 48).',
+    );
+  });
+});

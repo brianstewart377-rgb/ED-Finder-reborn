@@ -1,0 +1,3716 @@
+{
+  "results": [
+    {
+      "id64": 5023333420786,
+      "id": "5023333420786",
+      "name": "Hypoae Ain RM-Z c27-18",
+      "coords": { "x": -4949.21875, "y": 60.875, "z": -4968.25 },
+      "distance": null,
+      "main_star": "K (Yellow-Orange) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 122,
+      "ground_slots": 152,
+      "order_number": 152,
+      "place": 5,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "396321790542024434",
+              "name": "Hypoae Ain RM-Z c27-18 A 3",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 6779.182,
+              "gravity_g": 1.27353941062506,
+              "distance_from_arrival_ls": 76.324813,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 11.4,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "396321790542024434",
+              "name": "Hypoae Ain RM-Z c27-18 A 3",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 6779.182,
+              "gravity_g": 1.27353941062506,
+              "distance_from_arrival_ls": 76.324813,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 122,
+          "bodies_total": 122,
+          "landable_bodies": 74,
+          "ground_slots": 152,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 136, "high": 176 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 2
+        },
+        "in_step": true
+      },
+      "body_count": 130,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 4,
+      "ammonia_count": 0,
+      "gas_giant_count": 13,
+      "landable_count": 74,
+      "terraformable_count": 5,
+      "bio_signal_total": 41,
+      "geo_signal_total": 56,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 14,
+      "metal_rich_count": 1,
+      "rocky_count": 17,
+      "rocky_ice_count": 10,
+      "icy_count": 60,
+      "other_star_count": 3,
+      "ring_count": 18,
+      "walkable_count": 59
+    },
+    {
+      "id64": 5164387651251,
+      "id": "5164387651251",
+      "name": "Graea Hypue XT-Q d5-150",
+      "coords": { "x": -247.375, "y": -713.3125, "z": 13513.25 },
+      "distance": null,
+      "main_star": "F (White) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 111,
+      "ground_slots": 150,
+      "order_number": 150,
+      "place": 9,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "144120352463507123",
+              "name": "Graea Hypue XT-Q d5-150 A 2",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 8482.104,
+              "gravity_g": 1.78176210869787,
+              "distance_from_arrival_ls": 102.612647,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 11.4,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_organics",
+                    "delta": 0.4,
+                    "pages": [55, 56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_planet_tidally_locked_to_star",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Extraction", "colour": "red" },
+                  { "against": "Industrial", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Extraction", "colour": "green" },
+                  { "against": "Industrial", "colour": "red" }
+                ]
+              }
+            ],
+            "third_economies": 2,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["HighTech"],
+            "body": {
+              "id": "144120352463507123",
+              "name": "Graea Hypue XT-Q d5-150 A 2",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 8482.104,
+              "gravity_g": 1.78176210869787,
+              "distance_from_arrival_ls": 102.612647,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_geologicals",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_geologicals",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "hightech_research",
+                      "surface_hub_scientific",
+                      "surface_settlement_research_bio_t1_m",
+                      "surface_settlement_research_bio_t1_s",
+                      "surface_settlement_research_bio_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 0.0,
+                "port_start": null,
+                "ground_adds": 1.6,
+                "ground_part": 9.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_organics",
+                    "delta": 0.4,
+                    "pages": [55, 56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_planet_tidally_locked_to_star",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 3,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": ["Tourism"],
+        "room": {
+          "bodies_known": 111,
+          "bodies_total": 111,
+          "landable_bodies": 76,
+          "ground_slots": 150,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 124, "high": 161 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 0
+        },
+        "in_step": true
+      },
+      "body_count": 121,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 1,
+      "gas_giant_count": 15,
+      "landable_count": 76,
+      "terraformable_count": 1,
+      "bio_signal_total": 33,
+      "geo_signal_total": 71,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 14,
+      "metal_rich_count": 0,
+      "rocky_count": 34,
+      "rocky_ice_count": 0,
+      "icy_count": 45,
+      "other_star_count": 2,
+      "ring_count": 14,
+      "walkable_count": 67
+    },
+    {
+      "id64": 5006187240897,
+      "id": "5006187240897",
+      "name": "Hypoae Ain JW-F b52-2",
+      "coords": { "x": -4681.0, "y": 35.78125, "z": -5062.96875 },
+      "distance": null,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 102,
+      "ground_slots": 150,
+      "order_number": 150,
+      "place": 10,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "3891115084235349441",
+              "name": "Hypoae Ain JW-F b52-2 B 15 a",
+              "kind": "icy_body",
+              "body_class": "Icy body",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 1297.5765,
+              "gravity_g": 0.0774075660242684,
+              "distance_from_arrival_ls": 28972.402802,
+              "ground_slots": 4,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 8.2,
+                "ground_slots_used": 4,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_organics",
+                    "delta": 0.4,
+                    "pages": [55, 56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_icy_body",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Extraction", "colour": "red" },
+                  { "against": "Industrial", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Extraction", "colour": "green" },
+                  { "against": "Industrial", "colour": "red" }
+                ]
+              }
+            ],
+            "third_economies": 2,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["HighTech"],
+            "body": {
+              "id": "3891115084235349441",
+              "name": "Hypoae Ain JW-F b52-2 B 15 a",
+              "kind": "icy_body",
+              "body_class": "Icy body",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 1297.5765,
+              "gravity_g": 0.0774075660242684,
+              "distance_from_arrival_ls": 28972.402802,
+              "ground_slots": 4,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_geologicals",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_geologicals",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "hightech_research",
+                      "surface_hub_scientific",
+                      "surface_settlement_research_bio_t1_m",
+                      "surface_settlement_research_bio_t1_s",
+                      "surface_settlement_research_bio_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 0.0,
+                "port_start": null,
+                "ground_adds": 1.6,
+                "ground_part": 6.4,
+                "ground_slots_used": 4,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_organics",
+                    "delta": 0.4,
+                    "pages": [55, 56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_icy_body",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 3,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": ["Tourism"],
+        "room": {
+          "bodies_known": 102,
+          "bodies_total": 102,
+          "landable_bodies": 73,
+          "ground_slots": 150,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 114, "high": 148 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 5
+        },
+        "in_step": true
+      },
+      "body_count": 106,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 2,
+      "ammonia_count": 0,
+      "gas_giant_count": 10,
+      "landable_count": 73,
+      "terraformable_count": 0,
+      "bio_signal_total": 21,
+      "geo_signal_total": 44,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 14,
+      "metal_rich_count": 0,
+      "rocky_count": 0,
+      "rocky_ice_count": 6,
+      "icy_count": 68,
+      "other_star_count": 2,
+      "ring_count": 11,
+      "walkable_count": 62
+    },
+    {
+      "id64": 11830093057723,
+      "id": "11830093057723",
+      "name": "Graea Hypue QO-P d6-344",
+      "coords": { "x": -690.5, "y": -459.5, "z": 13650.03125 },
+      "distance": null,
+      "main_star": "K (Yellow-Orange) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 100,
+      "ground_slots": 150,
+      "order_number": 150,
+      "place": 11,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "648530176434409147",
+              "name": "Graea Hypue QO-P d6-344 A 4",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 8188.912,
+              "gravity_g": 1.69189425920261,
+              "distance_from_arrival_ls": 85.26562,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 11.4,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "648530176434409147",
+              "name": "Graea Hypue QO-P d6-344 A 4",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 8188.912,
+              "gravity_g": 1.69189425920261,
+              "distance_from_arrival_ls": 85.26562,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 100,
+          "bodies_total": 100,
+          "landable_bodies": 74,
+          "ground_slots": 150,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 112, "high": 146 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 2
+        },
+        "in_step": true
+      },
+      "body_count": 107,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 13,
+      "landable_count": 74,
+      "terraformable_count": 1,
+      "bio_signal_total": 4,
+      "geo_signal_total": 69,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 13,
+      "metal_rich_count": 0,
+      "rocky_count": 14,
+      "rocky_ice_count": 0,
+      "icy_count": 57,
+      "other_star_count": 2,
+      "ring_count": 21,
+      "walkable_count": 71
+    },
+    {
+      "id64": 1734730322570,
+      "id": "1734730322570",
+      "name": "Col 135 Sector SD-T c3-6",
+      "coords": { "x": 949.75, "y": -319.15625, "z": -381.46875 },
+      "distance": null,
+      "main_star": "K (Yellow-Orange) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 97,
+      "ground_slots": 149,
+      "order_number": 149,
+      "place": 14,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "2413931135000908426",
+              "name": "Col 135 Sector SD-T c3-6 B 10",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5437.6685,
+              "gravity_g": 0.943303252778627,
+              "distance_from_arrival_ls": 245599.711618,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 13.0,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_organics",
+                    "delta": 0.4,
+                    "pages": [55, 56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_planet_tidally_locked_to_star",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Extraction", "colour": "red" },
+                  { "against": "Industrial", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "Extraction", "colour": "green" },
+                  { "against": "Industrial", "colour": "red" }
+                ]
+              }
+            ],
+            "third_economies": 2,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["HighTech"],
+            "body": {
+              "id": "2413931135000908426",
+              "name": "Col 135 Sector SD-T c3-6 B 10",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5437.6685,
+              "gravity_g": 0.943303252778627,
+              "distance_from_arrival_ls": 245599.711618,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "HighTech",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_geologicals",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "orbital",
+                    "best": true,
+                    "facility_ids": [
+                      "orbital_installation_medical",
+                      "orbital_installation_research_station"
+                    ]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "on_or_orbiting_body_with_geologicals",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_organics",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0027"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "hightech_research",
+                      "surface_hub_scientific",
+                      "surface_settlement_research_bio_t1_m",
+                      "surface_settlement_research_bio_t1_s",
+                      "surface_settlement_research_bio_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 0.0,
+                "port_start": null,
+                "ground_adds": 1.6,
+                "ground_part": 11.2,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              },
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "on_or_orbiting_body_with_organics",
+                    "delta": 0.4,
+                    "pages": [55, 56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_planet_tidally_locked_to_star",
+                    "delta": -0.4,
+                    "pages": [55]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Agriculture",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "red" }
+                ]
+              },
+              {
+                "value": 1.0,
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Terraforming",
+                "place": "third_or_lower",
+                "marks": [
+                  { "against": "HighTech", "colour": "red" },
+                  { "against": "Extraction", "colour": "green" }
+                ]
+              }
+            ],
+            "third_economies": 3,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": ["Tourism"],
+        "room": {
+          "bodies_known": 97,
+          "bodies_total": 97,
+          "landable_bodies": 63,
+          "ground_slots": 149,
+          "ground_slots_at_limit": true,
+          "orbital_slots": { "low": 109, "high": 141 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 1
+        },
+        "in_step": true
+      },
+      "body_count": 102,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 9,
+      "landable_count": 63,
+      "terraformable_count": 5,
+      "bio_signal_total": 43,
+      "geo_signal_total": 35,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 19,
+      "metal_rich_count": 0,
+      "rocky_count": 17,
+      "rocky_ice_count": 0,
+      "icy_count": 49,
+      "other_star_count": 2,
+      "ring_count": 9,
+      "walkable_count": 45
+    },
+    {
+      "id64": 14913166024914,
+      "id": "14913166024914",
+      "name": "Eoch Flyuae PQ-I c24-54",
+      "coords": { "x": -8403.21875, "y": -758.96875, "z": 17933.75 },
+      "distance": null,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 116,
+      "ground_slots": 147,
+      "order_number": 147,
+      "place": 15,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "5728593639181295826",
+              "name": "Eoch Flyuae PQ-I c24-54 B 10",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5267.4095,
+              "gravity_g": 0.883220148873254,
+              "distance_from_arrival_ls": 184604.731201,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 13.0,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "5728593639181295826",
+              "name": "Eoch Flyuae PQ-I c24-54 B 10",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5267.4095,
+              "gravity_g": 0.883220148873254,
+              "distance_from_arrival_ls": 184604.731201,
+              "ground_slots": 7,
+              "ground_slots_at_limit": true,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 0.0,
+                "port_start": null,
+                "ground_adds": 1.2,
+                "ground_part": 8.4,
+                "ground_slots_used": 7,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": ["Refinery"],
+        "room": {
+          "bodies_known": 116,
+          "bodies_total": 116,
+          "landable_bodies": 75,
+          "ground_slots": 147,
+          "ground_slots_at_limit": true,
+          "orbital_slots": { "low": 130, "high": 168 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 74
+        },
+        "in_step": true
+      },
+      "body_count": 125,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 13,
+      "landable_count": 75,
+      "terraformable_count": 1,
+      "bio_signal_total": 3,
+      "geo_signal_total": 2,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 8,
+      "metal_rich_count": 0,
+      "rocky_count": 1,
+      "rocky_ice_count": 0,
+      "icy_count": 92,
+      "other_star_count": 2,
+      "ring_count": 20,
+      "walkable_count": 67
+    },
+    {
+      "id64": 3274635595403,
+      "id": "3274635595403",
+      "name": "Graea Hypue FP-Z d95",
+      "coords": { "x": -120.03125, "y": -683.34375, "z": 13145.125 },
+      "distance": null,
+      "main_star": "G (White-Yellow) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 111,
+      "ground_slots": 146,
+      "order_number": 146,
+      "place": 17,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "612492823957982859",
+              "name": "Graea Hypue FP-Z d95 A 6",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 9914.697,
+              "gravity_g": 1.57838299174059,
+              "distance_from_arrival_ls": 74.702915,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": true,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 11.4,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "612492823957982859",
+              "name": "Graea Hypue FP-Z d95 A 6",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 9914.697,
+              "gravity_g": 1.57838299174059,
+              "distance_from_arrival_ls": 74.702915,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": true,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 111,
+          "bodies_total": 111,
+          "landable_bodies": 69,
+          "ground_slots": 146,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 124, "high": 161 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 38
+        },
+        "in_step": true
+      },
+      "body_count": 122,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 13,
+      "landable_count": 69,
+      "terraformable_count": 0,
+      "bio_signal_total": 30,
+      "geo_signal_total": 65,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 21,
+      "metal_rich_count": 1,
+      "rocky_count": 37,
+      "rocky_ice_count": 0,
+      "icy_count": 36,
+      "other_star_count": 3,
+      "ring_count": 30,
+      "walkable_count": 61
+    },
+    {
+      "id64": 127063083557050,
+      "id": "127063083557050",
+      "name": "Eoch Flyuae DO-N c21-462",
+      "coords": { "x": -8562.65625, "y": -837.9375, "z": 17799.6875 },
+      "distance": null,
+      "main_star": "K (Yellow-Orange) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 90,
+      "ground_slots": 146,
+      "order_number": 146,
+      "place": 19,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "468501424330088634",
+              "name": "Eoch Flyuae DO-N c21-462 A 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5230.5265,
+              "gravity_g": 0.901903028449067,
+              "distance_from_arrival_ls": 64.080579,
+              "ground_slots": 5,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 9.8,
+                "ground_slots_used": 5,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "468501424330088634",
+              "name": "Eoch Flyuae DO-N c21-462 A 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 5230.5265,
+              "gravity_g": 0.901903028449067,
+              "distance_from_arrival_ls": 64.080579,
+              "ground_slots": 5,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 7.4,
+                "ground_slots_used": 5,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 90,
+          "bodies_total": 90,
+          "landable_bodies": 66,
+          "ground_slots": 146,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 101, "high": 132 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 27
+        },
+        "in_step": true
+      },
+      "body_count": 93,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 12,
+      "landable_count": 66,
+      "terraformable_count": 0,
+      "bio_signal_total": 45,
+      "geo_signal_total": 42,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 4,
+      "metal_rich_count": 1,
+      "rocky_count": 12,
+      "rocky_ice_count": 2,
+      "icy_count": 56,
+      "other_star_count": 3,
+      "ring_count": 16,
+      "walkable_count": 47
+    },
+    {
+      "id64": 11675466478049,
+      "id": "11675466478049",
+      "name": "Lysoorb CU-Z b55-5",
+      "coords": { "x": 700.65625, "y": 152.15625, "z": 7822.46875 },
+      "distance": null,
+      "main_star": "M (Red dwarf) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 89,
+      "ground_slots": 146,
+      "order_number": 146,
+      "place": 20,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "504414833731973601",
+              "name": "Lysoorb CU-Z b55-5 A 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 2715.53375,
+              "gravity_g": 0.414841538255367,
+              "distance_from_arrival_ls": 45.0,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals", "volcanism"],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "504414833731973601",
+              "name": "Lysoorb CU-Z b55-5 A 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 2715.53375,
+              "gravity_g": 0.414841538255367,
+              "distance_from_arrival_ls": 45.0,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": false,
+              "signals_recorded": false
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 0.0,
+                "port_start": null,
+                "ground_adds": 1.2,
+                "ground_part": 7.2,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": [],
+            "unknowns": ["signals"],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": ["Refinery"],
+        "room": {
+          "bodies_known": 89,
+          "bodies_total": null,
+          "landable_bodies": 70,
+          "ground_slots": 146,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 100, "high": 130 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 70
+        },
+        "in_step": true
+      },
+      "body_count": 89,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 1,
+      "ammonia_count": 0,
+      "gas_giant_count": 11,
+      "landable_count": 70,
+      "terraformable_count": 1,
+      "bio_signal_total": 0,
+      "geo_signal_total": 0,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 18,
+      "metal_rich_count": 0,
+      "rocky_count": 2,
+      "rocky_ice_count": 2,
+      "icy_count": 52,
+      "other_star_count": 3,
+      "ring_count": 16,
+      "walkable_count": 65
+    },
+    {
+      "id64": 2554943507931,
+      "id": "2554943507931",
+      "name": "Oofaih GQ-G d10-74",
+      "coords": { "x": 8767.6875, "y": 5.34375, "z": 11400.125 },
+      "distance": null,
+      "main_star": "G (White-Yellow) Star",
+      "claim_status": "free",
+      "claim_station_seen_at": null,
+      "bodies_known": 132,
+      "ground_slots": 145,
+      "order_number": 145,
+      "place": 21,
+      "best_body": null,
+      "level_with_previous": null,
+      "card": {
+        "picks": [
+          {
+            "economies": ["Extraction"],
+            "body": {
+              "id": "756607292341751259",
+              "name": "Oofaih GQ-G d10-74 A 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 7471.8875,
+              "gravity_g": 1.46748924237789,
+              "distance_from_arrival_ls": 134.024039,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": true,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Extraction",
+                "each_facility_adds": 1.6,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "orbital",
+                    "best": false,
+                    "facility_ids": ["orbital_installation_mining_outpost"]
+                  },
+                  {
+                    "value": 1.6,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      },
+                      {
+                        "condition": "on_or_orbiting_body_with_volcanism",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0018",
+                      "RB-0019",
+                      "RB-0013"
+                    ],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "extraction_facility",
+                      "surface_settlement_extraction_t2_l"
+                    ]
+                  }
+                ],
+                "port_starts_with": 1.8,
+                "port_start": {
+                  "value": 1.8,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    },
+                    {
+                      "condition": "on_or_orbiting_body_with_volcanism",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0010",
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0014",
+                    "RB-0018",
+                    "RB-0019",
+                    "RB-0013"
+                  ]
+                },
+                "ground_adds": 1.6,
+                "ground_part": 11.4,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.4,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "economy": "Industrial",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": [],
+            "level_with_previous": false
+          },
+          {
+            "economies": ["Industrial"],
+            "body": {
+              "id": "756607292341751259",
+              "name": "Oofaih GQ-G d10-74 A 5",
+              "kind": "high_metal_content_world",
+              "body_class": "High metal content world",
+              "is_main_star": null,
+              "is_landable": true,
+              "radius_km": 7471.8875,
+              "gravity_g": 1.46748924237789,
+              "distance_from_arrival_ls": 134.024039,
+              "ground_slots": 6,
+              "ground_slots_at_limit": false,
+              "has_rings": true,
+              "signals_recorded": true
+            },
+            "numbers": [
+              {
+                "economy": "Industrial",
+                "each_facility_adds": 1.2,
+                "ways": [
+                  {
+                    "value": 1.2,
+                    "base": 0.8,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": ["RB-0015", "RB-0017", "RB-0018", "RB-0019"],
+                    "where": "surface",
+                    "best": true,
+                    "facility_ids": [
+                      "industrial_facility",
+                      "surface_settlement_industrial_t2_l"
+                    ]
+                  },
+                  {
+                    "value": 0.8,
+                    "base": 0.4,
+                    "modifiers": [
+                      {
+                        "condition": "system_major_or_pristine_resources",
+                        "delta": 0.4,
+                        "pages": [56]
+                      }
+                    ],
+                    "floored": false,
+                    "rule_ids": [
+                      "RB-0015",
+                      "RB-0017",
+                      "RB-0020",
+                      "RB-0018",
+                      "RB-0019"
+                    ],
+                    "where": "nested",
+                    "best": false,
+                    "facility_ids": []
+                  }
+                ],
+                "port_starts_with": 1.4,
+                "port_start": {
+                  "value": 1.4,
+                  "base": 1.0,
+                  "modifiers": [
+                    {
+                      "condition": "system_major_or_pristine_resources",
+                      "delta": 0.4,
+                      "pages": [56]
+                    }
+                  ],
+                  "floored": false,
+                  "rule_ids": [
+                    "RB-0011",
+                    "RB-0012",
+                    "RB-0027",
+                    "RB-0028",
+                    "RB-0018",
+                    "RB-0019"
+                  ]
+                },
+                "ground_adds": 1.2,
+                "ground_part": 8.6,
+                "ground_slots_used": 6,
+                "if_reserve": null
+              }
+            ],
+            "also_at_that_port": [
+              {
+                "value": 1.8,
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_major_or_pristine_resources",
+                    "delta": 0.4,
+                    "pages": [56]
+                  },
+                  {
+                    "condition": "on_or_orbiting_body_with_volcanism",
+                    "delta": 0.4,
+                    "pages": [56]
+                  }
+                ],
+                "floored": false,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0011",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0014",
+                  "RB-0018",
+                  "RB-0019",
+                  "RB-0013"
+                ],
+                "economy": "Extraction",
+                "place": "second",
+                "marks": []
+              }
+            ],
+            "third_economies": 0,
+            "population": [],
+            "warnings": ["orbit_drift_pair"],
+            "unknowns": [],
+            "level_with_previous": false
+          }
+        ],
+        "also_level": [],
+        "room": {
+          "bodies_known": 132,
+          "bodies_total": 132,
+          "landable_bodies": 87,
+          "ground_slots": 145,
+          "ground_slots_at_limit": false,
+          "orbital_slots": { "low": 147, "high": 190 },
+          "orbital_min_bodies": 7,
+          "landable_without_signals_recorded": 54
+        },
+        "in_step": true
+      },
+      "body_count": 145,
+      "station_count": 0,
+      "elw_count": 0,
+      "ww_count": 0,
+      "ammonia_count": 0,
+      "gas_giant_count": 19,
+      "landable_count": 87,
+      "terraformable_count": 2,
+      "bio_signal_total": 34,
+      "geo_signal_total": 63,
+      "neutron_count": 0,
+      "black_hole_count": 0,
+      "white_dwarf_count": 0,
+      "hmc_count": 16,
+      "metal_rich_count": 2,
+      "rocky_count": 80,
+      "rocky_ice_count": 1,
+      "icy_count": 11,
+      "other_star_count": 3,
+      "ring_count": 32,
+      "walkable_count": 76
+    }
+  ],
+  "count": 10,
+  "total": 1000,
+  "total_is_capped": true,
+  "total_is_counted": true,
+  "query_ms": 365,
+  "source": "lists:cre-knowledge-v0.5.0+edfinder.1/facts-2",
+  "scope": "band",
+  "economies": [],
+  "order": "ground_slots",
+  "radius_ly": null,
+  "reach_ly": 250,
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "lists": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "build_id": 2,
+    "written_at": "2026-12-03T05:10:38.615700+00:00",
+    "depth": 20000,
+    "places": 20000
+  },
+  "rules": {
+    "RB-0010": {
+      "id": "RB-0010",
+      "title": "Base inheritable economies by local body",
+      "status": "Confirmed",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+      "page": null,
+      "pages": [49]
+    },
+    "RB-0011": {
+      "id": "RB-0011",
+      "title": "Local body modifiers add economies",
+      "status": "Confirmed",
+      "statement": "Rings (including stars with asteroid belts) add Extraction; organics add Agriculture and Terraforming; geologicals add Extraction and Industrial.",
+      "quote": "\"Has rings (includes stars with asteroid belts)\": \"Extraction\"",
+      "page": null,
+      "pages": []
+    },
+    "RB-0012": {
+      "id": "RB-0012",
+      "title": "Body economies and modifiers do not stack",
+      "status": "Confirmed",
+      "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+      "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0013": {
+      "id": "RB-0013",
+      "title": "Volcanism adds 0.4 to the port's own Extraction",
+      "status": "Confirmed",
+      "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+      "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+      "page": 50,
+      "pages": [50]
+    },
+    "RB-0014": {
+      "id": "RB-0014",
+      "title": "Rings and geologicals do not boost an intrinsic Extraction body",
+      "status": "Extracted",
+      "statement": "On a body whose intrinsic economy is already Extraction (high metal content or metal-rich), rings and geologicals do not add Extraction strength; geologicals still add an Industrial market.",
+      "quote": "Geologicals (and rings) do not boost extraction on a planet with an intrinsic extraction economy",
+      "page": 51,
+      "pages": [51]
+    },
+    "RB-0015": {
+      "id": "RB-0015",
+      "title": "Strong link base strength by facility tier",
+      "status": "Extracted",
+      "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+      "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+      "page": 53,
+      "pages": [53]
+    },
+    "RB-0017": {
+      "id": "RB-0017",
+      "title": "Strong links form only on the same body",
+      "status": "Likely",
+      "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+      "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+      "page": null,
+      "pages": [7, 55]
+    },
+    "RB-0018": {
+      "id": "RB-0018",
+      "title": "Strong link modifiers by economy",
+      "status": "Likely",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+      "page": 55,
+      "pages": [2, 55, 56]
+    },
+    "RB-0019": {
+      "id": "RB-0019",
+      "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+      "status": "Extracted",
+      "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+      "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+      "page": 57,
+      "pages": [57]
+    },
+    "RB-0020": {
+      "id": "RB-0020",
+      "title": "Several ports on one body: which port receives the links",
+      "status": "Extracted",
+      "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
+      "quote": "In the event multiple ports are present, the highest tier port will be linked to. If both ports are of the same tier, the port which was built first will be selected",
+      "page": 59,
+      "pages": [59, 60]
+    },
+    "RB-0021": {
+      "id": "RB-0021",
+      "title": "Top-two economies protect their supply, not their demand",
+      "status": "Likely",
+      "statement": "The goods produced by a port's two strongest economies are not consumed by other economies linked to that port: supply of the top two is protected, and demand for goods the top two supply is disregarded. Demand of the top two is not protected: it is netted against the supply of any economy outside the top two, and supply and demand of all other economies are netted together. Economies are ranked by strength; the tie-breaker for equal strength is unknown (presumed alphabetical).",
+      "quote": "the goods produced by the top two economies will no longer be consumed by ports or settlements linked to that economy",
+      "page": null,
+      "pages": [69]
+    },
+    "RB-0027": {
+      "id": "RB-0027",
+      "title": "Bodies that cannot carry geological or biological overrides",
+      "status": "Extracted",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "quote": "Note: Gas Giants cannot have geological or biological overrides",
+      "page": 70,
+      "pages": [70]
+    },
+    "RB-0028": {
+      "id": "RB-0028",
+      "title": "Modifiers also apply to a port's own economies",
+      "status": "Confirmed",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star.",
+      "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+      "page": 2,
+      "pages": [2]
+    }
+  },
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}

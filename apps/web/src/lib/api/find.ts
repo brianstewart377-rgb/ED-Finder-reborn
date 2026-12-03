@@ -317,11 +317,14 @@ const SOL_REFERENCE: DistanceReference = {
   name: SOL_NAME,
 };
 
-function finderPageSize(value: number | undefined, fallback: number): number {
+export function finderPageSize(
+  value: number | undefined,
+  fallback: number,
+): number {
   return Number.isInteger(value) ? (value as number) : fallback;
 }
 
-function pageEnvelope(
+export function pageEnvelope(
   pageSize: number,
   offset: number,
   count: number,

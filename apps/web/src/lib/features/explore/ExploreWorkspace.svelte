@@ -9,6 +9,7 @@
     getSystem,
     getSystemSummary,
     type AutocompleteSystem,
+    type EconomyName,
     type ExploreSystem,
   } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
@@ -25,6 +26,24 @@
     type FinderRankingState,
   } from './ranking-state';
   import { archetypeLabel } from './archetypes';
+  import { claimNoteWords } from './claim-note';
+  import {
+    ECONOMY_SEARCH_RADIUS_CAP_LY,
+    economySearchRadius,
+    selectEconomyRequest,
+    serializeEconomySearchParams,
+    type EconomyOrder,
+  } from './economy-state';
+  import {
+    economyHeading,
+    emptyWords,
+    keyWords,
+    roomBrief,
+    scopeWords,
+  } from './economy-words';
+  import EconomyPicker from './EconomyPicker.svelte';
+  import EconomyResultCard from './EconomyResultCard.svelte';
+  import EconomyWhy from './EconomyWhy.svelte';
   import {
     inspectHref,
     navigateWithAnchor,
@@ -70,7 +89,10 @@
   import ComparePanel from './ComparePanel.svelte';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SystemSearchBox from './SystemSearchBox.svelte';
-  import { createFinderResults } from './finder-results.svelte';
+  import {
+    createFinderResults,
+    isEconomyResponse,
+  } from './finder-results.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
   import { createSelectedSystem } from './selected-system.svelte';
 
@@ -113,26 +135,38 @@
       anchor !== null &&
       viewState.rankingState.archetype !== 'any',
   );
+  // Find by economy (the address says `by=economy`): systems in order for
+  // one economy, a pair or none, each with its card. It has no colony types
+  // and no tiers.
+  const economyMode = $derived(FINDER_F4_ENABLED && viewState.economyState.on);
   // Any near a system, showing only systems of a tier or better.
   const anyFloorNearAnchor = $derived(
     FINDER_F4_ENABLED &&
+      !economyMode &&
       anchor !== null &&
       anyMinimumScore(viewState.rankingState) !== null,
   );
   // Body filters, a picked type and a "Show only" tier cap the anchored
   // search at the API's filtered radius; the URL keeps the chosen radius so
   // it resumes when they are taken off.
+  // Find by economy looks no further from a system than its own limit.
   const effectiveRadius = $derived(
-    effectiveSearchRadius(
-      viewState.radius,
-      viewState.bodyFilters,
-      typeNearAnchor || anyFloorNearAnchor,
-    ),
+    economyMode
+      ? economySearchRadius(viewState.radius)
+      : effectiveSearchRadius(
+          viewState.radius,
+          viewState.bodyFilters,
+          typeNearAnchor || anyFloorNearAnchor,
+        ),
   );
   const radiusCapped = $derived(
-    typeNearAnchor ||
+    economyMode ||
+      typeNearAnchor ||
       anyFloorNearAnchor ||
       Object.keys(viewState.bodyFilters).length > 0,
+  );
+  const radiusCap = $derived(
+    economyMode ? ECONOMY_SEARCH_RADIUS_CAP_LY : FILTERED_SEARCH_RADIUS_CAP_LY,
   );
   // The system-name box, which lives in a file of its own.
   let searchBox = $state<ReturnType<typeof SystemSearchBox>>();
@@ -259,12 +293,24 @@
         }
       : null,
   );
+  // The answer on screen, where it is one of Find by economy: its rows
+  // carry their cards. (While another search loads, the rows still shown
+  // may be of the other Find.)
+  const economyAnswer = $derived(
+    FINDER_F4_ENABLED && isEconomyResponse(displayedResults)
+      ? displayedResults
+      : null,
+  );
+  const economyRows = $derived(
+    new Map((economyAnswer?.results ?? []).map((row) => [row.id64, row])),
+  );
   // The rows carry the Finder's scores (and the header names them) once the
   // shown page is the one the picker asked for.
   const rankedList = $derived(
     FINDER_F4_ENABLED &&
       displayedResults !== undefined &&
       displayedResults !== null &&
+      economyAnswer === null &&
       !(
         viewState.rankingState.archetype === 'any' &&
         displayedResults.finderState!.archetype !== 'any'
@@ -276,15 +322,60 @@
   const galaxyFilteredNote = $derived(
     galaxyFiltered ? ' · body filters within the best 10,000' : '',
   );
-  const resultsScope = $derived(
-    typeNearAnchor && anchor
-      ? `Within ${effectiveRadius.toLocaleString('en-US')} LY of ${anchor.name} · ${activeArchetypeLabel} fit, minimum tier ${viewState.rankingState.minimumTier} · sorted by distance`
-      : viewState.rankingState.archetype !== 'any'
-        ? `Galaxy-wide · ranked by ${activeArchetypeLabel} fit · minimum tier ${viewState.rankingState.minimumTier}${galaxyFilteredNote}`
-        : anchor
-          ? `Within ${effectiveRadius.toLocaleString('en-US')} LY of ${anchor.name} ${anyFloorNearAnchor ? ` · tier ${viewState.rankingState.minimumTier} or better` : ''} · sorted by distance`
-          : `Galaxy-wide · best colony potential${galaxyFilteredNote}`,
+  // Find by economy, in words: what is asked for, and where it looks.
+  const economyAsked = $derived({
+    economies: viewState.economyState.economies,
+    order:
+      viewState.economyState.economies.length > 1
+        ? 'pair'
+        : viewState.economyState.economies.length === 1
+          ? viewState.economyState.order
+          : anchor
+            ? 'nearest'
+            : 'ground_slots',
+  });
+  // Where it looks and in what order. Across the band the answer says how
+  // deep its list goes, so the page can say "of the best 20,000".
+  const economyScope = $derived(
+    scopeWords({
+      ...economyAsked,
+      near: anchor ? { name: anchor.name, radius: effectiveRadius } : null,
+      reach: viewState.reach,
+      depth: economyAnswer?.economy.lists?.depth ?? null,
+      filtered: galaxyFiltered,
+    }),
   );
+  const resultsScope = $derived(
+    economyMode
+      ? economyScope
+      : typeNearAnchor && anchor
+        ? `Within ${effectiveRadius.toLocaleString('en-US')} LY of ${anchor.name} · ${activeArchetypeLabel} fit, minimum tier ${viewState.rankingState.minimumTier} · sorted by distance`
+        : viewState.rankingState.archetype !== 'any'
+          ? `Galaxy-wide · ranked by ${activeArchetypeLabel} fit · minimum tier ${viewState.rankingState.minimumTier}${galaxyFilteredNote}`
+          : anchor
+            ? `Within ${effectiveRadius.toLocaleString('en-US')} LY of ${anchor.name} ${anyFloorNearAnchor ? ` · tier ${viewState.rankingState.minimumTier} or better` : ''} · sorted by distance`
+            : `Galaxy-wide · best colony potential${galaxyFilteredNote}`,
+  );
+  // Why a search by economy found nothing, as far as the page can tell.
+  const economyEmptyWords = $derived(
+    emptyWords({
+      economies: viewState.economyState.economies,
+      near: anchor ? { name: anchor.name, radius: effectiveRadius } : null,
+      reach: viewState.reach,
+      filtered: Object.keys(viewState.bodyFilters).length > 0,
+    }),
+  );
+  // What the API said where Find by economy could not answer: its own
+  // words say why (the facts are still being worked out, and how far).
+  const economyNotReady = $derived.by(() => {
+    const error = results.error;
+    if (!economyMode || !(error instanceof ApiError) || error.status !== 503)
+      return null;
+    const body = error.body;
+    const detail =
+      body && typeof body === 'object' && 'detail' in body ? body.detail : null;
+    return typeof detail === 'string' && detail ? detail : null;
+  });
   const rankingDataNotReady = $derived.by(() => {
     const error = results.error;
     if (!(error instanceof ApiError) || error.status !== 503) return false;
@@ -323,7 +414,8 @@
     if (!viewState.rankingUrlReady) {
       if (
         viewState.parsedSearch.issues.length ||
-        viewState.parsedRanking?.issues.length
+        viewState.parsedRanking?.issues.length ||
+        viewState.parsedEconomy?.issues.length
       )
         viewState.rankingNotice = viewState.parsedSearch.issues.length
           ? 'Invalid search link option removed.'
@@ -341,10 +433,7 @@
             // Keep that link's search intent in its history entry.
             finderRequested:
               FINDER_F4_ENABLED &&
-              !(
-                viewState.rejectedNear &&
-                viewState.rankingState.archetype === 'any'
-              ) &&
+              !(viewState.rejectedNear && viewState.nearOnly) &&
               (hasRankingSearchParams(current.searchParams) ||
                 page.state.finderRequested === true),
           },
@@ -369,7 +458,8 @@
     // An Any-mode link's pagination belonged to the nearby search; dropping
     // the anchor must leave no results intent behind, or the page would run a
     // galaxy-wide search the user never asked for. A picked archetype is a
-    // galaxy-wide ranking in its own right and keeps its parameters.
+    // galaxy-wide ranking in its own right and keeps its parameters; so is
+    // a named economy.
     let params = serializeExploreSearchParams(
       {
         near: null,
@@ -379,8 +469,7 @@
       },
       page.url.searchParams,
     );
-    if (viewState.rankingState.archetype === 'any')
-      params = stripRankingSearchParams(params);
+    if (viewState.nearOnly) params = stripRankingSearchParams(params);
     void navigateWithAnchor(exploreDestination(params), {
       replaceState: true,
       state: { anchor: null, finderRequested: false },
@@ -434,6 +523,51 @@
     );
   }
 
+  /** The economy picker: another economy, a pair, or another order. */
+  function commitEconomy(next: {
+    economies: readonly EconomyName[];
+    order: EconomyOrder;
+  }): void {
+    viewState.rankingNotice = '';
+    viewState.mapInFront = false;
+    viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
+    const params = serializeEconomySearchParams(
+      { on: true, ...next },
+      page.url.searchParams,
+    );
+    void navigateWithAnchor(
+      exploreDestination(
+        serializeRankingSearchParams(
+          { ...viewState.rankingState, offset: 0 },
+          params,
+        ),
+      ),
+      {
+        state: {
+          // Back to no economy with results on screen: the list goes on,
+          // now of the systems with most room (or the nearest).
+          finderRequested:
+            next.economies.length === 0 && viewState.hasResultsIntent,
+        },
+      },
+    );
+  }
+
+  /** "Show the systems with the most room": no economy, no system. */
+  function showMostRoom(): void {
+    viewState.rankingNotice = '';
+    viewState.mapInFront = false;
+    void navigateWithAnchor(
+      exploreDestination(
+        serializeRankingSearchParams(
+          { ...viewState.rankingState, offset: 0 },
+          page.url.searchParams,
+        ),
+      ),
+      { state: { finderRequested: true } },
+    );
+  }
+
   function commitSelection(id64: Id64): void {
     if (FINDER_F4_ENABLED) {
       const params = new URLSearchParams(page.url.searchParams);
@@ -471,7 +605,9 @@
       state: { anchor: null, finderRequested: false },
     });
     viewState.rankingNotice = viewState.hasResultsIntent
-      ? 'Showing the whole galaxy, best first.'
+      ? economyMode
+        ? 'Showing the best systems anywhere in reach.'
+        : 'Showing the whole galaxy, best first.'
       : '';
     searchBox?.focus();
   }
@@ -536,7 +672,23 @@
       if (resultsEnabled && resultsChange) await results.refetch();
       return;
     }
-    if (resultsChange) {
+    if (resultsChange && economyMode) {
+      const next = selectEconomyRequest(
+        viewState.economyState,
+        { ...viewState.rankingState, offset: 0 },
+        anchor,
+        { radius: nextRadius, reach: nextReach, bodyFilters: committed },
+      );
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.findByEconomy(
+          next.request,
+          anchorReference,
+          next.pageSize,
+        ),
+        exact: true,
+        refetchType: 'none',
+      });
+    } else if (resultsChange) {
       const next = selectFinderRequest(
         { ...viewState.rankingState, offset: 0 },
         anchor,
@@ -983,7 +1135,14 @@
         />
       {/snippet}
 
-      {#if FINDER_F4_ENABLED}
+      {#if economyMode}
+        <EconomyPicker
+          chosen={viewState.economyState}
+          near={anchor !== null}
+          onchange={commitEconomy}
+          rankingTools={bodyFilterTools}
+        />
+      {:else if FINDER_F4_ENABLED}
         <ArchetypePicker
           archetype={viewState.rankingState.archetype}
           minimumTier={viewState.rankingState.minimumTier}
@@ -1019,9 +1178,7 @@
             {#each SEARCH_RADIUS_OPTIONS as option (option)}
               <option
                 value={option}
-                disabled={!radiusDisabled &&
-                  radiusCapped &&
-                  option > FILTERED_SEARCH_RADIUS_CAP_LY}
+                disabled={!radiusDisabled && radiusCapped && option > radiusCap}
                 >{option.toLocaleString('en-US')} LY</option
               >
             {/each}
@@ -1030,6 +1187,11 @@
         {#if radiusDisabled}
           <p id="search-radius-disabled" class="radius-hint">
             Search radius works when you search near a system.
+          </p>
+        {:else if economyMode}
+          <p id="search-radius-capped" class="radius-hint">
+            Find looks up to {ECONOMY_SEARCH_RADIUS_CAP_LY} LY from a system. With
+            no system chosen it looks everywhere in reach.
           </p>
         {:else if radiusCapped}
           <p id="search-radius-capped" class="radius-hint">
@@ -1064,7 +1226,18 @@
           Every search keeps to systems this close to an inhabited system.
         </p>
       </div>
-      {#if !viewState.hasResultsIntent}
+      {#if !viewState.hasResultsIntent && economyMode}
+        <p class="finder-prompt">
+          Choose an economy, or search for a system above to see what is near
+          it.
+        </p>
+        <button
+          type="button"
+          class="secondary-button pill-action"
+          data-most-room
+          onclick={showMostRoom}>Show the systems with the most room</button
+        >
+      {:else if !viewState.hasResultsIntent}
         <p class="finder-prompt">
           Search for a system above to see what is near it.
         </p>
@@ -1094,15 +1267,20 @@
         <div>
           <p class="eyebrow">Catalogue results</p>
           <h2 id="results-title">
-            {typeNearAnchor && anchor
-              ? `${activeArchetypeLabel} near ${anchor.name}`
-              : FINDER_F4_ENABLED && viewState.rankingState.archetype !== 'any'
-                ? `Galaxy-wide ${activeArchetypeLabel} ranking`
-                : anchor
-                  ? `Near ${anchor.name}`
-                  : viewState.hasResultsIntent
-                    ? 'Galaxy-wide opportunities'
-                    : 'Systems'}
+            {economyMode
+              ? viewState.hasResultsIntent
+                ? economyHeading(economyAsked, anchor?.name ?? null)
+                : 'Systems'
+              : typeNearAnchor && anchor
+                ? `${activeArchetypeLabel} near ${anchor.name}`
+                : FINDER_F4_ENABLED &&
+                    viewState.rankingState.archetype !== 'any'
+                  ? `Galaxy-wide ${activeArchetypeLabel} ranking`
+                  : anchor
+                    ? `Near ${anchor.name}`
+                    : viewState.hasResultsIntent
+                      ? 'Galaxy-wide opportunities'
+                      : 'Systems'}
           </h2>
         </div>
         {#if FINDER_F4_ENABLED && displayedResults}
@@ -1130,6 +1308,11 @@
         {#if selectionCannotBeShown}
           <span>Map coordinates unavailable for the selected system.</span>
         {/if}
+        {#if economyAnswer && systems.length > 0}
+          <p class="economy-key" data-economy-key>
+            {keyWords(economyAnswer.economy)}
+          </p>
+        {/if}
       </div>
 
       {#if FINDER_F4_ENABLED && viewState.hasResultsIntent}
@@ -1148,7 +1331,22 @@
             >
           {/if}
         </div>
-        {#if results.isError}
+        {#if results.isError && economyMode}
+          <div class="state-card error" role="alert">
+            <h3>
+              {economyNotReady
+                ? 'Find cannot answer just now'
+                : 'Find did not answer'}
+            </h3>
+            <p>
+              {economyNotReady ??
+                'The results could not be loaded. Try again shortly.'}
+            </p>
+            <button type="button" onclick={() => results.refetch()}
+              >Retry</button
+            >
+          </div>
+        {:else if results.isError}
           <div class="state-card error" role="alert">
             <h3>
               {rankingDataNotReady
@@ -1170,6 +1368,15 @@
                 type="button"
                 onclick={() => commitRanking({ archetype: 'any' })}
                 >Choose Any</button
+              >
+            {/if}
+          </div>
+        {:else if economyMode && currentResponse && !results.isFetching && results.data?.page.total === 0}
+          <div class="state-card" data-economy-empty>
+            <p>{economyEmptyWords}</p>
+            {#if Object.keys(viewState.bodyFilters).length}
+              <button type="button" onclick={() => void commitBodyFilters({})}
+                >Clear the body filters</button
               >
             {/if}
           </div>
@@ -1232,7 +1439,7 @@
           <p>No systems match this discovery area. Choose another anchor.</p>
         </div>
       {:else}
-        {#if systems.length > 0}
+        {#if systems.length > 0 && !economyAnswer}
           <div class="result-columns" aria-hidden="true">
             <span>
               <span>System</span>
@@ -1260,8 +1467,10 @@
           aria-describedby="results-scope"
         >
           {#each systems as system (system.id64)}
+            {@const economySystem = economyRows.get(system.id64)}
             <li
               class:selected={$selectedSystem.value === system.id64}
+              class:economy-result={economySystem !== undefined}
               data-system-result={system.id64}
             >
               <button
@@ -1294,7 +1503,13 @@
                       ? `${system.distance.toFixed(2)} LY`
                       : `${system.distance.toFixed(1)} ly`}{/if}</span
                 >
-                {#if rankedList}
+                {#if economySystem}
+                  <span class="result-facts result-room"
+                    >{economySystem.card
+                      ? roomBrief(economySystem.card.room)
+                      : ''}</span
+                  >
+                {:else if rankedList}
                   <FinderResultLine
                     {system}
                     archetype={displayedResults!.finderState!.archetype}
@@ -1327,6 +1542,13 @@
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <SystemActions {system} />
               </div>
+              {#if economySystem && economyAnswer}
+                <EconomyResultCard
+                  system={economySystem}
+                  context={economyAnswer.economy}
+                  onwhy={(event) => openResult(event, system)}
+                />
+              {/if}
               {#if !FINDER_F4_ENABLED && selectedId === system.id64}
                 <!-- The selected result's actions, under its line. -->
                 <div class="result-details">
@@ -1352,7 +1574,9 @@
              results' lines. Choosing another line shows that one instead. -->
         <InspectPopout
           id="explore-result-details"
-          title={detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}
+          title={economyAnswer
+            ? `Why here? ${detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}`
+            : (detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`)}
           kind="result"
           open={detailsSystem !== undefined}
           trigger={detailsTrigger}
@@ -1363,7 +1587,16 @@
             {@const system = detailsSystem}
             <div class="result-popout" data-result-details={system.id64}>
               <p class="result-popout-where">{resultWhere(system)}</p>
-              {#if rankedList}
+              {#if economyRows.get(system.id64) && economyAnswer}
+                {@const claimNote = claimNoteWords(system)}
+                {#if claimNote}
+                  <p class="claim-note">{claimNote}</p>
+                {/if}
+                <EconomyWhy
+                  system={economyRows.get(system.id64)!}
+                  context={economyAnswer.economy}
+                />
+              {:else if rankedList}
                 <FinderResultRanking
                   variant="row"
                   {system}
@@ -2224,6 +2457,27 @@
   }
   .search-scope p {
     margin: 0;
+  }
+  .search-scope .economy-key {
+    flex-basis: 100%;
+    font-size: 0.8rem;
+  }
+  /* A result of Find by economy: its line, then its card under the whole
+     line. The line's third part is the system's room in brief. */
+  .result-list li.economy-result {
+    align-items: start;
+  }
+  .result-list li.economy-result > :global(.economy-card) {
+    grid-column: 1 / -1;
+  }
+  .result-room {
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .result-popout .claim-note {
+    margin: 0;
+    color: var(--warn);
+    font-size: 0.85rem;
   }
   .search-radius {
     display: inline-flex;

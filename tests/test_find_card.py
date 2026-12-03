@@ -23,15 +23,20 @@ import hashlib
 import json
 import math
 import os
+from pathlib import Path
+import re
+import typing
 
 import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://find-card-test.invalid")
 
 from edfinder_api import find_card, find_economy, find_numbers  # noqa: E402
+from edfinder_api import models_find_economy as models  # noqa: E402
 from edfinder_api.cpe import economy as engine  # noqa: E402
 from edfinder_api.cpe.body_facts import (  # noqa: E402
     ECONOMIES,
+    best_facilities,
     best_for_pair,
     body_facts,
     purest,
@@ -908,3 +913,94 @@ def test_a_system_with_no_known_bodies_has_a_card_with_no_picks():
     # No rows, though the facts say there were bodies: not in step.
     assert find_card.build_card((), "nearest", SystemRows(), stored_bodies_known=3)["in_step"] is False
     assert find_card.rule_ids_of(card) == set()
+
+
+# -- the page's words -----------------------------------------------------------------------
+
+WEB = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "lib" / "features" / "explore"
+PAGE_FILES = ("economy-words.ts", "EconomyResultCard.svelte", "EconomyWhy.svelte", "ExploreWorkspace.svelte")
+
+
+def test_the_page_has_words_for_everything_a_card_can_name():
+    """Find's page writes a card out in words (economy-words.ts). A kind of
+    body, a bonus or penalty of the rulebook or a facility that it has no
+    words for would be shown to a player as a code."""
+    words = (WEB / "economy-words.ts").read_text(encoding="utf-8")
+    kinds = typing.get_args(engine.BodyKind)
+    conditions = {condition["condition"]
+                  for economy in rule("RB-0018").value["economies"].values()
+                  for direction in ("boosts", "decreases")
+                  for condition in economy.get(direction, ())}
+    facilities = {facility_id for places in best_facilities().values()
+                  for ids in places.values() for facility_id in ids}
+    assert len(kinds) == 14 and len(conditions) >= 15 and len(facilities) >= 20
+    without_words = [name for name in (*kinds, *sorted(conditions), *sorted(facilities))
+                     if f"\n  {name}:" not in words]
+    assert without_words == []
+
+
+def test_the_page_asks_only_for_guide_pages_the_answer_carries():
+    """A note of the guide is looked up by its name in the answer's
+    ``guide_pages``. A name the answer does not carry would leave the note
+    with no page, and nothing would say so."""
+    asked = set()
+    for name in PAGE_FILES:
+        text = (WEB / name).read_text(encoding="utf-8")
+        asked.update(re.findall(r"(?:guidePage|pageNote)\(\s*context,\s*'([a-z_]+)'", text))
+        asked.update(re.findall(r"guide_pages\.([a-z_]+)", text))
+    assert len(asked) >= 9
+    not_carried = sorted(asked - set(find_card.GUIDE_PAGES))
+    assert not_carried == []
+
+
+def test_the_page_never_asks_for_a_page_too_big_for_cards():
+    """Cards come only with a page of ``CARDS_PAGE_MAX`` systems or fewer.
+    The page's biggest page must be no bigger: on a bigger one every result
+    would lose its card, and the page would say its details could not be
+    worked out."""
+    text = (WEB / "ranking-state.ts").read_text(encoding="utf-8")
+    (biggest,) = re.findall(r"^export const PAGE_SIZE_MAX = (\d+);$", text, flags=re.MULTILINE)
+    assert int(biggest) <= find_economy.CARDS_PAGE_MAX
+
+
+def _literals(annotation: typing.Any) -> set[str]:
+    """Every value a field's ``Literal`` allows, through ``Optional`` and
+    ``list``."""
+    if typing.get_origin(annotation) is typing.Literal:
+        return set(typing.get_args(annotation))
+    return set().union(*(_literals(inner) for inner in typing.get_args(annotation)))
+
+
+def test_the_page_has_words_for_every_name_a_card_can_carry():
+    """Besides kinds of body, bonuses and facilities, an answer carries
+    names from fixed lists: a way of adding to a port, a colour of the
+    guide's table, a place among a port's economies, a warning, a thing not
+    known, what put a system below the one before it, and an order. One the
+    page had no words for would be shown as a code, or left out."""
+    words = (WEB / "economy-words.ts").read_text(encoding="utf-8")
+
+    def of(model: type, field: str) -> set[str]:
+        found = _literals(model.model_fields[field].annotation)
+        assert found, (model.__name__, field)
+        return found
+
+    # Each of these is a key of a table of words in the page's file.
+    keyed = {
+        "ways": of(models.CardWay, "where"),
+        "colours": of(models.CardMark, "colour"),
+        "places": of(models.CardOtherEconomy, "place"),
+        "levels": of(models.EconomySearchRow, "level_with_previous"),
+        "orders": of(models.EconomySearchResponse, "order"),
+        # Signals are said in a sentence of their own, in "Why here?".
+        "unknowns": of(models.CardPick, "unknowns") - {"signals"},
+    }
+    assert {name: len(found) for name, found in keyed.items()} == {
+        "ways": 3, "colours": 4, "places": 3, "levels": 4, "orders": 5, "unknowns": 3}
+    without_words = sorted(f"{group}: {name}" for group, found in keyed.items()
+                           for name in found if f"\n  {name}:" not in words)
+    assert without_words == []
+    # Each of these has a sentence of its own, chosen by its name.
+    named = of(models.CardPick, "warnings") | {"signals"}
+    assert len(named) == 4
+    not_named = sorted(name for name in named if f"'{name}'" not in words)
+    assert not_named == []

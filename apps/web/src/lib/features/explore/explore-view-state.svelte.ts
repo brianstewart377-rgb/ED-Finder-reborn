@@ -4,13 +4,21 @@ import { parseId64, type Id64 } from '$lib/domain/id64';
 import type { MapResume } from '$lib/galaxy-map/GalaxyMap.svelte';
 import type { PersistenceContext } from '$lib/persistence/context';
 import { createMapLayerPreferences } from '$lib/persistence/map-layers';
+import {
+  NO_ECONOMY_FIND,
+  parseEconomySearchParams,
+  serializeEconomySearchParams,
+  type EconomyFindState,
+} from './economy-state';
 import { readExploreAnchor, type ExploreAnchor } from './navigation';
 import {
   DEFAULT_RANKING_STATE,
   hasRankingSearchParams,
+  normalizeRankingState,
   parseRankingSearchParams,
   serializeRankingSearchParams,
   stripRankingSearchParams,
+  type FinderRankingState,
 } from './ranking-state';
 import {
   parseExploreSearchParams,
@@ -23,6 +31,10 @@ type ExploreSelections = Pick<
   'selectedSystem' | 'pins' | 'compare'
 >;
 export const MAX_RESULT_SCROLL_TOP = 10_000_000;
+
+/** The page of a ranking state and nothing else of it. */
+const pageOnly = (state: FinderRankingState): FinderRankingState =>
+  normalizeRankingState({ pageSize: state.pageSize, offset: state.offset });
 
 /**
  * One instance per Explore route visit, supplied to every layout of that visit.
@@ -100,8 +112,26 @@ export class ExploreViewState {
       ? parseRankingSearchParams(this.readLocation().url.searchParams)
       : null,
   );
-  readonly rankingState = $derived.by(
-    () => this.parsedRanking?.state ?? DEFAULT_RANKING_STATE,
+  // Find by economy, where the address asks for it (`by=economy`).
+  readonly parsedEconomy = $derived.by(() =>
+    this.finderEnabled
+      ? parseEconomySearchParams(this.readLocation().url.searchParams)
+      : null,
+  );
+  readonly economyState = $derived.by(
+    (): EconomyFindState => this.parsedEconomy?.state ?? NO_ECONOMY_FIND,
+  );
+  readonly rankingState = $derived.by(() => {
+    const state = this.parsedRanking?.state ?? DEFAULT_RANKING_STATE;
+    // Find by economy has no colony types and no tiers: of the ranking
+    // options it keeps the page alone.
+    return this.economyState.on ? pageOnly(state) : state;
+  });
+  /** A search only for what is near a system: no colony type, no economy. */
+  readonly nearOnly = $derived.by(
+    () =>
+      this.rankingState.archetype === 'any' &&
+      this.economyState.economies.length === 0,
   );
   readonly urlSelection = $derived.by((): Id64 | null => {
     if (!this.finderEnabled) return null;
@@ -136,7 +166,7 @@ export class ExploreViewState {
     () =>
       this.nearId !== null ||
       (this.finderEnabled &&
-        (this.rankingState.archetype !== 'any' ||
+        (!this.nearOnly ||
           hasRankingSearchParams(this.readLocation().url.searchParams) ||
           this.readLocation().state.finderRequested === true)),
   );
@@ -193,8 +223,9 @@ export class ExploreViewState {
     if (this.finderEnabled) {
       params.delete('selected');
       if (this.urlSelection) params.set('selected', this.urlSelection);
+      params = serializeEconomySearchParams(this.economyState, params);
       params =
-        this.rejectedNear && this.rankingState.archetype === 'any'
+        this.rejectedNear && this.nearOnly
           ? stripRankingSearchParams(params)
           : serializeRankingSearchParams(this.rankingState, params);
     } else params = stripRankingSearchParams(params);
@@ -214,9 +245,15 @@ export class ExploreViewState {
     const anchor = readExploreAnchor(history);
     const near =
       parsed.near ?? (!params.has('near') ? (anchor?.id64 ?? null) : null);
-    const ranking = this.finderEnabled
+    const economy = this.finderEnabled
+      ? parseEconomySearchParams(params).state
+      : NO_ECONOMY_FIND;
+    const asked = this.finderEnabled
       ? parseRankingSearchParams(params).state
       : DEFAULT_RANKING_STATE;
+    const ranking = economy.on ? pageOnly(asked) : asked;
+    const nearOnly =
+      ranking.archetype === 'any' && economy.economies.length === 0;
     const rejectedNear = params.has('near') && parsed.near === null;
     let search = serializeExploreSearchParams({ ...parsed, near }, params);
     if (this.finderEnabled) {
@@ -229,8 +266,9 @@ export class ExploreViewState {
           /* Invalid passive selection is omitted. */
         }
       }
+      search = serializeEconomySearchParams(economy, search);
       search =
-        rejectedNear && ranking.archetype === 'any'
+        rejectedNear && nearOnly
           ? stripRankingSearchParams(search)
           : serializeRankingSearchParams(ranking, search);
     } else search = stripRankingSearchParams(search);
@@ -240,7 +278,7 @@ export class ExploreViewState {
         anchor: rejectedNear ? null : anchor,
         finderRequested:
           this.finderEnabled &&
-          !(rejectedNear && ranking.archetype === 'any') &&
+          !(rejectedNear && nearOnly) &&
           (hasRankingSearchParams(params) ||
             (typeof history === 'object' &&
               history !== null &&
