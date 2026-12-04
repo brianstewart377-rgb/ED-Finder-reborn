@@ -240,18 +240,16 @@ def test_find_check_fails_when_find_is_broken_or_lists_a_hidden_system(
 
 # -- warming Find up -------------------------------------------------------------------
 
-def ranking(colony_type: str, reach: int) -> str:
-    return ("/api/archetypes/rankings?archetype=%s&min_score=60&limit=50&offset=0&reach_ly=%d"
-            % (colony_type, reach))
+ECONOMY_SEARCH = "/api/find/economy"
+# 2 with no economy and 14 strongest (at both reaches), 7 purest and 21 pairs
+# (at 250 ly), and near Sol.
+WARM_COUNT = 45
 
 
 def warm_site(fake_site, **overrides) -> FakeSite:
     """A site that answers every search warm asks, and nothing else."""
-    answers = {ranking(kind, reach): (200, json.dumps(
-        {"results": [], "total": 1000, "is_truncated": True}))
-        for kind in tool.COLONY_TYPES for reach in (250, 500)}
-    answers["/api/local/search"] = (200, json.dumps(
-        {"results": [], "total": 412, "total_is_capped": False}))
+    answers = {ECONOMY_SEARCH: (200, json.dumps(
+        {"results": [], "total": 1000, "total_is_capped": True, "total_is_counted": True}))}
     answers.update(overrides)
     return fake_site(**answers)
 
@@ -264,32 +262,46 @@ def test_warm_runs_the_searches_visitors_start_with_on_the_live_address(fake_sit
     site = warm_site(fake_site)
     tool.command_warm(warm_settings(site))
     printed = capsys.readouterr().out.splitlines()
-    # Galaxy-wide, Any and each colony type, at both reaches (18 searches),
-    # then Any near Sol.
-    assert len(printed) == 20 and printed[-1] == "OK: Find is warmed up. Nothing was changed."
-    assert printed[0].startswith("Any, galaxy-wide, 250 ly") and printed[0].endswith("412 found")
-    assert printed[1].startswith("paradise, galaxy-wide, 250 ly")
-    assert printed[1].endswith("1,000+ found")
-    assert printed[9].startswith("Any, galaxy-wide, 500 ly")
-    assert printed[18].startswith("Any near Sol, tier C, 250 ly")
+    assert len(printed) == WARM_COUNT + 1
+    assert printed[-1] == "OK: Find is warmed up. Nothing was changed."
+    assert printed[0].startswith("Any economy, galaxy-wide, 250 ly")
+    assert printed[0].endswith("1,000+ found")
+    assert printed[1].startswith("Agriculture, strongest, galaxy-wide, 250 ly")
+    assert printed[8].startswith("Any economy, galaxy-wide, 500 ly")
+    assert printed[16].startswith("Agriculture, purest, galaxy-wide, 250 ly")
+    assert printed[23].startswith("Agriculture + Extraction, galaxy-wide, 250 ly")
+    assert printed[43].startswith("Refinery + Tourism, galaxy-wide, 250 ly")
+    assert printed[44].startswith("Any economy near Sol, 250 ly")
     assert all(re.search(r" \d+ ms  ", line) for line in printed[:-1])
-    # Any as the web app asks for it, galaxy-wide at each reach and near
-    # Sol, and waiting for its count: Find otherwise answers the page
-    # without a slow count, and what the count reads would stay cold.
-    assert [body for _, _, body in site.posted] == [
-        {"galaxy_wide": True, "sort_by": "development", "size": 50, "from": 0, "reach_ly": reach,
-         "wait_for_count": True}
-        for reach in (250, 500)] + [
-        # As tests in apps/web check the web app asks it: its journey
-        # "searches near Sol" and ranking-state's request for Any.
-        {"reference_coords": {"x": 0, "y": 0, "z": 0},
-         "filters": {"distance": {"min": 0, "max": 500}, "economy": "any"},
-         "sort_by": "distance", "size": 50, "from": 0, "reach_ly": 250,
-         "min_development_score": 45, "wait_for_count": True}]
+    assert all(len(line.split("  ")[0]) <= 46 for line in printed[:-1])
+    posted = [(path, kind) for path, kind, _ in site.posted]
+    assert posted == [(ECONOMY_SEARCH, "application/json")] * WARM_COUNT
+    bodies = [body for _, _, body in site.posted]
+    # Each as the web app asks it (selectEconomyRequest in apps/web: an order
+    # for one economy only, 50 to a page from the first), and waiting for
+    # its count: Find otherwise answers the page without a slow count, and
+    # what the count reads would stay cold.
+    assert bodies[0] == {"scope": "band", "economies": [], "reach_ly": 250, "size": 50,
+                         "from": 0, "wait_for_count": True}
+    assert bodies[6] == {"scope": "band", "economies": ["Refinery"], "order": "strongest",
+                         "reach_ly": 250, "size": 50, "from": 0, "wait_for_count": True}
+    assert bodies[15] == {"scope": "band", "economies": ["Tourism"], "order": "strongest",
+                          "reach_ly": 500, "size": 50, "from": 0, "wait_for_count": True}
+    assert bodies[18] == {"scope": "band", "economies": ["HighTech"], "order": "purest",
+                          "reach_ly": 250, "size": 50, "from": 0, "wait_for_count": True}
+    assert bodies[42] == {"scope": "band", "economies": ["Military", "Tourism"],
+                          "reach_ly": 250, "size": 50, "from": 0, "wait_for_count": True}
+    # The search Home's box starts for Sol, with no economy chosen.
+    assert bodies[44] == {"scope": "near", "economies": [],
+                          "reference_coords": {"x": 0, "y": 0, "z": 0}, "radius_ly": 250,
+                          "reach_ly": 250, "size": 50, "from": 0, "wait_for_count": True}
+    # Every list once at the default reach, and nothing asked twice.
+    keys = [json.dumps(body, sort_keys=True) for body in bodies]
+    assert len(set(keys)) == WARM_COUNT
 
 
 def test_warm_says_so_when_a_search_answered_without_its_count(fake_site, capsys):
-    site = warm_site(fake_site, **{"/api/local/search": (200, json.dumps(
+    site = warm_site(fake_site, **{ECONOMY_SEARCH: (200, json.dumps(
         {"results": [], "total": 50, "total_is_capped": False, "total_is_counted": False}))})
     tool.command_warm(warm_settings(site))
     printed = capsys.readouterr().out.splitlines()
@@ -299,38 +311,46 @@ def test_warm_says_so_when_a_search_answered_without_its_count(fake_site, capsys
     assert printed[-1] == "OK: Find is warmed up. Nothing was changed."
 
 
-def test_warm_asks_for_the_apis_own_colony_types_tier_and_reaches():
-    from edfinder_api.ranking.profile import (
-        ARCHETYPE_KEYS,
-        ARCHETYPE_SCORE_FLOOR_DEFAULT,
-        LOCAL_SEARCH_FILTERED_ANCHORED_RADIUS_CAP_LY,
-        TIER_THRESHOLDS,
-    )
+def test_warm_asks_for_the_apis_own_economies_pairs_reaches_and_distance():
+    # The API's settings are read when find_economy is first imported.
+    os.environ.setdefault("CORS_ORIGINS", "https://deploy-tool-test.invalid")
+    from edfinder_api.cpe.body_facts import ECONOMIES, PAIRS
+    from edfinder_api.find_economy import RADIUS_MAX_LY
     from edfinder_api.reach_rule import DEFAULT_REACH_LY, REACH_CHOICES
 
-    assert tool.COLONY_TYPES == ARCHETYPE_KEYS
-    # The web app's default minimum tier, B, is a fit of 60 or more.
-    assert tool.WARM_MIN_SCORE == ARCHETYPE_SCORE_FLOOR_DEFAULT == 60
+    assert tool.ECONOMIES == ECONOMIES
     assert tool.WARM_REACHES == REACH_CHOICES
-    # Near a system: tier C or better, as far as a filtered search goes, at
-    # the default reach.
-    assert tool.WARM_NEAR_SOL_MIN_SCORE == TIER_THRESHOLDS["C"] == 45
-    assert tool.WARM_NEAR_SOL_RADIUS_LY == LOCAL_SEARCH_FILTERED_ANCHORED_RADIUS_CAP_LY
-    assert tool.WARM_NEAR_SOL_REACH_LY == DEFAULT_REACH_LY
+    assert tool.WARM_DEFAULT_REACH == DEFAULT_REACH_LY
+    assert tool.WARM_NEAR_SOL_RADIUS_LY == RADIUS_MAX_LY
+    pairs = [tuple(body["economies"]) for _, _, body in tool.warm_searches()
+             if len(body["economies"]) == 2]
+    assert pairs == list(PAIRS)
+
+
+def test_warm_asks_what_the_api_accepts():
+    """Each body is a request the API's own model takes, as sent."""
+    from edfinder_api.models_find_economy import EconomySearchRequest
+
+    for _, path, body in tool.warm_searches():
+        assert path == "/api/find/economy"
+        request = EconomySearchRequest.model_validate(body)
+        assert request.wait_for_count is True
 
 
 def test_warm_runs_every_search_and_then_fails_if_any_did(fake_site, capsys):
-    site = warm_site(fake_site, **{
-        ranking("stronghold", 500): (503, "{}"),
-        ranking("flexible", 250): (200, "not json")})
-    with pytest.raises(tool.DeployError, match="2 of 19 searches failed"):
+    answered = (200, json.dumps({"results": [], "total": 3, "total_is_capped": False}))
+    # The first search answers well; the second never with JSON; the third
+    # with 503 both times; the rest answer.
+    site = warm_site(fake_site, **{ECONOMY_SEARCH: [
+        answered, (200, "not json"), (200, "not json"), (503, "{}"), (503, "{}"), answered]})
+    with pytest.raises(tool.DeployError, match="2 of %d searches failed" % WARM_COUNT):
         tool.command_warm(warm_settings(site))
     printed = capsys.readouterr().out.splitlines()
-    # 17 searches answered; the two that did not were each asked twice.
-    assert len(printed) == 21
+    # 43 searches answered; the two that did not were each asked twice.
+    assert len(printed) == WARM_COUNT + 2
     failures = [line for line in printed if "FAILED" in line]
     assert [line.split("  ")[0] for line in failures] == [
-        "flexible, galaxy-wide, 250 ly"] * 2 + ["stronghold, galaxy-wide, 500 ly"] * 2
+        "Agriculture, strongest, galaxy-wide, 250 ly"] * 2 + ["Extraction, strongest, galaxy-wide, 250 ly"] * 2
     assert failures[0].endswith("FAILED: did not answer with JSON; asking once more")
     assert failures[1].endswith("FAILED again: did not answer with JSON")
     assert failures[2].endswith("FAILED: answered 503; asking once more")
@@ -340,24 +360,25 @@ def test_warm_runs_every_search_and_then_fails_if_any_did(fake_site, capsys):
 def test_warm_asks_a_search_once_more_when_it_fails_the_first_time(fake_site, capsys):
     """Cold, a search can run out of time; the first try still reads some of
     what it needs, and the second is quicker."""
-    near_sol = [(503, "{}"), (200, json.dumps(
+    first = [(503, "{}"), (200, json.dumps(
         {"results": [], "total": 1000, "total_is_capped": True}))]
-    site = warm_site(fake_site, **{"/api/local/search": near_sol})
+    site = warm_site(fake_site, **{ECONOMY_SEARCH: first})
     tool.command_warm(warm_settings(site))
     printed = capsys.readouterr().out.splitlines()
-    assert printed[0].startswith("Any, galaxy-wide, 250 ly")
+    assert printed[0].startswith("Any economy, galaxy-wide, 250 ly")
     assert printed[0].endswith("FAILED: answered 503; asking once more")
-    assert printed[1].startswith("Any, galaxy-wide, 250 ly")
+    assert printed[1].startswith("Any economy, galaxy-wide, 250 ly")
     assert printed[1].endswith("1,000+ found")
     assert printed[-1] == "OK: Find is warmed up. Nothing was changed."
-    assert len(site.posted) == 4
+    assert len(site.posted) == WARM_COUNT + 1
 
 
 def test_warm_says_so_when_the_site_does_not_answer(capsys):
     with socket.socket() as spare:
         spare.bind(("127.0.0.1", 0))
         port = spare.getsockname()[1]
-    with pytest.raises(tool.DeployError, match="19 of 19 searches failed"):
+    with pytest.raises(tool.DeployError,
+                       match="%d of %d searches failed" % (WARM_COUNT, WARM_COUNT)):
         tool.command_warm(settings(EDFINDER_LIVE_BIND="127.0.0.1:%d" % port))
     assert "FAILED: no answer from http://127.0.0.1:%d" % port in capsys.readouterr().out
 
