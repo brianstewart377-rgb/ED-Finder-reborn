@@ -155,6 +155,14 @@ function findByEconomyAnswers(): void {
 }
 
 function searchNearSol(): void {
+  // First the page finds that the map cannot start here. A system chosen
+  // while the map is still starting has the stars around it asked for, to
+  // show on the map: a question that would come or not by how quickly the
+  // map gave up.
+  cy.contains(
+    '[role=alert]',
+    'The galaxy map could not start on this device.',
+  ).should('exist');
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');
   cy.contains('[role=option]', /^Sol$/u).click();
@@ -189,7 +197,7 @@ describe('What a visitor does', () => {
           .toArray()
           .map((link) => [link.textContent?.trim(), link.getAttribute('href')]),
       ).to.deep.equal([
-        ['Explore', '/explore'],
+        ['Explore', '/explore?by=economy'],
         ['Inspect', '/inspect'],
         ['Plan', '/plan'],
         ['Haul', '/haul'],
@@ -198,14 +206,38 @@ describe('What a visitor does', () => {
     cy.get('a.journey-step').then(($steps) => {
       expect(
         $steps.toArray().map((step) => step.getAttribute('href')),
-      ).to.deep.equal(['/explore', '/inspect', '/plan']);
+      ).to.deep.equal(['/explore?by=economy', '/inspect', '/plan']);
     });
-    // The search box on the home page leads into Explore.
+    // The search box on the home page leads into Find by economy, with an
+    // economy to choose beside the system.
     cy.get('#home-reference-system').should('have.attr', 'role', 'combobox');
+    cy.get('#home-economy option').then(($options) => {
+      expect(
+        $options.toArray().map((option) => option.textContent?.trim()),
+      ).to.deep.equal([
+        'Any economy',
+        'Agriculture',
+        'Extraction',
+        'High Tech',
+        'Industrial',
+        'Military',
+        'Refinery',
+        'Tourism',
+      ]);
+    });
     cy.contains('a', 'Or open Explore without a reference system').click();
     cy.location('pathname').should('eq', '/explore');
+    cy.location('search').should('eq', '?by=economy');
     cy.get('#finder-title').should('be.visible');
+    cy.contains('label', 'Economy').find('select').should('have.value', '');
+    cy.contains(
+      'Choose an economy, or search for a system above to see what is near it.',
+    );
   });
+
+  // -- The Find of colony types: nothing in the app links to it now, but it
+  // answers at its old addresses until step 8 of the ratings rebuild
+  // retires it, so its journeys stay until then. --
 
   it('finds systems near Sol, and is told how many there are', () => {
     findAnswersNearSol();
@@ -408,7 +440,7 @@ describe('What a visitor does', () => {
     cy.get('li[data-system-result]').should('have.length', 0);
   });
 
-  // -- Find by economy: the new Find, not yet the default --
+  // -- Find by economy: the Find the app opens --
 
   it('finds the best systems for an economy, and is told why one is there', () => {
     findByEconomyAnswers();

@@ -46,7 +46,7 @@ new search gets its page in step 6, which is being built now.
 | 3 | One set of rules for Find and Plan | Done 23 November |
 | 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
-| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now.** Built 3 December, and reached only at `/explore?by=economy` until the owner has looked at it on the live site (below). Making it the page Find opens with is the last part |
+| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now.** Built 3 December. Since 4 December it is the page Find opens with (below); its searches in the warm-up are the last part |
 | 7 | The system page and Compare use the new facts | To do |
 | 8 | Retire the old scores, tier letters and colony types | To do |
 
@@ -98,8 +98,8 @@ Step 6 is built in parts:
 - **The page** (built 3 December): the economy and pair picker, Strongest
   and Purest, a card for each result and its "Why here?", with three browser
   journeys played from what the live site answered that day. It is the
-  Explore page with `?by=economy` in the address, and nothing links to it
-  yet: the old Find is still what members see.
+  Explore page with `?by=economy` in the address; until 4 December nothing
+  linked to it, and the old Find was what members saw.
 - **The cards' speed on the Pi** (measured 3 December, first asking, 50
   systems with their cards): Refinery within 250 ly of Sol 1.2 s, a pair
   there 0.7 s, Refinery across the band 0.8 s, no economy near Sol 0.4 s, no
@@ -107,9 +107,15 @@ Step 6 is built in parts:
   each; the rest is the cards, about half a millisecond a body, and the list
   with no economy is of the biggest systems (5,038 bodies in its 50). An
   answer is kept for an hour.
-- **To do:** the owner's look at the page on the live site; then make it the
-  page Find opens with, and add its searches to the warm-up that runs after
-  each deploy and each nightly job.
+- **The page Find opens with** (4 December, after the owner's look on the
+  live site: "nothing stopping it going live"). The header's Explore, Home's
+  search box and links, Plan's links and Inspect's (where Inspect was not
+  opened from a search) open Find by economy. Home's box now asks for an
+  economy in place of a colony type; a pair is chosen on Find's page. The
+  Find of colony types still answers at its old addresses, which nothing
+  links to now, until step 8 retires it, so an old bookmark still opens it.
+- **To do:** add the page's searches to the warm-up that runs after each
+  nightly job, in place of the colony types' searches.
 - **Decided 3 December** (the owner left both to Claude): Purest stays as
   built in step 3. It counts only economies in third place or lower, so a
   port with one other economy stands level with a pure market, and the

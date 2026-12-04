@@ -405,26 +405,26 @@ describe('Inspect Explore navigation', () => {
     });
   });
 
-  it('opened with no search to go back to, offers Explore and a search near the system', () => {
+  it('opened with no search to go back to, offers Find by economy, as Find opens, and a search near the system', () => {
     featureGate.enabled = true;
     render(InspectPageTestHost);
     expect(
       screen.getByRole('link', { name: 'Back to Explore' }),
-    ).toHaveAttribute('href', '/explore');
+    ).toHaveAttribute('href', '/explore?by=economy');
     expect(
       screen.getByRole('link', { name: 'Search near this system' }),
     ).toHaveAttribute(
       'href',
-      `/explore?near=${inspectedId}&selected=${inspectedId}`,
+      `/explore?by=economy&near=${inspectedId}&selected=${inspectedId}`,
     );
   });
 
   it.each(['Back to Explore'])(
-    'uses the enabled bare-link fallback for %s',
+    'opens Find by economy, with nothing asked yet, from %s with no search to go back to',
     async (action) => {
       featureGate.enabled = true;
       const mounted = render(InspectPageTestHost);
-      const href = '/explore';
+      const href = '/explore?by=economy';
       expect(screen.getByRole('link', { name: action })).toHaveAttribute(
         'href',
         href,
@@ -436,16 +436,32 @@ describe('Inspect Explore navigation', () => {
       renderExplore();
       expect(
         await screen.findByText(
-          'Search for a system above to see what is near it.',
+          'Choose an economy, or search for a system above to see what is near it.',
         ),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole('list', { name: 'System results' }),
       ).not.toBeInTheDocument();
+      expect(api.findByEconomy).not.toHaveBeenCalled();
       expect(api.searchExploreSystems).not.toHaveBeenCalled();
       expect(api.getArchetypeRankings).not.toHaveBeenCalled();
     },
   );
+
+  it('Search near this system, opened from Find by economy, keeps its economy', () => {
+    featureGate.enabled = true;
+    arriveFrom(
+      `by=economy&economy=HighTech+Tourism&near=${originalId}&selected=${originalId}&offset=50`,
+      { anchor },
+    );
+    render(InspectPageTestHost);
+    expect(
+      screen.getByRole('link', { name: 'Search near this system' }),
+    ).toHaveAttribute(
+      'href',
+      `/explore?by=economy&economy=HighTech+Tourism&near=${inspectedId}&selected=${inspectedId}`,
+    );
+  });
 
   it('Back to results restores the floor, page and anchor without selecting the inspected system', async () => {
     featureGate.enabled = true;

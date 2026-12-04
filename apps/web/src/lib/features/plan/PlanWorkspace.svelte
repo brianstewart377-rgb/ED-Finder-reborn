@@ -52,6 +52,7 @@
   import ReviewExport from './ReviewExport.svelte';
   import WhyDrawer from './WhyDrawer.svelte';
   import EconomyBars from './EconomyBars.svelte';
+  import { findHome } from '$lib/features/explore/find-home';
   import { PLAN_TABS, type PlanTab } from './tabs';
   import {
     economyRuleIds,
@@ -635,7 +636,7 @@
 <main class="plan-workspace product-page">
   <header class="plan-header">
     <nav aria-label="Planner breadcrumbs">
-      <a href={resolve('/explore')}>Explore</a><span aria-hidden="true">›</span
+      <a href={resolve(findHome())}>Explore</a><span aria-hidden="true">›</span
       ><a href={resolve(`/inspect?system=${systemId}`)}>Inspect</a><span
         aria-hidden="true">›</span
       ><span aria-current="page">Plan</span>

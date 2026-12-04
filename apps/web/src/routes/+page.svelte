@@ -5,12 +5,16 @@
   import type { AutocompleteSystem } from '$lib/api/client';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { FINDER_F4_ENABLED } from '$lib/config';
-  import { ANY_ARCHETYPE, ARCHETYPES } from '$lib/features/explore/archetypes';
+  import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
+  import { economyLabel } from '$lib/features/explore/economy-words';
+  import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { buildHomeSearchUrl } from '$lib/features/home/search-url';
 
   let selected = $state<AutocompleteSystem | null>(null);
-  let archetype = $state<string>(ANY_ARCHETYPE);
+  // Find opens on Find by economy: one economy, or none ("Any economy");
+  // a second, to pair with it, is chosen on Find's page.
+  let economy = $state<string>('');
   let attempted = $state(false);
   let referenceInput: ReferenceSystemCombobox;
   const invalid = $derived(attempted && selected === null);
@@ -19,7 +23,7 @@
     event.preventDefault();
     const destination = buildHomeSearchUrl(
       selected,
-      archetype,
+      economy,
       FINDER_F4_ENABLED,
     );
     if (!destination) {
@@ -33,9 +37,11 @@
   const steps = [
     {
       number: '01',
-      href: '/explore',
+      href: findHome(),
       label: 'Find your system',
-      detail: 'Choose a colony type and refine your search.',
+      detail: FINDER_F4_ENABLED
+        ? 'Choose an economy, or two together, and refine your search.'
+        : 'Choose a colony type and refine your search.',
     },
     {
       number: '02',
@@ -86,7 +92,7 @@
       </p>
       <form
         class="home-find-form"
-        class:with-archetype={FINDER_F4_ENABLED}
+        class:with-economy={FINDER_F4_ENABLED}
         aria-label="Find a system"
         method="get"
         action={resolve('/explore')}
@@ -99,12 +105,12 @@
           describedBy={invalid ? 'home-reference-error' : undefined}
         />
         {#if FINDER_F4_ENABLED}
-          <div class="archetype-field">
-            <label for="home-archetype">Colony type</label>
-            <select id="home-archetype" bind:value={archetype}>
-              <option value={ANY_ARCHETYPE}>Any colony type</option>
-              {#each ARCHETYPES as entry (entry.key)}
-                <option value={entry.key}>{entry.label}</option>
+          <div class="economy-field">
+            <label for="home-economy">Economy</label>
+            <select id="home-economy" bind:value={economy}>
+              <option value="">Any economy</option>
+              {#each ECONOMY_NAMES as name (name)}
+                <option value={name}>{economyLabel(name)}</option>
               {/each}
             </select>
           </div>
@@ -116,7 +122,7 @@
           </p>
         {/if}
       </form>
-      <a class="open-explore" href={resolve('/explore')}
+      <a class="open-explore" href={resolve(findHome())}
         >Or open Explore without a reference system</a
       >
       <p class="hero-note">
@@ -263,23 +269,23 @@
     margin-top: 2rem;
   }
 
-  .home-find-form.with-archetype {
+  .home-find-form.with-economy {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
 
-  .archetype-field {
+  .economy-field {
     display: grid;
     gap: 0.5rem;
     min-width: 0;
   }
 
-  .archetype-field label {
+  .economy-field label {
     color: var(--text-muted);
     font-size: 0.75rem;
     line-height: 1.5;
   }
 
-  .archetype-field select {
+  .economy-field select {
     width: 100%;
     min-width: 0;
     height: 3rem;
@@ -402,11 +408,11 @@
   }
 
   @media (max-width: 1100px) {
-    .home-find-form.with-archetype {
+    .home-find-form.with-economy {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .with-archetype button {
+    .with-economy button {
       grid-column: 1 / -1;
     }
   }
@@ -471,7 +477,7 @@
     }
 
     .home-find-form,
-    .home-find-form.with-archetype,
+    .home-find-form.with-economy,
     .home-steps {
       grid-template-columns: minmax(0, 1fr);
     }
