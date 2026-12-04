@@ -14,7 +14,6 @@ import {
   getHealth,
 } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
-import { ARCHETYPES } from '$lib/features/explore/archetypes';
 
 const { mockedGoto, featureGate } = vi.hoisted(() => ({
   mockedGoto: vi.fn(),
@@ -130,56 +129,87 @@ describe('ED-Finder V3 home and shell', () => {
       }),
     ).toHaveAttribute('href', '/explore');
     expect(
+      screen.queryByRole('combobox', { name: 'Economy' }),
+    ).not.toBeInTheDocument();
+    expect(
       screen.queryByRole('combobox', { name: 'Colony type' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('shows Any followed by the eight canonical archetypes only when enabled', () => {
+  it('opens Find by economy from the header and the link, where it is on', () => {
     featureGate.enabled = true;
     renderPage();
-    const select = screen.getByRole('combobox', { name: 'Colony type' });
+    expect(
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Explore' }),
+    ).toHaveAttribute('href', '/explore?by=economy');
+    expect(
+      screen.getByRole('link', {
+        name: 'Or open Explore without a reference system',
+      }),
+    ).toHaveAttribute('href', '/explore?by=economy');
+  });
+
+  it('offers Any economy and then the seven economies, only where Find by economy is on', () => {
+    featureGate.enabled = true;
+    renderPage();
+    expect(
+      screen.queryByRole('combobox', { name: 'Colony type' }),
+    ).not.toBeInTheDocument();
+    const select = screen.getByRole('combobox', { name: 'Economy' });
     expect(select.tagName).toBe('SELECT');
-    expect(select).toHaveValue('any');
+    expect(select).toHaveValue('');
     const options = within(select).getAllByRole('option');
     expect(options.map((option) => option.textContent?.trim())).toEqual([
-      'Any colony type',
-      ...ARCHETYPES.map(({ label }) => label),
+      'Any economy',
+      'Agriculture',
+      'Extraction',
+      'High Tech',
+      'Industrial',
+      'Military',
+      'Refinery',
+      'Tourism',
     ]);
     expect(options.map((option) => option.getAttribute('value'))).toEqual([
-      'any',
-      ...ARCHETYPES.map(({ key }) => key),
+      '',
+      'Agriculture',
+      'Extraction',
+      'HighTech',
+      'Industrial',
+      'Military',
+      'Refinery',
+      'Tourism',
     ]);
   });
 
   it.each([false, true])(
-    'submits a chosen exact id64 without an Any archetype (flag %s)',
+    'submits a chosen exact id64 with any economy (flag %s)',
     async (enabled) => {
       featureGate.enabled = enabled;
       renderPage();
       await chooseReferenceSystem();
       await fireEvent.submit(findForm());
-      // With the Finder the system is selected too, so the map shows it.
+      // With the Finder: Find by economy, and the system is selected too, so
+      // the map shows it.
       expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
         enabled
-          ? '/explore?selected=9007199254740993&near=9007199254740993'
+          ? '/explore?by=economy&near=9007199254740993&selected=9007199254740993'
           : '/explore?near=9007199254740993',
       );
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     },
   );
 
-  it('submits an enabled archetype with the chosen system in canonical order', async () => {
+  it('submits the economy chosen with the chosen system', async () => {
     featureGate.enabled = true;
     renderPage();
     await chooseReferenceSystem();
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'mining_hub' } },
-    );
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Economy' }), {
+      target: { value: 'HighTech' },
+    });
     await fireEvent.submit(findForm());
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/explore?archetype=mining_hub&selected=9007199254740993&near=9007199254740993',
+      '/explore?by=economy&economy=HighTech&near=9007199254740993&selected=9007199254740993',
     );
   });
 
@@ -224,50 +254,63 @@ describe('ED-Finder V3 home and shell', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('provides three ordered journey steps, each as one whole accessible link', () => {
-    renderPage();
-    const journey = screen.getByRole('region', { name: 'Your colony journey' });
-    const links = within(journey).getAllByRole('link');
-    expect(links).toHaveLength(3);
-    const steps = [
-      {
-        number: '01',
-        label: 'Find your system',
-        detail: 'Choose a colony type and refine your search.',
-        href: '/explore',
-      },
-      {
-        number: '02',
-        label: 'Understand its potential',
-        detail: 'Inspect bodies, resources and rating evidence.',
-        href: '/inspect',
-      },
-      {
-        number: '03',
-        label: 'Plan your colony',
-        detail: 'Choose sites, order builds and review your plan.',
-        href: '/plan',
-      },
-    ];
-    steps.forEach(({ number, label, detail, href }, index) => {
-      const link = links[index];
-      expect(link).toHaveAttribute('href', href);
-      expect(link).not.toHaveAttribute('tabindex');
-      expect(within(link).getByText(number)).toBeInTheDocument();
+  it.each([false, true])(
+    'provides three ordered journey steps, each as one whole accessible link (flag %s)',
+    (enabled) => {
+      featureGate.enabled = enabled;
+      renderPage();
+      const journey = screen.getByRole('region', {
+        name: 'Your colony journey',
+      });
+      const links = within(journey).getAllByRole('link');
+      expect(links).toHaveLength(3);
+      const steps = [
+        {
+          number: '01',
+          label: 'Find your system',
+          detail: enabled
+            ? 'Choose an economy, or two together, and refine your search.'
+            : 'Choose a colony type and refine your search.',
+          href: enabled ? '/explore?by=economy' : '/explore',
+        },
+        {
+          number: '02',
+          label: 'Understand its potential',
+          detail: 'Inspect bodies, resources and rating evidence.',
+          href: '/inspect',
+        },
+        {
+          number: '03',
+          label: 'Plan your colony',
+          detail: 'Choose sites, order builds and review your plan.',
+          href: '/plan',
+        },
+      ];
+      steps.forEach(({ number, label, detail, href }, index) => {
+        const link = links[index];
+        expect(link).toHaveAttribute('href', href);
+        expect(link).not.toHaveAttribute('tabindex');
+        expect(within(link).getByText(number)).toBeInTheDocument();
+        expect(
+          within(link).getByRole('heading', { name: label, level: 2 }),
+        ).toBeInTheDocument();
+        expect(within(link).getByText(detail)).toBeInTheDocument();
+        expect(link.querySelector('svg')).toHaveAttribute(
+          'aria-hidden',
+          'true',
+        );
+        expect(link.querySelectorAll('a, button, input, select')).toHaveLength(
+          0,
+        );
+      });
+      // No developer panel: the site's connection and the commander's
+      // sign-in are not the visitor's business here.
       expect(
-        within(link).getByRole('heading', { name: label, level: 2 }),
-      ).toBeInTheDocument();
-      expect(within(link).getByText(detail)).toBeInTheDocument();
-      expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-      expect(link.querySelectorAll('a, button, input, select')).toHaveLength(0);
-    });
-    // No developer panel: the site's connection and the commander's
-    // sign-in are not the visitor's business here.
-    expect(
-      screen.queryByRole('region', { name: 'Connection status' }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText('Review & export')).not.toBeInTheDocument();
-  });
+        screen.queryByRole('region', { name: 'Connection status' }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText('Review & export')).not.toBeInTheDocument();
+    },
+  );
 
   it('uses only the responsive decorative black hole image', () => {
     renderPage();

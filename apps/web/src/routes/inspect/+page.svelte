@@ -12,6 +12,7 @@
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { queryClient, queryKeys } from '$lib/api/query';
   import type { SystemDetail as SystemDetailData } from '$lib/api/client';
+  import { findHome, findOptions } from '$lib/features/explore/find-home';
   import {
     navigateWithAnchor,
     readExploreAnchor,
@@ -53,15 +54,17 @@
     FINDER_F4_ENABLED && systemId ? searchNearHref(systemId) : null,
   );
 
-  /** The same search (colony type, Show only, distances, filters), near
-   *  this system, with it selected so the map shows it. */
+  /** The same search (economy, distances, filters), near this system, with
+   *  it selected so the map shows it. Opened from no search, Find by economy
+   *  with no economy chosen, as Find opens. */
   function searchNearHref(id64: Id64): string {
-    const params = new URLSearchParams(page.url.searchParams.get('from') ?? '');
+    const from = page.url.searchParams.get('from');
+    const params = new URLSearchParams(from ?? '');
     for (const name of ['near', 'offset', 'selected', 'system'])
       params.delete(name);
     params.set('near', id64);
     params.set('selected', id64);
-    return `${resolve('/explore')}?${params}`;
+    return `${resolve('/explore')}?${from ? params : findOptions(params)}`;
   }
 
   function followSearchNear(event: MouseEvent): void {
@@ -83,9 +86,13 @@
     void navigateWithAnchor(nearHref!, anchor ? { state: { anchor } } : {});
   }
 
+  /** Back to the search Inspect was opened from; from none, to Find as it
+   *  opens. */
   function exploreHref(): string {
     const query = page.url.searchParams.get('from') ?? '';
-    return `${resolve('/explore')}${query ? `?${new URLSearchParams(query)}` : ''}`;
+    return query
+      ? `${resolve('/explore')}?${new URLSearchParams(query)}`
+      : resolve(findHome());
   }
 
   function followExplore(event: MouseEvent, destination: string): void {
@@ -158,7 +165,7 @@
           one.
         {/if}
       </p>
-      <a class="primary-button" href={resolve('/explore')}>Explore systems</a>
+      <a class="primary-button" href={resolve(findHome())}>Explore systems</a>
     </section>
   {/if}
 </main>

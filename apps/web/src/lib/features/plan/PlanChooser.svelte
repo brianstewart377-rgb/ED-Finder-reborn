@@ -6,6 +6,7 @@
   import { resolve } from '$app/paths';
   import { getHaulSites, type AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { colonyProjects } from '$lib/persistence/stores';
   import { HAUL_SITES_KEY, countsText, sitesBySystem } from './haul-sites';
@@ -116,7 +117,7 @@
       />
     </div>
     <nav aria-label="Other ways to choose a system">
-      <a class="secondary-button" href={resolve('/explore')}>Explore</a>
+      <a class="secondary-button" href={resolve(findHome())}>Explore</a>
       <a class="secondary-button" href={resolve('/inspect')}>Inspect</a>
     </nav>
   </section>

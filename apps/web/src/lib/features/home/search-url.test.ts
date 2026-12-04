@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AutocompleteSystem } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
-import { ANY_ARCHETYPE, ARCHETYPES } from '$lib/features/explore/archetypes';
-import { parseRankingSearchParams } from '$lib/features/explore/ranking-state';
+import {
+  ECONOMY_NAMES,
+  parseEconomySearchParams,
+  serializeEconomySearchParams,
+} from '$lib/features/explore/economy-state';
 import { parseExploreSearchParams } from '$lib/features/explore/search-state';
 import { buildHomeSearchUrl } from './search-url';
 
@@ -16,36 +19,49 @@ describe('home search URL', () => {
     ).toBe('/explore?near=18446744073709551615');
   });
 
-  it.each(ARCHETYPES)(
-    'serializes enabled $label in canonical order, with the system selected',
-    ({ key }) => {
-      const destination = buildHomeSearchUrl(selected, key, true);
-      // Selected as well, as choosing it in Explore does, so the map shows it.
+  it('opens Find by economy near the system, with it selected, where it is on', () => {
+    const destination = buildHomeSearchUrl(selected, '', true);
+    expect(destination).toBe(
+      `/explore?by=economy&near=${selected.id64}&selected=${selected.id64}`,
+    );
+    const params = new URL(destination!, 'http://localhost').searchParams;
+    expect(parseEconomySearchParams(params)).toEqual({
+      state: { on: true, economies: [], order: 'strongest' },
+      issues: [],
+    });
+    expect(parseExploreSearchParams(params)).toMatchObject({
+      near: selected.id64,
+      issues: [],
+    });
+  });
+
+  it.each(ECONOMY_NAMES)(
+    'asks Find by economy for %s, in the address Find writes itself',
+    (economy) => {
+      const destination = buildHomeSearchUrl(selected, economy, true);
       expect(destination).toBe(
-        `/explore?archetype=${key}&selected=${selected.id64}&near=${selected.id64}`,
+        `/explore?by=economy&economy=${economy}&near=${selected.id64}&selected=${selected.id64}`,
       );
       const params = new URL(destination!, 'http://localhost').searchParams;
+      const parsed = parseEconomySearchParams(params);
+      expect(parsed).toEqual({
+        state: { on: true, economies: [economy], order: 'strongest' },
+        issues: [],
+      });
+      // The same address as choosing the economy on Find's own page.
+      expect(`?${serializeEconomySearchParams(parsed.state, params)}`).toBe(
+        new URL(destination!, 'http://localhost').search,
+      );
       expect(parseExploreSearchParams(params)).toMatchObject({
         near: selected.id64,
         issues: [],
       });
-      expect(parseRankingSearchParams(params)).toMatchObject({
-        state: { archetype: key, minimumTier: 'B', offset: 0 },
-        issues: [],
-        canonical: true,
-      });
     },
   );
 
-  it('omits Any and every archetype when the feature flag is off', () => {
-    expect(buildHomeSearchUrl(selected, ANY_ARCHETYPE, false)).toBe(
-      '/explore?near=9007199254740993',
-    );
-    expect(buildHomeSearchUrl(selected, ANY_ARCHETYPE, true)).toBe(
-      '/explore?selected=9007199254740993&near=9007199254740993',
-    );
-    for (const archetype of ['mining_hub', 'unknown', '']) {
-      expect(buildHomeSearchUrl(selected, archetype, false)).toBe(
+  it('leaves economies out where Find by economy is off', () => {
+    for (const economy of ['', 'Refinery', 'unknown']) {
+      expect(buildHomeSearchUrl(selected, economy, false)).toBe(
         '/explore?near=9007199254740993',
       );
     }
@@ -75,10 +91,10 @@ describe('home search URL', () => {
     expect(buildHomeSearchUrl(malformed)).toBeNull();
   });
 
-  it.each(['', 'unknown', 'Mining Hub', 'any&near=42'])(
-    'fails closed on unsupported enabled archetype %s',
-    (archetype) => {
-      expect(buildHomeSearchUrl(selected, archetype, true)).toBeNull();
+  it.each(['unknown', 'High Tech', 'mining_hub', 'Refinery&near=42'])(
+    'fails closed on an economy that is not one: %s',
+    (economy) => {
+      expect(buildHomeSearchUrl(selected, economy, true)).toBeNull();
     },
   );
 });

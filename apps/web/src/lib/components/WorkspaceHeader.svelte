@@ -2,13 +2,15 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { Compass } from '@lucide/svelte';
+  import { findHome } from '$lib/features/explore/find-home';
   import AccountControls from './AccountControls.svelte';
 
+  // Explore opens on Find by economy.
   const links = [
-    { href: '/explore', label: 'Explore' },
-    { href: '/inspect', label: 'Inspect' },
-    { href: '/plan', label: 'Plan' },
-    { href: '/haul', label: 'Haul' },
+    { path: '/explore', href: findHome(), label: 'Explore' },
+    { path: '/inspect', href: '/inspect', label: 'Inspect' },
+    { path: '/plan', href: '/plan', label: 'Plan' },
+    { path: '/haul', href: '/haul', label: 'Haul' },
   ] as const;
 </script>
 
@@ -22,10 +24,10 @@
     >
   </a>
   <nav aria-label="Product journey">
-    {#each links as link (link.href)}
+    {#each links as link (link.path)}
       <a
         href={resolve(link.href)}
-        aria-current={page.url.pathname === link.href ? 'page' : undefined}
+        aria-current={page.url.pathname === link.path ? 'page' : undefined}
         >{link.label}</a
       >
     {/each}
