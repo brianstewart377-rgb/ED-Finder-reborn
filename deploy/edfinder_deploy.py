@@ -606,55 +606,64 @@ def find_check(origin: str) -> None:
 
 # -- warming Find up ----------------------------------------------------------------
 
-# The searches visitors start with: galaxy-wide, for Any and for each colony
-# type at the web app's default minimum tier (B, a fit of 60 or more), at both
-# reaches, and Any near Sol; first page, as the web app asks for them. A
-# search that fails is asked once more. A nightly job that reads
-# a lot of the database pushes what they read out of memory; run once after
-# it (edfinder-find-warmup.service), they put it back, so the day's first
-# visitor does not wait for the drive. The colony types are the API's own
+# The searches visitors start with on Find, which opens on Find by economy:
+# first page, as the web app asks for them. A search that fails is asked once
+# more. A nightly job that reads a lot of the database pushes what they read
+# out of memory; run once after it (edfinder-find-warmup.service), they put it
+# back, so the day's first visitor does not wait for the drive.
+#
+# Galaxy-wide (across the whole band, in the lists the nightly scoring
+# writes): no economy, and each economy with its strongest body first, at both
+# reaches; and at the default reach, each economy with its purest market
+# first, and each pair. Then the search Home's box starts for Sol: no economy,
+# nearest first. The economies, pairs and reaches are the API's own
 # (tests/test_deploy_tool.py checks that).
-COLONY_TYPES = ("paradise", "mining_hub", "manufacturing_hub", "megacomplex",
-                "research_hub", "stronghold", "population_capital", "flexible")
+ECONOMIES = ("Agriculture", "Extraction", "HighTech", "Industrial", "Military",
+             "Refinery", "Tourism")
 WARM_REACHES = (250, 500)
-WARM_MIN_SCORE = 60
+WARM_DEFAULT_REACH = 250
 WARM_PAGE = 50
 WARM_TIMEOUT_SECONDS = 120
-# And the search Home's example starts: Any near Sol, nearest first, tier C
-# or better (a Best Colony Potential of 45 or more, the web app's default
-# "Show only" near a system), within 500 ly of Sol (the most a filtered
-# search goes), at the default reach. It reads another part of the database
-# than the galaxy-wide lists: cold it took 9 s, warm 0.4 s (the live site,
-# 21 November 2026).
-WARM_NEAR_SOL_MIN_SCORE = 45
-WARM_NEAR_SOL_RADIUS_LY = 500
-WARM_NEAR_SOL_REACH_LY = 250
+# Near a system the web app looks as far as the API allows: 250 ly.
+WARM_NEAR_SOL_RADIUS_LY = 250
+ECONOMY_SEARCH = "/api/find/economy"
+
+
+def economy_search(economies: Tuple[str, ...], reach: int,
+                   order: Optional[str] = None) -> Dict[str, Any]:
+    """A search across the band, as the web app asks it (an order only for one
+    economy), waiting for its count: Find otherwise answers the page without
+    a slow count, and what the count reads would stay cold."""
+    body: Dict[str, Any] = {"scope": "band", "economies": list(economies)}
+    if order:
+        body["order"] = order
+    body.update({"reach_ly": reach, "size": WARM_PAGE, "from": 0, "wait_for_count": True})
+    return body
 
 
 def warm_searches() -> List[Tuple[str, str, Optional[Dict[str, Any]]]]:
     """(name, path, JSON body to post or None) for each search warm runs."""
     searches: List[Tuple[str, str, Optional[Dict[str, Any]]]] = []
     for reach in WARM_REACHES:
-        searches.append((
-            "Any, galaxy-wide, %d ly" % reach, "/api/local/search",
-            # Find answers a page without its count where the count is
-            # slow; warming up means reading what the count reads too.
-            {"galaxy_wide": True, "sort_by": "development", "size": WARM_PAGE,
-             "from": 0, "reach_ly": reach, "wait_for_count": True}))
-        for colony_type in COLONY_TYPES:
-            searches.append((
-                "%s, galaxy-wide, %d ly" % (colony_type, reach),
-                "/api/archetypes/rankings?archetype=%s&min_score=%d&limit=%d"
-                "&offset=0&reach_ly=%d" % (colony_type, WARM_MIN_SCORE, WARM_PAGE, reach),
-                None))
+        searches.append(("Any economy, galaxy-wide, %d ly" % reach, ECONOMY_SEARCH,
+                         economy_search((), reach)))
+        for economy in ECONOMIES:
+            searches.append(("%s, strongest, galaxy-wide, %d ly" % (economy, reach), ECONOMY_SEARCH,
+                             economy_search((economy,), reach, "strongest")))
+    for economy in ECONOMIES:
+        searches.append(("%s, purest, galaxy-wide, %d ly" % (economy, WARM_DEFAULT_REACH),
+                         ECONOMY_SEARCH,
+                         economy_search((economy,), WARM_DEFAULT_REACH, "purest")))
+    for index, first in enumerate(ECONOMIES):
+        for second in ECONOMIES[index + 1:]:
+            searches.append(("%s + %s, galaxy-wide, %d ly" % (first, second, WARM_DEFAULT_REACH),
+                             ECONOMY_SEARCH,
+                             economy_search((first, second), WARM_DEFAULT_REACH)))
     searches.append((
-        "Any near Sol, tier C, %d ly" % WARM_NEAR_SOL_REACH_LY, "/api/local/search",
-        {"reference_coords": {"x": 0, "y": 0, "z": 0},
-         "filters": {"distance": {"min": 0, "max": WARM_NEAR_SOL_RADIUS_LY},
-                     "economy": "any"},
-         "sort_by": "distance", "size": WARM_PAGE, "from": 0,
-         "reach_ly": WARM_NEAR_SOL_REACH_LY,
-         "min_development_score": WARM_NEAR_SOL_MIN_SCORE, "wait_for_count": True}))
+        "Any economy near Sol, %d ly" % WARM_DEFAULT_REACH, ECONOMY_SEARCH,
+        {"scope": "near", "economies": [], "reference_coords": {"x": 0, "y": 0, "z": 0},
+         "radius_ly": WARM_NEAR_SOL_RADIUS_LY, "reach_ly": WARM_DEFAULT_REACH,
+         "size": WARM_PAGE, "from": 0, "wait_for_count": True}))
     return searches
 
 
@@ -697,12 +706,12 @@ def command_warm(settings: Settings) -> None:
             except DeployError as error:
                 if last_try:
                     failed += 1
-                    say("%-40s FAILED again: %s" % (name, error))
+                    say("%-46s FAILED again: %s" % (name, error))
                 else:
-                    say("%-40s FAILED: %s; asking once more" % (name, error))
+                    say("%-46s FAILED: %s; asking once more" % (name, error))
                 continue
             took = (time.monotonic() - started) * 1000
-            say("%-40s %7.0f ms  %s" % (name, took, found))
+            say("%-46s %7.0f ms  %s" % (name, took, found))
             break
     if failed:
         raise DeployError("%d of %d searches failed" % (failed, len(searches)))

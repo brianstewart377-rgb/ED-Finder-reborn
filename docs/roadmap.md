@@ -36,8 +36,8 @@ economy or two together, and each result names the body to build on, with
 numbers that come from the game's rules. The design, the decisions and the
 reviews are in the document "Ratings rebuild — design".
 
-Eight steps. Five are built; nothing on screen has changed yet, because the
-new search gets its page in step 6, which is being built now.
+Eight steps. Six are done: since 4 December Find opens on the new page
+(step 6). Next is step 7, the system page and Compare.
 
 | Step | What | State |
 |---|---|---|
@@ -46,8 +46,8 @@ new search gets its page in step 6, which is being built now.
 | 3 | One set of rules for Find and Plan | Done 23 November |
 | 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
-| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | **Now.** Built 3 December. Since 4 December it is the page Find opens with (below); its searches in the warm-up are the last part |
-| 7 | The system page and Compare use the new facts | To do |
+| 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
+| 7 | The system page and Compare use the new facts | **Next** |
 | 8 | Retire the old scores, tier letters and colony types | To do |
 
 Checked on 2 December, before step 6 was started:
@@ -114,8 +114,11 @@ Step 6 is built in parts:
   economy in place of a colony type; a pair is chosen on Find's page. The
   Find of colony types still answers at its old addresses, which nothing
   links to now, until step 8 retires it, so an old bookmark still opens it.
-- **To do:** add the page's searches to the warm-up that runs after each
-  nightly job, in place of the colony types' searches.
+- **The warm-up** (4 December) now runs the page's searches after each
+  nightly job, in place of the colony types': galaxy-wide with no economy
+  and each economy's strongest at both reaches; each economy's purest and
+  each pair at 250 ly; and no economy near Sol, which Home's box starts.
+  45 searches, where there were 19.
 - **Decided 3 December** (the owner left both to Claude): Purest stays as
   built in step 3. It counts only economies in third place or lower, so a
   port with one other economy stands level with a pure market, and the
