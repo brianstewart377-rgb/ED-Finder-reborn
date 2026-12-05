@@ -8,7 +8,6 @@
     type InspectTab,
   } from '$lib/components/inspect-tabs';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { queryClient, queryKeys } from '$lib/api/query';
   import type { SystemDetail as SystemDetailData } from '$lib/api/client';
@@ -43,16 +42,12 @@
       return null;
     }
   });
-  const backHref = $derived(FINDER_F4_ENABLED ? exploreHref() : null);
+  const backHref = $derived(exploreHref());
   // Back to the search Inspect was opened from; "results" only if there was one.
   const backLabel = $derived(
-    FINDER_F4_ENABLED && page.url.searchParams.get('from')
-      ? 'Back to results'
-      : 'Back to Explore',
+    page.url.searchParams.get('from') ? 'Back to results' : 'Back to Explore',
   );
-  const nearHref = $derived(
-    FINDER_F4_ENABLED && systemId ? searchNearHref(systemId) : null,
-  );
+  const nearHref = $derived(systemId ? searchNearHref(systemId) : null);
 
   /** The same search (economy, distances, filters), near this system, with
    *  it selected so the map shows it. Opened from no search, Find by economy
@@ -97,7 +92,6 @@
 
   function followExplore(event: MouseEvent, destination: string): void {
     if (
-      !FINDER_F4_ENABLED ||
       event.button !== 0 ||
       event.metaKey ||
       event.ctrlKey ||
@@ -120,24 +114,13 @@
       <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves the Explore route -->
       <a
         class="secondary-button"
-        href={FINDER_F4_ENABLED ? backHref! : resolve('/explore')}
-        onclick={FINDER_F4_ENABLED
-          ? (event) => followExplore(event, backHref!)
-          : undefined}>{backLabel}</a
+        href={backHref}
+        onclick={(event) => followExplore(event, backHref)}>{backLabel}</a
       >
       <span class="inspect-actions-end">
-        {#if FINDER_F4_ENABLED}
-          <a
-            class="secondary-button"
-            href={nearHref!}
-            onclick={followSearchNear}>Search near this system</a
-          >
-        {:else}
-          <a
-            class="secondary-button"
-            href={resolve(`/explore?system=${systemId}`)}>Open in Explore</a
-          >
-        {/if}
+        <a class="secondary-button" href={nearHref!} onclick={followSearchNear}
+          >Search near this system</a
+        >
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
         <a class="primary-button" href={resolve(`/plan?system=${systemId}`)}
           >Continue to Plan</a

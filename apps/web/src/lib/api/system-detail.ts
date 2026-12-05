@@ -1,7 +1,6 @@
 // A system's page: the system, its bodies, rings and stations, put together
 // from the catalogue's four answers.
 // Offered to the app through ./client, like everything in this folder.
-import { FINDER_F4_ENABLED } from '$lib/config';
 import { ApiError } from '@ed-finder/api-client/core';
 import { parseId64 } from '@ed-finder/api-client/id64';
 import type { Id64 } from '@ed-finder/api-client/id64';
@@ -386,7 +385,6 @@ export async function getSystem(
         canonicalGenerationLabel: after.data.generation_key,
       };
       if (
-        FINDER_F4_ENABLED &&
         detail.id64 !== SOL_ID64 &&
         detail.x === 0 &&
         detail.y === 0 &&

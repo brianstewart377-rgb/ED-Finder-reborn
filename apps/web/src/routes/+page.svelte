@@ -4,7 +4,6 @@
   import { ArrowUpRight } from '@lucide/svelte';
   import type { AutocompleteSystem } from '$lib/api/client';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import { economyLabel } from '$lib/features/explore/economy-words';
   import { findHome } from '$lib/features/explore/find-home';
@@ -21,11 +20,7 @@
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
-    const destination = buildHomeSearchUrl(
-      selected,
-      economy,
-      FINDER_F4_ENABLED,
-    );
+    const destination = buildHomeSearchUrl(selected, economy);
     if (!destination) {
       attempted = true;
       referenceInput.focus();
@@ -39,9 +34,7 @@
       number: '01',
       href: findHome(),
       label: 'Find your system',
-      detail: FINDER_F4_ENABLED
-        ? 'Choose an economy, or two together, and refine your search.'
-        : 'Choose a colony type and refine your search.',
+      detail: 'Choose an economy, or two together, and refine your search.',
     },
     {
       number: '02',
@@ -91,8 +84,7 @@
         Compare colony potential. Plan what comes next.
       </p>
       <form
-        class="home-find-form"
-        class:with-economy={FINDER_F4_ENABLED}
+        class="home-find-form with-economy"
         aria-label="Find a system"
         method="get"
         action={resolve('/explore')}
@@ -104,17 +96,15 @@
           {invalid}
           describedBy={invalid ? 'home-reference-error' : undefined}
         />
-        {#if FINDER_F4_ENABLED}
-          <div class="economy-field">
-            <label for="home-economy">Economy</label>
-            <select id="home-economy" bind:value={economy}>
-              <option value="">Any economy</option>
-              {#each ECONOMY_NAMES as name (name)}
-                <option value={name}>{economyLabel(name)}</option>
-              {/each}
-            </select>
-          </div>
-        {/if}
+        <div class="economy-field">
+          <label for="home-economy">Economy</label>
+          <select id="home-economy" bind:value={economy}>
+            <option value="">Any economy</option>
+            {#each ECONOMY_NAMES as name (name)}
+              <option value={name}>{economyLabel(name)}</option>
+            {/each}
+          </select>
+        </div>
         <button type="submit" class="primary-button">Find a system →</button>
         {#if invalid}
           <p id="home-reference-error" class="form-error" role="alert">

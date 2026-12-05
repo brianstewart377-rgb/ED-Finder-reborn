@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/svelte';
 import { parse, parseCss, type AST } from 'svelte/compiler';
@@ -27,7 +28,6 @@ vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({
   goto: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('$lib/config', () => ({ FINDER_F4_ENABLED: false }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
@@ -275,7 +275,7 @@ describe('design-kit action opt-in', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps catalogue rows and autocomplete options soft while Inspect is a compact secondary pill', async () => {
+  it('keeps autocomplete options soft while Inspect is a compact secondary pill', async () => {
     const anchor = {
       id64: parseId64('9007199254740993'),
       name: 'Achenar',
@@ -326,7 +326,12 @@ describe('design-kit action opt-in', () => {
     });
     render(ExploreWorkspaceTestHost, { target: main });
     const results = await screen.findByRole('list', { name: 'System results' });
-    const row = results.querySelector<HTMLButtonElement>('.result-select')!;
+    // The list is on the page while its answer is on its way.
+    const row = await waitFor(() => {
+      const found = results.querySelector<HTMLButtonElement>('.result-select');
+      expect(found).not.toBeNull();
+      return found!;
+    });
     expect(row).toHaveTextContent('Nearby catalogue system');
     expect(row).toHaveTextContent('G star');
 
@@ -338,7 +343,13 @@ describe('design-kit action opt-in', () => {
     );
     const suggestion = await screen.findByRole('option', { name: /Achenar/ });
     expect(suggestion.matches('.suggestions > button')).toBe(true);
-    for (const selection of [row, suggestion]) {
+    // A result's line opens its details in a pop-out: it is a pop-up button,
+    // drawn as the kit draws those, as on the live site.
+    expect(row).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(getComputedStyle(row).borderRadius).toBe(
+      resolveToken('--radius-pill'),
+    );
+    for (const selection of [suggestion]) {
       const computed = getComputedStyle(selection);
       expect(computed.borderRadius).toBe(resolveToken('--radius-sm'));
       expect(computed.borderRadius).not.toBe(resolveToken('--radius-pill'));
@@ -393,7 +404,11 @@ describe('design-kit action opt-in', () => {
       expect(activeLinks).toHaveLength(pathname === '/' ? 0 : 1);
       if (pathname !== '/') {
         const activeLink = activeLinks[0];
-        expect(activeLink).toHaveAttribute('href', pathname);
+        // Explore's link opens Find by economy.
+        expect(activeLink).toHaveAttribute(
+          'href',
+          pathname === '/explore' ? '/explore?by=economy' : pathname,
+        );
         const activeStyle = getComputedStyle(activeLink);
         expect(activeStyle.textDecorationLine).toBe('underline');
         expect(activeStyle.textDecorationColor).toBe(resolveToken('--accent'));

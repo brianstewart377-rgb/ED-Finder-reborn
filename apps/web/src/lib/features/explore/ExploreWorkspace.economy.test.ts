@@ -32,22 +32,16 @@ import { ExploreViewState } from './explore-view-state.svelte';
 // one; only the network and the map's graphics are stood in for, as in
 // ExploreWorkspace.test.ts.
 
-const { mockedPage, mockedGoto, featureGate } = vi.hoisted(() => ({
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
     url: new URL('http://localhost/explore'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
-  featureGate: { enabled: true },
 }));
 
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 vi.mock('$lib/api/client', async (loadOriginal) => {
   const original = await loadOriginal<typeof import('$lib/api/client')>();
   return {
@@ -113,11 +107,7 @@ function open(query: string, state: App.PageState = {}) {
     },
   );
   renderComponent(ExploreWorkspaceTestHost, {
-    viewState: new ExploreViewState(
-      () => mockedPage,
-      featureGate.enabled,
-      applicationStores,
-    ),
+    viewState: new ExploreViewState(() => mockedPage, applicationStores),
     initialPage: entries[0],
     installPage(model) {
       Object.defineProperties(mockedPage, {
@@ -172,7 +162,6 @@ beforeEach(() => {
   localStorage.setItem(GUIDE_SEEN, 'seen');
   resetFakeMaps();
   forgetMapLeftAt();
-  featureGate.enabled = true;
   vi.stubGlobal(
     'ResizeObserver',
     class {

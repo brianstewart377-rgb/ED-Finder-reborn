@@ -31,22 +31,16 @@ import {
 import WatchlistTestHost from './WatchlistTestHost.svelte';
 import InspectPageTestHost from '../../../routes/inspect/InspectPageTestHost.svelte';
 
-const { mockedPage, mockedGoto, featureGate } = vi.hoisted(() => ({
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
     url: new URL('http://localhost/explore'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn(),
-  featureGate: { enabled: false },
 }));
 
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
@@ -126,7 +120,6 @@ beforeEach(() => {
   queryClient.clear();
   localStorage.clear();
   session.set(signedOut);
-  featureGate.enabled = false;
   mockedPage.url = new URL('http://localhost/explore');
   mockedPage.state = {};
   mockedGoto.mockImplementation(async (destination, options) => {
@@ -171,7 +164,6 @@ afterEach(() => {
 
 describe('saved systems panel', () => {
   it('labels F4 saved scores by mode, preserves API tiers and shows referenced zero distance', async () => {
-    featureGate.enabled = true;
     services.pins.set([f4Pin('42')]);
     render(WatchlistTestHost);
     const table = await screen.findByRole('table', { name: 'Pinned systems' });
@@ -205,7 +197,6 @@ describe('saved systems panel', () => {
   });
 
   it('keeps pre-F4 pins readable with unknown reference and without guessed tier or score sorting', async () => {
-    featureGate.enabled = true;
     const legacy = {
       id64,
       name: 'Older candidate',
@@ -244,7 +235,6 @@ describe('saved systems panel', () => {
   });
 
   it('sorts F4 pins on overall potential across modes and generations, never selected-fit score', async () => {
-    featureGate.enabled = true;
     const second = f4Pin('43', {
       score_kind: 'overall_potential',
       selected_archetype: null,
@@ -282,7 +272,6 @@ describe('saved systems panel', () => {
   });
 
   it('treats server watchlist scores as unknown provenance in F4 and preserves that when saved', async () => {
-    featureGate.enabled = true;
     getMock.mockResolvedValue({
       sync_key: 'commander-a-key-1234',
       watchlist: [{ ...entry, primary_archetype: 'flexible' }],
@@ -315,7 +304,6 @@ describe('saved systems panel', () => {
   it.each(['Pinned systems', 'Watched systems'])(
     'retains Finder query and anchor through the %s Inspect round trip',
     async (tableName) => {
-      featureGate.enabled = true;
       const source =
         'archetype=flexible&min-tier=A&page_size=1&offset=2&selected=42&survey=outer';
       mockedPage.url = new URL(`http://localhost/explore?${source}`);
@@ -406,7 +394,7 @@ describe('saved systems panel', () => {
     await waitFor(() => expect(getMock).toHaveBeenCalledOnce());
   });
 
-  it('renders the V2 watchlist columns, safe inspect links, and comparison actions', async () => {
+  it('renders the watchlist columns, safe inspect links, and comparison actions', async () => {
     getMock.mockResolvedValue({
       sync_key: 'commander-a-key-1234',
       watchlist: [entry],
@@ -417,7 +405,7 @@ describe('saved systems panel', () => {
       'System',
       'Coords (LY)',
       'Population',
-      'Development',
+      'Saved scores',
       'Colony type',
       'Added',
     ]) {
@@ -426,11 +414,15 @@ describe('saved systems panel', () => {
       ).toBeInTheDocument();
     }
     expect(within(table).getByText('1,200')).toBeInTheDocument();
-    expect(within(table).getByText('72')).toBeInTheDocument();
+    expect(
+      within(table).getByText(
+        "Stored score 72; Older save: we don't know which search scored it",
+      ),
+    ).toBeInTheDocument();
     expect(within(table).getByText('5.0 ly from Sol')).toBeInTheDocument();
     expect(
       within(table).getByRole('link', { name: 'Inspect Far Reach' }),
-    ).toHaveAttribute('href', `/inspect?system=${id64}`);
+    ).toHaveAttribute('href', `/inspect?system=${id64}&from=`);
     await fireEvent.click(
       within(table).getByRole('button', { name: 'Compare Far Reach' }),
     );
@@ -468,10 +460,12 @@ describe('saved systems panel', () => {
     render(WatchlistTestHost);
     await screen.findByText('No systems watched yet');
     const table = screen.getByRole('table', { name: 'Pinned systems' });
+    // A pin saved before searches recorded what a distance was measured
+    // from: its distance is not shown as if it were known.
     expect(
-      within(table).getByRole('columnheader', { name: 'Dist. from ref.' }),
+      within(table).getByRole('columnheader', { name: 'Saved distance' }),
     ).toBeInTheDocument();
-    expect(within(table).getByText('12.5 ly')).toBeInTheDocument();
+    expect(within(table).getByText('Reference unknown')).toBeInTheDocument();
     expect(within(table).getByRole('link', { name: 'Spansh' })).toHaveAttribute(
       'href',
       `https://spansh.co.uk/system/${id64}`,

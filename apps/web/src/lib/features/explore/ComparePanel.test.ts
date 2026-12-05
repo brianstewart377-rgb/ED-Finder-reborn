@@ -11,7 +11,6 @@ import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseId64 } from '$lib/domain/id64';
 import { ApiError, getSystemEconomies } from '$lib/api/client';
-import { refreshCompareSnapshot } from '$lib/api/compare';
 import { queryClient } from '$lib/api/query';
 import { recordedSystemEconomies } from './economy-fixtures';
 import { compare } from '$lib/persistence/stores';
@@ -23,19 +22,12 @@ import {
 } from '$lib/persistence/storage';
 import CompareTestHost from './CompareTestHost.svelte';
 
-const { feature, mockedPage, mockedGoto } = vi.hoisted(() => ({
-  feature: { enabled: false },
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: { url: new URL('http://localhost/explore'), state: {} },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return feature.enabled;
-  },
-}));
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-vi.mock('$lib/api/compare', () => ({ refreshCompareSnapshot: vi.fn() }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystemEconomies: vi.fn(),
@@ -116,11 +108,9 @@ function captureCsv() {
 
 describe('comparison panel', () => {
   beforeEach(() => {
-    feature.enabled = false;
     mockedPage.url = new URL('http://localhost/explore');
     mockedPage.state = {};
     mockedGoto.mockClear();
-    vi.mocked(refreshCompareSnapshot).mockReset();
     vi.mocked(getSystemEconomies).mockReset();
     answerRecorded();
     queryClient.clear();
@@ -155,137 +145,7 @@ describe('comparison panel', () => {
     expect(screen.queryByText('Best value')).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'First candidate' }),
-    ).toHaveAttribute('href', '/inspect?system=42');
-  });
-
-  it('shows capture times and refreshes each candidate exactly once only on request', async () => {
-    const capturedAt = '2026-11-01T10:11:12Z';
-    const refreshedAt = '2026-11-02T12:13:14Z';
-    compare.set([
-      savedEntry('42', { captured_at: capturedAt }),
-      savedEntry('43'),
-    ]);
-    vi.mocked(refreshCompareSnapshot).mockImplementation(async (entry) => ({
-      ...entry,
-      captured_at: refreshedAt,
-      overall_development_potential: 95,
-    }));
-    render(CompareTestHost);
-    expect(metricRow(/Captured at/)).toHaveTextContent(
-      '2026-11-01 10:11:12 UTC Unknown',
-    );
-    await fireEvent.focus(window);
-    expect(refreshCompareSnapshot).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await screen.findByText('Comparison refreshed.');
-    expect(refreshCompareSnapshot).toHaveBeenCalledTimes(2);
-    expect(
-      vi.mocked(refreshCompareSnapshot).mock.calls.map(([entry]) => entry.id64),
-    ).toEqual(['42', '43']);
-    expect(metricRow(/Captured at/)).toHaveTextContent(
-      '2026-11-02 12:13:14 UTC 2026-11-02 12:13:14 UTC',
-    );
-    await fireEvent.focus(window);
-    expect(refreshCompareSnapshot).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps failed snapshots and retries only the unavailable candidate once', async () => {
-    compare.set([savedEntry('42'), savedEntry('43')]);
-    vi.mocked(refreshCompareSnapshot).mockImplementation(async (entry) => {
-      if (entry.id64 === '42') throw new ApiError(503, '/compare', null);
-      return { ...entry, captured_at: '2026-11-02T12:00:00Z' };
-    });
-    render(CompareTestHost);
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    const retry = await screen.findByRole('button', {
-      name: 'Retry Candidate 42',
-    });
-    expect(retry.closest('[data-unavailable-fields]')).toHaveAttribute(
-      'data-availability',
-      'unavailable',
-    );
-    expect(retry.closest('[data-unavailable-fields]')).toHaveTextContent(
-      'Temporarily unavailable',
-    );
-    expect(get(compare).value[0].captured_at).toBeUndefined();
-    vi.mocked(refreshCompareSnapshot).mockResolvedValueOnce(
-      savedEntry('42', { captured_at: '2026-11-02T13:00:00Z' }),
-    );
-    await fireEvent.click(retry);
-    await waitFor(() => expect(retry).not.toBeInTheDocument());
-    expect(refreshCompareSnapshot).toHaveBeenCalledTimes(3);
-    expect(vi.mocked(refreshCompareSnapshot).mock.calls[2][0].id64).toBe('42');
-  });
-
-  it('marks a source with no current system value Unknown without presenting a retryable failure', async () => {
-    compare.set([savedEntry('42')]);
-    vi.mocked(refreshCompareSnapshot).mockRejectedValue(
-      new ApiError(404, '/compare', null),
-    );
-    render(CompareTestHost);
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    const unknown = await screen.findByText(/Unknown — the published source/);
-    expect(unknown).toHaveAttribute('data-availability', 'unknown');
-    expect(
-      screen.queryByRole('button', { name: /Retry/ }),
-    ).not.toBeInTheDocument();
-    expect(get(compare).value).toHaveLength(1);
-  });
-
-  it('never restores a candidate removed during refresh and blocks duplicate refresh requests', async () => {
-    const original = savedEntry('42');
-    compare.set([original]);
-    let finish!: (entry: CompareEntry) => void;
-    vi.mocked(refreshCompareSnapshot).mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    render(CompareTestHost);
-    const refresh = screen.getByRole('button', { name: 'Refresh' });
-    await fireEvent.click(refresh);
-    expect(refresh).toBeDisabled();
-    await fireEvent.click(refresh);
-    expect(refreshCompareSnapshot).toHaveBeenCalledOnce();
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Remove Candidate 42 from comparison',
-      }),
-    );
-    finish({ ...original, captured_at: '2026-11-02T12:00:00Z' });
-    await screen.findByText('Comparison refreshed.');
-    expect(get(compare).value).toEqual([]);
-  });
-
-  it('does not attach a pending failure to a replacement snapshot with the same identifier', async () => {
-    compare.set([savedEntry('42')]);
-    let fail!: (error: Error) => void;
-    vi.mocked(refreshCompareSnapshot).mockReturnValue(
-      new Promise((_resolve, reject) => {
-        fail = reject;
-      }),
-    );
-    render(CompareTestHost);
-    await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Remove Candidate 42 from comparison',
-      }),
-    );
-    compare.set([savedEntry('42', { name: 'Replacement snapshot' })]);
-    fail(new Error('Old request failed'));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled(),
-    );
-    expect(
-      screen.getByRole('link', { name: 'Replacement snapshot' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Temporarily unavailable/),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Retry/ }),
-    ).not.toBeInTheDocument();
+    ).toHaveAttribute('href', '/inspect?system=42&from=');
   });
 
   it('shows a separate capture time for an anchored distance retained during refresh', () => {
@@ -304,36 +164,14 @@ describe('comparison panel', () => {
     );
   });
 
-  it('renders side-by-side snapshots, exact identifiers, and text best-value indicators', async () => {
+  it('renders side-by-side snapshots with exact identifiers, opens and removes one', async () => {
     const onOpenDetail = vi.fn();
     const id64 = parseId64('18446744073709551615');
     compare.set([
-      {
-        id64,
-        name: 'Far candidate',
-        archetype_score: 91,
-        distance: 20,
-        purity_score: 75,
-        primary_archetype: 'refinery_industrial',
-      },
-      {
-        id64: parseId64('42'),
-        name: 'Near candidate',
-        archetype_score: 75,
-        distance: 12,
-        purity_score: 65,
-      },
+      { id64, name: 'Far candidate' },
+      { id64: parseId64('42'), name: 'Near candidate' },
     ]);
     render(CompareTestHost, { props: { onOpenDetail } });
-    const scoreRow = screen.getByRole('row', { name: /Development score/ });
-    expect(within(scoreRow).getByText('S 91')).toBeInTheDocument();
-    expect(within(scoreRow).getByText('Best value')).toBeInTheDocument();
-    expect(
-      screen.getByRole('row', { name: /Distance from ref/ }),
-    ).toHaveTextContent('12.00 LY Best value');
-    expect(
-      screen.getByText('Refinery / Industrial Megacomplex'),
-    ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Far candidate on Spansh' }),
     ).toHaveAttribute('href', `https://spansh.co.uk/system/${id64}`);
@@ -388,8 +226,8 @@ describe('comparison panel', () => {
 
   it('has no automated accessibility violations with a populated comparison', async () => {
     compare.set([
-      { id64: parseId64('42'), name: 'Candidate A', archetype_score: 88 },
-      { id64: parseId64('43'), name: 'Candidate B', archetype_score: 70 },
+      { id64: parseId64('42'), name: 'Candidate A' },
+      { id64: parseId64('43'), name: 'Candidate B' },
     ]);
     const { container } = render(CompareTestHost);
     const result = await axe.run(container, {
@@ -398,8 +236,7 @@ describe('comparison panel', () => {
     expect(result.violations).toEqual([]);
   });
 
-  it('compares same-reference zero distances and exports them with a reference label in F4', async () => {
-    feature.enabled = true;
+  it('compares same-reference zero distances and exports them with a reference label', async () => {
     compare.set([
       savedEntry('42', { distance: 0 }),
       savedEntry('43', { distance: 20 }),
@@ -427,22 +264,17 @@ describe('comparison panel', () => {
         },
       },
     ],
-  ])(
-    'omits distance from the F4 table and CSV for %s',
-    async (_label, fields) => {
-      feature.enabled = true;
-      compare.set([savedEntry('42'), savedEntry('43', fields)]);
-      const exportCsv = captureCsv();
-      render(CompareTestHost);
-      expect(
-        screen.queryByRole('rowheader', { name: /Distance from/ }),
-      ).not.toBeInTheDocument();
-      expect(await exportCsv()).not.toMatch(/Distance from/);
-    },
-  );
+  ])('omits distance from the table and CSV for %s', async (_label, fields) => {
+    compare.set([savedEntry('42'), savedEntry('43', fields)]);
+    const exportCsv = captureCsv();
+    render(CompareTestHost);
+    expect(
+      screen.queryByRole('rowheader', { name: /Distance from/ }),
+    ).not.toBeInTheDocument();
+    expect(await exportCsv()).not.toMatch(/Distance from/);
+  });
 
   it("shows each system's economies from Find's facts, side by side, with the best marked, and no old scores", async () => {
-    feature.enabled = true;
     compare.set([
       savedEntry('10477373803', { name: 'Sol' }),
       savedEntry('6131166483162', { name: 'LP 634-1' }),
@@ -478,7 +310,6 @@ describe('comparison panel', () => {
   });
 
   it('Refresh reads the economies again, and does not ask for the old scores', async () => {
-    feature.enabled = true;
     compare.set([
       savedEntry('10477373803', { name: 'Sol' }),
       savedEntry('6131166483162', { name: 'LP 634-1' }),
@@ -490,11 +321,9 @@ describe('comparison panel', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(await screen.findByText('Economies read again.')).toBeVisible();
     expect(getSystemEconomies).toHaveBeenCalledTimes(4);
-    expect(refreshCompareSnapshot).not.toHaveBeenCalled();
   });
 
   it('says where Find keeps no facts for a system, and retries one that could not be read', async () => {
-    feature.enabled = true;
     vi.mocked(getSystemEconomies).mockImplementation(async (id64) => {
       if (id64 === '43')
         throw new ApiError(503, '/api/find/economy/system/43', {});
@@ -534,8 +363,7 @@ describe('comparison panel', () => {
     expect(vi.mocked(getSystemEconomies).mock.calls.length).toBe(calls + 1);
   });
 
-  it('has no automated accessibility violations for F4 comparison notes and snapshot provenance', async () => {
-    feature.enabled = true;
+  it('has no automated accessibility violations for comparison notes and snapshot provenance', async () => {
     compare.set([savedEntry('42'), savedEntry('43', { distance: 0 })]);
     const { container } = render(CompareTestHost);
     const result = await axe.run(container, {
@@ -544,8 +372,7 @@ describe('comparison panel', () => {
     expect(result.violations).toEqual([]);
   });
 
-  it('carries the originating Explore query and anchor state through the F4 Inspect link', async () => {
-    feature.enabled = true;
+  it('carries the originating Explore query and anchor state through the Inspect link', async () => {
     mockedPage.url = new URL(
       'http://localhost/explore?archetype=mining&min-tier=A&page_size=1&offset=2&selected=99',
     );

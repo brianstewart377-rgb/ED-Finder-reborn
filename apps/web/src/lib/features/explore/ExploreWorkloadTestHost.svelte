@@ -4,7 +4,6 @@
   import { onDestroy, untrack } from 'svelte';
   import { queryClient } from '$lib/api/query';
   import { providePersistenceContext } from '$lib/persistence/context';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import { ExploreResultCache } from '$lib/features/explore/explore-result-cache';
   import { ExploreViewState } from './explore-view-state.svelte';
   import ExploreWorkspace from './ExploreWorkspace.svelte';
@@ -26,9 +25,7 @@
   untrack(() => installPage(reactivePage));
   const persistence = providePersistenceContext();
   const viewState = untrack(
-    () =>
-      suppliedViewState ??
-      new ExploreViewState(() => page, FINDER_F4_ENABLED, persistence),
+    () => suppliedViewState ?? new ExploreViewState(() => page, persistence),
   );
   const resultCache = new ExploreResultCache(queryClient);
   onDestroy(() => resultCache.dispose());

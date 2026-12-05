@@ -12,7 +12,6 @@ import { tick, type ComponentProps } from 'svelte';
 import * as api from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
-import { FINDER_F4_ENABLED } from '$lib/config';
 import { parseId64 } from '$lib/domain/id64';
 import { applicationStores } from '$lib/persistence/stores';
 import {
@@ -34,30 +33,20 @@ function render(
 ) {
   const viewState =
     props.viewState ??
-    new ExploreViewState(
-      () => mockedPage,
-      featureGate.enabled,
-      applicationStores,
-    );
+    new ExploreViewState(() => mockedPage, applicationStores);
   return renderComponent(component, { ...props, viewState });
 }
 
-const { mockedPage, mockedGoto, featureGate } = vi.hoisted(() => ({
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
     url: new URL('http://localhost/explore'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
-  featureGate: { enabled: false },
 }));
 
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 vi.mock('$lib/api/client', async (loadOriginal) => {
   const original = await loadOriginal<typeof import('$lib/api/client')>();
   return {
@@ -135,7 +124,6 @@ function stubRuntime(): void {
 
 function mockFacadeDefaults(): void {
   localStorage.clear();
-  featureGate.enabled = false;
   Object.defineProperties(mockedPage, {
     url: {
       configurable: true,
@@ -196,78 +184,6 @@ function mockFacadeDefaults(): void {
     user: null,
   });
 }
-
-describe('ExploreWorkspace Finder F4 gate (default off)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queryClient.clear();
-    stubRuntime();
-    mockFacadeDefaults();
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  it('is built with the gate off', () => {
-    expect(FINDER_F4_ENABLED).toBe(false);
-  });
-
-  it('replace-strips a hand-authored archetype URL without requesting results or rendering ranking UI', async () => {
-    mockedPage.url = new URL(
-      'http://localhost/explore?archetype=flexible&min-tier=A&page_size=1&offset=1&selected=9007199254740993&system=158872029&view=cards#results',
-    );
-
-    render(ExploreWorkspaceTestHost);
-
-    await waitFor(() => expect(mockedGoto).toHaveBeenCalledTimes(1));
-
-    // F4 parameters are stripped by replacement; `selected`, `system` and
-    // unrelated parameters (plus the hash) survive in their original order.
-    expect(mockedGoto).toHaveBeenCalledWith(
-      '/explore?selected=9007199254740993&system=158872029&view=cards#results',
-      {
-        replaceState: true,
-        noScroll: true,
-        keepFocus: true,
-        state: { finderRequested: false },
-      },
-    );
-
-    // Disabled F4 parameters cannot activate either results endpoint.
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    expect(api.getArchetypeExplanation).not.toHaveBeenCalled();
-    expect(
-      document.querySelector('[data-archetype-explanation-toggle]'),
-    ).not.toBeInTheDocument();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    // Before a search the map is in front, with a prompt in the Finder.
-    expect(
-      screen.getByText('Search for a system above to see what is near it.'),
-    ).toBeInTheDocument();
-
-    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/minimum tier/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Best Colony Potential/)).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/Galaxy-wide .* ranking/),
-    ).not.toBeInTheDocument();
-  });
-
-  it('leaves a URL without F4 parameters alone (no replacement navigation)', async () => {
-    mockedPage.url = new URL(
-      'http://localhost/explore?selected=9007199254740993&view=cards',
-    );
-
-    render(ExploreWorkspaceTestHost);
-
-    await theMap();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(mockedGoto).not.toHaveBeenCalled();
-  });
-});
 
 const rankingIdentity: api.RankingProvenance = {
   ranking_version: 'v3-colony-potential-2',
@@ -349,10 +265,6 @@ function anchorDetail(anchor: ExploreAnchor): api.SystemDetail {
   };
 }
 
-/** The Finder shows tier C or better near a system unless told otherwise. */
-const floorC = (enabled: boolean) =>
-  enabled ? { min_development_score: 45 } : {};
-
 function renderEnabled(
   query = 'page_size=1',
   state: App.PageState = {},
@@ -379,12 +291,7 @@ function renderEnabled(
     },
   );
   const stateOwner =
-    viewState ??
-    new ExploreViewState(
-      () => mockedPage,
-      featureGate.enabled,
-      applicationStores,
-    );
+    viewState ?? new ExploreViewState(() => mockedPage, applicationStores);
   const component = renderComponent(ExploreWorkspaceTestHost, {
     viewState: stateOwner,
     initialPage: entries[0],
@@ -464,150 +371,142 @@ function expectEmptyResults(): void {
   ).not.toBeInTheDocument();
 }
 
-describe.each([false, true])(
-  'ExploreWorkspace search intent (F4=%s)',
-  (enabled) => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-      queryClient.clear();
-      localStorage.clear();
-      stubRuntime();
-      mockFacadeDefaults();
-      featureGate.enabled = enabled;
-      mockRankedPages();
-      vi.mocked(api.autocompleteSystems).mockResolvedValue({
-        results: [anchorA],
-      });
+describe('ExploreWorkspace search intent', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    localStorage.clear();
+    stubRuntime();
+    mockFacadeDefaults();
+    mockRankedPages();
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [anchorA],
     });
+  });
 
-    afterEach(() => {
-      cleanup();
-      featureGate.enabled = false;
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('starts empty without requesting results, even with cached rows, and with nothing on the map', async () => {
+    const request = {
+      galaxy_wide: true,
+      sort_by: 'development' as const,
+      size: 50,
+      from: 0,
+    };
+    queryClient.setQueryData(
+      queryKeys.explore(request, null, 50),
+      finderPage(0, request.size),
+    );
+    renderEnabled('');
+    const map = await theMap();
+    expectEmptyResults();
+    // Nothing is chosen, so the map shows the galaxy alone and no stars
+    // are asked for.
+    expect(map.systemCount()).toBe(0);
+    expect(map.flights).toHaveLength(0);
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(/Searching systems|Building a real-system shortlist/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the chosen reach when a system is picked from the suggestions', async () => {
+    renderEnabled('reach=500');
+    const input = screen.getByRole('combobox', { name: 'System name' });
+    await fireEvent.input(input, { target: { value: 'Anchor' } });
+    await fireEvent.click(
+      await screen.findByRole('option', { name: /Anchor A/ }),
+    );
+    await screen.findByText('Ranked 1');
+    expect(mockedPage.url.searchParams.get('reach')).toBe('500');
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
+    ).toBe(500);
+  });
+
+  it('loads nearby results only after an autocomplete anchor is chosen, then clears the rows', async () => {
+    renderEnabled('');
+    const input = screen.getByRole('combobox', { name: 'System name' });
+    await fireEvent.input(input, { target: { value: 'Anchor' } });
+    const option = await screen.findByRole('option', { name: /Anchor A/ });
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    await fireEvent.click(option);
+    await screen.findByText('Ranked 1');
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor A' }),
+    ).toBeInTheDocument();
+    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
+      sort_by: 'distance',
+      size: 50,
+      from: 0,
+      reach_ly: 250,
+      min_development_score: 45,
     });
+    const calls = vi.mocked(api.searchExploreSystems).mock.calls.length;
+    await fireEvent.input(input, { target: { value: '' } });
+    await waitFor(expectEmptyResults);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(calls);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
 
-    it('starts empty without requesting results, even with cached rows, and with nothing on the map', async () => {
-      const request = {
-        galaxy_wide: true,
-        sort_by: 'development' as const,
-        size: enabled ? 50 : 24,
-        from: 0,
-      };
-      queryClient.setQueryData(
-        queryKeys.explore(request, null, enabled ? 50 : null),
-        finderPage(0, request.size),
-      );
-      renderEnabled('');
-      const map = await theMap();
-      expectEmptyResults();
-      // Nothing is chosen, so the map shows the galaxy alone and no stars
-      // are asked for.
-      expect(map.systemCount()).toBe(0);
-      expect(map.flights).toHaveLength(0);
-      expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  it('loads an anchor restored from page state and reacts to history restoring or clearing it', async () => {
+    const history = renderEnabled('', { anchor: anchorA });
+    await screen.findByText('Ranked 1');
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor A' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
+      'Anchor A',
+    );
+    history.restore('', { anchor: anchorB });
+    await waitFor(() =>
       expect(
-        screen.queryByText(
-          /Searching systems|Building a real-system shortlist/,
-        ),
-      ).not.toBeInTheDocument();
-    });
+        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reference_coords,
+      ).toEqual({ x: -10, y: -20, z: -30 }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor B' }),
+    ).toBeInTheDocument();
+    history.restore('', {});
+    await waitFor(expectEmptyResults);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(2);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
 
-    it('keeps the chosen reach when a system is picked from the suggestions', async () => {
-      renderEnabled('reach=500');
-      const input = screen.getByRole('combobox', { name: 'System name' });
-      await fireEvent.input(input, { target: { value: 'Anchor' } });
-      await fireEvent.click(
-        await screen.findByRole('option', { name: /Anchor A/ }),
-      );
-      await screen.findByText('Ranked 1');
-      expect(mockedPage.url.searchParams.get('reach')).toBe('500');
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
-      ).toBe(500);
-    });
-
-    it('loads nearby results only after an autocomplete anchor is chosen, then clears the rows', async () => {
-      renderEnabled('');
-      const input = screen.getByRole('combobox', { name: 'System name' });
-      await fireEvent.input(input, { target: { value: 'Anchor' } });
-      const option = await screen.findByRole('option', { name: /Anchor A/ });
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      await fireEvent.click(option);
-      await screen.findByText('Ranked 1');
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor A' }),
-      ).toBeInTheDocument();
-      expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-        reference_coords: { x: 10, y: 20, z: 30 },
-        filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-        sort_by: 'distance',
-        size: enabled ? 50 : 24,
-        from: 0,
-        reach_ly: 250,
-        ...floorC(enabled),
-      });
-      const calls = vi.mocked(api.searchExploreSystems).mock.calls.length;
-      await fireEvent.input(input, { target: { value: '' } });
-      await waitFor(expectEmptyResults);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(calls);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    });
-
-    it('loads an anchor restored from page state and reacts to history restoring or clearing it', async () => {
-      const history = renderEnabled('', { anchor: anchorA });
-      await screen.findByText('Ranked 1');
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor A' }),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-        'Anchor A',
-      );
-      history.restore('', { anchor: anchorB });
-      await waitFor(() =>
-        expect(
-          vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]
-            .reference_coords,
-        ).toEqual({ x: -10, y: -20, z: -30 }),
-      );
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor B' }),
-      ).toBeInTheDocument();
-      history.restore('', {});
-      await waitFor(expectEmptyResults);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    });
-
-    it('stays empty when the search is cleared before its response arrives', async () => {
-      let finish!: (page: ReturnType<typeof finderPage>) => void;
-      vi.mocked(api.searchExploreSystems).mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            finish = resolve;
-          }),
-      );
-      const navigation = renderEnabled('');
-      await theMap();
-      navigation.restore('', { anchor: anchorA });
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
-      );
-      await fireEvent.input(
-        screen.getByRole('combobox', { name: 'System name' }),
-        { target: { value: '' } },
-      );
-      await waitFor(expectEmptyResults);
-      finish(finderPage(0, enabled ? 50 : 24));
-      await tick();
-      expectEmptyResults();
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    });
-  },
-);
+  it('stays empty when the search is cleared before its response arrives', async () => {
+    let finish!: (page: ReturnType<typeof finderPage>) => void;
+    vi.mocked(api.searchExploreSystems).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const navigation = renderEnabled('');
+    await theMap();
+    navigation.restore('', { anchor: anchorA });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
+    );
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: '' } },
+    );
+    await waitFor(expectEmptyResults);
+    finish(finderPage(0, 50));
+    await tick();
+    expectEmptyResults();
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
+});
 
 describe('ExploreWorkspace enabled Finder ranking surface', () => {
   beforeEach(() => {
@@ -616,7 +515,6 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     localStorage.clear();
     stubRuntime();
     mockFacadeDefaults();
-    featureGate.enabled = true;
     mockRankedPages();
     vi.mocked(api.getSystem).mockImplementation(async (id64) => ({
       id64,
@@ -635,7 +533,6 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
 
   afterEach(() => {
     cleanup();
-    featureGate.enabled = false;
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -1962,13 +1859,11 @@ describe('Explore saved systems and Compare pop-outs', () => {
     localStorage.clear();
     stubRuntime();
     mockFacadeDefaults();
-    featureGate.enabled = true;
     mockRankedPages();
   });
 
   afterEach(() => {
     cleanup();
-    featureGate.enabled = false;
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -2034,13 +1929,11 @@ describe('Choosing a result', () => {
     localStorage.clear();
     stubRuntime();
     mockFacadeDefaults();
-    featureGate.enabled = true;
     mockRankedPages();
   });
 
   afterEach(() => {
     cleanup();
-    featureGate.enabled = false;
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -2434,37 +2327,33 @@ describe('ExploreWorkspace My journeys (V3 journal store)', () => {
     expect(api.getCommanderTravelHeatmap).toHaveBeenCalledTimes(travelCalls);
   });
 
-  it.each([false, true])(
-    'takes cached private visits off the map when the journal summary reports an expired session (F4=%s)',
-    async (enabled) => {
-      featureGate.enabled = enabled;
-      await signIn();
-      vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
-        travel([SOL_VISIT]),
-      );
-      render(ExploreWorkspaceTestHost);
-      const map = await theMap();
-      const status = await showTravel();
-      await waitFor(() => expect(map.namesIn('My journeys')).toEqual(['Sol']));
-      vi.mocked(api.getCommanderJournalSummary).mockRejectedValue(
-        new api.ApiError(401, '/api/v1/journal/summary', {}),
-      );
+  it('takes cached private visits off the map when the journal summary reports an expired session', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
+      travel([SOL_VISIT]),
+    );
+    render(ExploreWorkspaceTestHost);
+    const map = await theMap();
+    const status = await showTravel();
+    await waitFor(() => expect(map.namesIn('My journeys')).toEqual(['Sol']));
+    vi.mocked(api.getCommanderJournalSummary).mockRejectedValue(
+      new api.ApiError(401, '/api/v1/journal/summary', {}),
+    );
 
-      await queryClient.invalidateQueries({
-        queryKey: [...queryKeys.auth(), 'account-a', 'journal-summary'],
-      });
+    await queryClient.invalidateQueries({
+      queryKey: [...queryKeys.auth(), 'account-a', 'journal-summary'],
+    });
 
-      await waitFor(() =>
-        expect(status).toHaveAttribute(
-          'data-commander-history-state',
-          'signed-out',
-        ),
-      );
-      expect(status).toHaveAttribute('data-commander-history-count', '0');
-      await waitFor(() => expect(map.systemCount()).toBe(0));
-      expect(map.groups.has('My journeys')).toBe(false);
-    },
-  );
+    await waitFor(() =>
+      expect(status).toHaveAttribute(
+        'data-commander-history-state',
+        'signed-out',
+      ),
+    );
+    expect(status).toHaveAttribute('data-commander-history-count', '0');
+    await waitFor(() => expect(map.systemCount()).toBe(0));
+    expect(map.groups.has('My journeys')).toBe(false);
+  });
 
   it('shows an honest empty state, and a sign-in prompt on a 401', async () => {
     await signIn();
@@ -2496,774 +2385,726 @@ describe('ExploreWorkspace My journeys (V3 journal store)', () => {
   });
 });
 
-describe.each([false, true])(
-  'Explore shareable body search (F4=%s)',
-  (enabled) => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-      queryClient.clear();
-      localStorage.clear();
-      stubRuntime();
-      mockFacadeDefaults();
-      featureGate.enabled = enabled;
-      mockRankedPages();
-      vi.mocked(api.getSystem).mockImplementation(async (id64) =>
-        anchorDetail(id64 === anchorB.id64 ? anchorB : anchorA),
-      );
-    });
-
-    afterEach(() => {
-      cleanup();
-      featureGate.enabled = false;
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
-    });
-
-    it.each([
-      ['G', 'G star'],
-      ['G (White-Yellow) Star', 'G (White-Yellow) Star'],
-    ])(
-      'renders catalogue star class %s once in the result card',
-      async (value, label) => {
-        vi.mocked(api.searchExploreSystems).mockResolvedValue({
-          ...finderPage(0, 1),
-          results: [{ ...finderPage(0, 1).results[0], main_star_type: value }],
-        });
-        renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-        await screen.findByText('Ranked 1');
-        const row = within(
-          screen.getByRole('list', { name: 'System results' }),
-        ).getByRole('listitem');
-        expect(
-          within(row).getByText(label, { exact: true }),
-        ).toBeInTheDocument();
-        expect(row).not.toHaveTextContent(/Star star/i);
-        expect(
-          within(row).getByRole('link', { name: 'Inspect Ranked 1' }),
-        ).toBeInTheDocument();
-      },
+describe('Explore shareable body search', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    localStorage.clear();
+    stubRuntime();
+    mockFacadeDefaults();
+    mockRankedPages();
+    vi.mocked(api.getSystem).mockImplementation(async (id64) =>
+      anchorDetail(id64 === anchorB.id64 ? anchorB : anchorA),
     );
+  });
 
-    it('describes the anchored search scope, bounds the radius choices and includes the radius with card distances', async () => {
-      const anchor = { ...anchorA, name: 'Achenar' };
-      vi.mocked(api.searchExploreSystems).mockImplementation(
-        async (request, _signal, _anchor, pageSize) => {
-          const response = finderPage(
-            request.from ?? 0,
-            pageSize ?? request.size ?? 50,
-          );
-          return {
-            ...response,
-            results: response.results.map((system) => ({
-              ...system,
-              distance: 12.5,
-            })),
-          };
-        },
-      );
-      renderEnabled(`near=${anchor.id64}`, { anchor });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['G', 'G star'],
+    ['G (White-Yellow) Star', 'G (White-Yellow) Star'],
+  ])(
+    'renders catalogue star class %s once in the result card',
+    async (value, label) => {
+      vi.mocked(api.searchExploreSystems).mockResolvedValue({
+        ...finderPage(0, 1),
+        results: [{ ...finderPage(0, 1).results[0], main_star_type: value }],
+      });
+      renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
       await screen.findByText('Ranked 1');
-
-      // The Finder shows tier C or better by default near a system.
-      const scope = enabled
-        ? 'Within 500 LY of Achenar · tier C or better · sorted by distance'
-        : 'Within 500 LY of Achenar · sorted by distance';
-      expect(document.getElementById('results-scope')).toHaveTextContent(scope);
-      const list = screen.getByRole('list', { name: 'System results' });
-      expect(list).toHaveAttribute('aria-describedby', 'results-scope');
-      expect(list).toHaveAccessibleDescription(scope);
-      // Each line gives its distance; the scope above says how far was searched.
-      expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-        enabled ? '12.50 LY' : '12.5 ly',
-      );
-      expect(list).not.toHaveTextContent('within');
-      const radius = screen.getByRole('combobox', { name: 'Within' });
-      expect(radius).toBeEnabled();
-      expect(radius).toHaveValue('500');
+      const row = within(
+        screen.getByRole('list', { name: 'System results' }),
+      ).getByRole('listitem');
+      expect(within(row).getByText(label, { exact: true })).toBeInTheDocument();
+      expect(row).not.toHaveTextContent(/Star star/i);
       expect(
-        within(radius)
-          .getAllByRole('option')
-          .map((option) => ({
-            value: (option as HTMLOptionElement).value,
-            label: option.textContent,
+        within(row).getByRole('link', { name: 'Inspect Ranked 1' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('describes the anchored search scope, bounds the radius choices and includes the radius with card distances', async () => {
+    const anchor = { ...anchorA, name: 'Achenar' };
+    vi.mocked(api.searchExploreSystems).mockImplementation(
+      async (request, _signal, _anchor, pageSize) => {
+        const response = finderPage(
+          request.from ?? 0,
+          pageSize ?? request.size ?? 50,
+        );
+        return {
+          ...response,
+          results: response.results.map((system) => ({
+            ...system,
+            distance: 12.5,
           })),
-      ).toEqual([
-        { value: '100', label: '100 LY' },
-        { value: '250', label: '250 LY' },
-        { value: '500', label: '500 LY' },
-        { value: '1000', label: '1,000 LY' },
-        { value: '2000', label: '2,000 LY' },
-      ]);
-      // A "Show only" tier is a filter, so it takes the filtered cap too.
-      expect(
-        within(radius)
-          .getAllByRole('option')
-          .map((option) => (option as HTMLOptionElement).disabled),
-      ).toEqual(
-        enabled
-          ? [false, false, false, true, true]
-          : [false, false, false, false, false],
-      );
-      if (enabled)
-        expect(radius).toHaveAccessibleDescription(
-          '"Show only" limits the search to 500 LY.',
-        );
-    });
-
-    it('describes galaxy-wide Any scope and disables radius without an anchor', async () => {
-      renderEnabled(enabled ? 'page_size=1' : '');
-      if (enabled) await screen.findByText('Ranked 1');
-      const scope = 'Galaxy-wide · best colony potential';
-      expect(document.getElementById('results-scope')).toHaveTextContent(scope);
-      if (enabled) {
-        expect(
-          screen.getByRole('list', { name: 'System results' }),
-        ).toHaveAccessibleDescription(scope);
-      }
-      const radius = screen.getByRole('combobox', { name: 'Within' });
-      expect(radius).toBeDisabled();
-      expect(radius).toHaveAccessibleDescription(
-        'Search radius works when you search near a system.',
-      );
-    });
-
-    it.runIf(enabled)(
-      'offers "Show only" near a system from tier C, and every system on request',
-      async () => {
-        renderEnabled(`near=${anchorA.id64}&radius=1000`, { anchor: anchorA });
-        await screen.findByText('Ranked 1');
-        const showOnly = screen.getByRole('combobox', { name: 'Show only' });
-        expect(showOnly).toHaveValue('C');
-        expect(
-          vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-        ).toMatchObject({
-          filters: { distance: { min: 0, max: 500 } },
-          min_development_score: 45,
-        });
-        expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-          '500',
-        );
-
-        await fireEvent.change(showOnly, { target: { value: 'all' } });
-        await waitFor(() =>
-          expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-        );
-        const request = vi.mocked(api.searchExploreSystems).mock.lastCall?.[0];
-        expect(request).not.toHaveProperty('min_development_score');
-        // The chosen 1,000 LY resumes once nothing is filtered.
-        expect(request?.filters?.distance).toEqual({ min: 0, max: 1000 });
-        expect(mockedPage.url.searchParams.get('min-tier')).toBe('all');
-        expect(document.getElementById('results-scope')).toHaveTextContent(
-          'Within 1,000 LY of Anchor A · sorted by distance',
-        );
+        };
       },
     );
+    renderEnabled(`near=${anchor.id64}`, { anchor });
+    await screen.findByText('Ranked 1');
 
-    it.runIf(enabled)(
-      'has no "Show only" for Any galaxy-wide, which is best first already',
-      async () => {
-        renderEnabled('page_size=1');
-        await screen.findByText('Ranked 1');
-        expect(
-          screen.queryByRole('combobox', { name: 'Show only' }),
-        ).not.toBeInTheDocument();
-        expect(
-          vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-        ).not.toHaveProperty('min_development_score');
-      },
+    // The Finder shows tier C or better by default near a system.
+    const scope =
+      'Within 500 LY of Achenar · tier C or better · sorted by distance';
+    expect(document.getElementById('results-scope')).toHaveTextContent(scope);
+    const list = screen.getByRole('list', { name: 'System results' });
+    expect(list).toHaveAttribute('aria-describedby', 'results-scope');
+    expect(list).toHaveAccessibleDescription(scope);
+    // Each line gives its distance; the scope above says how far was searched.
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+      '12.50 LY',
+    );
+    expect(list).not.toHaveTextContent('within');
+    const radius = screen.getByRole('combobox', { name: 'Within' });
+    expect(radius).toBeEnabled();
+    expect(radius).toHaveValue('500');
+    expect(
+      within(radius)
+        .getAllByRole('option')
+        .map((option) => ({
+          value: (option as HTMLOptionElement).value,
+          label: option.textContent,
+        })),
+    ).toEqual([
+      { value: '100', label: '100 LY' },
+      { value: '250', label: '250 LY' },
+      { value: '500', label: '500 LY' },
+      { value: '1000', label: '1,000 LY' },
+      { value: '2000', label: '2,000 LY' },
+    ]);
+    // A "Show only" tier is a filter, so it takes the filtered cap too.
+    expect(
+      within(radius)
+        .getAllByRole('option')
+        .map((option) => (option as HTMLOptionElement).disabled),
+    ).toEqual([false, false, false, true, true]);
+    expect(radius).toHaveAccessibleDescription(
+      '"Show only" limits the search to 500 LY.',
+    );
+  });
+
+  it('describes galaxy-wide Any scope and disables radius without an anchor', async () => {
+    renderEnabled('page_size=1');
+    await screen.findByText('Ranked 1');
+    const scope = 'Galaxy-wide · best colony potential';
+    expect(document.getElementById('results-scope')).toHaveTextContent(scope);
+    expect(
+      screen.getByRole('list', { name: 'System results' }),
+    ).toHaveAccessibleDescription(scope);
+    const radius = screen.getByRole('combobox', { name: 'Within' });
+    expect(radius).toBeDisabled();
+    expect(radius).toHaveAccessibleDescription(
+      'Search radius works when you search near a system.',
+    );
+  });
+
+  it('offers "Show only" near a system from tier C, and every system on request', async () => {
+    renderEnabled(`near=${anchorA.id64}&radius=1000`, { anchor: anchorA });
+    await screen.findByText('Ranked 1');
+    const showOnly = screen.getByRole('combobox', { name: 'Show only' });
+    expect(showOnly).toHaveValue('C');
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
+    ).toMatchObject({
+      filters: { distance: { min: 0, max: 500 } },
+      min_development_score: 45,
+    });
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
+
+    await fireEvent.change(showOnly, { target: { value: 'all' } });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    const request = vi.mocked(api.searchExploreSystems).mock.lastCall?.[0];
+    expect(request).not.toHaveProperty('min_development_score');
+    // The chosen 1,000 LY resumes once nothing is filtered.
+    expect(request?.filters?.distance).toEqual({ min: 0, max: 1000 });
+    expect(mockedPage.url.searchParams.get('min-tier')).toBe('all');
+    expect(document.getElementById('results-scope')).toHaveTextContent(
+      'Within 1,000 LY of Anchor A · sorted by distance',
+    );
+  });
+
+  it('has no "Show only" for Any galaxy-wide, which is best first already', async () => {
+    renderEnabled('page_size=1');
+    await screen.findByText('Ranked 1');
+    expect(
+      screen.queryByRole('combobox', { name: 'Show only' }),
+    ).not.toBeInTheDocument();
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
+    ).not.toHaveProperty('min_development_score');
+  });
+
+  it('offers every system when no system of the tier is that close', async () => {
+    mockRankedPages(0);
+    renderEnabled(`min-tier=A&near=${anchorA.id64}`, { anchor: anchorA });
+    await screen.findByText('No systems of tier A or better are this close.');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Show all systems' }),
+    );
+    await waitFor(() =>
+      expect(mockedPage.url.searchParams.get('min-tier')).toBe('all'),
+    );
+  });
+
+  it('commits one radius search, resets pagination and restores its URL on reload', async () => {
+    renderEnabled(
+      `min-tier=all&page_size=1&offset=1&selected=${anchorA.id64}&view=cards&near=${anchorA.id64}`,
+      { anchor: anchorA },
+    );
+    await screen.findByText('Ranked 2');
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(mockedGoto).not.toHaveBeenCalled();
+
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
+      target: { value: '1000' },
+    });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    await tick();
+    expect(mockedGoto).toHaveBeenCalledTimes(1);
+    expect(mockedGoto.mock.calls[0][1].replaceState).toBe(false);
+    expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
+    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
+    expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
+    expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
+    expect(mockedPage.url.searchParams.get('view')).toBe('cards');
+    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 1000 }, economy: 'any' },
+      sort_by: 'distance',
+      size: 1,
+      from: 0,
+      reach_ly: 250,
+    });
+    expect(document.getElementById('results-scope')).toHaveTextContent(
+      'Within 1,000 LY of Anchor A · sorted by distance',
     );
 
-    it.runIf(enabled)(
-      'offers every system when no system of the tier is that close',
-      async () => {
-        mockRankedPages(0);
-        renderEnabled(`min-tier=A&near=${anchorA.id64}`, { anchor: anchorA });
-        await screen.findByText(
-          'No systems of tier A or better are this close.',
-        );
-        await fireEvent.click(
-          screen.getByRole('button', { name: 'Show all systems' }),
-        );
-        await waitFor(() =>
-          expect(mockedPage.url.searchParams.get('min-tier')).toBe('all'),
-        );
-      },
+    const reloadQuery = mockedPage.url.search.slice(1);
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.searchExploreSystems).mockClear();
+    mockedGoto.mockClear();
+    renderEnabled(reloadQuery);
+    await screen.findByText('Ranked 1');
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(mockedGoto).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
+      '1000',
     );
+    expect(document.getElementById('results-scope')).toHaveTextContent(
+      'Within 1,000 LY of Anchor A · sorted by distance',
+    );
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].filters?.distance,
+    ).toEqual({ min: 0, max: 1000 });
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
 
-    it('commits one radius search, resets pagination and restores its URL on reload', async () => {
-      renderEnabled(
-        `${enabled ? 'min-tier=all&page_size=1&offset=1&' : ''}selected=${anchorA.id64}&view=cards&near=${anchorA.id64}`,
-        { anchor: anchorA },
-      );
-      await screen.findByText(enabled ? 'Ranked 2' : 'Ranked 1');
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(mockedGoto).not.toHaveBeenCalled();
+  it('commits one reach search, resets pagination and restores its URL on reload', async () => {
+    renderEnabled(`page_size=1&offset=1&view=cards&near=${anchorA.id64}`, {
+      anchor: anchorA,
+    });
+    await screen.findByText('Ranked 2');
+    const reach = screen.getByRole('combobox', {
+      name: 'Distance from inhabited space',
+    });
+    expect(reach).toBeEnabled();
+    expect(reach).toHaveValue('250');
+    expect(reach).toHaveAccessibleDescription(
+      'Every search keeps to systems this close to an inhabited system.',
+    );
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
+    ).toBe(250);
 
-      await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
-        target: { value: '1000' },
-      });
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      await tick();
-      expect(mockedGoto).toHaveBeenCalledTimes(1);
-      expect(mockedGoto.mock.calls[0][1].replaceState).toBe(false);
-      expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
-      expect(mockedPage.url.searchParams.has('offset')).toBe(false);
-      expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
-      expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
-      expect(mockedPage.url.searchParams.get('view')).toBe('cards');
-      expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
-        reference_coords: { x: 10, y: 20, z: 30 },
-        filters: { distance: { min: 0, max: 1000 }, economy: 'any' },
-        sort_by: 'distance',
-        size: enabled ? 1 : 24,
-        from: 0,
-        reach_ly: 250,
-      });
-      expect(document.getElementById('results-scope')).toHaveTextContent(
-        'Within 1,000 LY of Anchor A · sorted by distance',
-      );
-
-      const reloadQuery = mockedPage.url.search.slice(1);
-      cleanup();
-      queryClient.clear();
-      vi.mocked(api.searchExploreSystems).mockClear();
-      mockedGoto.mockClear();
-      renderEnabled(reloadQuery);
-      await screen.findByText('Ranked 1');
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(mockedGoto).not.toHaveBeenCalled();
-      expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-        '1000',
-      );
-      expect(document.getElementById('results-scope')).toHaveTextContent(
-        'Within 1,000 LY of Anchor A · sorted by distance',
-      );
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].filters
-          ?.distance,
-      ).toEqual({ min: 0, max: 1000 });
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    await fireEvent.change(reach, { target: { value: '500' } });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    await tick();
+    expect(mockedGoto).toHaveBeenCalledTimes(1);
+    expect(mockedPage.url.searchParams.get('reach')).toBe('500');
+    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
+    expect(mockedPage.url.searchParams.get('view')).toBe('cards');
+    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
+      sort_by: 'distance',
+      size: 1,
+      from: 0,
+      min_development_score: 45,
+      reach_ly: 500,
     });
 
-    it('commits one reach search, resets pagination and restores its URL on reload', async () => {
-      renderEnabled(
-        `${enabled ? 'page_size=1&offset=1&' : ''}view=cards&near=${anchorA.id64}`,
-        { anchor: anchorA },
-      );
-      await screen.findByText(enabled ? 'Ranked 2' : 'Ranked 1');
-      const reach = screen.getByRole('combobox', {
-        name: 'Distance from inhabited space',
-      });
-      expect(reach).toBeEnabled();
-      expect(reach).toHaveValue('250');
-      expect(reach).toHaveAccessibleDescription(
-        'Every search keeps to systems this close to an inhabited system.',
-      );
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
-      ).toBe(250);
+    const reloadQuery = mockedPage.url.search.slice(1);
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.searchExploreSystems).mockClear();
+    mockedGoto.mockClear();
+    renderEnabled(reloadQuery);
+    await screen.findByText('Ranked 1');
+    expect(mockedGoto).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
+    ).toHaveValue('500');
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
+    ).toBe(500);
+  });
 
-      await fireEvent.change(reach, { target: { value: '500' } });
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      await tick();
-      expect(mockedGoto).toHaveBeenCalledTimes(1);
-      expect(mockedPage.url.searchParams.get('reach')).toBe('500');
-      expect(mockedPage.url.searchParams.has('offset')).toBe(false);
-      expect(mockedPage.url.searchParams.get('view')).toBe('cards');
-      expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
-        reference_coords: { x: 10, y: 20, z: 30 },
-        filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-        sort_by: 'distance',
-        size: enabled ? 1 : 24,
-        from: 0,
-        ...floorC(enabled),
-        reach_ly: 500,
-      });
-
-      const reloadQuery = mockedPage.url.search.slice(1);
-      cleanup();
-      queryClient.clear();
-      vi.mocked(api.searchExploreSystems).mockClear();
-      mockedGoto.mockClear();
-      renderEnabled(reloadQuery);
-      await screen.findByText('Ranked 1');
-      expect(mockedGoto).not.toHaveBeenCalled();
-      expect(
-        screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
-      ).toHaveValue('500');
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
-      ).toBe(500);
+  it('caps a filtered search at the API radius and resumes the chosen radius once filters clear', async () => {
+    // The API rejects anchored searches with body filters beyond 500 LY, so
+    // the wider options are disabled and a wider URL radius is applied as 500.
+    renderEnabled(
+      `min-tier=all&page_size=1&near=${anchorA.id64}&bodies=elw_count%3A1-&radius=1000`,
+      { anchor: anchorA },
+    );
+    await screen.findByText('Ranked 1');
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
+      body_filters: { elw_count: { min: 1 } },
+      sort_by: 'distance',
+      size: 1,
+      from: 0,
+      reach_ly: 250,
     });
+    const radius = screen.getByRole('combobox', { name: 'Within' });
+    expect(radius).toHaveValue('500');
+    expect(radius).toHaveAccessibleDescription(
+      'Body filters limit the search to 500 LY; your 1,000 LY radius resumes when the filters are cleared.',
+    );
+    expect(
+      within(radius)
+        .getAllByRole('option')
+        .map((option) => (option as HTMLOptionElement).disabled),
+    ).toEqual([false, false, false, true, true]);
+    expect(document.getElementById('results-scope')).toHaveTextContent(
+      'Within 500 LY of Anchor A · sorted by distance',
+    );
+    // The URL still records the commander's choice.
+    expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
 
-    it('caps a filtered search at the API radius and resumes the chosen radius once filters clear', async () => {
-      // The API rejects anchored searches with body filters beyond 500 LY, so
-      // the wider options are disabled and a wider URL radius is applied as 500.
-      renderEnabled(
-        `${enabled ? 'min-tier=all&page_size=1&' : ''}near=${anchorA.id64}&bodies=elw_count%3A1-&radius=1000`,
-        { anchor: anchorA },
-      );
-      await screen.findByText('Ranked 1');
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
-        reference_coords: { x: 10, y: 20, z: 30 },
-        filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-        body_filters: { elw_count: { min: 1 } },
-        sort_by: 'distance',
-        size: enabled ? 1 : 24,
-        from: 0,
-        reach_ly: 250,
-      });
-      const radius = screen.getByRole('combobox', { name: 'Within' });
-      expect(radius).toHaveValue('500');
-      expect(radius).toHaveAccessibleDescription(
-        'Body filters limit the search to 500 LY; your 1,000 LY radius resumes when the filters are cleared.',
-      );
-      expect(
-        within(radius)
-          .getAllByRole('option')
-          .map((option) => (option as HTMLOptionElement).disabled),
-      ).toEqual([false, false, false, true, true]);
-      expect(document.getElementById('results-scope')).toHaveTextContent(
-        'Within 500 LY of Anchor A · sorted by distance',
-      );
-      // The URL still records the commander's choice.
-      expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
+    await fireEvent.change(radius, { target: { value: '250' } });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].filters?.distance,
+    ).toEqual({ min: 0, max: 250 });
+    expect(mockedPage.url.searchParams.get('radius')).toBe('250');
+    expect(radius).toHaveAccessibleDescription(
+      'Body filters limit the search to 500 LY.',
+    );
+  });
 
-      await fireEvent.change(radius, { target: { value: '250' } });
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].filters
-          ?.distance,
-      ).toEqual({ min: 0, max: 250 });
-      expect(mockedPage.url.searchParams.get('radius')).toBe('250');
-      expect(radius).toHaveAccessibleDescription(
-        'Body filters limit the search to 500 LY.',
-      );
-    });
+  it('shows the column headings only once there are results to head', async () => {
+    let finish!: (answer: ReturnType<typeof finderPage>) => void;
+    vi.mocked(api.searchExploreSystems).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
+    );
+    // While the first page loads: no headings (they used to read
+    // "Economy and population") and no "0 shown".
+    expect(document.querySelector('.result-columns')).toBeNull();
+    expect(screen.queryByText('0 shown')).toBeNull();
 
-    it('shows the column headings only once there are results to head', async () => {
-      let finish!: (answer: ReturnType<typeof finderPage>) => void;
-      vi.mocked(api.searchExploreSystems).mockImplementationOnce(
+    finish(finderPage(0, 50));
+    await screen.findByText('Ranked 1');
+    expect(document.querySelector('.result-columns')).not.toBeNull();
+  });
+
+  it('keeps the lines of the shown answer while the next radius is loading', async () => {
+    const response = {
+      ...finderPage(0, 50),
+      results: rankedRows.map((system) => ({ ...system, distance: 12.5 })),
+    };
+    let finish!: (page: typeof response) => void;
+    vi.mocked(api.searchExploreSystems)
+      .mockResolvedValueOnce(response)
+      .mockImplementationOnce(
         () =>
           new Promise((resolve) => {
             finish = resolve;
           }),
       );
-      renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
-      );
-      // While the first page loads: no headings (they used to read
-      // "Economy and population") and no "0 shown".
-      expect(document.querySelector('.result-columns')).toBeNull();
-      if (enabled) expect(screen.queryByText('0 shown')).toBeNull();
-
-      finish(finderPage(0, enabled ? 50 : 24));
-      await screen.findByText('Ranked 1');
-      expect(document.querySelector('.result-columns')).not.toBeNull();
+    renderEnabled(`min-tier=all&near=${anchorA.id64}`, {
+      anchor: anchorA,
     });
-
-    it('keeps the lines of the shown answer while the next radius is loading', async () => {
-      const response = {
-        ...finderPage(0, enabled ? 50 : 24),
-        results: rankedRows.map((system) => ({ ...system, distance: 12.5 })),
-      };
-      let finish!: (page: typeof response) => void;
-      vi.mocked(api.searchExploreSystems)
-        .mockResolvedValueOnce(response)
-        .mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              finish = resolve;
-            }),
-        );
-      renderEnabled(`${enabled ? 'min-tier=all&' : ''}near=${anchorA.id64}`, {
-        anchor: anchorA,
-      });
-      await screen.findByText('Ranked 1');
-      const list = screen.getByRole('list', { name: 'System results' });
-      // A line gives the system's distance only: no line claims a radius,
-      // so none can claim the next one before its answer arrives.
-      expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-        enabled ? '12.50 LY' : '12.5 ly',
-      );
-      expect(list).not.toHaveTextContent('within');
-
-      await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
-        target: { value: '1000' },
-      });
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      expect(document.getElementById('results-scope')).toHaveTextContent(
-        'Within 1,000 LY of Anchor A · sorted by distance',
-      );
-      if (enabled) {
-        const retained = screen.getByRole('list', { name: 'System results' });
-        expect(within(retained).getAllByRole('listitem')[0]).toHaveTextContent(
-          '12.50 LY',
-        );
-        expect(retained).not.toHaveTextContent('within');
-      }
-
-      finish(response);
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      expect(
-        within(
-          await screen.findByRole('list', { name: 'System results' }),
-        ).getAllByRole('listitem')[0],
-      ).toHaveTextContent(enabled ? '12.50 LY' : '12.5 ly');
-    });
-
-    it('clears an invalid radius with the existing notice and searches at the default radius once', async () => {
-      renderEnabled(`near=${anchorA.id64}&radius=3000&bodies=elw_count:1-`, {
-        anchor: anchorA,
-      });
-      await screen.findByText('Invalid search link option removed.');
-      await screen.findByText('Ranked 1');
-      expect(mockedPage.url.searchParams.has('radius')).toBe(false);
-      expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
-      expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-      expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-        '500',
-      );
-      expect(document.getElementById('results-scope')).toHaveTextContent(
-        enabled
-          ? 'Within 500 LY of Anchor A · tier C or better · sorted by distance'
-          : 'Within 500 LY of Anchor A · sorted by distance',
-      );
-      expect(mockedGoto).toHaveBeenCalledTimes(1);
-      expect(mockedGoto.mock.calls[0][1].replaceState).toBe(true);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.calls[0][0].filters?.distance,
-      ).toEqual({ min: 0, max: 500 });
-    });
-
-    it('restores the anchor and filters from a reload with no history payload', async () => {
-      renderEnabled(
-        `near=${anchorA.id64}&bodies=elw_count:1-,landable_count:2-5`,
-      );
-      await screen.findByText('Ranked 1');
-      expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-        'Anchor A',
-      );
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor A' }),
-      ).toBeInTheDocument();
-      expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-      expect(screen.getByText('Landable 2–5')).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: 'Body filters' }),
-      ).toBeEnabled();
-      expect(api.getSystem).toHaveBeenCalledWith(
-        anchorA.id64,
-        expect.anything(),
-      );
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-        reference_coords: { x: 10, y: 20, z: 30 },
-        filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-        body_filters: {
-          elw_count: { min: 1 },
-          landable_count: { min: 2, max: 5 },
-        },
-        sort_by: 'distance',
-        size: enabled ? 50 : 24,
-        from: 0,
-        reach_ly: 250,
-        ...floorC(enabled),
-      });
-      expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    });
-
-    it('waits for URL resolution and ignores a late response for an earlier anchor', async () => {
-      let finish!: (detail: api.SystemDetail) => void;
-      vi.mocked(api.getSystem).mockImplementation((id64) =>
-        id64 === anchorA.id64
-          ? new Promise((resolve) => {
-              finish = resolve;
-            })
-          : Promise.resolve(anchorDetail(anchorB)),
-      );
-      const history = renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
-      await waitFor(() => expect(api.getSystem).toHaveBeenCalledTimes(1));
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0);
-      history.restore(`near=${anchorB.id64}&bodies=elw_count:1-`, {
-        anchor: anchorA,
-      });
-      await screen.findByText('Ranked 1');
-      finish(anchorDetail(anchorA));
-      await tick();
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor B' }),
-      ).toBeInTheDocument();
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.calls[0][0].reference_coords,
-      ).toEqual({ x: -10, y: -20, z: -30 });
-    });
-
-    it.each(['near=bad', 'near=9007199254740993&near=9007199254740994'])(
-      'removes invalid near without reviving stale history: %s',
-      async (near) => {
-        renderEnabled(`${near}&bodies=elw_count:1-`, { anchor: anchorA });
-        await screen.findByText('Invalid search link option removed.');
-        await waitFor(() =>
-          expect(mockedPage.url.searchParams.has('near')).toBe(false),
-        );
-        expect(mockedPage.state.anchor).toBeNull();
-        expect(api.getSystem).not.toHaveBeenCalled();
-        expect(api.searchExploreSystems).not.toHaveBeenCalled();
-        expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-        // Filters are never paused now; with no anchor and no ranking asked
-        // for, there is simply no search to apply them to yet.
-        expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-        expect(
-          screen.getByRole('button', { name: 'Body filters' }),
-        ).toBeEnabled();
-      },
+    await screen.findByText('Ranked 1');
+    const list = screen.getByRole('list', { name: 'System results' });
+    // A line gives the system's distance only: no line claims a radius,
+    // so none can claim the next one before its answer arrives.
+    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
+      '12.50 LY',
     );
+    expect(list).not.toHaveTextContent('within');
 
-    it.each(['error', 'different-id', 'origin', 'coordinates', 'name'])(
-      'clears an unresolvable near safely: %s',
-      async (failure) => {
-        if (failure === 'error')
-          vi.mocked(api.getSystem).mockRejectedValue(
-            new Error('Missing system'),
-          );
-        else
-          vi.mocked(api.getSystem).mockResolvedValue({
-            ...anchorDetail(anchorA),
-            ...(failure === 'different-id' ? { id64: anchorB.id64 } : {}),
-            ...(failure === 'origin' ? { x: 0, y: 0, z: 0 } : {}),
-            ...(failure === 'coordinates' ? { x: undefined } : {}),
-            ...(failure === 'name' ? { name: '' } : {}),
-          });
-        renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
-        await screen.findByText(
-          'Search anchor could not be restored; choose a system again.',
-        );
-        expect(mockedPage.url.searchParams.has('near')).toBe(false);
-        expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-        expect(api.searchExploreSystems).not.toHaveBeenCalled();
-        expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-      },
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
+      target: { value: '1000' },
+    });
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
     );
+    expect(document.getElementById('results-scope')).toHaveTextContent(
+      'Within 1,000 LY of Anchor A · sorted by distance',
+    );
+    const retained = screen.getByRole('list', { name: 'System results' });
+    expect(within(retained).getAllByRole('listitem')[0]).toHaveTextContent(
+      '12.50 LY',
+    );
+    expect(retained).not.toHaveTextContent('within');
 
-    it('drops Any-mode pagination and intent with a malformed near so no galaxy-wide search runs', async () => {
-      renderEnabled(
-        'near=bad&page_size=25&offset=25&bodies=elw_count:1-&selected=9007199254740993',
-      );
+    finish(response);
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    expect(
+      within(
+        await screen.findByRole('list', { name: 'System results' }),
+      ).getAllByRole('listitem')[0],
+    ).toHaveTextContent('12.50 LY');
+  });
+
+  it('clears an invalid radius with the existing notice and searches at the default radius once', async () => {
+    renderEnabled(`near=${anchorA.id64}&radius=3000&bodies=elw_count:1-`, {
+      anchor: anchorA,
+    });
+    await screen.findByText('Invalid search link option removed.');
+    await screen.findByText('Ranked 1');
+    expect(mockedPage.url.searchParams.has('radius')).toBe(false);
+    expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
+    expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
+    expect(document.getElementById('results-scope')).toHaveTextContent(
+      'Within 500 LY of Anchor A · tier C or better · sorted by distance',
+    );
+    expect(mockedGoto).toHaveBeenCalledTimes(1);
+    expect(mockedGoto.mock.calls[0][1].replaceState).toBe(true);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.calls[0][0].filters?.distance,
+    ).toEqual({ min: 0, max: 500 });
+  });
+
+  it('restores the anchor and filters from a reload with no history payload', async () => {
+    renderEnabled(
+      `near=${anchorA.id64}&bodies=elw_count:1-,landable_count:2-5`,
+    );
+    await screen.findByText('Ranked 1');
+    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
+      'Anchor A',
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor A' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
+    expect(screen.getByText('Landable 2–5')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Body filters' })).toBeEnabled();
+    expect(api.getSystem).toHaveBeenCalledWith(anchorA.id64, expect.anything());
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
+      body_filters: {
+        elw_count: { min: 1 },
+        landable_count: { min: 2, max: 5 },
+      },
+      sort_by: 'distance',
+      size: 50,
+      from: 0,
+      reach_ly: 250,
+      min_development_score: 45,
+    });
+    expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
+
+  it('waits for URL resolution and ignores a late response for an earlier anchor', async () => {
+    let finish!: (detail: api.SystemDetail) => void;
+    vi.mocked(api.getSystem).mockImplementation((id64) =>
+      id64 === anchorA.id64
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : Promise.resolve(anchorDetail(anchorB)),
+    );
+    const history = renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
+    await waitFor(() => expect(api.getSystem).toHaveBeenCalledTimes(1));
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0);
+    history.restore(`near=${anchorB.id64}&bodies=elw_count:1-`, {
+      anchor: anchorA,
+    });
+    await screen.findByText('Ranked 1');
+    finish(anchorDetail(anchorA));
+    await tick();
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor B' }),
+    ).toBeInTheDocument();
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.calls[0][0].reference_coords,
+    ).toEqual({ x: -10, y: -20, z: -30 });
+  });
+
+  it.each(['near=bad', 'near=9007199254740993&near=9007199254740994'])(
+    'removes invalid near without reviving stale history: %s',
+    async (near) => {
+      renderEnabled(`${near}&bodies=elw_count:1-`, { anchor: anchorA });
       await screen.findByText('Invalid search link option removed.');
-      await waitFor(() =>
-        expect(mockedPage.url.searchParams.has('page_size')).toBe(false),
-      );
-      expect(mockedPage.url.searchParams.has('offset')).toBe(false);
-      expect(mockedPage.url.searchParams.has('near')).toBe(false);
-      expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-      expect(mockedPage.url.searchParams.get('selected')).toBe(
-        '9007199254740993',
-      );
-      expect(mockedPage.state.finderRequested).not.toBe(true);
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    });
-
-    it('drops Any-mode pagination with an unresolvable near so no galaxy-wide search runs', async () => {
-      vi.mocked(api.getSystem).mockRejectedValue(new Error('Missing system'));
-      renderEnabled(
-        `near=${anchorA.id64}&page_size=25&offset=25&bodies=elw_count:1-`,
-      );
-      await screen.findByText(
-        'Search anchor could not be restored; choose a system again.',
-      );
-      await waitFor(() =>
-        expect(mockedPage.url.searchParams.has('page_size')).toBe(false),
-      );
-      expect(mockedPage.url.searchParams.has('offset')).toBe(false);
-      expect(mockedPage.url.searchParams.has('near')).toBe(false);
-      expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-      expect(mockedPage.state.finderRequested).not.toBe(true);
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-      expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-    });
-
-    it('accepts Sol as a real origin anchor', async () => {
-      vi.mocked(api.getSystem).mockResolvedValue(
-        anchorDetail({
-          id64: api.SOL_ID64,
-          name: 'Sol',
-          x: 0,
-          y: 0,
-          z: 0,
-        }),
-      );
-      renderEnabled(`near=${api.SOL_ID64}`);
-      await screen.findByText('Ranked 1');
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.calls[0][0].reference_coords,
-      ).toEqual({ x: 0, y: 0, z: 0 });
-    });
-
-    it('does not search while drafting; Apply, removal and Clear all each search once even with cached results', async () => {
-      renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-      await screen.findByText('Ranked 1');
-      const trigger = screen.getByRole('button', { name: 'Body filters' });
-      await fireEvent.click(trigger);
-      const dialog = within(
-        screen.getByRole('dialog', { name: 'Body filters' }),
-      );
-      await fireEvent.input(
-        dialog.getByRole('slider', { name: 'Earth-like minimum slider' }),
-        { target: { value: '1' } },
-      );
-      await fireEvent.input(
-        dialog.getByRole('spinbutton', { name: 'Water worlds maximum' }),
-        { target: { value: '3' } },
-      );
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      await fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      expect(mockedPage.url.searchParams.get('bodies')).toBe(
-        'elw_count:1-,ww_count:-3',
-      );
-      expect(trigger).toHaveFocus();
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Remove Earth-like filter' }),
-      );
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(3),
-      );
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].body_filters,
-      ).toEqual({ ww_count: { max: 3 } });
-      await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(4),
-      );
-      expect(mockedPage.url.searchParams.has('bodies')).toBe(false);
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-      ).not.toHaveProperty('body_filters');
-      await fireEvent.click(trigger);
-      await fireEvent.click(
-        within(screen.getByRole('dialog', { name: 'Body filters' })).getByRole(
-          'button',
-          {
-            name: 'Apply',
-          },
-        ),
-      );
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(5),
-      );
-      expect(trigger).toHaveFocus();
-    });
-
-    it('keeps tab keys, draft edits, Reset and Cancel local until Apply', async () => {
-      renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`, {
-        anchor: anchorA,
-      });
-      await screen.findByText('Ranked 1');
-      const trigger = screen.getByRole('button', { name: 'Body filters' });
-      const applied = screen.getByRole('group', {
-        name: 'Applied body filters',
-      });
-      expect(applied.querySelector('.kit-chip')).toHaveTextContent('Applied');
-      expect(screen.queryByRole('slider')).not.toBeInTheDocument();
-      await fireEvent.click(trigger);
-      let dialog = screen.getByRole('dialog', { name: 'Body filters' });
-      const planets = within(dialog).getByRole('tab', { name: /^Planets\b/ });
-      expect(planets).toHaveFocus();
-      await fireEvent.keyDown(planets, { key: 'ArrowRight' });
-      expect(
-        within(dialog).getByRole('tab', { name: /^Stars\b/ }),
-      ).toHaveFocus();
-      await fireEvent.input(
-        within(dialog).getByRole('spinbutton', {
-          name: 'Neutron stars minimum',
-        }),
-        { target: { value: '2' } },
-      );
-      await fireEvent.keyDown(
-        within(dialog).getByRole('tab', { name: /^Stars\b/ }),
-        { key: 'Home' },
-      );
-      await fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Reset' }),
-      );
-      await fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Cancel' }),
-      );
-      expect(trigger).toHaveFocus();
-      expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-      expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      await fireEvent.click(trigger);
-      dialog = screen.getByRole('dialog', { name: 'Body filters' });
-      expect(
-        within(dialog).getByRole('spinbutton', { name: 'Earth-like minimum' }),
-      ).toHaveValue(1);
-      await fireEvent.input(
-        within(dialog).getByRole('spinbutton', { name: 'Earth-like minimum' }),
-        { target: { value: '2' } },
-      );
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      await fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Apply' }),
-      );
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      expect(trigger).toHaveFocus();
-      expect(
-        screen.queryByRole('dialog', { name: 'Body filters' }),
-      ).not.toBeInTheDocument();
-      expect(screen.queryByRole('slider')).not.toBeInTheDocument();
-      expect(
-        screen
-          .getByRole('group', { name: 'Applied body filters' })
-          .querySelector('.kit-chip'),
-      ).toHaveTextContent('Earth-like ≥ 2');
-    });
-
-    it('runs no search from a body-only link, and keeps the filters when clearing the anchor', async () => {
-      const history = renderEnabled('bodies=elw_count:1-');
-      const trigger = screen.getByRole('button', { name: 'Body filters' });
-      expect(trigger).toBeEnabled();
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      history.restore(`near=${anchorA.id64}&bodies=elw_count:1-`, {
-        anchor: anchorA,
-      });
-      await screen.findByText('Ranked 1');
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
-      );
       await waitFor(() =>
         expect(mockedPage.url.searchParams.has('near')).toBe(false),
       );
-      expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-      expect(trigger).toBeEnabled();
+      expect(mockedPage.state.anchor).toBeNull();
+      expect(api.getSystem).not.toHaveBeenCalled();
+      expect(api.searchExploreSystems).not.toHaveBeenCalled();
+      expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
+      // Filters are never paused now; with no anchor and no ranking asked
+      // for, there is simply no search to apply them to yet.
       expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByRole('button', { name: 'Body filters' }),
+      ).toBeEnabled();
+    },
+  );
+
+  it.each(['error', 'different-id', 'origin', 'coordinates', 'name'])(
+    'clears an unresolvable near safely: %s',
+    async (failure) => {
+      if (failure === 'error')
+        vi.mocked(api.getSystem).mockRejectedValue(new Error('Missing system'));
+      else
+        vi.mocked(api.getSystem).mockResolvedValue({
+          ...anchorDetail(anchorA),
+          ...(failure === 'different-id' ? { id64: anchorB.id64 } : {}),
+          ...(failure === 'origin' ? { x: 0, y: 0, z: 0 } : {}),
+          ...(failure === 'coordinates' ? { x: undefined } : {}),
+          ...(failure === 'name' ? { name: '' } : {}),
+        });
+      renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
+      await screen.findByText(
+        'Search anchor could not be restored; choose a system again.',
+      );
+      expect(mockedPage.url.searchParams.has('near')).toBe(false);
+      expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
+      expect(api.searchExploreSystems).not.toHaveBeenCalled();
+      expect(screen.queryByText('Paused')).not.toBeInTheDocument();
+    },
+  );
+
+  it('drops Any-mode pagination and intent with a malformed near so no galaxy-wide search runs', async () => {
+    renderEnabled(
+      'near=bad&page_size=25&offset=25&bodies=elw_count:1-&selected=9007199254740993',
+    );
+    await screen.findByText('Invalid search link option removed.');
+    await waitFor(() =>
+      expect(mockedPage.url.searchParams.has('page_size')).toBe(false),
+    );
+    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
+    expect(mockedPage.url.searchParams.has('near')).toBe(false);
+    expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
+    expect(mockedPage.url.searchParams.get('selected')).toBe(
+      '9007199254740993',
+    );
+    expect(mockedPage.state.finderRequested).not.toBe(true);
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
+
+  it('drops Any-mode pagination with an unresolvable near so no galaxy-wide search runs', async () => {
+    vi.mocked(api.getSystem).mockRejectedValue(new Error('Missing system'));
+    renderEnabled(
+      `near=${anchorA.id64}&page_size=25&offset=25&bodies=elw_count:1-`,
+    );
+    await screen.findByText(
+      'Search anchor could not be restored; choose a system again.',
+    );
+    await waitFor(() =>
+      expect(mockedPage.url.searchParams.has('page_size')).toBe(false),
+    );
+    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
+    expect(mockedPage.url.searchParams.has('near')).toBe(false);
+    expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
+    expect(mockedPage.state.finderRequested).not.toBe(true);
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
+  });
+
+  it('accepts Sol as a real origin anchor', async () => {
+    vi.mocked(api.getSystem).mockResolvedValue(
+      anchorDetail({
+        id64: api.SOL_ID64,
+        name: 'Sol',
+        x: 0,
+        y: 0,
+        z: 0,
+      }),
+    );
+    renderEnabled(`near=${api.SOL_ID64}`);
+    await screen.findByText('Ranked 1');
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.calls[0][0].reference_coords,
+    ).toEqual({ x: 0, y: 0, z: 0 });
+  });
+
+  it('does not search while drafting; Apply, removal and Clear all each search once even with cached results', async () => {
+    renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
+    await screen.findByText('Ranked 1');
+    const trigger = screen.getByRole('button', { name: 'Body filters' });
+    await fireEvent.click(trigger);
+    const dialog = within(screen.getByRole('dialog', { name: 'Body filters' }));
+    await fireEvent.input(
+      dialog.getByRole('slider', { name: 'Earth-like minimum slider' }),
+      { target: { value: '1' } },
+    );
+    await fireEvent.input(
+      dialog.getByRole('spinbutton', { name: 'Water worlds maximum' }),
+      { target: { value: '3' } },
+    );
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    await fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    expect(mockedPage.url.searchParams.get('bodies')).toBe(
+      'elw_count:1-,ww_count:-3',
+    );
+    expect(trigger).toHaveFocus();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Earth-like filter' }),
+    );
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(3),
+    );
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].body_filters,
+    ).toEqual({ ww_count: { max: 3 } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(4),
+    );
+    expect(mockedPage.url.searchParams.has('bodies')).toBe(false);
+    expect(
+      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
+    ).not.toHaveProperty('body_filters');
+    await fireEvent.click(trigger);
+    await fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Body filters' })).getByRole(
+        'button',
+        {
+          name: 'Apply',
+        },
+      ),
+    );
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(5),
+    );
+    expect(trigger).toHaveFocus();
+  });
+
+  it('keeps tab keys, draft edits, Reset and Cancel local until Apply', async () => {
+    renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`, {
+      anchor: anchorA,
     });
-  },
-);
+    await screen.findByText('Ranked 1');
+    const trigger = screen.getByRole('button', { name: 'Body filters' });
+    const applied = screen.getByRole('group', {
+      name: 'Applied body filters',
+    });
+    expect(applied.querySelector('.kit-chip')).toHaveTextContent('Applied');
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    await fireEvent.click(trigger);
+    let dialog = screen.getByRole('dialog', { name: 'Body filters' });
+    const planets = within(dialog).getByRole('tab', { name: /^Planets\b/ });
+    expect(planets).toHaveFocus();
+    await fireEvent.keyDown(planets, { key: 'ArrowRight' });
+    expect(within(dialog).getByRole('tab', { name: /^Stars\b/ })).toHaveFocus();
+    await fireEvent.input(
+      within(dialog).getByRole('spinbutton', {
+        name: 'Neutron stars minimum',
+      }),
+      { target: { value: '2' } },
+    );
+    await fireEvent.keyDown(
+      within(dialog).getByRole('tab', { name: /^Stars\b/ }),
+      { key: 'Home' },
+    );
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Reset' }),
+    );
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(trigger).toHaveFocus();
+    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
+    expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    await fireEvent.click(trigger);
+    dialog = screen.getByRole('dialog', { name: 'Body filters' });
+    expect(
+      within(dialog).getByRole('spinbutton', { name: 'Earth-like minimum' }),
+    ).toHaveValue(1);
+    await fireEvent.input(
+      within(dialog).getByRole('spinbutton', { name: 'Earth-like minimum' }),
+      { target: { value: '2' } },
+    );
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    await fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Apply' }),
+    );
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    expect(trigger).toHaveFocus();
+    expect(
+      screen.queryByRole('dialog', { name: 'Body filters' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(
+      screen
+        .getByRole('group', { name: 'Applied body filters' })
+        .querySelector('.kit-chip'),
+    ).toHaveTextContent('Earth-like ≥ 2');
+  });
+
+  it('runs no search from a body-only link, and keeps the filters when clearing the anchor', async () => {
+    const history = renderEnabled('bodies=elw_count:1-');
+    const trigger = screen.getByRole('button', { name: 'Body filters' });
+    expect(trigger).toBeEnabled();
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    history.restore(`near=${anchorA.id64}&bodies=elw_count:1-`, {
+      anchor: anchorA,
+    });
+    await screen.findByText('Ranked 1');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
+    );
+    await waitFor(() =>
+      expect(mockedPage.url.searchParams.has('near')).toBe(false),
+    );
+    expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
+    expect(trigger).toBeEnabled();
+    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('Explore body filters in archetype mode', () => {
   beforeEach(() => {
@@ -3272,12 +3113,10 @@ describe('Explore body filters in archetype mode', () => {
     localStorage.clear();
     stubRuntime();
     mockFacadeDefaults();
-    featureGate.enabled = true;
     mockRankedPages();
   });
   afterEach(() => {
     cleanup();
-    featureGate.enabled = false;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -3475,993 +3314,905 @@ describe('Explore body filters in archetype mode', () => {
   });
 });
 
-describe.each([false, true])(
-  'Explore view-state remount (F4=%s)',
-  (enabled) => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-      queryClient.clear();
-      localStorage.clear();
-      stubRuntime();
-      mockFacadeDefaults();
-      featureGate.enabled = enabled;
-      mockRankedPages();
-      vi.mocked(api.autocompleteSystems).mockResolvedValue({
-        results: [anchorB],
-      });
-      vi.mocked(api.getSystem).mockImplementation(async (id64) =>
-        anchorDetail(id64 === anchorB.id64 ? anchorB : anchorA),
-      );
+describe('Explore view-state remount', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    localStorage.clear();
+    stubRuntime();
+    mockFacadeDefaults();
+    mockRankedPages();
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({
+      results: [anchorB],
     });
+    vi.mocked(api.getSystem).mockImplementation(async (id64) =>
+      anchorDetail(id64 === anchorB.id64 ? anchorB : anchorA),
+    );
+  });
 
-    afterEach(() => {
-      cleanup();
-      featureGate.enabled = false;
-      vi.useRealTimers();
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('retains a URL-only anchor, draft and results beyond query garbage-collection time', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    const host = renderEnabled(
+      `page_size=3&near=${anchorA.id64}`,
+      {},
+      viewState,
+    );
+    await screen.findByText('Ranked 1');
+    const list = screen.getByRole('list', { name: 'System results' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    const resultText = list.textContent;
+    expect(api.getSystem).toHaveBeenCalledWith(anchorA.id64, expect.anything());
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Retained URL-only draft' } },
+    );
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    await host.rerender({ mounted: false });
+    expect(document.querySelectorAll('canvas')).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(300_001);
+    vi.useRealTimers();
+    await host.rerender({ mounted: true });
+
+    const restoredList = await screen.findByRole('list', {
+      name: 'System results',
     });
+    expect(restoredList.textContent).toBe(resultText);
+    expect(within(restoredList).getAllByRole('listitem')).toHaveLength(3);
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor A' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
+      'Retained URL-only draft',
+    );
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
 
-    it('retains a URL-only anchor, draft and results beyond query garbage-collection time', async () => {
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      const host = renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`,
-        {},
-        viewState,
-      );
-      await screen.findByText('Ranked 1');
-      const list = screen.getByRole('list', { name: 'System results' });
-      expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-      const resultText = list.textContent;
-      expect(api.getSystem).toHaveBeenCalledWith(
-        anchorA.id64,
-        expect.anything(),
-      );
-      await fireEvent.input(
-        screen.getByRole('combobox', { name: 'System name' }),
-        { target: { value: 'Retained URL-only draft' } },
-      );
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-      await host.rerender({ mounted: false });
-      expect(document.querySelectorAll('canvas')).toHaveLength(0);
-      await vi.advanceTimersByTimeAsync(300_001);
-      vi.useRealTimers();
-      await host.rerender({ mounted: true });
-
-      const restoredList = await screen.findByRole('list', {
-        name: 'System results',
-      });
-      expect(restoredList.textContent).toBe(resultText);
-      expect(within(restoredList).getAllByRole('listitem')).toHaveLength(3);
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor A' }),
-      ).toBeInTheDocument();
-      expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-        'Retained URL-only draft',
-      );
-      expect(document.querySelectorAll('canvas')).toHaveLength(1);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  it('opens the map again where it was left, showing the same system, without another flight', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    const host = renderEnabled(
+      `page_size=3&near=${anchorA.id64}`,
+      { anchor: anchorA },
+      viewState,
+    );
+    await screen.findByText('Ranked 1');
+    const list = screen.getByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      within(list).getByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    const first = await theMap();
+    await waitFor(() =>
+      expect(first.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    expect(first.flights.at(-1)!.target).toMatchObject({
+      cursor: [20, 2, 40],
+      distance: 70,
     });
+    first.land();
+    await tick();
+    // The player then looks somewhere else.
+    first.playerMovesTo({ cursor: [100, 20, 300], distance: 400, yaw: 25 });
 
-    it('opens the map again where it was left, showing the same system, without another flight', async () => {
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      const host = renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`,
-        { anchor: anchorA },
-        viewState,
-      );
-      await screen.findByText('Ranked 1');
-      const list = screen.getByRole('list', { name: 'System results' });
-      await fireEvent.click(
-        within(list).getByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      const first = await theMap();
-      await waitFor(() =>
-        expect(first.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      expect(first.flights.at(-1)!.target).toMatchObject({
-        cursor: [20, 2, 40],
-        distance: 70,
-      });
-      first.land();
-      await tick();
-      // The player then looks somewhere else.
-      first.playerMovesTo({ cursor: [100, 20, 300], distance: 400, yaw: 25 });
-
-      await host.rerender({ mounted: false });
-      expect(first.disposed).toBe(true);
-      expect(document.querySelectorAll('canvas')).toHaveLength(0);
-      await host.rerender({ mounted: true });
-      await waitFor(() => expect(fakeMaps).toHaveLength(2));
-      const second = await theMap();
-      await waitFor(() =>
-        expect(onTheMap(second)).toEqual([rankedRows[1].id64]),
-      );
-      expect(second.getView()).toMatchObject({
-        cursor: [100, 20, 300],
-        distance: 400,
-        yaw: 25,
-      });
-      expect(second.flights).toHaveLength(0);
-      expect(document.querySelectorAll('canvas')).toHaveLength(1);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    await host.rerender({ mounted: false });
+    expect(first.disposed).toBe(true);
+    expect(document.querySelectorAll('canvas')).toHaveLength(0);
+    await host.rerender({ mounted: true });
+    await waitFor(() => expect(fakeMaps).toHaveLength(2));
+    const second = await theMap();
+    await waitFor(() => expect(onTheMap(second)).toEqual([rankedRows[1].id64]));
+    expect(second.getView()).toMatchObject({
+      cursor: [100, 20, 300],
+      distance: 400,
+      yaw: 25,
     });
+    expect(second.flights).toHaveLength(0);
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+  });
 
-    it('retains the draft, committed search, selection, scroll and My journeys switch without repeating a stale search', async () => {
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      const host = renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
-        { anchor: anchorA },
-        viewState,
-      );
-      await screen.findByText('Ranked 1');
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-        reference_coords: { x: 10, y: 20, z: 30 },
-        filters: { distance: { min: 0, max: 250 }, economy: 'any' },
-        body_filters: { elw_count: { min: 1 } },
-        sort_by: 'distance',
-        size: enabled ? 3 : 24,
-        from: 0,
-        reach_ly: 250,
-        ...floorC(enabled),
-      });
-      const list = screen.getByRole('list', { name: 'System results' });
-      await fireEvent.click(
-        within(list).getByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      const firstMap = await theMap();
-      await waitFor(() =>
-        expect(firstMap.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      await fireEvent.click(
-        screen.getByRole('switch', { name: 'My journeys' }),
-      );
-      await fireEvent.input(
-        screen.getByRole('combobox', { name: 'System name' }),
-        { target: { value: 'Unsubmitted next destination' } },
-      );
-      list.scrollTop = 256;
-      await fireEvent.scroll(list);
-      expect(viewState.resultScrollTop).toBe(256);
-      const resultText = list.textContent;
-      const committedUrl = mockedPage.url.href;
-      expect(document.querySelectorAll('canvas')).toHaveLength(1);
-      expect(fakeMaps).toHaveLength(1);
-
-      await host.rerender({ mounted: false });
-      expect(document.querySelectorAll('canvas')).toHaveLength(0);
-      expect(firstMap.disposed).toBe(true);
-      // A fresh TanStack cache alone must not mask an accidental search on
-      // remount. A layout change also preserves results older than staleTime.
-      const cachedResults = queryClient
-        .getQueryCache()
-        .getAll()
-        .filter((cached) => cached.queryKey[2] === 'results');
-      expect(cachedResults).toHaveLength(1);
-      for (const cached of cachedResults) {
-        queryClient.setQueryData(cached.queryKey, cached.state.data, {
-          updatedAt: 1,
-        });
-      }
-
-      await host.rerender({ mounted: true });
-      await screen.findByRole('list', { name: 'System results' });
-      await waitFor(() => expect(fakeMaps).toHaveLength(2));
-      const secondMap = await theMap();
-      const restoredList = screen.getByRole('list', { name: 'System results' });
-      expect(restoredList.textContent).toBe(resultText);
-      expect(restoredList.scrollTop).toBe(256);
-      expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-        'Unsubmitted next destination',
-      );
-      expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-        '250',
-      );
-      expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-      expect(
-        screen.getByRole('heading', { name: 'Near Anchor A' }),
-      ).toBeInTheDocument();
-      expect(
-        within(restoredList).getByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      ).toHaveAttribute('aria-pressed', 'true');
-      expect(mockedPage.url.href).toBe(committedUrl);
-      // The same system is on the new map, and the switch is as it was left.
-      await waitFor(() =>
-        expect(onTheMap(secondMap)).toEqual([rankedRows[1].id64]),
-      );
-      expect(secondMap.disposed).toBe(false);
-      expect(document.querySelectorAll('canvas')).toHaveLength(1);
-      expect(
-        screen.getByRole('switch', { name: 'My journeys' }),
-      ).toHaveAttribute('aria-checked', 'true');
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-
-      await fireEvent.input(
-        screen.getByRole('combobox', { name: 'System name' }),
-        { target: { value: 'Anchor B' } },
-      );
-      await fireEvent.click(
-        await screen.findByRole('option', { name: /Anchor B/ }),
-      );
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-      );
-      expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
-        reference_coords: { x: -10, y: -20, z: -30 },
-        filters: { distance: { min: 0, max: 250 }, economy: 'any' },
-        body_filters: { elw_count: { min: 1 } },
-        sort_by: 'distance',
-        size: enabled ? 3 : 24,
-        from: 0,
-        reach_ly: 250,
-        ...floorC(enabled),
-      });
-      // The star now searched near is selected, so the map flies to it.
-      await waitFor(() =>
-        expect(secondMap.getSelection()?.id64).toBe(anchorB.id64),
-      );
-      expect(secondMap.flights.at(-1)!.target).toMatchObject({
-        cursor: [-10, -20, -30],
-        distance: 70,
-      });
-      await host.rerender({ mounted: false });
-      expect(secondMap.disposed).toBe(true);
+  it('retains the draft, committed search, selection, scroll and My journeys switch without repeating a stale search', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    const host = renderEnabled(
+      `page_size=3&near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
+      { anchor: anchorA },
+      viewState,
+    );
+    await screen.findByText('Ranked 1');
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 250 }, economy: 'any' },
+      body_filters: { elw_count: { min: 1 } },
+      sort_by: 'distance',
+      size: 3,
+      from: 0,
+      reach_ly: 250,
+      min_development_score: 45,
     });
+    const list = screen.getByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      within(list).getByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    const firstMap = await theMap();
+    await waitFor(() =>
+      expect(firstMap.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    await fireEvent.click(screen.getByRole('switch', { name: 'My journeys' }));
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Unsubmitted next destination' } },
+    );
+    list.scrollTop = 256;
+    await fireEvent.scroll(list);
+    expect(viewState.resultScrollTop).toBe(256);
+    const resultText = list.textContent;
+    const committedUrl = mockedPage.url.href;
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    expect(fakeMaps).toHaveLength(1);
 
-    if (enabled) {
-      it('keeps the previous Any results through a failed ranking and remount without retrying it', async () => {
-        vi.mocked(api.getArchetypeRankings).mockRejectedValue(
-          new api.ApiError(503, '/api/archetypes/rankings', {
-            detail: 'Temporarily unavailable',
-          }),
-        );
-        const viewState = new ExploreViewState(
-          () => mockedPage,
-          enabled,
-          applicationStores,
-        );
-        // Galaxy-wide, so picking a type asks the rankings route.
-        const host = renderEnabled('page_size=3', { anchor: null }, viewState);
-        await screen.findByText('Ranked 1');
-        const list = screen.getByRole('list', {
-          name: 'System results',
-        });
-        const resultText = list.textContent;
-        expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-        await fireEvent.change(
-          screen.getByRole('combobox', { name: 'Colony type' }),
-          { target: { value: 'manufacturing_hub' } },
-        );
-        await screen.findByRole('heading', {
-          name: 'Ranking temporarily unavailable',
-        });
-        expect(
-          screen.getByRole('list', { name: 'System results' }).textContent,
-        ).toBe(resultText);
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-        expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
-
-        await host.rerender({ mounted: false });
-        await host.rerender({ mounted: true });
-
-        await screen.findByRole('heading', {
-          name: 'Ranking temporarily unavailable',
-        });
-        const restoredList = screen.getByRole('list', {
-          name: 'System results',
-        });
-        expect(restoredList.textContent).toBe(resultText);
-        expect(within(restoredList).getAllByRole('listitem')).toHaveLength(3);
-        expect(
-          screen.getByRole('combobox', { name: 'Colony type' }),
-        ).toHaveValue('manufacturing_hub');
-        expect(document.querySelectorAll('canvas')).toHaveLength(1);
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-        expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
-
-        await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-        await waitFor(() =>
-          expect(api.getArchetypeRankings).toHaveBeenCalledTimes(2),
-        );
-        await screen.findByRole('heading', {
-          name: 'Ranking temporarily unavailable',
-        });
-        expect(
-          screen.getByRole('list', { name: 'System results' }).textContent,
-        ).toBe(resultText);
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-      });
-
-      it('retains a type near a system, its tier, page and filters without repeating the search', async () => {
-        const viewState = new ExploreViewState(
-          () => mockedPage,
-          enabled,
-          applicationStores,
-        );
-        const host = renderEnabled(
-          `archetype=manufacturing_hub&min-tier=A&page_size=2&offset=1&near=${anchorA.id64}&radius=1000&bodies=elw_count:1-`,
-          { anchor: anchorA },
-          viewState,
-        );
-        await screen.findByText('Ranked 2');
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-        expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-          reference_coords: { x: 10, y: 20, z: 30 },
-          filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-          body_filters: { elw_count: { min: 1 } },
-          sort_by: 'distance',
-          size: 2,
-          from: 1,
-          reach_ly: 250,
-          archetype: 'manufacturing_hub',
-          min_score: 76,
-        });
-        expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-        expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-          '500',
-        );
-        expect(viewState.radius).toBe(1000);
-        const list = screen.getByRole('list', { name: 'System results' });
-        await fireEvent.click(
-          within(list).getByRole('button', {
-            name: /^Ranked 2\b/,
-          }),
-        );
-        await fireEvent.input(
-          screen.getByRole('combobox', { name: 'System name' }),
-          { target: { value: 'Another unsubmitted destination' } },
-        );
-        list.scrollTop = 128;
-        await fireEvent.scroll(list);
-        const ranking = viewState.rankingState;
-        const committedUrl = mockedPage.url.href;
-
-        await host.rerender({ mounted: false });
-        const cachedRankings = queryClient
-          .getQueryCache()
-          .getAll()
-          .filter((cached) => cached.queryKey[2] === 'results');
-        expect(cachedRankings).toHaveLength(1);
-        for (const cached of cachedRankings) {
-          queryClient.setQueryData(cached.queryKey, cached.state.data, {
-            updatedAt: 1,
-          });
-        }
-        await host.rerender({ mounted: true });
-
-        const restoredList = await screen.findByRole('list', {
-          name: 'System results',
-        });
-        expect(within(restoredList).getByText('Ranked 2')).toBeInTheDocument();
-        expect(
-          screen.getByRole('combobox', { name: 'Colony type' }),
-        ).toHaveValue('manufacturing_hub');
-        expect(screen.getByRole('combobox', { name: 'Show only' })).toHaveValue(
-          'A',
-        );
-        expect(
-          screen.getByRole('combobox', { name: 'System name' }),
-        ).toHaveValue('Another unsubmitted destination');
-        expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-          '500',
-        );
-        expect(viewState.radius).toBe(1000);
-        expect(screen.getByRole('combobox', { name: 'Within' })).toBeEnabled();
-        expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-        expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-        expect(restoredList.scrollTop).toBe(128);
-        expect(
-          within(restoredList).getByRole('button', {
-            name: /^Ranked 2\b/,
-          }),
-        ).toHaveAttribute('aria-pressed', 'true');
-        expect(viewState.rankingState).toEqual(ranking);
-        expect(mockedPage.url.href).toBe(committedUrl);
-        expect(document.querySelectorAll('canvas')).toHaveLength(1);
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-        expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-
-        await fireEvent.change(
-          screen.getByRole('combobox', { name: 'Colony type' }),
-          { target: { value: 'any' } },
-        );
-        await waitFor(() =>
-          expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-        );
-        expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-        const anyRequest = vi.mocked(api.searchExploreSystems).mock
-          .lastCall?.[0];
-        expect(anyRequest?.body_filters).toEqual({ elw_count: { min: 1 } });
-        expect(anyRequest).not.toHaveProperty('archetype');
+    await host.rerender({ mounted: false });
+    expect(document.querySelectorAll('canvas')).toHaveLength(0);
+    expect(firstMap.disposed).toBe(true);
+    // A fresh TanStack cache alone must not mask an accidental search on
+    // remount. A layout change also preserves results older than staleTime.
+    const cachedResults = queryClient
+      .getQueryCache()
+      .getAll()
+      .filter((cached) => cached.queryKey[2] === 'results');
+    expect(cachedResults).toHaveLength(1);
+    for (const cached of cachedResults) {
+      queryClient.setQueryData(cached.queryKey, cached.state.data, {
+        updatedAt: 1,
       });
     }
-  },
-);
 
-describe.each([false, true])(
-  'Full-window map beside the Finder with F4=%s',
-  (enabled) => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-      queryClient.clear();
-      localStorage.clear();
-      stubRuntime();
-      mockFacadeDefaults();
-      featureGate.enabled = enabled;
-      mockRankedPages();
-      vi.mocked(api.getSystem).mockResolvedValue(anchorDetail(anchorA));
+    await host.rerender({ mounted: true });
+    await screen.findByRole('list', { name: 'System results' });
+    await waitFor(() => expect(fakeMaps).toHaveLength(2));
+    const secondMap = await theMap();
+    const restoredList = screen.getByRole('list', { name: 'System results' });
+    expect(restoredList.textContent).toBe(resultText);
+    expect(restoredList.scrollTop).toBe(256);
+    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
+      'Unsubmitted next destination',
+    );
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('250');
+    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Near Anchor A' }),
+    ).toBeInTheDocument();
+    expect(
+      within(restoredList).getByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(mockedPage.url.href).toBe(committedUrl);
+    // The same system is on the new map, and the switch is as it was left.
+    await waitFor(() =>
+      expect(onTheMap(secondMap)).toEqual([rankedRows[1].id64]),
+    );
+    expect(secondMap.disposed).toBe(false);
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    expect(screen.getByRole('switch', { name: 'My journeys' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Anchor B' } },
+    );
+    await fireEvent.click(
+      await screen.findByRole('option', { name: /Anchor B/ }),
+    );
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+      reference_coords: { x: -10, y: -20, z: -30 },
+      filters: { distance: { min: 0, max: 250 }, economy: 'any' },
+      body_filters: { elw_count: { min: 1 } },
+      sort_by: 'distance',
+      size: 3,
+      from: 0,
+      reach_ly: 250,
+      min_development_score: 45,
     });
-
-    afterEach(() => {
-      cleanup();
-      queryClient.clear();
-      featureGate.enabled = false;
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
+    // The star now searched near is selected, so the map flies to it.
+    await waitFor(() =>
+      expect(secondMap.getSelection()?.id64).toBe(anchorB.id64),
+    );
+    expect(secondMap.flights.at(-1)!.target).toMatchObject({
+      cursor: [-10, -20, -30],
+      distance: 70,
     });
+    await host.rerender({ mounted: false });
+    expect(secondMap.disposed).toBe(true);
+  });
 
-    function finderPanel(): HTMLElement {
-      return document.getElementById('finder-panel')!;
+  it('keeps the previous Any results through a failed ranking and remount without retrying it', async () => {
+    vi.mocked(api.getArchetypeRankings).mockRejectedValue(
+      new api.ApiError(503, '/api/archetypes/rankings', {
+        detail: 'Temporarily unavailable',
+      }),
+    );
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    // Galaxy-wide, so picking a type asks the rankings route.
+    const host = renderEnabled('page_size=3', { anchor: null }, viewState);
+    await screen.findByText('Ranked 1');
+    const list = screen.getByRole('list', {
+      name: 'System results',
+    });
+    const resultText = list.textContent;
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Colony type' }),
+      { target: { value: 'manufacturing_hub' } },
+    );
+    await screen.findByRole('heading', {
+      name: 'Ranking temporarily unavailable',
+    });
+    expect(
+      screen.getByRole('list', { name: 'System results' }).textContent,
+    ).toBe(resultText);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
+
+    await host.rerender({ mounted: false });
+    await host.rerender({ mounted: true });
+
+    await screen.findByRole('heading', {
+      name: 'Ranking temporarily unavailable',
+    });
+    const restoredList = screen.getByRole('list', {
+      name: 'System results',
+    });
+    expect(restoredList.textContent).toBe(resultText);
+    expect(within(restoredList).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByRole('combobox', { name: 'Colony type' })).toHaveValue(
+      'manufacturing_hub',
+    );
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() =>
+      expect(api.getArchetypeRankings).toHaveBeenCalledTimes(2),
+    );
+    await screen.findByRole('heading', {
+      name: 'Ranking temporarily unavailable',
+    });
+    expect(
+      screen.getByRole('list', { name: 'System results' }).textContent,
+    ).toBe(resultText);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains a type near a system, its tier, page and filters without repeating the search', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    const host = renderEnabled(
+      `archetype=manufacturing_hub&min-tier=A&page_size=2&offset=1&near=${anchorA.id64}&radius=1000&bodies=elw_count:1-`,
+      { anchor: anchorA },
+      viewState,
+    );
+    await screen.findByText('Ranked 2');
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+      reference_coords: { x: 10, y: 20, z: 30 },
+      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
+      body_filters: { elw_count: { min: 1 } },
+      sort_by: 'distance',
+      size: 2,
+      from: 1,
+      reach_ly: 250,
+      archetype: 'manufacturing_hub',
+      min_score: 76,
+    });
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
+    expect(viewState.radius).toBe(1000);
+    const list = screen.getByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      within(list).getByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Another unsubmitted destination' } },
+    );
+    list.scrollTop = 128;
+    await fireEvent.scroll(list);
+    const ranking = viewState.rankingState;
+    const committedUrl = mockedPage.url.href;
+
+    await host.rerender({ mounted: false });
+    const cachedRankings = queryClient
+      .getQueryCache()
+      .getAll()
+      .filter((cached) => cached.queryKey[2] === 'results');
+    expect(cachedRankings).toHaveLength(1);
+    for (const cached of cachedRankings) {
+      queryClient.setQueryData(cached.queryKey, cached.state.data, {
+        updatedAt: 1,
+      });
     }
+    await host.rerender({ mounted: true });
 
-    it('leaves Show on map unavailable when selected coordinates are missing', async () => {
-      vi.mocked(api.searchExploreSystems).mockResolvedValue({
-        ...finderPage(0, 3),
-        results: [{ ...rankedRows[0], coords: undefined }],
-      });
-      renderEnabled(`${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`, {
-        anchor: anchorA,
-      });
-      const selection = await screen.findByRole('button', {
-        name: /^Ranked 1\b/,
-      });
-      await fireEvent.click(selection);
-      for (const opener of screen.getAllByRole('button', {
-        name: 'Show on map',
-      }))
-        expect(opener).toBeDisabled();
-      // Said beside the button in the Finder, and again over the map.
-      const said = screen.getAllByText(
-        'Map coordinates unavailable for the selected system.',
-      );
-      expect(said).toHaveLength(2);
-      for (const place of said) expect(place).toBeVisible();
-      const map = await theMap();
-      expect(map.systemCount()).toBe(0);
-      expect(map.flights).toHaveLength(0);
+    const restoredList = await screen.findByRole('list', {
+      name: 'System results',
     });
+    expect(within(restoredList).getByText('Ranked 2')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Colony type' })).toHaveValue(
+      'manufacturing_hub',
+    );
+    expect(screen.getByRole('combobox', { name: 'Show only' })).toHaveValue(
+      'A',
+    );
+    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
+      'Another unsubmitted destination',
+    );
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
+    expect(viewState.radius).toBe(1000);
+    expect(screen.getByRole('combobox', { name: 'Within' })).toBeEnabled();
+    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
+    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
+    expect(restoredList.scrollTop).toBe(128);
+    expect(
+      within(restoredList).getByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(viewState.rankingState).toEqual(ranking);
+    expect(mockedPage.url.href).toBe(committedUrl);
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
 
-    it('opens with the map on screen beside the Finder and runs no Finder query', async () => {
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Colony type' }),
+      { target: { value: 'any' } },
+    );
+    await waitFor(() =>
+      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
+    );
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    const anyRequest = vi.mocked(api.searchExploreSystems).mock.lastCall?.[0];
+    expect(anyRequest?.body_filters).toEqual({ elw_count: { min: 1 } });
+    expect(anyRequest).not.toHaveProperty('archetype');
+  });
+});
+
+describe('Full-window map beside the Finder', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    localStorage.clear();
+    stubRuntime();
+    mockFacadeDefaults();
+    mockRankedPages();
+    vi.mocked(api.getSystem).mockResolvedValue(anchorDetail(anchorA));
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  function finderPanel(): HTMLElement {
+    return document.getElementById('finder-panel')!;
+  }
+
+  it('leaves Show on map unavailable when selected coordinates are missing', async () => {
+    vi.mocked(api.searchExploreSystems).mockResolvedValue({
+      ...finderPage(0, 3),
+      results: [{ ...rankedRows[0], coords: undefined }],
+    });
+    renderEnabled(`page_size=3&near=${anchorA.id64}`, {
+      anchor: anchorA,
+    });
+    const selection = await screen.findByRole('button', {
+      name: /^Ranked 1\b/,
+    });
+    await fireEvent.click(selection);
+    for (const opener of screen.getAllByRole('button', {
+      name: 'Show on map',
+    }))
+      expect(opener).toBeDisabled();
+    // Said beside the button in the Finder, and again over the map.
+    const said = screen.getAllByText(
+      'Map coordinates unavailable for the selected system.',
+    );
+    expect(said).toHaveLength(2);
+    for (const place of said) expect(place).toBeVisible();
+    const map = await theMap();
+    expect(map.systemCount()).toBe(0);
+    expect(map.flights).toHaveLength(0);
+  });
+
+  it('opens with the map on screen beside the Finder and runs no Finder query', async () => {
+    renderEnabled('');
+    await tick();
+    expect(screen.getByRole('combobox', { name: 'System name' })).toBeVisible();
+    // The Finder panel is a labelled region named by the page heading.
+    const panel = screen.getByRole('region', {
+      name: 'Chart a promising system.',
+    });
+    expect(panel).toBe(finderPanel());
+    expect(panel).not.toHaveAttribute('hidden');
+    const map = await screen.findByRole('region', { name: 'Galaxy map' });
+    expect(screen.queryByRole('dialog', { name: /Galaxy map$/ })).toBeNull();
+    for (const name of ['Close map', 'Expand', 'Back to results'])
+      expect(within(map).queryByRole('button', { name })).toBeNull();
+    // Nothing is selected, so there is nothing to centre on.
+    expect(
+      within(map).getByRole('button', {
+        name: 'Centre on the selected system',
+      }),
+    ).toBeDisabled();
+    expect(document.querySelector('[inert]')).toBeNull();
+    const galaxyMap = await theMap();
+    expect(fakeMaps).toHaveLength(1);
+    expect(galaxyMap.systemCount()).toBe(0);
+    expect(
+      within(map).getByRole('button', { name: 'Whole galaxy' }),
+    ).toBeEnabled();
+    expect(map.querySelectorAll('canvas')).toHaveLength(1);
+    expect(map.querySelector('.selection-status')).toHaveTextContent(
+      'Select a result to show it on the map.',
+    );
+    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
+
+  it('moves the map’s camera with Centre on and Whole galaxy without touching the search or the URL', async () => {
+    renderEnabled(`page_size=3&near=${anchorA.id64}`, {
+      anchor: anchorA,
+    });
+    const results = await screen.findByRole('list', {
+      name: 'System results',
+    });
+    await fireEvent.click(
+      await within(results).findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    const map = await screen.findByRole('region', {
+      name: 'Ranked 2 · Galaxy map',
+    });
+    const galaxyMap = await theMap();
+    await waitFor(() =>
+      expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    galaxyMap.land();
+    await tick();
+    const searchCount = vi.mocked(api.searchExploreSystems).mock.calls.length;
+    const url = mockedPage.url.href;
+    const home = { ...galaxyMap.flights[0].target };
+
+    await fireEvent.click(
+      within(map).getByRole('button', { name: 'Whole galaxy' }),
+    );
+    // Out to the view the map first opened on.
+    expect(galaxyMap.flights.at(-1)!.target.distance).toBeGreaterThan(50_000);
+    galaxyMap.land();
+    await tick();
+    await fireEvent.click(
+      within(map).getByRole('button', { name: 'Centre on Ranked 2' }),
+    );
+    expect(galaxyMap.flights.at(-1)!.target).toEqual(home);
+    expect(home).toEqual({ cursor: [20, 2, 40], distance: 70, pitch: 35 });
+    // The selection, the search and the address are as they were.
+    expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64);
+    expect(mockedPage.url.href).toBe(url);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(searchCount);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(fakeMaps).toHaveLength(1);
+  });
+
+  it('keeps Inspect and Plan here reachable from the selected-system footer', async () => {
+    renderEnabled(`page_size=3&near=${anchorA.id64}`, {
+      anchor: anchorA,
+    });
+    const results = await screen.findByRole('list', {
+      name: 'System results',
+    });
+    await fireEvent.click(
+      await within(results).findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    const map = await screen.findByRole('region', {
+      name: 'Ranked 2 · Galaxy map',
+    });
+    const origin = mockedPage.url.searchParams.toString();
+    const inspect = within(map).getByRole('link', {
+      name: 'Inspect Ranked 2',
+    });
+    const href = new URL(inspect.getAttribute('href')!, mockedPage.url);
+    expect(href.pathname).toBe('/inspect');
+    expect(href.searchParams.get('system')).toBe(rankedRows[1].id64);
+    expect(
+      within(map).getByRole('link', { name: 'Plan here' }),
+    ).toHaveAttribute('href', `/plan?system=${rankedRows[1].id64}`);
+    expect(
+      map.querySelector(`[data-selected-system-card="${rankedRows[1].id64}"]`),
+    ).toBeInTheDocument();
+    // What the map shows is also said in words, to every reader.
+    const said = map.querySelector('.selection-status')!;
+    expect(said).toHaveAttribute('role', 'status');
+    await waitFor(() =>
+      expect(said).toHaveTextContent(
+        'Ranked 2 and the 0 real stars within 15 ly of it.',
+      ),
+    );
+    mockedGoto.mockClear();
+    await fireEvent.click(inspect);
+    const destination = new URL(mockedGoto.mock.lastCall![0], mockedPage.url);
+    expect(destination.pathname).toBe('/inspect');
+    expect(destination.searchParams.get('system')).toBe(rankedRows[1].id64);
+    expect(destination.searchParams.get('from')).toBe(origin);
+    expect(mockedGoto.mock.lastCall![1].state.anchor).toEqual(anchorA);
+  });
+
+  it.each(['loading', 'empty'] as const)(
+    'dismisses %s autocomplete on Escape and keeps the map',
+    async (state) => {
+      if (state === 'loading')
+        vi.mocked(api.autocompleteSystems).mockImplementation(
+          () => new Promise(() => {}),
+        );
+      else
+        vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
       renderEnabled('');
-      await tick();
-      expect(
-        screen.getByRole('combobox', { name: 'System name' }),
-      ).toBeVisible();
-      // The Finder panel is a labelled region named by the page heading.
-      const panel = screen.getByRole('region', {
-        name: 'Chart a promising system.',
-      });
-      expect(panel).toBe(finderPanel());
-      expect(panel).not.toHaveAttribute('hidden');
-      const map = await screen.findByRole('region', { name: 'Galaxy map' });
-      expect(screen.queryByRole('dialog', { name: /Galaxy map$/ })).toBeNull();
-      for (const name of ['Close map', 'Expand', 'Back to results'])
-        expect(within(map).queryByRole('button', { name })).toBeNull();
-      // Nothing is selected, so there is nothing to centre on.
-      expect(
-        within(map).getByRole('button', {
-          name: 'Centre on the selected system',
-        }),
-      ).toBeDisabled();
-      expect(document.querySelector('[inert]')).toBeNull();
-      const galaxyMap = await theMap();
-      expect(fakeMaps).toHaveLength(1);
-      expect(galaxyMap.systemCount()).toBe(0);
-      expect(
-        within(map).getByRole('button', { name: 'Whole galaxy' }),
-      ).toBeEnabled();
-      expect(map.querySelectorAll('canvas')).toHaveLength(1);
-      expect(map.querySelector('.selection-status')).toHaveTextContent(
-        'Select a result to show it on the map.',
+      const map = await screen.findByRole('region', { name: /Galaxy map$/ });
+      const input = screen.getByRole('combobox', { name: 'System name' });
+      input.focus();
+      await fireEvent.input(input, { target: { value: 'Qzz' } });
+      await screen.findByText(
+        state === 'loading' ? 'Searching catalogue…' : 'No matching systems.',
       );
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      await fireEvent.keyDown(input, { key: 'Escape' });
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+      expect(input).toHaveFocus();
+      expect(
+        screen.queryByRole('listbox', { name: 'System suggestions' }),
+      ).not.toBeInTheDocument();
+      await fireEvent.keyDown(input, { key: 'Escape' });
+      expect(map).toBeInTheDocument();
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue('Qzz');
       expect(api.searchExploreSystems).not.toHaveBeenCalled();
       expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    },
+  );
+
+  it('hides and restores the Finder panel keeping search, scroll, selection and the one canvas', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    renderEnabled(
+      `page_size=3&near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
+      { anchor: anchorA },
+      viewState,
+    );
+    const list = await screen.findByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      await within(list).findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Unsubmitted draft' } },
+    );
+    list.scrollTop = 256;
+    await fireEvent.scroll(list);
+    const first = await theMap();
+    const canvas = document.querySelector('canvas');
+    const committedUrl = mockedPage.url.href;
+    const beforeSearch = vi.mocked(api.searchExploreSystems).mock.calls.length;
+
+    const hide = screen.getByRole('button', { name: 'Hide Finder' });
+    expect(hide).toHaveAttribute('aria-controls', 'finder-panel');
+    expect(hide).toHaveAttribute('aria-expanded', 'true');
+    hide.focus();
+    await fireEvent.click(hide);
+    expect(viewState.finderPanelOpen).toBe(false);
+    expect(finderPanel()).toHaveAttribute('hidden');
+    // The results stay in front of the map, now across the whole width,
+    // and "Show Finder" is above them.
+    const results = screen.getByRole('region', { name: 'Near Anchor A' });
+    const map = screen.getByRole('region', { name: /Galaxy map$/ });
+    expect(
+      within(map).queryByRole('button', { name: 'Show Finder' }),
+    ).toBeNull();
+    const show = within(results).getByRole('button', {
+      name: 'Show Finder',
     });
+    await waitFor(() => expect(show).toHaveFocus());
+    expect(list.scrollTop).toBe(256);
 
-    it('moves the map’s camera with Centre on and Whole galaxy without touching the search or the URL', async () => {
-      renderEnabled(`${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`, {
-        anchor: anchorA,
-      });
-      const results = await screen.findByRole('list', {
-        name: 'System results',
-      });
-      await fireEvent.click(
-        await within(results).findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      const map = await screen.findByRole('region', {
-        name: 'Ranked 2 · Galaxy map',
-      });
-      const galaxyMap = await theMap();
-      await waitFor(() =>
-        expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      galaxyMap.land();
-      await tick();
-      const searchCount = vi.mocked(api.searchExploreSystems).mock.calls.length;
-      const url = mockedPage.url.href;
-      const home = { ...galaxyMap.flights[0].target };
+    await fireEvent.click(show);
+    expect(viewState.finderPanelOpen).toBe(true);
+    expect(finderPanel()).not.toHaveAttribute('hidden');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Hide Finder' })).toHaveFocus(),
+    );
+    expect(list.scrollTop).toBe(256);
+    expect(
+      within(results).queryByRole('button', { name: 'Show Finder' }),
+    ).toBeNull();
+    expect(document.querySelector('canvas')).toBe(canvas);
+    expect(fakeMaps).toHaveLength(1);
+    expect(first.disposed).toBe(false);
+    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
+      'Unsubmitted draft',
+    );
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('250');
+    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
+    expect(
+      within(list).getByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(mockedPage.url.href).toBe(committedUrl);
+    expect(api.searchExploreSystems).toHaveBeenCalledTimes(beforeSearch);
+    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+  });
 
-      await fireEvent.click(
-        within(map).getByRole('button', { name: 'Whole galaxy' }),
-      );
-      // Out to the view the map first opened on.
-      expect(galaxyMap.flights.at(-1)!.target.distance).toBeGreaterThan(50_000);
-      galaxyMap.land();
-      await tick();
-      await fireEvent.click(
-        within(map).getByRole('button', { name: 'Centre on Ranked 2' }),
-      );
-      expect(galaxyMap.flights.at(-1)!.target).toEqual(home);
-      expect(home).toEqual({ cursor: [20, 2, 40], distance: 70, pitch: 35 });
-      // The selection, the search and the address are as they were.
-      expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64);
-      expect(mockedPage.url.href).toBe(url);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(searchCount);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-      expect(fakeMaps).toHaveLength(1);
-    });
+  /** The chosen result's line, and its "Show on map", in the result's
+   *  pop-out. */
+  const lineOf = (list: HTMLElement) =>
+    within(list).getByRole('button', { name: /^Ranked 2\b/ });
+  async function showOnMapFor(): Promise<HTMLElement> {
+    const details = await screen.findByRole('dialog', { name: 'Ranked 2' });
+    return within(details).getByRole('button', { name: 'Show on map' });
+  }
 
-    it('keeps Inspect and Plan here reachable from the selected-system footer', async () => {
-      renderEnabled(`${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`, {
-        anchor: anchorA,
-      });
-      const results = await screen.findByRole('list', {
-        name: 'System results',
-      });
-      await fireEvent.click(
-        await within(results).findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      const map = await screen.findByRole('region', {
-        name: 'Ranked 2 · Galaxy map',
-      });
-      const origin = mockedPage.url.searchParams.toString();
-      const inspect = within(map).getByRole('link', {
-        name: 'Inspect Ranked 2',
-      });
-      const href = new URL(inspect.getAttribute('href')!, mockedPage.url);
-      expect(href.pathname).toBe('/inspect');
-      expect(href.searchParams.get('system')).toBe(rankedRows[1].id64);
-      expect(
-        within(map).getByRole('link', { name: 'Plan here' }),
-      ).toHaveAttribute('href', `/plan?system=${rankedRows[1].id64}`);
-      expect(
-        map.querySelector(
-          `[data-selected-system-card="${rankedRows[1].id64}"]`,
-        ),
-      ).toBeInTheDocument();
-      // What the map shows is also said in words, to every reader.
-      const said = map.querySelector('.selection-status')!;
-      expect(said).toHaveAttribute('role', 'status');
-      await waitFor(() =>
-        expect(said).toHaveTextContent(
-          'Ranked 2 and the 0 real stars within 15 ly of it.',
-        ),
-      );
-      if (enabled) {
-        mockedGoto.mockClear();
-        await fireEvent.click(inspect);
-        const destination = new URL(
-          mockedGoto.mock.lastCall![0],
-          mockedPage.url,
-        );
-        expect(destination.pathname).toBe('/inspect');
-        expect(destination.searchParams.get('system')).toBe(rankedRows[1].id64);
-        expect(destination.searchParams.get('from')).toBe(origin);
-        expect(mockedGoto.mock.lastCall![1].state.anchor).toEqual(anchorA);
-      }
-    });
-
-    it.each(['loading', 'empty'] as const)(
-      'dismisses %s autocomplete on Escape and keeps the map',
-      async (state) => {
-        if (state === 'loading')
-          vi.mocked(api.autocompleteSystems).mockImplementation(
-            () => new Promise(() => {}),
-          );
-        else
-          vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
-        renderEnabled('');
-        const map = await screen.findByRole('region', { name: /Galaxy map$/ });
-        const input = screen.getByRole('combobox', { name: 'System name' });
-        input.focus();
-        await fireEvent.input(input, { target: { value: 'Qzz' } });
-        await screen.findByText(
-          state === 'loading' ? 'Searching catalogue…' : 'No matching systems.',
-        );
-        expect(input).toHaveAttribute('aria-expanded', 'true');
-        await fireEvent.keyDown(input, { key: 'Escape' });
-        expect(input).toHaveAttribute('aria-expanded', 'false');
-        expect(input).toHaveFocus();
-        expect(
-          screen.queryByRole('listbox', { name: 'System suggestions' }),
-        ).not.toBeInTheDocument();
-        await fireEvent.keyDown(input, { key: 'Escape' });
-        expect(map).toBeInTheDocument();
-        expect(input).toHaveFocus();
-        expect(input).toHaveValue('Qzz');
-        expect(api.searchExploreSystems).not.toHaveBeenCalled();
-        expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-      },
+  it('at phone width Show on map hides the panel over the map and Show Finder returns to the result', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches:
+        query === '(prefers-reduced-motion: reduce)' ||
+        query === '(max-width: 900px)',
+    }));
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    renderEnabled(
+      `page_size=3&near=${anchorA.id64}`,
+      { anchor: anchorA },
+      viewState,
+    );
+    const list = await screen.findByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      await within(list).findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    list.scrollTop = 96;
+    await fireEvent.scroll(list);
+    const opener = await showOnMapFor();
+    opener.focus();
+    // The Finder is in the map's place, so the map cannot be seen: it is
+    // given nothing to draw and flies nowhere while nobody is looking.
+    const map = await theMap();
+    await tick();
+    expect(map.systemCount()).toBe(0);
+    expect(map.flights).toHaveLength(0);
+    // In words, the page already says what the map will show.
+    expect(document.querySelector('.selection-status')).toHaveTextContent(
+      'Ranked 2',
     );
 
-    it('hides and restores the Finder panel keeping search, scroll, selection and the one canvas', async () => {
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
-        { anchor: anchorA },
-        viewState,
-      );
-      const list = await screen.findByRole('list', { name: 'System results' });
-      await fireEvent.click(
-        await within(list).findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      await fireEvent.input(
-        screen.getByRole('combobox', { name: 'System name' }),
-        { target: { value: 'Unsubmitted draft' } },
-      );
-      list.scrollTop = 256;
-      await fireEvent.scroll(list);
-      const first = await theMap();
-      const canvas = document.querySelector('canvas');
-      const committedUrl = mockedPage.url.href;
-      const beforeSearch = vi.mocked(api.searchExploreSystems).mock.calls
-        .length;
-
-      const hide = screen.getByRole('button', { name: 'Hide Finder' });
-      expect(hide).toHaveAttribute('aria-controls', 'finder-panel');
-      expect(hide).toHaveAttribute('aria-expanded', 'true');
-      hide.focus();
-      await fireEvent.click(hide);
-      expect(viewState.finderPanelOpen).toBe(false);
-      expect(finderPanel()).toHaveAttribute('hidden');
-      // The results stay in front of the map, now across the whole width,
-      // and "Show Finder" is above them.
-      const results = screen.getByRole('region', { name: 'Near Anchor A' });
-      const map = screen.getByRole('region', { name: /Galaxy map$/ });
-      expect(
-        within(map).queryByRole('button', { name: 'Show Finder' }),
-      ).toBeNull();
-      const show = within(results).getByRole('button', {
-        name: 'Show Finder',
-      });
-      await waitFor(() => expect(show).toHaveFocus());
-      expect(list.scrollTop).toBe(256);
-
-      await fireEvent.click(show);
-      expect(viewState.finderPanelOpen).toBe(true);
-      expect(finderPanel()).not.toHaveAttribute('hidden');
-      await waitFor(() =>
-        expect(
-          screen.getByRole('button', { name: 'Hide Finder' }),
-        ).toHaveFocus(),
-      );
-      expect(list.scrollTop).toBe(256);
-      expect(
-        within(results).queryByRole('button', { name: 'Show Finder' }),
-      ).toBeNull();
-      expect(document.querySelector('canvas')).toBe(canvas);
-      expect(fakeMaps).toHaveLength(1);
-      expect(first.disposed).toBe(false);
-      expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-        'Unsubmitted draft',
-      );
-      expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-        '250',
-      );
-      expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-      expect(
-        within(list).getByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      ).toHaveAttribute('aria-pressed', 'true');
-      expect(mockedPage.url.href).toBe(committedUrl);
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(beforeSearch);
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    await fireEvent.click(opener);
+    expect(viewState.finderPanelOpen).toBe(false);
+    expect(finderPanel()).toHaveAttribute('hidden');
+    // Now it is seen: the system is on it and the one flight is seen too.
+    await waitFor(() => expect(onTheMap(map)).toEqual([rankedRows[1].id64]));
+    expect(map.flights).toHaveLength(1);
+    expect(map.flights[0].target).toEqual({
+      cursor: [20, 2, 40],
+      distance: 70,
+      pitch: 35,
     });
+    const show = screen.getByRole('button', { name: 'Show Finder' });
+    await waitFor(() => expect(show).toHaveFocus());
+    await fireEvent.click(show);
+    expect(viewState.finderPanelOpen).toBe(true);
+    // Back to the result: its pop-out gave way to the map, so focus is on
+    // the result's own line.
+    const back = lineOf(list);
+    await waitFor(() => expect(back).toHaveFocus());
+    expect(list.scrollTop).toBe(96);
+    // Back to the map for the same system: it is centred, not filled again.
+    const fills = map.fills;
+    map.land();
+    await tick();
+    map.playerMovesTo({ cursor: [900, 0, 900], distance: 5_000 });
+    await fireEvent.click(lineOf(list));
+    await fireEvent.click(await showOnMapFor());
+    await waitFor(() => expect(map.flights).toHaveLength(2));
+    expect(map.flights[1].target).toEqual(map.flights[0].target);
+    expect(map.fills).toBe(fills);
+    expect(fakeMaps).toHaveLength(1);
+  });
 
-    /** The chosen result's line, and its "Show on map": in the result's
-     *  pop-out with the Finder on, under its line with it off. */
-    const lineOf = (list: HTMLElement) =>
-      within(list).getByRole('button', { name: /^Ranked 2\b/ });
-    async function showOnMapFor(list: HTMLElement): Promise<HTMLElement> {
-      if (!enabled)
-        return within(list).getByRole('button', { name: 'Show on map' });
-      const details = await screen.findByRole('dialog', { name: 'Ranked 2' });
-      return within(details).getByRole('button', { name: 'Show on map' });
-    }
-
-    it('at phone width Show on map hides the panel over the map and Show Finder returns to the result', async () => {
-      vi.stubGlobal('matchMedia', (query: string) => ({
-        matches:
-          query === '(prefers-reduced-motion: reduce)' ||
-          query === '(max-width: 900px)',
-      }));
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`,
-        { anchor: anchorA },
-        viewState,
-      );
-      const list = await screen.findByRole('list', { name: 'System results' });
-      await fireEvent.click(
-        await within(list).findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      list.scrollTop = 96;
-      await fireEvent.scroll(list);
-      const opener = await showOnMapFor(list);
-      opener.focus();
-      // The Finder is in the map's place, so the map cannot be seen: it is
-      // given nothing to draw and flies nowhere while nobody is looking.
-      const map = await theMap();
-      await tick();
-      expect(map.systemCount()).toBe(0);
-      expect(map.flights).toHaveLength(0);
-      // In words, the page already says what the map will show.
-      expect(document.querySelector('.selection-status')).toHaveTextContent(
-        'Ranked 2',
-      );
-
-      await fireEvent.click(opener);
-      expect(viewState.finderPanelOpen).toBe(false);
-      expect(finderPanel()).toHaveAttribute('hidden');
-      // Now it is seen: the system is on it and the one flight is seen too.
-      await waitFor(() => expect(onTheMap(map)).toEqual([rankedRows[1].id64]));
-      expect(map.flights).toHaveLength(1);
-      expect(map.flights[0].target).toEqual({
-        cursor: [20, 2, 40],
-        distance: 70,
-        pitch: 35,
+  it.each([true, false])(
+    'passes axe across the whole page with the Finder panel shown: %s',
+    async (shown) => {
+      renderEnabled(`page_size=3&near=${anchorA.id64}`, {
+        anchor: anchorA,
       });
-      const show = screen.getByRole('button', { name: 'Show Finder' });
-      await waitFor(() => expect(show).toHaveFocus());
-      await fireEvent.click(show);
-      expect(viewState.finderPanelOpen).toBe(true);
-      // Back to the result: its pop-out gave way to the map, so focus is on
-      // the result's own line.
-      const back = enabled ? lineOf(list) : opener;
-      await waitFor(() => expect(back).toHaveFocus());
-      expect(list.scrollTop).toBe(96);
-      // Back to the map for the same system: it is centred, not filled again.
-      const fills = map.fills;
-      map.land();
-      await tick();
-      map.playerMovesTo({ cursor: [900, 0, 900], distance: 5_000 });
-      if (enabled) await fireEvent.click(lineOf(list));
-      await fireEvent.click(await showOnMapFor(list));
-      await waitFor(() => expect(map.flights).toHaveLength(2));
-      expect(map.flights[1].target).toEqual(map.flights[0].target);
-      expect(map.fills).toBe(fills);
-      expect(fakeMaps).toHaveLength(1);
-    });
-
-    it.each([true, false])(
-      'passes axe across the whole page with the Finder panel shown: %s',
-      async (shown) => {
-        renderEnabled(`${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`, {
-          anchor: anchorA,
-        });
-        await screen.findByRole('list', { name: 'System results' });
-        await screen.findByRole('region', { name: /Galaxy map$/ });
-        if (!shown)
-          await fireEvent.click(
-            screen.getByRole('button', { name: 'Hide Finder' }),
-          );
-        // Landmark rules need the real document root (the page's <main>).
-        const result = await axe.run(document.body, {
-          rules: { 'color-contrast': { enabled: false } },
-        });
-        expect(result.violations).toEqual([]);
-      },
-    );
-
-    it('Show on map on a wide screen flies back to the system and keeps the Finder panel', async () => {
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`,
-        { anchor: anchorA },
-        viewState,
-      );
-      const list = await screen.findByRole('list', { name: 'System results' });
-      await fireEvent.click(
-        await within(list).findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      const mapSection = document.querySelector<HTMLElement>(
-        '[data-explore-map-window]',
-      )!;
-      const scrollIntoView = vi.fn();
-      mapSection.scrollIntoView = scrollIntoView;
-      const map = await theMap();
-      await waitFor(() =>
-        expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      map.land();
-      await tick();
-      // The player looks elsewhere, then asks to be shown the system again.
-      map.playerMovesTo({ cursor: [900, 0, 900], distance: 5_000 });
-      await fireEvent.click(await showOnMapFor(list));
-      expect(viewState.finderPanelOpen).toBe(true);
-      expect(finderPanel()).not.toHaveAttribute('hidden');
-      await tick();
-      expect(scrollIntoView).not.toHaveBeenCalled();
-      expect(map.flights).toHaveLength(2);
-      expect(map.flights[1].target).toEqual({
-        cursor: [20, 2, 40],
-        distance: 70,
-        pitch: 35,
-      });
-    });
-
-    // With the Finder on, as the site runs: the selection is in the address.
-    // (Off, it is kept in a store shared with the tests before this one.)
-    it.runIf(enabled)(
-      'Show on map with nothing selected shows the system searched near',
-      async () => {
-        const viewState = new ExploreViewState(
-          () => mockedPage,
-          enabled,
-          applicationStores,
-        );
-        // Arriving from the home page, a link or a reload: near, nothing selected.
-        renderEnabled(
-          `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`,
-          { anchor: anchorA },
-          viewState,
-        );
-        await screen.findByRole('list', { name: 'System results' });
+      await screen.findByRole('list', { name: 'System results' });
+      await screen.findByRole('region', { name: /Galaxy map$/ });
+      if (!shown)
         await fireEvent.click(
-          document.querySelector<HTMLButtonElement>('[data-explore-map-open]')!,
+          screen.getByRole('button', { name: 'Hide Finder' }),
         );
-        expect(viewState.mapInFront).toBe(true);
-        const map = await theMap();
-        await waitFor(() =>
-          expect(map.getSelection()?.id64).toBe(anchorA.id64),
-        );
-      },
-    );
-
-    it('on a wide screen the results and the map take turns beside the Finder', async () => {
-      const viewState = new ExploreViewState(
-        () => mockedPage,
-        enabled,
-        applicationStores,
-      );
-      renderEnabled(
-        `${enabled ? 'page_size=3&' : ''}near=${anchorA.id64}`,
-        { anchor: anchorA },
-        viewState,
-      );
-      const list = await screen.findByRole('list', { name: 'System results' });
-      const results = screen.getByRole('region', { name: 'Near Anchor A' });
-      const mapWindow = document.querySelector<HTMLElement>(
-        '[data-explore-map-window]',
-      )!;
-      // After a search the results are in front; the map behind them keeps
-      // following the selection but cannot be reached.
-      expect(results).not.toHaveAttribute('hidden');
-      expect(mapWindow).toHaveAttribute('data-map-in-front', 'false');
-      expect(mapWindow.inert).toBe(true);
-      await fireEvent.click(
-        await within(list).findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      const map = await theMap();
-      await waitFor(() =>
-        expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      list.scrollTop = 128;
-      await fireEvent.scroll(list);
-
-      const opener = await showOnMapFor(list);
-      await fireEvent.click(opener);
-      expect(viewState.mapInFront).toBe(true);
-      expect(results).toHaveAttribute('hidden');
-      // The result's pop-out gave way to the map.
-      expect(screen.queryByRole('dialog', { name: 'Ranked 2' })).toBeNull();
-      expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
-      expect(mapWindow.inert).toBe(false);
-      const back = screen.getByRole('button', { name: 'Show results' });
-      expect(back).toHaveAttribute('aria-controls', 'explore-results');
-      await waitFor(() => expect(back).toHaveFocus());
-      expect(viewState.finderPanelOpen).toBe(true);
-
-      await fireEvent.click(back);
-      expect(viewState.mapInFront).toBe(false);
-      expect(results).not.toHaveAttribute('hidden');
-      expect(mapWindow).toHaveAttribute('data-map-in-front', 'false');
-      await waitFor(() =>
-        expect(enabled ? lineOf(list) : opener).toHaveFocus(),
-      );
-      expect(list.scrollTop).toBe(128);
-      expect(
-        screen.queryByRole('button', { name: 'Show results' }),
-      ).not.toBeInTheDocument();
-
-      // A changed search shows its results, even with the map in front.
-      if (enabled) await fireEvent.click(lineOf(list));
-      await fireEvent.click(await showOnMapFor(list));
-      expect(viewState.mapInFront).toBe(true);
-      await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
-        target: { value: '250' },
+      // Landmark rules need the real document root (the page's <main>).
+      const result = await axe.run(document.body, {
+        rules: { 'color-contrast': { enabled: false } },
       });
-      expect(viewState.mapInFront).toBe(false);
-      expect(results).not.toHaveAttribute('hidden');
-    });
+      expect(result.violations).toEqual([]);
+    },
+  );
 
-    it('before a search the map is in front and the results are not shown', async () => {
-      renderEnabled('');
-      const mapWindow = document.querySelector<HTMLElement>(
-        '[data-explore-map-window]',
-      )!;
-      expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
-      expect(mapWindow.inert).toBe(false);
-      expect(document.getElementById('explore-results')).toHaveAttribute(
-        'hidden',
-      );
-      expect(
-        screen.getByText('Search for a system above to see what is near it.'),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Show results' }),
-      ).not.toBeInTheDocument();
+  it('Show on map on a wide screen flies back to the system and keeps the Finder panel', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    renderEnabled(
+      `page_size=3&near=${anchorA.id64}`,
+      { anchor: anchorA },
+      viewState,
+    );
+    const list = await screen.findByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      await within(list).findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    const mapSection = document.querySelector<HTMLElement>(
+      '[data-explore-map-window]',
+    )!;
+    const scrollIntoView = vi.fn();
+    mapSection.scrollIntoView = scrollIntoView;
+    const map = await theMap();
+    await waitFor(() =>
+      expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    map.land();
+    await tick();
+    // The player looks elsewhere, then asks to be shown the system again.
+    map.playerMovesTo({ cursor: [900, 0, 900], distance: 5_000 });
+    await fireEvent.click(await showOnMapFor());
+    expect(viewState.finderPanelOpen).toBe(true);
+    expect(finderPanel()).not.toHaveAttribute('hidden');
+    await tick();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(map.flights).toHaveLength(2);
+    expect(map.flights[1].target).toEqual({
+      cursor: [20, 2, 40],
+      distance: 70,
+      pitch: 35,
     });
-  },
-);
+  });
+
+  // With the Finder on, as the site runs: the selection is in the address.
+  // (Off, it is kept in a store shared with the tests before this one.)
+  it('Show on map with nothing selected shows the system searched near', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    // Arriving from the home page, a link or a reload: near, nothing selected.
+    renderEnabled(
+      `page_size=3&near=${anchorA.id64}`,
+      { anchor: anchorA },
+      viewState,
+    );
+    await screen.findByRole('list', { name: 'System results' });
+    await fireEvent.click(
+      document.querySelector<HTMLButtonElement>('[data-explore-map-open]')!,
+    );
+    expect(viewState.mapInFront).toBe(true);
+    const map = await theMap();
+    await waitFor(() => expect(map.getSelection()?.id64).toBe(anchorA.id64));
+  });
+
+  it('on a wide screen the results and the map take turns beside the Finder', async () => {
+    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
+    renderEnabled(
+      `page_size=3&near=${anchorA.id64}`,
+      { anchor: anchorA },
+      viewState,
+    );
+    const list = await screen.findByRole('list', { name: 'System results' });
+    const results = screen.getByRole('region', { name: 'Near Anchor A' });
+    const mapWindow = document.querySelector<HTMLElement>(
+      '[data-explore-map-window]',
+    )!;
+    // After a search the results are in front; the map behind them keeps
+    // following the selection but cannot be reached.
+    expect(results).not.toHaveAttribute('hidden');
+    expect(mapWindow).toHaveAttribute('data-map-in-front', 'false');
+    expect(mapWindow.inert).toBe(true);
+    await fireEvent.click(
+      await within(list).findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    const map = await theMap();
+    await waitFor(() =>
+      expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    list.scrollTop = 128;
+    await fireEvent.scroll(list);
+
+    const opener = await showOnMapFor();
+    await fireEvent.click(opener);
+    expect(viewState.mapInFront).toBe(true);
+    expect(results).toHaveAttribute('hidden');
+    // The result's pop-out gave way to the map.
+    expect(screen.queryByRole('dialog', { name: 'Ranked 2' })).toBeNull();
+    expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
+    expect(mapWindow.inert).toBe(false);
+    const back = screen.getByRole('button', { name: 'Show results' });
+    expect(back).toHaveAttribute('aria-controls', 'explore-results');
+    await waitFor(() => expect(back).toHaveFocus());
+    expect(viewState.finderPanelOpen).toBe(true);
+
+    await fireEvent.click(back);
+    expect(viewState.mapInFront).toBe(false);
+    expect(results).not.toHaveAttribute('hidden');
+    expect(mapWindow).toHaveAttribute('data-map-in-front', 'false');
+    await waitFor(() => expect(lineOf(list)).toHaveFocus());
+    expect(list.scrollTop).toBe(128);
+    expect(
+      screen.queryByRole('button', { name: 'Show results' }),
+    ).not.toBeInTheDocument();
+
+    // A changed search shows its results, even with the map in front.
+    await fireEvent.click(lineOf(list));
+    await fireEvent.click(await showOnMapFor());
+    expect(viewState.mapInFront).toBe(true);
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
+      target: { value: '250' },
+    });
+    expect(viewState.mapInFront).toBe(false);
+    expect(results).not.toHaveAttribute('hidden');
+  });
+
+  it('before a search the map is in front and the results are not shown', async () => {
+    renderEnabled('');
+    const mapWindow = document.querySelector<HTMLElement>(
+      '[data-explore-map-window]',
+    )!;
+    expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
+    expect(mapWindow.inert).toBe(false);
+    expect(document.getElementById('explore-results')).toHaveAttribute(
+      'hidden',
+    );
+    expect(
+      screen.getByText('Search for a system above to see what is near it.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Show results' }),
+    ).not.toBeInTheDocument();
+  });
+});
 
 // The live site's real answer for the 30 ly box around Sol on 13 Nov 2026
 // (see the fixture's own note), as the API client hands it on.
@@ -4485,341 +4236,326 @@ const sol: ExploreAnchor = {
   z: 0,
 };
 
-describe.each([false, true])(
-  'Explore shows the selected system on the map (F4=%s)',
-  (enabled) => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-      queryClient.clear();
-      localStorage.clear();
-      stubRuntime();
-      mockFacadeDefaults();
-      featureGate.enabled = enabled;
-      mockRankedPages();
-      vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [sol] });
-      vi.mocked(api.getSystem).mockResolvedValue(anchorDetail(sol));
-      vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(
-        solBoxAnswer,
-      );
+describe('Explore shows the selected system on the map', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryClient.clear();
+    localStorage.clear();
+    stubRuntime();
+    mockFacadeDefaults();
+    mockRankedPages();
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [sol] });
+    vi.mocked(api.getSystem).mockResolvedValue(anchorDetail(sol));
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(solBoxAnswer);
+  });
+
+  afterEach(() => {
+    cleanup();
+    queryClient.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  async function chooseSol(): Promise<FakeMap> {
+    renderEnabled('');
+    const map = await theMap();
+    const input = screen.getByRole('combobox', { name: 'System name' });
+    await fireEvent.input(input, { target: { value: 'Sol' } });
+    // The watchlist's sort list also has an option that names Sol.
+    const suggestions = await screen.findByRole('listbox', {
+      name: 'System suggestions',
     });
+    await fireEvent.click(
+      await within(suggestions).findByRole('option', { name: /Sol/ }),
+    );
+    return map;
+  }
 
-    afterEach(() => {
-      cleanup();
-      queryClient.clear();
-      featureGate.enabled = false;
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
+  it('flies to a star searched near and shows the real stars within 15 ly of it, each by its star class', async () => {
+    const map = await chooseSol();
+    await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
+    expect(map.flights.at(-1)!.target).toEqual({
+      cursor: [0, 0, 0],
+      distance: 70,
+      pitch: 35,
     });
+    // One request, for the 30 ly box around Sol.
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    expect(api.getCatalogueViewportSystems).toHaveBeenCalledExactlyOnceWith(
+      {
+        minX: -15,
+        maxX: 15,
+        minY: -15,
+        maxY: 15,
+        minZ: -15,
+        maxZ: 15,
+        limit: 10_000,
+      },
+      expect.anything(),
+    );
+    // The box holds 84 systems; 33 are in its corners, beyond 15 ly.
+    expect(onTheMap(map)[0]).toBe(sol.id64);
+    expect(map.namesIn('G class star')).toEqual(
+      expect.arrayContaining(['Sol', 'Alpha Centauri']),
+    );
+    expect(map.namesIn('M class star')).toContain("Barnard's Star");
+    expect(map.groups.get('G class star')!.color).not.toEqual(
+      map.groups.get('M class star')!.color,
+    );
+    expect(map.spheres).toEqual([
+      expect.objectContaining({ position: [0, 0, 0], radius: 15 }),
+    ]);
+    // Find's results are a list beside the map; they are not on it.
+    await screen.findByText('Ranked 1');
+    expect(onTheMap(map)).not.toContain(rankedRows[0].id64);
+    // The same is said in words, and the map is named for the system.
+    expect(document.querySelector('.selection-status')).toHaveTextContent(
+      'Sol and the 50 real stars within 15 ly of it.',
+    );
+    expect(
+      screen.getByRole('region', { name: 'Sol · Galaxy map' }),
+    ).toBeInTheDocument();
+    expect(
+      (await map.panel(sol.id64))!.values!.find(
+        (value) => value.label === 'STARS IN RANGE',
+      ),
+    ).toEqual({ label: 'STARS IN RANGE', value: '50' });
+  });
 
-    async function chooseSol(): Promise<FakeMap> {
-      renderEnabled('');
-      const map = await theMap();
-      const input = screen.getByRole('combobox', { name: 'System name' });
-      await fireEvent.input(input, { target: { value: 'Sol' } });
-      // The watchlist's sort list also has an option that names Sol.
-      const suggestions = await screen.findByRole('listbox', {
-        name: 'System suggestions',
-      });
-      await fireEvent.click(
-        await within(suggestions).findByRole('option', { name: /Sol/ }),
-      );
-      return map;
-    }
+  it('says the map could not start, asks for no stars, and leaves Find working', async () => {
+    failNextMap('This map needs WebGL2.');
+    renderEnabled('');
+    await screen.findByRole('alert');
+    const input = screen.getByRole('combobox', { name: 'System name' });
+    await fireEvent.input(input, { target: { value: 'Sol' } });
+    const suggestions = await screen.findByRole('listbox', {
+      name: 'System suggestions',
+    });
+    await fireEvent.click(
+      await within(suggestions).findByRole('option', { name: /Sol/ }),
+    );
+    await screen.findByText('Ranked 1');
+    const said = document.querySelector<HTMLElement>('.selection-status')!;
+    expect(said).toHaveTextContent(
+      'The galaxy map could not start on this device.',
+    );
+    expect(within(said).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+    // The camera buttons have nothing to move.
+    expect(screen.getByRole('button', { name: 'Whole galaxy' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Centre on / })).toBeDisabled();
+    // Find's own list is there all the same.
+    expect(
+      within(screen.getByRole('list', { name: 'System results' })).getAllByRole(
+        'listitem',
+      ).length,
+    ).toBeGreaterThan(0);
+  });
 
-    it('flies to a star searched near and shows the real stars within 15 ly of it, each by its star class', async () => {
-      const map = await chooseSol();
-      await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
-      expect(map.flights.at(-1)!.target).toEqual({
-        cursor: [0, 0, 0],
-        distance: 70,
-        pitch: 35,
-      });
-      // One request, for the 30 ly box around Sol.
-      await waitFor(() => expect(map.systemCount()).toBe(51));
-      expect(api.getCatalogueViewportSystems).toHaveBeenCalledExactlyOnceWith(
-        {
-          minX: -15,
-          maxX: 15,
-          minY: -15,
-          maxY: 15,
-          minZ: -15,
-          maxZ: 15,
-          limit: 10_000,
-        },
-        expect.anything(),
-      );
-      // The box holds 84 systems; 33 are in its corners, beyond 15 ly.
-      expect(onTheMap(map)[0]).toBe(sol.id64);
-      expect(map.namesIn('G class star')).toEqual(
-        expect.arrayContaining(['Sol', 'Alpha Centauri']),
-      );
-      expect(map.namesIn('M class star')).toContain("Barnard's Star");
-      expect(map.groups.get('G class star')!.color).not.toEqual(
-        map.groups.get('M class star')!.color,
-      );
-      expect(map.spheres).toEqual([
-        expect.objectContaining({ position: [0, 0, 0], radius: 15 }),
-      ]);
-      // Find's results are a list beside the map; they are not on it.
-      await screen.findByText('Ranked 1');
-      expect(onTheMap(map)).not.toContain(rankedRows[0].id64);
-      // The same is said in words, and the map is named for the system.
+  it('says so when the stars do not load, keeps the system on the map, and tries again when asked', async () => {
+    vi.mocked(api.getCatalogueViewportSystems).mockRejectedValue(
+      new api.ApiError(503, '/api/map/systems', {}),
+    );
+    const map = await chooseSol();
+    const said = document.querySelector<HTMLElement>('.selection-status')!;
+    await waitFor(
+      () =>
+        expect(said).toHaveTextContent(
+          'Sol is on the map. The stars within 15 ly of it did not load.',
+        ),
+      { timeout: 4_000 },
+    );
+    expect(said).toHaveAttribute('data-map-stars', 'failed');
+    expect(onTheMap(map)).toEqual([sol.id64]);
+    expect(map.getSelection()?.name).toBe('Sol');
+
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(solBoxAnswer);
+    await fireEvent.click(within(said).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    expect(said).toHaveTextContent(
+      'Sol and the 50 real stars within 15 ly of it.',
+    );
+    expect(within(said).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('flies to the star searched near at once, before the search has answered, and never looks it up', async () => {
+    // Seen on the live site: the flight waited a second for the search
+    // and a lookup of the star by its id, and meanwhile the page said its
+    // position was unavailable. The suggestion that was chosen carries it.
+    let answerSearch!: (page: ReturnType<typeof finderPage>) => void;
+    vi.mocked(api.searchExploreSystems).mockReturnValue(
+      new Promise((resolve) => {
+        answerSearch = resolve as typeof answerSearch;
+      }),
+    );
+    vi.mocked(api.getSystem).mockClear();
+    const map = await chooseSol();
+    await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
+    expect(map.flights.at(-1)!.target).toEqual({
+      cursor: [0, 0, 0],
+      distance: 70,
+      pitch: 35,
+    });
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    const said = document.querySelector('.selection-status')!;
+    expect(said).toHaveTextContent(
+      'Sol and the 50 real stars within 15 ly of it.',
+    );
+    expect(
+      screen.queryByText(
+        'Map coordinates unavailable for the selected system.',
+      ),
+    ).toBeNull();
+    expect(screen.queryByText('Looking up the selected system…')).toBeNull();
+    // The search answers afterwards, without Sol among its results, and
+    // changes nothing that is shown.
+    const flights = map.flights.length;
+    answerSearch(finderPage(0, 3));
+    await screen.findByText('Ranked 1');
+    expect(map.getSelection()?.name).toBe('Sol');
+    expect(map.flights).toHaveLength(flights);
+    expect(map.systemCount()).toBe(51);
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
+
+  it('keeps showing the star that was searched near when it is searched near no more', async () => {
+    vi.mocked(api.getSystem).mockClear();
+    const map = await chooseSol();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    const flights = map.flights.length;
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Stop searching near Sol' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Stop searching near Sol' }),
+      ).toBeNull(),
+    );
+    expect(map.getSelection()?.name).toBe('Sol');
+    expect(map.systemCount()).toBe(51);
+    expect(map.flights).toHaveLength(flights);
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
+
+  it('shows a star in its own right when SHOW ON MAP is pressed in the map’s panel, though it is no result of Find', async () => {
+    const map = await chooseSol();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    // Alpha Centauri is one of Sol's stars in range, and inhabited: Find
+    // does not list it.
+    const star = [...map.systems.values()].find(
+      (system) => system.name === 'Alpha Centauri',
+    )!;
+    const panel = (await map.panel(star.id64!))!;
+    expect(panel.actions!.map((action) => action.label)).toEqual([
+      'SHOW ON MAP',
+      'INSPECT',
+    ]);
+    panel.actions![0].onSelect(star);
+    // It is now the system shown: selected, flown to, and named.
+    await waitFor(() =>
+      expect(map.getSelection()?.name).toBe('Alpha Centauri'),
+    );
+    expect(map.flights.at(-1)!.target).toEqual({
+      cursor: star.position,
+      distance: 70,
+      pitch: 35,
+    });
+    await waitFor(() =>
       expect(document.querySelector('.selection-status')).toHaveTextContent(
-        'Sol and the 50 real stars within 15 ly of it.',
-      );
-      expect(
-        screen.getByRole('region', { name: 'Sol · Galaxy map' }),
-      ).toBeInTheDocument();
-      expect(
-        (await map.panel(sol.id64))!.values!.find(
-          (value) => value.label === 'STARS IN RANGE',
-        ),
-      ).toEqual({ label: 'STARS IN RANGE', value: '50' });
+        /^Alpha Centauri and the \d+ real stars within 15 ly of it\.$/u,
+      ),
+    );
+    expect(
+      screen.getByRole('region', { name: 'Alpha Centauri · Galaxy map' }),
+    ).toBeInTheDocument();
+    // Its own panel now has INSPECT only: it is the chosen system.
+    expect(
+      (await map.panel(star.id64!))!.actions!.map((action) => action.label),
+    ).toEqual(['INSPECT']);
+    // The map gave its position: the site is not asked for it again.
+    expect(api.getSystem).not.toHaveBeenCalledWith(
+      star.id64,
+      expect.anything(),
+    );
+  });
+
+  it('opens the map where it was left when the page is opened again on the same system, and flies only for another', async () => {
+    const first = await chooseSol();
+    await waitFor(() => expect(first.systemCount()).toBe(51));
+    first.land();
+    await tick();
+    first.playerMovesTo({ cursor: [4, 0, 4], distance: 120, yaw: 15 });
+    const address = mockedPage.url.search.replace(/^\?/u, '');
+    const state = mockedPage.state;
+
+    // To Inspect and back: the page, and its own state, are made anew.
+    cleanup();
+    expect(first.disposed).toBe(true);
+    renderEnabled(address, state);
+    await waitFor(() => expect(fakeMaps).toHaveLength(2));
+    const second = await theMap();
+    expect(second).not.toBe(first);
+    expect(second.options.startView).toMatchObject({
+      cursor: [4, 0, 4],
+      distance: 120,
+      yaw: 15,
+    });
+    // Sol and its stars are on the map again, and nothing is flown.
+    await waitFor(() => expect(second.systemCount()).toBe(51));
+    expect(second.flights).toHaveLength(0);
+    expect(second.getView()).toMatchObject({
+      cursor: [4, 0, 4],
+      distance: 120,
     });
 
-    it('says the map could not start, asks for no stars, and leaves Find working', async () => {
-      failNextMap('This map needs WebGL2.');
-      renderEnabled('');
-      await screen.findByRole('alert');
-      const input = screen.getByRole('combobox', { name: 'System name' });
-      await fireEvent.input(input, { target: { value: 'Sol' } });
-      const suggestions = await screen.findByRole('listbox', {
-        name: 'System suggestions',
-      });
-      await fireEvent.click(
-        await within(suggestions).findByRole('option', { name: /Sol/ }),
-      );
-      await screen.findByText('Ranked 1');
-      const said = document.querySelector<HTMLElement>('.selection-status')!;
-      expect(said).toHaveTextContent(
-        'The galaxy map could not start on this device.',
-      );
-      expect(within(said).queryByRole('button', { name: 'Retry' })).toBeNull();
-      expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
-      // The camera buttons have nothing to move.
-      expect(
-        screen.getByRole('button', { name: 'Whole galaxy' }),
-      ).toBeDisabled();
-      expect(
-        screen.getByRole('button', { name: /^Centre on / }),
-      ).toBeDisabled();
-      // Find's own list is there all the same.
-      expect(
-        within(
-          screen.getByRole('list', { name: 'System results' }),
-        ).getAllByRole('listitem').length,
-      ).toBeGreaterThan(0);
+    // Another system: the map flies to it, as ever.
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
+      systems: [],
+      truncated: false,
     });
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    await waitFor(() =>
+      expect(second.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    expect(second.flights).toHaveLength(1);
+  });
 
-    it('says so when the stars do not load, keeps the system on the map, and tries again when asked', async () => {
-      vi.mocked(api.getCatalogueViewportSystems).mockRejectedValue(
-        new api.ApiError(503, '/api/map/systems', {}),
-      );
-      const map = await chooseSol();
-      const said = document.querySelector<HTMLElement>('.selection-status')!;
-      await waitFor(
-        () =>
-          expect(said).toHaveTextContent(
-            'Sol is on the map. The stars within 15 ly of it did not load.',
-          ),
-        { timeout: 4_000 },
-      );
-      expect(said).toHaveAttribute('data-map-stars', 'failed');
-      expect(onTheMap(map)).toEqual([sol.id64]);
-      expect(map.getSelection()?.name).toBe('Sol');
-
-      vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(
-        solBoxAnswer,
-      );
-      await fireEvent.click(
-        within(said).getByRole('button', { name: 'Retry' }),
-      );
-      await waitFor(() => expect(map.systemCount()).toBe(51));
-      expect(said).toHaveTextContent(
-        'Sol and the 50 real stars within 15 ly of it.',
-      );
-      expect(within(said).queryByRole('button', { name: 'Retry' })).toBeNull();
+  it('moves on to a result when one is selected, and asks for that system’s stars', async () => {
+    const map = await chooseSol();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
+      systems: [],
+      truncated: false,
     });
-
-    it('flies to the star searched near at once, before the search has answered, and never looks it up', async () => {
-      // Seen on the live site: the flight waited a second for the search
-      // and a lookup of the star by its id, and meanwhile the page said its
-      // position was unavailable. The suggestion that was chosen carries it.
-      let answerSearch!: (page: ReturnType<typeof finderPage>) => void;
-      vi.mocked(api.searchExploreSystems).mockReturnValue(
-        new Promise((resolve) => {
-          answerSearch = resolve as typeof answerSearch;
-        }),
-      );
-      vi.mocked(api.getSystem).mockClear();
-      const map = await chooseSol();
-      await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
-      expect(map.flights.at(-1)!.target).toEqual({
-        cursor: [0, 0, 0],
-        distance: 70,
-        pitch: 35,
-      });
-      await waitFor(() => expect(map.systemCount()).toBe(51));
-      const said = document.querySelector('.selection-status')!;
-      expect(said).toHaveTextContent(
-        'Sol and the 50 real stars within 15 ly of it.',
-      );
-      expect(
-        screen.queryByText(
-          'Map coordinates unavailable for the selected system.',
-        ),
-      ).toBeNull();
-      expect(screen.queryByText('Looking up the selected system…')).toBeNull();
-      // The search answers afterwards, without Sol among its results, and
-      // changes nothing that is shown.
-      const flights = map.flights.length;
-      answerSearch(finderPage(0, enabled ? 3 : 24));
-      await screen.findByText('Ranked 1');
-      expect(map.getSelection()?.name).toBe('Sol');
-      expect(map.flights).toHaveLength(flights);
-      expect(map.systemCount()).toBe(51);
-      expect(api.getSystem).not.toHaveBeenCalled();
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: /^Ranked 2\b/,
+      }),
+    );
+    await waitFor(() =>
+      expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
+    );
+    expect(map.flights.at(-1)!.target).toMatchObject({
+      cursor: [20, 2, 40],
+      distance: 70,
     });
-
-    it('keeps showing the star that was searched near when it is searched near no more', async () => {
-      vi.mocked(api.getSystem).mockClear();
-      const map = await chooseSol();
-      await waitFor(() => expect(map.systemCount()).toBe(51));
-      const flights = map.flights.length;
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Stop searching near Sol' }),
-      );
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('button', { name: 'Stop searching near Sol' }),
-        ).toBeNull(),
-      );
-      expect(map.getSelection()?.name).toBe('Sol');
-      expect(map.systemCount()).toBe(51);
-      expect(map.flights).toHaveLength(flights);
-      expect(api.getSystem).not.toHaveBeenCalled();
-    });
-
-    it('shows a star in its own right when SHOW ON MAP is pressed in the map’s panel, though it is no result of Find', async () => {
-      const map = await chooseSol();
-      await waitFor(() => expect(map.systemCount()).toBe(51));
-      // Alpha Centauri is one of Sol's stars in range, and inhabited: Find
-      // does not list it.
-      const star = [...map.systems.values()].find(
-        (system) => system.name === 'Alpha Centauri',
-      )!;
-      const panel = (await map.panel(star.id64!))!;
-      expect(panel.actions!.map((action) => action.label)).toEqual([
-        'SHOW ON MAP',
-        'INSPECT',
-      ]);
-      panel.actions![0].onSelect(star);
-      // It is now the system shown: selected, flown to, and named.
-      await waitFor(() =>
-        expect(map.getSelection()?.name).toBe('Alpha Centauri'),
-      );
-      expect(map.flights.at(-1)!.target).toEqual({
-        cursor: star.position,
-        distance: 70,
-        pitch: 35,
-      });
-      await waitFor(() =>
-        expect(document.querySelector('.selection-status')).toHaveTextContent(
-          /^Alpha Centauri and the \d+ real stars within 15 ly of it\.$/u,
-        ),
-      );
-      expect(
-        screen.getByRole('region', { name: 'Alpha Centauri · Galaxy map' }),
-      ).toBeInTheDocument();
-      // Its own panel now has INSPECT only: it is the chosen system.
-      expect(
-        (await map.panel(star.id64!))!.actions!.map((action) => action.label),
-      ).toEqual(['INSPECT']);
-      // The map gave its position: the site is not asked for it again.
-      expect(api.getSystem).not.toHaveBeenCalledWith(
-        star.id64,
-        expect.anything(),
-      );
-    });
-
-    it('opens the map where it was left when the page is opened again on the same system, and flies only for another', async () => {
-      const first = await chooseSol();
-      await waitFor(() => expect(first.systemCount()).toBe(51));
-      first.land();
-      await tick();
-      first.playerMovesTo({ cursor: [4, 0, 4], distance: 120, yaw: 15 });
-      const address = mockedPage.url.search.replace(/^\?/u, '');
-      const state = mockedPage.state;
-
-      // To Inspect and back: the page, and its own state, are made anew.
-      cleanup();
-      expect(first.disposed).toBe(true);
-      renderEnabled(address, state);
-      await waitFor(() => expect(fakeMaps).toHaveLength(2));
-      const second = await theMap();
-      expect(second).not.toBe(first);
-      expect(second.options.startView).toMatchObject({
-        cursor: [4, 0, 4],
-        distance: 120,
-        yaw: 15,
-      });
-      // Sol and its stars are on the map again, and nothing is flown.
-      await waitFor(() => expect(second.systemCount()).toBe(51));
-      expect(second.flights).toHaveLength(0);
-      expect(second.getView()).toMatchObject({
-        cursor: [4, 0, 4],
-        distance: 120,
-      });
-
-      // Another system: the map flies to it, as ever.
-      vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
-        systems: [],
-        truncated: false,
-      });
-      await fireEvent.click(
-        await screen.findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      await waitFor(() =>
-        expect(second.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      expect(second.flights).toHaveLength(1);
-    });
-
-    it('moves on to a result when one is selected, and asks for that system’s stars', async () => {
-      const map = await chooseSol();
-      await waitFor(() => expect(map.systemCount()).toBe(51));
-      vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
-        systems: [],
-        truncated: false,
-      });
-      await fireEvent.click(
-        await screen.findByRole('button', {
-          name: /^Ranked 2\b/,
-        }),
-      );
-      await waitFor(() =>
-        expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
-      );
-      expect(map.flights.at(-1)!.target).toMatchObject({
-        cursor: [20, 2, 40],
-        distance: 70,
-      });
-      await waitFor(() =>
-        expect(document.querySelector('.selection-status')).toHaveTextContent(
-          'Ranked 2 and the 0 real stars within 15 ly of it.',
-        ),
-      );
-      // Sol and its stars are gone: only the selected system is shown.
-      expect(onTheMap(map)).toEqual([rankedRows[1].id64]);
-      expect(map.spheres).toEqual([
-        expect.objectContaining({ position: [20, 2, 40], radius: 15 }),
-      ]);
-      expect(api.getCatalogueViewportSystems).toHaveBeenLastCalledWith(
-        expect.objectContaining({ minX: 5, maxX: 35, minZ: 25, maxZ: 55 }),
-        expect.anything(),
-      );
-    });
-  },
-);
+    await waitFor(() =>
+      expect(document.querySelector('.selection-status')).toHaveTextContent(
+        'Ranked 2 and the 0 real stars within 15 ly of it.',
+      ),
+    );
+    // Sol and its stars are gone: only the selected system is shown.
+    expect(onTheMap(map)).toEqual([rankedRows[1].id64]);
+    expect(map.spheres).toEqual([
+      expect.objectContaining({ position: [20, 2, 40], radius: 15 }),
+    ]);
+    expect(api.getCatalogueViewportSystems).toHaveBeenLastCalledWith(
+      expect.objectContaining({ minX: 5, maxX: 35, minZ: 25, maxZ: 55 }),
+      expect.anything(),
+    );
+  });
+});

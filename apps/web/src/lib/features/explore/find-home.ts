@@ -1,4 +1,3 @@
-import { FINDER_F4_ENABLED } from '$lib/config';
 import { serializeEconomySearchParams } from './economy-state';
 
 /**
@@ -9,24 +8,15 @@ import { serializeEconomySearchParams } from './economy-state';
  * 2026). The Find of colony types still answers at its own addresses, which
  * nothing in the app links to any more, until step 8 retires it.
  */
-export function findHome(
-  enabled: boolean = FINDER_F4_ENABLED,
-): '/explore' | `/explore?${string}` {
-  return enabled
-    ? `/explore?${serializeEconomySearchParams({ on: true })}`
-    : '/explore';
+export function findHome(): `/explore?${string}` {
+  return `/explore?${serializeEconomySearchParams({ on: true })}`;
 }
 
 /**
  * Options for a search started from outside Find with no search of its
  * own: Find by economy (no economy chosen), then the other options given, in
- * their order. Unchanged where Find by economy is off.
+ * their order.
  */
-export function findOptions(
-  options: URLSearchParams,
-  enabled: boolean = FINDER_F4_ENABLED,
-): URLSearchParams {
-  return enabled
-    ? serializeEconomySearchParams({ on: true }, options)
-    : new URLSearchParams(options);
+export function findOptions(options: URLSearchParams): URLSearchParams {
+  return serializeEconomySearchParams({ on: true }, options);
 }

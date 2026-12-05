@@ -27,12 +27,6 @@ import conn from './fixtures/conn-explanation.json';
 // own route, with the rule of v3-archetype-5 (colony-type-reasons.test.ts).
 import sol from './fixtures/sol-explanation.json';
 
-const featureGate = vi.hoisted(() => ({ enabled: true }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getArchetypeExplanation: vi.fn(),
@@ -76,7 +70,6 @@ const mockedExplanation = vi.mocked(getArchetypeExplanation);
 beforeEach(() => {
   vi.clearAllMocks();
   queryClient.clear();
-  featureGate.enabled = true;
   mockedExplanation.mockResolvedValue(explained());
 });
 afterEach(() => {
@@ -354,11 +347,6 @@ describe('why the selected result scored what it did', () => {
     );
     expect(mockedExplanation).not.toHaveBeenCalled();
     unmount();
-    featureGate.enabled = false;
-    const { container } = render(ArchetypeExplanation, props);
-    expect(container.children).toHaveLength(0);
-    expect(container.textContent).toBe('');
-    expect(mockedExplanation).not.toHaveBeenCalled();
   });
 
   it('is accessible folded and unfolded', async () => {

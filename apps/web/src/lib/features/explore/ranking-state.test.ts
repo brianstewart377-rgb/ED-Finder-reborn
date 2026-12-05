@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PAGE_SIZE,
   DEFAULT_RANKING_STATE,
-  LEGACY_EXPLORE_PAGE_SIZE,
   NAVIGATION_LIMIT,
   PAGE_SIZE_MAX,
   PAGE_SIZE_MIN,
@@ -11,7 +10,6 @@ import {
   hasRankingSearchParams,
   lastPageCorrection,
   lastValidOffset,
-  legacyExploreRequest,
   normalizeRankingState,
   parseRankingSearchParams,
   parseWeightParameters,
@@ -393,19 +391,13 @@ describe('ranking URL parsing', () => {
       expect(
         serializeRankingSearchParams(parsed.state, query).has('weight'),
       ).toBe(false);
-      for (const enabled of [false, true]) {
-        for (const anchor of [null, { x: 1, y: 2, z: 3 }]) {
-          const request = selectFinderRequest(parsed.state, anchor, {
-            enabled,
-          });
-          expect(request).toEqual(
-            selectFinderRequest(normalizeRankingState({ archetype }), anchor, {
-              enabled,
-            }),
-          );
-          expect(request.request).not.toHaveProperty('weights');
-          expect(request.request).not.toHaveProperty('weight');
-        }
+      for (const anchor of [null, { x: 1, y: 2, z: 3 }]) {
+        const request = selectFinderRequest(parsed.state, anchor, {});
+        expect(request).toEqual(
+          selectFinderRequest(normalizeRankingState({ archetype }), anchor, {}),
+        );
+        expect(request.request).not.toHaveProperty('weights');
+        expect(request.request).not.toHaveProperty('weight');
       }
     }
   });
@@ -429,47 +421,8 @@ describe('ranking URL parsing', () => {
 describe('request selection', () => {
   const anchor = { x: 1, y: 2, z: 3 };
 
-  it("keeps the disabled build on exactly today's request for any state", () => {
-    const hand = parse('archetype=flexible&min-tier=A&page_size=1&offset=1');
-    expect(selectFinderRequest(hand.state, null, { enabled: false })).toEqual({
-      kind: 'any',
-      request: {
-        galaxy_wide: true,
-        sort_by: 'development',
-        size: 24,
-        from: 0,
-        reach_ly: 250,
-      },
-      pageSize: 24,
-    });
-    expect(selectFinderRequest(hand.state, anchor, { enabled: false })).toEqual(
-      {
-        kind: 'any',
-        request: {
-          reference_coords: { x: 1, y: 2, z: 3 },
-          filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-          sort_by: 'distance',
-          size: 24,
-          from: 0,
-          reach_ly: 250,
-        },
-        pageSize: 24,
-      },
-    );
-    expect(LEGACY_EXPLORE_PAGE_SIZE).toBe(24);
-    expect(legacyExploreRequest({ x: 1, y: null, z: 3 })).toEqual({
-      galaxy_wide: true,
-      sort_by: 'development',
-      size: 24,
-      from: 0,
-      reach_ly: 250,
-    });
-  });
-
   it('sends Any galaxy-wide with no floor, and near a system with the C floor', () => {
-    expect(
-      selectFinderRequest(parse('').state, null, { enabled: true }),
-    ).toEqual({
+    expect(selectFinderRequest(parse('').state, null, {})).toEqual({
       kind: 'any',
       request: {
         galaxy_wide: true,
@@ -483,7 +436,7 @@ describe('request selection', () => {
     const page = selectFinderRequest(
       parse('page_size=1&offset=2').state,
       anchor,
-      { enabled: true },
+      {},
     );
     expect(page).toEqual({
       kind: 'any',
@@ -501,9 +454,7 @@ describe('request selection', () => {
     // Galaxy-wide stays exactly the request the nightly warm-up asks.
     for (const tier of ['all', 'C', 'B', 'A', 'S'])
       expect(
-        selectFinderRequest(parse(`min-tier=${tier}`).state, null, {
-          enabled: true,
-        }).request,
+        selectFinderRequest(parse(`min-tier=${tier}`).state, null, {}).request,
       ).not.toHaveProperty('min_development_score');
   });
 
@@ -513,7 +464,7 @@ describe('request selection', () => {
       const { request } = selectFinderRequest(
         parse(`min-tier=${tier}`).state,
         anchor,
-        { enabled: true, radius: 2000 },
+        { radius: 2000 },
       );
       if (score === undefined) {
         expect(request).not.toHaveProperty('min_development_score');
@@ -528,46 +479,37 @@ describe('request selection', () => {
   });
 
   it.each(SEARCH_RADIUS_OPTIONS)(
-    'uses radius %s for anchored Any in both ranking builds',
+    'uses radius %s for anchored Any',
     (radius) => {
-      for (const enabled of [false, true]) {
-        const page = selectFinderRequest(
-          parse('min-tier=all&page_size=1&offset=2').state,
-          anchor,
-          {
-            enabled,
-            radius,
-          },
-        );
-        expect(page).toEqual({
-          kind: 'any',
-          request: {
-            reference_coords: anchor,
-            filters: { distance: { min: 0, max: radius }, economy: 'any' },
-            sort_by: 'distance',
-            size: enabled ? 1 : 24,
-            from: enabled ? 2 : 0,
-            reach_ly: 250,
-          },
-          pageSize: enabled ? 1 : 24,
-        });
-      }
+      const page = selectFinderRequest(
+        parse('min-tier=all&page_size=1&offset=2').state,
+        anchor,
+        { radius },
+      );
+      expect(page).toEqual({
+        kind: 'any',
+        request: {
+          reference_coords: anchor,
+          filters: { distance: { min: 0, max: radius }, economy: 'any' },
+          sort_by: 'distance',
+          size: 1,
+          from: 2,
+          reach_ly: 250,
+        },
+        pageSize: 1,
+      });
     },
   );
 
   it('sends the chosen reach with every kind of request', () => {
     for (const reach of REACH_OPTIONS) {
-      for (const enabled of [false, true]) {
-        for (const at of [null, anchor]) {
-          expect(
-            selectFinderRequest(parse('').state, at, { enabled, reach })
-              .request,
-          ).toMatchObject({ reach_ly: reach });
-        }
+      for (const at of [null, anchor]) {
+        expect(
+          selectFinderRequest(parse('').state, at, { reach }).request,
+        ).toMatchObject({ reach_ly: reach });
       }
       expect(
         selectFinderRequest(parse('archetype=flexible').state, anchor, {
-          enabled: true,
           reach,
         }).request,
       ).toMatchObject({ reach_ly: reach });
@@ -575,42 +517,34 @@ describe('request selection', () => {
     // Anything else falls back to the default, 250.
     expect(
       selectFinderRequest(parse('').state, null, {
-        enabled: true,
         reach: 1000 as never,
       }).request,
     ).toMatchObject({ reach_ly: 250 });
   });
 
   it('uses the default radius for invalid runtime input', () => {
-    for (const enabled of [false, true]) {
-      expect(
-        selectFinderRequest(parse('').state, anchor, {
-          enabled,
-          radius: 2001 as never,
-        }).request,
-      ).toMatchObject({ filters: { distance: { min: 0, max: 500 } } });
-    }
+    expect(
+      selectFinderRequest(parse('').state, anchor, {
+        radius: 2001 as never,
+      }).request,
+    ).toMatchObject({ filters: { distance: { min: 0, max: 500 } } });
   });
 
   it('leaves galaxy-wide and archetype requests unchanged by the radius', () => {
-    for (const enabled of [false, true]) {
-      expect(
-        selectFinderRequest(parse('').state, null, { enabled, radius: 1000 }),
-      ).toEqual(selectFinderRequest(parse('').state, null, { enabled }));
-    }
+    expect(
+      selectFinderRequest(parse('').state, null, { radius: 1000 }),
+    ).toEqual(selectFinderRequest(parse('').state, null, {}));
     const state = parse(
       'archetype=mining_hub&min-tier=S&page_size=24&offset=48',
     ).state;
-    expect(
-      selectFinderRequest(state, anchor, { enabled: true, radius: 1000 }),
-    ).toEqual(selectFinderRequest(state, anchor, { enabled: true }));
+    expect(selectFinderRequest(state, anchor, { radius: 1000 })).toEqual(
+      selectFinderRequest(state, anchor, {}),
+    );
   });
 
   it('sends a selected archetype near a system as a nearest-first search, capped at 500 LY', () => {
     expect(
-      selectFinderRequest(parse('archetype=flexible').state, anchor, {
-        enabled: true,
-      }),
+      selectFinderRequest(parse('archetype=flexible').state, anchor, {}),
     ).toEqual({
       kind: 'any',
       request: {
@@ -636,7 +570,7 @@ describe('request selection', () => {
         selectFinderRequest(
           parse('archetype=mining_hub&min-tier=S&page_size=1&offset=2').state,
           anchor,
-          { enabled: true, radius },
+          { radius },
         ).request,
       ).toMatchObject({
         filters: { distance: { min: 0, max: sent } },
@@ -646,19 +580,11 @@ describe('request selection', () => {
         min_score: 88,
       });
     }
-    // The disabled build never asks for a type.
-    expect(
-      selectFinderRequest(parse('archetype=flexible').state, anchor, {
-        enabled: false,
-      }).request,
-    ).not.toHaveProperty('archetype');
   });
 
   it('sends a selected archetype without a system to rankings with the B default and facade page size', () => {
     expect(
-      selectFinderRequest(parse('archetype=flexible').state, null, {
-        enabled: true,
-      }),
+      selectFinderRequest(parse('archetype=flexible').state, null, {}),
     ).toEqual({
       kind: 'rankings',
       request: {
@@ -673,7 +599,7 @@ describe('request selection', () => {
       selectFinderRequest(
         parse('archetype=mining_hub&min-tier=S&page_size=1&offset=2').state,
         null,
-        { enabled: true },
+        {},
       ),
     ).toEqual({
       kind: 'rankings',
@@ -700,9 +626,11 @@ describe('request selection', () => {
       limit: 50,
       offset: 950,
     });
-    const nearCeiling = selectFinderRequest(parse('offset=975').state, null, {
-      enabled: true,
-    });
+    const nearCeiling = selectFinderRequest(
+      parse('offset=975').state,
+      null,
+      {},
+    );
     expect(nearCeiling.request).toMatchObject({ size: 25, from: 975 });
   });
 
@@ -712,16 +640,7 @@ describe('request selection', () => {
       { x: 1, y: Number.POSITIVE_INFINITY, z: 3 },
       { x: 1, y: 2, z: Number.NEGATIVE_INFINITY },
     ]) {
-      expect(legacyExploreRequest(bad)).toEqual({
-        galaxy_wide: true,
-        sort_by: 'development',
-        size: 24,
-        from: 0,
-        reach_ly: 250,
-      });
-      expect(
-        selectFinderRequest(parse('').state, bad, { enabled: true }).request,
-      ).toEqual({
+      expect(selectFinderRequest(parse('').state, bad, {}).request).toEqual({
         galaxy_wide: true,
         sort_by: 'development',
         size: 50,
@@ -735,7 +654,7 @@ describe('request selection', () => {
     const any = selectFinderRequest(
       parse('page_size=50&offset=975').state,
       null,
-      { enabled: true },
+      {},
     );
     expect(any).toEqual({
       kind: 'any',
@@ -751,7 +670,7 @@ describe('request selection', () => {
     const selected = selectFinderRequest(
       parse('archetype=flexible&page_size=50&offset=975').state,
       null,
-      { enabled: true },
+      {},
     );
     expect(selected).toEqual({
       kind: 'rankings',

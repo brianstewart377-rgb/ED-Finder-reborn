@@ -8,7 +8,6 @@
     type ExploreSystem,
   } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import {
     ANY_ARCHETYPE,
     archetypeLabel,
@@ -44,7 +43,7 @@
   let requestSequence = 0;
 
   async function loadExplanation(retry = false): Promise<void> {
-    if (!FINDER_F4_ENABLED || !expected) return;
+    if (!expected) return;
     const key = identityKey;
     const id64 = system.id64;
     const identity = expected;
@@ -124,70 +123,68 @@
   {/if}
 {/snippet}
 
-{#if FINDER_F4_ENABLED}
-  <section
-    class="archetype-explanation"
-    data-archetype-explanation
-    aria-label={`Why ${system.name ?? 'this system'} got its score`}
-  >
-    {#if !expected || explanation?.kind === 'explanation_unavailable'}
-      <p role="status">
-        The reasons for this score can't be shown: the scores have been updated
-        since this list was made. Search again to see them.
-      </p>
-    {:else if explanation === null}
-      <p role="status">Loading why it scored this…</p>
-    {:else if explanation.kind === 'error'}
-      <p role="alert">
-        {explanation.status === 404
-          ? 'This system has no colony type explanation yet.'
-          : 'Colony type explanations are temporarily unavailable.'}
-      </p>
-      <button
-        type="button"
-        class="quiet-button"
-        onclick={() => loadExplanation(true)}>Try again</button
-      >
-    {:else if lead}
-      <div data-explanation-archetype={lead.key} data-explanation-lead>
-        <h3 id={`${id}-lead`}>
-          Why {archetypeLabel(lead.key)} scores {lead.score}
-        </h3>
-        {@render reasons(lead)}
-      </div>
-      <button
-        type="button"
-        class="quiet-button explanation-toggle"
-        data-archetype-explanation-toggle
-        aria-expanded={othersOpen}
-        aria-controls={othersId}
-        onclick={() => (othersOpenFor = othersOpen ? null : identityKey)}
-      >
-        Every other colony type
-      </button>
-      <div id={othersId} hidden={!othersOpen}>
-        {#if othersOpen}
-          {#each others as entry (entry.key)}
-            <section
-              class="other-type"
-              data-explanation-archetype={entry.key}
-              aria-labelledby={`${id}-${entry.key}`}
-            >
-              <h3 id={`${id}-${entry.key}`}>
-                {archetypeLabel(entry.key)}
-                <span class="explanation-score">{entry.score}</span>
-                <span class="tier-badge kit-chip" data-tier={entry.tier}
-                  >{tierLabel(entry.tier)}</span
-                >
-              </h3>
-              {@render reasons(entry)}
-            </section>
-          {/each}
-        {/if}
-      </div>
-    {/if}
-  </section>
-{/if}
+<section
+  class="archetype-explanation"
+  data-archetype-explanation
+  aria-label={`Why ${system.name ?? 'this system'} got its score`}
+>
+  {#if !expected || explanation?.kind === 'explanation_unavailable'}
+    <p role="status">
+      The reasons for this score can't be shown: the scores have been updated
+      since this list was made. Search again to see them.
+    </p>
+  {:else if explanation === null}
+    <p role="status">Loading why it scored this…</p>
+  {:else if explanation.kind === 'error'}
+    <p role="alert">
+      {explanation.status === 404
+        ? 'This system has no colony type explanation yet.'
+        : 'Colony type explanations are temporarily unavailable.'}
+    </p>
+    <button
+      type="button"
+      class="quiet-button"
+      onclick={() => loadExplanation(true)}>Try again</button
+    >
+  {:else if lead}
+    <div data-explanation-archetype={lead.key} data-explanation-lead>
+      <h3 id={`${id}-lead`}>
+        Why {archetypeLabel(lead.key)} scores {lead.score}
+      </h3>
+      {@render reasons(lead)}
+    </div>
+    <button
+      type="button"
+      class="quiet-button explanation-toggle"
+      data-archetype-explanation-toggle
+      aria-expanded={othersOpen}
+      aria-controls={othersId}
+      onclick={() => (othersOpenFor = othersOpen ? null : identityKey)}
+    >
+      Every other colony type
+    </button>
+    <div id={othersId} hidden={!othersOpen}>
+      {#if othersOpen}
+        {#each others as entry (entry.key)}
+          <section
+            class="other-type"
+            data-explanation-archetype={entry.key}
+            aria-labelledby={`${id}-${entry.key}`}
+          >
+            <h3 id={`${id}-${entry.key}`}>
+              {archetypeLabel(entry.key)}
+              <span class="explanation-score">{entry.score}</span>
+              <span class="tier-badge kit-chip" data-tier={entry.tier}
+                >{tierLabel(entry.tier)}</span
+              >
+            </h3>
+            {@render reasons(entry)}
+          </section>
+        {/each}
+      {/if}
+    </div>
+  {/if}
+</section>
 
 <style>
   .archetype-explanation {

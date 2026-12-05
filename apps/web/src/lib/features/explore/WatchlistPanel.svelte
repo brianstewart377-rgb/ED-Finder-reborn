@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { WatchlistEntry } from '$lib/api/client';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import type { Id64 } from '$lib/domain/id64';
   import { usePersistenceContext } from '$lib/persistence/context';
   import type { CompareEntry, PinnedEntry } from '$lib/persistence/storage';
@@ -46,19 +44,14 @@
   const watchedIds = $derived(
     new Set(watched.map((entry) => entry.system_id64)),
   );
-  const pinScoresComparable = $derived(
-    !FINDER_F4_ENABLED || comparableOverallScores($pins.value),
-  );
+  const pinScoresComparable = $derived(comparableOverallScores($pins.value));
   const watchScoresComparable = $derived(
-    !FINDER_F4_ENABLED ||
-      comparableOverallScores(watched.map(snapshotFromWatchlist)),
+    comparableOverallScores(watched.map(snapshotFromWatchlist)),
   );
   $effect(() => {
-    if (FINDER_F4_ENABLED) {
-      if (pinSort === 'development' && !pinScoresComparable) pinSort = 'recent';
-      if (watchSort === 'development' && !watchScoresComparable)
-        watchSort = 'recent';
-    }
+    if (pinSort === 'development' && !pinScoresComparable) pinSort = 'recent';
+    if (watchSort === 'development' && !watchScoresComparable)
+      watchSort = 'recent';
   });
   const sortedPins = $derived(
     [...$pins.value].sort((a, b) =>
@@ -101,14 +94,6 @@
       return null;
     return Math.hypot(...coords);
   }
-  function referenceDistance(
-    entry: Record<string, unknown> | WatchlistEntry,
-  ): number | null {
-    // Legacy pin snapshots use distance 0 as the sentinel for a galaxy-wide
-    // search with no reference; treat it as unavailable (matches compare-metrics).
-    const value = numeric((entry as Record<string, unknown>).distance);
-    return value !== null && value > 0 ? value : null;
-  }
   function populationLabel(
     entry: Record<string, unknown> | WatchlistEntry,
   ): string {
@@ -126,11 +111,9 @@
   function score(
     entry: Record<string, unknown> | WatchlistEntry,
   ): number | null {
-    if (FINDER_F4_ENABLED)
-      return numeric(
-        (entry as Record<string, unknown>).overall_development_potential,
-      );
-    return numeric(entry.archetype_score) ?? numeric(entry.score);
+    return numeric(
+      (entry as Record<string, unknown>).overall_development_potential,
+    );
   }
   function dateValue(value: unknown): number {
     return typeof value === 'string' ? Date.parse(value) || 0 : 0;
@@ -156,11 +139,7 @@
       .join(', ');
   }
   function label(value: unknown): string | null {
-    return typeof value === 'string' && value
-      ? FINDER_F4_ENABLED
-        ? archetypeLabel(value)
-        : value.replaceAll('_', ' ')
-      : null;
+    return typeof value === 'string' && value ? archetypeLabel(value) : null;
   }
   function archetype(entry: PinnedEntry | WatchlistEntry): string {
     return (
@@ -189,7 +168,6 @@
   }
   function followInspect(event: MouseEvent, id64: Id64): void {
     if (
-      !FINDER_F4_ENABLED ||
       event.button !== 0 ||
       event.metaKey ||
       event.ctrlKey ||
@@ -234,9 +212,7 @@
           <option value="recent">Recently pinned</option><option value="name"
             >Name</option
           ><option value="development" disabled={!pinScoresComparable}
-            >{FINDER_F4_ENABLED
-              ? 'Best Colony Potential: highest first'
-              : 'Development: highest first'}</option
+            >Best Colony Potential: highest first</option
           ><option value="distance">Distance from Sol: nearest first</option>
         </select>
       </label>
@@ -252,7 +228,7 @@
         >
       {/if}
     </header>
-    {#if FINDER_F4_ENABLED && sortedPins.length > 0 && !pinScoresComparable}
+    {#if sortedPins.length > 0 && !pinScoresComparable}
       <p>
         Score sorting is unavailable for older saves or different ranking
         versions.
@@ -293,10 +269,9 @@
           <thead
             ><tr
               ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
-                scope="col"
-                >{FINDER_F4_ENABLED ? 'Saved scores' : 'Development'}</th
+                scope="col">Saved scores</th
               ><th scope="col">Colony type</th><th scope="col"
-                >{FINDER_F4_ENABLED ? 'Saved distance' : 'Dist. from ref.'}</th
+                >Saved distance</th
               ><th scope="col">Captured at</th><th scope="col">Links</th><th
                 scope="col">Actions</th
               ></tr
@@ -308,12 +283,8 @@
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
                 <th scope="row"
                   ><a
-                    href={FINDER_F4_ENABLED
-                      ? inspectHref(entry.id64, page.url)
-                      : resolve(`/inspect?system=${entry.id64}`)}
-                    onclick={FINDER_F4_ENABLED
-                      ? (event) => followInspect(event, entry.id64)
-                      : undefined}
+                    href={inspectHref(entry.id64, page.url)}
+                    onclick={(event) => followInspect(event, entry.id64)}
                     aria-label={`Inspect ${entry.name}`}>{entry.name}</a
                   >{#if entry.is_colonised}<span class="detail-line"
                       >Colonised</span
@@ -327,11 +298,7 @@
                     >{/if}</td
                 >
                 <td>
-                  {#if FINDER_F4_ENABLED}
-                    {snapshotScoreSummary(entry)}
-                  {:else}
-                    {score(entry) ?? 'Unknown'}
-                  {/if}
+                  {snapshotScoreSummary(entry)}
                 </td>
                 <td
                   >{archetype(entry)}{#if label(entry.secondary_archetype)}<span
@@ -340,19 +307,13 @@
                     >{/if}</td
                 >
                 <td>
-                  {#if FINDER_F4_ENABLED}
-                    {snapshotDistance(entry) !== null
-                      ? `${snapshotDistance(entry)?.toFixed(2)} LY`
-                      : 'Unknown'}
-                    <span class="detail-line"
-                      >{distanceReferenceLabel(entry) ??
-                        'Reference unknown'}</span
-                    >
-                  {:else}
-                    {referenceDistance(entry) !== null
-                      ? `${referenceDistance(entry)?.toFixed(1)} ly`
-                      : 'Unknown'}
-                  {/if}
+                  {snapshotDistance(entry) !== null
+                    ? `${snapshotDistance(entry)?.toFixed(2)} LY`
+                    : 'Unknown'}
+                  <span class="detail-line"
+                    >{distanceReferenceLabel(entry) ??
+                      'Reference unknown'}</span
+                  >
                 </td>
                 <td>
                   {#if snapshotCapturedAt(entry)}
@@ -430,9 +391,7 @@
           <option value="recent">Recently added</option><option value="name"
             >Name</option
           ><option value="development" disabled={!watchScoresComparable}
-            >{FINDER_F4_ENABLED
-              ? 'Best Colony Potential: highest first'
-              : 'Development: highest first'}</option
+            >Best Colony Potential: highest first</option
           ><option value="distance">Distance from Sol: nearest first</option>
         </select>
       </label>
@@ -445,7 +404,7 @@
         onclick={() => watchlist.query.refetch()}>Refresh watchlist</button
       >
     </header>
-    {#if FINDER_F4_ENABLED && watched.length > 0 && !watchScoresComparable}
+    {#if watched.length > 0 && !watchScoresComparable}
       <p>
         These scores can't be sorted by potential: they come from different
         versions of Find's scores, or the version is not known.
@@ -490,11 +449,8 @@
             ><tr
               ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
                 scope="col">Population</th
-              ><th scope="col"
-                >{FINDER_F4_ENABLED ? 'Saved scores' : 'Development'}</th
-              ><th scope="col">Colony type</th><th scope="col">Added</th><th
-                scope="col">Actions</th
-              ></tr
+              ><th scope="col">Saved scores</th><th scope="col">Colony type</th
+              ><th scope="col">Added</th><th scope="col">Actions</th></tr
             ></thead
           >
           <tbody>
@@ -503,12 +459,8 @@
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
                 <th scope="row"
                   ><a
-                    href={FINDER_F4_ENABLED
-                      ? inspectHref(entry.system_id64, page.url)
-                      : resolve(`/inspect?system=${entry.system_id64}`)}
-                    onclick={FINDER_F4_ENABLED
-                      ? (event) => followInspect(event, entry.system_id64)
-                      : undefined}
+                    href={inspectHref(entry.system_id64, page.url)}
+                    onclick={(event) => followInspect(event, entry.system_id64)}
                     aria-label={`Inspect ${entry.name}`}>{entry.name}</a
                   >{#if entry.is_colonised}<span class="detail-line"
                       >Colonised</span
@@ -522,11 +474,7 @@
                     >{/if}</td
                 >
                 <td>{populationLabel(entry)}</td>
-                <td
-                  >{FINDER_F4_ENABLED
-                    ? snapshotScoreSummary(snapshotFromWatchlist(entry))
-                    : (score(entry) ?? 'Unknown')}</td
-                >
+                <td>{snapshotScoreSummary(snapshotFromWatchlist(entry))}</td>
                 <td
                   >{archetype(entry)}{#if label(entry.secondary_archetype)}<span
                       class="detail-line"

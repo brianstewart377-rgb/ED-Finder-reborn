@@ -62,8 +62,7 @@ jobs:
             build_args: ""
           - name: web
             dockerfile: apps/web/Dockerfile
-            # The Finder archetype screen is switched on in released builds.
-            build_args: VITE_FINDER_F4_ENABLED=1
+            build_args: ""
           - arch: amd64
             runner: ubuntu-latest
           - arch: arm64
