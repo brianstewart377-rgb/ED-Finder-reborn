@@ -47,7 +47,7 @@ Eight steps. Six are done: since 4 December Find opens on the new page
 | 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
 | 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
-| 7 | The system page and Compare use the new facts | **Next** |
+| 7 | The system page and Compare use the new facts | **Now** (below) |
 | 8 | Retire the old scores, tier letters and colony types | To do |
 
 Checked on 2 December, before step 6 was started:
@@ -144,6 +144,20 @@ Step 6 is built in parts:
   the map fills the tab: in a window 934 pixels tall the map is about 700
   pixels tall, where it was 405. The "System map" heading row has gone
   (the tab says what it is); the number of bodies is in the list's line.
+
+Step 7 is built in parts:
+
+- **One system's economies** (5 December): the API answers
+  `GET /api/find/economy/system/{id64}` with every economy a body of the
+  system suits, strongest first, each with its best body and its numbers,
+  as a card has them (the first are the card's own). Worked out from the
+  galaxy tables for the one system asked about, as a card is, and only for
+  systems Find keeps facts for (within 500 ly of an inhabited system);
+  another gets 404. Kept for an hour.
+- **To do:** Inspect's colony-potential panel becomes a table of those
+  economies; then Compare shows them side by side, and its always-blank
+  rows go. Their test answers are recorded from the live site once the
+  API above is deployed.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

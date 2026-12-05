@@ -285,8 +285,9 @@ class EconomyCard(BaseModel):
 
     # One for an economy or a pair; with no economy asked for, the system's
     # two strongest economies and any that stand level with the second,
-    # each with its own body. Empty where the system has no body that suits,
-    # or no known bodies.
+    # each with its own body; for one system's own page, every economy a
+    # body suits, strongest first. Empty where the system has no body that
+    # suits, or no known bodies.
     picks:      list[CardPick]
     # Always empty: the economies level with the last shown are picks
     # themselves. Kept so that a page loaded before still reads the answer.
@@ -422,5 +423,24 @@ class EconomySearchResponse(BaseModel):
     lists:     Optional[EconomyListsState] = None
     # Each rule the cards cite, in words; and the guide's pages for what a
     # card says beside its numbers (find_card.GUIDE_PAGES).
+    rules:       dict[str, RuleExplanation] = Field(default_factory=dict)
+    guide_pages: dict[str, list[int]] = Field(default_factory=dict)
+
+
+class EconomySystemResponse(BaseModel):
+    """One system, for its own page (Inspect) and for Compare: every economy
+    a body of it suits, strongest first, each with its best body and its
+    numbers (``find_card.system_card``)."""
+    model_config = ConfigDict(extra='forbid')
+
+    id64: int
+    id:   str
+    # Its picks have level_with_previous set; in_step compares the galaxy
+    # tables, read now, with the system's row of Find's facts.
+    card: EconomyCard
+    facts:    EconomyFactsState
+    query_ms: int
+    # Each rule the card cites, in words; and the guide's pages for what a
+    # card says beside its numbers.
     rules:       dict[str, RuleExplanation] = Field(default_factory=dict)
     guide_pages: dict[str, list[int]] = Field(default_factory=dict)
