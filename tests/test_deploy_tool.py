@@ -246,6 +246,84 @@ ECONOMY_SEARCH = "/api/find/economy"
 WARM_COUNT = 45
 
 
+@pytest.fixture(autouse=True)
+def waits(monkeypatch) -> list:
+    """The warm-up's waits, recorded and not waited: a test runs at once."""
+    waited: list = []
+    monkeypatch.setattr(tool, "_sleep", waited.append)
+    return waited
+
+
+class Clock:
+    """A clock that moves only when the warm-up waits: each search answers
+    at once."""
+
+    def __init__(self) -> None:
+        self.time = 1000.0
+        self.waits: list = []
+
+    def now(self) -> float:
+        return self.time
+
+    def sleep(self, seconds: float) -> None:
+        self.waits.append(seconds)
+        self.time += seconds
+
+
+def test_warm_asks_no_more_searches_a_minute_than_the_api_allows(fake_site, monkeypatch, capsys):
+    """On 5 December the first warm-up of 45 searches on the Pi was refused
+    from the 31st on: the API lets one address ask 30 a minute."""
+    os.environ.setdefault("CORS_ORIGINS", "https://deploy-tool-test.invalid")
+    from edfinder_api.config import settings as api
+
+    count, per = api.rate_limit_search.split("/")
+    assert per == "minute"
+    assert tool.WARM_SEARCHES_PER_MINUTE < int(count)
+    assert tool.WARM_SPACING_SECONDS == 3
+    clock = Clock()
+    monkeypatch.setattr(tool, "_now", clock.now)
+    monkeypatch.setattr(tool, "_sleep", clock.sleep)
+    site = warm_site(fake_site)
+    started = []
+    real = tool.warm_one
+
+    def asked(*arguments):
+        started.append(clock.now())
+        return real(*arguments)
+
+    monkeypatch.setattr(tool, "warm_one", asked)
+    tool.command_warm(warm_settings(site))
+    assert len(started) == WARM_COUNT
+    # One every 3 s from the first: never more than 20 in any minute.
+    assert [round(moment - started[0], 6) for moment in started] == [3.0 * n for n in range(WARM_COUNT)]
+    assert max(sum(1 for moment in started if first <= moment < first + 60) for first in started) == 20
+    assert capsys.readouterr().out.splitlines()[-1] == "OK: Find is warmed up. Nothing was changed."
+
+
+def test_warm_waits_a_minute_when_the_api_says_too_many(fake_site, monkeypatch, capsys):
+    clock = Clock()
+    monkeypatch.setattr(tool, "_now", clock.now)
+    monkeypatch.setattr(tool, "_sleep", clock.sleep)
+    answered = (200, json.dumps({"results": [], "total": 3, "total_is_capped": False}))
+    site = warm_site(fake_site, **{ECONOMY_SEARCH: [(429, "{}"), answered]})
+    tool.command_warm(warm_settings(site))
+    printed = capsys.readouterr().out.splitlines()
+    assert printed[0].startswith("Any economy, galaxy-wide, 250 ly")
+    assert printed[0].endswith("FAILED: answered 429: too many searches asked; asking once more in 60 s")
+    assert printed[1].endswith("3 found")
+    # A minute before it asks again, then 3 s between the rest.
+    assert clock.waits[0] == 60
+    assert set(clock.waits[1:]) == {3.0}
+    assert printed[-1] == "OK: Find is warmed up. Nothing was changed."
+    # Refused twice, it counts as failed, as any other failure does.
+    capsys.readouterr()
+    site = warm_site(fake_site, **{ECONOMY_SEARCH: (429, "{}")})
+    with pytest.raises(tool.DeployError, match="%d of %d searches failed" % (WARM_COUNT, WARM_COUNT)):
+        tool.command_warm(warm_settings(site))
+    assert capsys.readouterr().out.splitlines()[1].endswith(
+        "FAILED again: answered 429: too many searches asked")
+
+
 def warm_site(fake_site, **overrides) -> FakeSite:
     """A site that answers every search warm asks, and nothing else."""
     answers = {ECONOMY_SEARCH: (200, json.dumps(
