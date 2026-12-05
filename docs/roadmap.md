@@ -49,7 +49,7 @@ Eight steps. Seven are done: since 4 December Find opens on the new page
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
 | 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
 | 7 | The system page and Compare use the new facts | Done 5 December (below) |
-| 8 | Retire the old scores, tier letters and colony types | **Next** |
+| 8 | Retire the old scores, tier letters and colony types | **Under way** (below) |
 
 Checked on 2 December, before step 6 was started:
 
@@ -177,6 +177,19 @@ Step 7 is built in parts:
   are read afresh from Find's facts each time (Refresh reads them again);
   the old scores, tiers and colony types are not shown. The watchlist and
   pins still show a saved score in words until step 8.
+
+Step 8 is done in four parts, in this order, so that nothing still asks for
+what is taken away:
+
+1. The deploy tool's Find check (run before each release goes live) and the
+   Pi report's Find timing ask Find by economy, not the colony types' Find
+   (5 December). The owner swaps the deploy tool and the Pi report once.
+2. The colony types' Find goes from the site; an old Find address opens Find
+   by economy, and the watchlist and pins stop showing saved scores in words.
+3. The nightly work stops scoring colony types, and that code, the Ratings V4
+   code and the old Find's API routes are deleted.
+4. Last, after a fresh backup, a migration drops the old scores table and its
+   indexes. The owner applies it on the Pi.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

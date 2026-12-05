@@ -555,36 +555,67 @@ def smoke(origin: str, sha: str) -> None:
         raise DeployError("the web page is not build %s" % sha[:12])
 
 
-# Three real searches, one for each way Find reads the database: the ranking
-# for one colony type, the galaxy-wide list, and nearest-first around Sol,
-# where most systems are inhabited. Each is asked with the settings the web
-# app sends, written the way it writes them: on 14 November 2026 every
-# ranking the web app asked for was refused, because the API could not read
-# "reach_ly=250" from a web address, while this check, which left the
-# setting out, passed. An older build ignores a setting it does not know.
+# Three real searches, one for each way Find reads the database, asked of Find
+# by economy, the Find the site opens on since 4 December 2026: not near any
+# one system with no economy chosen, the list for one economy, and
+# nearest-first around Sol, where most systems are inhabited. Each is asked
+# the way the web app writes it (selectEconomyRequest in apps/web): on
+# 14 November 2026 every ranking the web app asked for was refused, while a
+# check that wrote its settings differently passed. The colony types' Find,
+# which this check asked until 5 December, is being retired (ratings
+# rebuild, step 8).
+FIND_SEARCH = "/api/find/economy"
 FIND_SEARCHES: Tuple[Tuple[str, str, Optional[Dict[str, Any]], bool], ...] = (
-    ("ranking for one colony type",
-     "/api/archetypes/rankings?archetype=flexible&min_score=60&limit=5&offset=0&reach_ly=250",
-     None, True),
-    ("galaxy-wide search",
-     "/api/local/search", {"galaxy_wide": True, "size": 5, "from": 0, "reach_ly": 250}, True),
-    ("nearest-first search around Sol",
-     "/api/local/search",
-     {"reference_coords": {"x": 0.0, "y": 0.0, "z": 0.0},
-      "filters": {"distance": {"max": 100}},
-      "sort_by": "distance", "size": 5, "from": 0, "reach_ly": 250}, False),
+    ("search with no economy", FIND_SEARCH,
+     {"scope": "band", "economies": [], "reach_ly": 250, "size": 5, "from": 0}, True),
+    ("search for Refinery", FIND_SEARCH,
+     {"scope": "band", "economies": ["Refinery"], "order": "strongest", "reach_ly": 250,
+      "size": 5, "from": 0}, True),
+    ("nearest-first search around Sol", FIND_SEARCH,
+     {"scope": "near", "economies": [], "reference_coords": {"x": 0, "y": 0, "z": 0},
+      "radius_ly": 100, "reach_ly": 250, "size": 5, "from": 0}, False),
 )
 FIND_TIMEOUT_SECONDS = 30
+# Find by economy answers 503 with one of these words while its facts or its
+# lists are not there yet for this build: before the first fill, and after a
+# release that changes how the numbers are laid out, until the nightly work
+# has written them again. That work runs from the live build, so such a
+# release must be allowed to go live: the check says so instead of failing
+# it. (tests/test_deploy_tool.py checks these against the API's answers.)
+FIND_WAITING = ("Find's facts for each system", "Find's lists across the band")
 FIND_HIDDEN = ("inhabited", "being_claimed")
 
 
-def find_check(origin: str) -> None:
+def waiting_for_the_nightly_work(status: int, body: bytes) -> Optional[str]:
+    """What Find by economy said, when a 503 says it waits for the nightly work."""
+    if status != 503:
+        return None
+    try:
+        detail = json.loads(body).get("detail")
+    except (ValueError, AttributeError):
+        return None
+    if isinstance(detail, str) and detail.startswith(FIND_WAITING):
+        return detail[:300]
+    return None
+
+
+def find_check(origin: str) -> str:
     """Find must answer real searches, and must not list a system that is
-    inhabited or being claimed. Needs a database with Finder data."""
+    inhabited or being claimed. Needs a database with Finder data.
+
+    Returns what to say about it. A search Find answers with "waiting for
+    the nightly work" (FIND_WAITING) is not a failure, and is said."""
     hint = ("\n    If this machine's database has no Finder data yet, set "
             "EDFINDER_FIND_CHECK=0 in deploy.conf.")
+    answered = 0
+    waiting: List[str] = []
     for name, path, payload, must_find in FIND_SEARCHES:
         status, body = http_get(origin, path, timeout=FIND_TIMEOUT_SECONDS, payload=payload)
+        why = waiting_for_the_nightly_work(status, body)
+        if why is not None:
+            if why not in waiting:
+                waiting.append(why)
+            continue
         if status != 200:
             raise DeployError("Find: the %s answered %d%s" % (name, status, hint))
         try:
@@ -602,6 +633,11 @@ def find_check(origin: str) -> None:
                 raise DeployError(
                     "Find: the %s listed %s, which is %s" % (
                         name, str(result.get("name"))[:60], status_of.replace("_", " ")))
+        answered += 1
+    if not waiting:
+        return "Find answered %d searches" % answered
+    return "Find answered %d of %d searches; the others wait for the nightly work (%s)" % (
+        answered, len(FIND_SEARCHES), " ".join(waiting))
 
 
 # -- warming Find up ----------------------------------------------------------------
@@ -839,8 +875,7 @@ def trial(settings: Settings, release: Release) -> None:
         compose_up(settings, project, release, settings.trial_bind, "no")
         wait_ready(origin_of(settings.trial_bind), release.sha, settings.ready_seconds)
         smoke(origin_of(settings.trial_bind), release.sha)
-        if settings.find_check:
-            find_check(origin_of(settings.trial_bind))
+        found = find_check(origin_of(settings.trial_bind)) if settings.find_check else ""
     except DeployError as error:
         tail = logs_tail(project + "-api")
         raise DeployError("the test start failed: %s\n    Last lines from its API:\n%s" % (
@@ -848,7 +883,7 @@ def trial(settings: Settings, release: Release) -> None:
     finally:
         remove_trial(settings)
     say("  passed: page, health, API description and sign-in state all correct%s." % (
-        ", and Find answered three searches" if settings.find_check else ""))
+        ", and " + found if found else ""))
 
 
 def stop_originals(state: State, containers: List[Dict[str, Any]]) -> List[Dict[str, str]]:

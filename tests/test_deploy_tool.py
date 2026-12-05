@@ -124,7 +124,7 @@ def test_only_setting_names_are_taken_from_an_env_file(tmp_path):
 
 # -- health and smoke checks against a tiny local server -----------------------------
 
-RANKINGS = "/api/archetypes/rankings?archetype=flexible&min_score=60&limit=5&offset=0&reach_ly=250"
+FIND = "/api/find/economy"
 
 
 class FakeSite:
@@ -136,9 +136,8 @@ class FakeSite:
             "/openapi.json": (200, json.dumps({"paths": {"/api/health": {},
                                                          "/api/v1/auth/session": {}}})),
             "/api/v1/auth/session": (200, json.dumps({"authenticated": False, "user": None})),
-            RANKINGS: (200, json.dumps({"results": [{"name": "A", "claim_status": "free"}]})),
-            "/api/local/search": (200, json.dumps(
-                {"results": [{"name": "B", "claim_status": "claim_ended_unknown"}]})),
+            FIND: (200, json.dumps({"results": [{"name": "A", "claim_status": "free"},
+                                                {"name": "B", "claim_status": "claim_ended_unknown"}]})),
         }
         self.answers.update(overrides)
         self.posted: list = []
@@ -198,44 +197,157 @@ def test_healthy_release_passes_every_check(fake_site):
     tool.smoke(site.origin, SHA)
 
 
-def test_find_check_runs_three_real_searches(fake_site):
+def test_find_check_runs_three_real_searches_of_find_by_economy(fake_site):
+    """As the web app asks them (selectEconomyRequest in apps/web): not near
+    any one system with no economy, one economy's list, and nearest-first
+    around Sol. The colony types' Find is no longer asked (step 8)."""
     site = fake_site()
     tool.find_check(site.origin)
-    assert [(path, kind) for path, kind, _ in site.posted] == [
-        ("/api/local/search", "application/json")] * 2
-    galaxy, nearest = (body for _, _, body in site.posted)
-    assert galaxy == {"galaxy_wide": True, "size": 5, "from": 0, "reach_ly": 250}
-    assert nearest["sort_by"] == "distance"
-    assert nearest["reference_coords"] == {"x": 0.0, "y": 0.0, "z": 0.0}
-    assert nearest["reach_ly"] == 250
+    assert [(path, kind) for path, kind, _ in site.posted] == [(FIND, "application/json")] * 3
+    anywhere, refinery, nearest = (body for _, _, body in site.posted)
+    assert anywhere == {"scope": "band", "economies": [], "reach_ly": 250, "size": 5, "from": 0}
+    assert refinery == {"scope": "band", "economies": ["Refinery"], "order": "strongest",
+                        "reach_ly": 250, "size": 5, "from": 0}
+    assert nearest == {"scope": "near", "economies": [], "reference_coords": {"x": 0, "y": 0, "z": 0},
+                       "radius_ly": 100, "reach_ly": 250, "size": 5, "from": 0}
+    assert not any("archetypes" in path or "local/search" in path for path, _, _ in site.posted)
 
 
-def test_find_check_accepts_a_build_from_before_the_claim_rule(fake_site):
-    """Rolling back to an older build must still pass: its results carry no
-    claim status at all."""
-    old = (200, json.dumps({"results": [{"name": "Old"}]}))
-    tool.find_check(fake_site(**{RANKINGS: old, "/api/local/search": old}).origin)
+def test_find_check_asks_what_the_api_accepts():
+    """Each search is a request the API's own model takes, as sent."""
+    os.environ.setdefault("CORS_ORIGINS", "https://deploy-tool-test.invalid")
+    from edfinder_api.models_find_economy import EconomySearchRequest
+
+    for _, path, body, _ in tool.FIND_SEARCHES:
+        assert path == "/api/find/economy"
+        EconomySearchRequest.model_validate(body)
+
+
+def test_find_check_accepts_answers_that_carry_no_claim_status(fake_site):
+    """Rolling back to an older build must still pass: results with no claim
+    status at all are not hidden ones."""
+    tool.find_check(fake_site(**{FIND: (200, json.dumps({"results": [{"name": "Old"}]}))}).origin)
 
 
 def results(*rows) -> tuple:
     return 200, json.dumps({"results": list(rows)})
 
 
-@pytest.mark.parametrize("overrides, message", [
-    ({RANKINGS: (503, "{}")}, "ranking for one colony type answered 503"),
-    ({"/api/local/search": (503, "{}")}, "galaxy-wide search answered 503"),
-    ({RANKINGS: (200, "not json")}, "did not answer with JSON"),
-    ({RANKINGS: (200, json.dumps({"rows": []}))}, "without a list of results"),
-    ({RANKINGS: results()}, "found no systems"),
-    ({RANKINGS: results({"name": "Sol", "claim_status": "inhabited"})},
-     "listed Sol, which is inhabited"),
-    ({"/api/local/search": results({"name": "Depot", "claim_status": "being_claimed"})},
-     "listed Depot, which is being claimed"),
+FOUND = results({"name": "A", "claim_status": "free"})
+
+
+@pytest.mark.parametrize("answers, message", [
+    ([(503, "{}")], "search with no economy answered 503"),
+    ([FOUND, (503, "{}")], "search for Refinery answered 503"),
+    ([(200, "not json")], "search with no economy did not answer with JSON"),
+    ([(200, json.dumps({"rows": []}))], "without a list of results"),
+    ([FOUND, results()], "search for Refinery found no systems"),
+    ([results({"name": "Sol", "claim_status": "inhabited"})], "listed Sol, which is inhabited"),
+    ([FOUND, FOUND, results({"name": "Depot", "claim_status": "being_claimed"})],
+     "nearest-first search around Sol listed Depot, which is being claimed"),
 ])
 def test_find_check_fails_when_find_is_broken_or_lists_a_hidden_system(
-        fake_site, overrides, message):
+        fake_site, answers, message):
     with pytest.raises(tool.DeployError, match=message):
-        tool.find_check(fake_site(**overrides).origin)
+        tool.find_check(fake_site(**{FIND: list(answers)}).origin)
+
+
+def test_find_check_finding_nothing_near_sol_is_no_failure(fake_site):
+    """Most systems near Sol are inhabited: the third search may find none."""
+    assert tool.find_check(fake_site(**{FIND: [FOUND, FOUND, results()]}).origin) == (
+        "Find answered 3 searches")
+
+
+def waiting(detail: str) -> tuple:
+    return 503, json.dumps({"detail": detail})
+
+
+def test_find_check_says_so_when_find_waits_for_the_nightly_work(fake_site):
+    """After a release that changes how the numbers are laid out, Find waits
+    for the nightly work, which runs from the live build: such a release must
+    still go live, and the check says why it could not search."""
+    lists = waiting("Find's lists across the band were made for another build of ED-Finder; "
+                    "the next nightly run makes them again.")
+    said = tool.find_check(fake_site(**{FIND: [lists, FOUND, FOUND]}).origin)
+    assert said == ("Find answered 2 of 3 searches; the others wait for the nightly work "
+                    "(Find's lists across the band were made for another build of ED-Finder; "
+                    "the next nightly run makes them again.)")
+    facts = waiting("Find's facts for each system were worked out for another build of "
+                    "ED-Finder; the next nightly run starts them again.")
+    said = tool.find_check(fake_site(**{FIND: [facts]}).origin)
+    assert said.startswith("Find answered 0 of 3 searches; the others wait for the nightly work ")
+    assert said.count("Find's facts") == 1, "the same answer is said once"
+
+
+@pytest.mark.parametrize("answer", [
+    waiting("Server busy, try again shortly"),
+    waiting("The galaxy tables are not published in this database yet."),
+    (503, "not json"),
+    (503, json.dumps(["Find's facts for each system"])),
+])
+def test_find_check_fails_on_any_other_503(fake_site, answer):
+    with pytest.raises(tool.DeployError, match="search with no economy answered 503"):
+        tool.find_check(fake_site(**{FIND: [answer]}).origin)
+
+
+def api_waiting_answers() -> list:
+    """Every 503 Find by economy gives while its facts or lists are not there
+    for this build, made by the API's own code."""
+    import asyncio
+
+    os.environ.setdefault("CORS_ORIGINS", "https://deploy-tool-test.invalid")
+    import asyncpg
+    from fastapi import HTTPException
+
+    from edfinder_api import find_economy
+
+    other = "rulebook-0/facts-0"
+    mine = "rulebook-0/" + find_economy.LAYOUT
+
+    class Connection:
+        def __init__(self, fills=None, current=None, missing=False):
+            self.fills, self.current, self.missing = fills, current, missing
+
+        async def fetch(self, *args):
+            if self.missing:
+                raise asyncpg.exceptions.UndefinedTableError("missing")
+            return self.fills
+
+        async def fetchrow(self, *args):
+            if self.missing:
+                raise asyncpg.exceptions.UndefinedTableError("missing")
+            return self.current
+
+        async def fetchval(self, *args):
+            return 41_000_000
+
+    def fill(version, finished):
+        return {"fill_id": 1, "version": version, "systems": 5, "finished_at": finished}
+
+    asked = [
+        find_economy.facts_state(Connection(missing=True)),
+        find_economy.facts_state(Connection(fills=[])),
+        find_economy.facts_state(Connection(fills=[fill(mine, None)])),
+        find_economy.facts_state(Connection(fills=[fill(other, object())])),
+        find_economy.lists_state(Connection(missing=True), 0),
+        find_economy.lists_state(Connection(current=None), 0),
+        find_economy.lists_state(Connection(current={"build_id": 1, "version": other}), 0),
+    ]
+    answers = []
+    for coroutine in asked:
+        with pytest.raises(HTTPException) as refused:
+            asyncio.run(coroutine)
+        answers.append((refused.value.status_code, refused.value.detail))
+    return answers
+
+
+def test_find_check_knows_every_answer_the_api_gives_while_it_waits():
+    answers = api_waiting_answers()
+    assert len(answers) == 7
+    for status, detail in answers:
+        assert status == 503
+        recognised = tool.waiting_for_the_nightly_work(status, json.dumps({"detail": detail}).encode())
+        assert recognised == detail, detail
 
 
 # -- warming Find up -------------------------------------------------------------------
