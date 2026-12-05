@@ -17,6 +17,7 @@ import {
   type FakeMap,
 } from '$lib/galaxy-map/fake-almanac';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { recorded } from './economy-fixtures';
 import ExploreWorkloadTestHost from './ExploreWorkloadTestHost.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
 
@@ -41,9 +42,7 @@ vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
-  searchExploreSystems: vi.fn(),
   findByEconomy: vi.fn(),
-  getArchetypeRankings: vi.fn(),
   getSystem: vi.fn(),
   getSystemSummary: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
@@ -52,54 +51,41 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getAuthSession: vi.fn(),
 }));
 
-const systems: api.ExploreSystem[] = [1, 2].map((index) => ({
-  id64: parseId64(`900719925474100${index}`),
-  name: `Workload ${index}`,
-  coords: { x: index * 10, y: index, z: index * 20 },
-  main_star_type: 'G',
-  overall_development_potential: 90 - index,
-  ranking_score: 90 - index,
-  score_kind: 'overall_potential',
-}));
-const ranking: api.RankingProvenance = {
-  ranking_version: 'v3-colony-potential-2',
-  ranking_sha256: 'ranking-sha',
-  derived_generation_id: 'generation-id',
-  publication_sequence: 1,
-  archetype_version: 'archetype-version',
-  archetype_manifest_sha256: 'manifest-sha',
-  archetype_model_sha256: 'model-sha',
-};
+// Find's answers are the live site's (./economy-fixtures): the first two
+// systems of the band with no economy chosen, cut to the page asked for.
+const answer = recorded('none-band');
+const systems = answer.results.slice(0, 2);
+const [first, second] = systems;
+const at = (system: api.EconomySystem, dx = 0, dy = 0, dz = 0) => ({
+  x: system.coords!.x! + dx,
+  y: system.coords!.y! + dy,
+  z: system.coords!.z! + dz,
+});
 // What the site answers for the box around either system: the two systems
-// themselves, with their star class, as the real answer holds the system
-// asked about; a star 5 ly from "Workload 1"; and one in a corner of the
-// box, beyond the range of both.
+// themselves, with a star class, as the real answer holds the system asked
+// about; a star 5 ly from the first; and one in a corner of the box,
+// beyond the range of both. (Only the two systems are the live site's: the
+// map's answers here are made up around them, to count the map's work.)
 const starsNearby: api.CatalogueViewportResponse = {
   systems: [
-    ...[1, 2].map((index) => ({
-      id64: parseId64(`900719925474100${index}`),
-      name: `Workload ${index}`,
-      x: index * 10,
-      y: index,
-      z: index * 20,
+    ...systems.map((system) => ({
+      id64: system.id64,
+      name: system.name!,
+      ...at(system),
       mainStarClass: 'G',
       populated: false,
     })),
     {
       id64: parseId64('9007199254742001'),
       name: 'Workload neighbour',
-      x: 13,
-      y: 1,
-      z: 24,
+      ...at(first, 3, 0, 4),
       mainStarClass: 'M',
       populated: false,
     },
     {
       id64: parseId64('9007199254742002'),
       name: 'Workload corner',
-      x: 25,
-      y: 16,
-      z: 55,
+      ...at(first, 15, 15, 35),
       mainStarClass: 'K',
       populated: false,
     },
@@ -107,9 +93,10 @@ const starsNearby: api.CatalogueViewportResponse = {
   truncated: false,
 };
 
-function finderResponse(size: number, offset = 0) {
+function finderResponse(size: number, offset = 0): api.EconomyFindResponse {
   const results = systems.slice(offset, offset + size);
   return {
+    ...answer,
     results,
     page: {
       page_size: size,
@@ -120,7 +107,6 @@ function finderResponse(size: number, offset = 0) {
       navigation_limit: 1_000,
       truncation: { source: 'local-search' as const, total_is_capped: false },
     },
-    ranking,
   };
 }
 
@@ -159,12 +145,12 @@ describe('Explore load and interaction work budget', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1446);
     vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
     vi.mocked(api.getSystemSummary).mockResolvedValue({
-      name: 'Workload 1',
+      name: first.name!,
       loadedBodyCount: 3,
       sourceBodyCount: 3,
     });
-    vi.mocked(api.searchExploreSystems).mockImplementation(async (request) =>
-      finderResponse(request.size ?? 24, request.from ?? 0),
+    vi.mocked(api.findByEconomy).mockImplementation(async (request) =>
+      finderResponse(request.size ?? 50, request.from ?? 0),
     );
     vi.mocked(api.getCatalogueViewportSystems).mockImplementation(async () =>
       structuredClone(starsNearby),
@@ -215,8 +201,7 @@ describe('Explore load and interaction work budget', () => {
         .getAll()
         .filter((query) => query.getObserversCount() > 0).length,
       api: {
-        finder: vi.mocked(api.searchExploreSystems).mock.calls.length,
-        rankings: vi.mocked(api.getArchetypeRankings).mock.calls.length,
+        finder: vi.mocked(api.findByEconomy).mock.calls.length,
         stars: vi.mocked(api.getCatalogueViewportSystems).mock.calls.length,
         selected: vi.mocked(api.getSystem).mock.calls.length,
         summary: vi.mocked(api.getSystemSummary).mock.calls.length,
@@ -256,7 +241,9 @@ describe('Explore load and interaction work budget', () => {
     // Opening Explore: the map starts with nothing on it and nothing is
     // asked of Find or of the galaxy data.
     expect(
-      screen.getByText('Search for a system above to see what is near it.'),
+      screen.getByText(
+        'Choose an economy, or search for a system above to see what is near it.',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('list', { name: 'System results' }),
@@ -265,32 +252,30 @@ describe('Explore load and interaction work budget', () => {
     const loaded = work();
 
     vi.mocked(api.autocompleteSystems).mockResolvedValueOnce({
-      results: [
-        { id64: systems[1].id64, name: 'Workload 2', x: 20, y: 2, z: 40 },
-      ],
+      results: [{ id64: second.id64, name: second.name!, ...at(second) }],
     });
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
-      { target: { value: 'Workload 2' } },
+      { target: { value: second.name } },
     );
     await settle();
-    await fireEvent.click(screen.getByRole('option', { name: /Workload 2/ }));
+    await fireEvent.click(screen.getByRole('option', { name: second.name! }));
     await settle();
     expect(
-      screen.getByRole('heading', { name: 'Near Workload 2' }),
+      screen.getByRole('heading', { name: `Near ${second.name}` }),
     ).toBeInTheDocument();
     const anchored = work();
 
     await fireEvent.click(
       within(screen.getByRole('list', { name: 'System results' })).getByRole(
         'button',
-        { name: /^Workload 1\b/ },
+        { name: new RegExp(`^${first.name}`, 'u') },
       ),
     );
     await settle();
     const selected = work();
     // The selected system and the one star within 15 ly of it.
-    expect(theMap().getSelection()?.name).toBe('Workload 1');
+    expect(theMap().getSelection()?.name).toBe(first.name);
     expect(theMap().namesIn('M class star')).toEqual(['Workload neighbour']);
 
     // The same answers come again: asked for once more, and nothing on the
@@ -310,7 +295,6 @@ describe('Explore load and interaction work budget', () => {
     expect(theMap().disposed).toBe(false);
 
     const quiet = {
-      rankings: 0,
       selected: 0,
       summary: 0,
       travel: 0,
@@ -326,13 +310,11 @@ describe('Explore load and interaction work budget', () => {
       panelOpenings: 0,
       onTheMap: 0,
       // Watched but not asked: nobody is signed in and nothing is chosen.
-      // With the type picker on, one more is watched and not asked: the
-      // count of a page that the API answered before counting its
-      // matches, which no page here is. The watchlist is not among them
-      // until a result's Watch button, or the Saved systems pop-out,
-      // needs it. With the type picker on, the selected result's body
-      // counts are watched too, and asked for once a result is chosen.
-      activeQueries: 8,
+      // One more is watched and not asked: the count of a page that the
+      // API answered before counting its matches, which no page here is.
+      // The watchlist is not among them until a result's Watch button, or
+      // the Saved systems pop-out, needs it.
+      activeQueries: 7,
       api: { ...quiet, finder: 0, stars: 0, autocomplete: 0 },
     });
     // Choosing a star to search near: one search and one request for its
@@ -340,9 +322,9 @@ describe('Explore load and interaction work budget', () => {
     // its suggestion came with, before the search has answered. Its star
     // class comes with its stars a moment later: it is taken off and put
     // back in its class's colour, which is a second fill, add, flight and
-    // panel opening. (With the type picker on, what Find says of the star
-    // comes while the map is still flying there. The flight is left
-    // alone: the panel is opened again for it on landing.)
+    // panel opening. (What Find says of the star comes while the map is
+    // still flying there. The flight is left alone: the panel is opened
+    // again for it on landing.)
     expect(anchored).toEqual({
       maps: 1,
       fills: 2,
@@ -350,29 +332,32 @@ describe('Explore load and interaction work budget', () => {
       flights: 2,
       panelOpenings: 2,
       onTheMap: 1,
-      activeQueries: 9,
+      // A result's Pin, Compare and Watch are in its details, so nothing
+      // watches the watchlist yet.
+      activeQueries: 7,
       api: { ...quiet, finder: 1, stars: 1, autocomplete: 1 },
     });
-    // Selecting a result: no new search. The map is emptied once, to take
-    // the last system off, then handed the new one and, when they arrive,
-    // its stars: one flight, the panel opened once.
+    // Selecting a result: no new search. The map is emptied, to take the
+    // last system off, and handed the new one and, when they arrive, its
+    // stars. A result of Find comes without its star class (the API does
+    // not send one), so, as for the star searched near, the class comes
+    // with its stars: it is taken off and put back in its class's colour,
+    // a second fill, flight and panel opening.
     expect(selected).toEqual({
       maps: 1,
-      fills: anchored.fills + 1,
+      fills: anchored.fills + 2,
       adds: anchored.adds + 2,
-      flights: anchored.flights + 1,
-      panelOpenings: anchored.panelOpenings + 1,
+      flights: anchored.flights + 2,
+      panelOpenings: anchored.panelOpenings + 2,
       onTheMap: 2,
-      // With the type picker on, the selected result is watched by id,
-      // and so is the count that may be asked for later; its details open
-      // in a pop-out, which asks once for how many of its bodies are known.
-      activeQueries: 10,
+      // The selected result is watched by id; its details open in a
+      // pop-out, whose Watch button watches the watchlist.
+      activeQueries: 9,
       api: {
         ...quiet,
         finder: 1,
         stars: 2,
         autocomplete: 1,
-        summary: 1,
       },
     });
     // Everything on screen asked for once more, and the map untouched.
@@ -383,7 +368,6 @@ describe('Explore load and interaction work budget', () => {
         finder: 2,
         stars: 3,
         autocomplete: 2,
-        summary: 2,
       },
     });
 
@@ -442,32 +426,29 @@ describe('Explore load and interaction work budget', () => {
     await settle();
     await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     await settle();
-    vi.mocked(api.searchExploreSystems).mockRejectedValueOnce(
-      new api.ApiError(503, '/api/local/search', {
-        detail: 'Fixture temporarily unavailable',
-      }),
+    vi.mocked(api.findByEconomy).mockRejectedValueOnce(
+      new api.ApiError(500, '/api/find/economy', {}),
     );
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'manufacturing_hub' } },
-    );
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Economy' }), {
+      target: { value: 'Refinery' },
+    });
     await settle();
     expect(
-      screen.getByRole('heading', {
-        name: 'Ranking temporarily unavailable',
-      }),
+      screen.getByRole('heading', { name: 'Find did not answer' }),
     ).toBeInTheDocument();
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'any' } },
-    );
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Economy' }), {
+      target: { value: '' },
+    });
     await settle();
     expect(mapWork()).toEqual(beforePaging);
-    expect(theMap().getSelection()?.name).toBe('Workload 1');
-    // Five more searches (three pages, the failed type, back to Any), and
-    // still nothing asked of the galaxy data or of the map.
+    expect(theMap().getSelection()?.name).toBe(first.name);
+    // Five more searches (three pages, the failed economy, back to none),
+    // and still nothing asked of the galaxy data or of the map.
+    // The result's details shut when its line left the page, and with them
+    // its Watch button: nothing watches the watchlist any more.
     expect(work()).toEqual({
       ...refreshed,
+      activeQueries: refreshed.activeQueries - 1,
       api: { ...refreshed.api, finder: 7 },
     });
     expect(api.getSystem).not.toHaveBeenCalled();

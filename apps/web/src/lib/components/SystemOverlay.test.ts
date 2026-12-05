@@ -12,12 +12,15 @@ import {
   getCatalogueViewportSystems,
   getSystem,
   getSystemEconomies,
-  searchExploreSystems,
+  findByEconomy,
   systemDetailFromV3,
 } from '$lib/api/client';
 import { v3System } from '$lib/api/v3-system-fixtures';
 import { queryClient } from '$lib/api/query';
-import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
+import {
+  recordedNothing,
+  recordedSystemEconomies,
+} from '$lib/features/explore/economy-fixtures';
 import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTestHost.svelte';
 import { navigateWithAnchor } from '$lib/features/explore/navigation';
 import SystemOverlayTestHost from './SystemOverlayTestHost.svelte';
@@ -40,7 +43,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getSystemEconomies: vi.fn(),
     getAuthSession: vi.fn(),
     getCatalogueViewportSystems: vi.fn(),
-    searchExploreSystems: vi.fn(),
+    findByEconomy: vi.fn(),
   };
 });
 vi.mock('$lib/spatial/babylon/adapter', () => ({
@@ -236,7 +239,7 @@ describe('SystemOverlay', () => {
     );
   });
 
-  it('preserves the anchor, coordinates and 500-LY request through overlay open and close', async () => {
+  it('preserves the anchor, coordinates and the request near it through overlay open and close', async () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -254,27 +257,7 @@ describe('SystemOverlay', () => {
       systems: [],
       truncated: false,
     });
-    vi.mocked(searchExploreSystems).mockResolvedValue({
-      results: [],
-      page: {
-        page_size: 50,
-        count: 0,
-        total: 0,
-        navigable_total: 0,
-        offset: 0,
-        navigation_limit: 10_000,
-        truncation: { source: 'local-search', total_is_capped: false },
-      },
-      ranking: {
-        ranking_version: 'v3-colony-potential-2',
-        ranking_sha256: 'ranking-sha',
-        derived_generation_id: 'generation-id',
-        publication_sequence: 1,
-        archetype_version: 'archetype-version',
-        archetype_manifest_sha256: 'manifest-sha',
-        archetype_model_sha256: 'model-sha',
-      },
-    });
+    vi.mocked(findByEconomy).mockResolvedValue(recordedNothing());
     const anchor = {
       id64: '24' as Id64,
       name: 'Anchor A',
@@ -291,7 +274,9 @@ describe('SystemOverlay', () => {
     );
     render(ExploreWorkspaceTestHost, {
       initialPage: {
-        url: new URL('http://localhost/explore?selected=24&view=cards#section'),
+        url: new URL(
+          'http://localhost/explore?selected=24&by=economy&view=cards#section',
+        ),
         state,
       },
       installPage(model) {
@@ -314,12 +299,12 @@ describe('SystemOverlay', () => {
       },
     });
     const anchoredRequest = expect.objectContaining({
+      scope: 'near',
       reference_coords: { x: 11, y: 22, z: 33 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-      sort_by: 'distance',
+      radius_ly: 250,
     });
     await waitFor(() =>
-      expect(searchExploreSystems).toHaveBeenCalledWith(
+      expect(findByEconomy).toHaveBeenCalledWith(
         anchoredRequest,
         expect.anything(),
         { id64: anchor.id64, name: anchor.name },
@@ -347,7 +332,7 @@ describe('SystemOverlay', () => {
     overlay.unmount();
 
     expect(mockedGoto).toHaveBeenLastCalledWith(
-      '/explore?selected=24&view=cards&near=24#section',
+      '/explore?selected=24&by=economy&view=cards&near=24#section',
       {
         replaceState: true,
         state: { ...state, finderRequested: false },
@@ -366,10 +351,10 @@ describe('SystemOverlay', () => {
     ).toBeInTheDocument();
 
     // Re-fetch after close so history hydration must reconstruct the same query.
-    vi.mocked(searchExploreSystems).mockClear();
+    vi.mocked(findByEconomy).mockClear();
     await queryClient.invalidateQueries();
     await waitFor(() =>
-      expect(searchExploreSystems).toHaveBeenCalledWith(
+      expect(findByEconomy).toHaveBeenCalledWith(
         anchoredRequest,
         expect.anything(),
         { id64: anchor.id64, name: anchor.name },
@@ -378,10 +363,9 @@ describe('SystemOverlay', () => {
     );
     expect(
       vi
-        .mocked(searchExploreSystems)
+        .mocked(findByEconomy)
         .mock.calls.every(
-          ([request]) =>
-            !request.galaxy_wide && request.filters?.distance?.max === 500,
+          ([request]) => request.scope === 'near' && request.radius_ly === 250,
         ),
     ).toBe(true);
   });

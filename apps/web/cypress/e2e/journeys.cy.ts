@@ -79,13 +79,6 @@ function suggestionsForSol(): void {
   }).as('suggestions');
 }
 
-function findAnswersNearSol(): void {
-  suggestionsForSol();
-  cy.intercept('POST', '/api/local/search', {
-    fixture: 'journeys/find-near-sol.json',
-  }).as('search');
-}
-
 function theSystemsPageAnswers(): void {
   const answers: Array<[string, string]> = [
     ['/api/v1/generation', 'generation'],
@@ -108,14 +101,15 @@ function shutTheGuide(): void {
 }
 
 /**
- * Find by economy (the new Find, reached with `?by=economy` until it is the
- * default), answered with what the live site answered a signed-out visitor
- * on 3 December 2026. A search nothing was recorded for is left to the
+ * Find by economy, answered with what the live site answered a signed-out
+ * visitor on 3 December 2026. A search nothing was recorded for is left to the
  * catch-all above, which fails the journey.
  */
 
 function findByEconomyAnswers(): void {
   const recorded: Array<[string, Record<string, unknown>]> = [
+    ['none-band', { scope: 'band', economies: [] }],
+    ['none-near-sol', { scope: 'near', economies: [] }],
     [
       'refinery-band',
       { scope: 'band', economies: ['Refinery'], order: 'strongest' },
@@ -234,126 +228,19 @@ describe('What a visitor does', () => {
     );
   });
 
-  // -- The Find of colony types: nothing in the app links to it now, but it
-  // answers at its old addresses until step 8 of the ratings rebuild
-  // retires it, so its journeys stay until then. --
-
-  it('finds systems near Sol, and is told how many there are', () => {
-    findAnswersNearSol();
-    visit('/explore');
-    searchNearSol();
-
-    // What was asked: outwards from Sol, any colony type, tier C or better
-    // (a Best Colony Potential of 45 or more), the first 50.
-    cy.wait('@search')
-      .its('request.body')
-      .should((asked) => {
-        expect(asked.reference_coords).to.deep.equal({ x: 0, y: 0, z: 0 });
-        expect(asked.filters).to.deep.equal({
-          distance: { min: 0, max: 500 },
-          economy: 'any',
-        });
-        expect(asked).to.include({
-          sort_by: 'distance',
-          size: 50,
-          from: 0,
-          reach_ly: 250,
-          min_development_score: 45,
-        });
-      });
-
-    cy.contains('Showing 50 of 1,000 (results 1–50)').should('be.visible');
-    cy.contains(
-      '1,000+ matches; navigation is limited to the first 1,000 results.',
-    );
-    cy.contains('Within 500 LY of Sol · tier C or better · sorted by distance');
-    // The bar above the page names the system, not its id64.
-    cy.get('[data-testid="selected-system-context"]').should(
-      'contain.text',
-      'Selected system Sol',
-    );
-    cy.get('li[data-system-result]').should('have.length', 50);
-
-    // Nearest first, with what the catalogue knows about each.
-    cy.get(`li[data-system-result="5367098657608"]`).within(() => {
-      cy.contains('strong', "Teegarden's star");
-      cy.contains('12.43 LY');
-      cy.contains('Best Colony Potential: 53');
-      cy.contains('Primary: Stronghold');
-    });
-    cy.get('li[data-system-result]').then(($rows) => {
-      const lightYears = $rows
-        .toArray()
-        .map((row) => Number(/([\d.]+) LY/u.exec(row.textContent ?? '')?.[1]));
-      expect(lightYears.every((value) => Number.isFinite(value))).to.equal(
-        true,
-      );
-      expect([...lightYears].sort((a, b) => a - b)).to.deep.equal(lightYears);
-    });
-
-    // Weak systems are left out: every one shown is tier C or better.
-    cy.get('li[data-system-result]').each(($row) => {
-      const score = Number(
-        /Best Colony Potential: (\d+)/u.exec($row.text())?.[1],
-      );
-      expect(score).to.be.at.least(45);
-    });
-
-    // The map cannot start here; the page says so and Find carries on.
-    cy.contains(
-      '[role=alert]',
-      'The galaxy map could not start on this device.',
-    );
-  });
-
-  it('chooses a result, and is told in a pop-out why it scored what it did', () => {
-    findAnswersNearSol();
-    // Conn as the live site answered on 21 November 2026: how many of its
-    // bodies are known, and why each colony type scores what it does.
-    const CONN = '9466510583201';
-    cy.intercept('GET', `/api/v1/systems/${CONN}`, {
-      fixture: 'journeys/conn/system.json',
-    }).as('conn');
-    cy.intercept('GET', `/api/archetypes/system/${CONN}/explanation*`, {
-      fixture: 'journeys/conn/explanation.json',
-    }).as('why');
-    visit('/explore');
-    searchNearSol();
-    cy.wait('@search');
-
-    cy.get(`li[data-system-result="${CONN}"] [data-result-select]`).click();
-    cy.wait(['@conn', '@why']);
-    cy.get('[role=dialog]')
-      .should('have.length', 1)
-      .and('have.attr', 'aria-labelledby')
-      .then((id) => cy.get(`#${id}`).should('have.text', 'Conn'));
-    cy.get('[role=dialog]').within(() => {
-      cy.contains('Best Colony Potential: 69');
-      // How much is known, as a plain fact: the game counts 16, we hold 18.
-      cy.contains('All 18 bodies known');
-      cy.contains('h3', 'Why Stronghold scores 69');
-      cy.contains('Stronghold needs Military and Industrial.');
-      cy.contains('Military: 70 out of 100, from 2 bodies that suit it.');
-      cy.contains('Industrial: 75 out of 100, from 14 bodies that suit it.');
-      cy.contains('+ 5 because Military and Industrial are both 60 or more.');
-      cy.contains('confidence').should('not.exist');
-      cy.contains('button', 'Show on map');
-      cy.contains('a', 'Inspect');
-    });
-    // Escape closes it and leaves Conn chosen.
-    cy.get('body').type('{esc}');
-    cy.get('[role=dialog]').should('not.exist');
-    cy.get(`li[data-system-result="${CONN}"] [data-result-select]`)
-      .should('have.attr', 'aria-pressed', 'true')
-      .and('have.focus');
-  });
-
   it('opens one of the systems found, and reads its bodies and stations', () => {
-    findAnswersNearSol();
+    findByEconomyAnswers();
+    suggestionsForSol();
     theSystemsPageAnswers();
-    visit('/explore');
+    // With no economy, Find first shows the systems with the most room to
+    // build, then the systems near the one chosen.
+    visit('/explore?page_size=10&by=economy');
+    cy.wait('@economy');
+    shutTheGuide();
+    cy.contains('h2', 'Most room to build').should('be.visible');
     searchNearSol();
-    cy.wait('@search');
+    cy.wait('@economy');
+    cy.contains('h2', 'Near Sol').should('be.visible');
 
     cy.get(`li[data-system-result="${LP_634_1}"]`).within(() => {
       cy.contains('strong', 'LP 634-1');
@@ -442,30 +329,27 @@ describe('What a visitor does', () => {
 
   it('is told when Find cannot answer, and is not shown an empty list as if it were the answer', () => {
     suggestionsForSol();
-    // The API's own answer when its database cannot be asked.
-    cy.intercept('POST', '/api/local/search', {
+    // The API's own answer when its database is too busy to be asked
+    // (apps/api/src/find_economy.py).
+    cy.intercept('POST', '/api/find/economy', {
       statusCode: 503,
-      headers: { 'content-type': 'application/problem+json' },
-      body: {
-        type: 'https://ed-finder.app/problem/search-unavailable',
-        title: 'Search backend temporarily unavailable',
-        status: 503,
-      },
-    }).as('search');
-    visit('/explore');
+      headers: { 'retry-after': '2' },
+      body: { detail: 'Server busy, try again shortly' },
+    }).as('economy');
+    visit('/explore?by=economy');
     searchNearSol();
-    cy.wait('@search');
+    cy.wait('@economy');
 
-    cy.contains(
-      '[role=alert]',
-      'Discovery results could not be loaded. Try again shortly.',
-    )
+    cy.contains('[role=alert]', 'Find cannot answer just now')
       .should('be.visible')
-      .within(() => cy.contains('button', 'Retry'));
+      .within(() => {
+        cy.contains('Server busy, try again shortly');
+        cy.contains('button', 'Retry');
+      });
     cy.get('li[data-system-result]').should('have.length', 0);
   });
 
-  // -- Find by economy: the Find the app opens --
+  // -- Find by economy --
 
   it('finds the best systems for an economy, and is told why one is there', () => {
     findByEconomyAnswers();

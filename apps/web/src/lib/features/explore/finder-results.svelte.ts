@@ -1,5 +1,5 @@
-// Find on the Explore page: the request the page's settings add up to, its
-// results, the rows kept on screen while the next page loads, and the count
+// Find on the Explore page (Find by economy): the request the page's
+// settings add up to, its results, the rows kept on screen while the next page loads, and the count
 // of matches that comes later where counting is slow.
 //
 // The page creates this once and reads what it needs through it. The page's
@@ -7,53 +7,29 @@
 // are passed in as functions so that they stay live.
 import {
   type DistanceAnchor,
-  type EconomyFindContext,
-  type EconomySystem,
-  type ExploreSystem,
+  type EconomyFindResponse,
   type FinderPageEnvelope,
   findByEconomy,
-  getArchetypeRankings,
   pageIsUncounted,
-  searchExploreSystems,
 } from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
 import { createQuery } from '@tanstack/svelte-query';
 import { untrack } from 'svelte';
 import { selectEconomyRequest } from './economy-state';
-import {
-  type FinderRankingState,
-  lastPageCorrection,
-  selectFinderRequest,
-} from './ranking-state';
+import { type FinderRankingState, lastPageCorrection } from './ranking-state';
 import { type SearchRadius } from './search-state';
 import type { ExploreResultCache } from './explore-result-cache';
 import type { ExploreViewState } from './explore-view-state.svelte.ts';
 import type { ExploreAnchor } from './navigation';
 
-/** One answer from Find, with what it was asked for kept beside it. */
-export type FinderResponse = {
-  results: readonly ExploreSystem[];
-  page: FinderPageEnvelope;
-  /** Find by economy only: what the answer was asked for and read from. */
-  economy?: EconomyFindContext;
+/** One answer from Find, with what it was asked for kept beside it. Each
+ *  of its rows carries its card. */
+export type FinderResponse = EconomyFindResponse & {
   finderState?: FinderRankingState;
   finderIdentity?: string;
   /** Keep retained rows labelled with the radius that produced them. */
   searchRadius?: SearchRadius | null;
 };
-
-/** An answer of Find by economy: each of its rows carries its card. */
-export type EconomyFinderResponse = Omit<
-  FinderResponse,
-  'results' | 'economy'
-> & {
-  results: readonly EconomySystem[];
-  economy: EconomyFindContext;
-};
-
-export const isEconomyResponse = (
-  response: FinderResponse | null | undefined,
-): response is EconomyFinderResponse => response?.economy !== undefined;
 
 export function createFinderResults(source: {
   viewState: () => ExploreViewState;
@@ -76,78 +52,47 @@ export function createFinderResults(source: {
       viewState.hasResultsIntent &&
       (!viewState.nearId || anchor !== null),
   );
-  const finderRequest = $derived.by(() => {
-    const near = anchor ? { x: anchor.x, y: anchor.y, z: anchor.z } : null;
-    if (viewState.economyState.on)
-      return selectEconomyRequest(
-        viewState.economyState,
-        viewState.rankingState,
-        near,
-        {
-          radius: viewState.radius,
-          reach: viewState.reach,
-          bodyFilters: viewState.bodyFilters,
-        },
-      );
-    const selected = selectFinderRequest(viewState.rankingState, near, {
-      radius: effectiveRadius,
-      reach: viewState.reach,
-      filtered: Object.keys(viewState.bodyFilters).length > 0,
-    });
-    if (selected.kind === 'any' && Object.keys(viewState.bodyFilters).length)
-      return {
-        ...selected,
-        request: { ...selected.request, body_filters: viewState.bodyFilters },
-      };
-    return selected;
-  });
+  const finderRequest = $derived.by(() =>
+    selectEconomyRequest(
+      viewState.economyState,
+      viewState.rankingState,
+      anchor ? { x: anchor.x, y: anchor.y, z: anchor.z } : null,
+      {
+        radius: viewState.radius,
+        reach: viewState.reach,
+        bodyFilters: viewState.bodyFilters,
+      },
+    ),
+  );
   const anchorReference = $derived<DistanceAnchor | null>(
     anchor ? { id64: anchor.id64, name: anchor.name } : null,
   );
   const finderQueryKey = $derived(
-    finderRequest.kind === 'rankings'
-      ? queryKeys.rankings(finderRequest.request)
-      : finderRequest.kind === 'economy'
-        ? queryKeys.findByEconomy(
-            finderRequest.request,
-            anchorReference,
-            finderRequest.pageSize,
-          )
-        : queryKeys.explore(
-            finderRequest.request,
-            anchorReference,
-            finderRequest.pageSize,
-          ),
+    queryKeys.findByEconomy(
+      finderRequest.request,
+      anchorReference,
+      finderRequest.pageSize,
+    ),
   );
   const finderIdentity = $derived(JSON.stringify(finderQueryKey));
   const results = createQuery<FinderResponse>(() => {
     // Capture the complete request identity with its envelope. Placeholder rows
-    // keep their old mode, floor and offset until the replacement arrives.
+    // keep their old search and offset until the replacement arrives.
     const request = finderRequest;
     const reference = anchorReference;
     const state = viewState.rankingState;
     const identity = finderIdentity;
-    const searchRadius =
-      request.kind !== 'rankings' && reference ? effectiveRadius : null;
+    const searchRadius = reference ? effectiveRadius : null;
     return {
       queryKey: finderQueryKey,
       gcTime: resultCache.gcTime(finderQueryKey),
       queryFn: async ({ signal }: { signal: AbortSignal }) => ({
-        ...(request.kind === 'rankings'
-          ? await getArchetypeRankings(request.request, signal)
-          : request.kind === 'economy'
-            ? await findByEconomy(
-                request.request,
-                signal,
-                reference,
-                request.pageSize,
-              )
-            : await searchExploreSystems(
-                request.request,
-                signal,
-                reference,
-                request.pageSize,
-              )),
+        ...(await findByEconomy(
+          request.request,
+          signal,
+          reference,
+          request.pageSize,
+        )),
         finderState: state,
         finderIdentity: identity,
         searchRadius,
@@ -191,14 +136,7 @@ export function createFinderResults(source: {
   });
   const displayedResults = $derived.by(() => {
     if (!viewState.hasResultsIntent) return undefined;
-    const shown = results.data ?? retainedResults;
-    // Rows kept while another search loads, or after one fails, are rows of
-    // the same Find. Those of the other one would sit under a heading and a
-    // scope that are not theirs.
-    return shown &&
-      isEconomyResponse(shown) !== (finderRequest.kind === 'economy')
-      ? undefined
-      : shown;
+    return results.data ?? retainedResults;
   });
   // Previous rows are kept while a new query loads, labelled with the
   // radius that produced them.
@@ -227,7 +165,6 @@ export function createFinderResults(source: {
   const pageToCount = $derived(
     currentResponse &&
       !results.isFetching &&
-      finderRequest.kind !== 'rankings' &&
       results.data !== undefined &&
       pageIsUncounted(results.data.page)
       ? finderRequest
@@ -237,39 +174,21 @@ export function createFinderResults(source: {
   function askForTheCountLater() {
     const request = pageToCount;
     const reference = anchorReference;
-    // The same search, by whichever of the two it was, told to wait.
-    const byEconomy =
-      request?.kind === 'economy'
-        ? { ...request.request, wait_for_count: true }
-        : null;
-    const asked =
-      request?.kind === 'any'
-        ? { ...request.request, wait_for_count: true }
-        : null;
+    // The same search, told to wait.
+    const asked = request ? { ...request.request, wait_for_count: true } : null;
     return {
-      queryKey: byEconomy
-        ? queryKeys.findByEconomy(byEconomy, reference, request!.pageSize)
-        : asked
-          ? queryKeys.explore(asked, reference, request!.pageSize)
-          : ([...queryKeys.all, 'explore', 'count', null] as const),
+      queryKey: asked
+        ? queryKeys.findByEconomy(asked, reference, request!.pageSize)
+        : ([...queryKeys.all, 'explore', 'count', null] as const),
       queryFn: ({
         signal,
       }: {
         signal: AbortSignal;
       }): Promise<{ page: FinderPageEnvelope }> => {
-        if (!request) throw new Error('No count is asked for');
-        if (byEconomy)
-          return findByEconomy(byEconomy, signal, reference, request.pageSize);
-        if (asked)
-          return searchExploreSystems(
-            asked,
-            signal,
-            reference,
-            request.pageSize,
-          );
-        throw new Error('No count is asked for');
+        if (!request || !asked) throw new Error('No count is asked for');
+        return findByEconomy(asked, signal, reference, request.pageSize);
       },
-      enabled: byEconomy !== null || asked !== null,
+      enabled: asked !== null,
       // A count that is in does not change until the search does.
       staleTime: Infinity,
       retry: 0,

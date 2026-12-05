@@ -4,7 +4,10 @@
  *
  * The address carries three things for it:
  *
- *   by=economy            the new Find is the one shown;
+ *   by=economy            Find by economy, the only Find since the colony
+ *                         types' Find was retired (ratings rebuild, step 8);
+ *                         an address without it is an older one, and is
+ *                         given it;
  *   economy=Refinery      one economy, or two for a pair, written
  *                         economy=HighTech+Tourism, in the order of
  *                         `ECONOMY_NAMES`; left out for none;
@@ -111,16 +114,13 @@ export function parseEconomySearchParams(
 ): ParsedEconomySearch {
   const issues: string[] = [];
   const by = params.getAll(FIND_BY_URL_PARAMETER);
-  const on = by.length === 1 && by[0] === FIND_BY_ECONOMY;
-  if (by.length && !on) issues.push('The "by" link option was not understood.');
+  if (by.length && !(by.length === 1 && by[0] === FIND_BY_ECONOMY))
+    issues.push('The "by" link option was not understood.');
+  // Find by economy is the only Find: an address without "by=economy" (one
+  // saved before step 8 of the ratings rebuild) opens it too.
+  const on = true;
   const named = params.getAll(ECONOMY_URL_PARAMETER);
   const orders = params.getAll(ECONOMY_ORDER_URL_PARAMETER);
-  if (!on) {
-    // Without it, the old Find is shown, which has no use for the other two.
-    if (named.length || orders.length)
-      issues.push('Economy link options need "by=economy".');
-    return { state: NO_ECONOMY_FIND, issues };
-  }
   // A pair is two names with a plus between them, which an address reads
   // as a space. A comma is taken too, and written back as the plus; so is
   // more than one of either between the names.

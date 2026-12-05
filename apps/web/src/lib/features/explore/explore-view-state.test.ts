@@ -90,7 +90,7 @@ beforeEach(() => {
 
 describe('Explore view lifetime', () => {
   it('starts a route visit without a submitted search or inherited view context', () => {
-    const { view, persistence } = createView();
+    const { view, persistence } = createView('?by=economy');
     expect(view).toMatchObject({
       query: '',
       rankingNotice: '',
@@ -113,7 +113,7 @@ describe('Explore view lifetime', () => {
       urlSelection: null,
       hasResultsIntent: false,
       rejectedNear: false,
-      canonicalSearch: '',
+      canonicalSearch: '?by=economy',
       invalidAnchorState: false,
       rankingUrlReady: true,
     });
@@ -228,7 +228,8 @@ describe('Explore shareable view state', () => {
     );
     view.query = 'Unsubmitted name';
     expect(view.hasResultsIntent).toBe(false);
-    expect(view.serialize().toString()).toBe('');
+    // An address without by=economy is an older one, and is given it.
+    expect(view.serialize().toString()).toBe('by=economy');
     location.set({
       url: new URL(
         'http://localhost/explore?near=42&radius=100&bodies=elw_count:1-',
@@ -248,7 +249,7 @@ describe('Explore shareable view state', () => {
 
   it('round-trips existing search, radius, filters, ranking and passive selection URLs', () => {
     const { view } = createView(
-      '?near=9007199254740993&radius=1000&bodies=elw_count:1-,ring_count:-3&archetype=flexible&min-tier=A&page_size=24&offset=48&selected=42&system=99&extra=keep',
+      '?near=9007199254740993&radius=1000&bodies=elw_count:1-,ring_count:-3&page_size=24&offset=48&selected=42&system=99&extra=keep',
       { anchor, finderRequested: true },
     );
     expect(view).toMatchObject({
@@ -256,13 +257,7 @@ describe('Explore shareable view state', () => {
       historyAnchor: anchor,
       radius: 1000,
       bodyFilters: { elw_count: { min: 1 }, ring_count: { max: 3 } },
-      rankingState: {
-        archetype: 'flexible',
-        minimumTier: 'A',
-        pageSize: 24,
-        offset: 48,
-        weights: {},
-      },
+      rankingState: { pageSize: 24, offset: 48 },
       urlSelection: '42',
       hasResultsIntent: true,
     });
@@ -372,16 +367,12 @@ describe('Explore shareable view state', () => {
       nearId: '42',
       radius: 500,
       bodyFilters: { ring_count: { max: 3 } },
-      rankingState: {
-        archetype: 'flexible',
-        minimumTier: 'B',
-        pageSize: 50,
-        offset: 950,
-        weights: {},
-      },
+      rankingState: { pageSize: 50, offset: 950 },
       urlSelection: null,
     });
     expect(restored.search.has('weight')).toBe(false);
+    expect(restored.search.has('archetype')).toBe(false);
+    expect(restored.search.has('min-tier')).toBe(false);
     expect(restored.search.has('selected')).toBe(false);
   });
 
@@ -449,15 +440,20 @@ describe('Explore shareable view state', () => {
 });
 
 describe('Find by economy in the address', () => {
-  it('is off unless the address asks for it, and then changes nothing', () => {
+  it("opens on an old colony-type address, and removes the colony types' options, saying so", () => {
     const { view } = createView('?archetype=paradise&min-tier=A&near=42');
     expect(view.economyState).toEqual({
-      on: false,
+      on: true,
       economies: [],
       order: 'strongest',
     });
-    expect(view.rankingState.archetype).toBe('paradise');
-    expect(view.rankingUrlReady).toBe(true);
+    expect(view.rankingState).toEqual(DEFAULT_RANKING_STATE);
+    expect(view.parsedRanking.issues.map((issue) => issue.parameter)).toEqual([
+      'archetype',
+      'min-tier',
+    ]);
+    expect(view.rankingUrlReady).toBe(false);
+    expect(view.canonicalSearch).toBe('?by=economy&near=42');
   });
 
   it('shows the picker and searches nothing until something is asked for', () => {
@@ -503,9 +499,12 @@ describe('Find by economy in the address', () => {
       '?by=economy&economy=Refinery&order=purest&near=42&radius=100&reach=500&bodies=elw_count:1-&offset=50&selected=7',
       '?offset=50&selected=7&by=economy&economy=Refinery&order=purest&near=42&radius=100&bodies=elw_count%3A1-&reach=500',
     ],
-    // What the old Find has no use for is taken out of its address.
-    ['?economy=Refinery&order=purest&near=42', '?near=42'],
-    ['?by=type&near=42', '?near=42'],
+    // An older address, or one with another "by", is given by=economy.
+    [
+      '?economy=Refinery&order=purest&near=42',
+      '?by=economy&economy=Refinery&order=purest&near=42',
+    ],
+    ['?by=type&near=42', '?by=economy&near=42'],
   ])('has one address for a search: %s', (search, canonical) => {
     const { view } = createView(search);
     expect(view.canonicalSearch).toBe(canonical);
@@ -525,8 +524,8 @@ describe('Find by economy in the address', () => {
   });
 
   it('keeps a named economy when the system searched near cannot be used', () => {
-    // An economy is a search in its own right, like a colony type: without
-    // its system it looks across the band. With no economy the search was
+    // An economy is a search in its own right: without its system it looks
+    // across the band. With no economy the search was
     // only for what is near, so its page goes with the system.
     const named = createView('?by=economy&economy=Refinery&offset=50&near=x');
     expect(named.view.rejectedNear).toBe(true);

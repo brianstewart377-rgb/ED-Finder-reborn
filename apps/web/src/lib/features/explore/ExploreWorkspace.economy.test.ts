@@ -6,11 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
-import { parseId64 } from '$lib/domain/id64';
 import { queryClient } from '$lib/api/query';
 import { applicationStores } from '$lib/persistence/stores';
 import { resetFakeMaps } from '$lib/galaxy-map/fake-almanac';
@@ -47,10 +44,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
   return {
     ...original,
     autocompleteSystems: vi.fn(),
-    searchExploreSystems: vi.fn(),
     findByEconomy: vi.fn(),
-    getArchetypeRankings: vi.fn(),
-    getArchetypeExplanation: vi.fn(),
     getSystem: vi.fn(),
     getSystemSummary: vi.fn(),
     getCatalogueViewportSystems: vi.fn(),
@@ -232,19 +226,18 @@ describe('Find by economy on the Explore page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'System results' })).toBeNull();
     expect(api.findByEconomy).not.toHaveBeenCalled();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
     expect(address()).toBe('?by=economy');
   });
 
-  it('leaves the old Find as it was when the address does not ask', async () => {
+  it('opens on an older address, one saved before the colony types went', async () => {
     open('');
     expect(
-      await screen.findByRole('combobox', { name: 'Colony type' }),
+      await screen.findByRole('combobox', { name: 'Economy' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('combobox', { name: 'Economy' }),
+      screen.queryByRole('combobox', { name: 'Colony type' }),
     ).not.toBeInTheDocument();
+    await waitFor(() => expect(address()).toBe('?by=economy'));
     expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
@@ -261,7 +254,6 @@ describe('Find by economy on the Explore page', () => {
     expect(request).toEqual(RECORDED['refinery-band']);
     expect(reference).toBeNull();
     expect(pageSize).toBe(10);
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
     // The list is as deep as the answer says, and the page says so.
     expect(
       screen.getByText(
@@ -828,82 +820,6 @@ describe('Find by economy on the Explore page', () => {
     expect(asked()).toHaveLength(2);
   });
 
-  it('never shows one Find’s rows under the other’s heading', async () => {
-    // The old Find's rows: the first ten of what the live site answered for
-    // "near Sol" on 20 November 2026 (cypress/fixtures/journeys), with the
-    // few facts of each that a result's line shows.
-    const near = JSON.parse(
-      readFileSync(
-        resolve(process.cwd(), 'cypress/fixtures/journeys/find-near-sol.json'),
-        'utf8',
-      ),
-    ) as {
-      total: number;
-      ranking: Awaited<ReturnType<typeof api.searchExploreSystems>>['ranking'];
-      results: {
-        id64: number;
-        name: string;
-        distance: number;
-        coords: { x: number; y: number; z: number };
-      }[];
-    };
-    const old = near.results.slice(0, 10);
-    vi.mocked(api.searchExploreSystems).mockResolvedValue({
-      results: old.map((row) => ({
-        id64: parseId64(String(row.id64)),
-        name: row.name,
-        coords: row.coords,
-        distance: row.distance,
-      })),
-      page: api.pageEnvelope(10, 0, old.length, near.total, {
-        source: 'local-search',
-        total_is_capped: true,
-      }),
-      ranking: near.ranking,
-    });
-    let answerEconomy!: (answer: api.EconomyFindResponse) => void;
-    vi.mocked(api.findByEconomy).mockImplementation(
-      () =>
-        new Promise((answer) => {
-          answerEconomy = answer;
-        }),
-    );
-    open(`page_size=10&${NEAR_SOL}`, { anchor: SOL_ANCHOR });
-    await screen.findByRole('heading', { name: 'Near Sol' });
-    await waitFor(() => expect(rows()).toHaveLength(10));
-    expect(said(rows()[0])).toContain(old[0].name);
-
-    // To the new Find, whose answer has not come yet: the old rows go.
-    await mockedGoto(
-      `/explore?page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`,
-      { state: { anchor: SOL_ANCHOR } },
-    );
-    await screen.findByRole('heading', { name: 'Refinery near Sol' });
-    await waitFor(() =>
-      expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0),
-    );
-    expect(screen.queryByText(old[0].name)).toBeNull();
-    answerEconomy(recorded('refinery-near-sol'));
-    await waitFor(() => expect(rows()).toHaveLength(10));
-    expect(document.querySelectorAll('[data-economy-summary]')).toHaveLength(
-      10,
-    );
-
-    // And the other way, to a page of the old Find that does not come: the
-    // new Find's cards do not stay under the old Find's heading.
-    vi.mocked(api.searchExploreSystems).mockReturnValue(never());
-    await mockedGoto(`/explore?page_size=10&offset=10&${NEAR_SOL}`, {
-      state: { anchor: SOL_ANCHOR },
-    });
-    await screen.findByRole('heading', { name: 'Near Sol' });
-    await waitFor(() =>
-      expect(document.querySelectorAll('[data-economy-summary]')).toHaveLength(
-        0,
-      ),
-    );
-    expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0);
-  });
-
   it('opens a result’s details under it, and shuts them again', async () => {
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
       anchor: SOL_ANCHOR,
@@ -991,14 +907,5 @@ describe('Find by economy on the Explore page', () => {
       screen.getByRole('button', { name: 'How to read a result' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('does not open "How to read a result" by itself on the old Find', async () => {
-    open(`page_size=10&${NEAR_SOL}`, { anchor: SOL_ANCHOR });
-    await screen.findByRole('heading', { name: 'Near Sol' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: 'How to read a result' }),
-    ).toBeNull();
   });
 });

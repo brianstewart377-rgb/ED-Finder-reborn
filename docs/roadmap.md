@@ -190,6 +190,12 @@ what is taken away:
    built as the live site's always was, and the code and tests for a build
    with it off, which no one could see, are gone. So is Compare's old
    refresh, which read the colony types' scores and only that build used.
+   Then (5 December) Find by economy became the only Find: the colony-type
+   picker, its result lines and its "why it scored what it did" pop-out are
+   gone from the page. An old Find address opens Find by economy; any
+   colony type, lowest tier or weighting in it is dropped, and the page says
+   an option it no longer uses was removed. The watchlist and pins stop
+   showing saved scores in words next.
 3. The nightly work stops scoring colony types, and that code, the Ratings V4
    code and the old Find's API routes are deleted.
 4. Last, after a fresh backup, a migration drops the old scores table and its

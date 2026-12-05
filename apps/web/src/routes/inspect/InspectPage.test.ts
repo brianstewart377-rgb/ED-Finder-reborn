@@ -40,9 +40,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystem: vi.fn(),
   getSystemEconomies: vi.fn(),
   autocompleteSystems: vi.fn(),
-  searchExploreSystems: vi.fn(),
   findByEconomy: vi.fn(),
-  getArchetypeRankings: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
 }));
 vi.mock('$lib/spatial/babylon/adapter', () => ({
@@ -149,12 +147,7 @@ beforeEach(() => {
   vi.mocked(api.getSystemEconomies).mockResolvedValue(
     recordedSystemEconomies('sol-economies.json'),
   );
-  vi.mocked(api.searchExploreSystems).mockImplementation(
-    () => new Promise(() => {}),
-  );
-  vi.mocked(api.getArchetypeRankings).mockImplementation(
-    () => new Promise(() => {}),
-  );
+  vi.mocked(api.findByEconomy).mockImplementation(() => new Promise(() => {}));
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],
@@ -419,8 +412,6 @@ describe('Inspect Explore navigation', () => {
         screen.queryByRole('list', { name: 'System results' }),
       ).not.toBeInTheDocument();
       expect(api.findByEconomy).not.toHaveBeenCalled();
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
     },
   );
 
@@ -438,8 +429,8 @@ describe('Inspect Explore navigation', () => {
     );
   });
 
-  it('Back to results restores the floor, page and anchor without selecting the inspected system', async () => {
-    const source = 'archetype=flexible&min-tier=A&page_size=1&offset=2';
+  it('Back to results restores the search, page and anchor without selecting the inspected system', async () => {
+    const source = 'page_size=1&offset=2&by=economy&economy=Refinery';
     mockedPage.url = new URL(`http://localhost/explore?${source}`);
     mockedPage.state = { anchor };
     const originalState = mockedPage.state;
@@ -455,54 +446,29 @@ describe('Inspect Explore navigation', () => {
     expect(mockedPage.state).toBe(originalState);
     mounted.unmount();
     renderExplore();
-    // With the anchor back, the type is searched near it, on the same page.
+    // With the anchor back, the economy is searched near it, on the same page.
     await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledWith(
+      expect(api.findByEconomy).toHaveBeenCalledWith(
         {
+          scope: 'near',
+          economies: ['Refinery'],
+          order: 'strongest',
           reference_coords: { x: 67.5, y: -12.25, z: 42 },
-          filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-          sort_by: 'distance',
+          radius_ly: 250,
+          reach_ly: 250,
           size: 1,
           from: 2,
-          reach_ly: 250,
-          archetype: 'flexible',
-          min_score: 76,
         },
         expect.any(AbortSignal),
         { id64: anchor.id64, name: anchor.name },
         1,
       ),
     );
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox', { name: 'Colony type' })).toHaveValue(
-      'flexible',
-    );
-    expect(screen.getByRole('combobox', { name: 'Show only' })).toHaveValue(
-      'A',
+    expect(screen.getByRole('combobox', { name: 'Economy' })).toHaveValue(
+      'Refinery',
     );
     expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
       'Achenar',
-    );
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'any' } },
-    );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledWith(
-        {
-          reference_coords: { x: 67.5, y: -12.25, z: 42 },
-          filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-          sort_by: 'distance',
-          size: 1,
-          from: 0,
-          reach_ly: 250,
-          // Any near a system shows tier C or better unless told otherwise.
-          min_development_score: 45,
-        },
-        expect.any(AbortSignal),
-        { id64: anchor.id64, name: anchor.name },
-        1,
-      ),
     );
     expect(mockedPage.url.searchParams.has('selected')).toBe(false);
   });
