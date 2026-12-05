@@ -38,6 +38,9 @@ export const queryKeys = {
     [...queryKeys.all, 'system-summary', id64] as const,
   systemArchetypes: (id64: Id64) =>
     [...queryKeys.all, 'system', id64, 'archetypes'] as const,
+  /** Every economy a body of one system suits (Find's facts). */
+  systemEconomies: (id64: Id64) =>
+    [...queryKeys.all, 'system', id64, 'economies'] as const,
   /** Ratings V4 economy potentials for one system. */
   systemRatings: (id64: Id64) =>
     [...queryKeys.all, 'system', id64, 'ratings'] as const,

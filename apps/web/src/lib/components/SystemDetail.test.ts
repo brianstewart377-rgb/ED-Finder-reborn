@@ -13,23 +13,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
   getSystem,
-  getSystemRatingExplanation,
-  getSystemRatings,
+  getSystemEconomies,
   listV3PlanBodies,
   systemDetailFromV3,
+  type SystemEconomies,
 } from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
 import {
-  ratingsIdentity,
-  referenceRatingExplanation,
   referenceSystemDetail,
-  referenceSystemRatings,
   v3Body,
   v3Ring,
   v3Station,
   v3System,
 } from '$lib/api/v3-system-fixtures';
 import { parseId64 } from '$lib/domain/id64';
+import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import SystemDetailTestHost from './SystemDetailTestHost.svelte';
 
 vi.mock('$lib/api/client', async (loadOriginal) => {
@@ -37,18 +35,20 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
   return {
     ...original,
     getSystem: vi.fn(),
-    getSystemRatings: vi.fn(),
-    getSystemRatingExplanation: vi.fn(),
+    getSystemEconomies: vi.fn(),
     listV3PlanBodies: vi.fn(),
-    // Colony potential (its own tests: ColonyPotential.test.ts) waits here.
-    getSystemArchetypes: vi.fn(() => new Promise(() => {})),
   };
 });
 
 const mockedGetSystem = vi.mocked(getSystem);
-const mockedGetRatings = vi.mocked(getSystemRatings);
-const mockedGetExplanation = vi.mocked(getSystemRatingExplanation);
+const mockedGetEconomies = vi.mocked(getSystemEconomies);
 const mockedListPlanBodies = vi.mocked(listV3PlanBodies);
+
+// As the live site answered (the table has its own tests:
+// SystemEconomies.test.ts).
+const solEconomies = () => recordedSystemEconomies('sol-economies.json');
+const lp6341Economies = () =>
+  recordedSystemEconomies('lp-634-1/economies.json');
 
 /** The System Map's drawing of one body, found by its catalogue key. */
 function mapBody(container: HTMLElement, bodyKey: string): Element | null {
@@ -120,8 +120,7 @@ describe('shared system detail', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient.clear();
-    mockedGetRatings.mockResolvedValue(referenceSystemRatings());
-    mockedGetExplanation.mockResolvedValue(referenceRatingExplanation());
+    mockedGetEconomies.mockResolvedValue(solEconomies());
     // The builder's list of bodies is not part of these tests unless one
     // gives it: without it the System Map is drawn from the catalogue alone.
     mockedListPlanBodies.mockRejectedValue(new Error('not in this test'));
@@ -171,7 +170,7 @@ describe('shared system detail', () => {
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
     expect(within(overview).getByText('Coordinates')).toBeVisible();
     expect(
-      await within(overview).findByRole('table', { name: 'Economy potential' }),
+      await within(overview).findByRole('table', { name: 'Economies' }),
     ).toBeVisible();
     expect(
       within(overview).getByRole('button', { name: 'Sources & freshness' }),
@@ -316,7 +315,7 @@ describe('shared system detail', () => {
   it('retains body selection, sources state and each panel scroll position without refetching on tab switches', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    await screen.findByRole('button', { name: 'Why? Agriculture' });
+    await screen.findByRole('table', { name: 'Economies' });
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
     overview.scrollTop = 110;
     const sources = await openSources();
@@ -348,8 +347,7 @@ describe('shared system detail', () => {
     await openTab('Stations');
     expect(stations.scrollTop).toBe(70);
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
-    expect(mockedGetRatings).toHaveBeenCalledTimes(1);
-    expect(mockedGetExplanation).not.toHaveBeenCalled();
+    expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
 
   it.each(['Overview', 'Bodies', 'Stations'] as const)(
@@ -359,7 +357,7 @@ describe('shared system detail', () => {
       const { container } = render(SystemDetailTestHost, {
         props: { id64: parseId64('10477373803') },
       });
-      await screen.findByRole('button', { name: 'Why? Agriculture' });
+      await screen.findByRole('table', { name: 'Economies' });
       await openTab(name);
       const result = await axe.run(container, {
         rules: {
@@ -408,9 +406,9 @@ describe('shared system detail', () => {
     expect(detailValue('Bodies returned')).toBe('3');
     expect(detailValue('Stations returned')).toBe('1');
     expect(detailValue('Catalogue updated')).not.toBeNull();
-    // Colony potential leads the Overview; no placeholder rows remain.
+    // The economies lead the Overview; no placeholder rows remain.
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
-    expect(overview.firstElementChild).toHaveClass('colony-potential');
+    expect(overview.firstElementChild).toHaveClass('system-economies');
     expect(overview).not.toHaveTextContent('Not integrated yet');
     expect(
       screen.queryByText('Development fit', { selector: 'dt' }),
@@ -456,14 +454,14 @@ describe('shared system detail', () => {
       ],
     });
     render(SystemDetailTestHost, { props: { id64: detail.id64 } });
-    await screen.findByRole('button', { name: 'Why? Agriculture' });
+    await screen.findByRole('table', { name: 'Economies' });
     const dialog = await openSources();
 
     expect(
       [...dialog.querySelectorAll('[data-source-product]')].map((row) =>
         row.getAttribute('data-source-product'),
       ),
-    ).toEqual(['canonical', 'ratings', 'station-observations', 'commander']);
+    ).toEqual(['canonical', 'find-facts', 'station-observations', 'commander']);
     const canonical = sourceRow(dialog, 'canonical');
     expect(canonical).toHaveTextContent(
       'Bodies, stations list and coordinates',
@@ -475,14 +473,15 @@ describe('shared system detail', () => {
       detail.sourceUpdatedAt,
     );
     expect(within(canonical).getByText('Available')).toBeVisible();
-    const ratings = sourceRow(dialog, 'ratings');
-    expect(ratings).toHaveTextContent('Seven economy potentials');
-    expect(ratings).toHaveTextContent(ratingsIdentity().derivedGenerationId);
-    expect(ratings).toHaveTextContent('Publication 1 · Scorer 4.0.0');
-    // The API supplies the published identity, but no publication timestamp.
-    // Neither the canonical date nor the fetch time may stand in for it.
-    expect(ratings).toHaveTextContent('Published: Unknown');
-    expect(ratings.querySelector('time')).toBeNull();
+    // Find's facts: the fill the economies were read from, and its rulebook.
+    const facts = sourceRow(dialog, 'find-facts');
+    const { facts: fill } = solEconomies().context;
+    expect(within(facts).getByText('Available')).toBeVisible();
+    expect(facts.querySelector('time')).toHaveAttribute(
+      'datetime',
+      fill.finished_at,
+    );
+    expect(facts).toHaveTextContent(`Rulebook ${fill.version}`);
     const observations = sourceRow(dialog, 'station-observations');
     expect(observations.querySelector('time')).toHaveAttribute(
       'datetime',
@@ -498,10 +497,9 @@ describe('shared system detail', () => {
     expect(commander).toHaveTextContent(
       'ED-Finder does not read these fields yet',
     );
-    // Opening provenance reuses the detail and ratings already on screen.
+    // Opening provenance reuses the detail and economies already on screen.
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
-    expect(mockedGetRatings).toHaveBeenCalledTimes(1);
-    expect(mockedGetExplanation).not.toHaveBeenCalled();
+    expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
 
   it.each(['no stations', 'fleet carriers only'] as const)(
@@ -521,7 +519,7 @@ describe('shared system detail', () => {
         [...dialog.querySelectorAll('[data-source-product]')].map((row) =>
           row.getAttribute('data-source-product'),
         ),
-      ).toEqual(['canonical', 'ratings', 'commander']);
+      ).toEqual(['canonical', 'find-facts', 'commander']);
       expect(
         within(dialog).queryByText('Station economies / observations'),
       ).toBeNull();
@@ -587,60 +585,64 @@ describe('shared system detail', () => {
     expect(screen.getByText('Extraction (primary)')).toBeVisible();
   });
 
-  it('marks unrated systems Unknown in sources without fabricating zero potentials or offering Retry', async () => {
+  it('marks a system Find keeps no facts for Unknown in sources, without inventing numbers or offering Retry', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    mockedGetRatings.mockRejectedValueOnce(
-      new ApiError(404, '/api/ratings/v4/systems/10477373803', {}),
+    mockedGetEconomies.mockRejectedValueOnce(
+      new ApiError(404, '/api/find/economy/system/10477373803', {}),
     );
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByText(
-      /the published source has no ratings for this system\./u,
+      /Find keeps its facts only for systems within 500 ly of an inhabited system, and has none for this one\./u,
     );
-    const ratings = sourceRow(await openSources(), 'ratings');
-    expect(ratings.querySelector('[data-unavailable-fields]')).toHaveAttribute(
+    const facts = sourceRow(await openSources(), 'find-facts');
+    expect(facts.querySelector('[data-unavailable-fields]')).toHaveAttribute(
       'data-availability',
       'unknown',
     );
-    expect(within(ratings).getByText('Unknown')).toBeVisible();
-    expect(within(ratings).queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(document.querySelector('[data-rating-economy]')).toBeNull();
-    expect(mockedGetRatings).toHaveBeenCalledTimes(1);
+    expect(within(facts).getByText('Unknown')).toBeVisible();
+    expect(facts).toHaveTextContent('Find keeps no facts for this system.');
+    expect(within(facts).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('table', { name: 'Economies' })).toBeNull();
+    expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
 
-  it('retries a temporarily unavailable ratings source once from the pop-out', async () => {
+  it('retries the economies once from the pop-out when they could not be read', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    mockedGetRatings
+    mockedGetEconomies
       .mockRejectedValueOnce(
-        new ApiError(503, '/api/ratings/v4/systems/10477373803', {}),
+        new ApiError(503, '/api/find/economy/system/10477373803', {}),
       )
       .mockRejectedValueOnce(
-        new ApiError(503, '/api/ratings/v4/systems/10477373803', {}),
+        new ApiError(503, '/api/find/economy/system/10477373803', {}),
       );
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByText(
-      /economy ratings could not be loaded\./u,
+      'Its economies could not be loaded.',
       {},
       { timeout: 3_000 },
     );
     const dialog = await openSources();
-    const ratings = sourceRow(dialog, 'ratings');
-    expect(ratings.querySelector('[data-unavailable-fields]')).toHaveAttribute(
+    const facts = sourceRow(dialog, 'find-facts');
+    expect(facts.querySelector('[data-unavailable-fields]')).toHaveAttribute(
       'data-availability',
       'unavailable',
     );
-    expect(within(ratings).getByText('Temporarily unavailable')).toBeVisible();
-    expect(ratings).toHaveTextContent('the ratings request failed');
-    const callsBeforeRetry = mockedGetRatings.mock.calls.length;
+    expect(within(facts).getByText('Temporarily unavailable')).toBeVisible();
+    expect(facts).toHaveTextContent('the request failed');
+    const callsBeforeRetry = mockedGetEconomies.mock.calls.length;
 
-    await fireEvent.click(
-      within(ratings).getByRole('button', { name: 'Retry' }),
+    await fireEvent.click(within(facts).getByRole('button', { name: 'Retry' }));
+
+    await within(facts).findByText('Available');
+    expect(facts).toHaveTextContent(
+      `Rulebook ${solEconomies().context.facts.version}`,
     );
-
-    await within(ratings).findByText('Available');
-    expect(ratings).toHaveTextContent(ratingsIdentity().derivedGenerationId);
-    expect(within(ratings).queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(mockedGetRatings).toHaveBeenCalledTimes(callsBeforeRetry + 1);
+    expect(within(facts).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(mockedGetEconomies).toHaveBeenCalledTimes(callsBeforeRetry + 1);
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
+    expect(
+      await screen.findByRole('table', { name: 'Economies' }),
+    ).toBeInTheDocument();
   });
 
   it.each(['Escape', 'Close', 'outside', 'trigger'] as const)(
@@ -675,7 +677,7 @@ describe('shared system detail', () => {
   it('has no axe violations with Sources & freshness open', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    await screen.findByRole('button', { name: 'Why? Agriculture' });
+    await screen.findByRole('table', { name: 'Economies' });
     const dialog = await openSources();
     const result = await axe.run(dialog, {
       rules: { 'color-contrast': { enabled: false } },
@@ -701,18 +703,14 @@ describe('shared system detail', () => {
     ).toHaveFocus();
   });
 
-  it('clears the open sources and previous ratings identity when moving to a cached system', async () => {
+  it("clears the open sources and the previous system's facts when moving to a cached system", async () => {
     const first = parseId64('10477373803');
-    const next = parseId64('42');
-    const nextIdentity = ratingsIdentity({
-      derivedGenerationId: 'next-generation',
-      publicationSequence: '2',
-    });
-    let complete!: (ratings: ReturnType<typeof referenceSystemRatings>) => void;
+    const next = parseId64('6131166483162');
+    let complete!: (economies: SystemEconomies) => void;
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    mockedGetRatings.mockImplementation((id64) =>
+    mockedGetEconomies.mockImplementation((id64) =>
       id64 === first
-        ? Promise.resolve(referenceSystemRatings())
+        ? Promise.resolve(solEconomies())
         : new Promise((resolve) => {
             complete = resolve;
           }),
@@ -723,11 +721,11 @@ describe('shared system detail', () => {
       stations: [],
     });
     const view = render(SystemDetailTestHost, { props: { id64: first } });
-    await screen.findByRole('button', { name: 'Why? Agriculture' });
+    await screen.findByRole('table', { name: 'Economies' });
     const original = await openSources();
-    expect(sourceRow(original, 'ratings')).toHaveTextContent(
-      ratingsIdentity().derivedGenerationId,
-    );
+    expect(
+      within(sourceRow(original, 'find-facts')).getByText('Available'),
+    ).toBeVisible();
 
     await view.rerender({ id64: next });
     await screen.findByRole('heading', { name: 'Second System' });
@@ -736,25 +734,29 @@ describe('shared system detail', () => {
     expect(sourceRow(dialog, 'canonical')).toHaveTextContent(
       'second-canonical',
     );
-    expect(sourceRow(dialog, 'ratings')).toHaveTextContent('Loading');
-    expect(dialog).not.toHaveTextContent(ratingsIdentity().derivedGenerationId);
+    // Not the first system's: nothing until the second's answer is in.
+    const facts = sourceRow(dialog, 'find-facts');
+    expect(facts).toHaveTextContent('Loading');
+    expect(facts.querySelector('time')).toBeNull();
+    expect(facts).not.toHaveTextContent('Rulebook');
     expect(
       dialog.querySelector('[data-source-product="station-observations"]'),
     ).toBeNull();
     await waitFor(() =>
-      expect(mockedGetRatings).toHaveBeenCalledWith(next, expect.anything()),
+      expect(mockedGetEconomies).toHaveBeenCalledWith(next, expect.anything()),
     );
-    complete(referenceSystemRatings(nextIdentity));
-    await waitFor(() =>
-      expect(sourceRow(dialog, 'ratings')).toHaveTextContent('next-generation'),
+    complete(lp6341Economies());
+    await within(facts).findByText('Available');
+    expect(facts.querySelector('time')).toHaveAttribute(
+      'datetime',
+      lp6341Economies().context.facts.finished_at,
     );
-    expect(dialog).not.toHaveTextContent(ratingsIdentity().derivedGenerationId);
-    const callsBeforeReopening = mockedGetRatings.mock.calls.length;
+    const callsBeforeReopening = mockedGetEconomies.mock.calls.length;
     await fireEvent.click(
       within(dialog).getByRole('button', { name: 'Close' }),
     );
     await openSources();
-    expect(mockedGetRatings).toHaveBeenCalledTimes(callsBeforeReopening);
+    expect(mockedGetEconomies).toHaveBeenCalledTimes(callsBeforeReopening);
   });
 
   it.each(['Earth-like world', 'Unrecognised catalogue class', null])(
@@ -1008,10 +1010,6 @@ describe('shared system detail', () => {
     queryClient.setQueryData(
       queryKeys.system(next),
       referenceSystemDetail({ id64: next, name: 'Second System' }),
-    );
-    queryClient.setQueryData(
-      queryKeys.systemRatings(next),
-      referenceSystemRatings(),
     );
     const view = render(SystemDetailTestHost, { props: { id64 } });
     await openTab('Bodies');
@@ -1469,415 +1467,5 @@ describe('shared system detail', () => {
     expect(
       [...carriers.querySelectorAll('li')].map((item) => partsOf(item)),
     ).toEqual([['K7Q-1XZ', 'Fleet Carrier · 12 ls']]);
-  });
-
-  it('shows Ratings V4 potentials, highest first, without fetching an explanation', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-
-    const heading = await screen.findByRole('heading', {
-      name: 'Economy potential',
-    });
-    const section = heading.closest('section') as HTMLElement;
-    await waitFor(() =>
-      expect(section.querySelectorAll('[data-rating-economy]')).toHaveLength(7),
-    );
-    const economies = [
-      ...section.querySelectorAll('[data-rating-economy]'),
-    ].map((row) => row.getAttribute('data-rating-economy'));
-    expect(economies).toEqual([
-      'Agriculture',
-      'Tourism',
-      'HighTech',
-      'Extraction',
-      'Industrial',
-      'Refinery',
-      'Military',
-    ]);
-    const first = section.querySelector('[data-rating-economy="Agriculture"]');
-    // Economy, potential, explanation control. No confidence column: a
-    // percentage of certainty read as "we don't really know".
-    expect(partsOf(first as HTMLElement)).toEqual([
-      'Agriculture',
-      '84',
-      'Why?',
-    ]);
-    expect(
-      within(section).getByRole('table', { name: 'Economy potential' }),
-    ).toBeInTheDocument();
-    expect(mockedGetRatings).toHaveBeenCalledWith(
-      '10477373803',
-      expect.anything(),
-    );
-    expect(mockedGetExplanation).not.toHaveBeenCalled();
-    expect(section.textContent).not.toMatch(/undefined|null|NaN/u);
-  });
-
-  it.each(['Escape', 'Close', 'trigger', 'outside'] as const)(
-    'opens non-modal evidence and closes on %s with focus restored to its Why button',
-    async (method) => {
-      mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-      render(SystemDetailTestHost, {
-        props: { id64: parseId64('10477373803') },
-      });
-      const why = await screen.findByRole('button', {
-        name: 'Why? Agriculture',
-      });
-      why.focus();
-      await fireEvent.click(why);
-      const dialog = await screen.findByRole('dialog', {
-        name: 'Why Agriculture scores 84',
-      });
-      expect(dialog).toHaveAttribute('aria-modal', 'false');
-      expect(dialog).toHaveFocus();
-      expect(why).toHaveAttribute('aria-expanded', 'true');
-      expect(why).toHaveAttribute('aria-controls', dialog.id);
-      await within(dialog).findByRole('table', {
-        name: 'Bodies that make up this score',
-      });
-      if (method === 'Escape') {
-        const tab = screen.getByRole('tab', { name: 'Overview' });
-        tab.focus();
-        expect(tab).toHaveFocus();
-        await fireEvent.keyDown(tab, { key: 'Escape' });
-      } else if (method === 'Close') {
-        await fireEvent.click(
-          within(dialog).getByRole('button', { name: 'Close' }),
-        );
-      } else if (method === 'trigger') {
-        await fireEvent.click(why);
-      } else {
-        await fireEvent.click(document.body);
-      }
-      expect(
-        screen.queryByRole('dialog', { name: 'Why Agriculture scores 84' }),
-      ).toBeNull();
-      expect(why).toHaveAttribute('aria-expanded', 'false');
-      expect(why).toHaveFocus();
-      await fireEvent.click(why);
-      await screen.findByRole('dialog', { name: 'Why Agriculture scores 84' });
-      expect(mockedGetExplanation).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('shows evidence for one economy at a time and returns focus to the latest opener', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    const agriculture = await screen.findByRole('button', {
-      name: 'Why? Agriculture',
-    });
-    await fireEvent.click(agriculture);
-    const first = await screen.findByRole('dialog', {
-      name: 'Why Agriculture scores 84',
-    });
-    await within(first).findByRole('table', {
-      name: 'Bodies that make up this score',
-    });
-    const tourism = screen.getByRole('button', { name: 'Why? Tourism' });
-    await fireEvent.click(tourism);
-    const current = await screen.findByRole('dialog', {
-      name: 'Why Tourism scores 70',
-    });
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(agriculture).toHaveAttribute('aria-expanded', 'false');
-    expect(tourism).toHaveAttribute('aria-expanded', 'true');
-    expect(current).not.toHaveTextContent('Native (water world)');
-    expect(current).not.toHaveTextContent('Why Agriculture scores 84');
-    expect(mockedGetExplanation).toHaveBeenCalledTimes(1);
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(tourism).toHaveFocus();
-  });
-
-  it('picks out only the economy row whose evidence is open', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    const rows = () =>
-      [...document.querySelectorAll('tr[data-rating-economy]')].filter((row) =>
-        row.classList.contains('open'),
-      );
-    await screen.findByRole('button', { name: 'Why? Agriculture' });
-    expect(rows()).toHaveLength(0);
-    await fireEvent.click(screen.getByRole('button', { name: 'Why? Tourism' }));
-    expect(
-      rows().map((row) => row.getAttribute('data-rating-economy')),
-    ).toEqual(['Tourism']);
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Why? Agriculture' }),
-    );
-    expect(
-      rows().map((row) => row.getAttribute('data-rating-economy')),
-    ).toEqual(['Agriculture']);
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(rows()).toHaveLength(0);
-  });
-
-  it('retains an open evidence selection across tabs without refetching', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    await fireEvent.click(
-      await screen.findByRole('button', { name: 'Why? Agriculture' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Why Agriculture scores 84',
-    });
-    await within(dialog).findByRole('table', {
-      name: 'Bodies that make up this score',
-    });
-    await openTab('Bodies');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await openTab('Stations');
-    await openTab('Overview');
-    const restored = await screen.findByRole('dialog', {
-      name: 'Why Agriculture scores 84',
-    });
-    expect(
-      within(restored).getByRole('table', {
-        name: 'Bodies that make up this score',
-      }),
-    ).toBeVisible();
-    expect(mockedGetSystem).toHaveBeenCalledTimes(1);
-    expect(mockedGetRatings).toHaveBeenCalledTimes(1);
-    expect(mockedGetExplanation).toHaveBeenCalledTimes(1);
-  });
-
-  it('dismisses only the topmost tool when evidence and Sources are both open', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    const why = await screen.findByRole('button', { name: 'Why? Agriculture' });
-    await openSources();
-    await fireEvent.click(why);
-    await screen.findByRole('dialog', { name: 'Why Agriculture scores 84' });
-    expect(screen.getAllByRole('dialog')).toHaveLength(2);
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(
-      screen.queryByRole('dialog', { name: 'Why Agriculture scores 84' }),
-    ).toBeNull();
-    expect(
-      screen.getByRole('dialog', { name: 'Sources & freshness' }),
-    ).toBeVisible();
-    expect(why).toHaveFocus();
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Sources & freshness' }),
-    ).toHaveFocus();
-  });
-
-  it('has no axe violations with evidence open and after closing it', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    const { container } = render(SystemDetailTestHost, {
-      props: { id64: parseId64('10477373803') },
-    });
-    await fireEvent.click(
-      await screen.findByRole('button', { name: 'Why? Agriculture' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Why Agriculture scores 84',
-    });
-    await within(dialog).findByRole('table', {
-      name: 'Bodies that make up this score',
-    });
-    const options = {
-      rules: {
-        'color-contrast': { enabled: false },
-        region: { enabled: false },
-      },
-    };
-    expect((await axe.run(container, options)).violations).toEqual([]);
-    await fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close' }),
-    );
-    expect((await axe.run(container, options)).violations).toEqual([]);
-  });
-
-  it('explains a rating on demand with body names, links and unknowns', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-
-    const why = await screen.findByRole('button', { name: 'Why? Agriculture' });
-    expect(why).toHaveAttribute('aria-expanded', 'false');
-    await fireEvent.click(why);
-    expect(why).toHaveAttribute('aria-expanded', 'true');
-
-    const region = await screen.findByRole('dialog', {
-      name: 'Why Agriculture scores 84',
-    });
-    const table = await within(region).findByRole('table', {
-      name: 'Bodies that make up this score',
-    });
-    const rows = within(table).getAllByRole('row').slice(1);
-    expect(
-      rows.map((row) => {
-        const [body, role, score, weight] = partsOf(row);
-        return [body, score, weight, role?.startsWith('Native') ?? false];
-      }),
-    ).toEqual([
-      ['Reference System 3', '95', '82%', true],
-      ['Reference System 3 a', '55', '11%', false],
-    ]);
-    for (const text of [
-      'Native (water world)',
-      'Base 75; +20 Biological signals, Water world',
-      'Modifier',
-      'Base 55; +10 Biological signals; −10 Icy body',
-    ])
-      expect(within(table).getByText(text)).toBeInTheDocument();
-    expect(
-      within(region).getByText('Reference System 3 a: reserve level'),
-    ).toBeInTheDocument();
-    expect(
-      within(region).getByText('Scorer 4.0.0 · mechanics v4-mechanics-2026-09'),
-    ).toBeInTheDocument();
-    // The explanation is requested for the exact ratings on screen.
-    expect(mockedGetExplanation).toHaveBeenCalledWith(
-      '10477373803',
-      ratingsIdentity(),
-      expect.anything(),
-    );
-
-    await fireEvent.click(why);
-    expect(why).toHaveAttribute('aria-expanded', 'false');
-    expect(region).not.toBeVisible();
-  });
-
-  it.each([404, 422])(
-    'marks an absent explanation Unknown for a %s response',
-    async (status) => {
-      mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-      mockedGetExplanation.mockRejectedValueOnce(
-        new ApiError(
-          status,
-          '/api/ratings/v4/systems/10477373803/explanation',
-          {},
-        ),
-      );
-      render(SystemDetailTestHost, {
-        props: { id64: parseId64('10477373803') },
-      });
-      await fireEvent.click(
-        await screen.findByRole('button', { name: 'Why? Agriculture' }),
-      );
-      const region = await screen.findByRole('dialog', {
-        name: 'Why Agriculture scores 84',
-      });
-      await within(region).findByText('Unknown');
-      expect(region.querySelector('[data-unavailable-fields]')).toHaveAttribute(
-        'data-availability',
-        'unknown',
-      );
-      expect(region).toHaveTextContent(
-        'the published source has no explanation for this system',
-      );
-      expect(
-        within(region).queryByRole('button', { name: 'Retry' }),
-      ).toBeNull();
-      expect(mockedGetExplanation).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('does not carry an open explanation over to the next system', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    // The next system is already cached, as after Back/Forward, so Inspect
-    // keeps the ratings component mounted across the change.
-    const next = parseId64('42');
-    queryClient.setQueryData(
-      queryKeys.system(next),
-      referenceSystemDetail({ id64: '42', name: 'Second System' }),
-    );
-    const view = render(SystemDetailTestHost, {
-      props: { id64: parseId64('10477373803') },
-    });
-    await fireEvent.click(
-      await screen.findByRole('button', { name: 'Why? Agriculture' }),
-    );
-    await screen.findByRole('dialog', { name: 'Why Agriculture scores 84' });
-    expect(mockedGetExplanation).toHaveBeenCalledTimes(1);
-
-    await view.rerender({ id64: next });
-    await screen.findByRole('heading', { name: 'Second System' });
-    await waitFor(() =>
-      expect(mockedGetRatings).toHaveBeenCalledWith('42', expect.anything()),
-    );
-    const why = await screen.findByRole('button', {
-      name: 'Why? Agriculture',
-    });
-    expect(why).toHaveAttribute('aria-expanded', 'false');
-    expect(mockedGetExplanation).toHaveBeenCalledTimes(1);
-  });
-
-  it('never shows an explanation from a different publication', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    mockedGetExplanation.mockResolvedValueOnce({
-      kind: 'republished',
-      identity: ratingsIdentity({ publicationSequence: '2' }),
-    });
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-
-    await fireEvent.click(
-      await screen.findByRole('button', { name: 'Why? Agriculture' }),
-    );
-    const region = await screen.findByRole('dialog', {
-      name: 'Why Agriculture scores 84',
-    });
-    expect(
-      await within(region).findByText(
-        'The ratings were republished while this page was open.',
-      ),
-    ).toBeInTheDocument();
-    expect(within(region).queryByRole('table')).toBeNull();
-    await fireEvent.click(
-      within(region).getByRole('button', { name: 'Reload ratings' }),
-    );
-    // Both reload, even though the ratings come back with the same identity.
-    // Agriculture is the fixture economy with contributing bodies, so the
-    // explanation table is what proves the explained state came back.
-    await waitFor(() => expect(mockedGetRatings).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(mockedGetExplanation).toHaveBeenCalledTimes(2));
-    expect(
-      await within(region).findByRole('table', {
-        name: 'Bodies that make up this score',
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('keeps Inspect usable when a system is unrated or ratings are down', async () => {
-    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
-    mockedGetRatings.mockRejectedValueOnce(
-      new ApiError(404, '/api/ratings/v4/systems/10477373803', {}),
-    );
-    const first = render(SystemDetailTestHost, {
-      props: { id64: parseId64('10477373803') },
-    });
-    expect(
-      await screen.findByText(
-        /the published source has no ratings for this system\./u,
-      ),
-    ).toBeInTheDocument();
-    expect(mockedGetRatings).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByRole('heading', { name: 'Reference System' }),
-    ).toBeInTheDocument();
-    first.unmount();
-
-    queryClient.clear();
-    mockedGetRatings
-      .mockRejectedValueOnce(new ApiError(503, '/api/ratings/v4/systems/1', {}))
-      .mockRejectedValueOnce(
-        new ApiError(503, '/api/ratings/v4/systems/1', {}),
-      );
-    render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
-    expect(
-      await screen.findByText(
-        /economy ratings could not be loaded\./u,
-        {},
-        { timeout: 3_000 },
-      ),
-    ).toBeInTheDocument();
-    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() =>
-      expect(document.querySelectorAll('[data-rating-economy]')).toHaveLength(
-        7,
-      ),
-    );
   });
 });

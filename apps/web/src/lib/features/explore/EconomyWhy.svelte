@@ -38,9 +38,13 @@
   let {
     system,
     context,
+    inList = true,
   }: {
-    system: EconomySystem;
-    context: EconomyFindContext;
+    system: Pick<EconomySystem, 'id64' | 'level_with_previous' | 'card'>;
+    context: Pick<EconomyFindContext, 'facts' | 'rules'>;
+    /** False on a system's own page, where there is no list to have a
+     *  place in: what is said of its place is left out. */
+    inList?: boolean;
   } = $props();
 
   const card = $derived(system.card);
@@ -91,7 +95,7 @@
 </script>
 
 <div class="economy-why" data-economy-why={system.id64}>
-  {#if system.level_with_previous}
+  {#if inList && system.level_with_previous}
     <p class="why-note">{LEVEL_WORDS[system.level_with_previous]}</p>
   {/if}
   {#if !card}
@@ -243,7 +247,9 @@
         system map.
       </p>
     </section>
-    {#if !card.in_step}<p class="take-care">{outOfStepWords(context)}</p>{/if}
+    {#if inList && !card.in_step}<p class="take-care">
+        {outOfStepWords(context)}
+      </p>{/if}
     {#if rules.length}
       <details class="why-rules">
         <summary>The rules behind these numbers ({rules.length})</summary>

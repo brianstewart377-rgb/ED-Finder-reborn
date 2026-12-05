@@ -26,12 +26,11 @@
     stationInWords,
   } from '$lib/system-map/words';
   import { INSPECT_TABS, type InspectTab } from './inspect-tabs';
-  import ColonyPotential from './ColonyPotential.svelte';
-  import SystemRatings from './SystemRatings.svelte';
+  import SystemEconomies from './SystemEconomies.svelte';
   import SourcesFreshness from './SourcesFreshness.svelte';
   import {
     AVAILABILITY_LABELS,
-    type RatingsSourceState,
+    type FactsSourceState,
   } from './source-freshness';
   import {
     bodySignalSummary,
@@ -188,13 +187,13 @@
       ? `Selected ${selection.name}`
       : '',
   );
-  let ratingsSource = $state<RatingsSourceState | null>(null);
-  const currentRatingsSource = $derived(
-    ratingsSource?.id64 === id64 ? ratingsSource : null,
+  let factsSource = $state<FactsSourceState | null>(null);
+  const currentFactsSource = $derived(
+    factsSource?.id64 === id64 ? factsSource : null,
   );
 
-  function updateRatingsSource(source: RatingsSourceState): void {
-    if (source.id64 === id64) ratingsSource = source;
+  function updateFactsSource(source: FactsSourceState): void {
+    if (source.id64 === id64) factsSource = source;
   }
 
   const detail = createQuery(() => ({
@@ -471,12 +470,11 @@
       hidden={tab !== 'overview'}
       inert={tab !== 'overview'}
     >
-      <ColonyPotential
+      <SystemEconomies
         active={tab === 'overview'}
         {id64}
         {headingId}
-        loadedBodyCount={detail.data.loadedBodyCount}
-        sourceBodyCount={detail.data.sourceBodyCount}
+        onSourceChange={updateFactsSource}
       />
       <dl class="detail-grid">
         <div
@@ -537,20 +535,12 @@
               sourceUpdatedAt={detail.data.sourceUpdatedAt}
               canonicalGenerationId={detail.data.canonicalGenerationId}
               canonicalGenerationLabel={detail.data.canonicalGenerationLabel}
-              ratings={currentRatingsSource}
+              facts={currentFactsSource}
               stations={ports}
             />
           </dd>
         </div>
       </dl>
-
-      <SystemRatings
-        active={tab === 'overview'}
-        {id64}
-        bodies={detail.data.bodies}
-        {headingId}
-        onSourceChange={updateRatingsSource}
-      />
     </div>
     <div
       bind:this={bodiesPanel}

@@ -11,12 +11,13 @@ import {
   getAuthSession,
   getCatalogueViewportSystems,
   getSystem,
-  getSystemRatings,
+  getSystemEconomies,
   searchExploreSystems,
   systemDetailFromV3,
 } from '$lib/api/client';
-import { referenceSystemRatings, v3System } from '$lib/api/v3-system-fixtures';
+import { v3System } from '$lib/api/v3-system-fixtures';
 import { queryClient } from '$lib/api/query';
+import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTestHost.svelte';
 import { navigateWithAnchor } from '$lib/features/explore/navigation';
 import SystemOverlayTestHost from './SystemOverlayTestHost.svelte';
@@ -42,8 +43,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
   return {
     ...original,
     getSystem: vi.fn(),
-    getSystemRatings: vi.fn(),
-    getSystemRatingExplanation: vi.fn(),
+    getSystemEconomies: vi.fn(),
     getAuthSession: vi.fn(),
     getCatalogueViewportSystems: vi.fn(),
     searchExploreSystems: vi.fn(),
@@ -76,7 +76,9 @@ beforeEach(() => {
     },
     state: { configurable: true, writable: true, value: {} },
   });
-  vi.mocked(getSystemRatings).mockResolvedValue(referenceSystemRatings());
+  vi.mocked(getSystemEconomies).mockResolvedValue(
+    recordedSystemEconomies('sol-economies.json'),
+  );
   mockedGetSystem.mockResolvedValue(
     systemDetailFromV3(
       v3System({ id64: '42', name: 'Test System' }),

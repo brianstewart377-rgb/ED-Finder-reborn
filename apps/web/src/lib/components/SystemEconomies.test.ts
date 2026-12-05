@@ -1,0 +1,230 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ApiError,
+  getSystemEconomies,
+  type SystemEconomies,
+} from '$lib/api/client';
+import { queryClient } from '$lib/api/query';
+import { parseId64 } from '$lib/domain/id64';
+import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
+import { amount, economyLabel } from '$lib/features/explore/economy-words';
+import SystemEconomiesTestHost from './SystemEconomiesTestHost.svelte';
+
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  getSystemEconomies: vi.fn(),
+}));
+
+// As the live site answered on 5 December 2026.
+const SOL = parseId64('10477373803');
+const LP_634_1 = parseId64('6131166483162');
+const WITCHS_REACH = parseId64('1659761592683');
+const LHS_1047 = parseId64('13865093965225');
+const sol = () => recordedSystemEconomies('sol-economies.json');
+const lp6341 = () => recordedSystemEconomies('lp-634-1/economies.json');
+const witchsReach = () =>
+  recordedSystemEconomies('witchs-reach-economies.json');
+const lhs1047 = () => recordedSystemEconomies('lhs-1047-economies.json');
+
+const mocked = vi.mocked(getSystemEconomies);
+
+beforeEach(() => {
+  queryClient.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+async function table(
+  id64: typeof SOL,
+  answer: SystemEconomies,
+): Promise<HTMLElement> {
+  mocked.mockResolvedValue(answer);
+  render(SystemEconomiesTestHost, { props: { id64 } });
+  return screen.findByRole('table', { name: 'Economies' });
+}
+
+/** Each row's cells, as read: economy, body, the three numbers, the rest. */
+const rowsOf = (element: HTMLElement): string[][] =>
+  [...element.querySelectorAll('tbody tr')].map((row) =>
+    [...row.children].map(
+      (cell) => cell.textContent?.replace(/\s+/gu, ' ').trim() ?? '',
+    ),
+  );
+
+describe("Inspect's economies", () => {
+  it.each([
+    ['Sol', SOL, sol],
+    ['LP 634-1', LP_634_1, lp6341],
+    // No landable body: no body suits Refinery, which comes last.
+    ['LHS 1047', LHS_1047, lhs1047],
+  ] as const)(
+    "%s: every economy a body suits, strongest first, with the API's numbers; then the rest",
+    async (_name, id64, answer) => {
+      const shown = answer();
+      const found = await table(id64, shown);
+      const rows = rowsOf(found);
+      expect(rows).toHaveLength(7);
+      shown.card.picks.forEach((pick, position) => {
+        const numbers = pick.numbers[0]!;
+        const [economy, body, adds, starts, upTo] = rows[position]!;
+        expect(economy.startsWith(economyLabel(pick.economies[0]!))).toBe(true);
+        expect(economy.includes('level with'), `row ${position} level`).toBe(
+          Boolean(position > 0 && pick.level_with_previous),
+        );
+        expect(body.startsWith(pick.body.name)).toBe(true);
+        expect([adds, starts, upTo]).toEqual([
+          amount(numbers.each_facility_adds),
+          amount(numbers.port_starts_with),
+          amount(numbers.ground_part),
+        ]);
+      });
+      // The economies no body suits come last, and say so.
+      for (const row of rows.slice(shown.card.picks.length))
+        expect(row[1]).toBe('No body here suits it.');
+      expect(mocked).toHaveBeenCalledExactlyOnceWith(
+        id64,
+        expect.any(AbortSignal),
+      );
+    },
+  );
+
+  it("reads Sol's as the live site worked them out: Persephone for each", async () => {
+    const rows = rowsOf(await table(SOL, sol()));
+    expect(rows[0]).toEqual([
+      'Extraction',
+      'Persephone Icy body',
+      '1.2',
+      '1.4',
+      '7.4',
+      'Industrial 1.0 (second)',
+    ]);
+    expect(rows[2]!.slice(0, 5)).toEqual([
+      'Tourism level with High Tech',
+      'Persephone Icy body',
+      '1.2',
+      '0.0',
+      '6.0',
+    ]);
+    expect(rows[1]![5]).toBe(
+      'Extraction 1.4 (second), Industrial 1.0 (third or lower, incompatible)',
+    );
+    // All seven at one body: one or the other, not both.
+    expect(
+      document.querySelector('[data-economies-alternatives]'),
+    ).toHaveTextContent(
+      'Each "up to" takes every ground slot there: it is one or the other, not both.',
+    );
+  });
+
+  it('says last which economy no body suits', async () => {
+    const rows = rowsOf(await table(LHS_1047, lhs1047()));
+    expect(rows[6]).toEqual(['Refinery', 'No body here suits it.']);
+    expect(rows.map((row) => row[0]!.split(' level')[0])).toEqual([
+      'Military',
+      'Industrial',
+      'Extraction',
+      'High Tech',
+      'Tourism',
+      'Agriculture',
+      'Refinery',
+    ]);
+  });
+
+  it('explains its column headings, and says what room there is', async () => {
+    const found = await table(SOL, sol());
+    const headings = [...found.querySelectorAll('thead th')].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(headings).toEqual([
+      'Economy',
+      'Best body',
+      'Each facility adds',
+      'Port starts with',
+      'Up to',
+      'Also at that port',
+    ]);
+    for (const name of ['Each facility adds', 'Port starts with', 'Up to'])
+      expect(
+        within(found).getByRole('button', { name: new RegExp(name, 'u') }),
+      ).toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'Economies' });
+    expect(section.querySelector('[data-economies-room]')).toHaveTextContent(
+      /^Room: /u,
+    );
+  });
+
+  it('opens how each number is made up, without anything said of a place in a list', async () => {
+    await table(SOL, sol());
+    const how = screen.getByText('How each number is made up');
+    await fireEvent.click(how);
+    const why = document.querySelector('[data-economy-why]') as HTMLElement;
+    expect(why).toBeVisible();
+    expect(why).not.toHaveTextContent(/in (this|the) list/u);
+    // Its rules, from the answer.
+    for (const rule of Object.values(sol().context.rules))
+      expect(why).toHaveTextContent(rule.title);
+  });
+
+  it('names the guide’s bug where a pick carries it', async () => {
+    const answer = lp6341();
+    await table(LP_634_1, answer);
+    const warned = answer.card.picks.some((pick) => pick.warnings.length > 0);
+    expect(
+      document.querySelectorAll('[data-economies-warning]').length > 0,
+    ).toBe(warned);
+  });
+
+  it('says so where none of its bodies are known', async () => {
+    mocked.mockResolvedValue(witchsReach());
+    render(SystemEconomiesTestHost, { props: { id64: WITCHS_REACH } });
+    expect(
+      await screen.findByText(
+        'None of its bodies are known yet, so there is nothing to work out.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('says plainly where Find keeps no facts for the system, and does not ask again', async () => {
+    mocked.mockRejectedValue(
+      new ApiError(404, '/api/find/economy/system/1', {}),
+    );
+    render(SystemEconomiesTestHost, { props: { id64: parseId64('1') } });
+    expect(
+      await screen.findByText(
+        'Find keeps its facts only for systems within 500 ly of an inhabited system, and has none for this one.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(mocked).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Retry where its economies could not be read', async () => {
+    mocked
+      .mockRejectedValueOnce(new ApiError(503, '/api/find/economy/system', {}))
+      .mockRejectedValueOnce(new ApiError(503, '/api/find/economy/system', {}))
+      .mockResolvedValue(sol());
+    render(SystemEconomiesTestHost, { props: { id64: SOL } });
+    const alert = await screen.findByRole(
+      'alert',
+      {},
+      {
+        timeout: 3_000,
+      },
+    );
+    expect(alert).toHaveTextContent('Its economies could not be loaded.');
+    await fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByRole('table', { name: 'Economies' }),
+    ).toBeInTheDocument();
+  });
+});

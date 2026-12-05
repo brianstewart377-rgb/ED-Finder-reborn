@@ -157,10 +157,17 @@ Step 7 is built in parts:
   galaxy tables for the one system asked about, as a card is, and only for
   systems Find keeps facts for (within 500 ly of an inhabited system);
   another gets 404. Kept for an hour.
-- **To do:** Inspect's colony-potential panel becomes a table of those
-  economies; then Compare shows them side by side, and its always-blank
-  rows go. Their test answers are recorded from the live site once the
-  API above is deployed.
+- **Inspect** (5 December): the Overview leads with a table of the seven
+  economies, strongest first: for each, the body that suits it best, what
+  each facility adds, what the port starts with, what it adds up to, and
+  the port's other economies there; economies no body suits are said to be.
+  "How each number is made up" opens Find's "Why here?" under it. The old
+  colony-potential panel (score, tier, colony types) and the Ratings V4
+  table of economy potentials are off the page; their code goes in step
+  8. In "Sources & freshness" the Ratings V4 row became Find's facts: when
+  they were worked out, and the rulebook.
+- **To do:** Compare shows the same economies side by side, and its
+  always-blank rows go.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

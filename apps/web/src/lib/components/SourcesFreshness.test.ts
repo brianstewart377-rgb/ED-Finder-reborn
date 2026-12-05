@@ -12,7 +12,7 @@ import SourcesFreshness from './SourcesFreshness.svelte';
 
 const props = {
   systemId: parseId64('42'),
-  ratings: null,
+  facts: null,
   stations: [],
 };
 

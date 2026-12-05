@@ -8,14 +8,16 @@ import {
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getSystem, getSystemRatings, getSystemSummary } from '$lib/api/client';
-import { queryClient } from '$lib/api/query';
 import {
-  referenceSystemDetail,
-  referenceSystemRatings,
-} from '$lib/api/v3-system-fixtures';
+  getSystem,
+  getSystemEconomies,
+  getSystemSummary,
+} from '$lib/api/client';
+import { queryClient } from '$lib/api/query';
+import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { auth } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import { selectedSystem } from '$lib/persistence/stores';
 import InspectPageTestHost from '../../routes/inspect/InspectPageTestHost.svelte';
 import AppShellTestHost from './AppShellTestHost.svelte';
@@ -46,8 +48,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystem: vi.fn(),
   getSystemSummary: vi.fn(),
-  getSystemRatings: vi.fn(),
-  getSystemRatingExplanation: vi.fn(),
+  getSystemEconomies: vi.fn(),
 }));
 
 const selectedId = parseId64('9007199254740993');
@@ -87,7 +88,9 @@ beforeEach(() => {
   vi.mocked(getSystem).mockImplementation(async (id64) =>
     referenceSystemDetail({ id64, name: `System ${id64}` }),
   );
-  vi.mocked(getSystemRatings).mockResolvedValue(referenceSystemRatings());
+  vi.mocked(getSystemEconomies).mockResolvedValue(
+    recordedSystemEconomies('sol-economies.json'),
+  );
   // The bar's name look-up answers nothing until a test says otherwise.
   vi.mocked(getSystemSummary).mockImplementation(() => new Promise(() => {}));
   mockedGoto.mockImplementation(
