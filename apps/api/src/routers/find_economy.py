@@ -1,6 +1,8 @@
-"""Find by economy: ``POST /api/find/economy`` (``find_economy.py``).
+"""Find by economy: ``POST /api/find/economy`` (``find_economy.py``), and
+``GET /api/find/economy/system/{id64}``, one system's economies for its own
+page and Compare.
 
-Ratings rebuild, build steps 5 and 6: the new search, beside
+Ratings rebuild, build steps 5 to 7: the new search, beside
 ``/api/local/search``, which it does not change.
 
 One search implementation, as for the other search routes: a request that
@@ -17,12 +19,16 @@ from typing import Optional
 
 import asyncpg
 import redis.asyncio as aioredis
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Request
 
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.deps import cache_get, cache_set, get_pool, get_redis, inc_metric, log_slow
 import edfinder_api.find_economy as _find
-from edfinder_api.models_find_economy import EconomySearchRequest, EconomySearchResponse
+from edfinder_api.models_find_economy import (
+    EconomySearchRequest,
+    EconomySearchResponse,
+    EconomySystemResponse,
+)
 from edfinder_api.routers.search import _count_budget_ms, _search_unavailable
 
 router = APIRouter(tags=['search'])
@@ -86,4 +92,37 @@ async def find_by_economy(
     if result['total_is_counted']:
         await cache_set(cache_key, result, settings.ttl_search, redis)
     background_tasks.add_task(log_slow, 'find_economy', (time.time() - started) * 1000)
+    return result
+
+
+@router.get('/api/find/economy/system/{id64}', response_model=EconomySystemResponse)
+@limiter.limit('120/minute')
+async def find_economy_system(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    id64: int = Path(ge=0, le=9_223_372_036_854_775_807),
+    pool: asyncpg.Pool = Depends(get_pool),
+    redis: Optional[aioredis.Redis] = Depends(get_redis),
+):
+    """Every economy a body of the system suits, strongest first: 404 for a
+    system Find keeps no facts for (beyond 500 ly of inhabited space)."""
+    background_tasks.add_task(inc_metric, 'db_queries')
+    started = time.time()
+    # Kept for an hour, as a search's answer is.
+    cache_key = f"find-economy-system:{CACHE_VERSION}:{_find.VERSION}:{id64}"
+    cached = await cache_get(cache_key, redis)
+    if cached:
+        return cached
+    try:
+        result = await _find.system_answer(id64, pool)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.error('find_economy.system_answer failed: type=%s repr=%r sqlstate=%s',
+                  type(exc).__name__, exc, getattr(exc, 'sqlstate', None), exc_info=True)
+        return _search_unavailable(
+            f'find by economy, one system: {type(exc).__name__}: {exc}',
+            hint='If it keeps happening, retry shortly.')
+    await cache_set(cache_key, result, settings.ttl_search, redis)
+    background_tasks.add_task(log_slow, 'find_economy_system', (time.time() - started) * 1000)
     return result

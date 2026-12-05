@@ -1470,6 +1470,42 @@ export type EconomyStrongestBody = {
 };
 
 /**
+ * EconomySystemResponse
+ *
+ * One system, for its own page (Inspect) and for Compare: every economy
+ * a body of it suits, strongest first, each with its best body and its
+ * numbers (``find_card.system_card``).
+ */
+export type EconomySystemResponse = {
+    /**
+     * Id64
+     */
+    id64: number;
+    /**
+     * Id
+     */
+    id: string;
+    card: EconomyCard;
+    facts: EconomyFactsState;
+    /**
+     * Query Ms
+     */
+    query_ms: number;
+    /**
+     * Rules
+     */
+    rules?: {
+        [key: string]: RuleExplanation;
+    };
+    /**
+     * Guide Pages
+     */
+    guide_pages?: {
+        [key: string]: Array<number>;
+    };
+};
+
+/**
  * EconomyV1
  */
 export type EconomyV1 = {
@@ -5128,6 +5164,36 @@ export type FindByEconomyApiFindEconomyPostResponses = {
 };
 
 export type FindByEconomyApiFindEconomyPostResponse = FindByEconomyApiFindEconomyPostResponses[keyof FindByEconomyApiFindEconomyPostResponses];
+
+export type FindEconomySystemApiFindEconomySystemId64GetData = {
+    body?: never;
+    path: {
+        /**
+         * Id64
+         */
+        id64: number;
+    };
+    query?: never;
+    url: '/api/find/economy/system/{id64}';
+};
+
+export type FindEconomySystemApiFindEconomySystemId64GetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type FindEconomySystemApiFindEconomySystemId64GetError = FindEconomySystemApiFindEconomySystemId64GetErrors[keyof FindEconomySystemApiFindEconomySystemId64GetErrors];
+
+export type FindEconomySystemApiFindEconomySystemId64GetResponses = {
+    /**
+     * Successful Response
+     */
+    200: EconomySystemResponse;
+};
+
+export type FindEconomySystemApiFindEconomySystemId64GetResponse = FindEconomySystemApiFindEconomySystemId64GetResponses[keyof FindEconomySystemApiFindEconomySystemId64GetResponses];
 
 export type MapSystemsApiMapSystemsGetData = {
     body?: never;

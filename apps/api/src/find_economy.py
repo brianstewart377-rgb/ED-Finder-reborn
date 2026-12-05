@@ -733,3 +733,52 @@ async def answer(
         "rules": {rule_id: find_card.explain(rule_id) for rule_id in cited},
         "guide_pages": {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()},
     }
+
+
+# -- one system, for its own page ---------------------------------------------------
+
+SYSTEM_FACTS_SQL = f"SELECT bodies_known, ground_slots FROM {FACTS} WHERE system_id64 = $1"
+NOT_IN_FACTS = ("Find keeps its facts only for systems within 500 ly of an inhabited system, "
+                "and has none for this one.")
+
+
+def _system_card(id64: int, row: asyncpg.Record, galaxy: dict[int, SystemRows],
+                 totals: dict[int, int | None]) -> dict[str, Any]:
+    return find_card.system_card(
+        galaxy[id64], stored_bodies_known=int(row["bodies_known"]),
+        stored_ground_slots=int(row["ground_slots"]), bodies_total=totals.get(id64))
+
+
+async def system_answer(id64: int, pool: asyncpg.Pool) -> dict[str, Any]:
+    """The answer to ``GET /api/find/economy/system/{id64}``: every economy a
+    body of the system suits, strongest first, each with its best body and
+    its numbers, for the system's own page and for Compare (ratings rebuild,
+    step 7).
+
+    Worked out from the galaxy tables by the planner's own code, as a card
+    is. Only for a system Find keeps facts for (within 500 ly of an inhabited
+    system): another is not answered (404), as Find works nothing out for
+    systems outside that band.
+    """
+    started = time.time()
+    async with pool.acquire() as connection:
+        async with connection.transaction(isolation="repeatable_read", readonly=True):
+            state = await facts_state(connection)
+            row = await connection.fetchrow(SYSTEM_FACTS_SQL, id64)
+            if row is None:
+                raise HTTPException(404, NOT_IN_FACTS)
+            galaxy, totals = await galaxy_rows(connection, [id64])
+    # The connection is back in the pool before the card is worked out.
+    try:
+        card = await run_cpu_bound(_system_card, id64, row, galaxy, totals)
+    except CpuWorkBusy as error:
+        raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
+    return {
+        "id64": id64,
+        "id": str(id64),
+        "card": card,
+        "facts": state,
+        "query_ms": round((time.time() - started) * 1000),
+        "rules": {rule_id: find_card.explain(rule_id) for rule_id in sorted(find_card.rule_ids_of(card))},
+        "guide_pages": {name: list(pages) for name, pages in find_card.GUIDE_PAGES.items()},
+    }

@@ -503,11 +503,10 @@ def _best(order: str, economies: Sequence[str], facts: Sequence[BodyFacts]) -> t
     return found, None if found is None else _number(strongest_key(found, economies[0]), STRONGEST_STEPS)
 
 
-def strongest_economies(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts]], list[bool]]:
-    """A system's strongest economies, as the Strongest order compares
-    bodies: the first ``STRONGEST_SHOWN`` and every other that stands level
-    with the last of those, each with its best body; and, for each one,
-    whether it stands level with the one before it."""
+def _ranked_economies(facts: Sequence[BodyFacts]) -> list[tuple[tuple, str, BodyFacts]]:
+    """Every economy a body of the system suits, strongest first, as the
+    Strongest order compares bodies: (its best body's key, the economy, that
+    body)."""
     ranked = []
     for economy in ECONOMIES:
         found = strongest(facts, economy)
@@ -516,12 +515,32 @@ def strongest_economies(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, Bod
     # Stable: economies that stand level stay in the order of ECONOMIES,
     # which is the order the game puts them in (guide p. 71).
     ranked.sort(key=lambda entry: entry[0], reverse=True)
+    return ranked
+
+
+def _with_level(shown: Sequence[tuple[tuple, str, BodyFacts]]) -> tuple[list[tuple[str, BodyFacts]], list[bool]]:
+    level = [position > 0 and key == shown[position - 1][0] for position, (key, _, _) in enumerate(shown)]
+    return [(economy, found) for _, economy, found in shown], level
+
+
+def strongest_economies(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts]], list[bool]]:
+    """A system's strongest economies, as the Strongest order compares
+    bodies: the first ``STRONGEST_SHOWN`` and every other that stands level
+    with the last of those, each with its best body; and, for each one,
+    whether it stands level with the one before it."""
+    ranked = _ranked_economies(facts)
     shown = ranked[:STRONGEST_SHOWN]
     # One level with the last shown is shown too: nothing Find can measure
     # puts it below.
     shown += [entry for entry in ranked[STRONGEST_SHOWN:] if entry[0] == shown[-1][0]]
-    level = [position > 0 and key == shown[position - 1][0] for position, (key, _, _) in enumerate(shown)]
-    return [(economy, found) for _, economy, found in shown], level
+    return _with_level(shown)
+
+
+def every_economy(facts: Sequence[BodyFacts]) -> tuple[list[tuple[str, BodyFacts]], list[bool]]:
+    """Every economy a body of the system suits, strongest first, each with
+    its best body; and, for each one, whether it stands level with the one
+    before it. The first two are ``strongest_economies``'s."""
+    return _with_level(_ranked_economies(facts))
 
 
 def build_card(
@@ -573,6 +592,39 @@ def build_card(
         "also_level": [],
         "room": _room(inputs, rows, known, bodies_total),
         "in_step": in_step,
+    }
+
+
+def system_card(
+    rows: SystemRows,
+    *,
+    stored_bodies_known: int | None = None,
+    stored_ground_slots: int | None = None,
+    bodies_total: int | None = None,
+) -> dict[str, Any]:
+    """One system for its own page (Inspect) and for Compare: every economy a
+    body of it suits, strongest first, each with its best body, as a card
+    with no economy asked for shows the first two ("Ratings rebuild —
+    design": the system page's table of all seven economies). Economies no
+    body suits are left out.
+
+    ``stored_bodies_known`` and ``stored_ground_slots`` are the system's row
+    of Find's facts: ``in_step`` says whether the galaxy tables, read now,
+    give the same.
+    """
+    known = known_bodies(rows)
+    inputs = planner_inputs(rows) if known else None
+    facts = facts_for(inputs) if inputs is not None else []
+    shown, level = every_economy(facts)
+    picks = [{**_pick((economy,), inputs, found), "level_with_previous": is_level}
+             for (economy, found), is_level in zip(shown, level, strict=True)]
+    ground = 0 if inputs is None else system_ground_slots(inputs)
+    return {
+        "picks": picks,
+        "also_level": [],
+        "room": _room(inputs, rows, known, bodies_total),
+        "in_step": ((stored_bodies_known is None or stored_bodies_known == known)
+                    and (stored_ground_slots is None or stored_ground_slots == ground)),
     }
 
 
