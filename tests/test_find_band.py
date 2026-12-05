@@ -41,7 +41,7 @@ from tests.test_find_economy import (  # noqa: E402,F401
     refusal,
     under_a_subplan,
 )
-from tests.test_find_reach import reach_database  # noqa: E402,F401
+from tests.helpers.find_database import reach_database  # noqa: E402,F401
 from tests.test_galaxy_scores import template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL  # noqa: E402
 from tests.test_reach import NEAR_SOL, WITHIN_500_OF_SOL, pi  # noqa: E402,F401

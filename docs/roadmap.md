@@ -199,10 +199,21 @@ what is taken away:
    lost their sort by score; the map's panel for the chosen system lost its
    three lines of them. A new pin or comparison saves none. An older save
    keeps what was saved with it, unread and not rewritten. Part 2 is done.
-3. The nightly work stops scoring colony types, and that code, the Ratings V4
-   code and the old Find's API routes are deleted.
-4. Last, after a fresh backup, a migration drops the old scores table and its
-   indexes. The owner applies it on the Pi.
+3. The old Find's API routes are deleted (5 December): `/api/local/search`,
+   `/api/archetypes/*` and `/api/ratings/v4/*`, with the code behind them
+   and the web client's calls for them. Nothing on the site called them.
+4. The nightly work stops running Ratings V4 and scoring colony types, and
+   the four old score tables are dropped (89 GB on the Pi, measured
+   5 December). Parts 3 and 4 as first written could not be done: Find by
+   economy and the system-name search read the Find table, and each of its
+   rows is built from two Ratings V4 tables. The way round it, the Find
+   table kept and written from the galaxy tables alone, is in "Ratings
+   rebuild — design" ("Step 8, the last part") and waits for the owner's
+   agreement: it changes the database. Its steps: a migration that cuts the
+   Find table's tie to Ratings V4; a read-only check on the Pi that the new
+   way builds the same rows; the nightly work changed; a few nights watched;
+   after a fresh backup, a migration that drops the four tables; then the
+   Ratings V4 and colony-type code deleted.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

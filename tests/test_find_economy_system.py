@@ -30,7 +30,7 @@ from spansh_delta import speed_trial  # noqa: E402
 from tests.test_economy_facts import body_facts_of  # noqa: E402
 from tests.test_find_card import card_of  # noqa: E402
 from tests.test_find_economy import near  # noqa: E402,F401
-from tests.test_find_reach import _api_pool, reach_database  # noqa: E402,F401
+from tests.helpers.find_database import _api_pool, reach_database  # noqa: E402,F401
 from tests.test_galaxy_scores import template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL  # noqa: E402
 from tests.test_reach import FAR_AWAY, WITHIN_500_OF_SOL, copy_of  # noqa: E402

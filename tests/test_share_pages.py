@@ -32,7 +32,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://share-pages-test.invalid")
 from edfinder_api import share_router  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_readonly_pool  # noqa: E402
-from tests.test_find_reach import _api_pool  # noqa: E402
+from tests.helpers.find_database import _api_pool  # noqa: E402
 
 DISCORD = {"User-Agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
            "X-Forwarded-Host": "ed-finder.app", "X-Forwarded-Proto": "https"}

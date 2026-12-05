@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 
 from edfinder_api import find_cells  # noqa: E402
 from edfinder_api.find_numbers import COUNT_COLUMNS, COUNT_MAX  # noqa: E402
-from edfinder_api.ranking.profile import BODY_COUNT_COLUMNS  # noqa: E402
+from edfinder_api.find_limits import BODY_COUNT_COLUMNS  # noqa: E402
 from edfinder_api.search_economies import BODY_FILTER_COLS  # noqa: E402
 from edfinder_api.cpe.body_facts import (  # noqa: E402
     ECONOMIES,

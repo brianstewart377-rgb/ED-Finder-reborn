@@ -58,7 +58,7 @@ from spansh_delta import speed_trial  # noqa: E402
 from tests.test_economy_facts import body_facts_of, filled  # noqa: E402
 from tests.test_find_band import band  # noqa: E402
 from tests.test_find_economy import AT_SOL, EVERY_ORDER, ask, near, post, request  # noqa: E402,F401
-from tests.test_find_reach import reach_database  # noqa: E402,F401
+from tests.helpers.find_database import reach_database  # noqa: E402,F401
 from tests.test_galaxy_scores import template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL  # noqa: E402
 from tests.test_reach import ACHENAR, NEAR_SOL, pi  # noqa: E402,F401

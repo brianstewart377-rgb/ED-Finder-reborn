@@ -13,13 +13,12 @@ Endpoint surface (see individual router docstrings for detail):
   routers/auth.py       Frontier sign-in, sessions, the invite list
   routers/profile.py    settings kept in step between one person's browsers
   routers/watchlist.py  each browser's watchlist, kept under its own key
-  routers/ratings_v4.py independent economy scores for one system
-  routers/search.py     autocomplete and the local search
+  routers/search.py     the system-name search (autocomplete)
+  routers/find_economy.py  Find by economy
   routers/v3.py         system, body and station pages (Inspect)
   routers/plan.py       the Plan page
   routers/v3_journal*.py  journal upload, travel and contributions
   routers/map.py        the stars the galaxy map draws
-  routers/archetypes.py archetype rankings and one system's archetypes
   share_router.py       /s/{id64} OG-tagged share preview + PNG
 """
 import asyncio
@@ -57,11 +56,9 @@ from edfinder_api.routers.auth import (
     frontier_callback_compat_router,
     router as auth_router,
 )
-from edfinder_api.routers.archetypes import router as archetypes_router
 from edfinder_api.routers.map import router as map_router
 from edfinder_api.routers.meta import router as meta_router
 from edfinder_api.routers.profile import router as profile_router
-from edfinder_api.routers.ratings_v4 import router as ratings_v4_router
 from edfinder_api.routers.search import router as search_router
 from edfinder_api.routers.find_economy import router as find_economy_router
 from edfinder_api.routers.watchlist import router as watchlist_router
@@ -316,11 +313,9 @@ app.include_router(frontier_callback_compat_router)
 app.include_router(meta_router)
 app.include_router(watchlist_router)
 app.include_router(profile_router)
-app.include_router(ratings_v4_router)
 app.include_router(search_router)
 app.include_router(find_economy_router)
 app.include_router(map_router)
-app.include_router(archetypes_router)
 app.include_router(v3_router)
 app.include_router(plan_router)
 app.include_router(v3_journal_router)

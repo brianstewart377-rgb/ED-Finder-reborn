@@ -40,7 +40,7 @@ from edfinder_api.cpe.body_facts import (  # noqa: E402
 from edfinder_api.fake_systems import FAKE_SYSTEMS  # noqa: E402
 from spansh_delta import economy_facts as facts  # noqa: E402
 from tests.test_economy_facts import body_facts_of, filled  # noqa: E402
-from tests.test_find_reach import _api_pool, reach_database  # noqa: E402,F401
+from tests.helpers.find_database import _api_pool, reach_database  # noqa: E402,F401
 from tests.test_galaxy_scores import template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL  # noqa: E402
 from tests.test_reach import FURTHER, NEAR_SOL, copy_of, pi  # noqa: E402,F401
@@ -419,7 +419,7 @@ BIG_TABLES = {"economy_facts", "system_search", "system_reach"}
 
 @pytest.fixture(scope="module")
 def production_sized(reach_database):
-    """The plan tests' database (tests/test_find_reach.py: 40,000 made-up
+    """The plan tests' database (tests/helpers/find_database.py: 40,000 made-up
     systems, only ever used for plans), with a facts row for each system and
     every table's statistics set to the Pi's sizes."""
     from tests.helpers import finder_seed
