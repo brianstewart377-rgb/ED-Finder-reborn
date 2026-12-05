@@ -93,6 +93,16 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       run over every one of them would take
                                       (python -m spansh_delta.speed_trial).
                                       Read only; minutes, not hours.
+    python3 galaxy_update.py check-find-rows
+                                      build the Find row of 100,000 systems
+                                      within 500 ly taken at random from the
+                                      galaxy tables alone, with no Ratings V4
+                                      table, and compare each with the row
+                                      stored (--limit N: another number).
+                                      Systems on the waiting list for new
+                                      scores are left out
+                                      (python -m spansh_delta.find_rows).
+                                      Read only; minutes, not hours.
     python3 galaxy_update.py check-parents
                                       say how many bodies imported before
                                       16 November 2026 the whole-galaxy file
@@ -630,6 +640,9 @@ JOBS = {
     "colony-types": ("spansh_delta.colony_types", "apply", False),
     # Read only: times the planner's rules on a sample of the database.
     "speed-trial": ("spansh_delta.speed_trial", "run", False),
+    # Read only: Find rows built from the galaxy tables alone, compared with
+    # the stored ones, for a sample of the database.
+    "check-find-rows": ("spansh_delta.find_rows", "check", False),
     # These read the file as it downloads: they are given its address.
     "check-parents": ("spansh_delta.parents", "check", True),
     "fill-parents": ("spansh_delta.parents", "apply", True),
@@ -708,6 +721,7 @@ def run_job(settings: Settings, command_name: str, version: Dict[str, Any],
         say("Running the %s from %s ..." % (
             {"run": "update", "score": "scoring", "reach": "work on reach",
              "colony-types": "colony type scoring", "speed-trial": "speed trial",
+             "check-find-rows": "check of Find rows",
              "fill-parents": "fill-in of parents",
              "catch-up-save": "first half of the catch-up",
              "markets": "markets"}.get(command_name, "check"), image)
@@ -893,6 +907,10 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
             # Read only, from the database. Under the lock, so it never runs
             # beside a nightly update and its times are not thrown off.
             return finished(run_job(settings, "speed-trial", {}, limit), "speed trial")
+        if mode == "check-find-rows":
+            # Read only, from the database. Under the lock, so the rows it
+            # compares are never being written by a nightly update meanwhile.
+            return finished(run_job(settings, "check-find-rows", {}, limit), "check of Find rows")
         if mode == "catch-up":
             return catch_up(settings, since, limit)
         if mode in ("check-parents", "fill-parents"):
@@ -1046,11 +1064,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fetch Spansh's file of recent changes to the galaxy and apply it.")
     parser.add_argument("command", choices=("check", "run", "status", "check-scores", "score", "reach",
-                                            "colony-types", "speed-trial", "check-parents",
+                                            "colony-types", "speed-trial", "check-find-rows",
+                                            "check-parents",
                                             "fill-parents", "catch-up", "markets"))
     parser.add_argument("--limit", type=int, default=None,
                         help="stop after this many systems (for timing a very big file); "
-                             "speed-trial: how many systems to take")
+                             "speed-trial and check-find-rows: how many systems to take")
     parser.add_argument("--since", default=None,
                         help="catch-up: save the systems changed on or after this day (YYYY-MM-DD)")
     args = parser.parse_args(argv)

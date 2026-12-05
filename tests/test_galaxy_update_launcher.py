@@ -359,6 +359,33 @@ def test_main_knows_the_speed_trial(spansh, docker, tmp_path, monkeypatch):
     assert spansh.downloads() == []
 
 
+def test_the_check_of_find_rows_needs_no_file_and_runs_in_the_container(spansh, docker, tmp_path, capsys):
+    chosen = settings(spansh, tmp_path / "galaxy")
+    assert tool.cmd_apply(chosen, "check-find-rows", None) == 0
+    worked = docker.calls("run")[-1]
+    assert worked[worked.index("-m"):] == ["-m", "spansh_delta.find_rows", "check"]
+    # Read only: the galaxy folder is lent to the job read only, as for the speed trial.
+    assert any(part.endswith(":/data:ro") for part in worked)
+    assert spansh.downloads() == [] and not chosen.record.exists()
+    assert "Running the check of Find rows from " + IMAGE in capsys.readouterr().out
+    # Another sample size.
+    assert tool.cmd_apply(chosen, "check-find-rows", 20000) == 0
+    worked = docker.calls("run")[-1]
+    assert worked[worked.index("-m"):] == ["-m", "spansh_delta.find_rows", "check", "--limit", "20000"]
+    docker.state["run_exit"]["local"] = 1
+    docker.save()
+    assert tool.cmd_apply(chosen, "check-find-rows", None) == 1
+    assert "FAILED: the check of Find rows ended with code 1" in capsys.readouterr().out
+
+
+def test_main_knows_the_check_of_find_rows(spansh, docker, tmp_path, monkeypatch):
+    monkeypatch.setenv("EDFINDER_GALAXY_DIR", str(tmp_path / "galaxy"))
+    monkeypatch.setenv("EDFINDER_GALAXY_SOURCE", spansh.origin + "/")
+    assert tool.main(["check-find-rows", "--limit", "500"]) == 0
+    assert docker.calls("run")[-1][-4:] == ["spansh_delta.find_rows", "check", "--limit", "500"]
+    assert spansh.downloads() == []
+
+
 # Filling in what bodies orbit, once (spansh_delta.parents): read from Spansh's
 # whole-galaxy file as it downloads, inside the job, so nothing is kept here.
 WHOLE_GALAXY = "galaxy.json.gz"
