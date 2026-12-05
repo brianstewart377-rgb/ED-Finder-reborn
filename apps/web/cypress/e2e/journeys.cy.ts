@@ -93,8 +93,7 @@ function theSystemsPageAnswers(): void {
     [`/api/v1/systems/${LP_634_1}/rings`, 'rings'],
     [`/api/v1/systems/${LP_634_1}/bodies`, 'bodies'],
     [`/api/v1/systems/${LP_634_1}/stations`, 'stations'],
-    [`/api/ratings/v4/systems/${LP_634_1}`, 'ratings'],
-    [`/api/archetypes/system/${LP_634_1}`, 'archetypes'],
+    [`/api/find/economy/system/${LP_634_1}`, 'economies'],
     [`/api/v1/plan/systems/${LP_634_1}/bodies`, 'plan-bodies'],
   ];
   for (const [path, file] of answers) {
@@ -368,20 +367,46 @@ describe('What a visitor does', () => {
     cy.contains('-23.34, -9.78, 28.19 ly');
     cy.contains('DA6 VII');
 
-    // Overview: the seven economy potentials, highest first.
+    // Overview: the seven economies, strongest first, all at its icy moon:
+    // Industrial up to 2.6, then Tourism 2.4; Agriculture last, with the
+    // game's farm bug named.
     cy.contains('[role=tab]', 'Overview').should(
       'have.attr',
       'aria-selected',
       'true',
     );
-    cy.contains('tr', 'Industrial').should('contain.text', '75');
-    cy.contains('tr', 'Tourism').should('contain.text', '70');
-    // Above them, what Find showed for it: 75, Tier B, and what it suits.
-    cy.get('section.colony-potential').within(() => {
-      cy.contains('.score', '75');
-      cy.contains('Tier B');
-      cy.contains('Suits Flexible Multi-Role Colony, then Research Hub.');
+    cy.get('table[aria-labelledby$="-economies"] tbody tr').then(($rows) => {
+      const rows = $rows
+        .toArray()
+        .map((row) =>
+          [...row.children].map(
+            (cell) => cell.textContent?.replace(/\s+/gu, ' ').trim() ?? '',
+          ),
+        );
+      expect(rows.map((row) => row[0])).to.deep.equal([
+        'Industrial',
+        'Tourism',
+        'Extraction',
+        'High Tech level with Extraction',
+        'Military level with High Tech',
+        'Refinery level with Military',
+        'Agriculture',
+      ]);
+      expect(rows[0]).to.deep.equal([
+        'Industrial',
+        'LP 634-1 1 a Icy body',
+        '0.8',
+        '1.0',
+        '2.6',
+        'Nothing else at that port: a pure market.',
+      ]);
+      expect(rows[1]!.slice(2, 5)).to.deep.equal(['1.2', '0.0', '2.4']);
     });
+    cy.contains('[data-economies-warning]', 'Take care: an Agriculture port');
+    cy.contains('[data-economies-room]', 'Room:');
+    // The old scores are off the page.
+    cy.contains('Tier B').should('not.exist');
+    cy.get('section.colony-potential').should('not.exist');
     cy.contains('Not integrated yet').should('not.exist');
 
     // Bodies: the star and its four icy bodies, by their real names.

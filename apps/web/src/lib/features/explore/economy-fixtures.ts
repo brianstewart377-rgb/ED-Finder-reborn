@@ -1,7 +1,9 @@
 // Test support: answers the live site gave a signed-out visitor to Find by
 // economy on 3 December 2026 (cypress/fixtures/journeys/economy-*.json),
 // each with the request that got it, read the way the page's own API helper
-// reads an answer. The browser journeys play some of the same files back.
+// reads an answer; and one system's economies, as it answered on 5 December
+// (GET /api/find/economy/system/{id64}). The browser journeys play some of
+// the same files back.
 //
 // The files are the answers as sent, re-indented by Prettier: no value in
 // them was changed. Where a test needs something no recorded answer holds,
@@ -12,11 +14,14 @@ import { parseLosslessJson } from '@ed-finder/api-client/lossless-json';
 import { parseId64 } from '$lib/domain/id64';
 import {
   normalizeEconomyResponse,
+  normalizeSystemEconomies,
   SOL_ID64,
   type DistanceAnchor,
   type EconomyFindRequest,
   type EconomyFindResponse,
+  type SystemEconomies,
 } from '$lib/api/client';
+import type { EconomySystemResponse } from '$lib/api/generated';
 
 // Tests run from the web app's folder, as the design kit's test relies on.
 const ANSWERS = resolve(process.cwd(), 'cypress/fixtures/journeys');
@@ -203,3 +208,16 @@ function sorted(value: unknown): unknown {
     );
   return value;
 }
+
+/**
+ * One system's economies as the live site answered on 5 December 2026,
+ * recorded under cypress/fixtures/journeys (`sol-economies.json`,
+ * `lp-634-1/economies.json` and the like), read the way the page's own API
+ * helper reads it.
+ */
+export const recordedSystemEconomies = (file: string): SystemEconomies =>
+  normalizeSystemEconomies(
+    parseLosslessJson(
+      readFileSync(resolve(ANSWERS, file), 'utf8'),
+    ) as EconomySystemResponse,
+  );

@@ -1,4 +1,4 @@
-import type { RatingsIdentity } from '$lib/api/client';
+import type { SystemEconomies } from '$lib/api/client';
 import type { Id64 } from '$lib/domain/id64';
 
 export const AVAILABILITY_LABELS = {
@@ -9,11 +9,12 @@ export const AVAILABILITY_LABELS = {
 
 export type Availability = keyof typeof AVAILABILITY_LABELS;
 
-/** Metadata from the ratings query already used by Inspect; never a new request. */
-export type RatingsSourceState = Readonly<{
+/** Which of Find's fills Inspect's economies were read from: from the query
+ *  Inspect already makes for them; never a new request. */
+export type FactsSourceState = Readonly<{
   id64: Id64;
   status: 'loading' | 'available' | 'unknown' | 'unavailable';
-  identity: RatingsIdentity | null;
+  facts: SystemEconomies['context']['facts'] | null;
   retry: () => void;
 }>;
 

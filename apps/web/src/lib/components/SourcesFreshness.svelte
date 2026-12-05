@@ -5,7 +5,7 @@
   import {
     AVAILABILITY_LABELS,
     sourceDate,
-    type RatingsSourceState,
+    type FactsSourceState,
   } from './source-freshness';
 
   let {
@@ -13,7 +13,7 @@
     sourceUpdatedAt,
     canonicalGenerationId,
     canonicalGenerationLabel,
-    ratings,
+    facts,
     stations,
     active = true,
   }: {
@@ -21,7 +21,7 @@
     sourceUpdatedAt?: string | null;
     canonicalGenerationId?: string;
     canonicalGenerationLabel?: string;
-    ratings: RatingsSourceState | null;
+    facts: FactsSourceState | null;
     /** Only stations whose economies this page actually displays. */
     stations: readonly SystemDetailStation[];
     active?: boolean;
@@ -90,7 +90,7 @@
 >
   <p id={`${id}-help`} class="hint">
     Each source has its own update history. The catalogue date applies only to
-    catalogue facts; it does not date ratings or observations.
+    catalogue facts; it does not date Find's facts or observations.
   </p>
   <dl class="source-products">
     <div data-source-product="canonical">
@@ -124,41 +124,45 @@
         {/if}
       </dd>
     </div>
-    <div data-source-product="ratings">
-      <dt>Ratings V4 potentials</dt>
+    <div data-source-product="find-facts">
+      <dt>Find's facts</dt>
       <dd>
-        <p>Seven economy potentials from a published derived generation.</p>
-        {#if !ratings || ratings.status === 'loading'}
+        <p>
+          What each economy can do here, worked out each night from the
+          catalogue for systems within 500 ly of an inhabited system.
+        </p>
+        {#if !facts || facts.status === 'loading'}
           <p role="status">
-            <strong>Loading</strong> — retrieving published ratings.
+            <strong>Loading</strong> — reading this system's economies.
           </p>
-        {:else if ratings.status === 'available'}
+        {:else if facts.status === 'available'}
           <p>
-            <strong>Available</strong> — published potentials loaded for this system.
+            <strong>Available</strong> — its economies were worked out for this page.
           </p>
         {:else}
-          <p data-unavailable-fields data-availability={ratings.status}>
-            <strong>{AVAILABILITY_LABELS[ratings.status]}</strong> —
-            {ratings.status === 'unknown'
-              ? 'the published source has no ratings for this system.'
-              : 'the ratings request failed.'}
+          <p data-unavailable-fields data-availability={facts.status}>
+            <strong>{AVAILABILITY_LABELS[facts.status]}</strong> —
+            {facts.status === 'unknown'
+              ? 'Find keeps no facts for this system.'
+              : 'the request failed.'}
           </p>
-          {#if ratings.status === 'unavailable'}
-            <button type="button" onclick={ratings.retry}>Retry</button>
+          {#if facts.status === 'unavailable'}
+            <button type="button" onclick={facts.retry}>Retry</button>
           {/if}
         {/if}
-        {#if ratings?.identity}
-          <p class="source-identity">
-            Generation {ratings.identity.derivedGenerationId}
-          </p>
+        {#if facts?.facts}
+          {@const finished = sourceDate(facts.facts.finished_at)}
           <p>
-            Publication {ratings.identity.publicationSequence} · Scorer {ratings
-              .identity.scorerVersion}
+            Worked out:
+            {#if finished}<time datetime={facts.facts.finished_at}
+                >{finished}</time
+              >{:else}Unknown{/if}
+            {#if facts.facts.updating}
+              — being worked out again for a new rulebook; the numbers here are
+              from the data as it is now.
+            {/if}
           </p>
-          <p>
-            Published: Unknown — the response supplies an identity, but no
-            publication time.
-          </p>
+          <p class="source-identity">Rulebook {facts.facts.version}</p>
         {/if}
       </dd>
     </div>

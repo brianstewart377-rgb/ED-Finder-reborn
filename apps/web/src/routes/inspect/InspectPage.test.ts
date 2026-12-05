@@ -8,11 +8,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
-import {
-  referenceSystemDetail,
-  referenceSystemRatings,
-} from '$lib/api/v3-system-fixtures';
+import { referenceSystemDetail } from '$lib/api/v3-system-fixtures';
 import { parseId64 } from '$lib/domain/id64';
+import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTestHost.svelte';
 import {
   inspectHref,
@@ -48,7 +46,7 @@ vi.mock('$lib/config', () => ({
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystem: vi.fn(),
-  getSystemRatings: vi.fn(),
+  getSystemEconomies: vi.fn(),
   autocompleteSystems: vi.fn(),
   searchExploreSystems: vi.fn(),
   findByEconomy: vi.fn(),
@@ -157,7 +155,9 @@ beforeEach(() => {
   });
   // Keep detail mounted under its real QueryClientProvider without starting a map.
   vi.mocked(api.getSystem).mockImplementation(() => new Promise(() => {}));
-  vi.mocked(api.getSystemRatings).mockResolvedValue(referenceSystemRatings());
+  vi.mocked(api.getSystemEconomies).mockResolvedValue(
+    recordedSystemEconomies('sol-economies.json'),
+  );
   vi.mocked(api.searchExploreSystems).mockImplementation(
     () => new Promise(() => {}),
   );
@@ -275,7 +275,7 @@ describe('Inspect tab URL state', () => {
     expect(mockedReplaceState).toHaveBeenCalledTimes(2);
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(api.getSystem).toHaveBeenCalledTimes(1);
-    expect(api.getSystemRatings).toHaveBeenCalledTimes(1);
+    expect(api.getSystemEconomies).toHaveBeenCalledTimes(1);
 
     // A reload reads the address bar.
     mounted.unmount();
@@ -288,7 +288,7 @@ describe('Inspect tab URL state', () => {
     expect(addressBar!.searchParams.get('tab') ?? 'overview').toBe('overview');
     expect(screen.getByRole('tabpanel', { name: 'Overview' })).toBeVisible();
     expect(api.getSystem).toHaveBeenCalledTimes(1);
-    expect(api.getSystemRatings).toHaveBeenCalledTimes(1);
+    expect(api.getSystemEconomies).toHaveBeenCalledTimes(1);
   });
 
   it('responds to a history URL update and evacuates keyboard focus from the hidden task', async () => {
@@ -316,7 +316,7 @@ describe('Inspect tab URL state', () => {
     expect(body.closest('[role="tabpanel"]')).toHaveAttribute('hidden');
     expect(mockedReplaceState).not.toHaveBeenCalled();
     expect(api.getSystem).toHaveBeenCalledTimes(1);
-    expect(api.getSystemRatings).toHaveBeenCalledTimes(1);
+    expect(api.getSystemEconomies).toHaveBeenCalledTimes(1);
   });
 });
 

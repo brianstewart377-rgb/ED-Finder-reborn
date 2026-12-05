@@ -1,7 +1,8 @@
 // Find by economy: the systems in order for one economy, a pair or none,
 // each with its card (the body to build on, and the numbers the game's rules
-// give it). The API's POST /api/find/economy. Offered to the app through
-// ./client, like everything in this folder.
+// give it). The API's POST /api/find/economy; and one system's economies,
+// GET /api/find/economy/system/{id64}, for Inspect and Compare. Offered to the
+// app through ./client, like everything in this folder.
 import type {
   CardBody,
   CardItem,
@@ -14,9 +15,14 @@ import type {
   EconomySearchRequest,
   EconomySearchResponse,
   EconomySearchRow,
+  EconomySystemResponse,
   RuleExplanation,
 } from './generated';
-import { findByEconomyApiFindEconomyPost } from './generated/sdk.gen';
+import {
+  findByEconomyApiFindEconomyPost,
+  findEconomySystemApiFindEconomySystemId64Get,
+} from './generated/sdk.gen';
+import { parseId64, type Id64 } from '@ed-finder/api-client/id64';
 import {
   distanceReferenceForAnchor,
   finderPageSize,
@@ -201,4 +207,55 @@ export async function findByEconomy(
     signal,
   });
   return normalizeEconomyResponse(data, request, reference, size);
+}
+
+/**
+ * One system's economies, for its own page (Inspect) and for Compare: every
+ * economy a body of it suits, strongest first, each with its best body and
+ * numbers, as a card has them. `context` is what "Why here?" and the words
+ * need, as a search's answer gives them, with no economy asked for.
+ */
+export type SystemEconomies = Readonly<{
+  id64: Id64;
+  card: EconomyCard;
+  context: Pick<
+    EconomyFindContext,
+    'economies' | 'facts' | 'rules' | 'guide_pages'
+  >;
+}>;
+
+export function normalizeSystemEconomies(
+  data: EconomySystemResponse,
+): SystemEconomies {
+  return {
+    id64: losslessId64(data.id64),
+    card: data.card,
+    context: {
+      economies: [],
+      facts: data.facts,
+      rules: data.rules ?? {},
+      guide_pages: data.guide_pages ?? {},
+    },
+  };
+}
+
+/**
+ * `GET /api/find/economy/system/{id64}`, through the configured generated
+ * client so the id64 stays a lossless decimal string. A system Find keeps no
+ * facts for (beyond 500 ly of inhabited space) answers 404.
+ */
+export async function getSystemEconomies(
+  id64: Id64,
+  signal?: AbortSignal,
+): Promise<SystemEconomies> {
+  const { data } = await findEconomySystemApiFindEconomySystemId64Get({
+    path: { id64: parseId64(id64) as unknown as number },
+    throwOnError: true,
+    signal,
+  });
+  if (!data) throw new Error('Empty system economies response');
+  const answer = normalizeSystemEconomies(data);
+  if (answer.id64 !== id64)
+    throw new Error('System economies identity mismatch');
+  return answer;
 }

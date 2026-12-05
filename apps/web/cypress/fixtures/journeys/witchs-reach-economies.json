@@ -1,0 +1,43 @@
+{
+  "id64": 1659761592683,
+  "id": "1659761592683",
+  "card": {
+    "picks": [],
+    "also_level": [],
+    "room": {
+      "bodies_known": 0,
+      "bodies_total": null,
+      "landable_bodies": 0,
+      "ground_slots": 0,
+      "ground_slots_at_limit": false,
+      "orbital_slots": null,
+      "orbital_min_bodies": 7,
+      "landable_without_signals_recorded": 0
+    },
+    "in_step": true
+  },
+  "facts": {
+    "version": "cre-knowledge-v0.5.0+edfinder.1/facts-2",
+    "fill_id": 2,
+    "finished_at": "2026-12-02T17:25:52.788007+00:00",
+    "in_order_on_disk": true,
+    "updating": false,
+    "updating_to": null,
+    "updating_systems_done": null
+  },
+  "query_ms": 10,
+  "rules": {},
+  "guide_pages": {
+    "body_economies": [49],
+    "specialised_port": [48],
+    "top_two": [69, 71],
+    "third_economies": [72],
+    "pure_market": [51, 52],
+    "first_port": [65],
+    "ground_slots": [67],
+    "nested_port": [96],
+    "population": [79],
+    "orbit_drift": [93],
+    "planetary_farm_port_bug": [88, 93]
+  }
+}
