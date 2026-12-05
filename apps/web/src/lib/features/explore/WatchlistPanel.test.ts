@@ -88,7 +88,11 @@ const getMock = vi.mocked(getWatchlist);
 const addMock = vi.mocked(addWatchlist);
 const removeMock = vi.mocked(removeWatchlist);
 
-function f4Pin(id: string, fields: Partial<PinnedEntry> = {}): PinnedEntry {
+/** A pin as it was saved while the old Find gave scores and colony types. */
+function oldFindPin(
+  id: string,
+  fields: Partial<PinnedEntry> = {},
+): PinnedEntry {
   return {
     id64: parseId64(id),
     name: `Candidate ${id}`,
@@ -163,40 +167,43 @@ afterEach(() => {
 });
 
 describe('saved systems panel', () => {
-  it('labels F4 saved scores by mode, preserves API tiers and shows referenced zero distance', async () => {
-    services.pins.set([f4Pin('42')]);
+  it('shows a pin’s saved distance and where from, and none of the old Find’s scores saved with it', async () => {
+    services.pins.set([oldFindPin('42')]);
     render(WatchlistTestHost);
     const table = await screen.findByRole('table', { name: 'Pinned systems' });
     expect(
-      within(table).getByRole('columnheader', { name: 'Saved scores' }),
-    ).toBeInTheDocument();
-    const scores = within(table).getByText(/Best Colony Potential 80/);
-    expect(scores).toHaveTextContent(
-      'Flexible Multi-Role Colony fit 95 · Tier B',
-    );
-    expect(scores).not.toHaveTextContent(/Tier S/);
-    expect(
-      within(table).getByText('Flexible Multi-Role Colony'),
-    ).toBeInTheDocument();
-    expect(within(table).getByText('old custom key')).toBeInTheDocument();
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual([
+      'System',
+      'Coords (LY)',
+      'Saved distance',
+      'Captured at',
+      'Links',
+      'Actions',
+    ]);
     expect(within(table).getByText('0.00 LY')).toBeInTheDocument();
     expect(within(table).getByText('Distance from Sol')).toBeInTheDocument();
-    // Which ranking scored it is kept, never shown: no internal IDs.
-    expect(table).not.toHaveTextContent(/generation-1|Ranked on generation/);
+    // The pin was saved with a score, a tier and colony types. None is shown.
+    expect(table).not.toHaveTextContent(
+      /Potential|Tier|fit 95|Flexible|old custom key|score/i,
+    );
+    expect(
+      within(screen.getByRole('combobox', { name: 'Sort pins' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Recently pinned', 'Name', 'Distance from Sol: nearest first']);
     await fireEvent.click(
       within(table).getByRole('button', { name: 'Compare Candidate 42' }),
     );
     expect(services.compare.read().value[0]).toMatchObject({
-      overall_development_potential: 80,
-      ranking_score: 95,
-      ranking_tier: 'B',
-      selected_archetype: 'flexible',
       distance: 0,
       distance_reference: { kind: 'sol', id64: SNAPSHOT_SOL_ID64 },
     });
   });
 
-  it('keeps pre-F4 pins readable with unknown reference and without guessed tier or score sorting', async () => {
+  it('keeps the oldest pins readable, with their distance not known, and does not rewrite them', async () => {
     const legacy = {
       id64,
       name: 'Older candidate',
@@ -209,9 +216,6 @@ describe('saved systems panel', () => {
     services.pins.hydrate();
     render(WatchlistTestHost);
     const table = await screen.findByRole('table', { name: 'Pinned systems' });
-    expect(within(table).getByText(/Stored score 99/)).toHaveTextContent(
-      'Older save',
-    );
     expect(
       within(table).getByRole('columnheader', { name: 'Captured at' }),
     ).toBeInTheDocument();
@@ -219,86 +223,12 @@ describe('saved systems panel', () => {
       'datetime',
       '2026-09-01T12:00:00.000Z',
     );
-    expect(within(table).getByText('refinery industrial')).toBeInTheDocument();
     expect(within(table).getByText('Reference unknown')).toBeInTheDocument();
     expect(within(table).queryByText('0.00 LY')).not.toBeInTheDocument();
-    expect(within(table).queryByText(/Tier [SABCD]/)).not.toBeInTheDocument();
-    expect(
-      within(screen.getByRole('combobox', { name: 'Sort pins' })).getByRole(
-        'option',
-        { name: /Best Colony Potential/ },
-      ),
-    ).toBeDisabled();
+    expect(table).not.toHaveTextContent(/score|99|refinery industrial/i);
     expect(JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.pins)!)).toEqual([
       legacy,
     ]);
-  });
-
-  it('sorts F4 pins on overall potential across modes and generations, never selected-fit score', async () => {
-    const second = f4Pin('43', {
-      score_kind: 'overall_potential',
-      selected_archetype: null,
-      ranking_score: 90,
-      ranking_tier: 'A',
-      overall_development_potential: 90,
-    });
-    second.ranking_provenance = {
-      ...second.ranking_provenance!,
-      derived_generation_id: 'generation-2',
-      publication_sequence: 2,
-      archetype_manifest_sha256: 'd'.repeat(64),
-    };
-    services.pins.set([f4Pin('42'), second]);
-    render(WatchlistTestHost);
-    const table = await screen.findByRole('table', { name: 'Pinned systems' });
-    const sort = screen.getByRole('combobox', { name: 'Sort pins' });
-    expect(
-      within(sort).getByRole('option', { name: /Best Colony Potential/ }),
-    ).not.toBeDisabled();
-    await fireEvent.change(sort, { target: { value: 'development' } });
-    expect(within(table).getAllByRole('rowheader')[0]).toHaveTextContent(
-      'Candidate 43',
-    );
-    services.pins.set([f4Pin('42'), { ...second, ranking_provenance: null }]);
-    await waitFor(() =>
-      expect(
-        within(sort).getByRole('option', { name: /Best Colony Potential/ }),
-      ).toBeDisabled(),
-    );
-    expect(sort).toHaveValue('recent');
-    expect(within(table).getAllByRole('rowheader')[0]).toHaveTextContent(
-      'Candidate 42',
-    );
-  });
-
-  it('treats server watchlist scores as unknown provenance in F4 and preserves that when saved', async () => {
-    getMock.mockResolvedValue({
-      sync_key: 'commander-a-key-1234',
-      watchlist: [{ ...entry, primary_archetype: 'flexible' }],
-    });
-    render(WatchlistTestHost);
-    const table = await screen.findByRole('table', { name: 'Watched systems' });
-    expect(within(table).getByText(/Stored score 72/)).toHaveTextContent(
-      'Older save',
-    );
-    expect(
-      within(table).getByText('Flexible Multi-Role Colony'),
-    ).toBeInTheDocument();
-    expect(within(table).queryByText(/Tier [SABCD]/)).not.toBeInTheDocument();
-    expect(
-      within(
-        screen.getByRole('combobox', { name: 'Sort watchlist' }),
-      ).getByRole('option', { name: /Best Colony Potential/ }),
-    ).toBeDisabled();
-    await fireEvent.click(
-      within(table).getByRole('button', { name: 'Compare Far Reach' }),
-    );
-    expect(services.compare.read().value[0]).toMatchObject({
-      archetype_score: 72,
-      score_kind: 'unknown',
-      distance_reference: null,
-      ranking_provenance: null,
-    });
   });
 
   it.each(['Pinned systems', 'Watched systems'])(
@@ -401,24 +331,20 @@ describe('saved systems panel', () => {
     });
     render(WatchlistTestHost);
     const table = await screen.findByRole('table', { name: 'Watched systems' });
-    for (const name of [
-      'System',
-      'Coords (LY)',
-      'Population',
-      'Saved scores',
-      'Colony type',
-      'Added',
-    ]) {
-      expect(
-        within(table).getByRole('columnheader', { name }),
-      ).toBeInTheDocument();
-    }
-    expect(within(table).getByText('1,200')).toBeInTheDocument();
     expect(
-      within(table).getByText(
-        "Stored score 72; Older save: we don't know which search scored it",
-      ),
-    ).toBeInTheDocument();
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['System', 'Coords (LY)', 'Population', 'Added', 'Actions']);
+    expect(within(table).getByText('1,200')).toBeInTheDocument();
+    // The old Find's score and colony types, where a watchlist answer still
+    // carries them, are not shown.
+    expect(table).not.toHaveTextContent(/score|72|industrial|refinery/i);
+    expect(
+      within(screen.getByRole('combobox', { name: 'Sort watchlist' }))
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Recently added', 'Name', 'Distance from Sol: nearest first']);
     expect(within(table).getByText('5.0 ly from Sol')).toBeInTheDocument();
     expect(
       within(table).getByRole('link', { name: 'Inspect Far Reach' }),
@@ -429,8 +355,11 @@ describe('saved systems panel', () => {
     expect(services.compare.read().value[0]).toMatchObject({
       id64,
       name: 'Far Reach',
-      archetype_score: 72,
+      distance_reference: null,
     });
+    expect(services.compare.read().value[0]).not.toHaveProperty(
+      'archetype_score',
+    );
     expect(
       within(table).getByRole('button', { name: 'Compare Far Reach' }),
     ).toHaveAttribute('aria-pressed', 'true');
@@ -607,7 +536,7 @@ describe('saved systems panel', () => {
     ).toMatchObject({ watchlist: [] });
   });
 
-  it('sorts watchlist rows by name, development, distance, and recently added', async () => {
+  it('sorts watchlist rows by name, distance, and recently added', async () => {
     const second = {
       ...entry,
       system_id64: parseId64('42'),
@@ -632,7 +561,7 @@ describe('saved systems panel', () => {
     expect(firstRowName()).toContain('Far Reach');
     await fireEvent.change(sort, { target: { value: 'name' } });
     expect(firstRowName()).toContain('Achenar');
-    await fireEvent.change(sort, { target: { value: 'development' } });
+    await fireEvent.change(sort, { target: { value: 'recent' } });
     expect(firstRowName()).toContain('Achenar');
   });
 

@@ -1,23 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeAnySearchRow } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
 import type { SystemEconomies } from '$lib/api/client';
 import type { CompareEntry } from '$lib/persistence/storage';
 import {
   buildCompareNotes,
   buildCompareRows,
-  comparableOverallScores,
   compareCsv,
   COMPARE_MAX,
   snapshotDistance,
   snapshotCapturedAt,
-  snapshotScoreSummary,
   type CompareEconomies,
   type CompareMetricOptions,
 } from './compare-metrics';
 import { recordedSystemEconomies } from './economy-fixtures';
-import { snapshotFromExplore } from './shortlist';
-import { snapshotRankingIdentity } from '$lib/persistence/storage';
 
 const entry = (
   id: string,
@@ -55,124 +50,12 @@ describe('comparison snapshots', () => {
   });
 });
 
-const provenance = {
-  ranking_version: 'v1',
-  ranking_sha256: 'ranking-hash',
-  derived_generation_id: 'generation-a',
-  publication_sequence: 1,
-  archetype_version: 'archetypes-v1',
-  archetype_manifest_sha256: 'manifest-a',
-  archetype_model_sha256: 'model-hash',
-};
 const sol = { kind: 'sol', id64: parseId64('10477373803'), name: 'Sol' };
+/** A save that says where its distance was measured from. */
 const modern = (id: string, fields: Record<string, unknown> = {}) =>
-  entry(id, {
-    score_kind: 'overall_potential',
-    overall_development_potential: 80,
-    ranking_score: 80,
-    ranking_tier: 'S',
-    ranking_provenance: provenance,
-    selected_archetype: null,
-    distance_reference: sol,
-    distance: 10,
-    ...fields,
-  });
+  entry(id, { distance_reference: sol, distance: 10, ...fields });
 const metric = (entries: CompareEntry[], label: string) =>
   buildCompareRows(entries, {}).find((row) => row.label === label);
-
-// The watchlist and pins still show a saved system's old score in words
-// until step 8 retires them; Compare does not.
-describe('saved scores in words, for the watchlist', () => {
-  it.each(['S', 'A', 'B', 'C', 'D'] as const)(
-    'retains API Tier %s in an Any-mode snapshot summary',
-    (tier) => {
-      const snapshot = snapshotFromExplore(
-        normalizeAnySearchRow(
-          {
-            id64: '1' as unknown as number,
-            name: 'Any-mode system',
-            overall_development_potential: 99,
-            archetype_score: 99,
-            archetype_tier: tier,
-          },
-          null,
-          provenance,
-        ),
-      );
-      expect(snapshot).not.toHaveProperty('best_tier');
-      expect(snapshotScoreSummary(snapshot)).toBe(
-        `Best Colony Potential 99 · Tier ${tier}`,
-      );
-    },
-  );
-
-  it.each([undefined, 'D'] as const)(
-    'keeps the selected-fit tier separate from overall best_tier %s',
-    (bestTier) => {
-      const snapshot = snapshotFromExplore({
-        id64: parseId64('1'),
-        name: 'Selected-fit system',
-        overall_development_potential: 99,
-        ranking_score: 90,
-        ranking_tier: 'C',
-        score_kind: 'selected_fit',
-        selected_archetype: 'paradise',
-        ranking_provenance: provenance,
-        ...(bestTier ? { best_tier: bestTier } : {}),
-      });
-      const overall = bestTier ? '99 · Tier D' : '99';
-      expect(snapshotScoreSummary(snapshot)).toBe(
-        `Best Colony Potential ${overall}; Paradise World fit 90 · Tier C`,
-      );
-    },
-  );
-
-  it.each([
-    'ranking_version',
-    'ranking_sha256',
-    'archetype_version',
-    'archetype_model_sha256',
-  ])('does not compare scores when %s differs or is missing', (field) => {
-    for (const value of ['different', undefined, '']) {
-      const entries = [
-        modern('1'),
-        modern('2', {
-          ranking_provenance: { ...provenance, [field]: value },
-        }),
-      ];
-      expect(comparableOverallScores(entries)).toBe(false);
-    }
-  });
-
-  it('compares identical semantics across generations, and never an unknown mode', () => {
-    const next = modern('2', {
-      ranking_provenance: {
-        ...provenance,
-        derived_generation_id: 'generation-b',
-        publication_sequence: 2,
-        archetype_manifest_sha256: 'manifest-b',
-      },
-    });
-    expect(comparableOverallScores([modern('1'), next])).toBe(true);
-    expect(snapshotRankingIdentity(next).ranking_provenance).toMatchObject({
-      derived_generation_id: 'generation-b',
-      publication_sequence: 2,
-      archetype_manifest_sha256: 'manifest-b',
-    });
-    const unknown = modern('1', { score_kind: 'unknown' });
-    expect(comparableOverallScores([unknown, modern('2')])).toBe(false);
-  });
-
-  it('retains older stored values without guessing a mode or reference', () => {
-    const legacy = entry('1', { archetype_score: 91, distance: 0 });
-    expect(snapshotScoreSummary(legacy)).toBe(
-      "Stored score 91; Older save: we don't know which search scored it",
-    );
-    expect(snapshotRankingIdentity(legacy).ranking_provenance).toBeFalsy();
-    expect(snapshotDistance(legacy)).toBeNull();
-    expect(legacy).not.toHaveProperty('score_kind');
-  });
-});
 
 // As the live site answered on 5 December 2026.
 const SOL_ECONOMIES = recordedSystemEconomies('sol-economies.json');
@@ -322,13 +205,9 @@ describe("Compare with Find by economy: each system's economies side by side", (
     expect(compareCsv(legacyZero, {})).not.toContain('Distance from');
   });
 
-  it('compares a selected Sol distance and an Any Sol anchor using their exact normalized origin', () => {
+  it('compares a distance from Sol with one from a system searched near that is Sol', () => {
     const entries = [
-      modern('1', {
-        score_kind: 'selected_fit',
-        selected_archetype: 'paradise',
-        distance: 0,
-      }),
+      modern('1', { distance: 0 }),
       modern('2', {
         distance_reference: { ...sol, kind: 'anchor', name: 'Sol anchor' },
       }),
@@ -362,6 +241,16 @@ describe("Compare with Find by economy: each system's economies side by side", (
         'measured from different systems',
       );
     }
+  });
+
+  it('takes a saved distance as known only where the save says what it was measured from', () => {
+    expect(snapshotDistance(modern('1', { distance: 0 }))).toBe(0);
+    expect(snapshotDistance(entry('2', { distance: 0 }))).toBeNull();
+    expect(
+      snapshotDistance(
+        modern('3', { distance_reference: { kind: 'unknown' } }),
+      ),
+    ).toBeNull();
   });
 
   it('uses only finite measured distances and accepts every finite value with a reference', () => {

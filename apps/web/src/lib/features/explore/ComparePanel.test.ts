@@ -18,7 +18,6 @@ import {
   PERSISTENCE_KEYS,
   SNAPSHOT_SOL_ID64,
   type CompareEntry,
-  type SnapshotRankingProvenance,
 } from '$lib/persistence/storage';
 import CompareTestHost from './CompareTestHost.svelte';
 
@@ -47,7 +46,8 @@ function answerRecorded(): void {
   });
 }
 
-const provenance: SnapshotRankingProvenance = {
+// Score details as the old Find saved them: Compare shows none of them.
+const provenance = {
   ranking_version: 'ranking-v1',
   ranking_sha256: 'a'.repeat(64),
   archetype_version: 'archetype-v1',

@@ -84,9 +84,6 @@ export type StarInRange = MapSystem & Readonly<{ distance: number }>;
 
 /** What Find said of the chosen system. Every part may be missing. */
 export type FindFacts = Readonly<{
-  potential?: number | null;
-  primary?: string | null;
-  secondary?: string | null;
   claim?: string | null;
 }>;
 
@@ -559,15 +556,6 @@ export function detailsFor(
   if (showing && id64 === showing.chosen.id64) {
     const { facts } = showing;
     const values: DetailValue[] = [];
-    if (typeof facts?.potential === 'number')
-      values.push({
-        label: 'BEST COLONY POTENTIAL',
-        value: String(Math.round(facts.potential)),
-      });
-    if (facts?.primary)
-      values.push({ label: 'BEST AS', value: words(facts.primary) });
-    if (facts?.secondary)
-      values.push({ label: 'ALSO SUITS', value: words(facts.secondary) });
     if (facts?.claim)
       values.push({ label: 'CLAIM', value: words(facts.claim) });
     values.push({

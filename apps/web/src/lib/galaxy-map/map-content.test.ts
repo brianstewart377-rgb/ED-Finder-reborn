@@ -673,12 +673,7 @@ describe('what the map’s panel says about a system', () => {
   it('says what Find said of the chosen system, and how many stars are in range', () => {
     const showing: Showing = {
       chosen: WREGOE,
-      facts: {
-        potential: WREGOE_ROW.archetype_score,
-        primary: WREGOE_ROW.primary_archetype,
-        secondary: WREGOE_ROW.secondary_archetype,
-        claim: WREGOE_ROW.claim_status,
-      },
+      facts: { claim: WREGOE_ROW.claim_status },
       stars: [],
       starsState: 'ready',
       starsCutShort: false,
@@ -686,9 +681,6 @@ describe('what the map’s panel says about a system', () => {
     const details = detailsFor(showing, null, WREGOE.id64)!;
     expect(details.kind).toBe('chosen');
     expect(details.values).toEqual([
-      { label: 'BEST COLONY POTENTIAL', value: '100' },
-      { label: 'BEST AS', value: 'flexible' },
-      { label: 'ALSO SUITS', value: 'stronghold' },
       { label: 'CLAIM', value: 'free' },
       { label: 'STARS IN RANGE', value: '0' },
       { label: 'ID', value: '3068561197395', copy: '3068561197395' },
