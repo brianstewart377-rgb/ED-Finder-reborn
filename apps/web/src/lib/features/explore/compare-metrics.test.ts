@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeAnySearchRow } from '$lib/api/client';
 import { parseId64 } from '$lib/domain/id64';
+import type { SystemEconomies } from '$lib/api/client';
 import type { CompareEntry } from '$lib/persistence/storage';
-import { ARCHETYPES } from './archetypes';
 import {
   buildCompareNotes,
   buildCompareRows,
@@ -12,7 +12,10 @@ import {
   snapshotDistance,
   snapshotCapturedAt,
   snapshotScoreSummary,
+  type CompareEconomies,
+  type CompareMetricOptions,
 } from './compare-metrics';
+import { recordedSystemEconomies } from './economy-fixtures';
 import { snapshotFromExplore } from './shortlist';
 import { snapshotRankingIdentity } from '$lib/persistence/storage';
 
@@ -185,128 +188,11 @@ const modern = (id: string, fields: Record<string, unknown> = {}) =>
 const metric = (entries: CompareEntry[], label: string) =>
   buildCompareRows(entries, f4).find((row) => row.label === label);
 
-describe('F4 mode- and reference-safe comparison', () => {
-  it('uses every canonical archetype label and leaves historical keys readable', () => {
-    const rows = buildCompareRows(
-      [
-        ...ARCHETYPES.map(({ key }, index) =>
-          modern(String(index + 1), { primary_archetype: key }),
-        ),
-        entry('99', {
-          primary_archetype: 'refinery_industrial',
-          secondary_archetype: 'unknown_historical_key',
-        }),
-      ],
-      f4,
-    );
-    expect(
-      rows
-        .find((row) => row.label === 'Primary colony type')
-        ?.cells.map((cell) => cell.display),
-    ).toEqual([...ARCHETYPES.map(({ label }) => label), 'refinery industrial']);
-    expect(
-      rows.find((row) => row.label === 'Secondary colony type')?.cells.at(-1)
-        ?.display,
-    ).toBe('unknown historical key');
-  });
-
-  it('compares overall potential across modes without substituting the selected fit', () => {
-    const entries = [
-      modern('1', { overall_development_potential: 70, ranking_score: 70 }),
-      modern('2', {
-        score_kind: 'selected_fit',
-        selected_archetype: 'paradise',
-        overall_development_potential: 90,
-        ranking_score: 65,
-      }),
-    ];
-    expect(metric(entries, 'Best Colony Potential')?.cells).toEqual([
-      { display: '70 · Tier S', csvValue: 70, best: false },
-      { display: '90', csvValue: 90, best: true },
-    ]);
-    expect(metric(entries, 'Paradise World fit')).toBeUndefined();
-    expect(buildCompareNotes(entries, f4)).toContain(
-      'Colony type fits not compared: these were saved from searches for different colony types.',
-    );
-    expect(compareCsv(entries, f4)).toContain(
-      '"Best Colony Potential","70","90"',
-    );
-    expect(compareCsv(entries, f4)).not.toContain('Paradise World fit');
-  });
-
-  it('compares selected fits only for the same canonical archetype', () => {
-    const selected = {
-      score_kind: 'selected_fit',
-      selected_archetype: 'flexible',
-    };
-    const entries = [
-      modern('1', { ...selected, ranking_score: 60, ranking_tier: 'B' }),
-      modern('2', { ...selected, ranking_score: 90, ranking_tier: 'S' }),
-    ];
-    expect(metric(entries, 'Flexible Multi-Role Colony fit')?.cells).toEqual([
-      { display: '60 · Tier B', csvValue: 60, best: false },
-      { display: '90 · Tier S', csvValue: 90, best: true },
-    ]);
-    for (const key of ['paradise', 'historical_key', null]) {
-      const mixed = [entries[0], { ...entries[1], selected_archetype: key }];
-      expect(
-        buildCompareRows(mixed, f4).some((row) => row.label.endsWith(' fit')),
-      ).toBe(false);
-      expect(metric(mixed, 'Best Colony Potential')).toBeDefined();
-    }
-    const historical = entries.map((entry) => ({
-      ...entry,
-      selected_archetype: 'historical_key',
-    }));
-    expect(
-      buildCompareRows(historical, f4).some((row) =>
-        row.label.endsWith(' fit'),
-      ),
-    ).toBe(false);
-  });
-
-  it('renders only the corresponding API tier, never a score-derived or selected overall tier', () => {
-    const entries = [
-      modern('1', {
-        score_kind: 'selected_fit',
-        selected_archetype: 'paradise',
-        overall_development_potential: 99,
-        best_tier: 'D',
-        ranking_score: 90,
-        ranking_tier: 'C',
-      }),
-      modern('2', {
-        score_kind: 'selected_fit',
-        selected_archetype: 'paradise',
-        overall_development_potential: 98,
-        ranking_score: 89,
-        ranking_tier: null,
-      }),
-      modern('3', {
-        score_kind: 'selected_fit',
-        selected_archetype: 'paradise',
-        overall_development_potential: 97,
-        best_tier: 'invalid',
-        ranking_score: 88,
-        ranking_tier: 'invalid',
-      }),
-    ];
-    expect(
-      metric(entries, 'Best Colony Potential')?.cells.map(
-        (cell) => cell.display,
-      ),
-    ).toEqual(['99 · Tier D', '98', '97']);
-    expect(
-      metric(entries, 'Paradise World fit')?.cells.map((cell) => cell.display),
-    ).toEqual(['90 · Tier C', '89', '88']);
-    expect(
-      metric([modern('4', { ranking_tier: null })], 'Best Colony Potential')
-        ?.cells[0].display,
-    ).toBe('80');
-  });
-
+// The watchlist and pins still show a saved system's old score in words
+// until step 8 retires them; Compare does not.
+describe('saved scores in words, for the watchlist', () => {
   it.each(['S', 'A', 'B', 'C', 'D'] as const)(
-    'retains API Tier %s in Any-mode snapshot comparisons and summaries',
+    'retains API Tier %s in an Any-mode snapshot summary',
     (tier) => {
       const snapshot = snapshotFromExplore(
         normalizeAnySearchRow(
@@ -322,9 +208,6 @@ describe('F4 mode- and reference-safe comparison', () => {
         ),
       );
       expect(snapshot).not.toHaveProperty('best_tier');
-      expect(
-        metric([snapshot], 'Best Colony Potential')?.cells[0].display,
-      ).toBe(`99 · Tier ${tier}`);
       expect(snapshotScoreSummary(snapshot)).toBe(
         `Best Colony Potential 99 · Tier ${tier}`,
       );
@@ -346,12 +229,6 @@ describe('F4 mode- and reference-safe comparison', () => {
         ...(bestTier ? { best_tier: bestTier } : {}),
       });
       const overall = bestTier ? '99 · Tier D' : '99';
-      expect(
-        metric([snapshot], 'Best Colony Potential')?.cells[0].display,
-      ).toBe(overall);
-      expect(metric([snapshot], 'Paradise World fit')?.cells[0].display).toBe(
-        '90 · Tier C',
-      );
       expect(snapshotScoreSummary(snapshot)).toBe(
         `Best Colony Potential ${overall}; Paradise World fit 90 · Tier C`,
       );
@@ -363,38 +240,20 @@ describe('F4 mode- and reference-safe comparison', () => {
     'ranking_sha256',
     'archetype_version',
     'archetype_model_sha256',
-  ])(
-    'omits every ranked score comparison when %s differs or is missing',
-    (field) => {
-      for (const value of ['different', undefined, '']) {
-        const selected = {
-          score_kind: 'selected_fit',
-          selected_archetype: 'paradise',
-        };
-        const entries = [
-          modern('1', selected),
-          modern('2', {
-            ...selected,
-            ranking_provenance: { ...provenance, [field]: value },
-          }),
-        ];
-        expect(comparableOverallScores(entries)).toBe(false);
-        expect(metric(entries, 'Best Colony Potential')).toBeUndefined();
-        expect(metric(entries, 'Paradise World fit')).toBeUndefined();
-        expect(buildCompareNotes(entries, f4).join(' ')).toContain(
-          "different versions of Find's scores",
-        );
-      }
-    },
-  );
+  ])('does not compare scores when %s differs or is missing', (field) => {
+    for (const value of ['different', undefined, '']) {
+      const entries = [
+        modern('1'),
+        modern('2', {
+          ranking_provenance: { ...provenance, [field]: value },
+        }),
+      ];
+      expect(comparableOverallScores(entries)).toBe(false);
+    }
+  });
 
-  it('permits identical semantics across generations and exposes all freshness identities', () => {
-    const selected = {
-      score_kind: 'selected_fit',
-      selected_archetype: 'paradise',
-    };
+  it('compares identical semantics across generations, and never an unknown mode', () => {
     const next = modern('2', {
-      ...selected,
       ranking_provenance: {
         ...provenance,
         derived_generation_id: 'generation-b',
@@ -402,46 +261,156 @@ describe('F4 mode- and reference-safe comparison', () => {
         archetype_manifest_sha256: 'manifest-b',
       },
     });
-    const entries = [modern('1', selected), next];
-    expect(metric(entries, 'Best Colony Potential')).toBeDefined();
-    expect(metric(entries, 'Paradise World fit')).toBeDefined();
-    // Kept with the saved system, to decide what can be compared; never
-    // shown.
+    expect(comparableOverallScores([modern('1'), next])).toBe(true);
     expect(snapshotRankingIdentity(next).ranking_provenance).toMatchObject({
       derived_generation_id: 'generation-b',
       publication_sequence: 2,
       archetype_manifest_sha256: 'manifest-b',
     });
-    expect(buildCompareNotes(entries, f4)).toEqual([]);
+    const unknown = modern('1', { score_kind: 'unknown' });
+    expect(comparableOverallScores([unknown, modern('2')])).toBe(false);
   });
 
-  it('retains older stored values without guessing a comparable mode or reference', () => {
+  it('retains older stored values without guessing a mode or reference', () => {
     const legacy = entry('1', { archetype_score: 91, distance: 0 });
-    const entries = [legacy, modern('2')];
-    expect(metric(entries, 'Best Colony Potential')).toBeUndefined();
-    expect(
-      buildCompareRows(entries, f4).some((row) =>
-        row.label.startsWith('Distance'),
-      ),
-    ).toBe(false);
     expect(snapshotScoreSummary(legacy)).toBe(
       "Stored score 91; Older save: we don't know which search scored it",
     );
     expect(snapshotRankingIdentity(legacy).ranking_provenance).toBeFalsy();
     expect(snapshotDistance(legacy)).toBeNull();
-    expect(buildCompareNotes(entries, f4).join(' ')).toContain('Older save');
     expect(legacy).not.toHaveProperty('score_kind');
   });
+});
 
-  it('does not compare an unknown mode even if ranking provenance survived', () => {
-    const unknown = modern('1', { score_kind: 'unknown' });
-    expect(comparableOverallScores([unknown, modern('2')])).toBe(false);
+// As the live site answered on 5 December 2026.
+const SOL_ECONOMIES = recordedSystemEconomies('sol-economies.json');
+const LP_634_1_ECONOMIES = recordedSystemEconomies('lp-634-1/economies.json');
+const LHS_1047_ECONOMIES = recordedSystemEconomies('lhs-1047-economies.json');
+const solEntry = modern('10477373803', { name: 'Sol' });
+const lpEntry = modern('6131166483162', { name: 'LP 634-1' });
+const lhsEntry = modern('13865093965225', { name: 'LHS 1047' });
+const available = (answer: SystemEconomies): CompareEconomies => ({
+  state: 'available',
+  answer,
+});
+const withEconomies = (
+  economies: Record<string, CompareEconomies>,
+): CompareMetricOptions => ({ ...f4, economies });
+const economiesOfAll = withEconomies({
+  [solEntry.id64]: available(SOL_ECONOMIES),
+  [lpEntry.id64]: available(LP_634_1_ECONOMIES),
+  [lhsEntry.id64]: available(LHS_1047_ECONOMIES),
+});
+const shown = (
+  entries: CompareEntry[],
+  options: CompareMetricOptions,
+  label: string,
+) =>
+  buildCompareRows(entries, options)
+    .find((row) => row.label === label)
+    ?.cells.map((cell) => cell.display);
+
+describe("Compare with Find by economy: each system's economies side by side", () => {
+  const entries = [solEntry, lpEntry, lhsEntry];
+
+  it('shows the seven economies, the room, then only what was saved for some system', () => {
+    const rows = buildCompareRows(entries, economiesOfAll);
+    expect(rows.map((row) => row.label)).toEqual([
+      'Captured at',
+      'Agriculture',
+      'Extraction',
+      'High Tech',
+      'Industrial',
+      'Military',
+      'Refinery',
+      'Tourism',
+      'Bodies known',
+      'Ground slots',
+      'Orbital slots',
+      'Distance from Sol',
+    ]);
+    // No colony types, scores or rows nothing is known for.
+    for (const gone of [
+      'Best Colony Potential',
+      'Primary colony type',
+      'Buildability',
+      'Purity',
+      'Estimated slots',
+      'Primary economy',
+      'Population',
+      'Security',
+      'Allegiance',
+    ])
+      expect(rows.some((row) => row.label === gone)).toBe(false);
+    expect(buildCompareNotes(entries, economiesOfAll)).toEqual([]);
+  });
+
+  it('gives what each economy adds up to at its best body, and marks the best', () => {
     expect(
-      metric([unknown, modern('2')], 'Best Colony Potential'),
-    ).toBeUndefined();
-    expect(buildCompareNotes([unknown], f4)).toContain(
-      "Scores not compared: we don't know which search scored some of these.",
+      buildCompareRows(entries, economiesOfAll).find(
+        (row) => row.label === 'Extraction',
+      )?.cells,
+    ).toEqual([
+      { display: 'Up to 7.4 at Persephone', csvValue: 7.4, best: true },
+      { display: 'Up to 1.6 at LP 634-1 1 a', csvValue: 1.6, best: false },
+      { display: 'Up to 0.0 at LHS 1047 1', csvValue: 0, best: false },
+    ]);
+    // No landable body: no body suits Refinery at LHS 1047.
+    expect(shown(entries, economiesOfAll, 'Refinery')).toEqual([
+      'Up to 4.0 at Persephone',
+      'Up to 1.6 at LP 634-1 1 a',
+      'No body suits it',
+    ]);
+    expect(shown(entries, economiesOfAll, 'Bodies known')).toEqual([
+      '40 of 40',
+      '5 of 5',
+      '11 of 11',
+    ]);
+    expect(shown(entries, economiesOfAll, 'Ground slots')).toEqual([
+      '41',
+      '2',
+      '0',
+    ]);
+    expect(shown(entries, economiesOfAll, 'Orbital slots')).toEqual([
+      '46 to 62',
+      'Very uncertain',
+      '14 to 21',
+    ]);
+    expect(compareCsv(entries, economiesOfAll)).toContain(
+      '"Extraction","7.4","1.6","0"',
     );
+  });
+
+  it('says where the economies are still loading, not kept, or could not be read', () => {
+    const options = withEconomies({
+      [solEntry.id64]: { state: 'loading' },
+      [lpEntry.id64]: { state: 'unknown' },
+      [lhsEntry.id64]: { state: 'unavailable' },
+    });
+    for (const label of ['Agriculture', 'Bodies known', 'Ground slots'])
+      expect(shown(entries, options, label)).toEqual([
+        'Loading…',
+        'No facts kept',
+        'Unknown',
+      ]);
+    expect(
+      buildCompareRows(entries, options)
+        .find((row) => row.label === 'Agriculture')
+        ?.cells.some((cell) => cell.best),
+    ).toBe(false);
+    // Nothing asked yet counts as loading.
+    expect(shown([solEntry], f4, 'Tourism')).toEqual(['Loading…']);
+  });
+
+  it('keeps a saved fact row where any system has it', () => {
+    const counted = [
+      { ...solEntry, elw_count: 1, landable_count: 28 },
+      lpEntry,
+    ];
+    const rows = buildCompareRows(counted, economiesOfAll);
+    expect(shown(counted, economiesOfAll, 'ELW')).toEqual(['1', 'Unknown']);
+    expect(rows.some((row) => row.label === 'Landable')).toBe(true);
+    expect(rows.some((row) => row.label === 'Water worlds')).toBe(false);
   });
 
   it('ranks referenced zero against positive distances, in table and CSV', () => {
@@ -516,9 +485,6 @@ describe('F4 mode- and reference-safe comparison', () => {
     expect(
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.best),
     ).toEqual([false, false, true, false]);
-    expect(buildCompareRows([], f4)).not.toContainEqual(
-      expect.objectContaining({ label: 'Best Colony Potential' }),
-    );
     expect(buildCompareNotes([], f4)).toEqual([]);
   });
 });
