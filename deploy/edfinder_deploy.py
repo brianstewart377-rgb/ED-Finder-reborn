@@ -624,6 +624,15 @@ WARM_REACHES = (250, 500)
 WARM_DEFAULT_REACH = 250
 WARM_PAGE = 50
 WARM_TIMEOUT_SECONDS = 120
+# The API lets one address ask 30 searches a minute (rate_limit_search,
+# apps/api/src/config.py) and refuses the rest with 429. The warm-up asks at
+# most 20 a minute, so one starts no sooner than 3 s after the one before;
+# 45 searches take a little over two minutes. Refused all the same (a member
+# searching from the same address, say), it waits a minute, as long as the
+# API counts over, before asking once more.
+WARM_SEARCHES_PER_MINUTE = 20
+WARM_SPACING_SECONDS = 60 / WARM_SEARCHES_PER_MINUTE
+WARM_TOO_MANY_WAIT_SECONDS = 60
 # Near a system the web app looks as far as the API allows: 250 ly.
 WARM_NEAR_SOL_RADIUS_LY = 250
 ECONOMY_SEARCH = "/api/find/economy"
@@ -667,10 +676,22 @@ def warm_searches() -> List[Tuple[str, str, Optional[Dict[str, Any]]]]:
     return searches
 
 
+class TooMany(DeployError):
+    """The API refused a search: too many asked from this address (429)."""
+
+
+# The warm-up's clock, so that a test can run it without waiting.
+_now = time.monotonic
+_sleep = time.sleep
+
+
 def warm_one(origin: str, path: str, payload: Optional[Dict[str, Any]]) -> str:
     """Ask one warm-up search; what it found, in words. DeployError if it
-    did not answer, or did not answer with JSON."""
+    did not answer, or did not answer with JSON; TooMany if it was refused
+    for too many asked."""
     status, body = http_get(origin, path, timeout=WARM_TIMEOUT_SECONDS, payload=payload)
+    if status == 429:
+        raise TooMany("answered 429: too many searches asked")
     if status != 200:
         raise DeployError("answered %d" % status)
     try:
@@ -695,22 +716,31 @@ def command_warm(settings: Settings) -> None:
     origin = origin_of(settings.live_bind)
     searches = warm_searches()
     failed = 0
+    next_start = _now()
     for name, path, payload in searches:
         # A search can run out of time the first time, when what it reads is
         # coldest; that first try has still read some of it into memory, so
         # it is asked once more before it counts as failed.
         for last_try in (False, True):
-            started = time.monotonic()
+            wait = next_start - _now()
+            if wait > 0:
+                _sleep(wait)
+            started = _now()
+            next_start = started + WARM_SPACING_SECONDS
             try:
                 found = warm_one(origin, path, payload)
             except DeployError as error:
                 if last_try:
                     failed += 1
                     say("%-46s FAILED again: %s" % (name, error))
+                elif isinstance(error, TooMany):
+                    say("%-46s FAILED: %s; asking once more in %d s"
+                        % (name, error, WARM_TOO_MANY_WAIT_SECONDS))
+                    next_start = _now() + WARM_TOO_MANY_WAIT_SECONDS
                 else:
                     say("%-46s FAILED: %s; asking once more" % (name, error))
                 continue
-            took = (time.monotonic() - started) * 1000
+            took = (_now() - started) * 1000
             say("%-46s %7.0f ms  %s" % (name, took, found))
             break
     if failed:

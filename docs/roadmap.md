@@ -118,7 +118,10 @@ Step 6 is built in parts:
   nightly job, in place of the colony types': galaxy-wide with no economy
   and each economy's strongest at both reaches; each economy's purest and
   each pair at 250 ly; and no economy near Sol, which Home's box starts.
-  45 searches, where there were 19.
+  45 searches, where there were 19. Its first run on the Pi (5 December)
+  was refused from the 31st search on: the API lets one address ask 30
+  searches a minute. It now asks 20 a minute (a little over two minutes in
+  all), and after a refusal waits a minute before asking once more.
 - **Decided 3 December** (the owner left both to Claude): Purest stays as
   built in step 3. It counts only economies in third place or lower, so a
   port with one other economy stands level with a pure market, and the

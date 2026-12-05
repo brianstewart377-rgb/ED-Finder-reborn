@@ -4,7 +4,8 @@
 # Sol, the search Home's box starts. A nightly
 # job that reads a lot of the database pushes what those searches read out of
 # memory, and the first visitor afterwards would wait while it is read from
-# the drive again. Reads only; changes nothing. A minute or two.
+# the drive again. Reads only; changes nothing. Asked 20 a minute, under the
+# API's limit of 30: a little over two minutes.
 #
 # Started when the galaxy update or the weekly full backup has ended well
 # (the OnSuccess= line in their units). The state refresh has no such line:
