@@ -101,7 +101,7 @@ class Site(BaseHTTPRequestHandler):
     def do_POST(self):  # noqa: N802
         body = self.rfile.read(int(self.headers.get("content-length") or 0))
         type(self).asked.append(("POST", self.path, json.loads(body)))
-        self._answer(type(self).find_status if self.path == "/api/local/search" else 404, {"results": [1, 2, 3]})
+        self._answer(type(self).find_status if self.path == "/api/find/economy" else 404, {"results": [1, 2, 3]})
 
     def _answer(self, status, body):
         data = json.dumps(body).encode()
@@ -314,9 +314,9 @@ def test_on_a_pi_it_reports_the_machine_the_database_and_the_site(galaxy, tmp_pa
     # The site: each address asked three times, Find as the site's own page asks it.
     assert rows["Health check"].endswith("; answers 200; 16 bytes")
     assert rows["Find, 250 ly of Sol"].count(" s") == 3
-    assert [asked[:2] for asked in Site.asked] == [("GET", "/api/health")] * 3 + [("POST", "/api/local/search")] * 3
-    assert Site.asked[-1][2] == {"reference_coords": {"x": 0, "y": 0, "z": 0}, "size": 50, "from": 0,
-                                 "filters": {"distance": {"max": 250}}}
+    assert [asked[:2] for asked in Site.asked] == [("GET", "/api/health")] * 3 + [("POST", "/api/find/economy")] * 3
+    assert Site.asked[-1][2] == {"scope": "near", "economies": [], "reference_coords": {"x": 0, "y": 0, "z": 0},
+                                 "radius_ly": 250, "reach_ly": 250, "size": 50, "from": 0}
     # What it must never show: a logged statement's text, or any more of the
     # start-up line than the words about memory limits.
     assert SEARCHED_FOR not in said and "statement:" not in said

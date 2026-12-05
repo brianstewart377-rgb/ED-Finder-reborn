@@ -81,9 +81,11 @@ THROTTLED_NOW = {0: "the power supply is too weak", 1: "the processor's speed is
 THROTTLED_SINCE_START = {16: "the power supply has been too weak", 17: "the processor's speed has been capped",
                          18: "the processor has been slowed down", 19: "it has been near its heat limit"}
 
-# One Find search, as the site's own page asks it: the best 50 within 250 ly of Sol.
-FIND_SEARCH = {"reference_coords": {"x": 0, "y": 0, "z": 0}, "size": 50, "from": 0,
-               "filters": {"distance": {"max": 250}}}
+# One Find search, as the site's own page asks it: Find by economy, the first
+# 50 within 250 ly of Sol with no economy chosen, the search Home's box starts.
+FIND_PATH = "/api/find/economy"
+FIND_SEARCH = {"scope": "near", "economies": [], "reference_coords": {"x": 0, "y": 0, "z": 0},
+               "radius_ly": 250, "reach_ly": 250, "size": 50, "from": 0}
 
 
 def read_conf(path: Path) -> Dict[str, str]:
@@ -494,7 +496,7 @@ def the_site(machine: Machine, report: Report) -> None:
     report.title("The site, asked from this machine")
     base = "http://%s" % machine.bind
     for label, path, body in (("Health check", "/api/health", None),
-                              ("Find, 250 ly of Sol", "/api/local/search", json.dumps(FIND_SEARCH).encode())):
+                              ("Find, 250 ly of Sol", FIND_PATH, json.dumps(FIND_SEARCH).encode())):
         results = [timed(base + path, body) for _ in range(3)]
         statuses = {status for status, _, _ in results}
         if statuses == {None}:

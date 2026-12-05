@@ -330,8 +330,8 @@ or for a pair. It takes the systems of the cells the sphere touches that pass
 the body-count filters (the counts are on the facts row), sorts them, then
 applies Find's other rules (claims, reach) to the sorted systems one at a time
 until the page is full. It answers once a fill has finished;
-until then it answers 503 and says how far the fill has got. No page calls it
-yet, and `/api/local/search` is unchanged.
+until then it answers 503 and says how far the fill has got. The site's Find
+asks it, and so do the deploy tool's Find check and the Pi report.
 
 With `"scope": "band"` the same route looks across the whole band and needs no
 point: it reads the search's ranked list from its first place down, applies
