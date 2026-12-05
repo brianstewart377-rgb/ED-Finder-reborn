@@ -753,6 +753,13 @@ made or agreed since, each as a reviewed migration after a fresh backup:
 
   The rule taken from this: no heavy one-off job on the Pi where the nightly
   work, in small pieces, can do the same thing.
+- `034` (built 28 November): Haul's nine tables ("Haul — design", step 1).
+- `035` (built 5 December; the owner agreed the design that day): the Find
+  table stops requiring a Ratings V4 row beside each of its rows. One rule
+  is removed from one table; no row is read or written. It is the first
+  database step of retiring Ratings V4 ("Ratings rebuild — design", "Step 8,
+  the last part"), and is applied before the nightly work changes: the build
+  that is live does not notice it.
 
 (12 Nov) The galaxy map: the owner has chosen the Almanac map, with the
 System Map staying on Babylon, where the plan left the choice open and had

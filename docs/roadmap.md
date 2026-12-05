@@ -208,12 +208,15 @@ what is taken away:
    economy and the system-name search read the Find table, and each of its
    rows is built from two Ratings V4 tables. The way round it, the Find
    table kept and written from the galaxy tables alone, is in "Ratings
-   rebuild — design" ("Step 8, the last part") and waits for the owner's
-   agreement: it changes the database. Its steps: a migration that cuts the
-   Find table's tie to Ratings V4; a read-only check on the Pi that the new
-   way builds the same rows; the nightly work changed; a few nights watched;
-   after a fresh backup, a migration that drops the four tables; then the
-   Ratings V4 and colony-type code deleted.
+   rebuild — design" ("Step 8, the last part"); the owner agreed it on
+   5 December. Its steps:
+   1. Migration `035` cuts the Find table's tie to Ratings V4 (built
+      5 December; the owner applies it after a backup).
+   2. A read-only check on the Pi that the new way builds the same rows.
+   3. The nightly work changed.
+   4. A few nights watched.
+   5. After a fresh full backup, migration `036` drops the four tables.
+   6. The Ratings V4 and colony-type code deleted.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes
