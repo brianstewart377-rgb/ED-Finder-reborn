@@ -121,7 +121,10 @@ Step 6 is built in parts:
   45 searches, where there were 19. Its first run on the Pi (5 December)
   was refused from the 31st search on: the API lets one address ask 30
   searches a minute. It now asks 20 a minute (a little over two minutes in
-  all), and after a refusal waits a minute before asking once more.
+  all), and after a refusal waits a minute before asking once more. Its
+  lines say how far from inhabited space each search looks ("within 250 ly
+  of inhabited space"), where they said "galaxy-wide": none looks beyond
+  Find's band.
 - **Decided 3 December** (the owner left both to Claude): Purest stays as
   built in step 3. It counts only economies in third place or lower, so a
   port with one other economy stands level with a pure market, and the

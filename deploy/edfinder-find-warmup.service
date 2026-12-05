@@ -1,7 +1,8 @@
 # Run the searches visitors start with once (edfinder_deploy.py warm): Find by
-# economy, galaxy-wide, with no economy and for each economy, at 250 and
-# 500 ly; each economy's purest and each pair at 250 ly; and no economy near
-# Sol, the search Home's box starts. A nightly
+# economy, not near any one system, with no economy and for each economy,
+# within 250 and 500 ly of inhabited space; each economy's purest and each
+# pair within 250 ly; and no economy within 250 ly of Sol, the search Home's
+# box starts. A nightly
 # job that reads a lot of the database pushes what those searches read out of
 # memory, and the first visitor afterwards would wait while it is read from
 # the drive again. Reads only; changes nothing. Asked 20 a minute, under the

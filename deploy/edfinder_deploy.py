@@ -612,11 +612,12 @@ def find_check(origin: str) -> None:
 # out of memory; run once after it (edfinder-find-warmup.service), they put it
 # back, so the day's first visitor does not wait for the drive.
 #
-# Galaxy-wide (across the whole band, in the lists the nightly scoring
-# writes): no economy, and each economy with its strongest body first, at both
-# reaches; and at the default reach, each economy with its purest market
-# first, and each pair. Then the search Home's box starts for Sol: no economy,
-# nearest first. The economies, pairs and reaches are the API's own
+# Not near any one system (in the lists the nightly scoring writes, which
+# hold only systems within 500 ly of an inhabited one): no economy, and each
+# economy with its strongest body first, at both reaches (how far from
+# inhabited space a system may be, as Find's page asks it); and at the
+# default reach, each economy with its purest market first, and each pair.
+# Then the search Home's box starts for Sol: no economy, nearest first. The economies, pairs and reaches are the API's own
 # (tests/test_deploy_tool.py checks that).
 ECONOMIES = ("Agriculture", "Extraction", "HighTech", "Industrial", "Military",
              "Refinery", "Tourism")
@@ -654,22 +655,22 @@ def warm_searches() -> List[Tuple[str, str, Optional[Dict[str, Any]]]]:
     """(name, path, JSON body to post or None) for each search warm runs."""
     searches: List[Tuple[str, str, Optional[Dict[str, Any]]]] = []
     for reach in WARM_REACHES:
-        searches.append(("Any economy, galaxy-wide, %d ly" % reach, ECONOMY_SEARCH,
+        searches.append(("Any economy, within %d ly of inhabited space" % reach, ECONOMY_SEARCH,
                          economy_search((), reach)))
         for economy in ECONOMIES:
-            searches.append(("%s, strongest, galaxy-wide, %d ly" % (economy, reach), ECONOMY_SEARCH,
+            searches.append(("%s, strongest, within %d ly of inhabited space" % (economy, reach), ECONOMY_SEARCH,
                              economy_search((economy,), reach, "strongest")))
     for economy in ECONOMIES:
-        searches.append(("%s, purest, galaxy-wide, %d ly" % (economy, WARM_DEFAULT_REACH),
+        searches.append(("%s, purest, within %d ly of inhabited space" % (economy, WARM_DEFAULT_REACH),
                          ECONOMY_SEARCH,
                          economy_search((economy,), WARM_DEFAULT_REACH, "purest")))
     for index, first in enumerate(ECONOMIES):
         for second in ECONOMIES[index + 1:]:
-            searches.append(("%s + %s, galaxy-wide, %d ly" % (first, second, WARM_DEFAULT_REACH),
+            searches.append(("%s + %s, within %d ly of inhabited space" % (first, second, WARM_DEFAULT_REACH),
                              ECONOMY_SEARCH,
                              economy_search((first, second), WARM_DEFAULT_REACH)))
     searches.append((
-        "Any economy near Sol, %d ly" % WARM_DEFAULT_REACH, ECONOMY_SEARCH,
+        "Any economy within %d ly of Sol" % WARM_NEAR_SOL_RADIUS_LY, ECONOMY_SEARCH,
         {"scope": "near", "economies": [], "reference_coords": {"x": 0, "y": 0, "z": 0},
          "radius_ly": WARM_NEAR_SOL_RADIUS_LY, "reach_ly": WARM_DEFAULT_REACH,
          "size": WARM_PAGE, "from": 0, "wait_for_count": True}))
@@ -732,16 +733,16 @@ def command_warm(settings: Settings) -> None:
             except DeployError as error:
                 if last_try:
                     failed += 1
-                    say("%-46s FAILED again: %s" % (name, error))
+                    say("%-58s FAILED again: %s" % (name, error))
                 elif isinstance(error, TooMany):
-                    say("%-46s FAILED: %s; asking once more in %d s"
+                    say("%-58s FAILED: %s; asking once more in %d s"
                         % (name, error, WARM_TOO_MANY_WAIT_SECONDS))
                     next_start = _now() + WARM_TOO_MANY_WAIT_SECONDS
                 else:
-                    say("%-46s FAILED: %s; asking once more" % (name, error))
+                    say("%-58s FAILED: %s; asking once more" % (name, error))
                 continue
             took = (_now() - started) * 1000
-            say("%-46s %7.0f ms  %s" % (name, took, found))
+            say("%-58s %7.0f ms  %s" % (name, took, found))
             break
     if failed:
         raise DeployError("%d of %d searches failed" % (failed, len(searches)))

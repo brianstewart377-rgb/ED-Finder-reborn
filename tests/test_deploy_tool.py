@@ -308,7 +308,7 @@ def test_warm_waits_a_minute_when_the_api_says_too_many(fake_site, monkeypatch, 
     site = warm_site(fake_site, **{ECONOMY_SEARCH: [(429, "{}"), answered]})
     tool.command_warm(warm_settings(site))
     printed = capsys.readouterr().out.splitlines()
-    assert printed[0].startswith("Any economy, galaxy-wide, 250 ly")
+    assert printed[0].startswith("Any economy, within 250 ly of inhabited space")
     assert printed[0].endswith("FAILED: answered 429: too many searches asked; asking once more in 60 s")
     assert printed[1].endswith("3 found")
     # A minute before it asks again, then 3 s between the rest.
@@ -342,16 +342,16 @@ def test_warm_runs_the_searches_visitors_start_with_on_the_live_address(fake_sit
     printed = capsys.readouterr().out.splitlines()
     assert len(printed) == WARM_COUNT + 1
     assert printed[-1] == "OK: Find is warmed up. Nothing was changed."
-    assert printed[0].startswith("Any economy, galaxy-wide, 250 ly")
+    assert printed[0].startswith("Any economy, within 250 ly of inhabited space")
     assert printed[0].endswith("1,000+ found")
-    assert printed[1].startswith("Agriculture, strongest, galaxy-wide, 250 ly")
-    assert printed[8].startswith("Any economy, galaxy-wide, 500 ly")
-    assert printed[16].startswith("Agriculture, purest, galaxy-wide, 250 ly")
-    assert printed[23].startswith("Agriculture + Extraction, galaxy-wide, 250 ly")
-    assert printed[43].startswith("Refinery + Tourism, galaxy-wide, 250 ly")
-    assert printed[44].startswith("Any economy near Sol, 250 ly")
+    assert printed[1].startswith("Agriculture, strongest, within 250 ly of inhabited space")
+    assert printed[8].startswith("Any economy, within 500 ly of inhabited space")
+    assert printed[16].startswith("Agriculture, purest, within 250 ly of inhabited space")
+    assert printed[23].startswith("Agriculture + Extraction, within 250 ly of inhabited space")
+    assert printed[43].startswith("Refinery + Tourism, within 250 ly of inhabited space")
+    assert printed[44].startswith("Any economy within 250 ly of Sol")
     assert all(re.search(r" \d+ ms  ", line) for line in printed[:-1])
-    assert all(len(line.split("  ")[0]) <= 46 for line in printed[:-1])
+    assert all(len(line.split("  ")[0]) <= 58 for line in printed[:-1])
     posted = [(path, kind) for path, kind, _ in site.posted]
     assert posted == [(ECONOMY_SEARCH, "application/json")] * WARM_COUNT
     bodies = [body for _, _, body in site.posted]
@@ -428,7 +428,7 @@ def test_warm_runs_every_search_and_then_fails_if_any_did(fake_site, capsys):
     assert len(printed) == WARM_COUNT + 2
     failures = [line for line in printed if "FAILED" in line]
     assert [line.split("  ")[0] for line in failures] == [
-        "Agriculture, strongest, galaxy-wide, 250 ly"] * 2 + ["Extraction, strongest, galaxy-wide, 250 ly"] * 2
+        "Agriculture, strongest, within 250 ly of inhabited space"] * 2 + ["Extraction, strongest, within 250 ly of inhabited space"] * 2
     assert failures[0].endswith("FAILED: did not answer with JSON; asking once more")
     assert failures[1].endswith("FAILED again: did not answer with JSON")
     assert failures[2].endswith("FAILED: answered 503; asking once more")
@@ -443,9 +443,9 @@ def test_warm_asks_a_search_once_more_when_it_fails_the_first_time(fake_site, ca
     site = warm_site(fake_site, **{ECONOMY_SEARCH: first})
     tool.command_warm(warm_settings(site))
     printed = capsys.readouterr().out.splitlines()
-    assert printed[0].startswith("Any economy, galaxy-wide, 250 ly")
+    assert printed[0].startswith("Any economy, within 250 ly of inhabited space")
     assert printed[0].endswith("FAILED: answered 503; asking once more")
-    assert printed[1].startswith("Any economy, galaxy-wide, 250 ly")
+    assert printed[1].startswith("Any economy, within 250 ly of inhabited space")
     assert printed[1].endswith("1,000+ found")
     assert printed[-1] == "OK: Find is warmed up. Nothing was changed."
     assert len(site.posted) == WARM_COUNT + 1
