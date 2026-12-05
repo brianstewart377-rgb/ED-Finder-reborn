@@ -36,8 +36,9 @@ economy or two together, and each result names the body to build on, with
 numbers that come from the game's rules. The design, the decisions and the
 reviews are in the document "Ratings rebuild — design".
 
-Eight steps. Six are done: since 4 December Find opens on the new page
-(step 6). Next is step 7, the system page and Compare.
+Eight steps. Seven are done: since 4 December Find opens on the new page
+(step 6), and since 5 December Inspect and Compare show the new facts
+(step 7). Next is step 8, retiring the old scores.
 
 | Step | What | State |
 |---|---|---|
@@ -47,8 +48,8 @@ Eight steps. Six are done: since 4 December Find opens on the new page
 | 4 | Find's facts for each system, kept every night | Built. The first fill finished on 2 December: 41,149,591 systems |
 | 5 | The search on those facts: near a system, and across the whole band | Built as the API, and measured on the Pi on 2 December (below) |
 | 6 | Find's page: the economy and pair picker, the new card and its "Why here?" | Done 4 December: the page Find opens with, and its searches in the warm-up (below) |
-| 7 | The system page and Compare use the new facts | **Now** (below) |
-| 8 | Retire the old scores, tier letters and colony types | To do |
+| 7 | The system page and Compare use the new facts | Done 5 December (below) |
+| 8 | Retire the old scores, tier letters and colony types | **Next** |
 
 Checked on 2 December, before step 6 was started:
 
@@ -169,8 +170,13 @@ Step 7 is built in parts:
   table of economy potentials are off the page; their code goes in step
   8. In "Sources & freshness" the Ratings V4 row became Find's facts: when
   they were worked out, and the rulebook.
-- **To do:** Compare shows the same economies side by side, and its
-  always-blank rows go.
+- **Compare** (5 December): each system's seven economies side by side,
+  what each adds up to at the body that suits it best, the best marked;
+  then its bodies known, ground slots and orbital slots; then what was
+  saved with it, leaving out any row nothing is known for. The economies
+  are read afresh from Find's facts each time (Refresh reads them again);
+  the old scores, tiers and colony types are not shown. The watchlist and
+  pins still show a saved score in words until step 8.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

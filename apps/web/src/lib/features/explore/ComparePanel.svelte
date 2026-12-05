@@ -1,10 +1,12 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { createQueries } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { get } from 'svelte/store';
-  import { ApiError } from '$lib/api/client';
+  import { ApiError, getSystemEconomies } from '$lib/api/client';
   import { refreshCompareSnapshot } from '$lib/api/compare';
+  import { queryClient, queryKeys } from '$lib/api/query';
   import { FINDER_F4_ENABLED } from '$lib/config';
   import type { Id64 } from '$lib/domain/id64';
   import { usePersistenceContext } from '$lib/persistence/context';
@@ -14,7 +16,7 @@
     buildCompareRows,
     compareCsv,
     COMPARE_MAX,
-    snapshotScoreSummary,
+    type CompareEconomies,
   } from './compare-metrics';
   import { inspectHref, navigateWithAnchor } from './navigation';
 
@@ -28,9 +30,44 @@
   } = $props();
   const { compare } = usePersistenceContext();
   const entries = $derived($compare.value);
+
+  // With Find by economy, each system's economies are asked afresh from
+  // Find's facts (the same answer as its Inspect page), never saved. 404:
+  // Find keeps no facts for it; 422: an id64 beyond the key space.
+  const isAbsent = (error: unknown): boolean =>
+    error instanceof ApiError && (error.status === 404 || error.status === 422);
+  const economyQueries = createQueries(
+    () => ({
+      queries: FINDER_F4_ENABLED
+        ? entries.map((entry) => ({
+            queryKey: queryKeys.systemEconomies(entry.id64),
+            queryFn: ({ signal }: { signal: AbortSignal }) =>
+              getSystemEconomies(entry.id64, signal),
+            retry: (failureCount: number, error: unknown) =>
+              !isAbsent(error) && failureCount < 1,
+          }))
+        : [],
+    }),
+    () => queryClient,
+  );
+  const economies = $derived(
+    Object.fromEntries(
+      entries.map((entry, index): [string, CompareEconomies] => {
+        const query = economyQueries[index];
+        if (!query || query.isPending)
+          return [entry.id64, { state: 'loading' }];
+        if (query.isError)
+          return [
+            entry.id64,
+            { state: isAbsent(query.error) ? 'unknown' : 'unavailable' },
+          ];
+        return [entry.id64, { state: 'available', answer: query.data }];
+      }),
+    ),
+  );
   const rows = $derived(
     FINDER_F4_ENABLED
-      ? buildCompareRows(entries, { finderF4Enabled: true })
+      ? buildCompareRows(entries, { finderF4Enabled: true, economies })
       : buildCompareRows(entries),
   );
   const notes = $derived(
@@ -46,7 +83,25 @@
   let refreshController: AbortController | null = null;
   onDestroy(() => refreshController?.abort());
 
+  /** With Find by economy: the economies asked again; what was saved stays. */
+  async function refreshEconomies(
+    candidates: readonly CompareEntry[],
+  ): Promise<void> {
+    if (refreshing) return;
+    refreshing = true;
+    refreshStatus = 'Reading their economies again…';
+    const asked = candidates.map((entry) =>
+      economyQueries[entries.indexOf(entry)]?.refetch(),
+    );
+    const results = await Promise.all(asked);
+    refreshStatus = results.every((result) => result && !result.isError)
+      ? 'Economies read again.'
+      : 'Some systems’ economies could not be read.';
+    refreshing = false;
+  }
+
   async function refresh(candidates: readonly CompareEntry[]): Promise<void> {
+    if (FINDER_F4_ENABLED) return refreshEconomies(candidates);
     if (refreshing) return;
     refreshing = true;
     refreshStatus = 'Refreshing comparison…';
@@ -114,7 +169,7 @@
     const blob = new Blob(
       [
         FINDER_F4_ENABLED
-          ? compareCsv(entries, { finderF4Enabled: true })
+          ? compareCsv(entries, { finderF4Enabled: true, economies })
           : compareCsv(entries),
       ],
       { type: 'text/csv;charset=utf-8' },
@@ -263,9 +318,21 @@
                     {/if}
                   </span>
                 {/if}
-                {#if FINDER_F4_ENABLED}
-                  <span class="snapshot-detail"
-                    >{snapshotScoreSummary(entry)}</span
+                {#if FINDER_F4_ENABLED && economies[entry.id64]?.state === 'unknown'}
+                  <span class="snapshot-detail" data-economies-absent
+                    >Find keeps no facts for this system: it is not within 500
+                    ly of an inhabited system.</span
+                  >
+                {:else if FINDER_F4_ENABLED && economies[entry.id64]?.state === 'unavailable'}
+                  <span class="snapshot-detail" role="status"
+                    >Its economies could not be read.
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      disabled={refreshing}
+                      aria-label={`Retry ${entry.name}`}
+                      onclick={() => void refresh([entry])}>Retry</button
+                    ></span
                   >
                 {/if}
                 <button
@@ -315,17 +382,34 @@
     {#each notes as note (note)}
       <p class="compare-note">{note}</p>
     {/each}
+    {#if FINDER_F4_ENABLED}
+      <p class="compare-note">
+        Each economy: what it adds up to at the body that suits it best, as on
+        the system's own page. Best values are labelled where at least two known
+        values differ. Shorter distances are better; higher "up to", slots and
+        counts are better.
+      </p>
+    {:else}
+      <p class="compare-note">
+        Best values are labelled where at least two known values differ. Shorter
+        distances are better; higher scores and counts are better.
+      </p>
+    {/if}
+  {/if}
+  {#if FINDER_F4_ENABLED}
     <p class="compare-note">
-      Best values are labelled where at least two known values differ. Shorter
-      distances are better; higher scores and counts are better.
+      Saved in this browser. The economies and room are read from Find's facts
+      each time; the rest is as saved at the time shown. Refresh reads the
+      economies again.
+    </p>
+  {:else}
+    <p class="compare-note">
+      Saved in this browser. Values reflect the capture time shown. Refresh
+      explicitly loads the current published Finder values. Search reference
+      distances retain their own capture time when the reference cannot be
+      refreshed.
     </p>
   {/if}
-  <p class="compare-note">
-    Saved in this browser. Values reflect the capture time shown. Refresh
-    explicitly loads the current published Finder values. Search reference
-    distances retain their own capture time when the reference cannot be
-    refreshed.
-  </p>
 </section>
 
 <style>

@@ -10,8 +10,10 @@ import { get } from 'svelte/store';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseId64 } from '$lib/domain/id64';
-import { ApiError } from '$lib/api/client';
+import { ApiError, getSystemEconomies } from '$lib/api/client';
 import { refreshCompareSnapshot } from '$lib/api/compare';
+import { queryClient } from '$lib/api/query';
+import { recordedSystemEconomies } from './economy-fixtures';
 import { compare } from '$lib/persistence/stores';
 import {
   PERSISTENCE_KEYS,
@@ -34,6 +36,24 @@ vi.mock('$lib/config', () => ({
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
 vi.mock('$lib/api/compare', () => ({ refreshCompareSnapshot: vi.fn() }));
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  getSystemEconomies: vi.fn(),
+}));
+
+// One system's economies, as the live site answered on 5 December 2026.
+const RECORDED: Readonly<Record<string, string>> = {
+  '10477373803': 'sol-economies.json',
+  '6131166483162': 'lp-634-1/economies.json',
+  '13865093965225': 'lhs-1047-economies.json',
+};
+function answerRecorded(): void {
+  vi.mocked(getSystemEconomies).mockImplementation(async (id64) => {
+    const file = RECORDED[id64];
+    if (!file) throw new ApiError(404, `/api/find/economy/system/${id64}`, {});
+    return recordedSystemEconomies(file);
+  });
+}
 
 const provenance: SnapshotRankingProvenance = {
   ranking_version: 'ranking-v1',
@@ -101,6 +121,9 @@ describe('comparison panel', () => {
     mockedPage.state = {};
     mockedGoto.mockClear();
     vi.mocked(refreshCompareSnapshot).mockReset();
+    vi.mocked(getSystemEconomies).mockReset();
+    answerRecorded();
+    queryClient.clear();
     localStorage.clear();
     compare.set([]);
   });
@@ -418,116 +441,97 @@ describe('comparison panel', () => {
     },
   );
 
-  it('uses canonical labels and only the API selected-fit tier, across generations of the same model', () => {
+  it("shows each system's economies from Find's facts, side by side, with the best marked, and no old scores", async () => {
     feature.enabled = true;
     compare.set([
-      savedEntry('42'),
-      savedEntry('43', {
-        ranking_score: 76,
-        ranking_tier: null,
-        primary_archetype: 'old_custom_key',
-        ranking_provenance: {
-          ...provenance,
-          derived_generation_id: 'generation-2',
-          publication_sequence: 9,
-          archetype_manifest_sha256: 'd'.repeat(64),
-        },
-      }),
+      savedEntry('10477373803', { name: 'Sol' }),
+      savedEntry('6131166483162', { name: 'LP 634-1' }),
+      savedEntry('13865093965225', { name: 'LHS 1047' }),
     ]);
+    const exportCsv = captureCsv();
     render(CompareTestHost);
-    const fitRow = metricRow(/Flexible Multi-Role Colony fit/);
-    expect(within(fitRow).getAllByRole('cell')[0]).toHaveTextContent(
-      /B.*88|88.*B/,
-    );
-    expect(within(fitRow).getAllByRole('cell')[1]).toHaveTextContent(/^76$/);
-    expect(metricRow(/Primary colony type/)).toHaveTextContent(
-      'old custom key',
-    );
-    const overall = metricRow(/Best Colony Potential/);
-    expect(within(overall).getAllByRole('cell')[0]).toHaveTextContent(/^91$/);
-    // Which ranking scored each system is kept, never shown: no internal IDs.
-    expect(document.body).not.toHaveTextContent(/generation-[12]/);
-    expect(document.body).not.toHaveTextContent('d'.repeat(64));
-    expect(document.body).not.toHaveTextContent(/Ranked on generation/i);
+    const extraction = await waitFor(() => {
+      const row = metricRow(/^Extraction$/);
+      expect(row).toHaveTextContent('Up to 7.4 at Persephone');
+      return row;
+    });
+    const cells = within(extraction).getAllByRole('cell');
+    expect(cells[0]).toHaveTextContent('Up to 7.4 at Persephone Best value');
+    expect(cells[1]).toHaveTextContent(/^Up to 1\.6 at LP 634-1 1 a$/u);
+    expect(cells[2]).toHaveTextContent(/^Up to 0\.0 at LHS 1047 1$/u);
+    expect(
+      within(metricRow(/^Refinery$/)).getAllByRole('cell')[2],
+    ).toHaveTextContent('No body suits it');
+    expect(metricRow(/Ground slots/)).toHaveTextContent('41 Best value');
+    // No colony types, scores or tiers, in the table or under the names.
+    for (const gone of [
+      /Best Colony Potential/,
+      /Colony fit/,
+      /Primary colony type/,
+      /Buildability/,
+    ])
+      expect(screen.queryByRole('rowheader', { name: gone })).toBeNull();
+    expect(document.body).not.toHaveTextContent(/Tier [SABCD]/u);
+    expect(document.body).not.toHaveTextContent(/Best Colony Potential/u);
+    expect(await exportCsv()).toContain('"Extraction","7.4","1.6","0"');
+    expect(getSystemEconomies).toHaveBeenCalledTimes(3);
   });
 
-  it('compares overall potential across Any and selected modes but omits unlike fits', () => {
+  it('Refresh reads the economies again, and does not ask for the old scores', async () => {
     feature.enabled = true;
     compare.set([
-      savedEntry('42'),
-      savedEntry('43', {
-        score_kind: 'overall_potential',
-        selected_archetype: null,
-        ranking_score: 80,
-        ranking_tier: null,
-        overall_development_potential: 80,
-        distance_reference: { ...solReference, kind: 'anchor' },
-        distance: 0,
-      }),
+      savedEntry('10477373803', { name: 'Sol' }),
+      savedEntry('6131166483162', { name: 'LP 634-1' }),
     ]);
     render(CompareTestHost);
-    expect(metricRow(/Best Colony Potential/)).toHaveTextContent(
-      '91 Best value',
+    await waitFor(() =>
+      expect(metricRow(/^Tourism$/)).toHaveTextContent('Up to 6.0'),
     );
-    expect(
-      screen.queryByRole('rowheader', { name: /Colony fit/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/searches for different colony types/i),
-    ).toBeInTheDocument();
-    expect(metricRow(/Distance from Sol/)).toHaveTextContent(
-      '0.00 LY Best value',
-    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Economies read again.')).toBeVisible();
+    expect(getSystemEconomies).toHaveBeenCalledTimes(4);
+    expect(refreshCompareSnapshot).not.toHaveBeenCalled();
   });
 
-  it('omits both score comparisons for different model versions while retaining stored scores', () => {
+  it('says where Find keeps no facts for a system, and retries one that could not be read', async () => {
     feature.enabled = true;
-    compare.set([
-      savedEntry('42'),
-      savedEntry('43', {
-        ranking_provenance: {
-          ...provenance,
-          archetype_model_sha256: 'f'.repeat(64),
-        },
-      }),
-    ]);
+    vi.mocked(getSystemEconomies).mockImplementation(async (id64) => {
+      if (id64 === '43')
+        throw new ApiError(503, '/api/find/economy/system/43', {});
+      throw new ApiError(404, `/api/find/economy/system/${id64}`, {});
+    });
+    compare.set([savedEntry('42'), savedEntry('43')]);
     render(CompareTestHost);
     expect(
-      screen.queryByRole('rowheader', { name: /Best Colony Potential/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('rowheader', { name: /Colony fit/ }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/different versions of Find's scores/i),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/Best Colony Potential.*91/)).toHaveLength(2);
-  });
-
-  it('keeps older saved scores visible without guessed mode, tier or comparison', () => {
-    feature.enabled = true;
-    compare.set([
-      {
-        id64: parseId64('42'),
-        name: 'Older candidate',
-        archetype_score: 88,
-        distance: 0,
-      },
-      savedEntry('43'),
-    ]);
-    render(CompareTestHost);
-    expect(
-      screen.getByRole('link', { name: 'Older candidate' }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText(/older save/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/stored score.*88/i)).not.toHaveTextContent(
-      /Tier [SABCD]/,
+      await screen.findByText(
+        'Find keeps no facts for this system: it is not within 500 ly of an inhabited system.',
+      ),
+    ).toBeVisible();
+    const agriculture = metricRow(/^Agriculture$/);
+    await waitFor(
+      () =>
+        expect(within(agriculture).getAllByRole('cell')[1]).toHaveTextContent(
+          'Unknown',
+        ),
+      { timeout: 3_000 },
     );
-    expect(
-      screen.queryByRole('rowheader', {
-        name: /Best Colony Potential|Colony fit|Distance from/,
-      }),
-    ).not.toBeInTheDocument();
+    expect(within(agriculture).getAllByRole('cell')[0]).toHaveTextContent(
+      'No facts kept',
+    );
+    const calls = vi.mocked(getSystemEconomies).mock.calls.length;
+    answerRecorded();
+    vi.mocked(getSystemEconomies).mockResolvedValueOnce(
+      recordedSystemEconomies('sol-economies.json'),
+    );
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Retry Candidate 43' }),
+    );
+    await waitFor(() =>
+      expect(within(agriculture).getAllByRole('cell')[1]).toHaveTextContent(
+        'Up to 2.0 at Persephone',
+      ),
+    );
+    expect(vi.mocked(getSystemEconomies).mock.calls.length).toBe(calls + 1);
   });
 
   it('has no automated accessibility violations for F4 comparison notes and snapshot provenance', async () => {
