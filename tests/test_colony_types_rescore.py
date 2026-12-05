@@ -11,14 +11,12 @@ Needs RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 """
 from __future__ import annotations
 
-import asyncio
 import os
 from pathlib import Path
 import sys
 
 import psycopg
 import pytest
-from fastapi import HTTPException
 
 os.environ.setdefault("CORS_ORIGINS", "https://colony-types-test.invalid")
 
@@ -29,7 +27,6 @@ from scripts import v3_system_archetype as archetype_build  # noqa: E402
 from shared_contracts import v3_system_archetype_model as model  # noqa: E402
 from spansh_delta import apply as galaxy_update  # noqa: E402
 from spansh_delta import colony_types  # noqa: E402
-from tests.test_find_reach import _api_pool  # noqa: E402
 from tests.test_galaxy_scores import galaxy, template  # noqa: E402,F401  (the shared fixtures)
 from tests.test_galaxy_update import HD_38179, MAIA, SOL  # noqa: E402
 
@@ -139,31 +136,3 @@ def test_it_does_not_start_while_the_nightly_scoring_runs(galaxy):
         with pytest.raises(galaxy_update.UpdateError, match="did not start"):
             colony_types.rescore(connection, progress=False)
     assert _rows(connection) == before
-
-
-def test_the_api_explains_a_row_only_once_the_deployed_rule_has_written_it(galaxy):
-    from edfinder_api.routers.archetypes import _system_archetype_explanation_v3
-
-    connection = galaxy.connection
-    _as_if_the_old_rule_wrote_them(connection)
-
-    async def explain(system_id: int) -> dict:
-        pool = await _api_pool(connection)
-        try:
-            return await _system_archetype_explanation_v3(
-                id64=system_id, expected_generation_id=None, expected_archetype_version=None,
-                expected_manifest_sha256=None, pool=pool)
-        finally:
-            await pool.close()
-
-    with pytest.raises(HTTPException) as refused:
-        asyncio.run(explain(SOL))
-    assert refused.value.status_code == 409
-
-    colony_types.rescore(connection, progress=False)
-    explained = asyncio.run(explain(SOL))
-    assert explained["ranking"]["archetype_version"] == model.ARCHETYPE_VERSION
-    flexible = next(entry for entry in explained["archetypes"] if entry["key"] == "flexible")
-    assert len(flexible["explanation"]["economies"]) == model.FLEXIBLE_ECONOMIES
-    stored = _rows(connection)[SOL]
-    assert flexible["score"] == stored[COLUMNS.index("flexible_score")]

@@ -19,17 +19,13 @@ Why both?
   serializer (which was the original bug behind the
   `source/query_ms/display_economy` regression in d43fde8).
 
-If you tighten extras here, audit the rows `local_search.py` builds
-(`_build_v3_system_record`) first.
-
 Strictness policy (2026-05-09 follow-up to the search-503 RCA):
 
-* **Row models** (`SystemRow`, `AutocompleteHit`, `RangeFilter`,
-  `BodyCountFilter`, `BodyFilters`) → `extra='allow'`. SQL projections
+* **Row models** (`AutocompleteHit`, `BodyCountFilter`, `BodyFilters`) → `extra='allow'`. SQL projections
   legitimately drift; silently dropping an existing field would be a
   worse bug than passing through an unknown one.
-* **Response envelopes** (`SearchResponse`, `AutocompleteResponse`,
-  `StatusResponse`, `HealthResponse`) → `extra='forbid'`. The
+* **Response envelopes** (`AutocompleteResponse`, `StatusResponse`,
+  `HealthResponse`) → `extra='forbid'`. The
   top-level envelope shape changes rarely and intentionally;
   forgetting to update the model when adding a key should be a loud
   failure (Pydantic ValidationError → 500), not silently shipped
@@ -39,7 +35,7 @@ Strictness policy (2026-05-09 follow-up to the search-503 RCA):
 
 Note on dict-typed request fields (2026-05-09 follow-up): every
 request-side `Optional[dict]` has been replaced with a proper sub-model
-(RangeFilter, BodyFilters, etc.) or `Optional[Any]`
+(BodyFilters, etc.) or `Optional[Any]`
 where the shape is genuinely opaque. Pydantic 2.10+ emits
 `additionalProperties: false` for `dict` fields, which openapi-typescript
 renders as the strict-empty `Record<string, never>` — strict-mode TS
@@ -51,14 +47,8 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from edfinder_api.models_economy import EconomyFilterField
-from edfinder_api.ranking.profile import (
-    RANKING_OFFSET_PLUS_LIMIT_MAX,
-    RANKING_PAGE_LIMIT_MAX,
-    RANKING_PAGE_LIMIT_MIN,
-)
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -70,22 +60,9 @@ class CoordsModel(BaseModel):
     z: Optional[float] = None
 
 
-class RangeFilter(BaseModel):
-    """Inclusive numeric range used by `SearchFilters.distance` /
-    `.population`. Either bound is optional — omit `min` for an upper-
-    only filter, omit `max` for a lower-only one. (Frontend always
-    sends both today; keep them optional so a future client can omit.)"""
-    model_config = ConfigDict(extra='allow')
-
-    min: Optional[float] = None
-    max: Optional[float] = None
-
-
 class BodyCountFilter(BaseModel):
-    """One body-count slider in `LocalSearchRequest.body_filters`. Each
-    body-type key (`elw_count`, `ww_count`, …) maps to a min/max range,
-    same shape as `RangeFilter` — duplicated here for naming clarity in
-    the generated TS."""
+    """One body-count slider in a Find request's `body_filters`. Each
+    body-type key (`elw_count`, `ww_count`, …) maps to a min/max range."""
     model_config = ConfigDict(extra='allow')
 
     min: Optional[int] = None
@@ -93,7 +70,7 @@ class BodyCountFilter(BaseModel):
 
 
 class BodyFilters(BaseModel):
-    """`LocalSearchRequest.body_filters`. Keys are the body-count column
+    """A Find request's `body_filters`. Keys are the body-count column
     names (`search_economies.BODY_FILTER_COLS`). All optional —
     a missing key means "no filter on that body type"."""
     model_config = ConfigDict(extra='allow')
@@ -120,157 +97,8 @@ class BodyFilters(BaseModel):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# Search row (camelCase) — `/api/local/search`
-# ══════════════════════════════════════════════════════════════════════
-class SystemRow(BaseModel):
-    """One result row inside `SearchResponse.results`.
-
-    Keep aligned with `local_search._build_v3_system_record`, which builds
-    each row.
-    """
-    model_config = ConfigDict(extra='allow')
-
-    id64:                int
-    name:                str                   = 'Unknown'
-    coords:              Optional[CoordsModel] = None
-    distance:            Optional[float]       = None
-    population:          Optional[int]         = None
-    primaryEconomy:      Optional[str]         = None
-    secondaryEconomy:    Optional[str]         = None
-    security:            Optional[str]         = None
-    allegiance:          Optional[str]         = None
-    government:          Optional[str]         = None
-    is_colonised:        Optional[bool]        = None
-    is_being_colonised:  Optional[bool]        = None
-    main_star_type:      Optional[str]         = None
-    main_star_subtype:   Optional[str]         = None
-    archetype_score:     Optional[float]       = None
-    archetype_tier:      Optional[TierValue]   = None
-    primary_archetype:   Optional[str]         = None
-    secondary_archetype: Optional[str]         = None
-    archetype_confidence: Optional[float]      = None
-    overall_development_potential: Optional[float] = None
-    buildability_score:  Optional[float]       = None
-    build_complexity:    Optional[str]         = None
-    purity_score:        Optional[float]       = None
-    contamination_risk:  Optional[float]       = None
-    est_total_slots:     Optional[int]         = None
-    tags:                list[str]             = Field(default_factory=list)
-    # Find's claim rule (edfinder_api.claim_rule). Ranked results never carry
-    # 'inhabited' or 'being_claimed': those systems are left out.
-    claim_status: Optional[Literal['free', 'claim_ended_unknown', 'inhabited', 'being_claimed']] = Field(
-        None,
-        description=(
-            "'free': no population and no station on record. "
-            "'claim_ended_unknown': no population, and a station was last seen there "
-            'more than 30 days ago, so a claim either finished or lapsed.'
-        ),
-    )
-    claim_station_seen_at: Optional[str] = Field(
-        None, description='When a station in this system was last seen (ISO 8601), if any.',
-    )
-    # Set when the search asked for a colony type near a system.
-    selected_archetype: Optional[str] = None
-    selected_archetype_score: Optional[int] = None
-    selected_archetype_tier: Optional[TierValue] = None
-    # Body counts surfaced flat for filter pills (the search SQL
-    # projects these from the ratings row). `body_count` is every body we
-    # hold for the system, stars included: 0 means it could not be scored.
-    body_count:           Optional[int] = None
-    elw_count:            Optional[int] = None
-    ww_count:             Optional[int] = None
-    ammonia_count:        Optional[int] = None
-    gas_giant_count:      Optional[int] = None
-    landable_count:       Optional[int] = None
-    terraformable_count:  Optional[int] = None
-    bio_signal_total:     Optional[int] = None
-    geo_signal_total:     Optional[int] = None
-    neutron_count:        Optional[int] = None
-    black_hole_count:     Optional[int] = None
-    white_dwarf_count:    Optional[int] = None
-
-    # F2c/F3 confidence badge (V3 ranking path only; None on legacy rows).
-    # `confidence` is the raw per-archetype/economy confidence used by the
-    # ranking profile's uncertainty modifier; `completeness` is the
-    # `v3_app.system_search` data-completeness fraction it is multiplied
-    # against. Explicit (not left to `extra='allow'`) so clients can render
-    # a confidence badge without depending on undocumented extra keys.
-    confidence:           Optional[float] = None
-    completeness:         Optional[float] = None
-
-
-# Backwards-compatible alias — older imports used `SystemModel`.
-SystemModel = SystemRow
-
-
-# ══════════════════════════════════════════════════════════════════════
 # Response wrappers
 # ══════════════════════════════════════════════════════════════════════
-class RankingIdentity(BaseModel):
-    """Echoes the versioned V3 ranking profile + pinned derived generation
-    that produced a ranked response (F2c/F3 Task 5), so a client or an
-    operator can tell exactly which profile+generation combination is
-    behind a given result set without spelunking through logs.
-
-    `ranking_sha256` is `edfinder_api.ranking.profile.ranking_sha256()` at
-    response time -- it must always equal the live profile's hash, never a
-    value baked in ahead of time.
-    """
-    model_config = ConfigDict(extra='forbid')
-
-    ranking_version:       str
-    ranking_sha256:        str
-    # v3_meta.current_derived_generation.derived_generation_id is a UUID (see
-    # sql/v3/migrations/006). Declaring it int made FastAPI response-model
-    # validation reject every real ranked response as a 500. Match the Ratings
-    # V4 response models: carry it as the UUID string.
-    derived_generation_id: str
-    publication_sequence:  int
-    archetype_version:         str
-    archetype_manifest_sha256: str
-    archetype_model_sha256:    str
-
-
-class SearchResponse(BaseModel):
-    """`/api/local/search` response."""
-    # Envelope-level forbid: any unrecognised top-level key is a sign
-    # the model is out of date with what `local_search.py` returns —
-    # surface that loudly via Pydantic ValidationError (→ 500) so it
-    # gets fixed in the same PR. Row-level extras flow through under
-    # `results: list[SystemRow]` where SystemRow keeps `extra='allow'`.
-    model_config = ConfigDict(extra='forbid')
-
-    results: list[SystemRow]
-    total:   int = 0
-    count:   int = 0
-    # Optional — helpful for ops visibility
-    # so you can tell which code path served the response without
-    # spelunking through logs. (FastAPI silently drops fields not in
-    # the response model; without these, source/query_ms/display_economy
-    # were being stripped before reaching the client — see d43fde8.)
-    source:           Optional[str] = None
-    query_ms:         Optional[int] = None
-    display_economy:  Optional[str] = None
-    # True when `total` was clamped at the galaxy-wide cap (currently
-    # 10 000) instead of being a precise count of all matches. Render
-    # as "X+" in the UI when set. Absent on local (distance-bounded)
-    # searches where the precise count is cheap.
-    total_is_capped:  Optional[bool] = None
-    # False when the matches could not be counted in the time given: the
-    # page is answered all the same, and `total` is then only how many
-    # matches the page itself shows there to be (its offset plus its rows),
-    # not a count. Ask again with `wait_for_count` for the count. True or
-    # absent: `total` is the count.
-    total_is_counted: Optional[bool] = None
-    # Surfaces a radius-cap notice. UI can
-    # render this as a small banner next to the results count.
-    warning:          Optional[str] = None
-    # Every successful V3 Finder envelope carries the complete ranking and
-    # published archetype-product identity. Product readiness is checked
-    # before the read, so a partial/identity-free envelope is never valid.
-    ranking:          RankingIdentity
-
-
 class HealthResponse(BaseModel):
     status:   str
     database: str
@@ -344,308 +172,6 @@ class WatchlistAlert(BaseModel):
     economy: Optional[str] = Field(default=None, max_length=64)
 
     model_config = {'populate_by_name': True}
-
-
-# ══════════════════════════════════════════════════════════════════════
-# Request models
-# ══════════════════════════════════════════════════════════════════════
-class SearchFilters(BaseModel):
-    distance:   Optional[RangeFilter] = None
-    population: Optional[RangeFilter] = None
-    # economy: strict typed union (Agriculture, Refinery, Industrial,
-    # HighTech, Military, Tourism, Extraction, 'any'). The validator
-    # normalises historical wire forms ('high tech', 'High Tech',
-    # 'hightech', …) to the canonical PG enum literal — see
-    # _normalise_economy_name for the full mapping. Unknown strings
-    # fall through and are caught by Pydantic's union check, returning
-    # a 422 with a clear "input should be 'Agriculture' or 'Refinery'
-    # or …" message instead of the previous 503 from PostgreSQL.
-    economy:    EconomyFilterField    = None
-
-
-class LocalSearchRequest(BaseModel):
-    filters:          Optional[SearchFilters] = None
-    reference_coords: Optional[CoordsModel]   = None
-    sort_by:          Optional[str]            = 'development'
-    # size: 1..500. A missing lower bound let size=-1 through Pydantic and
-    # become a negative SQL LIMIT (a DB error surfaced as a 503); from_ needs
-    # an upper bound so an oversized offset can't overflow asyncpg int encoding.
-    size:             int                      = Field(
-        default=50, ge=RANKING_PAGE_LIMIT_MIN, le=RANKING_PAGE_LIMIT_MAX
-    )
-    from_:            int                      = Field(default=0, ge=0, le=2_147_483_647, alias='from')
-    body_filters:     Optional[BodyFilters]    = None
-    require_bio:      Optional[bool]           = None
-    require_geo:      Optional[bool]           = None
-    require_terra:    Optional[bool]           = None
-    star_types:       Optional[list[str]]      = None
-    # Bounded to the 0–100 development-score domain (the V3 projection's
-    # best_colony_potential is a smallint CHECK 0..100). Without the upper
-    # bound a value >32767 overflowed the smallint bind and surfaced as a
-    # misleading 503 instead of a 422.
-    min_development_score: Optional[int] = Field(default=None, ge=0, le=100)
-    # Region scoping forwarded to the V3 ranked search. Bounded to the named
-    # galactic-region domain (1..42), consistent with ClusterSearchRequest, so
-    # an out-of-range id fails validation (422) rather than overflowing the
-    # smallint bind. Without this field the value was silently dropped and the
-    # region predicate was unreachable through the public endpoint.
-    galaxy_region_id: Optional[int] = Field(default=None, ge=1, le=42)
-    galaxy_wide:      bool                     = False
-    # Find's reach rule (`edfinder_api.reach_rule`): show systems within
-    # 250 ly of inhabited space (the default) or within 500 ly.
-    reach_ly:         Literal[250, 500]        = 250
-    # A colony type near a system: with reference_coords, nearest first, the
-    # systems whose score for this type reaches min_score (60, 76 or 88).
-    # A type galaxy-wide is ranked by GET /api/archetypes/rankings.
-    archetype:        Optional[str]            = None
-    min_score:        Optional[Literal[60, 76, 88]] = None
-    # Counting the matches is the costly half of a search. By default the
-    # page is answered after a short wait for the count, with
-    # `total_is_counted` false if the count is not in by then. True gives
-    # the count the whole time limit: asked by a page that already shows
-    # its rows and wants the count to go with them.
-    wait_for_count:   bool                     = False
-
-    model_config = {'populate_by_name': True}
-
-    @field_validator('sort_by', mode='before')
-    @classmethod
-    def _normalise_sort_by(cls, value: object) -> object:
-        if isinstance(value, str):
-            lowered = value.strip().lower()
-            if lowered == 'rating':
-                return 'development'
-            return lowered
-        return value
-
-    @model_validator(mode='after')
-    def _bounded_result_window(self) -> 'LocalSearchRequest':
-        if self.from_ + self.size > RANKING_OFFSET_PLUS_LIMIT_MAX:
-            raise ValueError(
-                'from + size must be less than or equal to '
-                f'{RANKING_OFFSET_PLUS_LIMIT_MAX}'
-            )
-        return self
-
-
-# ══════════════════════════════════════════════════════════════════════
-# Archetype engine models (v4.0 — Phase 3)
-#
-# Strictness policy (consistent with existing models above):
-#   • Row / result models  → extra='allow'   (SQL projections legitimately drift)
-#   • Response envelopes   → extra='forbid'  (loud failure if contract breaks)
-#   • Request models       → extra='forbid'  (prevent silent input discarding)
-# ══════════════════════════════════════════════════════════════════════
-
-# ── Valid archetype keys (single source of truth) ────────────────────
-# The 8 V3-native archetype keys the F2b/F2d `system_archetype` wide row
-# scores every system against. Must stay identical, in order, to
-# `edfinder_api.ranking.profile.ARCHETYPE_KEYS` (tests pin the equality);
-# written out as a literal so the OpenAPI enum is static. The legacy
-# 10-key V2 set (`refinery_industrial`, ...) is retired with F3 slice 2.
-ArchetypeKey = Literal[
-    'paradise',
-    'mining_hub',
-    'manufacturing_hub',
-    'megacomplex',
-    'research_hub',
-    'stronghold',
-    'population_capital',
-    'flexible',
-]
-
-# ── Valid tier values ─────────────────────────────────────────────────
-TierValue = Literal['S', 'A', 'B', 'C', 'D']
-
-
-class SystemArchetypeExplanationEntry(BaseModel):
-    """One recomputed and stored-value-verified V3 archetype explanation."""
-    model_config = ConfigDict(extra='forbid')
-
-    key: str
-    score: int
-    tier: TierValue
-    confidence: float
-    weighted_e4: int
-    explanation: dict[str, Any]
-
-
-class SystemArchetypeExplanationSummary(BaseModel):
-    """The verified summary columns from the published wide archetype row."""
-    model_config = ConfigDict(extra='forbid')
-
-    primary_archetype: str
-    secondary_archetype: Optional[str] = None
-    best_colony_potential: int
-    best_tier: TierValue
-    archetype_confidence: float
-    weighted_potential: float
-
-
-class SystemArchetypeExplanationResponse(BaseModel):
-    """On-demand V3 archetype explanations pinned to one product identity."""
-    model_config = ConfigDict(extra='forbid')
-
-    id64: int
-    archetypes: list[SystemArchetypeExplanationEntry]
-    summary: SystemArchetypeExplanationSummary
-    completeness: float
-    ranking: RankingIdentity
-
-
-class ArchetypeScore(BaseModel):
-    """One stored V3 archetype fit inside SystemArchetypeResponse.archetypes.
-
-    Read verbatim from the published wide row (migration 011). The on-demand,
-    version-gated explanation lives at `GET /api/archetypes/system/{id64}/
-    explanation`; no rationale or stored explanation exists in V3.
-    """
-    model_config = ConfigDict(extra='forbid')
-
-    score:       int
-    tier:        TierValue
-    label:       str
-    confidence:  float
-    weighted_e4: int
-
-
-class SystemArchetypeFacts(BaseModel):
-    """The `v3_app.system_search` facts carried by SystemArchetypeResponse."""
-    model_config = ConfigDict(extra='forbid')
-
-    body_count:          int
-    landable_count:      int
-    station_count:       int
-    has_rings:           bool
-    has_biologicals:     bool
-    has_geologicals:     bool
-    has_terraformable:   bool
-    elw_count:           Optional[int] = None
-    ww_count:            Optional[int] = None
-    terraformable_count: Optional[int] = None
-    gas_giant_count:     Optional[int] = None
-    ring_count:          Optional[int] = None
-    bio_signal_total:    Optional[int] = None
-    geo_signal_total:    Optional[int] = None
-
-
-# ── Response: GET /api/archetypes/system/{id64} ───────────────────────
-class SystemArchetypeResponse(BaseModel):
-    """Full V3 archetype breakdown for one system (F3 slice 2).
-
-    Generation-pinned read of `v3_app.system_search` + the published
-    `v3_app.system_archetype` wide row. The legacy V2 fields with no V3
-    projection -- `buildability_score`, `build_complexity`, `cp_efficiency`,
-    `t3_scaling_viability`, `slot_efficiency`, `purity_score`,
-    `contamination_risk`, `stable_top_two_prob`, `topology`, `economy_pairs`
-    and `tags` -- are retired rather than returned as permanent nulls; a later
-    derived product may restore slot/topology detail.
-    """
-    model_config = ConfigDict(extra='forbid')
-
-    id64:             int
-    name:             str
-    coords:           CoordsModel
-    distance_to_sol:  float
-    main_star_class:  Optional[str] = None
-    galaxy_region_id: Optional[int] = None
-    galaxy_region:    Optional[str] = None
-
-    # Per-archetype fit map: archetype_key -> ArchetypeScore (all 8 V3 keys)
-    archetypes:       dict[str, ArchetypeScore]
-
-    primary_archetype:    str
-    secondary_archetype:  Optional[str] = None
-    archetype_confidence: float
-
-    # Summary `best_colony_potential` keeps the established response name.
-    overall_development_potential: int
-    best_tier:          TierValue
-    weighted_potential: float
-
-    # Evidence badge from the search projection (unknown != absent).
-    confidence:   float
-    completeness: float
-
-    facts:    SystemArchetypeFacts
-    query_ms: Optional[int] = None
-    ranking:  RankingIdentity
-
-
-# ── Result row: GET /api/archetypes/rankings ─────────────────────────
-class ArchetypeRankingRow(BaseModel):
-    """One result row inside ArchetypeRankingsResponse."""
-    model_config = ConfigDict(extra='allow')
-
-    id64:             int
-    name:             str
-    coords:           Optional[CoordsModel] = None
-    distance_to_sol:  Optional[float]       = None
-    score:            float
-    tier:             TierValue
-    # The archetype the caller ranked BY (echoes the request). Distinct from
-    # `primary_archetype`, which is the system's own strongest archetype read
-    # from the summary -- the two often differ.
-    selected_archetype:   Optional[str]   = None
-    rival_archetype: Optional[str] = Field(
-        None,
-        description=(
-            'Highest-scoring archetype other than the selected archetype and '
-            'Flexible; ties use ARCHETYPE_KEYS order.'
-        ),
-    )
-    rival_score: Optional[int] = Field(
-        None,
-        description='Rival archetype integer score (0–100) from the same stored system row.',
-    )
-    primary_archetype:    Optional[str]   = None
-    secondary_archetype:  Optional[str]   = None
-    archetype_confidence: Optional[float] = None
-    overall_development_potential: Optional[float] = None
-    buildability_score:  Optional[float]  = None
-    build_complexity:    Optional[str]    = None
-    purity_score:        Optional[float]  = None
-    contamination_risk:  Optional[float]  = None
-    confidence:          Optional[float]  = None
-    # F2c/F3 confidence badge (Task 5): the `v3_app.system_search`
-    # data-completeness fraction the uncertainty modifier multiplies
-    # `confidence` against. Explicit, not left to `extra='allow'`.
-    completeness:        Optional[float]  = None
-    has_elw:             Optional[bool]   = None
-    elw_count:           Optional[int]    = None
-    landable_count:      Optional[int]    = None
-    est_total_slots:     Optional[int]    = None
-    tags:                list[str]        = Field(default_factory=list)
-    # Find's claim rule (edfinder_api.claim_rule). Ranked results never carry
-    # 'inhabited' or 'being_claimed': those systems are left out.
-    claim_status: Optional[Literal['free', 'claim_ended_unknown', 'inhabited', 'being_claimed']] = Field(
-        None,
-        description=(
-            "'free': no population and no station on record. "
-            "'claim_ended_unknown': no population, and a station was last seen there "
-            'more than 30 days ago, so a claim either finished or lapsed.'
-        ),
-    )
-    claim_station_seen_at: Optional[str] = Field(
-        None, description='When a station in this system was last seen (ISO 8601), if any.',
-    )
-
-
-# ── Response: GET /api/archetypes/rankings ───────────────────────────
-class ArchetypeRankingsResponse(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-
-    archetype:       str
-    archetype_label: str
-    results:         list[ArchetypeRankingRow]
-    total:           int = 0
-    count:           int = 0
-    is_truncated:    bool
-    source:          Optional[str] = None
-    query_ms:        Optional[int] = None
-    _cached:         Optional[bool] = None
-    # Always set by the generation-pinned V3 `/rankings` path.
-    ranking:         RankingIdentity
 
 
 SimulationSource = Literal['precomputed', 'computed', 'insufficient_data']

@@ -9,12 +9,29 @@ from __future__ import annotations
 
 from typing import Any
 
+from typing import Final
+
 import asyncpg
 from fastapi import HTTPException
 
 from shared_contracts.v3_system_archetype_model import (
     ARCHETYPE_VERSION,
     archetype_model_sha256,
+)
+
+# The current derived generation as an uncorrelated scalar subquery: PostgreSQL
+# runs it once as an InitPlan, so even a generic plan sees the generation as a
+# pseudo-constant. A ranked window over a whole generation needs this: the
+# v3_app views carry derived_generation_id only through their join to the
+# pointer table, and without a constant the leading index column cannot be
+# skipped, so no generation-led index can supply the window ORDER BY and the
+# planner sorts the entire ~198.5M-row generation (production plan-probe
+# timeout, 2026-10-22). The views still apply the full PUBLISHED/READY/
+# published product fence; the pin only names the same singleton row.
+# (Moved here from ranking/ranking_sql.py on 5 December 2026.)
+CURRENT_GENERATION_PIN: Final[str] = (
+    "(SELECT pinned.derived_generation_id "
+    "FROM v3_meta.current_derived_generation pinned WHERE pinned.singleton)"
 )
 
 # The colony type model this API runs. Every colony type row is written by the

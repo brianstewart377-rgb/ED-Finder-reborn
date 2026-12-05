@@ -25,7 +25,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://watchlist-test.invalid")
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
 from edfinder_api.routers import watchlist as watchlist_route  # noqa: E402
-from tests.test_find_reach import _api_pool  # noqa: E402
+from tests.helpers.find_database import _api_pool  # noqa: E402
 
 # Two browsers' keys, made up for these tests.
 MINE = "mine-0123456789abcdef"

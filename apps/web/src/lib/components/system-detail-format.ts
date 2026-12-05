@@ -1,16 +1,9 @@
 /**
- * Display wording for Inspect's catalogue codes and Ratings V4 explanations.
+ * Display wording for Inspect's catalogue codes.
  *
  * The V3 routes return governed public codes (`metal_rich`, `high_tech`,
- * `lowtemperaturediamond`) and the Ratings V4 scorer returns rule and feature
- * keys (`elw-agriculture`, `reserve_level`). These helpers only reword them;
- * they never compute or reinterpret a score.
+ * `lowtemperaturediamond`). These helpers only reword them.
  */
-import {
-  RATING_ECONOMIES,
-  type EconomyRating,
-  type RatingContribution,
-} from '$lib/api/client';
 
 /** `metal_rich` → `Metal Rich`; empty or missing codes stay null. */
 export function titleFromCode(code: string | null | undefined): string | null {
@@ -102,7 +95,7 @@ export function isFleetCarrier(stationType: string | null): boolean {
   return stationType !== null && CARRIER_STATION_TYPE.test(stationType);
 }
 
-/** Scorer economy key → display name (`HighTech` → `High Tech`). */
+/** Economy key → display name (`HighTech` → `High Tech`). */
 export function ratingEconomyLabel(economy: string): string {
   return economy === 'HighTech' ? 'High Tech' : economy;
 }
@@ -110,106 +103,4 @@ export function ratingEconomyLabel(economy: string): string {
 /** 0–1 → `72%`. */
 export function percent(value: number): string {
   return `${Math.round(value * 100)}%`;
-}
-
-/** Highest potential first; ties keep the scorer's own economy order. */
-export function byPotential<T extends EconomyRating>(
-  ratings: readonly T[],
-): T[] {
-  const order = (economy: string) =>
-    (RATING_ECONOMIES as readonly string[]).indexOf(economy);
-  return [...ratings].sort(
-    (left, right) =>
-      right.potential - left.potential ||
-      order(left.economy) - order(right.economy),
-  );
-}
-
-/** Specialisation as a value, or its unresolved range. */
-export function specialisationLabel(rating: EconomyRating): string {
-  return rating.specialisation !== null
-    ? String(rating.specialisation)
-    : `unresolved, ${rating.specialisationMin}–${rating.specialisationMax}`;
-}
-
-const RULE_SUBJECTS: Readonly<Record<string, string>> = {
-  elw: 'Earth-like world',
-  'water-world': 'Water world',
-  ammonia: 'Ammonia world',
-  terraformable: 'Terraformable',
-  biologicals: 'Biological signals',
-  geologicals: 'Geological signals',
-  volcanism: 'Volcanism',
-  icy: 'Icy body',
-  'tidal-lock': 'Tidally locked',
-};
-
-const RULE_ECONOMY_SUFFIX =
-  /-(agriculture|hightech|tourism|extraction|industrial|refinery|military)$/u;
-
-/**
- * A strong-link rule key in words: `elw-agriculture` → `Earth-like world`,
- * `reserves-pristine` → `Pristine reserves`. Unknown keys are only de-hyphenated.
- */
-export function ruleLabel(rule: string): string {
-  const reserves = /^reserves-(.+)$/u.exec(rule);
-  if (reserves?.[1]) return `${titleFromCode(reserves[1])} reserves`;
-  const subject = rule.replace(RULE_ECONOMY_SUFFIX, '');
-  const known = RULE_SUBJECTS[subject];
-  if (known) return known;
-  const words = subject.replaceAll('-', ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-const EVIDENCE_LABELS: Readonly<Record<string, string>> = {
-  body_class: 'body class',
-  spectral_class: 'star class',
-  luminosity_class: 'luminosity class',
-  body_inventory: 'complete body list',
-  reserve_level: 'reserve level',
-  tidally_locked: 'tidal lock',
-  provenance: 'source record',
-};
-
-/** A Ratings V4 evidence feature key in words. */
-export function evidenceLabel(feature: string): string {
-  return EVIDENCE_LABELS[feature] ?? feature.replaceAll('_', ' ');
-}
-
-/**
- * How a body takes part in an economy, in words: `Native (water world)`,
- * `Modifier`, `Native and modifier (high metal content world)`.
- */
-export function contributionRole(contribution: RatingContribution): string {
-  const role =
-    contribution.native && contribution.modifier
-      ? 'Native and modifier'
-      : contribution.native
-        ? 'Native'
-        : 'Modifier';
-  const bodyClass = contribution.contributors
-    .find((contributor) => contributor.startsWith('native:'))
-    ?.slice('native:'.length)
-    .trim();
-  return bodyClass ? `${role} (${bodyClass})` : role;
-}
-
-/**
- * The strong links that moved a body's local score, with the scorer's own
- * (capped) totals: `+20 Earth-like world, Biological signals; −10 Icy body`.
- * Null when nothing adjusted the base score.
- */
-export function adjustmentSummary(
-  contribution: RatingContribution,
-): string | null {
-  const parts: string[] = [];
-  if (contribution.positive > 0 || contribution.positiveRules.length > 0)
-    parts.push(
-      `+${contribution.positive} ${contribution.positiveRules.map(ruleLabel).join(', ')}`.trim(),
-    );
-  if (contribution.negative > 0 || contribution.negativeRules.length > 0)
-    parts.push(
-      `−${contribution.negative} ${contribution.negativeRules.map(ruleLabel).join(', ')}`.trim(),
-    );
-  return parts.length > 0 ? parts.join('; ') : null;
 }

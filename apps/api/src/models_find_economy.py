@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from edfinder_api.cpe.economy import BodyKind
 from edfinder_api.models import BodyFilters, CoordsModel
 from edfinder_api.models_economy import EconomyName
-from edfinder_api.ranking.profile import (
+from edfinder_api.find_limits import (
     RANKING_OFFSET_PLUS_LIMIT_MAX,
     RANKING_PAGE_LIMIT_MAX,
     RANKING_PAGE_LIMIT_MIN,
@@ -40,7 +40,7 @@ class EconomySearchRequest(BaseModel):
         default=50, ge=RANKING_PAGE_LIMIT_MIN, le=RANKING_PAGE_LIMIT_MAX
     )
     from_:            int                      = Field(default=0, ge=0, le=2_147_483_647, alias='from')
-    # As for /api/local/search: give the count the whole time limit.
+    # Give the count the whole time limit, rather than a short first wait.
     wait_for_count:   bool                     = False
 
     model_config = {'populate_by_name': True}

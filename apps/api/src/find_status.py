@@ -4,10 +4,14 @@ Moved here from local_search.py on 15 November 2026.
 """
 from __future__ import annotations
 
+import logging
+
 import asyncpg
 
 from edfinder_api.helpers import status_failure_reason_code_for_exception
-from edfinder_api.local_search import CLUSTER_RADIUS_LY, log, MAX_SEARCH_RADIUS
+from edfinder_api.find_limits import CLUSTER_RADIUS_LY, MAX_SEARCH_RADIUS
+
+log = logging.getLogger("ed-finder.local_search")
 
 
 # ---------------------------------------------------------------------------

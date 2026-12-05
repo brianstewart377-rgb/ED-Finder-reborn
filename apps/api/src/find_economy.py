@@ -1,8 +1,7 @@
 """Find: systems in order for one economy or for a pair, near a point or
 across the whole band.
 
-Ratings rebuild ("Ratings rebuild — design"), build steps 5 and 6. Beside the
-old search (``local_search.py``), which it does not change.
+Ratings rebuild ("Ratings rebuild — design"), build steps 5 and 6.
 
 A search names one economy, with the order Strongest or Purest, or two
 economies together, or none. It has one of two scopes.
@@ -96,13 +95,13 @@ from edfinder_api.find_numbers import (
     room_part,
     rules_part,
 )
-from edfinder_api.local_search import body_filter_bounds
-from edfinder_api.ranking.profile import (
+from edfinder_api.find_generation import CURRENT_GENERATION_PIN
+from edfinder_api.find_limits import (
     BODY_COUNT_COLUMNS,
     LOCAL_SEARCH_RESULT_CAP,
     RANKING_PAGE_LIMIT_MAX,
+    body_filter_bounds,
 )
-from edfinder_api.ranking.ranking_sql import CURRENT_GENERATION_PIN
 from edfinder_api.reach_rule import DEFAULT_REACH_LY, checked_reach, in_reach_sql
 from edfinder_api.v3_schema import current_generation_schema
 

@@ -1,13 +1,9 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Id64 } from '$lib/domain/id64';
 import type {
-  ArchetypeExplanationIdentity,
-  ArchetypeRankingsRequest,
   CatalogueViewportRequest,
   DistanceAnchor,
   EconomyFindRequest,
-  ExploreSearchRequest,
-  RatingsIdentity,
 } from './client';
 
 /**
@@ -32,52 +28,14 @@ export const queryKeys = {
    */
   planBodies: (systemId: string) =>
     [...queryKeys.all, 'plan-bodies', systemId] as const,
-  /** One system's colony potential and colony-type scores (Find's). */
   /** The system route alone: its name and body counts. */
   systemSummary: (id64: Id64 | null) =>
     [...queryKeys.all, 'system-summary', id64] as const,
-  systemArchetypes: (id64: Id64) =>
-    [...queryKeys.all, 'system', id64, 'archetypes'] as const,
   /** Every economy a body of one system suits (Find's facts). */
   systemEconomies: (id64: Id64) =>
     [...queryKeys.all, 'system', id64, 'economies'] as const,
-  /** Ratings V4 economy potentials for one system. */
-  systemRatings: (id64: Id64) =>
-    [...queryKeys.all, 'system', id64, 'ratings'] as const,
-  /**
-   * The replayed explanation, partitioned by the generation identity of the
-   * ratings on screen so a republish never reuses a cached explanation.
-   */
-  systemRatingExplanation: (id64: Id64, identity: RatingsIdentity | null) =>
-    [
-      ...queryKeys.all,
-      'system',
-      id64,
-      'ratings',
-      'explanation',
-      identity?.derivedGenerationId ?? null,
-      identity?.publicationSequence ?? null,
-    ] as const,
   autocomplete: (query: string) =>
     [...queryKeys.all, 'explore', 'autocomplete', query] as const,
-  /**
-   * Any-mode results: the wire request, the facade page size (distinct from
-   * the clamped wire `size` near the 1,000 ceiling, and recorded in the
-   * normalized envelope) and the committed anchor identity.
-   */
-  explore: (
-    request: ExploreSearchRequest,
-    anchor: DistanceAnchor | null = null,
-    pageSize: number | null = null,
-  ) =>
-    [
-      ...queryKeys.all,
-      'explore',
-      'results',
-      JSON.stringify(request),
-      anchorIdentity(anchor),
-      pageSize ?? request.size ?? null,
-    ] as const,
   /**
    * Find by economy: the request as sent, the system searched near (its
    * rows' distances are from it), and the page size of the address.
@@ -94,32 +52,6 @@ export const queryKeys = {
       JSON.stringify(request),
       anchorIdentity(anchor),
       pageSize ?? request.size ?? null,
-    ] as const,
-  /** Selected-archetype rankings: archetype, floor, facade page size, offset, reach. */
-  rankings: (request: ArchetypeRankingsRequest) =>
-    [
-      ...queryKeys.all,
-      'explore',
-      'rankings',
-      request.archetype,
-      request.min_score,
-      request.page_size,
-      request.offset,
-      request.reach_ly ?? null,
-    ] as const,
-  /** Every identity sent to the explanation gate, including hash-only rebuilds. */
-  archetypeExplanation: (
-    id64: Id64,
-    expected: ArchetypeExplanationIdentity | null,
-  ) =>
-    [
-      ...queryKeys.all,
-      'explore',
-      'archetype-explanation',
-      id64,
-      expected?.derived_generation_id ?? null,
-      expected?.archetype_version ?? null,
-      expected?.archetype_manifest_sha256 ?? null,
     ] as const,
   catalogueViewport: (request: CatalogueViewportRequest) =>
     [

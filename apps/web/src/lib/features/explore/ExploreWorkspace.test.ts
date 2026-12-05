@@ -739,7 +739,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     vi.mocked(api.findByEconomy).mockImplementation(
       async (request, _signal, _anchor, pageSize) => {
         if (request.wait_for_count)
-          throw new api.ApiError(503, '/api/local/search', {});
+          throw new api.ApiError(503, '/api/find/economy', {});
         return uncountedPage(request.from ?? 0, pageSize ?? request.size ?? 50);
       },
     );

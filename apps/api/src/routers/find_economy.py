@@ -2,8 +2,8 @@
 ``GET /api/find/economy/system/{id64}``, one system's economies for its own
 page and Compare.
 
-Ratings rebuild, build steps 5 to 7: the new search, beside
-``/api/local/search``, which it does not change.
+Ratings rebuild, build steps 5 to 7. Since step 8 (5 December 2026) it is
+the only Find: the old ``/api/local/search`` is gone.
 
 One search implementation, as for the other search routes: a request that
 cannot be answered is refused (422) before the database is touched, facts
