@@ -212,7 +212,14 @@ what is taken away:
    5 December. Its steps:
    1. Migration `035` cuts the Find table's tie to Ratings V4 (built
       5 December; the owner applies it after a backup).
-   2. A read-only check on the Pi that the new way builds the same rows.
+   2. A read-only check on the Pi that the new way builds the same rows
+      (built 5 December: `galaxy_update.py check-find-rows`). It builds the
+      Find row of 100,000 systems within 500 ly taken at random from the
+      galaxy tables alone and compares each with the row stored. On the
+      twelve real test systems the new way gives every stored row exactly,
+      and again after the nightly work has rewritten and rescored some of
+      them. The owner runs it on the Pi; the nightly work is changed only if
+      it finds no difference.
    3. The nightly work changed.
    4. A few nights watched.
    5. After a fresh full backup, migration `036` drops the four tables.
