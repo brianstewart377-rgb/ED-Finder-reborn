@@ -12,15 +12,8 @@ import { buildHomeSearchUrl } from './search-url';
 const selected = { id64: parseId64('9007199254740993') };
 
 describe('home search URL', () => {
-  it('uses the selected lossless id64 for a near-only URL', () => {
-    expect(buildHomeSearchUrl(selected)).toBe('/explore?near=9007199254740993');
-    expect(
-      buildHomeSearchUrl({ id64: parseId64('18446744073709551615') }),
-    ).toBe('/explore?near=18446744073709551615');
-  });
-
-  it('opens Find by economy near the system, with it selected, where it is on', () => {
-    const destination = buildHomeSearchUrl(selected, '', true);
+  it('opens Find by economy near the system, with it selected', () => {
+    const destination = buildHomeSearchUrl(selected, '');
     expect(destination).toBe(
       `/explore?by=economy&near=${selected.id64}&selected=${selected.id64}`,
     );
@@ -33,12 +26,18 @@ describe('home search URL', () => {
       near: selected.id64,
       issues: [],
     });
+    // The id64 is kept exactly, however large.
+    expect(
+      buildHomeSearchUrl({ id64: parseId64('18446744073709551615') }),
+    ).toBe(
+      '/explore?by=economy&near=18446744073709551615&selected=18446744073709551615',
+    );
   });
 
   it.each(ECONOMY_NAMES)(
     'asks Find by economy for %s, in the address Find writes itself',
     (economy) => {
-      const destination = buildHomeSearchUrl(selected, economy, true);
+      const destination = buildHomeSearchUrl(selected, economy);
       expect(destination).toBe(
         `/explore?by=economy&economy=${economy}&near=${selected.id64}&selected=${selected.id64}`,
       );
@@ -58,14 +57,6 @@ describe('home search URL', () => {
       });
     },
   );
-
-  it('leaves economies out where Find by economy is off', () => {
-    for (const economy of ['', 'Refinery', 'unknown']) {
-      expect(buildHomeSearchUrl(selected, economy, false)).toBe(
-        '/explore?near=9007199254740993',
-      );
-    }
-  });
 
   it.each([null, undefined])('requires a chosen suggestion: %s', (value) => {
     expect(buildHomeSearchUrl(value)).toBeNull();
@@ -94,7 +85,7 @@ describe('home search URL', () => {
   it.each(['unknown', 'High Tech', 'mining_hub', 'Refinery&near=42'])(
     'fails closed on an economy that is not one: %s',
     (economy) => {
-      expect(buildHomeSearchUrl(selected, economy, true)).toBeNull();
+      expect(buildHomeSearchUrl(selected, economy)).toBeNull();
     },
   );
 });

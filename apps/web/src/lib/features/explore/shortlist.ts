@@ -1,6 +1,5 @@
 import { get } from 'svelte/store';
 import type { ExploreSystem, WatchlistEntry } from '$lib/api/client';
-import { FINDER_F4_ENABLED } from '$lib/config';
 import { snapshotRankingIdentity } from '$lib/persistence/storage';
 import type {
   CompareEntry,
@@ -15,7 +14,6 @@ const saveError =
 
 /** Missing facts on an older saved surface stay unknown when saved again. */
 function withSavedRankingIdentity(snapshot: CompareEntry): CompareEntry {
-  if (!FINDER_F4_ENABLED) return snapshot;
   return {
     ...snapshotRankingIdentity(snapshot),
     overall_development_potential: null,

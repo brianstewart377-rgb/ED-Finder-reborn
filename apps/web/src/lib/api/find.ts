@@ -403,8 +403,8 @@ export function normalizeAnySearchRow(
  * The facade/URL page size of an Any request. It is distinct from the wire
  * `size`, which is clamped to `min(page_size, 1000 - offset)` near the
  * navigation ceiling: Previous/Next must keep stepping by the facade page
- * size, exactly as the rankings path does. Without an explicit value (the
- * live default-off request) the wire size is the page size.
+ * size, exactly as the rankings path does. Without an explicit value the
+ * wire size is the page size.
  */
 function anyFacadePageSize(
   request: ExploreSearchRequest,

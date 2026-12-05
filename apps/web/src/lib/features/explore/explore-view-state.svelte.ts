@@ -5,14 +5,12 @@ import type { MapResume } from '$lib/galaxy-map/GalaxyMap.svelte';
 import type { PersistenceContext } from '$lib/persistence/context';
 import { createMapLayerPreferences } from '$lib/persistence/map-layers';
 import {
-  NO_ECONOMY_FIND,
   parseEconomySearchParams,
   serializeEconomySearchParams,
   type EconomyFindState,
 } from './economy-state';
 import { readExploreAnchor, type ExploreAnchor } from './navigation';
 import {
-  DEFAULT_RANKING_STATE,
   hasRankingSearchParams,
   normalizeRankingState,
   parseRankingSearchParams,
@@ -45,7 +43,6 @@ const pageOnly = (state: FinderRankingState): FinderRankingState =>
 export class ExploreViewState {
   constructor(
     private readonly readLocation: () => ExploreLocation,
-    readonly finderEnabled: boolean,
     selections: ExploreSelections,
   ) {
     this.selectedSystem = selections.selectedSystem;
@@ -108,21 +105,17 @@ export class ExploreViewState {
   readonly radius = $derived(this.parsedSearch.radius);
   readonly reach = $derived(this.parsedSearch.reach);
   readonly parsedRanking = $derived.by(() =>
-    this.finderEnabled
-      ? parseRankingSearchParams(this.readLocation().url.searchParams)
-      : null,
+    parseRankingSearchParams(this.readLocation().url.searchParams),
   );
   // Find by economy, where the address asks for it (`by=economy`).
   readonly parsedEconomy = $derived.by(() =>
-    this.finderEnabled
-      ? parseEconomySearchParams(this.readLocation().url.searchParams)
-      : null,
+    parseEconomySearchParams(this.readLocation().url.searchParams),
   );
   readonly economyState = $derived.by(
-    (): EconomyFindState => this.parsedEconomy?.state ?? NO_ECONOMY_FIND,
+    (): EconomyFindState => this.parsedEconomy.state,
   );
   readonly rankingState = $derived.by(() => {
-    const state = this.parsedRanking?.state ?? DEFAULT_RANKING_STATE;
+    const state = this.parsedRanking.state;
     // Find by economy has no colony types and no tiers: of the ranking
     // options it keeps the page alone.
     return this.economyState.on ? pageOnly(state) : state;
@@ -134,7 +127,6 @@ export class ExploreViewState {
       this.economyState.economies.length === 0,
   );
   readonly urlSelection = $derived.by((): Id64 | null => {
-    if (!this.finderEnabled) return null;
     const values = this.readLocation().url.searchParams.getAll('selected');
     if (values.length !== 1) return null;
     try {
@@ -165,10 +157,9 @@ export class ExploreViewState {
   readonly hasResultsIntent = $derived.by(
     () =>
       this.nearId !== null ||
-      (this.finderEnabled &&
-        (!this.nearOnly ||
-          hasRankingSearchParams(this.readLocation().url.searchParams) ||
-          this.readLocation().state.finderRequested === true)),
+      !this.nearOnly ||
+      hasRankingSearchParams(this.readLocation().url.searchParams) ||
+      this.readLocation().state.finderRequested === true,
   );
 
   /** Resolve view coordinates without retaining the query or its detail payload. */
@@ -220,16 +211,12 @@ export class ExploreViewState {
       },
       this.readLocation().url.searchParams,
     );
-    if (this.finderEnabled) {
-      params.delete('selected');
-      if (this.urlSelection) params.set('selected', this.urlSelection);
-      params = serializeEconomySearchParams(this.economyState, params);
-      params =
-        this.rejectedNear && this.nearOnly
-          ? stripRankingSearchParams(params)
-          : serializeRankingSearchParams(this.rankingState, params);
-    } else params = stripRankingSearchParams(params);
-    return params;
+    params.delete('selected');
+    if (this.urlSelection) params.set('selected', this.urlSelection);
+    params = serializeEconomySearchParams(this.economyState, params);
+    return this.rejectedNear && this.nearOnly
+      ? stripRankingSearchParams(params)
+      : serializeRankingSearchParams(this.rankingState, params);
   }
 
   /**
@@ -245,39 +232,32 @@ export class ExploreViewState {
     const anchor = readExploreAnchor(history);
     const near =
       parsed.near ?? (!params.has('near') ? (anchor?.id64 ?? null) : null);
-    const economy = this.finderEnabled
-      ? parseEconomySearchParams(params).state
-      : NO_ECONOMY_FIND;
-    const asked = this.finderEnabled
-      ? parseRankingSearchParams(params).state
-      : DEFAULT_RANKING_STATE;
+    const economy = parseEconomySearchParams(params).state;
+    const asked = parseRankingSearchParams(params).state;
     const ranking = economy.on ? pageOnly(asked) : asked;
     const nearOnly =
       ranking.archetype === 'any' && economy.economies.length === 0;
     const rejectedNear = params.has('near') && parsed.near === null;
     let search = serializeExploreSearchParams({ ...parsed, near }, params);
-    if (this.finderEnabled) {
-      const selected = params.getAll('selected');
-      search.delete('selected');
-      if (selected.length === 1) {
-        try {
-          search.set('selected', parseId64(selected[0]));
-        } catch {
-          /* Invalid passive selection is omitted. */
-        }
+    const selected = params.getAll('selected');
+    search.delete('selected');
+    if (selected.length === 1) {
+      try {
+        search.set('selected', parseId64(selected[0]));
+      } catch {
+        /* Invalid passive selection is omitted. */
       }
-      search = serializeEconomySearchParams(economy, search);
-      search =
-        rejectedNear && nearOnly
-          ? stripRankingSearchParams(search)
-          : serializeRankingSearchParams(ranking, search);
-    } else search = stripRankingSearchParams(search);
+    }
+    search = serializeEconomySearchParams(economy, search);
+    search =
+      rejectedNear && nearOnly
+        ? stripRankingSearchParams(search)
+        : serializeRankingSearchParams(ranking, search);
     return {
       search,
       state: {
         anchor: rejectedNear ? null : anchor,
         finderRequested:
-          this.finderEnabled &&
           !(rejectedNear && nearOnly) &&
           (hasRankingSearchParams(params) ||
             (typeof history === 'object' &&

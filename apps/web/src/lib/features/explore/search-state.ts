@@ -1,4 +1,4 @@
-/** Shareable near-system search inputs, independent of the F4 ranking flag. */
+/** Shareable near-system search inputs, independent of the ranking options. */
 import { parseId64, type Id64 } from '$lib/domain/id64';
 import {
   BODY_FILTER_OPTIONS,

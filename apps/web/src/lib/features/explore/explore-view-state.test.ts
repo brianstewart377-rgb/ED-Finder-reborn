@@ -53,7 +53,7 @@ function selections(): Selections {
   };
 }
 
-function createView(search = '', state: App.PageState = {}, enabled = true) {
+function createView(search = '', state: App.PageState = {}) {
   const page: Page = {
     url: new URL(`http://localhost/explore${search}`),
     state,
@@ -62,7 +62,7 @@ function createView(search = '', state: App.PageState = {}, enabled = true) {
   return {
     page,
     persistence,
-    view: new ExploreViewState(() => page, enabled, persistence),
+    view: new ExploreViewState(() => page, persistence),
   };
 }
 
@@ -224,7 +224,6 @@ describe('Explore shareable view state', () => {
     const reactiveLocation = fromStore(location);
     const view = new ExploreViewState(
       () => reactiveLocation.current,
-      true,
       selections(),
     );
     view.query = 'Unsubmitted name';
@@ -318,7 +317,6 @@ describe('Explore shareable view state', () => {
     const reactiveLocation = fromStore(location);
     const view = new ExploreViewState(
       () => reactiveLocation.current,
-      true,
       selections(),
     );
     view.resolvedAnchor = view.resolveAnchor(detail);
@@ -448,25 +446,6 @@ describe('Explore shareable view state', () => {
     expect(next.invalidAnchorState).toBe(false);
     expect(next.hasResultsIntent).toBe(false);
   });
-
-  it('keeps the disabled-F4 recovery path while retaining supported near filters and radius', () => {
-    const { view } = createView(
-      '?near=42&radius=100&bodies=elw_count:1-&archetype=flexible&min-tier=S&page_size=1&offset=9&selected=7&system=8',
-      {},
-      false,
-    );
-    expect(view.parsedRanking).toBeNull();
-    expect(view.rankingState).toEqual(DEFAULT_RANKING_STATE);
-    expect(view.urlSelection).toBeNull();
-    const restored = view.restore(view.serialize());
-    expect(restored.search.get('near')).toBe('42');
-    expect(restored.search.get('radius')).toBe('100');
-    expect(restored.search.get('bodies')).toBe('elw_count:1-');
-    expect(restored.search.get('selected')).toBe('7');
-    expect(restored.search.get('system')).toBe('8');
-    for (const key of ['archetype', 'min-tier', 'page_size', 'offset'])
-      expect(restored.search.has(key)).toBe(false);
-  });
 });
 
 describe('Find by economy in the address', () => {
@@ -479,12 +458,6 @@ describe('Find by economy in the address', () => {
     });
     expect(view.rankingState.archetype).toBe('paradise');
     expect(view.rankingUrlReady).toBe(true);
-    // With the Finder's switch off, the address options are not even read.
-    const off = createView('?by=economy&economy=Refinery', {}, false).view;
-    expect(off.parsedEconomy).toBeNull();
-    expect(off.economyState.on).toBe(false);
-    expect(off.hasResultsIntent).toBe(false);
-    expect(off.rankingUrlReady).toBe(true);
   });
 
   it('shows the picker and searches nothing until something is asked for', () => {

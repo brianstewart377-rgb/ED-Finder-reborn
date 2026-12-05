@@ -22,22 +22,16 @@ import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTest
 import { navigateWithAnchor } from '$lib/features/explore/navigation';
 import SystemOverlayTestHost from './SystemOverlayTestHost.svelte';
 
-const { mockedPage, mockedGoto, featureGate } = vi.hoisted(() => ({
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
     url: new URL('http://localhost/explore?system=42&view=cards#section'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
-  featureGate: { enabled: false },
 }));
 
 vi.mock('$app/state', () => ({ page: mockedPage }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 vi.mock('$lib/api/client', async (loadOriginal) => {
   const original = await loadOriginal<typeof import('$lib/api/client')>();
   return {
@@ -66,7 +60,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   queryClient.clear();
   localStorage.clear();
-  featureGate.enabled = false;
   mockedGoto.mockImplementation(async () => undefined);
   Object.defineProperties(mockedPage, {
     url: {
@@ -140,6 +133,8 @@ describe('SystemOverlay', () => {
 
     expect(mockedGoto).toHaveBeenCalledWith('/explore?view=cards#section', {
       replaceState: true,
+      state: mockedPage.state,
+      keepFocus: true,
       noScroll: true,
     });
     await waitFor(() => expect(opener).toHaveFocus());
@@ -176,6 +171,8 @@ describe('SystemOverlay', () => {
     expect(mockedGoto).toHaveBeenCalledOnce();
     expect(mockedGoto).toHaveBeenCalledWith('/explore?view=cards#section', {
       replaceState: true,
+      state: mockedPage.state,
+      keepFocus: true,
       noScroll: true,
     });
   });
@@ -204,15 +201,7 @@ describe('SystemOverlay', () => {
     opener.remove();
   });
 
-  it('keeps the default-off canonical Inspect link unchanged', () => {
-    render(SystemOverlayTestHost, { props: { id64: '42' as Id64 } });
-    expect(
-      screen.getByRole('link', { name: 'Open canonical Inspect' }),
-    ).toHaveAttribute('href', '/inspect?system=42');
-  });
-
-  it('carries the originating query and anchor into canonical Inspect when enabled', async () => {
-    featureGate.enabled = true;
+  it('carries the originating query and anchor into canonical Inspect', async () => {
     mockedPage.url = new URL(
       'http://localhost/explore?archetype=manufacturing_hub&min-tier=A&page_size=1&offset=2&selected=24&system=42',
     );
@@ -248,7 +237,6 @@ describe('SystemOverlay', () => {
   });
 
   it('preserves the anchor, coordinates and 500-LY request through overlay open and close', async () => {
-    featureGate.enabled = true;
     vi.stubGlobal(
       'ResizeObserver',
       class {

@@ -39,25 +39,9 @@ export type CompareEconomies =
   | Readonly<{ state: 'unavailable' }>;
 
 export interface CompareMetricOptions {
-  finderF4Enabled?: boolean;
   /** With Find by economy: each system's economies, by its id64. */
   economies?: Readonly<Record<string, CompareEconomies>>;
 }
-
-// The default-off surface retains its released presentation. F4 never uses
-// this historical mapping or derives an API-owned tier from a score.
-const legacyArchetypeLabels: Readonly<Record<string, string>> = {
-  refinery_industrial: 'Refinery / Industrial Megacomplex',
-  extraction_refinery: 'Extraction / Refinery Mining Hub',
-  agriculture_terraforming: 'Agriculture / Terraforming Colony',
-  hitech_tourism: 'High Tech / Tourism Prestige Colony',
-  expansion_capital: 'Expansion Capital',
-  trade_logistics: 'Trade / Logistics Hub',
-  population_capital: 'Population Capital',
-  ax_forward_base: 'AX Forward Operating Base',
-  military_industrial: 'Military / Industrial Complex',
-  flexible_multirole: 'Flexible Multi-Role Colony',
-};
 
 function finite(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -65,33 +49,6 @@ function finite(value: unknown): number | null {
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
-}
-
-function legacyArchetype(value: unknown): string {
-  const key = text(value);
-  return key
-    ? (legacyArchetypeLabels[key] ??
-        key
-          .split(/[_-]+/)
-          .filter(Boolean)
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join(' '))
-    : UNKNOWN;
-}
-
-function legacyDevelopment(value: number | null): string {
-  if (value === null) return UNKNOWN;
-  const tier =
-    value >= 88
-      ? 'S'
-      : value >= 76
-        ? 'A'
-        : value >= 60
-          ? 'B'
-          : value >= 45
-            ? 'C'
-            : 'D';
-  return `${tier} ${value}`;
 }
 
 const SEMANTIC_PROVENANCE_FIELDS = [
@@ -203,11 +160,8 @@ export function formatCaptureTime(value: unknown): string {
     : UNKNOWN;
 }
 
-export function buildCompareNotes(
-  entries: readonly CompareEntry[],
-  options?: CompareMetricOptions,
-): string[] {
-  if (!options?.finderF4Enabled || entries.length === 0) return [];
+export function buildCompareNotes(entries: readonly CompareEntry[]): string[] {
+  if (entries.length === 0) return [];
   return comparableDistance(entries)
     ? []
     : [
@@ -243,7 +197,6 @@ export function buildCompareRows(
   entries: readonly CompareEntry[],
   options?: CompareMetricOptions,
 ): CompareMetricRow[] {
-  const finderF4Enabled = options?.finderF4Enabled ?? false;
   const plain = (
     label: string,
     render: (entry: CompareEntry) => string,
@@ -280,69 +233,7 @@ export function buildCompareRows(
       })),
     };
   };
-  const count = (label: string, key: string) =>
-    numeric(label, (entry) => {
-      const value = finite(entry[key]);
-      return value !== null && value >= 0 ? value : null;
-    });
-
-  if (finderF4Enabled)
-    return economyRows(entries, options?.economies ?? {}, plain, numeric);
-
-  return [
-    plain('Captured at', (entry) =>
-      formatCaptureTime(snapshotCapturedAt(entry)),
-    ),
-    numeric(
-      'Development score',
-      (entry) =>
-        finite(entry.archetype_score) ??
-        finite(entry.overall_development_potential),
-      legacyDevelopment,
-    ),
-    plain('Primary colony type', (entry) =>
-      legacyArchetype(entry.primary_archetype),
-    ),
-    plain('Secondary colony type', (entry) =>
-      legacyArchetype(entry.secondary_archetype),
-    ),
-    plain('Colony type confidence', (entry) => {
-      const confidence = finite(entry.archetype_confidence);
-      return confidence !== null && confidence >= 0 && confidence <= 1
-        ? `${Math.round(confidence * 100)}%`
-        : UNKNOWN;
-    }),
-    numeric('Buildability', (entry) => entry.buildability_score),
-    numeric('Purity', (entry) => entry.purity_score),
-    count('Estimated slots', 'est_total_slots'),
-    plain(
-      'Primary economy',
-      (entry) =>
-        text(entry.primaryEconomy) ?? text(entry.primary_economy) ?? UNKNOWN,
-    ),
-    numeric(
-      'Distance from ref',
-      (entry) => {
-        const distance = finite(entry.distance);
-        // Legacy searches can use zero when no reference was chosen.
-        return distance !== null && distance > 0 ? distance : null;
-      },
-      (value) => (value === null ? UNKNOWN : `${value.toFixed(2)} LY`),
-      false,
-    ),
-    ...(entries.some((entry) => 'distance_captured_at' in entry)
-      ? [
-          plain('Distance captured at', (entry) =>
-            formatCaptureTime(
-              'distance_captured_at' in entry
-                ? entry.distance_captured_at
-                : snapshotCapturedAt(entry),
-            ),
-          ),
-        ]
-      : []),
-    ...factRows(plain, count),
-  ];
+  return economyRows(entries, options?.economies ?? {}, plain, numeric);
 }
 
 type PlainRow = (
@@ -356,7 +247,7 @@ type NumericRow = (
   higherIsBetter?: boolean,
 ) => CompareMetricRow;
 
-/** What was saved with each system beside its scores: the same either way. */
+/** What was saved with each system beside its economies. */
 function factRows(
   plain: PlainRow,
   count: (label: string, key: string) => CompareMetricRow,

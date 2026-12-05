@@ -8,7 +8,6 @@
   import { getSystemSummary, type SystemDetail } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import {
     inspectHref,
@@ -23,7 +22,6 @@
   const persistence = usePersistenceContext();
   const { selectedSystem } = persistence;
   let persistenceReady = $state(false);
-  let lastUrlSelection: Id64 | null = null;
 
   // The bar above every page names the selected system, with one small
   // request (or from Inspect's look-up, if it already has the system); until
@@ -60,9 +58,7 @@
     }
   });
 
-  const exploreSelection = $derived(
-    FINDER_F4_ENABLED && page.url.pathname === '/explore',
-  );
+  const exploreSelection = $derived(page.url.pathname === '/explore');
   const urlSelection = $derived.by((): Id64 | null => {
     if (!exploreSelection) return detailId;
     const values = page.url.searchParams.getAll('selected');
@@ -79,19 +75,7 @@
   let overlayId = $derived(page.url.pathname === '/explore' ? detailId : null);
 
   function establishUrlSelection(): void {
-    if (!FINDER_F4_ENABLED) {
-      // Keep main's detail-driven latch, without reading the F4 selection
-      // derived or subscribing to the persisted store via get().
-      if (!detailId) {
-        lastUrlSelection = null;
-        return;
-      }
-      if (detailId === lastUrlSelection) return;
-      selectedSystem.set(detailId);
-      lastUrlSelection = detailId;
-      return;
-    }
-    // F4 Explore owns even an absent selection. Other routes keep the
+    // Explore owns even an absent selection. Other routes keep the
     // detail-driven selection without clearing on omission.
     if (!urlSelection && !exploreSelection) return;
     if (get(selectedSystem).value !== urlSelection)
@@ -145,9 +129,8 @@
       href={exploreSelection
         ? inspectHref($selectedSystem.value, page.url)
         : resolve(`/inspect?system=${$selectedSystem.value}`)}
-      onclick={FINDER_F4_ENABLED
-        ? (event) => followInspect(event, $selectedSystem.value!)
-        : undefined}>Inspect</a
+      onclick={(event) => followInspect(event, $selectedSystem.value!)}
+      >Inspect</a
     >
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
     <a href={resolve(`/plan?system=${$selectedSystem.value}`)}>Open plan</a>

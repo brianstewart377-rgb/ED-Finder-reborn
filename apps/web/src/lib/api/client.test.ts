@@ -1,14 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chosenFromFind } from '$lib/galaxy-map/map-content';
 
-const finderFeature = vi.hoisted(() => ({ enabled: false }));
-
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return finderFeature.enabled;
-  },
-}));
-
 import {
   ADMIN_TOKEN_SESSION_KEY,
   ApiError,
@@ -39,12 +31,7 @@ const jsonResponse = (body: unknown, init: ResponseInit = {}) =>
   });
 
 describe('getSystem F4 canonical origin guard', () => {
-  beforeEach(() => {
-    finderFeature.enabled = true;
-  });
-
   afterEach(() => {
-    finderFeature.enabled = false;
     vi.restoreAllMocks();
   });
 
@@ -128,19 +115,6 @@ describe('getSystem F4 canonical origin guard', () => {
     serveSystem(id64, 'Known position', coords);
 
     await expect(getSystem(id64)).resolves.toMatchObject({ id64, ...coords });
-  });
-
-  it('preserves existing non-Sol origin coordinates with F4 disabled', async () => {
-    finderFeature.enabled = false;
-    const id64 = parseId64('42');
-    serveSystem(id64, 'Legacy origin');
-
-    await expect(getSystem(id64)).resolves.toMatchObject({
-      id64,
-      x: 0,
-      y: 0,
-      z: 0,
-    });
   });
 });
 

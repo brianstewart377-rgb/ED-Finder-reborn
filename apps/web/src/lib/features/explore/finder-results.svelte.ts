@@ -9,7 +9,6 @@ import {
   type DistanceAnchor,
   type EconomyFindContext,
   type EconomySystem,
-  type ExploreSearchRequest,
   type ExploreSystem,
   type FinderPageEnvelope,
   findByEconomy,
@@ -18,7 +17,6 @@ import {
   searchExploreSystems,
 } from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
-import { FINDER_F4_ENABLED } from '$lib/config';
 import { createQuery } from '@tanstack/svelte-query';
 import { untrack } from 'svelte';
 import { selectEconomyRequest } from './economy-state';
@@ -80,7 +78,7 @@ export function createFinderResults(source: {
   );
   const finderRequest = $derived.by(() => {
     const near = anchor ? { x: anchor.x, y: anchor.y, z: anchor.z } : null;
-    if (FINDER_F4_ENABLED && viewState.economyState.on)
+    if (viewState.economyState.on)
       return selectEconomyRequest(
         viewState.economyState,
         viewState.rankingState,
@@ -92,7 +90,6 @@ export function createFinderResults(source: {
         },
       );
     const selected = selectFinderRequest(viewState.rankingState, near, {
-      enabled: FINDER_F4_ENABLED,
       radius: effectiveRadius,
       reach: viewState.reach,
       filtered: Object.keys(viewState.bodyFilters).length > 0,
@@ -107,9 +104,6 @@ export function createFinderResults(source: {
   const anchorReference = $derived<DistanceAnchor | null>(
     anchor ? { id64: anchor.id64, name: anchor.name } : null,
   );
-  const searchRequest = $derived<ExploreSearchRequest>(
-    finderRequest.kind === 'any' ? finderRequest.request : {},
-  );
   const finderQueryKey = $derived(
     finderRequest.kind === 'rankings'
       ? queryKeys.rankings(finderRequest.request)
@@ -122,25 +116,11 @@ export function createFinderResults(source: {
         : queryKeys.explore(
             finderRequest.request,
             anchorReference,
-            FINDER_F4_ENABLED ? finderRequest.pageSize : null,
+            finderRequest.pageSize,
           ),
   );
   const finderIdentity = $derived(JSON.stringify(finderQueryKey));
   const results = createQuery<FinderResponse>(() => {
-    if (!FINDER_F4_ENABLED) {
-      const request = searchRequest;
-      const reference = anchorReference;
-      return {
-        queryKey: queryKeys.explore(request, reference),
-        gcTime: resultCache.gcTime(queryKeys.explore(request, reference)),
-        queryFn: ({ signal }) =>
-          searchExploreSystems(request, signal, reference),
-        enabled: resultsEnabled,
-        refetchOnMount: !remount,
-        retryOnMount: !remount,
-        retry: 0,
-      };
-    }
     // Capture the complete request identity with its envelope. Placeholder rows
     // keep their old mode, floor and offset until the replacement arrives.
     const request = finderRequest;
@@ -195,11 +175,7 @@ export function createFinderResults(source: {
     if (!viewState.hasResultsIntent) {
       retainedResults = undefined;
       viewState.displayedResultsKey = null;
-    } else if (
-      FINDER_F4_ENABLED &&
-      results.data &&
-      !results.isPlaceholderData
-    ) {
+    } else if (results.data && !results.isPlaceholderData) {
       retainedResults = results.data;
       // The envelope carries the identity that produced these rows, even
       // while the observer is switching to another request.
@@ -215,8 +191,7 @@ export function createFinderResults(source: {
   });
   const displayedResults = $derived.by(() => {
     if (!viewState.hasResultsIntent) return undefined;
-    const shown =
-      results.data ?? (FINDER_F4_ENABLED ? retainedResults : undefined);
+    const shown = results.data ?? retainedResults;
     // Rows kept while another search loads, or after one fails, are rows of
     // the same Find. Those of the other one would sit under a heading and a
     // scope that are not theirs.
@@ -225,31 +200,23 @@ export function createFinderResults(source: {
       ? undefined
       : shown;
   });
-  // Only F4 retains previous rows while a new query loads. The default-off
-  // path replaces its list with a loading state until the current query arrives.
-  const displayedSearchRadius = $derived(
-    FINDER_F4_ENABLED
-      ? displayedResults?.searchRadius
-      : anchor
-        ? effectiveRadius
-        : null,
-  );
+  // Previous rows are kept while a new query loads, labelled with the
+  // radius that produced them.
+  const displayedSearchRadius = $derived(displayedResults?.searchRadius);
   const currentResponse = $derived(
-    FINDER_F4_ENABLED &&
-      resultsEnabled &&
+    resultsEnabled &&
       !results.isPlaceholderData &&
       results.data?.finderIdentity === finderIdentity &&
       results.data.page.page_size === viewState.rankingState.pageSize &&
       results.data.page.offset === viewState.rankingState.offset,
   );
   const pageCorrection = $derived(
-    FINDER_F4_ENABLED && currentResponse && !results.isFetching && results.data
+    currentResponse && !results.isFetching && results.data
       ? lastPageCorrection(results.data.page)
       : null,
   );
   const updatingResults = $derived(
-    FINDER_F4_ENABLED &&
-      viewState.hasResultsIntent &&
+    viewState.hasResultsIntent &&
       !results.isError &&
       (results.isFetching || !currentResponse || pageCorrection !== null),
   );
@@ -258,8 +225,7 @@ export function createFinderResults(source: {
   // out of time cannot fail them). The count is then asked for on its own:
   // the same search, told to wait for the count.
   const pageToCount = $derived(
-    FINDER_F4_ENABLED &&
-      currentResponse &&
+    currentResponse &&
       !results.isFetching &&
       finderRequest.kind !== 'rankings' &&
       results.data !== undefined &&
@@ -267,9 +233,7 @@ export function createFinderResults(source: {
       ? finderRequest
       : null,
   );
-  const laterCount = FINDER_F4_ENABLED
-    ? createQuery(askForTheCountLater)
-    : undefined;
+  const laterCount = createQuery(askForTheCountLater);
   function askForTheCountLater() {
     const request = pageToCount;
     const reference = anchorReference;
@@ -317,7 +281,7 @@ export function createFinderResults(source: {
     const shown = displayedResults?.page;
     if (!shown || pageToCount === null || shown !== results.data?.page)
       return shown;
-    const counted = laterCount?.data?.page;
+    const counted = laterCount.data?.page;
     return counted &&
       !pageIsUncounted(counted) &&
       counted.offset === shown.offset &&
@@ -329,7 +293,6 @@ export function createFinderResults(source: {
     pageToCount !== null &&
       shownPage !== undefined &&
       pageIsUncounted(shownPage) &&
-      laterCount !== undefined &&
       !laterCount.isError &&
       !laterCount.isSuccess,
   );

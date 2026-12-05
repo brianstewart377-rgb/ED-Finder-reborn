@@ -19,17 +19,14 @@ import {
 } from '$lib/features/explore/navigation';
 import InspectPageTestHost from './InspectPageTestHost.svelte';
 
-const { mockedPage, mockedGoto, mockedReplaceState, featureGate } = vi.hoisted(
-  () => ({
-    mockedPage: {
-      url: new URL('http://localhost/inspect'),
-      state: {} as App.PageState,
-    },
-    mockedGoto: vi.fn(),
-    mockedReplaceState: vi.fn(),
-    featureGate: { enabled: false },
-  }),
-);
+const { mockedPage, mockedGoto, mockedReplaceState } = vi.hoisted(() => ({
+  mockedPage: {
+    url: new URL('http://localhost/inspect'),
+    state: {} as App.PageState,
+  },
+  mockedGoto: vi.fn(),
+  mockedReplaceState: vi.fn(),
+}));
 
 vi.mock('$app/state', () => ({ page: mockedPage }));
 /** What the browser's address bar shows after the page's last replaceState. */
@@ -37,11 +34,6 @@ let addressBar: URL | null = null;
 vi.mock('$app/navigation', () => ({
   goto: mockedGoto,
   replaceState: mockedReplaceState,
-}));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
 }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
@@ -133,7 +125,6 @@ function renderInspect() {
 beforeEach(() => {
   vi.clearAllMocks();
   queryClient.clear();
-  featureGate.enabled = false;
   Object.defineProperties(mockedPage, {
     url: {
       configurable: true,
@@ -254,7 +245,6 @@ describe('Inspect tab URL state', () => {
   );
 
   it('round-trips tab choices on reload while preserving the system, originating URL and navigation state', async () => {
-    featureGate.enabled = true;
     arriveFrom('archetype=flexible&min-tier=A&page_size=1&campaign=survey', {
       anchor,
     });
@@ -334,28 +324,17 @@ describe('Inspect Explore navigation', () => {
       [...actions.querySelectorAll('a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Back to Explore', 'Open in Explore', 'Continue to Plan']);
+    ).toEqual([
+      'Back to Explore',
+      'Search near this system',
+      'Continue to Plan',
+    ]);
     expect(
       actions.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it('keeps the default-off links unchanged even with originating Finder context', () => {
-    arriveFrom('archetype=flexible&min-tier=A&page_size=1&offset=2', {
-      anchor,
-    });
-    render(InspectPageTestHost);
-    expect(
-      screen.getByRole('link', { name: 'Back to Explore' }),
-    ).toHaveAttribute('href', '/explore');
-    expect(
-      screen.getByRole('link', { name: 'Open in Explore' }),
-    ).toHaveAttribute('href', `/explore?system=${inspectedId}`);
-    expect(mockedGoto).not.toHaveBeenCalled();
-  });
-
   it('Search near this system keeps the search, centred on and selecting this system', async () => {
-    featureGate.enabled = true;
     arriveFrom(
       `archetype=flexible&min-tier=A&page_size=1&offset=2&near=${originalId}&selected=${originalId}&selected=42&system=43&system=44&campaign=survey`,
       { anchor },
@@ -387,7 +366,6 @@ describe('Inspect Explore navigation', () => {
   });
 
   it('hands Explore the position Inspect already has, so the system is not looked up again', async () => {
-    featureGate.enabled = true;
     const detail = referenceSystemDetail({ id64: inspectedId });
     vi.mocked(api.getSystem).mockResolvedValue(detail);
     arriveFrom('archetype=flexible', { anchor });
@@ -406,7 +384,6 @@ describe('Inspect Explore navigation', () => {
   });
 
   it('opened with no search to go back to, offers Find by economy, as Find opens, and a search near the system', () => {
-    featureGate.enabled = true;
     render(InspectPageTestHost);
     expect(
       screen.getByRole('link', { name: 'Back to Explore' }),
@@ -422,7 +399,6 @@ describe('Inspect Explore navigation', () => {
   it.each(['Back to Explore'])(
     'opens Find by economy, with nothing asked yet, from %s with no search to go back to',
     async (action) => {
-      featureGate.enabled = true;
       const mounted = render(InspectPageTestHost);
       const href = '/explore?by=economy';
       expect(screen.getByRole('link', { name: action })).toHaveAttribute(
@@ -449,7 +425,6 @@ describe('Inspect Explore navigation', () => {
   );
 
   it('Search near this system, opened from Find by economy, keeps its economy', () => {
-    featureGate.enabled = true;
     arriveFrom(
       `by=economy&economy=HighTech+Tourism&near=${originalId}&selected=${originalId}&offset=50`,
       { anchor },
@@ -464,7 +439,6 @@ describe('Inspect Explore navigation', () => {
   });
 
   it('Back to results restores the floor, page and anchor without selecting the inspected system', async () => {
-    featureGate.enabled = true;
     const source = 'archetype=flexible&min-tier=A&page_size=1&offset=2';
     mockedPage.url = new URL(`http://localhost/explore?${source}`);
     mockedPage.state = { anchor };
@@ -534,7 +508,6 @@ describe('Inspect Explore navigation', () => {
   });
 
   it('Back replays a prior passive selection without replacing it with the inspected system', async () => {
-    featureGate.enabled = true;
     const source = `page_size=1&offset=2&selected=${originalId}`;
     arriveFrom(source, { anchor });
     render(InspectPageTestHost);

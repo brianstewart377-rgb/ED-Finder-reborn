@@ -39,130 +39,22 @@ describe('comparison snapshots', () => {
       ),
     ).toBeNull();
   });
-  it('retains the V2 metric set and the six-system limit', () => {
+  it('keeps the six-system limit', () => {
     expect(COMPARE_MAX).toBe(6);
-    expect(buildCompareRows([]).map((row) => row.label)).toEqual([
-      'Captured at',
-      'Development score',
-      'Primary colony type',
-      'Secondary colony type',
-      'Colony type confidence',
-      'Buildability',
-      'Purity',
-      'Estimated slots',
-      'Primary economy',
-      'Distance from ref',
-      'Population',
-      'Status',
-      'Main star',
-      'Security',
-      'Allegiance',
-      'ELW',
-      'Water worlds',
-      'Ammonia',
-      'Terraformable',
-      'Landable',
-      'Bio signals',
-      'Geo signals',
-    ]);
-  });
-
-  it('compares known numbers, marks ties fairly, and prefers shorter distances', () => {
-    const rows = buildCompareRows([
-      entry('1', { archetype_score: 91, distance: 25, purity_score: 50 }),
-      entry('2', {
-        overall_development_potential: 91,
-        distance: 12,
-        purity_score: 50,
-      }),
-      entry('3', { archetype_score: 70, distance: 0 }),
-    ]);
-    expect(
-      rows
-        .find((row) => row.label === 'Development score')
-        ?.cells.map((cell) => cell.best),
-    ).toEqual([true, true, false]);
-    expect(
-      rows
-        .find((row) => row.label === 'Distance from ref')
-        ?.cells.map((cell) => cell.best),
-    ).toEqual([false, true, false]);
-    expect(
-      rows
-        .find((row) => row.label === 'Purity')
-        ?.cells.every((cell) => !cell.best),
-    ).toBe(true);
-  });
-
-  it('does not invent unknown data or turn invalid values into winners', () => {
-    const rows = buildCompareRows([
-      entry('1', {
-        population: null,
-        distance: 0,
-        elw_count: 0,
-        purity_score: '90',
-        is_colonised: false,
-      }),
-      entry('2', {
-        population: 0,
-        distance: NaN,
-        purity_score: 80,
-        is_colonised: true,
-      }),
-    ]);
-    const cells = (label: string) =>
-      rows.find((row) => row.label === label)!.cells;
-    expect(cells('Population').map((cell) => cell.display)).toEqual([
-      'Unknown',
-      'Population unknown',
-    ]);
-    expect(cells('Distance from ref').map((cell) => cell.display)).toEqual([
-      'Unknown',
-      'Unknown',
-    ]);
-    expect(cells('ELW').map((cell) => cell.display)).toEqual(['0', 'Unknown']);
-    expect(cells('Purity').every((cell) => !cell.best)).toBe(true);
-    expect(
-      buildCompareRows([entry('3')]).find((row) => row.label === 'Status')
-        ?.cells[0].display,
-    ).toBe('Unknown');
   });
 
   it('exports the displayed metrics with CSV escaping and safe spreadsheet text', () => {
     const csv = compareCsv([
       entry('18446744073709551615', {
         name: '=HYPERLINK("bad")',
-        archetype_score: 91,
-        primary_archetype: 'refinery_industrial',
+        captured_at: null,
       }),
     ]);
     expect(csv).toContain('"Metric","\'=HYPERLINK(""bad"")"');
-    expect(csv).toContain('"Development score","91"');
-    expect(csv).toContain(
-      '"Primary colony type","Refinery / Industrial Megacomplex"',
-    );
-    expect(csv).toContain('"Landable","Unknown"');
-  });
-
-  it('keeps explicit flag-off rows and CSV identical to the released defaults', () => {
-    const entries = [
-      entry('1', { distance: 12, archetype_score: 88 }),
-      entry('2', { distance: 20, archetype_score: 76 }),
-    ];
-    const options = { finderF4Enabled: false };
-    expect(buildCompareRows(entries, options)).toEqual(
-      buildCompareRows(entries),
-    );
-    expect(compareCsv(entries, options)).toEqual(compareCsv(entries));
-    expect(buildCompareNotes(entries, options)).toEqual([]);
-    expect(compareCsv(entries, options)).toContain(
-      '"Development score","88","76"',
-    );
-    expect(compareCsv(entries)).toContain('"Distance from ref LY","12","20"');
+    expect(csv).toContain('"Captured at","Unknown"');
   });
 });
 
-const f4 = { finderF4Enabled: true };
 const provenance = {
   ranking_version: 'v1',
   ranking_sha256: 'ranking-hash',
@@ -186,7 +78,7 @@ const modern = (id: string, fields: Record<string, unknown> = {}) =>
     ...fields,
   });
 const metric = (entries: CompareEntry[], label: string) =>
-  buildCompareRows(entries, f4).find((row) => row.label === label);
+  buildCompareRows(entries, {}).find((row) => row.label === label);
 
 // The watchlist and pins still show a saved system's old score in words
 // until step 8 retires them; Compare does not.
@@ -295,7 +187,7 @@ const available = (answer: SystemEconomies): CompareEconomies => ({
 });
 const withEconomies = (
   economies: Record<string, CompareEconomies>,
-): CompareMetricOptions => ({ ...f4, economies });
+): CompareMetricOptions => ({ economies });
 const economiesOfAll = withEconomies({
   [solEntry.id64]: available(SOL_ECONOMIES),
   [lpEntry.id64]: available(LP_634_1_ECONOMIES),
@@ -342,7 +234,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'Allegiance',
     ])
       expect(rows.some((row) => row.label === gone)).toBe(false);
-    expect(buildCompareNotes(entries, economiesOfAll)).toEqual([]);
+    expect(buildCompareNotes(entries)).toEqual([]);
   });
 
   it('gives what each economy adds up to at its best body, and marks the best', () => {
@@ -399,7 +291,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
         ?.cells.some((cell) => cell.best),
     ).toBe(false);
     // Nothing asked yet counts as loading.
-    expect(shown([solEntry], f4, 'Tourism')).toEqual(['Loading…']);
+    expect(shown([solEntry], {}, 'Tourism')).toEqual(['Loading…']);
   });
 
   it('keeps a saved fact row where any system has it', () => {
@@ -422,12 +314,12 @@ describe("Compare with Find by economy: each system's economies side by side", (
       { display: '0.00 LY', csvValue: 0, best: true },
       { display: '2.50 LY', csvValue: 2.5, best: false },
     ]);
-    expect(compareCsv(entries, f4)).toContain(
+    expect(compareCsv(entries, {})).toContain(
       '"Distance from Sol LY","0","2.5"',
     );
     const legacyZero = [...entries, entry('3', { distance: 0 })];
     expect(metric(legacyZero, 'Distance from Sol')).toBeUndefined();
-    expect(compareCsv(legacyZero, f4)).not.toContain('Distance from');
+    expect(compareCsv(legacyZero, {})).not.toContain('Distance from');
   });
 
   it('compares a selected Sol distance and an Any Sol anchor using their exact normalized origin', () => {
@@ -462,11 +354,11 @@ describe("Compare with Find by economy: each system's economies side by side", (
     ]) {
       const entries = [first, modern('2', { distance_reference: reference })];
       expect(
-        buildCompareRows(entries, f4).some((row) =>
+        buildCompareRows(entries, {}).some((row) =>
           row.label.startsWith('Distance'),
         ),
       ).toBe(false);
-      expect(buildCompareNotes(entries, f4).join(' ')).toContain(
+      expect(buildCompareNotes(entries).join(' ')).toContain(
         'measured from different systems',
       );
     }
@@ -485,6 +377,6 @@ describe("Compare with Find by economy: each system's economies side by side", (
     expect(
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.best),
     ).toEqual([false, false, true, false]);
-    expect(buildCompareNotes([], f4)).toEqual([]);
+    expect(buildCompareNotes([])).toEqual([]);
   });
 });

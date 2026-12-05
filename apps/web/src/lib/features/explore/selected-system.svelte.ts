@@ -11,8 +11,6 @@ import {
   getSystem,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
-import { FINDER_F4_ENABLED } from '$lib/config';
-import type { Id64 } from '$lib/domain/id64';
 import {
   boxAround,
   chosenFromFind,
@@ -36,18 +34,14 @@ export function createSelectedSystem(source: {
   anchor: () => ExploreAnchor | null;
   /** Whether the galaxy map has started, is starting, or could not start. */
   mapPhase: () => 'starting' | 'ready' | 'failed';
-  /** The selection kept by the site itself, used when Find's own is switched off. */
-  selectedValue: () => Id64 | null;
 }) {
-  const { results, selectedValue } = source;
+  const { results } = source;
   const viewState = $derived(source.viewState());
   const systems = $derived(source.systems());
   const anchor = $derived(source.anchor());
   const mapPhase = $derived(source.mapPhase());
 
-  const selectedId = $derived(
-    FINDER_F4_ENABLED ? viewState.urlSelection : selectedValue(),
-  );
+  const selectedId = $derived(viewState.urlSelection);
   // A system was just chosen and the address naming it is on its way: what
   // the address says now is the old selection, so nothing is looked up or
   // kept for it meanwhile.
@@ -58,7 +52,7 @@ export function createSelectedSystem(source: {
   const selectedOnPage = $derived(
     systems.find((system) => system.id64 === selectedId),
   );
-  // F4 URL selection uses result pages or exact-system resolution, independent
+  // The address's selection uses result pages or exact-system resolution, independent
   // of catalogue viewport response timing.
   const knownSelectedSystem = $derived(
     selectedOnPage ??
@@ -67,8 +61,7 @@ export function createSelectedSystem(source: {
         : null),
   );
   const needsSelectionResolution = $derived(
-    FINDER_F4_ENABLED &&
-      !settling &&
+    !settling &&
       viewState.rankingUrlReady &&
       viewState.urlSelection !== null &&
       !selectedOnPage &&
@@ -80,25 +73,21 @@ export function createSelectedSystem(source: {
         !chosenFromFind(viewState.retainedSelectedSystem)) &&
       (!viewState.hasResultsIntent || !results.isPending),
   );
-  const selectedDetail = FINDER_F4_ENABLED
-    ? createQuery(() => {
-        const id64 = viewState.urlSelection;
-        return {
-          queryKey: [...queryKeys.all, 'explore', 'selected-point', id64],
-          queryFn: ({ signal }: { signal: AbortSignal }) => {
-            if (!id64) throw new Error('No selected system');
-            return getSystem(id64, signal);
-          },
-          enabled: needsSelectionResolution,
-          retry: 0,
-        };
-      })
-    : undefined;
-  const selectedDetailData = $derived(selectedDetail?.data);
+  const selectedDetail = createQuery(() => {
+    const id64 = viewState.urlSelection;
+    return {
+      queryKey: [...queryKeys.all, 'explore', 'selected-point', id64],
+      queryFn: ({ signal }: { signal: AbortSignal }) => {
+        if (!id64) throw new Error('No selected system');
+        return getSystem(id64, signal);
+      },
+      enabled: needsSelectionResolution,
+      retry: 0,
+    };
+  });
+  const selectedDetailData = $derived(selectedDetail.data);
   const reconstructedSelection = $derived<ExploreSystem | null>(
-    FINDER_F4_ENABLED &&
-      selectedDetailData?.id64 === viewState.urlSelection &&
-      selectedDetailData
+    selectedDetailData?.id64 === viewState.urlSelection && selectedDetailData
       ? {
           id64: selectedDetailData.id64,
           name: selectedDetailData.name,
@@ -121,33 +110,12 @@ export function createSelectedSystem(source: {
         }
       : null,
   );
-  const selectedMapSystem = $derived.by((): ExploreSystem | null => {
-    if (FINDER_F4_ENABLED)
-      return (
-        knownSelectedSystem ??
-        reconstructedSelection ??
-        anchorAsSelected ??
-        (viewState.urlSelection ? { id64: viewState.urlSelection } : null)
-      );
-    const finder = systems.find((system) => system.id64 === selectedValue());
-    if (finder)
-      return {
-        id64: finder.id64,
-        name: finder.name,
-        coords: finder.coords,
-        main_star_type: finder.main_star_type,
-        main_star_subtype: finder.main_star_subtype,
-        distance: finder.distance,
-        population: finder.population,
-        primaryEconomy: finder.primaryEconomy,
-        allegiance: finder.allegiance,
-        security: finder.security,
-      };
-    if (viewState.retainedSelectedSystem?.id64 === selectedId)
-      return viewState.retainedSelectedSystem;
-    // The star searched near is selected when it is chosen.
-    return anchorAsSelected;
-  });
+  const selectedMapSystem = $derived<ExploreSystem | null>(
+    knownSelectedSystem ??
+      reconstructedSelection ??
+      anchorAsSelected ??
+      (viewState.urlSelection ? { id64: viewState.urlSelection } : null),
+  );
   const selectedMapName = $derived(
     selectedMapSystem
       ? (selectedMapSystem.name ?? `System ${selectedMapSystem.id64}`)
@@ -161,13 +129,12 @@ export function createSelectedSystem(source: {
   // of results it may be on, or by its id. Until that is settled, the page
   // does not say the position is unavailable.
   const selectionBeingLookedUp = $derived(
-    FINDER_F4_ENABLED &&
-      viewState.urlSelection !== null &&
+    viewState.urlSelection !== null &&
       !chosenSystem &&
       ((viewState.hasResultsIntent && results.isPending) ||
         (needsSelectionResolution &&
-          (selectedDetail?.isPending ?? false) &&
-          !(selectedDetail?.isError ?? false))),
+          selectedDetail.isPending &&
+          !selectedDetail.isError)),
   );
   const selectionCannotBeShown = $derived(
     selectedMapSystem !== null && !chosenSystem && !selectionBeingLookedUp,
@@ -223,11 +190,7 @@ export function createSelectedSystem(source: {
     };
   });
   $effect(() => {
-    if (!FINDER_F4_ENABLED && selectedMapSystem?.coords)
-      viewState.retainedSelectedSystem = selectedMapSystem;
-  });
-  $effect(() => {
-    if (!FINDER_F4_ENABLED || settling) return;
+    if (settling) return;
     // Retain a selected result or exact-system resolution across page changes.
     // Resolution is keyed by id, so late responses cannot move the selection.
     const selected = selectedOnPage ?? reconstructedSelection;

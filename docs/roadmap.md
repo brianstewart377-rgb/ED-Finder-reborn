@@ -186,6 +186,10 @@ what is taken away:
    (5 December). The owner swaps the deploy tool and the Pi report once.
 2. The colony types' Find goes from the site; an old Find address opens Find
    by economy, and the watchlist and pins stop showing saved scores in words.
+   First (5 December), the web app's Finder switch went: every build is now
+   built as the live site's always was, and the code and tests for a build
+   with it off, which no one could see, are gone. So is Compare's old
+   refresh, which read the colony types' scores and only that build used.
 3. The nightly work stops scoring colony types, and that code, the Ratings V4
    code and the old Find's API routes are deleted.
 4. Last, after a fresh backup, a migration drops the old scores table and its

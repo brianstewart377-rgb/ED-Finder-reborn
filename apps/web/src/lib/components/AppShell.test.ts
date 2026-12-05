@@ -23,14 +23,13 @@ import InspectPageTestHost from '../../routes/inspect/InspectPageTestHost.svelte
 import AppShellTestHost from './AppShellTestHost.svelte';
 
 type TestPage = { url: URL; state: App.PageState };
-const { navigation, featureGate, mockedGoto } = vi.hoisted(() => ({
+const { navigation, mockedGoto } = vi.hoisted(() => ({
   navigation: {
     page: {
       url: new URL('http://localhost/explore'),
       state: {} as App.PageState,
     },
   },
-  featureGate: { enabled: false },
   mockedGoto: vi.fn(),
 }));
 vi.mock('$app/state', () => ({
@@ -39,11 +38,6 @@ vi.mock('$app/state', () => ({
   },
 }));
 vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   getSystem: vi.fn(),
@@ -83,7 +77,6 @@ beforeEach(() => {
   localStorage.clear();
   selectedSystem.hydrate();
   selectedSystem.set(null);
-  featureGate.enabled = false;
   vi.spyOn(auth, 'bootstrap').mockResolvedValue(undefined);
   vi.mocked(getSystem).mockImplementation(async (id64) =>
     referenceSystemDetail({ id64, name: `System ${id64}` }),
@@ -107,59 +100,7 @@ afterEach(() => {
 });
 
 describe('AppShell selection hydration', () => {
-  it('keeps the default-off system-driven selection and plain Inspect link', async () => {
-    mount(`/explore?selected=${selectedId}&system=${inspectedId}`);
-    await screen.findByRole('dialog', { name: 'System Detail' });
-    const chip = screen.getByTestId('selected-system-context');
-    expect(chip).toHaveTextContent(inspectedId);
-    expect(within(chip).getByRole('link', { name: 'Inspect' })).toHaveAttribute(
-      'href',
-      `/inspect?system=${inspectedId}`,
-    );
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Close system detail' }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(get(selectedSystem).value).toBe(inspectedId);
-    expect(navigation.page.url.searchParams.get('selected')).toBe(selectedId);
-  });
-
-  it('does not apply selected or clear persisted selection when disabled', async () => {
-    selectedSystem.set(inspectedId);
-    mount(`/explore?selected=${selectedId}`);
-    expect(
-      await screen.findByTestId('selected-system-context'),
-    ).toHaveTextContent(inspectedId);
-    restore('/explore');
-    await waitFor(() => expect(get(selectedSystem).value).toBe(inspectedId));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(mockedGoto).not.toHaveBeenCalled();
-  });
-
-  it("retains main's exact selection writes across disabled detail visits", async () => {
-    const setSelection = vi.spyOn(selectedSystem, 'set');
-    mount(`/explore?system=${inspectedId}`);
-    await screen.findByRole('dialog', { name: 'System Detail' });
-    expect(setSelection.mock.calls).toEqual([[inspectedId]]);
-
-    // Unrelated query changes leave the same visit and selection untouched.
-    restore(`/explore?system=${inspectedId}&selected=${selectedId}`);
-    await waitFor(() =>
-      expect(navigation.page.url.searchParams.get('selected')).toBe(selectedId),
-    );
-    expect(setSelection.mock.calls).toEqual([[inspectedId]]);
-
-    restore('/explore');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(setSelection.mock.calls).toEqual([[inspectedId]]);
-    restore(`/explore?system=${inspectedId}`);
-    await screen.findByRole('dialog', { name: 'System Detail' });
-    // Main restarts the URL-selection latch after a visit without system=.
-    expect(setSelection.mock.calls).toEqual([[inspectedId], [inspectedId]]);
-  });
-
   it('hydrates a lossless passive selection without opening detail', async () => {
-    featureGate.enabled = true;
     mount(`/explore?selected=${selectedId}`);
     expect(
       await screen.findByTestId('selected-system-context'),
@@ -171,7 +112,6 @@ describe('AppShell selection hydration', () => {
   });
 
   it('names the selected system in the bar with one small look-up, not the whole detail', async () => {
-    featureGate.enabled = true;
     // LP 634-1 as the live site holds it: all 5 of its bodies.
     vi.mocked(getSystemSummary).mockResolvedValue({
       name: 'LP 634-1',
@@ -192,7 +132,6 @@ describe('AppShell selection hydration', () => {
   });
 
   it('keeps the id64 in the bar when the name cannot be had', async () => {
-    featureGate.enabled = true;
     vi.mocked(getSystemSummary).mockRejectedValue(new Error('offline'));
     mount(`/explore?selected=${selectedId}`);
     const chip = await screen.findByTestId('selected-system-context');
@@ -201,7 +140,6 @@ describe('AppShell selection hydration', () => {
   });
 
   it('opens explicit detail without creating a passive selection', async () => {
-    featureGate.enabled = true;
     selectedSystem.set(selectedId);
     mount(`/explore?system=${inspectedId}`);
     await screen.findByRole('dialog', { name: 'System Detail' });
@@ -210,7 +148,6 @@ describe('AppShell selection hydration', () => {
   });
 
   it('closes only system, and clearing selected leaves the independent overlay open', async () => {
-    featureGate.enabled = true;
     const path = `/explore?archetype=flexible&selected=${selectedId}&system=${inspectedId}&view=cards`;
     mount(path, { anchor });
     await screen.findByRole('dialog', { name: 'System Detail' });
@@ -241,7 +178,6 @@ describe('AppShell selection hydration', () => {
   });
 
   it('rehydrates navigation and Back/Forward page URLs without writing history', async () => {
-    featureGate.enabled = true;
     const paths = [
       `/explore?selected=${selectedId}`,
       `/explore?selected=${inspectedId}`,
@@ -269,7 +205,6 @@ describe('AppShell selection hydration', () => {
   it.each(['selected=invalid', 'selected=42&selected=43', 'selected='])(
     'fails closed on %s without falling back to the overlay id',
     async (query) => {
-      featureGate.enabled = true;
       selectedSystem.set(selectedId);
       mount(`/explore?${query}&system=${inspectedId}`);
       await screen.findByRole('dialog', { name: 'System Detail' });
@@ -278,7 +213,6 @@ describe('AppShell selection hydration', () => {
   );
 
   it('retains the existing detail selection contract on other routes', async () => {
-    featureGate.enabled = true;
     mount(`/inspect?system=${inspectedId}&selected=${selectedId}`);
     expect(
       await screen.findByTestId('selected-system-context'),
@@ -291,7 +225,6 @@ describe('AppShell selection hydration', () => {
   });
 
   it('round trips the Explore query and current anchor through the context chip Inspect link', async () => {
-    featureGate.enabled = true;
     const shell = mount(
       `/explore?archetype=flexible&min-tier=A&page_size=1&offset=2&selected=${selectedId}`,
       { anchor },

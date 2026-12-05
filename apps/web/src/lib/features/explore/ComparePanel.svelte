@@ -2,12 +2,8 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { createQueries } from '@tanstack/svelte-query';
-  import { onDestroy } from 'svelte';
-  import { get } from 'svelte/store';
   import { ApiError, getSystemEconomies } from '$lib/api/client';
-  import { refreshCompareSnapshot } from '$lib/api/compare';
   import { queryClient, queryKeys } from '$lib/api/query';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import type { Id64 } from '$lib/domain/id64';
   import { usePersistenceContext } from '$lib/persistence/context';
   import type { CompareEntry } from '$lib/persistence/storage';
@@ -38,15 +34,13 @@
     error instanceof ApiError && (error.status === 404 || error.status === 422);
   const economyQueries = createQueries(
     () => ({
-      queries: FINDER_F4_ENABLED
-        ? entries.map((entry) => ({
-            queryKey: queryKeys.systemEconomies(entry.id64),
-            queryFn: ({ signal }: { signal: AbortSignal }) =>
-              getSystemEconomies(entry.id64, signal),
-            retry: (failureCount: number, error: unknown) =>
-              !isAbsent(error) && failureCount < 1,
-          }))
-        : [],
+      queries: entries.map((entry) => ({
+        queryKey: queryKeys.systemEconomies(entry.id64),
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          getSystemEconomies(entry.id64, signal),
+        retry: (failureCount: number, error: unknown) =>
+          !isAbsent(error) && failureCount < 1,
+      })),
     }),
     () => queryClient,
   );
@@ -65,28 +59,15 @@
       }),
     ),
   );
-  const rows = $derived(
-    FINDER_F4_ENABLED
-      ? buildCompareRows(entries, { finderF4Enabled: true, economies })
-      : buildCompareRows(entries),
-  );
-  const notes = $derived(
-    FINDER_F4_ENABLED
-      ? buildCompareNotes(entries, { finderF4Enabled: true })
-      : [],
-  );
+  const rows = $derived(buildCompareRows(entries, { economies }));
+  const notes = $derived(buildCompareNotes(entries));
   const componentId = $props.id();
   const headingId = `${componentId}-compare-title`;
   let refreshing = $state(false);
   let refreshStatus = $state('');
-  let refreshFailures = $state<Record<string, 'unknown' | 'unavailable'>>({});
-  let refreshController: AbortController | null = null;
-  onDestroy(() => refreshController?.abort());
 
   /** With Find by economy: the economies asked again; what was saved stays. */
-  async function refreshEconomies(
-    candidates: readonly CompareEntry[],
-  ): Promise<void> {
+  async function refresh(candidates: readonly CompareEntry[]): Promise<void> {
     if (refreshing) return;
     refreshing = true;
     refreshStatus = 'Reading their economies again…';
@@ -100,60 +81,8 @@
     refreshing = false;
   }
 
-  async function refresh(candidates: readonly CompareEntry[]): Promise<void> {
-    if (FINDER_F4_ENABLED) return refreshEconomies(candidates);
-    if (refreshing) return;
-    refreshing = true;
-    refreshStatus = 'Refreshing comparison…';
-    const controller = new AbortController();
-    refreshController = controller;
-    const requested = candidates.slice(0, COMPARE_MAX);
-    const results = await Promise.allSettled(
-      requested.map((entry) =>
-        refreshCompareSnapshot(entry, controller.signal),
-      ),
-    );
-    if (controller.signal.aborted) return;
-    const replacements: { original: CompareEntry; value: CompareEntry }[] = [];
-    const failures = { ...refreshFailures };
-    const currentEntries = get(compare).value;
-    results.forEach((result, index) => {
-      const original = requested[index];
-      if (!currentEntries.includes(original)) return;
-      if (result.status === 'fulfilled') {
-        replacements.push({ original, value: result.value });
-        delete failures[original.id64];
-      } else {
-        failures[original.id64] =
-          result.reason instanceof ApiError &&
-          (result.reason.status === 404 || result.reason.status === 422)
-            ? 'unknown'
-            : 'unavailable';
-      }
-    });
-    // Use the current list so removal, clearing or a newer saved snapshot while
-    // a request is in flight cannot be undone by its response.
-    if (replacements.length > 0)
-      compare.set(
-        get(compare).value.map(
-          (entry) =>
-            replacements.find(({ original }) => original === entry)?.value ??
-            entry,
-        ),
-      );
-    refreshFailures = failures;
-    refreshStatus = results.every((result) => result.status === 'fulfilled')
-      ? 'Comparison refreshed.'
-      : 'Some systems could not be refreshed. Their saved values are retained.';
-    refreshing = false;
-    refreshController = null;
-  }
-
   function remove(id64: Id64): void {
     compare.set(entries.filter((entry) => entry.id64 !== id64));
-    const failures = { ...refreshFailures };
-    delete failures[id64];
-    refreshFailures = failures;
   }
 
   function clear(): void {
@@ -161,19 +90,13 @@
       window.confirm(`Clear all ${entries.length} systems from comparison?`)
     ) {
       compare.set([]);
-      refreshFailures = {};
     }
   }
 
   function exportCsv(): void {
-    const blob = new Blob(
-      [
-        FINDER_F4_ENABLED
-          ? compareCsv(entries, { finderF4Enabled: true, economies })
-          : compareCsv(entries),
-      ],
-      { type: 'text/csv;charset=utf-8' },
-    );
+    const blob = new Blob([compareCsv(entries, { economies })], {
+      type: 'text/csv;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -185,14 +108,13 @@
   }
 
   function inspectLink(id64: Id64): string {
-    return FINDER_F4_ENABLED && page.url.pathname === resolve('/explore')
+    return page.url.pathname === resolve('/explore')
       ? inspectHref(id64, page.url)
       : resolve(`/inspect?system=${id64}`);
   }
 
   function openInspect(event: MouseEvent, id64: Id64): void {
     if (
-      !FINDER_F4_ENABLED ||
       page.url.pathname !== resolve('/explore') ||
       event.button !== 0 ||
       event.metaKey ||
@@ -283,47 +205,21 @@
                     >{entry.name}</button
                   >
                 {:else}
-                  <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectLink resolves both legacy and state-preserving destinations -->
+                  <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectLink resolves both destinations -->
                   <a
                     class="system-name"
-                    href={FINDER_F4_ENABLED
-                      ? inspectLink(entry.id64)
-                      : resolve(`/inspect?system=${entry.id64}`)}
-                    onclick={FINDER_F4_ENABLED
-                      ? (event) => openInspect(event, entry.id64)
-                      : undefined}>{entry.name}</a
+                    href={inspectLink(entry.id64)}
+                    onclick={(event) => openInspect(event, entry.id64)}
+                    >{entry.name}</a
                   >
                   <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 {/if}
-                {#if refreshFailures[entry.id64]}
-                  <span
-                    class="snapshot-detail"
-                    data-unavailable-fields
-                    data-availability={refreshFailures[entry.id64]}
-                    role="status"
-                  >
-                    {#if refreshFailures[entry.id64] === 'unknown'}
-                      Unknown — the published source has no current value for
-                      this system. Saved values are retained.
-                    {:else}
-                      Temporarily unavailable — refresh failed. Saved values are
-                      retained.
-                      <button
-                        type="button"
-                        class="secondary-button"
-                        disabled={refreshing}
-                        aria-label={`Retry ${entry.name}`}
-                        onclick={() => void refresh([entry])}>Retry</button
-                      >
-                    {/if}
-                  </span>
-                {/if}
-                {#if FINDER_F4_ENABLED && economies[entry.id64]?.state === 'unknown'}
+                {#if economies[entry.id64]?.state === 'unknown'}
                   <span class="snapshot-detail" data-economies-absent
                     >Find keeps no facts for this system: it is not within 500
                     ly of an inhabited system.</span
                   >
-                {:else if FINDER_F4_ENABLED && economies[entry.id64]?.state === 'unavailable'}
+                {:else if economies[entry.id64]?.state === 'unavailable'}
                   <span class="snapshot-detail" role="status"
                     >Its economies could not be read.
                     <button
@@ -382,34 +278,18 @@
     {#each notes as note (note)}
       <p class="compare-note">{note}</p>
     {/each}
-    {#if FINDER_F4_ENABLED}
-      <p class="compare-note">
-        Each economy: what it adds up to at the body that suits it best, as on
-        the system's own page. Best values are labelled where at least two known
-        values differ. Shorter distances are better; higher "up to", slots and
-        counts are better.
-      </p>
-    {:else}
-      <p class="compare-note">
-        Best values are labelled where at least two known values differ. Shorter
-        distances are better; higher scores and counts are better.
-      </p>
-    {/if}
-  {/if}
-  {#if FINDER_F4_ENABLED}
     <p class="compare-note">
-      Saved in this browser. The economies and room are read from Find's facts
-      each time; the rest is as saved at the time shown. Refresh reads the
-      economies again.
-    </p>
-  {:else}
-    <p class="compare-note">
-      Saved in this browser. Values reflect the capture time shown. Refresh
-      explicitly loads the current published Finder values. Search reference
-      distances retain their own capture time when the reference cannot be
-      refreshed.
+      Each economy: what it adds up to at the body that suits it best, as on the
+      system's own page. Best values are labelled where at least two known
+      values differ. Shorter distances are better; higher "up to", slots and
+      counts are better.
     </p>
   {/if}
+  <p class="compare-note">
+    Saved in this browser. The economies and room are read from Find's facts
+    each time; the rest is as saved at the time shown. Refresh reads the
+    economies again.
+  </p>
 </section>
 
 <style>

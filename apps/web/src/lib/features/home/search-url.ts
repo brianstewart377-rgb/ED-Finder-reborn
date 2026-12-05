@@ -14,11 +14,10 @@ import { serializeExploreSearchParams } from '$lib/features/explore/search-state
 export function buildHomeSearchUrl(
   selected: Pick<AutocompleteSystem, 'id64'> | null | undefined,
   economy: string = '',
-  finderEnabled: boolean = false,
 ): `/explore?${string}` | null {
   const id64 = selected?.id64;
   if (typeof id64 !== 'string' || id64.length > 20) return null;
-  if (finderEnabled && economy !== '' && !isEconomyName(economy)) return null;
+  if (economy !== '' && !isEconomyName(economy)) return null;
 
   let near;
   try {
@@ -27,7 +26,6 @@ export function buildHomeSearchUrl(
     return null;
   }
   const search = serializeExploreSearchParams({ near });
-  if (!finderEnabled) return `/explore?${search.toString()}`;
   // As choosing a system in Explore does: the system searched near is
   // selected too, so the map shows it.
   search.set('selected', near);

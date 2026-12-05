@@ -129,8 +129,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build the web app as the live site's image builds it
         run: pnpm build
-        env:
-          VITE_FINDER_F4_ENABLED: "1"
       # The journeys play back recorded real answers (cypress/fixtures/journeys),
       # so only the built site is served: no API and no database.
       - name: Serve the build and run the journeys in Chrome

@@ -4,12 +4,7 @@
   import { page } from '$app/state';
   import { tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import {
-    ArrowRight,
-    ChevronDown,
-    CircleHelp,
-    Sparkles,
-  } from '@lucide/svelte';
+  import { ArrowRight, ChevronDown, CircleHelp } from '@lucide/svelte';
   import { findGuideSeen } from '$lib/persistence/stores';
   import {
     ApiError,
@@ -21,7 +16,6 @@
   } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
-  import { FINDER_F4_ENABLED } from '$lib/config';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import {
     anyMinimumScore,
@@ -117,7 +111,6 @@
   untrack(() => {
     viewState.hasMounted = true;
   });
-  const reviewLabRun = import.meta.env.VITE_REVIEW_LAB === '1';
   const anchorDetail = createQuery(() => {
     const id64 = viewState.nearId;
     return {
@@ -139,18 +132,15 @@
   // A colony type searched near a system: nearest first, kept to the
   // systems whose fit reaches the minimum tier.
   const typeNearAnchor = $derived(
-    FINDER_F4_ENABLED &&
-      anchor !== null &&
-      viewState.rankingState.archetype !== 'any',
+    anchor !== null && viewState.rankingState.archetype !== 'any',
   );
   // Find by economy (the address says `by=economy`): systems in order for
   // one economy, a pair or none, each with its card. It has no colony types
   // and no tiers.
-  const economyMode = $derived(FINDER_F4_ENABLED && viewState.economyState.on);
+  const economyMode = $derived(viewState.economyState.on);
   // Any near a system, showing only systems of a tier or better.
   const anyFloorNearAnchor = $derived(
-    FINDER_F4_ENABLED &&
-      !economyMode &&
+    !economyMode &&
       anchor !== null &&
       anyMinimumScore(viewState.rankingState) !== null,
   );
@@ -305,9 +295,7 @@
   // carry their cards. (While another search loads, the rows still shown
   // may be of the other Find.)
   const economyAnswer = $derived(
-    FINDER_F4_ENABLED && isEconomyResponse(displayedResults)
-      ? displayedResults
-      : null,
+    isEconomyResponse(displayedResults) ? displayedResults : null,
   );
   const economyRows = $derived(
     new Map((economyAnswer?.results ?? []).map((row) => [row.id64, row])),
@@ -338,8 +326,7 @@
   // The rows carry the Finder's scores (and the header names them) once the
   // shown page is the one the picker asked for.
   const rankedList = $derived(
-    FINDER_F4_ENABLED &&
-      displayedResults !== undefined &&
+    displayedResults !== undefined &&
       displayedResults !== null &&
       economyAnswer === null &&
       !(
@@ -439,7 +426,7 @@
       viewState.hydratedExploreUrl = current.href;
       viewState.query = restoredAnchor?.name ?? '';
     }
-    if (FINDER_F4_ENABLED && $selectedSystem.value !== viewState.urlSelection) {
+    if ($selectedSystem.value !== viewState.urlSelection) {
       selectedSystem.set(viewState.urlSelection);
     }
     if (!viewState.rankingUrlReady) {
@@ -463,7 +450,6 @@
             // Explicit default/ignored URL parameters can canonicalize away.
             // Keep that link's search intent in its history entry.
             finderRequested:
-              FINDER_F4_ENABLED &&
               !(viewState.rejectedNear && viewState.nearOnly) &&
               (hasRankingSearchParams(current.searchParams) ||
                 page.state.finderRequested === true),
@@ -600,21 +586,19 @@
   }
 
   function commitSelection(id64: Id64): void {
-    if (FINDER_F4_ENABLED) {
-      const params = new URLSearchParams(page.url.searchParams);
-      params.set('selected', id64);
-      // Until the new address arrives, the old one still names the system
-      // selected before: nothing is looked up for it meanwhile.
-      viewState.pendingSelection = id64;
-      void navigateWithAnchor(
-        exploreDestination(
-          serializeRankingSearchParams(viewState.rankingState, params),
-        ),
-      ).finally(() => {
-        if (viewState.pendingSelection === id64)
-          viewState.pendingSelection = null;
-      });
-    } else selectedSystem.set(id64);
+    const params = new URLSearchParams(page.url.searchParams);
+    params.set('selected', id64);
+    // Until the new address arrives, the old one still names the system
+    // selected before: nothing is looked up for it meanwhile.
+    viewState.pendingSelection = id64;
+    void navigateWithAnchor(
+      exploreDestination(
+        serializeRankingSearchParams(viewState.rankingState, params),
+      ),
+    ).finally(() => {
+      if (viewState.pendingSelection === id64)
+        viewState.pendingSelection = null;
+    });
   }
 
   async function clearAnchor(): Promise<void> {
@@ -691,9 +675,7 @@
       : viewState.rankingState;
     if (resultsChange) params.delete('offset');
     const destination = exploreDestination(
-      FINDER_F4_ENABLED
-        ? serializeRankingSearchParams(nextRankingState, params)
-        : stripRankingSearchParams(params),
+      serializeRankingSearchParams(nextRankingState, params),
     );
     // Applying the same draft still means one refresh. A changed query is
     // fetched by its observer exactly once after URL hydration.
@@ -724,7 +706,6 @@
         { ...viewState.rankingState, offset: 0 },
         anchor,
         {
-          enabled: FINDER_F4_ENABLED,
           radius: effectiveSearchRadius(
             nextRadius,
             committed,
@@ -739,11 +720,7 @@
           ? { ...next.request, body_filters: committed }
           : next.request;
         await queryClient.invalidateQueries({
-          queryKey: queryKeys.explore(
-            request,
-            anchorReference,
-            FINDER_F4_ENABLED ? next.pageSize : null,
-          ),
+          queryKey: queryKeys.explore(request, anchorReference, next.pageSize),
           exact: true,
           refetchType: 'none',
         });
@@ -760,7 +737,6 @@
 
   function followInspect(event: MouseEvent, id64: Id64): void {
     if (
-      !FINDER_F4_ENABLED ||
       event.button !== 0 ||
       event.metaKey ||
       event.ctrlKey ||
@@ -785,7 +761,6 @@
     results,
     anchor: () => anchor,
     mapPhase: () => mapPhase,
-    selectedValue: () => $selectedSystem.value,
   });
   const selectedId = $derived(selection.selectedId);
   // The result whose details are shown, while its line is on the page.
@@ -815,19 +790,17 @@
   });
   // The body counts of the result whose details are open: the same small
   // request, and the same cached answer, as the selected-system bar's name.
-  const selectedSummary = FINDER_F4_ENABLED
-    ? createQuery(() => {
-        const id64 = detailsFor;
-        return {
-          queryKey: queryKeys.systemSummary(id64),
-          queryFn: ({ signal }: { signal: AbortSignal }) =>
-            getSystemSummary(id64!, signal),
-          enabled: id64 !== null,
-          staleTime: Infinity,
-          retry: 0,
-        };
-      })
-    : undefined;
+  const selectedSummary = createQuery(() => {
+    const id64 = detailsFor;
+    return {
+      queryKey: queryKeys.systemSummary(id64),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        getSystemSummary(id64!, signal),
+      enabled: id64 !== null,
+      staleTime: Infinity,
+      retry: 0,
+    };
+  });
   const selectedMapSystem = $derived(selection.selectedMapSystem);
   const selectedMapName = $derived(selection.selectedMapName);
   const chosenSystem = $derived(selection.chosenSystem);
@@ -841,7 +814,7 @@
     if (!anchor || !results.data || results.isFetching) return;
     if (
       viewState.rankingState.archetype !== 'any' ||
-      (FINDER_F4_ENABLED && !currentResponse) ||
+      !currentResponse ||
       viewState.anchorSelectionRevision === 0 ||
       viewState.anchorSelectionRevision === viewState.focusedAnchorRevision
     )
@@ -869,7 +842,7 @@
       page.url.searchParams,
     );
     // The chosen star is selected, so the map flies to it.
-    if (FINDER_F4_ENABLED) params.set('selected', hit.id64);
+    params.set('selected', hit.id64);
     if (committedAnchor && viewState.rankingState.archetype === 'any')
       viewState.anchorSelectionRevision += 1;
     void navigateWithAnchor(
@@ -881,7 +854,6 @@
       ),
       { state: { anchor: committedAnchor } },
     );
-    if (committedAnchor && !FINDER_F4_ENABLED) selectedSystem.set(hit.id64);
   }
 
   function selectResult(system: ExploreSystem): void {
@@ -909,7 +881,6 @@
   /** A result's line was chosen: select it and show its details. */
   function openResult(event: Event, system: ExploreSystem): void {
     selectResult(system);
-    if (!FINDER_F4_ENABLED) return;
     detailsTrigger = event.currentTarget as HTMLButtonElement;
     detailsFor = system.id64;
   }
@@ -1023,11 +994,7 @@
   function inspectFromMap(id64: string): void {
     try {
       const parsed = parseId64(id64);
-      void navigateWithAnchor(
-        FINDER_F4_ENABLED
-          ? inspectHref(parsed, page.url)
-          : resolve(`/inspect?system=${parsed}`),
-      );
+      void navigateWithAnchor(inspectHref(parsed, page.url));
     } catch {
       // As above.
     }
@@ -1173,7 +1140,7 @@
           onchange={commitEconomy}
           rankingTools={bodyFilterTools}
         />
-      {:else if FINDER_F4_ENABLED}
+      {:else}
         <ArchetypePicker
           archetype={viewState.rankingState.archetype}
           minimumTier={viewState.rankingState.minimumTier}
@@ -1183,8 +1150,6 @@
           onMinimumTierChange={(minimumTier) => commitRanking({ minimumTier })}
           rankingTools={bodyFilterTools}
         />
-      {:else}
-        {@render bodyFilterTools()}
       {/if}
 
       {#if viewState.rankingNotice}
@@ -1281,8 +1246,7 @@
       bind:this={resultsSection}
       hidden={!resultsInFront}
       aria-labelledby="results-title"
-      aria-busy={viewState.hasResultsIntent &&
-        (FINDER_F4_ENABLED ? updatingResults : results.isFetching)}
+      aria-busy={viewState.hasResultsIntent && updatingResults}
     >
       {#if !viewState.finderPanelOpen}
         <button
@@ -1304,8 +1268,7 @@
                 : 'Systems'
               : typeNearAnchor && anchor
                 ? `${activeArchetypeLabel} near ${anchor.name}`
-                : FINDER_F4_ENABLED &&
-                    viewState.rankingState.archetype !== 'any'
+                : viewState.rankingState.archetype !== 'any'
                   ? `Galaxy-wide ${activeArchetypeLabel} ranking`
                   : anchor
                     ? `Near ${anchor.name}`
@@ -1314,14 +1277,14 @@
                       : 'Systems'}
           </h2>
         </div>
-        {#if FINDER_F4_ENABLED && displayedResults}
+        {#if displayedResults}
           <FinderResultRanking
             variant="summary"
             page={shownPage ?? displayedResults.page}
             archetype={displayedResults.finderState!.archetype}
             counting={countingMatches}
           />
-        {:else if !FINDER_F4_ENABLED}<span>{systems.length} shown</span>{/if}
+        {/if}
       </div>
 
       <div class="search-scope">
@@ -1357,7 +1320,7 @@
         />
       {/if}
 
-      {#if FINDER_F4_ENABLED && viewState.hasResultsIntent}
+      {#if viewState.hasResultsIntent}
         <div role="status" aria-live="polite" class="ranking-status">
           {#if updatingResults}
             <p>
@@ -1458,28 +1421,6 @@
 
       {#if !viewState.hasResultsIntent}
         <!-- Hidden: before a search the map is in front. -->
-      {:else if !FINDER_F4_ENABLED && results.isPending}
-        <div class="state-card" role="status">
-          <Sparkles aria-hidden="true" />
-          <p>Building a real-system shortlist…</p>
-        </div>
-      {:else if !FINDER_F4_ENABLED && results.isError && (reviewLabRun || systems.length === 0)}
-        <div class="state-card error" role="alert">
-          <p>Discovery results could not be loaded.</p>
-          <button
-            class="secondary-button"
-            type="button"
-            onclick={() => results.refetch()}>Retry search</button
-          >
-        </div>
-      {:else if !FINDER_F4_ENABLED && reviewLabRun && results.data?.results.length === 0}
-        <div class="state-card" role="status">
-          <p>No systems match this discovery area.</p>
-        </div>
-      {:else if !FINDER_F4_ENABLED && systems.length === 0}
-        <div class="state-card">
-          <p>No systems match this discovery area. Choose another anchor.</p>
-        </div>
       {:else}
         {#if systems.length > 0 && !economyAnswer}
           <div class="result-columns" aria-hidden="true">
@@ -1519,31 +1460,26 @@
                 class="result-select"
                 type="button"
                 data-result-select
-                data-inspect-popout-trigger={FINDER_F4_ENABLED ? '' : undefined}
-                aria-haspopup={FINDER_F4_ENABLED ? 'dialog' : undefined}
+                data-inspect-popout-trigger
+                aria-haspopup="dialog"
                 aria-pressed={$selectedSystem.value === system.id64}
                 onclick={(event) => openResult(event, system)}
                 onkeydown={(event) => handleResultKeydown(event, system)}
               >
                 <span class="result-title"
-                  ><strong
-                    id={FINDER_F4_ENABLED
-                      ? `finder-result-heading-${system.id64}`
-                      : undefined}
+                  ><strong id={`finder-result-heading-${system.id64}`}
                     >{system.name ?? `System ${system.id64}`}</strong
                   >
                   <span class="result-subline"
                     >{#if system.main_star_type}<span
                         >{starClassLabel(system.main_star_type)}</span
-                      >{/if}{#if FINDER_F4_ENABLED && system.claim_status === 'claim_ended_unknown'}<span
+                      >{/if}{#if system.claim_status === 'claim_ended_unknown'}<span
                         class="claim-chip">Claim ended?</span
                       >{/if}</span
                   ></span
                 >
                 <span class="result-distance"
-                  >{#if system.distance != null}{FINDER_F4_ENABLED
-                      ? `${system.distance.toFixed(2)} LY`
-                      : `${system.distance.toFixed(1)} ly`}{/if}</span
+                  >{#if system.distance != null}{`${system.distance.toFixed(2)} LY`}{/if}</span
                 >
                 {#if economySystem && economyAnswer}
                   <span class="result-facts"
@@ -1598,12 +1534,8 @@
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
                 <a
                   class="inspect-link secondary-button"
-                  href={FINDER_F4_ENABLED
-                    ? inspectHref(system.id64, page.url)
-                    : resolve(`/inspect?system=${system.id64}`)}
-                  onclick={FINDER_F4_ENABLED
-                    ? (event) => followInspect(event, system.id64)
-                    : undefined}
+                  href={inspectHref(system.id64, page.url)}
+                  onclick={(event) => followInspect(event, system.id64)}
                   aria-label={`Inspect ${system.name ?? system.id64}`}
                 >
                   Inspect <ArrowRight aria-hidden="true" size={16} />
@@ -1629,98 +1561,80 @@
                   {/if}
                 </div>
               {/if}
-              {#if !FINDER_F4_ENABLED && selectedId === system.id64}
-                <!-- The selected result's actions, under its line. -->
-                <div class="result-details">
-                  <div class="result-detail-actions">
-                    <button
-                      type="button"
-                      class="result-map-action secondary-button pill-action"
-                      data-result-map-open
-                      aria-controls="explore-map-window"
-                      disabled={!chosenSystem}
-                      onclick={(event) => showMap(event, system)}
-                      >Show on map</button
-                    >
-                  </div>
-                </div>
-              {/if}
             </li>
           {/each}
         </ul>
       {/if}
-      {#if FINDER_F4_ENABLED}
-        <!-- The chosen result's details: a pop-out over the end of the
-             results' lines. Choosing another line shows that one instead. -->
-        <InspectPopout
-          id="explore-result-details"
-          title={economyAnswer
-            ? `Why here? ${detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}`
-            : (detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`)}
-          kind="result"
-          open={detailsSystem !== undefined}
-          trigger={detailsTrigger}
-          inside={resultsSection}
-          onclose={() => (detailsFor = null)}
-        >
-          {#if detailsSystem}
-            {@const system = detailsSystem}
-            <div class="result-popout" data-result-details={system.id64}>
-              <p class="result-popout-where">{resultWhere(system)}</p>
-              {#if economyRows.get(system.id64) && economyAnswer}
-                {@const claimNote = claimNoteWords(system)}
-                {#if claimNote}
-                  <p class="claim-note">{claimNote}</p>
-                {/if}
-                <EconomyWhy
-                  system={economyRows.get(system.id64)!}
-                  context={economyAnswer.economy}
-                />
-              {:else if rankedList}
-                <FinderResultRanking
-                  variant="row"
-                  {system}
-                  archetype={displayedResults!.finderState!.archetype}
-                  bodiesKnown={bodiesKnownText(
-                    selectedSummary?.data?.loadedBodyCount ?? system.body_count,
-                    selectedSummary?.data?.sourceBodyCount,
-                  )}
-                />
-                {#if system.body_count !== 0}
-                  <ArchetypeExplanation
-                    {system}
-                    expected={system.ranking_provenance ?? null}
-                    archetype={displayedResults!.finderState!.archetype}
-                  />
-                {/if}
+      <!-- The chosen result's details: a pop-out over the end of the
+           results' lines. Choosing another line shows that one instead. -->
+      <InspectPopout
+        id="explore-result-details"
+        title={economyAnswer
+          ? `Why here? ${detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}`
+          : (detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`)}
+        kind="result"
+        open={detailsSystem !== undefined}
+        trigger={detailsTrigger}
+        inside={resultsSection}
+        onclose={() => (detailsFor = null)}
+      >
+        {#if detailsSystem}
+          {@const system = detailsSystem}
+          <div class="result-popout" data-result-details={system.id64}>
+            <p class="result-popout-where">{resultWhere(system)}</p>
+            {#if economyRows.get(system.id64) && economyAnswer}
+              {@const claimNote = claimNoteWords(system)}
+              {#if claimNote}
+                <p class="claim-note">{claimNote}</p>
               {/if}
-              <div class="result-detail-actions">
-                <button
-                  type="button"
-                  class="result-map-action secondary-button pill-action"
-                  data-result-map-open
-                  aria-controls="explore-map-window"
-                  disabled={!chosenSystem}
-                  onclick={(event) => showMapFromDetails(event, system)}
-                  >Show on map</button
-                >
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
-                <a
-                  class="inspect-link secondary-button"
-                  href={inspectHref(system.id64, page.url)}
-                  onclick={(event) => followInspect(event, system.id64)}
-                >
-                  Inspect <ArrowRight aria-hidden="true" size={16} />
-                </a>
-                <!-- eslint-enable svelte/no-navigation-without-resolve -->
-              </div>
-              <!-- The line's own Pin, Compare and Watch are under the pop-out. -->
-              <SystemActions {system} />
+              <EconomyWhy
+                system={economyRows.get(system.id64)!}
+                context={economyAnswer.economy}
+              />
+            {:else if rankedList}
+              <FinderResultRanking
+                variant="row"
+                {system}
+                archetype={displayedResults!.finderState!.archetype}
+                bodiesKnown={bodiesKnownText(
+                  selectedSummary.data?.loadedBodyCount ?? system.body_count,
+                  selectedSummary.data?.sourceBodyCount,
+                )}
+              />
+              {#if system.body_count !== 0}
+                <ArchetypeExplanation
+                  {system}
+                  expected={system.ranking_provenance ?? null}
+                  archetype={displayedResults!.finderState!.archetype}
+                />
+              {/if}
+            {/if}
+            <div class="result-detail-actions">
+              <button
+                type="button"
+                class="result-map-action secondary-button pill-action"
+                data-result-map-open
+                aria-controls="explore-map-window"
+                disabled={!chosenSystem}
+                onclick={(event) => showMapFromDetails(event, system)}
+                >Show on map</button
+              >
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+              <a
+                class="inspect-link secondary-button"
+                href={inspectHref(system.id64, page.url)}
+                onclick={(event) => followInspect(event, system.id64)}
+              >
+                Inspect <ArrowRight aria-hidden="true" size={16} />
+              </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </div>
-          {/if}
-        </InspectPopout>
-      {/if}
-      {#if FINDER_F4_ENABLED && displayedResults}
+            <!-- The line's own Pin, Compare and Watch are under the pop-out. -->
+            <SystemActions {system} />
+          </div>
+        {/if}
+      </InspectPopout>
+      {#if displayedResults}
         <nav class="result-paging" aria-label="Result pages">
           <button
             type="button"
@@ -1969,12 +1883,9 @@
             <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
             <a
               class="inspect-map-action"
-              href={FINDER_F4_ENABLED
-                ? inspectHref(selectedMapSystem.id64, page.url)
-                : resolve(`/inspect?system=${selectedMapSystem.id64}`)}
-              onclick={FINDER_F4_ENABLED
-                ? (event) => followInspect(event, selectedMapSystem!.id64)
-                : undefined}><span>Inspect {selectedMapName}</span></a
+              href={inspectHref(selectedMapSystem.id64, page.url)}
+              onclick={(event) => followInspect(event, selectedMapSystem!.id64)}
+              ><span>Inspect {selectedMapName}</span></a
             >
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
             <a href={resolve(`/plan?system=${selectedMapSystem.id64}`)}
@@ -2466,15 +2377,6 @@
   }
   .details-toggle[aria-expanded='true'] :global(.details-chevron) {
     transform: rotate(180deg);
-  }
-  .result-details {
-    grid-column: 1 / -1;
-    display: grid;
-    gap: 0.5rem;
-    padding: 0 1rem 0.85rem;
-  }
-  .result-details :global(.ranking-facts) {
-    margin: 0;
   }
   .result-detail-actions {
     display: flex;

@@ -635,7 +635,7 @@ recorded answer fails the journey. To run them, in `apps/web`, in two
 terminals:
 
 ```bash
-VITE_FINDER_F4_ENABLED=1 pnpm build && pnpm preview --port 4174
+pnpm build && pnpm preview --port 4174
 ```
 
 ```bash

@@ -7,8 +7,7 @@
  * `offset` (and, once slice 2 defines the contract, `weight`), decides which
  * request a state produces, and applies the one exclusive 1,000 navigation
  * ceiling to every mode *from the URL alone, before any request is issued*.
- * Rendering, history effects and hydration live in the Explore feature behind
- * the default-off `FINDER_F4_ENABLED` gate.
+ * Rendering, history effects and hydration live in the Explore feature.
  */
 import type {
   ArchetypeRankingsRequest,
@@ -29,8 +28,6 @@ import {
   type FinderMinimumTier,
 } from './archetypes';
 import {
-  DEFAULT_REACH,
-  DEFAULT_SEARCH_RADIUS,
   effectiveSearchRadius,
   normalizeReach,
   normalizeSearchRadius,
@@ -62,9 +59,6 @@ export const DEFAULT_PAGE_SIZE = 50;
  * the API client's `FINDER_NAVIGATION_LIMIT`: Find counts and pages to 1,000.
  */
 export const NAVIGATION_LIMIT = 1_000;
-
-/** Today's live Explore page size, preserved exactly in a disabled build. */
-export const LEGACY_EXPLORE_PAGE_SIZE = 24;
 
 export const RANKING_URL_PARAMETERS = [
   'archetype',
@@ -405,8 +399,8 @@ export function hasRankingSearchParams(params: URLSearchParams): boolean {
 }
 
 /**
- * Disabled-build canonical form: every F4 parameter removed, `selected`,
- * `system` and unrelated parameters preserved in their original order.
+ * Every ranking parameter removed; `selected`, `system` and unrelated
+ * parameters preserved in their original order.
  */
 export function stripRankingSearchParams(
   params: URLSearchParams,
@@ -468,39 +462,6 @@ export function rankingWireWindow(
 }
 
 /**
- * Explore request derivation for the default-off ranking path:
- * anchored → distance-sorted bounded-radius search, otherwise a 24-row galaxy-wide
- * development ranking. It carries no F4 field and no tier floor.
- */
-export function legacyExploreRequest(
-  anchor: AnchorCoordinates | null | undefined,
-  radius: SearchRadius = DEFAULT_SEARCH_RADIUS,
-  reach: Reach = DEFAULT_REACH,
-): ExploreSearchRequest {
-  const coords = anchoredCoordinates(anchor);
-  if (coords) {
-    return {
-      reference_coords: coords,
-      filters: {
-        distance: { min: 0, max: normalizeSearchRadius(radius) },
-        economy: 'any',
-      },
-      sort_by: 'distance',
-      size: LEGACY_EXPLORE_PAGE_SIZE,
-      from: 0,
-      reach_ly: normalizeReach(reach),
-    };
-  }
-  return {
-    galaxy_wide: true,
-    sort_by: 'development',
-    size: LEGACY_EXPLORE_PAGE_SIZE,
-    from: 0,
-    reach_ly: normalizeReach(reach),
-  };
-}
-
-/**
  * The Any search's "Show only" floor as a Best Colony Potential score, or
  * `null` when it shows all systems (or a colony type is picked).
  */
@@ -514,16 +475,11 @@ export function anyMinimumScore(
   ];
 }
 
-/**
- * Choose the request for a ranking state. With the gate disabled the rankings
- * branch is unreachable: every state, including one hydrated from a
- * hand-authored archetype URL, yields today's local-search request.
- */
+/** Choose the request for a ranking state. */
 export function selectFinderRequest(
   input: Partial<FinderRankingState> | null | undefined,
   anchor: AnchorCoordinates | null | undefined,
   options: {
-    enabled: boolean;
     radius?: SearchRadius;
     reach?: Reach;
     /** Body filters are set; they go with the request the caller sends. */
@@ -531,13 +487,6 @@ export function selectFinderRequest(
   },
 ): FinderRequest {
   const reach = normalizeReach(options.reach);
-  if (!options.enabled) {
-    return {
-      kind: 'any',
-      request: legacyExploreRequest(anchor, options.radius, reach),
-      pageSize: LEGACY_EXPLORE_PAGE_SIZE,
-    };
-  }
   const state = normalizeRankingState(input);
   const window = rankingWireWindow(state);
   if (state.archetype === ANY_ARCHETYPE) {

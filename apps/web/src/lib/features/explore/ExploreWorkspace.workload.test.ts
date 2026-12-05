@@ -20,22 +20,16 @@ import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import ExploreWorkloadTestHost from './ExploreWorkloadTestHost.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
 
-const { page, featureGate, goto } = vi.hoisted(() => ({
+const { page, goto } = vi.hoisted(() => ({
   page: {
     url: new URL('http://localhost/explore'),
     state: {} as App.PageState,
   },
-  featureGate: { enabled: false },
   goto: vi.fn(),
 }));
 
 vi.mock('$app/state', () => ({ page }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/config', () => ({
-  get FINDER_F4_ENABLED() {
-    return featureGate.enabled;
-  },
-}));
 // Almanac's map needs a graphics card; the stand-in keeps what it is given.
 vi.mock(
   '@elite-dangerous-almanac/galaxy-map',
@@ -199,298 +193,284 @@ describe('Explore load and interaction work budget', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([false, true])(
-    'pins real load and interaction counts with F4=%s',
-    async (enabled) => {
-      featureGate.enabled = enabled;
-      const settle = async () => {
-        for (let round = 0; round < 4; round += 1) {
-          await vi.advanceTimersByTimeAsync(200);
-          await tick();
-        }
-      };
-      const theMap = () => fakeMaps[0] as FakeMap;
-      const work = () => ({
-        maps: fakeMaps.length,
-        // Times the map was emptied, handed systems, flown, and its panel
-        // opened.
-        fills: theMap().fills,
-        adds: theMap().adds,
-        flights: theMap().flights.length,
-        panelOpenings: theMap().opened.length,
-        onTheMap: theMap().systemCount(),
-        activeQueries: queryClient
-          .getQueryCache()
-          .getAll()
-          .filter((query) => query.getObserversCount() > 0).length,
-        api: {
-          finder: vi.mocked(api.searchExploreSystems).mock.calls.length,
-          rankings: vi.mocked(api.getArchetypeRankings).mock.calls.length,
-          stars: vi.mocked(api.getCatalogueViewportSystems).mock.calls.length,
-          selected: vi.mocked(api.getSystem).mock.calls.length,
-          summary: vi.mocked(api.getSystemSummary).mock.calls.length,
-          autocomplete: vi.mocked(api.autocompleteSystems).mock.calls.length,
-          travel: vi.mocked(api.getCommanderTravelHeatmap).mock.calls.length,
-          journalSummary: vi.mocked(api.getCommanderJournalSummary).mock.calls
-            .length,
-          auth: vi.mocked(api.getAuthSession).mock.calls.length,
-        },
-      });
-      const viewState = new ExploreViewState(
-        () => page,
-        enabled,
-        applicationStores,
-      );
-      // The map is always on screen beside the Finder panel.
-      const mounted = render(ExploreWorkloadTestHost, {
-        viewState,
-        installPage(model) {
-          Object.defineProperties(page, {
-            url: {
-              configurable: true,
-              get: () => model.url,
-              set: (value: URL) => {
-                model.url = value;
-              },
-            },
-            state: {
-              configurable: true,
-              get: () => model.state,
-              set: (value: App.PageState) => {
-                model.state = value;
-              },
-            },
-          });
-        },
-      });
-      await vi.dynamicImportSettled();
-      await settle();
-
-      // Opening Explore: the map starts with nothing on it and nothing is
-      // asked of Find or of the galaxy data.
-      expect(
-        screen.getByText('Search for a system above to see what is near it.'),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('list', { name: 'System results' }),
-      ).not.toBeInTheDocument();
-      expect(document.querySelectorAll('canvas')).toHaveLength(1);
-      const loaded = work();
-
-      vi.mocked(api.autocompleteSystems).mockResolvedValueOnce({
-        results: [
-          { id64: systems[1].id64, name: 'Workload 2', x: 20, y: 2, z: 40 },
-        ],
-      });
-      await fireEvent.input(
-        screen.getByRole('combobox', { name: 'System name' }),
-        { target: { value: 'Workload 2' } },
-      );
-      await settle();
-      await fireEvent.click(screen.getByRole('option', { name: /Workload 2/ }));
-      await settle();
-      expect(
-        screen.getByRole('heading', { name: 'Near Workload 2' }),
-      ).toBeInTheDocument();
-      const anchored = work();
-
-      await fireEvent.click(
-        within(screen.getByRole('list', { name: 'System results' })).getByRole(
-          'button',
-          { name: /^Workload 1\b/ },
-        ),
-      );
-      await settle();
-      const selected = work();
-      // The selected system and the one star within 15 ly of it.
-      expect(theMap().getSelection()?.name).toBe('Workload 1');
-      expect(theMap().namesIn('M class star')).toEqual(['Workload neighbour']);
-
-      // The same answers come again: asked for once more, and nothing on the
-      // map is emptied, filled, reopened or flown.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.all });
-      await settle();
-      const refreshed = work();
-      expect({ ...refreshed, api: null }).toEqual({ ...selected, api: null });
-
-      // A quiescent page must not restart work.
-      for (let sample = 0; sample < 24; sample += 1) {
-        await vi.advanceTimersByTimeAsync(500);
+  it('pins real load and interaction counts', async () => {
+    const settle = async () => {
+      for (let round = 0; round < 4; round += 1) {
+        await vi.advanceTimersByTimeAsync(200);
         await tick();
       }
-      expect(work()).toEqual(refreshed);
+    };
+    const theMap = () => fakeMaps[0] as FakeMap;
+    const work = () => ({
+      maps: fakeMaps.length,
+      // Times the map was emptied, handed systems, flown, and its panel
+      // opened.
+      fills: theMap().fills,
+      adds: theMap().adds,
+      flights: theMap().flights.length,
+      panelOpenings: theMap().opened.length,
+      onTheMap: theMap().systemCount(),
+      activeQueries: queryClient
+        .getQueryCache()
+        .getAll()
+        .filter((query) => query.getObserversCount() > 0).length,
+      api: {
+        finder: vi.mocked(api.searchExploreSystems).mock.calls.length,
+        rankings: vi.mocked(api.getArchetypeRankings).mock.calls.length,
+        stars: vi.mocked(api.getCatalogueViewportSystems).mock.calls.length,
+        selected: vi.mocked(api.getSystem).mock.calls.length,
+        summary: vi.mocked(api.getSystemSummary).mock.calls.length,
+        autocomplete: vi.mocked(api.autocompleteSystems).mock.calls.length,
+        travel: vi.mocked(api.getCommanderTravelHeatmap).mock.calls.length,
+        journalSummary: vi.mocked(api.getCommanderJournalSummary).mock.calls
+          .length,
+        auth: vi.mocked(api.getAuthSession).mock.calls.length,
+      },
+    });
+    const viewState = new ExploreViewState(() => page, applicationStores);
+    // The map is always on screen beside the Finder panel.
+    const mounted = render(ExploreWorkloadTestHost, {
+      viewState,
+      installPage(model) {
+        Object.defineProperties(page, {
+          url: {
+            configurable: true,
+            get: () => model.url,
+            set: (value: URL) => {
+              model.url = value;
+            },
+          },
+          state: {
+            configurable: true,
+            get: () => model.state,
+            set: (value: App.PageState) => {
+              model.state = value;
+            },
+          },
+        });
+      },
+    });
+    await vi.dynamicImportSettled();
+    await settle();
+
+    // Opening Explore: the map starts with nothing on it and nothing is
+    // asked of Find or of the galaxy data.
+    expect(
+      screen.getByText('Search for a system above to see what is near it.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('list', { name: 'System results' }),
+    ).not.toBeInTheDocument();
+    expect(document.querySelectorAll('canvas')).toHaveLength(1);
+    const loaded = work();
+
+    vi.mocked(api.autocompleteSystems).mockResolvedValueOnce({
+      results: [
+        { id64: systems[1].id64, name: 'Workload 2', x: 20, y: 2, z: 40 },
+      ],
+    });
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Workload 2' } },
+    );
+    await settle();
+    await fireEvent.click(screen.getByRole('option', { name: /Workload 2/ }));
+    await settle();
+    expect(
+      screen.getByRole('heading', { name: 'Near Workload 2' }),
+    ).toBeInTheDocument();
+    const anchored = work();
+
+    await fireEvent.click(
+      within(screen.getByRole('list', { name: 'System results' })).getByRole(
+        'button',
+        { name: /^Workload 1\b/ },
+      ),
+    );
+    await settle();
+    const selected = work();
+    // The selected system and the one star within 15 ly of it.
+    expect(theMap().getSelection()?.name).toBe('Workload 1');
+    expect(theMap().namesIn('M class star')).toEqual(['Workload neighbour']);
+
+    // The same answers come again: asked for once more, and nothing on the
+    // map is emptied, filled, reopened or flown.
+    await queryClient.invalidateQueries({ queryKey: queryKeys.all });
+    await settle();
+    const refreshed = work();
+    expect({ ...refreshed, api: null }).toEqual({ ...selected, api: null });
+
+    // A quiescent page must not restart work.
+    for (let sample = 0; sample < 24; sample += 1) {
+      await vi.advanceTimersByTimeAsync(500);
+      await tick();
+    }
+    expect(work()).toEqual(refreshed);
+    expect(fakeMaps).toHaveLength(1);
+    expect(theMap().disposed).toBe(false);
+
+    const quiet = {
+      rankings: 0,
+      selected: 0,
+      summary: 0,
+      travel: 0,
+      journalSummary: 0,
+      auth: 0,
+    };
+    expect(loaded).toEqual({
+      maps: 1,
+      // The map is handed its (empty) contents once, when it is ready.
+      fills: 1,
+      adds: 1,
+      flights: 0,
+      panelOpenings: 0,
+      onTheMap: 0,
+      // Watched but not asked: nobody is signed in and nothing is chosen.
+      // With the type picker on, one more is watched and not asked: the
+      // count of a page that the API answered before counting its
+      // matches, which no page here is. The watchlist is not among them
+      // until a result's Watch button, or the Saved systems pop-out,
+      // needs it. With the type picker on, the selected result's body
+      // counts are watched too, and asked for once a result is chosen.
+      activeQueries: 8,
+      api: { ...quiet, finder: 0, stars: 0, autocomplete: 0 },
+    });
+    // Choosing a star to search near: one search and one request for its
+    // stars. The star is shown and flown to at once, from the position
+    // its suggestion came with, before the search has answered. Its star
+    // class comes with its stars a moment later: it is taken off and put
+    // back in its class's colour, which is a second fill, add, flight and
+    // panel opening. (With the type picker on, what Find says of the star
+    // comes while the map is still flying there. The flight is left
+    // alone: the panel is opened again for it on landing.)
+    expect(anchored).toEqual({
+      maps: 1,
+      fills: 2,
+      adds: 3,
+      flights: 2,
+      panelOpenings: 2,
+      onTheMap: 1,
+      activeQueries: 9,
+      api: { ...quiet, finder: 1, stars: 1, autocomplete: 1 },
+    });
+    // Selecting a result: no new search. The map is emptied once, to take
+    // the last system off, then handed the new one and, when they arrive,
+    // its stars: one flight, the panel opened once.
+    expect(selected).toEqual({
+      maps: 1,
+      fills: anchored.fills + 1,
+      adds: anchored.adds + 2,
+      flights: anchored.flights + 1,
+      panelOpenings: anchored.panelOpenings + 1,
+      onTheMap: 2,
+      // With the type picker on, the selected result is watched by id,
+      // and so is the count that may be asked for later; its details open
+      // in a pop-out, which asks once for how many of its bodies are known.
+      activeQueries: 10,
+      api: {
+        ...quiet,
+        finder: 1,
+        stars: 2,
+        autocomplete: 1,
+        summary: 1,
+      },
+    });
+    // Everything on screen asked for once more, and the map untouched.
+    expect(refreshed).toEqual({
+      ...selected,
+      api: {
+        ...quiet,
+        finder: 2,
+        stars: 3,
+        autocomplete: 2,
+        summary: 2,
+      },
+    });
+
+    const assertCleanup = async () => {
+      // Show on map, then hiding and showing the Finder: the one map stays
+      // and nothing is asked for again.
+      const opener = document.querySelector<HTMLButtonElement>(
+        '[data-explore-map-open]',
+      )!;
+      await fireEvent.click(opener);
+      await settle();
+      const visible = work();
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Hide Finder' }),
+      );
+      await settle();
+      expect(viewState.finderPanelOpen).toBe(false);
+      expect(work()).toEqual(visible);
+      expect(document.querySelectorAll('canvas')).toHaveLength(1);
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Show Finder' }),
+      );
+      await settle();
+      expect(viewState.finderPanelOpen).toBe(true);
+      expect(work()).toEqual(visible);
+
+      mounted.unmount();
+      await settle();
+      expect(document.querySelectorAll('canvas')).toHaveLength(0);
       expect(fakeMaps).toHaveLength(1);
-      expect(theMap().disposed).toBe(false);
+      expect(theMap().disposed).toBe(true);
+      expect(work().activeQueries).toBe(0);
+      expect(work().api).toEqual(visible.api);
+    };
 
-      const quiet = {
-        rankings: 0,
-        selected: 0,
-        summary: 0,
-        travel: 0,
-        journalSummary: 0,
-        auth: 0,
+    // Paging the list, or a search that fails, is no business of the map:
+    // the selected system stays on it, untouched.
+    const mapWork = () => {
+      const current = work();
+      return {
+        fills: current.fills,
+        adds: current.adds,
+        flights: current.flights,
+        panelOpenings: current.panelOpenings,
+        onTheMap: current.onTheMap,
+        stars: current.api.stars,
       };
-      expect(loaded).toEqual({
-        maps: 1,
-        // The map is handed its (empty) contents once, when it is ready.
-        fills: 1,
-        adds: 1,
-        flights: 0,
-        panelOpenings: 0,
-        onTheMap: 0,
-        // Watched but not asked: nobody is signed in and nothing is chosen.
-        // With the type picker on, one more is watched and not asked: the
-        // count of a page that the API answered before counting its
-        // matches, which no page here is. The watchlist is not among them
-        // until a result's Watch button, or the Saved systems pop-out,
-        // needs it. With the type picker on, the selected result's body
-        // counts are watched too, and asked for once a result is chosen.
-        activeQueries: enabled ? 8 : 6,
-        api: { ...quiet, finder: 0, stars: 0, autocomplete: 0 },
-      });
-      // Choosing a star to search near: one search and one request for its
-      // stars. The star is shown and flown to at once, from the position
-      // its suggestion came with, before the search has answered. Its star
-      // class comes with its stars a moment later: it is taken off and put
-      // back in its class's colour, which is a second fill, add, flight and
-      // panel opening. (With the type picker on, what Find says of the star
-      // comes while the map is still flying there. The flight is left
-      // alone: the panel is opened again for it on landing.)
-      expect(anchored).toEqual({
-        maps: 1,
-        fills: 2,
-        adds: 3,
-        flights: 2,
-        panelOpenings: 2,
-        onTheMap: 1,
-        activeQueries: enabled ? 9 : 7,
-        api: { ...quiet, finder: 1, stars: 1, autocomplete: 1 },
-      });
-      // Selecting a result: no new search. The map is emptied once, to take
-      // the last system off, then handed the new one and, when they arrive,
-      // its stars: one flight, the panel opened once.
-      expect(selected).toEqual({
-        maps: 1,
-        fills: anchored.fills + 1,
-        adds: anchored.adds + 2,
-        flights: anchored.flights + 1,
-        panelOpenings: anchored.panelOpenings + 1,
-        onTheMap: 2,
-        // With the type picker on, the selected result is watched by id,
-        // and so is the count that may be asked for later; its details open
-        // in a pop-out, which asks once for how many of its bodies are known.
-        activeQueries: enabled ? 10 : 7,
-        api: {
-          ...quiet,
-          finder: 1,
-          stars: 2,
-          autocomplete: 1,
-          summary: enabled ? 1 : 0,
-        },
-      });
-      // Everything on screen asked for once more, and the map untouched.
-      expect(refreshed).toEqual({
-        ...selected,
-        api: {
-          ...quiet,
-          finder: 2,
-          stars: 3,
-          autocomplete: 2,
-          summary: enabled ? 2 : 0,
-        },
-      });
-
-      const assertCleanup = async () => {
-        // Show on map, then hiding and showing the Finder: the one map stays
-        // and nothing is asked for again.
-        const opener = document.querySelector<HTMLButtonElement>(
-          '[data-explore-map-open]',
-        )!;
-        await fireEvent.click(opener);
-        await settle();
-        const visible = work();
-        await fireEvent.click(
-          screen.getByRole('button', { name: 'Hide Finder' }),
-        );
-        await settle();
-        expect(viewState.finderPanelOpen).toBe(false);
-        expect(work()).toEqual(visible);
-        expect(document.querySelectorAll('canvas')).toHaveLength(1);
-        await fireEvent.click(
-          screen.getByRole('button', { name: 'Show Finder' }),
-        );
-        await settle();
-        expect(viewState.finderPanelOpen).toBe(true);
-        expect(work()).toEqual(visible);
-
-        mounted.unmount();
-        await settle();
-        expect(document.querySelectorAll('canvas')).toHaveLength(0);
-        expect(fakeMaps).toHaveLength(1);
-        expect(theMap().disposed).toBe(true);
-        expect(work().activeQueries).toBe(0);
-        expect(work().api).toEqual(visible.api);
-      };
-
-      if (!enabled) {
-        await assertCleanup();
-        return;
-      }
-
-      // Paging the list, or a search that fails, is no business of the map:
-      // the selected system stays on it, untouched.
-      const mapWork = () => {
-        const current = work();
-        return {
-          fills: current.fills,
-          adds: current.adds,
-          flights: current.flights,
-          panelOpenings: current.panelOpenings,
-          onTheMap: current.onTheMap,
-          stars: current.api.stars,
-        };
-      };
-      const beforePaging = mapWork();
-      await fireEvent.change(
-        screen.getByRole('spinbutton', { name: 'Results per page' }),
-        { target: { value: '1' } },
-      );
-      await settle();
-      await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-      await settle();
-      await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-      await settle();
-      vi.mocked(api.searchExploreSystems).mockRejectedValueOnce(
-        new api.ApiError(503, '/api/local/search', {
-          detail: 'Fixture temporarily unavailable',
-        }),
-      );
-      await fireEvent.change(
-        screen.getByRole('combobox', { name: 'Colony type' }),
-        { target: { value: 'manufacturing_hub' } },
-      );
-      await settle();
-      expect(
-        screen.getByRole('heading', {
-          name: 'Ranking temporarily unavailable',
-        }),
-      ).toBeInTheDocument();
-      await fireEvent.change(
-        screen.getByRole('combobox', { name: 'Colony type' }),
-        { target: { value: 'any' } },
-      );
-      await settle();
-      expect(mapWork()).toEqual(beforePaging);
-      expect(theMap().getSelection()?.name).toBe('Workload 1');
-      // Five more searches (three pages, the failed type, back to Any), and
-      // still nothing asked of the galaxy data or of the map.
-      expect(work()).toEqual({
-        ...refreshed,
-        api: { ...refreshed.api, finder: 7 },
-      });
-      expect(api.getSystem).not.toHaveBeenCalled();
-      await assertCleanup();
-    },
-    30_000,
-  );
+    };
+    const beforePaging = mapWork();
+    await fireEvent.change(
+      screen.getByRole('spinbutton', { name: 'Results per page' }),
+      { target: { value: '1' } },
+    );
+    await settle();
+    await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await settle();
+    await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    await settle();
+    vi.mocked(api.searchExploreSystems).mockRejectedValueOnce(
+      new api.ApiError(503, '/api/local/search', {
+        detail: 'Fixture temporarily unavailable',
+      }),
+    );
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Colony type' }),
+      { target: { value: 'manufacturing_hub' } },
+    );
+    await settle();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Ranking temporarily unavailable',
+      }),
+    ).toBeInTheDocument();
+    await fireEvent.change(
+      screen.getByRole('combobox', { name: 'Colony type' }),
+      { target: { value: 'any' } },
+    );
+    await settle();
+    expect(mapWork()).toEqual(beforePaging);
+    expect(theMap().getSelection()?.name).toBe('Workload 1');
+    // Five more searches (three pages, the failed type, back to Any), and
+    // still nothing asked of the galaxy data or of the map.
+    expect(work()).toEqual({
+      ...refreshed,
+      api: { ...refreshed.api, finder: 7 },
+    });
+    expect(api.getSystem).not.toHaveBeenCalled();
+    await assertCleanup();
+  }, 30_000);
 });
