@@ -9,7 +9,6 @@
   import {
     ApiError,
     getSystem,
-    getSystemSummary,
     type AutocompleteSystem,
     type EconomyName,
     type ExploreSystem,
@@ -18,15 +17,12 @@
   import { auth } from '$lib/auth/auth';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import {
-    anyMinimumScore,
     hasRankingSearchParams,
     normalizeRankingState,
-    selectFinderRequest,
     serializeRankingSearchParams,
     stripRankingSearchParams,
     type FinderRankingState,
   } from './ranking-state';
-  import { archetypeLabel } from './archetypes';
   import { claimNoteWords } from './claim-note';
   import {
     ECONOMY_SEARCH_RADIUS_CAP_LY,
@@ -51,11 +47,7 @@
     navigateWithAnchor,
     readExploreAnchor,
   } from './navigation';
-  import ArchetypePicker from './ArchetypePicker.svelte';
-  import ArchetypeExplanation from './ArchetypeExplanation.svelte';
-  import { bodiesKnownText } from './bodies-known';
-  import FinderResultLine from './FinderResultLine.svelte';
-  import FinderResultRanking from './FinderResultRanking.svelte';
+  import ResultsSummary from './ResultsSummary.svelte';
   import BodyFilters from './BodyFilters.svelte';
   import { starClassLabel } from './star-label';
   import {
@@ -64,8 +56,6 @@
     type BodyFilterValues,
   } from './body-filters';
   import {
-    effectiveSearchRadius,
-    FILTERED_SEARCH_RADIUS_CAP_LY,
     normalizeReach,
     normalizeSearchRadius,
     REACH_OPTIONS,
@@ -91,10 +81,7 @@
   import ComparePanel from './ComparePanel.svelte';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SystemSearchBox from './SystemSearchBox.svelte';
-  import {
-    createFinderResults,
-    isEconomyResponse,
-  } from './finder-results.svelte';
+  import { createFinderResults } from './finder-results.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
   import { createSelectedSystem } from './selected-system.svelte';
 
@@ -129,43 +116,10 @@
     // response and observer keep their existing query ownership.
     viewState.resolvedAnchor = anchor;
   });
-  // A colony type searched near a system: nearest first, kept to the
-  // systems whose fit reaches the minimum tier.
-  const typeNearAnchor = $derived(
-    anchor !== null && viewState.rankingState.archetype !== 'any',
-  );
-  // Find by economy (the address says `by=economy`): systems in order for
-  // one economy, a pair or none, each with its card. It has no colony types
-  // and no tiers.
-  const economyMode = $derived(viewState.economyState.on);
-  // Any near a system, showing only systems of a tier or better.
-  const anyFloorNearAnchor = $derived(
-    !economyMode &&
-      anchor !== null &&
-      anyMinimumScore(viewState.rankingState) !== null,
-  );
-  // Body filters, a picked type and a "Show only" tier cap the anchored
-  // search at the API's filtered radius; the URL keeps the chosen radius so
-  // it resumes when they are taken off.
-  // Find by economy looks no further from a system than its own limit.
-  const effectiveRadius = $derived(
-    economyMode
-      ? economySearchRadius(viewState.radius)
-      : effectiveSearchRadius(
-          viewState.radius,
-          viewState.bodyFilters,
-          typeNearAnchor || anyFloorNearAnchor,
-        ),
-  );
-  const radiusCapped = $derived(
-    economyMode ||
-      typeNearAnchor ||
-      anyFloorNearAnchor ||
-      Object.keys(viewState.bodyFilters).length > 0,
-  );
-  const radiusCap = $derived(
-    economyMode ? ECONOMY_SEARCH_RADIUS_CAP_LY : FILTERED_SEARCH_RADIUS_CAP_LY,
-  );
+  // Find (Find by economy): systems in order for one economy, a pair or
+  // none, each with its card. It looks no further from a system than its
+  // own limit; the URL keeps the chosen radius.
+  const effectiveRadius = $derived(economySearchRadius(viewState.radius));
   // The system-name box, which lives in a file of its own.
   let searchBox = $state<ReturnType<typeof SystemSearchBox>>();
   // Saved systems and Compare open as pop-outs from the Finder panel, so
@@ -261,9 +215,6 @@
   const galaxyFiltered = $derived(
     !anchor && Object.keys(viewState.bodyFilters).length > 0,
   );
-  const radiusCappedByFilters = $derived(
-    !radiusDisabled && effectiveRadius !== viewState.radius,
-  );
   // Find's request, its results and their count live in a file of their own.
   const finder = createFinderResults({
     viewState: () => viewState,
@@ -291,15 +242,8 @@
         }
       : null,
   );
-  // The answer on screen, where it is one of Find by economy: its rows
-  // carry their cards. (While another search loads, the rows still shown
-  // may be of the other Find.)
-  const economyAnswer = $derived(
-    isEconomyResponse(displayedResults) ? displayedResults : null,
-  );
-  const economyRows = $derived(
-    new Map((economyAnswer?.results ?? []).map((row) => [row.id64, row])),
-  );
+  // The answer on screen: its rows carry their cards.
+  const economyAnswer = $derived(displayedResults ?? null);
   // The results whose details are open. A result's line says the most; its
   // details open under it, one by one.
   const openDetails = new SvelteSet<string>();
@@ -323,23 +267,6 @@
     guideOpen = false;
     findGuideSeen.set('seen');
   }
-  // The rows carry the Finder's scores (and the header names them) once the
-  // shown page is the one the picker asked for.
-  const rankedList = $derived(
-    displayedResults !== undefined &&
-      displayedResults !== null &&
-      economyAnswer === null &&
-      !(
-        viewState.rankingState.archetype === 'any' &&
-        displayedResults.finderState!.archetype !== 'any'
-      ),
-  );
-  const activeArchetypeLabel = $derived(
-    archetypeLabel(viewState.rankingState.archetype),
-  );
-  const galaxyFilteredNote = $derived(
-    galaxyFiltered ? ' · body filters within the best 10,000' : '',
-  );
   // Find by economy, in words: what is asked for, and where it looks.
   const economyAsked = $derived({
     economies: viewState.economyState.economies,
@@ -363,17 +290,6 @@
       filtered: galaxyFiltered,
     }),
   );
-  const resultsScope = $derived(
-    economyMode
-      ? economyScope
-      : typeNearAnchor && anchor
-        ? `Within ${effectiveRadius.toLocaleString('en-US')} LY of ${anchor.name} · ${activeArchetypeLabel} fit, minimum tier ${viewState.rankingState.minimumTier} · sorted by distance`
-        : viewState.rankingState.archetype !== 'any'
-          ? `Galaxy-wide · ranked by ${activeArchetypeLabel} fit · minimum tier ${viewState.rankingState.minimumTier}${galaxyFilteredNote}`
-          : anchor
-            ? `Within ${effectiveRadius.toLocaleString('en-US')} LY of ${anchor.name} ${anyFloorNearAnchor ? ` · tier ${viewState.rankingState.minimumTier} or better` : ''} · sorted by distance`
-            : `Galaxy-wide · best colony potential${galaxyFilteredNote}`,
-  );
   // Why a search by economy found nothing, as far as the page can tell.
   const economyEmptyWords = $derived(
     emptyWords({
@@ -387,31 +303,11 @@
   // words say why (the facts are still being worked out, and how far).
   const economyNotReady = $derived.by(() => {
     const error = results.error;
-    if (!economyMode || !(error instanceof ApiError) || error.status !== 503)
-      return null;
+    if (!(error instanceof ApiError) || error.status !== 503) return null;
     const body = error.body;
     const detail =
       body && typeof body === 'object' && 'detail' in body ? body.detail : null;
     return typeof detail === 'string' && detail ? detail : null;
-  });
-  const rankingDataNotReady = $derived.by(() => {
-    const error = results.error;
-    if (!(error instanceof ApiError) || error.status !== 503) return false;
-    const body = error.body;
-    const problem =
-      body &&
-      typeof body === 'object' &&
-      'detail' in body &&
-      body.detail &&
-      typeof body.detail === 'object'
-        ? body.detail
-        : body;
-    return (
-      !!problem &&
-      typeof problem === 'object' &&
-      'reason' in problem &&
-      problem.reason === 'finder_products_not_ready'
-    );
   });
 
   $effect(() => {
@@ -472,11 +368,10 @@
       return;
     viewState.rankingNotice =
       'Search anchor could not be restored; choose a system again.';
-    // An Any-mode link's pagination belonged to the nearby search; dropping
-    // the anchor must leave no results intent behind, or the page would run a
-    // galaxy-wide search the user never asked for. A picked archetype is a
-    // galaxy-wide ranking in its own right and keeps its parameters; so is
-    // a named economy.
+    // A link's pagination belonged to the nearby search; dropping the anchor
+    // must leave no results intent behind, or the page would run a search
+    // across the band the user never asked for. A named economy is a search
+    // across the band in its own right and keeps its parameters.
     let params = serializeExploreSearchParams(
       {
         near: null,
@@ -620,9 +515,7 @@
       state: { anchor: null, finderRequested: false },
     });
     viewState.rankingNotice = viewState.hasResultsIntent
-      ? economyMode
-        ? 'Showing the best systems anywhere in reach.'
-        : 'Showing the whole galaxy, best first.'
+      ? 'Showing the best systems anywhere in reach.'
       : '';
     searchBox?.focus();
   }
@@ -685,7 +578,7 @@
       if (resultsEnabled && resultsChange) await results.refetch();
       return;
     }
-    if (resultsChange && economyMode) {
+    if (resultsChange) {
       const next = selectEconomyRequest(
         viewState.economyState,
         { ...viewState.rankingState, offset: 0 },
@@ -701,30 +594,6 @@
         exact: true,
         refetchType: 'none',
       });
-    } else if (resultsChange) {
-      const next = selectFinderRequest(
-        { ...viewState.rankingState, offset: 0 },
-        anchor,
-        {
-          radius: effectiveSearchRadius(
-            nextRadius,
-            committed,
-            typeNearAnchor || anyFloorNearAnchor,
-          ),
-          reach: nextReach,
-          filtered: Object.keys(committed).length > 0,
-        },
-      );
-      if (next.kind === 'any') {
-        const request = Object.keys(committed).length
-          ? { ...next.request, body_filters: committed }
-          : next.request;
-        await queryClient.invalidateQueries({
-          queryKey: queryKeys.explore(request, anchorReference, next.pageSize),
-          exact: true,
-          refetchType: 'none',
-        });
-      }
     }
     await navigateWithAnchor(destination);
   }
@@ -788,19 +657,6 @@
       detailsFor = null;
     lastSelected = selected;
   });
-  // The body counts of the result whose details are open: the same small
-  // request, and the same cached answer, as the selected-system bar's name.
-  const selectedSummary = createQuery(() => {
-    const id64 = detailsFor;
-    return {
-      queryKey: queryKeys.systemSummary(id64),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        getSystemSummary(id64!, signal),
-      enabled: id64 !== null,
-      staleTime: Infinity,
-      retry: 0,
-    };
-  });
   const selectedMapSystem = $derived(selection.selectedMapSystem);
   const selectedMapName = $derived(selection.selectedMapName);
   const chosenSystem = $derived(selection.chosenSystem);
@@ -813,7 +669,6 @@
   $effect(() => {
     if (!anchor || !results.data || results.isFetching) return;
     if (
-      viewState.rankingState.archetype !== 'any' ||
       !currentResponse ||
       viewState.anchorSelectionRevision === 0 ||
       viewState.anchorSelectionRevision === viewState.focusedAnchorRevision
@@ -843,8 +698,7 @@
     );
     // The chosen star is selected, so the map flies to it.
     params.set('selected', hit.id64);
-    if (committedAnchor && viewState.rankingState.archetype === 'any')
-      viewState.anchorSelectionRevision += 1;
+    if (committedAnchor) viewState.anchorSelectionRevision += 1;
     void navigateWithAnchor(
       exploreDestination(
         serializeRankingSearchParams(
@@ -1133,24 +987,12 @@
         />
       {/snippet}
 
-      {#if economyMode}
-        <EconomyPicker
-          chosen={viewState.economyState}
-          near={anchor !== null}
-          onchange={commitEconomy}
-          rankingTools={bodyFilterTools}
-        />
-      {:else}
-        <ArchetypePicker
-          archetype={viewState.rankingState.archetype}
-          minimumTier={viewState.rankingState.minimumTier}
-          anyFloor={anchor !== null}
-          onArchetypeChange={(archetype) =>
-            commitRanking({ archetype, minimumTier: null })}
-          onMinimumTierChange={(minimumTier) => commitRanking({ minimumTier })}
-          rankingTools={bodyFilterTools}
-        />
-      {/if}
+      <EconomyPicker
+        chosen={viewState.economyState}
+        near={anchor !== null}
+        onchange={commitEconomy}
+        rankingTools={bodyFilterTools}
+      />
 
       {#if viewState.rankingNotice}
         <p role="status" class="ranking-status">{viewState.rankingNotice}</p>
@@ -1165,16 +1007,15 @@
             disabled={radiusDisabled}
             aria-describedby={radiusDisabled
               ? 'search-radius-disabled'
-              : radiusCapped
-                ? 'search-radius-capped'
-                : undefined}
+              : 'search-radius-capped'}
             onchange={(event) =>
               commitRadius(Number(event.currentTarget.value))}
           >
             {#each SEARCH_RADIUS_OPTIONS as option (option)}
               <option
                 value={option}
-                disabled={!radiusDisabled && radiusCapped && option > radiusCap}
+                disabled={!radiusDisabled &&
+                  option > ECONOMY_SEARCH_RADIUS_CAP_LY}
                 >{option.toLocaleString('en-US')} LY</option
               >
             {/each}
@@ -1184,21 +1025,10 @@
           <p id="search-radius-disabled" class="radius-hint">
             Search radius works when you search near a system.
           </p>
-        {:else if economyMode}
+        {:else}
           <p id="search-radius-capped" class="radius-hint">
             Find looks up to {ECONOMY_SEARCH_RADIUS_CAP_LY} LY from a system. With
             no system chosen it looks everywhere in reach.
-          </p>
-        {:else if radiusCapped}
-          <p id="search-radius-capped" class="radius-hint">
-            {Object.keys(viewState.bodyFilters).length > 0
-              ? 'Body filters limit'
-              : typeNearAnchor
-                ? 'A colony type limits'
-                : '"Show only" limits'} the search to {FILTERED_SEARCH_RADIUS_CAP_LY}
-            LY{radiusCappedByFilters
-              ? `; your ${viewState.radius.toLocaleString('en-US')} LY radius resumes when ${Object.keys(viewState.bodyFilters).length > 0 ? 'the filters are cleared' : typeNearAnchor ? 'Any is chosen again' : 'you show all systems'}`
-              : ''}.
           </p>
         {/if}
         <label class="search-radius" for="search-reach">
@@ -1222,7 +1052,7 @@
           Every search keeps to systems this close to an inhabited system.
         </p>
       </div>
-      {#if !viewState.hasResultsIntent && economyMode}
+      {#if !viewState.hasResultsIntent}
         <p class="finder-prompt">
           Choose an economy, or search for a system above to see what is near
           it.
@@ -1233,10 +1063,6 @@
           data-most-room
           onclick={showMostRoom}>Show the systems with the most room</button
         >
-      {:else if !viewState.hasResultsIntent}
-        <p class="finder-prompt">
-          Search for a system above to see what is near it.
-        </p>
       {/if}
     </section>
 
@@ -1262,33 +1088,21 @@
         <div>
           <p class="eyebrow">Catalogue results</p>
           <h2 id="results-title">
-            {economyMode
-              ? viewState.hasResultsIntent
-                ? economyHeading(economyAsked, anchor?.name ?? null)
-                : 'Systems'
-              : typeNearAnchor && anchor
-                ? `${activeArchetypeLabel} near ${anchor.name}`
-                : viewState.rankingState.archetype !== 'any'
-                  ? `Galaxy-wide ${activeArchetypeLabel} ranking`
-                  : anchor
-                    ? `Near ${anchor.name}`
-                    : viewState.hasResultsIntent
-                      ? 'Galaxy-wide opportunities'
-                      : 'Systems'}
+            {viewState.hasResultsIntent
+              ? economyHeading(economyAsked, anchor?.name ?? null)
+              : 'Systems'}
           </h2>
         </div>
         {#if displayedResults}
-          <FinderResultRanking
-            variant="summary"
+          <ResultsSummary
             page={shownPage ?? displayedResults.page}
-            archetype={displayedResults.finderState!.archetype}
             counting={countingMatches}
           />
         {/if}
       </div>
 
       <div class="search-scope">
-        <p id="results-scope">{resultsScope}</p>
+        <p id="results-scope">{economyScope}</p>
         <button
           type="button"
           class="secondary-button pill-action"
@@ -1324,10 +1138,7 @@
         <div role="status" aria-live="polite" class="ranking-status">
           {#if updatingResults}
             <p>
-              {displayedResults ? 'Updating… ' : ''}{viewState.rankingState
-                .archetype === 'any'
-                ? 'Searching systems…'
-                : `Ranking systems for ${activeArchetypeLabel}…`}
+              {displayedResults ? 'Updating… ' : ''}Searching systems…
             </p>
           {:else if currentResponse && displayedResults && !results.isError}
             <span
@@ -1336,7 +1147,7 @@
             >
           {/if}
         </div>
-        {#if results.isError && economyMode}
+        {#if results.isError}
           <div class="state-card error" role="alert">
             <h3>
               {economyNotReady
@@ -1351,68 +1162,12 @@
               >Retry</button
             >
           </div>
-        {:else if results.isError}
-          <div class="state-card error" role="alert">
-            <h3>
-              {rankingDataNotReady
-                ? 'Ranking data not ready'
-                : 'Ranking temporarily unavailable'}
-            </h3>
-            <p>
-              {rankingDataNotReady
-                ? "Colony type rankings are unavailable until Find's ranking data is published."
-                : viewState.rankingState.archetype !== 'any'
-                  ? 'Colony type rankings are temporarily unavailable. Try again shortly.'
-                  : 'Discovery results could not be loaded. Try again shortly.'}
-            </p>
-            <button type="button" onclick={() => results.refetch()}
-              >Retry</button
-            >
-            {#if viewState.rankingState.archetype !== 'any'}
-              <button
-                type="button"
-                onclick={() => commitRanking({ archetype: 'any' })}
-                >Choose Any</button
-              >
-            {/if}
-          </div>
-        {:else if economyMode && currentResponse && !results.isFetching && results.data?.page.total === 0}
+        {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
           <div class="state-card" data-economy-empty>
             <p>{economyEmptyWords}</p>
             {#if Object.keys(viewState.bodyFilters).length}
               <button type="button" onclick={() => void commitBodyFilters({})}
                 >Clear the body filters</button
-              >
-            {/if}
-          </div>
-        {:else if currentResponse && !results.isFetching && results.data?.page.total === 0}
-          <div class="state-card">
-            <p>
-              {viewState.rankingState.archetype !== 'any'
-                ? `No systems meet minimum tier ${viewState.rankingState.minimumTier} for ${activeArchetypeLabel}.`
-                : anyFloorNearAnchor
-                  ? `No systems of tier ${viewState.rankingState.minimumTier} or better are this close.`
-                  : 'No systems match this discovery area. Choose another anchor.'}
-            </p>
-            {#if anyFloorNearAnchor}
-              <button
-                type="button"
-                onclick={() => commitRanking({ minimumTier: 'all' })}
-                >Show all systems</button
-              >
-            {/if}
-            {#if viewState.rankingState.archetype !== 'any'}
-              {#if viewState.rankingState.minimumTier !== 'B'}
-                <button
-                  type="button"
-                  onclick={() => commitRanking({ minimumTier: 'B' })}
-                  >Reset to tier B</button
-                >
-              {/if}
-              <button
-                type="button"
-                onclick={() => commitRanking({ archetype: 'any' })}
-                >Choose Any</button
               >
             {/if}
           </div>
@@ -1422,26 +1177,6 @@
       {#if !viewState.hasResultsIntent}
         <!-- Hidden: before a search the map is in front. -->
       {:else}
-        {#if systems.length > 0 && !economyAnswer}
-          <div class="result-columns" aria-hidden="true">
-            <span>
-              <span>System</span>
-              <span>Distance</span>
-              {#if rankedList}
-                <span
-                  >{displayedResults!.finderState!.archetype === 'any'
-                    ? 'Colony potential'
-                    : `${archetypeLabel(displayedResults!.finderState!.archetype)} fit`}</span
-                >
-                <span>Suits</span>
-                <span>Bodies and signals</span>
-              {:else}
-                <span class="result-facts">Economy and population</span>
-              {/if}
-            </span>
-            <span></span>
-          </div>
-        {/if}
         <ul
           class="result-list"
           bind:this={resultList}
@@ -1450,10 +1185,9 @@
           aria-describedby="results-scope"
         >
           {#each systems as system (system.id64)}
-            {@const economySystem = economyRows.get(system.id64)}
             <li
+              class="economy-result"
               class:selected={$selectedSystem.value === system.id64}
-              class:economy-result={economySystem !== undefined}
               data-system-result={system.id64}
             >
               <button
@@ -1481,56 +1215,40 @@
                 <span class="result-distance"
                   >{#if system.distance != null}{`${system.distance.toFixed(2)} LY`}{/if}</span
                 >
-                {#if economySystem && economyAnswer}
+                {#if economyAnswer}
                   <span class="result-facts"
                     ><EconomySummary
-                      system={economySystem}
+                      {system}
                       context={economyAnswer.economy}
                     /></span
                   >
-                {:else if rankedList}
-                  <FinderResultLine
-                    {system}
-                    archetype={displayedResults!.finderState!.archetype}
-                  />
-                {:else}
-                  <span class="result-facts">
-                    {#if system.primaryEconomy}<span
-                        >{system.primaryEconomy}</span
-                      >{/if}
-                    {#if population(system.population)}<span
-                        >{population(system.population)} population</span
-                      >{/if}
-                  </span>
                 {/if}
               </button>
               <div class="result-actions">
-                {#if economySystem && economyAnswer}
-                  <button
-                    type="button"
-                    class="details-toggle secondary-button"
-                    data-details-toggle
-                    aria-expanded={openDetails.has(system.id64)}
-                    aria-controls={`economy-details-${system.id64}`}
-                    aria-label={`Details of ${system.name ?? system.id64}`}
-                    onclick={() => toggleDetails(system.id64)}
-                    >Details <ChevronDown
-                      aria-hidden="true"
-                      size={14}
-                      class="details-chevron"
-                    /></button
-                  >
-                  <button
-                    type="button"
-                    class="why-here secondary-button"
-                    data-why-here
-                    data-inspect-popout-trigger
-                    aria-haspopup="dialog"
-                    aria-label={`Why here? ${system.name ?? system.id64}`}
-                    onclick={(event) => openResult(event, system)}
-                    >Why here?</button
-                  >
-                {/if}
+                <button
+                  type="button"
+                  class="details-toggle secondary-button"
+                  data-details-toggle
+                  aria-expanded={openDetails.has(system.id64)}
+                  aria-controls={`economy-details-${system.id64}`}
+                  aria-label={`Details of ${system.name ?? system.id64}`}
+                  onclick={() => toggleDetails(system.id64)}
+                  >Details <ChevronDown
+                    aria-hidden="true"
+                    size={14}
+                    class="details-chevron"
+                  /></button
+                >
+                <button
+                  type="button"
+                  class="why-here secondary-button"
+                  data-why-here
+                  data-inspect-popout-trigger
+                  aria-haspopup="dialog"
+                  aria-label={`Why here? ${system.name ?? system.id64}`}
+                  onclick={(event) => openResult(event, system)}
+                  >Why here?</button
+                >
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
                 <a
                   class="inspect-link secondary-button"
@@ -1541,10 +1259,9 @@
                   Inspect <ArrowRight aria-hidden="true" size={16} />
                 </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                {#if !economySystem}<SystemActions {system} />{/if}
               </div>
-              {#if economySystem && economyAnswer}
-                <!-- A result of Find by economy: its details, when opened. -->
+              {#if economyAnswer}
+                <!-- A result's details, when opened. -->
                 <div
                   class="economy-details"
                   id={`economy-details-${system.id64}`}
@@ -1552,7 +1269,7 @@
                 >
                   {#if openDetails.has(system.id64)}
                     <EconomyResultCard
-                      system={economySystem}
+                      {system}
                       context={economyAnswer.economy}
                     />
                     <div class="economy-details-actions">
@@ -1569,9 +1286,7 @@
            results' lines. Choosing another line shows that one instead. -->
       <InspectPopout
         id="explore-result-details"
-        title={economyAnswer
-          ? `Why here? ${detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}`
-          : (detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`)}
+        title={`Why here? ${detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}`}
         kind="result"
         open={detailsSystem !== undefined}
         trigger={detailsTrigger}
@@ -1582,32 +1297,12 @@
           {@const system = detailsSystem}
           <div class="result-popout" data-result-details={system.id64}>
             <p class="result-popout-where">{resultWhere(system)}</p>
-            {#if economyRows.get(system.id64) && economyAnswer}
+            {#if economyAnswer}
               {@const claimNote = claimNoteWords(system)}
               {#if claimNote}
                 <p class="claim-note">{claimNote}</p>
               {/if}
-              <EconomyWhy
-                system={economyRows.get(system.id64)!}
-                context={economyAnswer.economy}
-              />
-            {:else if rankedList}
-              <FinderResultRanking
-                variant="row"
-                {system}
-                archetype={displayedResults!.finderState!.archetype}
-                bodiesKnown={bodiesKnownText(
-                  selectedSummary.data?.loadedBodyCount ?? system.body_count,
-                  selectedSummary.data?.sourceBodyCount,
-                )}
-              />
-              {#if system.body_count !== 0}
-                <ArchetypeExplanation
-                  {system}
-                  expected={system.ranking_provenance ?? null}
-                  archetype={displayedResults!.finderState!.archetype}
-                />
-              {/if}
+              <EconomyWhy {system} context={economyAnswer.economy} />
             {/if}
             <div class="result-detail-actions">
               <button
@@ -2261,15 +1956,13 @@
   .results-panel {
     container-type: inline-size;
   }
-  .result-list li,
-  .result-columns {
+  .result-list li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--result-actions-width);
     align-items: center;
     gap: 0 0.5rem;
   }
-  .result-select,
-  .result-columns > :first-child {
+  .result-select {
     display: grid;
     grid-template-columns:
       minmax(9rem, 2.2fr) 5.5rem 8.5rem minmax(8rem, 2fr)
@@ -2284,19 +1977,6 @@
   }
   .results-panel {
     --result-actions-width: 21rem;
-  }
-  .result-columns {
-    flex-shrink: 0;
-    overflow: hidden;
-    scrollbar-gutter: stable;
-    border-bottom: 1px solid var(--line);
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .result-columns > :first-child {
-    padding-block: 0.4rem;
   }
   /* Room for the list: a compact heading and scope line above it. */
   .results-panel .panel-heading {
@@ -2405,12 +2085,8 @@
   /* Not wide enough for the buttons at the end of the line: they go under
      it, on the right, and the columns keep their line. */
   @container (max-width: 66rem) {
-    .result-list li,
-    .result-columns {
+    .result-list li {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .result-columns > :last-child {
-      display: none;
     }
     .result-select {
       padding-bottom: 0.15rem;
@@ -2421,9 +2097,6 @@
   }
   /* Narrow: the line stacks. */
   @container (max-width: 44rem) {
-    .result-columns {
-      display: none;
-    }
     .result-select {
       grid-template-columns: minmax(0, 1fr) auto;
       padding-right: 1rem;

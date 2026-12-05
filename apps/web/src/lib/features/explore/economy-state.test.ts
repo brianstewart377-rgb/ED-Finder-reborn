@@ -25,35 +25,36 @@ const address = (
 ) => serializeEconomySearchParams(state, new URLSearchParams(base)).toString();
 
 describe('the address of a search by economy', () => {
-  it('is off unless the address says by=economy', () => {
-    expect(parse('')).toEqual({ state: NO_ECONOMY_FIND, issues: [] });
-    expect(parse('near=42&radius=250').state.on).toBe(false);
-    expect(parse('by=economy').state).toEqual({
-      on: true,
-      economies: [],
-      order: 'strongest',
-    });
-    expect(parse('by=economy').issues).toEqual([]);
+  it('is the only Find: an address without by=economy (an older one) opens it too', () => {
+    const none = { on: true, economies: [], order: 'strongest' };
+    expect(parse('by=economy')).toEqual({ state: none, issues: [] });
+    expect(parse('')).toEqual({ state: none, issues: [] });
+    expect(parse('near=42&radius=250').state).toEqual(none);
+    // It is given by=economy, with everything else left as it was.
+    expect(address(parse('near=42').state, 'near=42')).toBe(
+      'by=economy&near=42',
+    );
   });
 
-  it('says so when by is anything else, and stays off', () => {
+  it('says so when by is anything else, and opens Find by economy', () => {
     for (const query of ['by=type', 'by=', 'by=economy&by=economy'])
       expect(parse(query)).toEqual({
-        state: NO_ECONOMY_FIND,
+        state: { on: true, economies: [], order: 'strongest' },
         issues: ['The "by" link option was not understood.'],
       });
   });
 
-  it('has no use for an economy or an order while it is off', () => {
-    expect(parse('economy=Refinery')).toEqual({
-      state: NO_ECONOMY_FIND,
-      issues: ['Economy link options need "by=economy".'],
+  it('reads an economy and an order from an address without by=economy', () => {
+    expect(parse('economy=Refinery&order=purest')).toEqual({
+      state: { on: true, economies: ['Refinery'], order: 'purest' },
+      issues: [],
     });
-    expect(parse('order=purest').issues).toHaveLength(1);
-    // Taken out of the address, with everything else left as it was.
     expect(
-      address(NO_ECONOMY_FIND, 'economy=Refinery&order=purest&near=42'),
-    ).toBe('near=42');
+      address(
+        parse('economy=Refinery&order=purest&near=42').state,
+        'economy=Refinery&order=purest&near=42',
+      ),
+    ).toBe('by=economy&economy=Refinery&order=purest&near=42');
   });
 
   it.each(ECONOMY_NAMES)('reads one economy: %s', (economy) => {

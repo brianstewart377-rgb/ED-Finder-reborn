@@ -22,6 +22,7 @@ import {
 } from '$lib/galaxy-map/fake-almanac';
 import solBox from '$lib/galaxy-map/fixtures/map-systems-sol-box.json';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { recorded, recordedNothing } from './economy-fixtures';
 import type { ExploreAnchor } from './navigation';
 import ExploreWorkspaceTestHost from './ExploreWorkspaceTestHost.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
@@ -52,10 +53,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
   return {
     ...original,
     autocompleteSystems: vi.fn(),
-    searchExploreSystems: vi.fn(),
     findByEconomy: vi.fn(),
-    getArchetypeRankings: vi.fn(),
-    getArchetypeExplanation: vi.fn(),
     getSystem: vi.fn(),
     getCatalogueViewportSystems: vi.fn(),
     getCommanderTravelHeatmap: vi.fn(),
@@ -135,27 +133,9 @@ function mockFacadeDefaults(): void {
   mockedGoto.mockImplementation(async () => undefined);
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
   mockedPage.url = new URL('http://localhost/explore');
-  vi.mocked(api.searchExploreSystems).mockResolvedValue({
-    results: [],
-    page: {
-      page_size: 24,
-      count: 0,
-      total: 0,
-      navigable_total: 0,
-      offset: 0,
-      navigation_limit: 1_000,
-      truncation: { source: 'local-search', total_is_capped: false },
-    },
-    ranking: {
-      ranking_version: 'v3-colony-potential-2',
-      ranking_sha256: 'ranking-sha',
-      derived_generation_id: 'generation-id',
-      publication_sequence: 1,
-      archetype_version: 'archetype-version',
-      archetype_manifest_sha256: 'manifest-sha',
-      archetype_model_sha256: 'model-sha',
-    },
-  });
+  // Find answers nothing until a test says otherwise: the live site's
+  // answer to a search it found nothing for.
+  vi.mocked(api.findByEconomy).mockResolvedValue(recordedNothing());
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],
     truncated: false,
@@ -185,15 +165,6 @@ function mockFacadeDefaults(): void {
   });
 }
 
-const rankingIdentity: api.RankingProvenance = {
-  ranking_version: 'v3-colony-potential-2',
-  ranking_sha256: 'ranking-sha',
-  derived_generation_id: 'generation-id',
-  publication_sequence: 1,
-  archetype_version: 'archetype-version',
-  archetype_manifest_sha256: 'manifest-sha',
-  archetype_model_sha256: 'model-sha',
-};
 const anchorA: ExploreAnchor = {
   id64: parseId64('9007199254740993'),
   name: 'Anchor A',
@@ -208,23 +179,30 @@ const anchorB: ExploreAnchor = {
   y: -20,
   z: -30,
 };
-const rankedRows: api.ExploreSystem[] = [1, 2, 3].map((index) => ({
-  id64: parseId64(`900719925474100${index}`),
-  name: `Ranked ${index}`,
-  coords: { x: index * 10, y: index, z: index * 20 },
-  overall_development_potential: 90 - index,
-  ranking_score: 80 - index,
-  ranking_tier: 'A',
-  score_kind: 'selected_fit',
-  selected_archetype: 'manufacturing_hub',
-  ranking_provenance: rankingIdentity,
-  primary_archetype: 'manufacturing_hub',
-  confidence: 0.9,
-  completeness: 0.9,
-}));
+// Find's answers here are the live site's (./economy-fixtures): the first
+// three systems of the band with no economy chosen. A test that pages
+// through them gets them cut to its page, with the total set to three; no
+// other value is changed.
+const RECORDED_BAND = recorded('none-band');
+const rankedRows = RECORDED_BAND.results.slice(0, 3);
+const [FIRST, SECOND, THIRD] = rankedRows.map((row) => row.name!);
+/** Where a recorded system is, as the map's camera is given it. */
+const at = (row: api.EconomySystem): [number, number, number] => {
+  const { x, y, z } = row.coords!;
+  return [x!, y!, z!];
+};
+/** A name as it is matched inside a regular expression. */
+const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+/** Text that starts with a system's name, as a line's button does. */
+const startsWith = (name: string) => new RegExp(`^${escaped(name)}`, 'u');
 
-function finderPage(offset: number, pageSize = 1, total = 3, selected = false) {
+function finderPage(
+  offset: number,
+  pageSize = 1,
+  total = 3,
+): api.EconomyFindResponse {
   return {
+    ...RECORDED_BAND,
     results: rankedRows.slice(offset, Math.min(total, offset + pageSize)),
     page: {
       page_size: pageSize,
@@ -233,24 +211,16 @@ function finderPage(offset: number, pageSize = 1, total = 3, selected = false) {
       navigable_total: total,
       count: Math.max(0, Math.min(pageSize, total - offset)),
       navigation_limit: 1_000,
-      truncation: selected
-        ? { source: 'rankings' as const, is_truncated: false }
-        : { source: 'local-search' as const, total_is_capped: false },
+      truncation: { source: 'local-search' as const, total_is_capped: false },
     },
-    ranking: rankingIdentity,
   };
 }
 
 function mockRankedPages(total = 3): void {
-  vi.mocked(api.searchExploreSystems).mockImplementation(
+  vi.mocked(api.findByEconomy).mockImplementation(
     async (request, _signal, _anchor, pageSize) =>
       finderPage(request.from ?? 0, pageSize ?? request.size ?? 50, total),
   );
-  vi.mocked(api.getArchetypeRankings).mockImplementation(async (request) => ({
-    ...finderPage(request.offset, request.page_size, total, true),
-    archetype: request.archetype,
-    archetype_label: 'Manufacturing Hub',
-  }));
 }
 
 function anchorDetail(anchor: ExploreAnchor): api.SystemDetail {
@@ -265,11 +235,28 @@ function anchorDetail(anchor: ExploreAnchor): api.SystemDetail {
   };
 }
 
+/**
+ * The address of a search as Find writes it: an address without
+ * `by=economy` (as these tests write most) is given it, where Find puts it,
+ * after the page and the selection. The rest is left exactly as written.
+ */
+function asFindWritesIt(query: string): string {
+  const parts = query ? query.split('&') : [];
+  if (parts.some((part) => part.split('=')[0] === 'by')) return query;
+  const leading = ['page_size', 'offset', 'selected', 'system'];
+  let at = 0;
+  while (at < parts.length && leading.includes(parts[at].split('=')[0]))
+    at += 1;
+  parts.splice(at, 0, 'by=economy');
+  return parts.join('&');
+}
+
 function renderEnabled(
-  query = 'page_size=1',
+  rawQuery = 'page_size=1',
   state: App.PageState = {},
   viewState?: ExploreViewState,
 ) {
+  const query = asFindWritesIt(rawQuery);
   const entries = [
     { url: new URL(`http://localhost/explore?${query}`), state },
   ];
@@ -327,7 +314,9 @@ function renderEnabled(
       mockedPage.state = entries[index].state;
     },
     restore(query: string, restored: App.PageState = state) {
-      mockedPage.url = new URL(`http://localhost/explore?${query}`);
+      mockedPage.url = new URL(
+        `http://localhost/explore?${asFindWritesIt(query)}`,
+      );
       mockedPage.state = restored;
     },
   };
@@ -337,7 +326,7 @@ async function expectPage(index: number): Promise<void> {
   await waitFor(() =>
     expect(
       within(screen.getByRole('list', { name: 'System results' })).getByText(
-        `Ranked ${index + 1}`,
+        rankedRows[index].name!,
       ),
     ).toBeInTheDocument(),
   );
@@ -349,13 +338,14 @@ async function expectPage(index: number): Promise<void> {
   );
   const list = screen.getByRole('list', { name: 'System results' });
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-  expect(within(list).getByText(`Ranked ${index + 1}`)).toBeInTheDocument();
+  expect(within(list).getByText(rankedRows[index].name!)).toBeInTheDocument();
   expect(
     screen.getByText(`Showing 1 of 3 (results ${index + 1}–${index + 1})`),
   ).toBeInTheDocument();
 }
 
-const emptyResultsPrompt = 'Search for a system above to see what is near it.';
+const emptyResultsPrompt =
+  'Choose an economy, or search for a system above to see what is near it.';
 
 function expectEmptyResults(): void {
   // Before a search the map is in front, with a prompt in the Finder.
@@ -367,7 +357,12 @@ function expectEmptyResults(): void {
     screen.queryByRole('list', { name: 'System results' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('button', { name: /^(Pin|Compare|Watch) Ranked/ }),
+    screen.queryByRole('button', {
+      name: new RegExp(
+        `^(Pin|Compare|Watch) (${rankedRows.map((row) => escaped(row.name!)).join('|')})`,
+        'u',
+      ),
+    }),
   ).not.toBeInTheDocument();
 }
 
@@ -391,14 +386,15 @@ describe('ExploreWorkspace search intent', () => {
   });
 
   it('starts empty without requesting results, even with cached rows, and with nothing on the map', async () => {
-    const request = {
-      galaxy_wide: true,
-      sort_by: 'development' as const,
+    const request: api.EconomyFindRequest = {
+      scope: 'band',
+      economies: [],
+      reach_ly: 250,
       size: 50,
       from: 0,
     };
     queryClient.setQueryData(
-      queryKeys.explore(request, null, 50),
+      queryKeys.findByEconomy(request, null, 50),
       finderPage(0, request.size),
     );
     renderEnabled('');
@@ -409,8 +405,7 @@ describe('ExploreWorkspace search intent', () => {
     expect(map.systemCount()).toBe(0);
     expect(map.flights).toHaveLength(0);
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
     expect(
       screen.queryByText(/Searching systems|Building a real-system shortlist/),
     ).not.toBeInTheDocument();
@@ -423,11 +418,9 @@ describe('ExploreWorkspace search intent', () => {
     await fireEvent.click(
       await screen.findByRole('option', { name: /Anchor A/ }),
     );
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(mockedPage.url.searchParams.get('reach')).toBe('500');
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
-    ).toBe(500);
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(500);
   });
 
   it('loads nearby results only after an autocomplete anchor is chosen, then clears the rows', async () => {
@@ -435,31 +428,30 @@ describe('ExploreWorkspace search intent', () => {
     const input = screen.getByRole('combobox', { name: 'System name' });
     await fireEvent.input(input, { target: { value: 'Anchor' } });
     const option = await screen.findByRole('option', { name: /Anchor A/ });
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
     await fireEvent.click(option);
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+    expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toEqual({
+      scope: 'near',
+      economies: [],
       reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-      sort_by: 'distance',
+      radius_ly: 250,
+      reach_ly: 250,
       size: 50,
       from: 0,
-      reach_ly: 250,
-      min_development_score: 45,
     });
-    const calls = vi.mocked(api.searchExploreSystems).mock.calls.length;
+    const calls = vi.mocked(api.findByEconomy).mock.calls.length;
     await fireEvent.input(input, { target: { value: '' } });
     await waitFor(expectEmptyResults);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(calls);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(calls);
   });
 
   it('loads an anchor restored from page state and reacts to history restoring or clearing it', async () => {
     const history = renderEnabled('', { anchor: anchorA });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
@@ -469,7 +461,7 @@ describe('ExploreWorkspace search intent', () => {
     history.restore('', { anchor: anchorB });
     await waitFor(() =>
       expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reference_coords,
+        vi.mocked(api.findByEconomy).mock.lastCall?.[0].reference_coords,
       ).toEqual({ x: -10, y: -20, z: -30 }),
     );
     expect(
@@ -477,13 +469,12 @@ describe('ExploreWorkspace search intent', () => {
     ).toBeInTheDocument();
     history.restore('', {});
     await waitFor(expectEmptyResults);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(2);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(2);
   });
 
   it('stays empty when the search is cleared before its response arrives', async () => {
     let finish!: (page: ReturnType<typeof finderPage>) => void;
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = resolve;
@@ -492,9 +483,7 @@ describe('ExploreWorkspace search intent', () => {
     const navigation = renderEnabled('');
     await theMap();
     navigation.restore('', { anchor: anchorA });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(1));
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: '' } },
@@ -503,12 +492,11 @@ describe('ExploreWorkspace search intent', () => {
     finish(finderPage(0, 50));
     await tick();
     expectEmptyResults();
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('ExploreWorkspace enabled Finder ranking surface', () => {
+describe('ExploreWorkspace results, paging and selection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient.clear();
@@ -538,113 +526,68 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([
-    'offset=1',
-    'offset=0',
-    'min-tier=A',
-    'page_size=2',
-    'archetype=any',
-  ])(
+  it.each(['offset=1', 'offset=0', 'page_size=2'])(
     'loads an explicit Finder deep link without an anchor: %s',
     async (query) => {
       renderEnabled(query);
-      await waitFor(() =>
-        expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
-      );
+      await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toMatchObject({
+        scope: 'band',
+        economies: [],
+      });
       expect(
-        vi.mocked(api.searchExploreSystems).mock.calls[0][0],
-      ).toMatchObject({ galaxy_wide: true });
-      expect(
-        screen.getByRole('heading', { name: 'Galaxy-wide opportunities' }),
+        screen.getByRole('heading', { name: 'Most room to build' }),
       ).toBeInTheDocument();
       expect(screen.queryByText(emptyResultsPrompt)).not.toBeInTheDocument();
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
     },
   );
 
-  it('loads an archetype deep link immediately without an anchor', async () => {
-    renderEnabled('archetype=manufacturing_hub&min-tier=A');
-    await screen.findByText('Ranked 1');
-    expect(api.getArchetypeRankings).toHaveBeenCalledWith(
-      {
-        archetype: 'manufacturing_hub',
-        min_score: 76,
-        page_size: 50,
-        offset: 0,
-        reach_ly: 250,
-      },
-      expect.anything(),
-    );
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-  });
+  it.each(['min-tier=A', 'archetype=any', 'archetype=flexible&min-tier=A'])(
+    'opens an old colony-type link with nothing chosen, and says its options were removed: %s',
+    async (query) => {
+      renderEnabled(query);
+      await screen.findByText('Unsupported link option removed.');
+      expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
+      expect(screen.getByText(emptyResultsPrompt)).toBeInTheDocument();
+      expect(api.findByEconomy).not.toHaveBeenCalled();
+    },
+  );
 
   it('keeps an offset-only deep link active when its last-page correction removes the offset', async () => {
     renderEnabled('offset=9');
-    await screen.findByText('Ranked 1');
-    expect(mockedPage.url.search).toBe('');
+    await screen.findByText(FIRST);
+    expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
     expect(
-      vi
-        .mocked(api.searchExploreSystems)
-        .mock.calls.map(([request]) => request.from),
+      vi.mocked(api.findByEconomy).mock.calls.map(([request]) => request.from),
     ).toEqual([9, 0]);
     expect(
-      screen.getByRole('heading', { name: 'Galaxy-wide opportunities' }),
+      screen.getByRole('heading', { name: 'Most room to build' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(emptyResultsPrompt)).not.toBeInTheDocument();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
   });
 
   it('keeps results when Previous removes the last Finder URL parameter', async () => {
     renderEnabled('offset=1');
-    await screen.findByText('Ranked 2');
+    await screen.findByText(SECOND);
     await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    await screen.findByText('Ranked 1');
-    expect(mockedPage.url.search).toBe('');
+    await screen.findByText(FIRST);
+    expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
     expect(
-      vi
-        .mocked(api.searchExploreSystems)
-        .mock.calls.map(([request]) => request.from),
+      vi.mocked(api.findByEconomy).mock.calls.map(([request]) => request.from),
     ).toEqual([1, 0]);
     expect(screen.queryByText(emptyResultsPrompt)).not.toBeInTheDocument();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
   });
 
-  it('loads galaxy-wide rankings when an archetype is chosen and returns to empty on Any', async () => {
-    renderEnabled('');
-    await theMap();
-    expectEmptyResults();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'manufacturing_hub' } },
-    );
-    await screen.findByText('Ranked 1');
-    expect(
-      screen.getByRole('heading', {
-        name: 'Galaxy-wide Manufacturing Hub ranking',
-      }),
-    ).toBeInTheDocument();
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'any' } },
-    );
-    await waitFor(expectEmptyResults);
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
-  });
-
-  it('clears the default Any anchor without another request and restores it with Back', async () => {
+  it('clears the anchor without another request and restores it with Back', async () => {
     const history = renderEnabled('', { anchor: anchorA });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
     await waitFor(expectEmptyResults);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     history.back();
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
@@ -652,16 +595,14 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
 
   it('keeps the list empty when a cleared anchor request finishes late', async () => {
     let finish!: (page: ReturnType<typeof finderPage>) => void;
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = resolve;
         }),
     );
     renderEnabled('', { anchor: anchorA });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(1));
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
@@ -669,8 +610,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     finish(finderPage(0, 50));
     await tick();
     expectEmptyResults();
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
   it('resolves a selection-only link without requesting a results list', async () => {
@@ -686,8 +626,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     await waitFor(() => expect(map.getSelection()?.id64).toBe(anchorA.id64));
     expect(map.flights.at(-1)!.target).toMatchObject({ cursor: [50, 60, 70] });
     expectEmptyResults();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -700,82 +639,6 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
 
     expect(await screen.findByText(status)).toBeInTheDocument();
   });
-
-  it.each(['click', 'Enter', ' '])(
-    "opens a result's details in a pop-out with %s, and says why it scored what it did",
-    async (activation) => {
-      vi.mocked(api.getArchetypeExplanation).mockResolvedValue({
-        kind: 'explanation_unavailable',
-      });
-      renderEnabled('archetype=manufacturing_hub&page_size=3');
-      await screen.findByText('3 results on this page.');
-      const list = screen.getByRole('list', { name: 'System results' });
-      const rows = within(list).getAllByRole('listitem');
-      const selection = rows.map((row) =>
-        row.querySelector<HTMLButtonElement>('[data-result-select]')!,
-      );
-
-      // Each line gives the fit it is ranked by, with its tier; the details
-      // wait for a line to be chosen.
-      expect(within(selection[0]).getByText('79')).toBeVisible();
-      expect(within(selection[0]).getByText('Tier A')).toBeVisible();
-      expect(selection[0]).toHaveAttribute('aria-haspopup', 'dialog');
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(api.getArchetypeExplanation).not.toHaveBeenCalled();
-
-      selection[0].focus();
-      if (activation === 'click') await fireEvent.click(selection[0]);
-      else await fireEvent.keyDown(selection[0], { key: activation });
-      await waitFor(() =>
-        expect(selection[0]).toHaveAttribute('aria-pressed', 'true'),
-      );
-      const details = await screen.findByRole('dialog', { name: 'Ranked 1' });
-      // A pop-out, not more lines in the list.
-      expect(list).not.toContainElement(details);
-      expect(
-        within(details).getByText(/Best Colony Potential: 89/),
-      ).toBeVisible();
-      expect(
-        within(details).getByText(/Manufacturing Hub fit: 79/),
-      ).toBeVisible();
-      for (const name of ['Show on map', 'Pin Ranked 1', 'Watch Ranked 1'])
-        expect(within(details).getByRole('button', { name })).toBeVisible();
-      expect(
-        within(details).getByRole('link', { name: /^Inspect/ }),
-      ).toBeVisible();
-      // Why it scored what it did is asked for once, straight away.
-      await within(details).findByText(
-        /^The reasons for this score can't be shown/u,
-      );
-      expect(api.getArchetypeExplanation).toHaveBeenCalledTimes(1);
-      expect(api.getArchetypeExplanation).toHaveBeenCalledWith(
-        rankedRows[0].id64,
-        expect.objectContaining({
-          derived_generation_id: rankingIdentity.derived_generation_id,
-          archetype_version: rankingIdentity.archetype_version,
-          archetype_manifest_sha256: rankingIdentity.archetype_manifest_sha256,
-        }),
-        expect.any(AbortSignal),
-      );
-
-      // Choosing another line shows that one's details instead.
-      await fireEvent.click(selection[2]);
-      await waitFor(() =>
-        expect(selection[2]).toHaveAttribute('aria-pressed', 'true'),
-      );
-      await screen.findByRole('dialog', { name: 'Ranked 3' });
-      expect(screen.queryByRole('dialog', { name: 'Ranked 1' })).toBeNull();
-      await waitFor(() =>
-        expect(api.getArchetypeExplanation).toHaveBeenCalledTimes(2),
-      );
-
-      // Escape closes it, keeps the selection, and returns to the line.
-      await fireEvent.keyDown(window, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(selection[2]).toHaveAttribute('aria-pressed', 'true');
-      expect(selection[2]).toHaveFocus();
-    },
-  );
 
   /** A page as the API answers it before its matches are counted. */
   function uncountedPage(offset: number, pageSize: number, total = 3) {
@@ -798,7 +661,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   }
   const countsAskedFor = () =>
     vi
-      .mocked(api.searchExploreSystems)
+      .mocked(api.findByEconomy)
       .mock.calls.filter(([request]) => request.wait_for_count === true);
 
   it('shows the rows before a slow count, asks for the count on its own, and puts it in when it comes', async () => {
@@ -807,7 +670,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     // passed the database's time limit, though its rows had been read in
     // under a second. The API now answers the rows without the count.
     let answerCount!: (page: ReturnType<typeof finderPage>) => void;
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       async (request, _signal, _anchor, pageSize) => {
         const size = pageSize ?? request.size ?? 50;
         if (request.wait_for_count)
@@ -822,7 +685,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     expect(screen.getByText('Counting the matches…')).toBeInTheDocument();
     expect(
       within(screen.getByRole('list', { name: 'System results' })).getByText(
-        'Ranked 1',
+        FIRST,
       ),
     ).toBeInTheDocument();
     // The page is full, so the next one can be asked for meanwhile.
@@ -844,7 +707,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   });
 
   it('says so when the matches could not be counted, and still pages to the end', async () => {
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       async (request, _signal, _anchor, pageSize) => {
         const size = pageSize ?? request.size ?? 50;
         // The count, given the whole time limit, still does not come.
@@ -864,7 +727,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     await fireEvent.click(next);
     // The second page is short: it holds the last of the three matches,
     // which the API reports as a count.
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       async (request, _signal, _anchor, pageSize) =>
         finderPage(request.from ?? 0, pageSize ?? request.size ?? 50),
     );
@@ -873,7 +736,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   });
 
   it('says so, and keeps the rows, when asking for the count fails', async () => {
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       async (request, _signal, _anchor, pageSize) => {
         if (request.wait_for_count)
           throw new api.ApiError(503, '/api/local/search', {});
@@ -886,7 +749,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     );
     expect(
       within(screen.getByRole('list', { name: 'System results' })).getByText(
-        'Ranked 1',
+        FIRST,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -915,71 +778,44 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     expect(next).toBeEnabled();
   });
 
-  it.each(['any', 'selected'])(
-    'keeps %s one-row page requests, range and list together across three pages',
-    async (mode) => {
-      renderEnabled(
-        mode === 'any'
-          ? 'page_size=1'
-          : 'archetype=manufacturing_hub&page_size=1',
+  it('keeps one-row page requests, range and list together across three pages', async () => {
+    renderEnabled('page_size=1');
+    for (let index = 0; index < 3; index += 1) {
+      await expectPage(index);
+      expect(screen.getByRole('button', { name: 'Previous' })).toHaveProperty(
+        'disabled',
+        index === 0,
       );
-      for (let index = 0; index < 3; index += 1) {
-        await expectPage(index);
-        expect(screen.getByRole('button', { name: 'Previous' })).toHaveProperty(
-          'disabled',
-          index === 0,
-        );
-        if (index < 2)
-          await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-      }
-      if (mode === 'any') {
-        expect(
-          vi
-            .mocked(api.searchExploreSystems)
-            .mock.calls.map(([request, , , pageSize]) => ({
-              size: request.size,
-              from: request.from,
-              pageSize,
-            })),
-        ).toEqual([0, 1, 2].map((from) => ({ size: 1, from, pageSize: 1 })));
-        expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-      } else {
-        expect(
-          vi
-            .mocked(api.getArchetypeRankings)
-            .mock.calls.map(([request]) => request),
-        ).toEqual(
-          [0, 1, 2].map((offset) => ({
-            archetype: 'manufacturing_hub',
-            min_score: 60,
-            page_size: 1,
-            offset,
-            reach_ly: 250,
-          })),
-        );
-        expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      }
-    },
-  );
+      if (index < 2)
+        await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    }
+    expect(
+      vi
+        .mocked(api.findByEconomy)
+        .mock.calls.map(([request, , , pageSize]) => ({
+          size: request.size,
+          from: request.from,
+          pageSize,
+        })),
+    ).toEqual([0, 1, 2].map((from) => ({ size: 1, from, pageSize: 1 })));
+  });
 
   it('replaces a positive stale offset once and refetches with the committed anchor', async () => {
     renderEnabled(`page_size=1&offset=9&view=cards&near=${anchorA.id64}`, {
       anchor: anchorA,
     });
     await screen.findByText('Page reset to the last available results.');
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto).toHaveBeenCalledWith(
-      `/explore?page_size=1&offset=2&view=cards&near=${anchorA.id64}`,
+      `/explore?${asFindWritesIt(`page_size=1&offset=2&view=cards&near=${anchorA.id64}`)}`,
       expect.objectContaining({
         replaceState: true,
         state: { anchor: anchorA, finderRequested: true },
       }),
     );
     expect(
-      vi.mocked(api.searchExploreSystems).mock.calls.map(([request]) => ({
+      vi.mocked(api.findByEconomy).mock.calls.map(([request]) => ({
         from: request.from,
         reference: request.reference_coords,
       })),
@@ -991,28 +827,9 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     expect(screen.queryByText(/No systems match/)).not.toBeInTheDocument();
   });
 
-  it('resets offset on tier and page-size commits and resizes the list page', async () => {
-    renderEnabled(
-      'archetype=manufacturing_hub&min-tier=A&page_size=1&offset=1',
-    );
-    await screen.findByText('Ranked 2');
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Show only' }),
-      { target: { value: 'S' } },
-    );
-    await waitFor(() =>
-      expect(api.getArchetypeRankings).toHaveBeenLastCalledWith(
-        {
-          archetype: 'manufacturing_hub',
-          min_score: 88,
-          page_size: 1,
-          offset: 0,
-          reach_ly: 250,
-        },
-        expect.anything(),
-      ),
-    );
-    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
+  it('resets offset on a page-size commit and resizes the list page', async () => {
+    renderEnabled('page_size=1&offset=1');
+    await screen.findByText(SECOND);
     // Results per page sits with Previous and Next, under the list.
     const pageSize = screen.getByRole('spinbutton', {
       name: 'Results per page',
@@ -1022,15 +839,12 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     ).toContainElement(pageSize);
     await fireEvent.change(pageSize, { target: { value: '2' } });
     await screen.findByText('Showing 2 of 3 (results 1–2)');
-    expect(api.getArchetypeRankings).toHaveBeenLastCalledWith(
-      {
-        archetype: 'manufacturing_hub',
-        min_score: 88,
-        page_size: 2,
-        offset: 0,
-        reach_ly: 250,
-      },
+    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
+    expect(api.findByEconomy).toHaveBeenLastCalledWith(
+      expect.objectContaining({ size: 2, from: 0 }),
       expect.anything(),
+      null,
+      2,
     );
     expect(
       within(screen.getByRole('list', { name: 'System results' })).getAllByRole(
@@ -1039,45 +853,20 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     ).toHaveLength(2);
   });
 
-  it('keeps a genuine zero-result selected page empty without rewriting its offset', async () => {
-    mockRankedPages(0);
-    renderEnabled(
-      'archetype=manufacturing_hub&min-tier=S&page_size=1&offset=9',
-    );
-    await screen.findByText(
-      'No systems meet minimum tier S for Manufacturing Hub.',
-    );
-    expect(mockedGoto).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: 'Reset to tier B' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Choose Any' }),
-    ).toBeInTheDocument();
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Reset to tier B' }),
-    );
-    await waitFor(() =>
-      expect(mockedPage.url.search).toBe(
-        '?archetype=manufacturing_hub&page_size=1',
-      ),
-    );
-  });
-
   it('canonicalizes a fresh huge offset before the first request reaches the API', async () => {
-    vi.mocked(api.searchExploreSystems).mockImplementation(async (request) => ({
+    vi.mocked(api.findByEconomy).mockImplementation(async (request) => ({
       ...finderPage(request.from ?? 0, 1, 1_000),
       results: [rankedRows[0]],
     }));
     renderEnabled('page_size=1&offset=2000000000');
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto).toHaveBeenCalledWith(
-      '/explore?page_size=1&offset=999',
+      `/explore?${asFindWritesIt('page_size=1&offset=999')}`,
       expect.objectContaining({ replaceState: true }),
     );
     expect(
-      vi.mocked(api.searchExploreSystems).mock.calls.map(([request]) => ({
+      vi.mocked(api.findByEconomy).mock.calls.map(([request]) => ({
         from: request.from,
         size: request.size,
       })),
@@ -1087,12 +876,12 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
 
   it('canonicalizes a non-finite restored anchor as unanchored before dispatch', async () => {
     renderEnabled('page_size=1', { anchor: { ...anchorA, x: Infinity } });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(mockedPage.state.anchor).toBeNull();
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto.mock.calls[0][1].replaceState).toBe(true);
-    expect(api.searchExploreSystems).toHaveBeenCalledWith(
-      expect.objectContaining({ galaxy_wide: true }),
+    expect(api.findByEconomy).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'band' }),
       expect.anything(),
       null,
       1,
@@ -1103,89 +892,23 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   });
 
   it('keeps old envelopes visibly updating during history navigation without correcting from placeholder totals', async () => {
-    let finish!: (response: api.ArchetypeRankingsPage) => void;
-    vi.mocked(api.getArchetypeRankings).mockImplementation((request) => {
-      if (request.offset === 9)
+    let finish!: (response: api.EconomyFindResponse) => void;
+    vi.mocked(api.findByEconomy).mockImplementation((request) => {
+      if (request.from === 9)
         return new Promise((resolve) => {
           finish = resolve;
         });
-      return Promise.resolve({
-        ...finderPage(0, 1, 1, true),
-        archetype: request.archetype,
-        archetype_label: 'Manufacturing Hub',
-      });
+      return Promise.resolve(finderPage(0, 1, 1));
     });
-    const history = renderEnabled('archetype=manufacturing_hub&page_size=1');
-    await screen.findByText('Ranked 1');
-    history.restore('archetype=manufacturing_hub&page_size=1&offset=9');
+    const history = renderEnabled('page_size=1');
+    await screen.findByText(FIRST);
+    history.restore('page_size=1&offset=9&by=economy');
     await screen.findByText(/Updating…/);
-    expect(screen.getByText('Ranked 1')).toBeInTheDocument();
+    expect(screen.getByText(FIRST)).toBeInTheDocument();
     expect(mockedGoto).not.toHaveBeenCalled();
-    expect(screen.queryByText(/No systems meet/)).not.toBeInTheDocument();
-    finish({
-      ...finderPage(9, 1, 10, true),
-      results: [rankedRows[2]],
-      archetype: 'manufacturing_hub',
-      archetype_label: 'Manufacturing Hub',
-    });
+    finish({ ...finderPage(9, 1, 10), results: [rankedRows[2]] });
     await screen.findByText('Showing 1 of 10 (results 10–10)');
     expect(mockedGoto).not.toHaveBeenCalled();
-  });
-
-  it('retains the committed anchor while draft text changes and selected mode switches back to Any', async () => {
-    let finishAny!: (
-      page: Awaited<ReturnType<typeof api.searchExploreSystems>>,
-    ) => void;
-    // The type search near the anchor answers at once; the Any search that
-    // follows waits, so the type's rows are what stays on screen meanwhile.
-    vi.mocked(api.searchExploreSystems).mockImplementation(
-      (request, _signal, _anchor, pageSize) =>
-        request.archetype
-          ? Promise.resolve(finderPage(request.from ?? 0, pageSize ?? 1))
-          : new Promise((resolve) => {
-              finishAny = resolve;
-            }),
-    );
-    renderEnabled(
-      `archetype=manufacturing_hub&page_size=1&offset=1&near=${anchorA.id64}`,
-      {
-        anchor: anchorA,
-      },
-    );
-    await screen.findByText('Ranked 2');
-    const input = screen.getByRole('combobox', { name: 'System name' });
-    expect(input).toHaveValue('Anchor A');
-    await fireEvent.input(input, { target: { value: 'Draft other star' } });
-    expect(mockedPage.state.anchor).toEqual(anchorA);
-    expect(mockedPage.url.searchParams.get('offset')).toBe('1');
-    expect(mockedGoto).not.toHaveBeenCalled();
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'any' } },
-    );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          reference_coords: { x: 10, y: 20, z: 30 },
-          from: 0,
-        }),
-        expect.anything(),
-        { id64: anchorA.id64, name: anchorA.name },
-        1,
-      ),
-    );
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-    ).not.toHaveProperty('archetype');
-    const retainedList = screen.getByRole('list', { name: 'System results' });
-    expect(within(retainedList).getByText('Ranked 2')).toBeInTheDocument();
-    expect(retainedList).not.toHaveTextContent(/fit/i);
-    expect(
-      within(retainedList).getByRole('button', { name: /^Ranked 2/ }),
-    ).not.toHaveAccessibleName(/fit/i);
-    expect(screen.getByText(/Updating…/)).toBeInTheDocument();
-    finishAny(finderPage(0));
-    await screen.findByText('Ranked 1');
   });
 
   it('clears anchor state in one push, preserves selection/detail, resets offset and restores anchor with Back', async () => {
@@ -1193,14 +916,14 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       `page_size=1&offset=1&selected=9007199254741001&system=9007199254741002&view=cards&near=${anchorA.id64}`,
       { anchor: anchorA },
     );
-    await screen.findByText('Ranked 2');
+    await screen.findByText(SECOND);
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
-    await screen.findByText('Showing the whole galaxy, best first.');
+    await screen.findByText('Showing the best systems anywhere in reach.');
     expect(mockedPage.state.anchor).toBeNull();
     expect(mockedPage.url.search).toBe(
-      '?page_size=1&selected=9007199254741001&system=9007199254741002&view=cards',
+      `?${asFindWritesIt('page_size=1&selected=9007199254741001&system=9007199254741002&view=cards')}`,
     );
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto.mock.calls[0][1].replaceState).toBe(false);
@@ -1212,8 +935,8 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       screen.queryByRole('button', { name: /Stop searching near/ }),
     ).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenLastCalledWith(
-        expect.objectContaining({ galaxy_wide: true, from: 0 }),
+      expect(api.findByEconomy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ scope: 'band', from: 0 }),
         expect.anything(),
         null,
         1,
@@ -1225,7 +948,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       'Anchor A',
     );
     await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenLastCalledWith(
+      expect(api.findByEconomy).toHaveBeenLastCalledWith(
         expect.objectContaining({
           reference_coords: { x: 10, y: 20, z: 30 },
           from: 1,
@@ -1234,37 +957,6 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
         { id64: anchorA.id64, name: anchorA.name },
         1,
       ),
-    );
-  });
-
-  it('keeps selected archetype and tier when clearing its remembered anchor', async () => {
-    renderEnabled(
-      'archetype=manufacturing_hub&min-tier=A&page_size=1&offset=1',
-      { anchor: anchorA },
-    );
-    await screen.findByText('Ranked 2');
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
-    );
-    await waitFor(() => expect(mockedPage.state.anchor).toBeNull());
-    expect(mockedPage.url.search).toBe(
-      '?archetype=manufacturing_hub&min-tier=A&page_size=1',
-    );
-    // Near the anchor it was a type search near a system; without it, the
-    // galaxy-wide ranking for the same type and tier.
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(api.getArchetypeRankings).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          archetype: 'manufacturing_hub',
-          min_score: 76,
-          offset: 0,
-        }),
-        expect.anything(),
-      ),
-    );
-    expect(screen.getByRole('combobox', { name: 'Show only' })).toHaveValue(
-      'A',
     );
   });
 
@@ -1294,7 +986,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       'page_size=1&offset=1&selected=9007199254740993',
       { anchor: anchorA },
     );
-    await screen.findByText('Ranked 2');
+    await screen.findByText(SECOND);
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: 'Anchor B' } },
@@ -1304,7 +996,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     );
     await waitFor(() => expect(mockedPage.state.anchor).toEqual(anchorB));
     expect(mockedPage.url.search).toBe(
-      '?page_size=1&selected=9007199254740994&near=9007199254740994',
+      `?${asFindWritesIt('page_size=1&selected=9007199254740994&near=9007199254740994')}`,
     );
     history.back();
     await screen.findByRole('button', { name: 'Stop searching near Anchor A' });
@@ -1312,10 +1004,10 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       'Anchor A',
     );
     expect(mockedPage.url.search).toBe(
-      '?page_size=1&offset=1&selected=9007199254740993&near=9007199254740993',
+      `?${asFindWritesIt('page_size=1&offset=1&selected=9007199254740993&near=9007199254740993')}`,
     );
     await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenLastCalledWith(
+      expect(api.findByEconomy).toHaveBeenLastCalledWith(
         expect.objectContaining({
           reference_coords: { x: 10, y: 20, z: 30 },
           from: 1,
@@ -1328,14 +1020,15 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   });
 
   it('a result, and SHOW ON MAP in the map’s panel, commit lossless passive selection without opening detail', async () => {
-    // A star 3 ly from Ranked 1, so it is one of its stars in range.
+    // A star 3 ly from the first system, so it is one of its stars in range.
+    const [firstX, firstY, firstZ] = at(rankedRows[0]);
     const star = {
       ...catalogueFixture.systems[0],
       id64: parseId64('9007199254741200'),
       name: 'Nearby star',
-      x: 12,
-      y: 1,
-      z: 22,
+      x: firstX + 2,
+      y: firstY + 1,
+      z: firstZ + 2,
       mainStarClass: 'M3',
     };
     vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
@@ -1343,8 +1036,10 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       truncated: false,
     });
     renderEnabled('page_size=1&view=cards', { anchor: anchorA });
-    await screen.findByText('Ranked 1');
-    await fireEvent.click(screen.getByRole('button', { name: /^Ranked 1\b/ }));
+    await screen.findByText(FIRST);
+    await fireEvent.click(
+      screen.getByRole('button', { name: startsWith(FIRST) }),
+    );
     await waitFor(() =>
       expect(mockedPage.url.searchParams.get('selected')).toBe(
         rankedRows[0].id64,
@@ -1372,7 +1067,9 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     // The star is now the chosen system: selected and flown to, with no
     // request for a position the map already gave.
     await waitFor(() => expect(map.getSelection()?.id64).toBe(star.id64));
-    expect(map.flights.at(-1)!.target).toMatchObject({ cursor: [12, 1, 22] });
+    expect(map.flights.at(-1)!.target).toMatchObject({
+      cursor: [star.x, star.y, star.z],
+    });
     expect(api.getSystem).not.toHaveBeenCalledWith(
       star.id64,
       expect.anything(),
@@ -1380,13 +1077,14 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   });
 
   it('carries the Finder query and committed anchor when the map’s panel opens a star in Inspect', async () => {
+    const [firstX, firstY, firstZ] = at(rankedRows[0]);
     const star = {
       ...catalogueFixture.systems[0],
       id64: parseId64('9007199254741200'),
       name: 'Nearby G2 star',
-      x: 12,
-      y: 1,
-      z: 22,
+      x: firstX + 2,
+      y: firstY + 1,
+      z: firstZ + 2,
       mainStarClass: 'G2',
     };
     vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
@@ -1396,7 +1094,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     renderEnabled(`page_size=1&view=cards&selected=${rankedRows[0].id64}`, {
       anchor: anchorA,
     });
-    await screen.findAllByText('Ranked 1');
+    await screen.findAllByText(FIRST);
     const map = await theMap();
     await waitFor(() => expect(onTheMap(map)).toContain(star.id64));
     const origin = mockedPage.url.searchParams.toString();
@@ -1416,14 +1114,16 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   it('keeps the selected system on the map across pages without asking for its position again', async () => {
     renderEnabled('page_size=1');
     await expectPage(0);
-    await fireEvent.click(screen.getByRole('button', { name: /^Ranked 1\b/ }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: startsWith(FIRST) }),
+    );
     const map = await theMap();
     await waitFor(() =>
       expect(map.getSelection()?.id64).toBe(rankedRows[0].id64),
     );
     expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
     await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText('Ranked 2');
+    await screen.findByText(SECOND);
     // The map shows the selected system, not the page of results.
     expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
     expect(map.getSelection()?.id64).toBe(rankedRows[0].id64);
@@ -1435,63 +1135,58 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     expect(map.flights).toHaveLength(1);
   });
 
-  it.each(['any', 'selected'])(
-    'shows an off-page %s selection on the map only once getSystem has given its position',
-    async (mode) => {
-      let finishSelection!: (detail: api.SystemDetail) => void;
-      vi.mocked(api.getSystem).mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            finishSelection = resolve;
-          }),
-      );
-      renderEnabled(
-        `${mode === 'selected' ? 'archetype=manufacturing_hub&' : ''}page_size=1&offset=1&selected=${anchorA.id64}`,
-      );
-      await screen.findByText('Ranked 2');
-      await waitFor(() =>
-        expect(api.getSystem).toHaveBeenCalledExactlyOnceWith(
-          anchorA.id64,
-          expect.anything(),
-        ),
-      );
-      const map = await theMap();
-      expect(
-        screen.getByRole('heading', { name: `System ${anchorA.id64}` }),
-      ).toBeInTheDocument();
-      // Its position is not known yet: nothing is on the map, least of all
-      // a marker at a made-up place.
-      expect(map.systemCount()).toBe(0);
-      expect(map.flights).toHaveLength(0);
-      finishSelection({
-        id64: anchorA.id64,
-        name: 'Resolved selection',
-        lifecycleState: 'ACTIVE',
-        x: 50,
-        y: 60,
-        z: 70,
-        sourceBodyCount: null,
-        loadedBodyCount: 0,
-        sourceUpdatedAt: null,
-        bodies: [],
-        stations: [],
-      });
-      await screen.findByRole('heading', { name: 'Resolved selection' });
-      expect(
-        within(
-          screen.getByRole('list', { name: 'System results' }),
-        ).queryByText('Resolved selection'),
-      ).not.toBeInTheDocument();
-      await waitFor(() => expect(onTheMap(map)).toEqual([anchorA.id64]));
-      expect(map.getSelection()).toMatchObject({
-        name: 'Resolved selection',
-        position: [50, 60, 70],
-      });
-      expect(api.getSystem).toHaveBeenCalledTimes(1);
-      expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
-      expect(mockedPage.url.searchParams.has('system')).toBe(false);
-    },
-  );
+  it('shows an off-page selection on the map only once getSystem has given its position', async () => {
+    let finishSelection!: (detail: api.SystemDetail) => void;
+    vi.mocked(api.getSystem).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishSelection = resolve;
+        }),
+    );
+    renderEnabled(`page_size=1&offset=1&selected=${anchorA.id64}`);
+    await screen.findByText(SECOND);
+    await waitFor(() =>
+      expect(api.getSystem).toHaveBeenCalledExactlyOnceWith(
+        anchorA.id64,
+        expect.anything(),
+      ),
+    );
+    const map = await theMap();
+    expect(
+      screen.getByRole('heading', { name: `System ${anchorA.id64}` }),
+    ).toBeInTheDocument();
+    // Its position is not known yet: nothing is on the map, least of all
+    // a marker at a made-up place.
+    expect(map.systemCount()).toBe(0);
+    expect(map.flights).toHaveLength(0);
+    finishSelection({
+      id64: anchorA.id64,
+      name: 'Resolved selection',
+      lifecycleState: 'ACTIVE',
+      x: 50,
+      y: 60,
+      z: 70,
+      sourceBodyCount: null,
+      loadedBodyCount: 0,
+      sourceUpdatedAt: null,
+      bodies: [],
+      stations: [],
+    });
+    await screen.findByRole('heading', { name: 'Resolved selection' });
+    expect(
+      within(screen.getByRole('list', { name: 'System results' })).queryByText(
+        'Resolved selection',
+      ),
+    ).not.toBeInTheDocument();
+    await waitFor(() => expect(onTheMap(map)).toEqual([anchorA.id64]));
+    expect(map.getSelection()).toMatchObject({
+      name: 'Resolved selection',
+      position: [50, 60, 70],
+    });
+    expect(api.getSystem).toHaveBeenCalledTimes(1);
+    expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
+    expect(mockedPage.url.searchParams.has('system')).toBe(false);
+  });
 
   it.each([
     {
@@ -1654,15 +1349,14 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
   });
 
   it('carries the query and committed anchor on result Inspect navigation', async () => {
-    renderEnabled(
-      'archetype=manufacturing_hub&min-tier=A&page_size=1&offset=1',
-      { anchor: anchorA },
-    );
-    await screen.findByText('Ranked 2');
+    renderEnabled('page_size=1&offset=1&economy=Refinery', {
+      anchor: anchorA,
+    });
+    await screen.findByText(SECOND);
     const origin = mockedPage.url.searchParams.toString();
     mockedGoto.mockResolvedValueOnce(undefined);
     await fireEvent.click(
-      screen.getByRole('link', { name: 'Inspect Ranked 2' }),
+      screen.getByRole('link', { name: `Inspect ${SECOND}` }),
     );
     const destination = new URL(mockedGoto.mock.lastCall![0], mockedPage.url);
     expect(destination.pathname).toBe('/inspect');
@@ -1671,65 +1365,26 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     expect(mockedGoto.mock.lastCall![1].state.anchor).toEqual(anchorA);
   });
 
-  it.each([
-    {
-      body: { detail: { reason: 'finder_products_not_ready' } },
-      heading: 'Ranking data not ready',
-    },
-    {
-      body: { reason: 'finder_products_not_ready' },
-      heading: 'Ranking data not ready',
-    },
-    {
-      body: { detail: 'finder_products_not_ready' },
-      heading: 'Ranking temporarily unavailable',
-    },
-    {
-      body: 'finder_products_not_ready',
-      heading: 'Ranking temporarily unavailable',
-    },
-  ])(
-    'selects readiness copy only from the typed reason: $heading',
-    async ({ body, heading }) => {
-      vi.mocked(api.getArchetypeRankings).mockRejectedValue(
-        new api.ApiError(503, '/api/archetypes/rankings', body),
-      );
-      renderEnabled('archetype=manufacturing_hub&page_size=1');
-      await screen.findByRole('heading', { name: heading });
-      expect(screen.queryByText(/No systems meet/)).not.toBeInTheDocument();
-      expect(
-        within(
-          screen.getByRole('region', {
-            name: 'Galaxy-wide Manufacturing Hub ranking',
-          }),
-        ).getByRole('button', { name: 'Retry' }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: 'Choose Any' }),
-      ).toBeInTheDocument();
-    },
-  );
-
   it('preserves picker and pagination focus instead of focusing results on ordinary refetches', async () => {
     renderEnabled('page_size=1', { anchor: anchorA });
     await expectPage(0);
     const next = screen.getByRole('button', { name: 'Next' });
     next.focus();
     await fireEvent.click(next);
-    await screen.findByText('Ranked 2');
+    await screen.findByText(SECOND);
     await waitFor(() => expect(next).toHaveFocus());
-    const picker = screen.getByRole('combobox', { name: 'Colony type' });
+    const picker = screen.getByRole('combobox', { name: 'Economy' });
     picker.focus();
-    await fireEvent.change(picker, { target: { value: 'manufacturing_hub' } });
+    await fireEvent.change(picker, { target: { value: 'Refinery' } });
     await waitFor(() =>
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-      ).toMatchObject({ archetype: 'manufacturing_hub' }),
+      expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0]).toMatchObject({
+        economies: ['Refinery'],
+      }),
     );
     expect(picker).toHaveFocus();
   });
 
-  it('focuses the first result only after an explicit new Any anchor', async () => {
+  it('focuses the first result only after an explicit new anchor', async () => {
     vi.mocked(api.autocompleteSystems).mockResolvedValue({
       results: [anchorA],
     });
@@ -1745,7 +1400,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       expect(
         within(screen.getByRole('list', { name: 'System results' })).getByRole(
           'button',
-          { name: /^Ranked 1\b/ },
+          { name: startsWith(FIRST) },
         ),
       ).toHaveFocus(),
     );
@@ -1758,7 +1413,7 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
     await fireEvent.click(
       within(screen.getByRole('list', { name: 'System results' })).getByRole(
         'button',
-        { name: /^Ranked 1\b/ },
+        { name: startsWith(FIRST) },
       ),
     );
     const map = await theMap();
@@ -1766,8 +1421,9 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
       expect(map.getSelection()?.id64).toBe(rankedRows[0].id64),
     );
     expect(map.flights).toHaveLength(1);
+    const { x, y, z } = rankedRows[0].coords!;
     expect(map.flights[0].target).toEqual({
-      cursor: [10, 1, 20],
+      cursor: [x, y, z],
       distance: 70,
       pitch: 35,
     });
@@ -1778,77 +1434,32 @@ describe('ExploreWorkspace enabled Finder ranking surface', () => {
 
     // The results are fetched again while the flight is still in the air.
     let finish!: (
-      response: Awaited<ReturnType<typeof api.searchExploreSystems>>,
+      response: Awaited<ReturnType<typeof api.findByEconomy>>,
     ) => void;
-    vi.mocked(api.searchExploreSystems).mockImplementationOnce(
+    vi.mocked(api.findByEconomy).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     );
     const refetch = queryClient.invalidateQueries({
-      queryKey: [...queryKeys.all, 'explore', 'results'],
+      queryKey: [...queryKeys.all, 'explore', 'by-economy'],
     });
     await screen.findByText(/Updating…/);
-    expect(screen.getByText('Ranked 2')).toBeInTheDocument();
+    expect(screen.getByText(SECOND)).toBeInTheDocument();
     finish({
       ...finderPage(0, 2),
       results: [rankedRows[0], rankedRows[2]],
     });
     await refetch;
-    await screen.findByText('Ranked 3');
+    await screen.findByText(THIRD);
 
     // The flight lands where it was sent, and the system stays selected.
     map.land();
     await tick();
-    expect(map.getView()).toMatchObject({ cursor: [10, 1, 20], distance: 70 });
+    expect(map.getView()).toMatchObject({
+      cursor: at(rankedRows[0]),
+      distance: 70,
+    });
     expect(map.getSelection()?.id64).toBe(rankedRows[0].id64);
     expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
-  });
-
-  it('cancels pending anchor autofocus when the user changes archetype before the anchored response', async () => {
-    let finishAnchor!: (
-      response: Awaited<ReturnType<typeof api.searchExploreSystems>>,
-    ) => void;
-    vi.mocked(api.searchExploreSystems).mockImplementation((request) =>
-      request.reference_coords
-        ? new Promise((resolve) => {
-            finishAnchor = resolve;
-          })
-        : Promise.resolve(finderPage(0)),
-    );
-    vi.mocked(api.autocompleteSystems).mockResolvedValue({
-      results: [anchorA],
-    });
-    renderEnabled('page_size=1');
-    await expectPage(0);
-    const input = screen.getByRole('combobox', { name: 'System name' });
-    input.focus();
-    await fireEvent.input(input, { target: { value: 'Anchor A' } });
-    await fireEvent.click(
-      await screen.findByRole('option', { name: /Anchor A/ }),
-    );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
-    const picker = screen.getByRole('combobox', { name: 'Colony type' });
-    picker.focus();
-    await fireEvent.change(picker, { target: { value: 'manufacturing_hub' } });
-    // The type is searched near the same anchor, which supersedes the Any one.
-    await waitFor(() =>
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-      ).toMatchObject({ archetype: 'manufacturing_hub' }),
-    );
-    finishAnchor(finderPage(0));
-    await waitFor(() => expect(picker).toHaveFocus());
-    mockRankedPages();
-    const any = screen.getByRole('combobox', { name: 'Colony type' });
-    any.focus();
-    await fireEvent.change(any, { target: { value: 'any' } });
-    await waitFor(() =>
-      expect(
-        screen.getByRole('region', { name: 'Near Anchor A' }),
-      ).toHaveAttribute('aria-busy', 'false'),
-    );
-    expect(any).toHaveFocus();
   });
 });
 
@@ -1946,7 +1557,7 @@ describe('Choosing a result', () => {
       anchor: anchorA,
     });
     const list = await screen.findByRole('list', { name: 'System results' });
-    await within(list).findByRole('button', { name: /^Ranked 2\b/ });
+    await within(list).findByRole('button', { name: startsWith(SECOND) });
     // In the browser the address changes a moment after the click.
     const arrive = mockedGoto.getMockImplementation()!;
     let landed = 0;
@@ -1957,12 +1568,12 @@ describe('Choosing a result', () => {
     });
     vi.mocked(api.getSystem).mockClear();
     await fireEvent.click(
-      within(list).getByRole('button', { name: /^Ranked 2\b/ }),
+      within(list).getByRole('button', { name: startsWith(SECOND) }),
     );
     await waitFor(() => expect(landed).toBe(1));
     await waitFor(() =>
       expect(
-        within(list).getByRole('button', { name: /^Ranked 2\b/ }),
+        within(list).getByRole('button', { name: startsWith(SECOND) }),
       ).toHaveAttribute('aria-pressed', 'true'),
     );
     // Neither the system searched near nor the chosen one is looked up:
@@ -2410,26 +2021,26 @@ describe('Explore shareable body search', () => {
   ])(
     'renders catalogue star class %s once in the result card',
     async (value, label) => {
-      vi.mocked(api.searchExploreSystems).mockResolvedValue({
+      vi.mocked(api.findByEconomy).mockResolvedValue({
         ...finderPage(0, 1),
         results: [{ ...finderPage(0, 1).results[0], main_star_type: value }],
       });
       renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-      await screen.findByText('Ranked 1');
+      await screen.findByText(FIRST);
       const row = within(
         screen.getByRole('list', { name: 'System results' }),
       ).getByRole('listitem');
       expect(within(row).getByText(label, { exact: true })).toBeInTheDocument();
       expect(row).not.toHaveTextContent(/Star star/i);
       expect(
-        within(row).getByRole('link', { name: 'Inspect Ranked 1' }),
+        within(row).getByRole('link', { name: `Inspect ${FIRST}` }),
       ).toBeInTheDocument();
     },
   );
 
   it('describes the anchored search scope, bounds the radius choices and includes the radius with card distances', async () => {
     const anchor = { ...anchorA, name: 'Achenar' };
-    vi.mocked(api.searchExploreSystems).mockImplementation(
+    vi.mocked(api.findByEconomy).mockImplementation(
       async (request, _signal, _anchor, pageSize) => {
         const response = finderPage(
           request.from ?? 0,
@@ -2445,11 +2056,10 @@ describe('Explore shareable body search', () => {
       },
     );
     renderEnabled(`near=${anchor.id64}`, { anchor });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
 
-    // The Finder shows tier C or better by default near a system.
-    const scope =
-      'Within 500 LY of Achenar · tier C or better · sorted by distance';
+    // Find looks no further than 250 LY from a system, nearest first.
+    const scope = 'Within 250 LY of Achenar · nearest first';
     expect(document.getElementById('results-scope')).toHaveTextContent(scope);
     const list = screen.getByRole('list', { name: 'System results' });
     expect(list).toHaveAttribute('aria-describedby', 'results-scope');
@@ -2461,7 +2071,7 @@ describe('Explore shareable body search', () => {
     expect(list).not.toHaveTextContent('within');
     const radius = screen.getByRole('combobox', { name: 'Within' });
     expect(radius).toBeEnabled();
-    expect(radius).toHaveValue('500');
+    expect(radius).toHaveValue('250');
     expect(
       within(radius)
         .getAllByRole('option')
@@ -2476,21 +2086,20 @@ describe('Explore shareable body search', () => {
       { value: '1000', label: '1,000 LY' },
       { value: '2000', label: '2,000 LY' },
     ]);
-    // A "Show only" tier is a filter, so it takes the filtered cap too.
     expect(
       within(radius)
         .getAllByRole('option')
         .map((option) => (option as HTMLOptionElement).disabled),
-    ).toEqual([false, false, false, true, true]);
+    ).toEqual([false, false, true, true, true]);
     expect(radius).toHaveAccessibleDescription(
-      '"Show only" limits the search to 500 LY.',
+      'Find looks up to 250 LY from a system. With no system chosen it looks everywhere in reach.',
     );
   });
 
-  it('describes galaxy-wide Any scope and disables radius without an anchor', async () => {
+  it('describes the scope across the band and disables radius without an anchor', async () => {
     renderEnabled('page_size=1');
-    await screen.findByText('Ranked 1');
-    const scope = 'Galaxy-wide · best colony potential';
+    await screen.findByText(FIRST);
+    const scope = `Up to 250 LY from inhabited space · the ${RECORDED_BAND.economy.lists!.depth.toLocaleString('en-US')} systems with the most ground slots`;
     expect(document.getElementById('results-scope')).toHaveTextContent(scope);
     expect(
       screen.getByRole('list', { name: 'System results' }),
@@ -2502,117 +2111,61 @@ describe('Explore shareable body search', () => {
     );
   });
 
-  it('offers "Show only" near a system from tier C, and every system on request', async () => {
-    renderEnabled(`near=${anchorA.id64}&radius=1000`, { anchor: anchorA });
-    await screen.findByText('Ranked 1');
-    const showOnly = screen.getByRole('combobox', { name: 'Show only' });
-    expect(showOnly).toHaveValue('C');
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-    ).toMatchObject({
-      filters: { distance: { min: 0, max: 500 } },
-      min_development_score: 45,
-    });
-    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
-
-    await fireEvent.change(showOnly, { target: { value: 'all' } });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
-    const request = vi.mocked(api.searchExploreSystems).mock.lastCall?.[0];
-    expect(request).not.toHaveProperty('min_development_score');
-    // The chosen 1,000 LY resumes once nothing is filtered.
-    expect(request?.filters?.distance).toEqual({ min: 0, max: 1000 });
-    expect(mockedPage.url.searchParams.get('min-tier')).toBe('all');
-    expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 1,000 LY of Anchor A · sorted by distance',
-    );
-  });
-
-  it('has no "Show only" for Any galaxy-wide, which is best first already', async () => {
-    renderEnabled('page_size=1');
-    await screen.findByText('Ranked 1');
-    expect(
-      screen.queryByRole('combobox', { name: 'Show only' }),
-    ).not.toBeInTheDocument();
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-    ).not.toHaveProperty('min_development_score');
-  });
-
-  it('offers every system when no system of the tier is that close', async () => {
-    mockRankedPages(0);
-    renderEnabled(`min-tier=A&near=${anchorA.id64}`, { anchor: anchorA });
-    await screen.findByText('No systems of tier A or better are this close.');
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Show all systems' }),
-    );
-    await waitFor(() =>
-      expect(mockedPage.url.searchParams.get('min-tier')).toBe('all'),
-    );
-  });
-
   it('commits one radius search, resets pagination and restores its URL on reload', async () => {
     renderEnabled(
-      `min-tier=all&page_size=1&offset=1&selected=${anchorA.id64}&view=cards&near=${anchorA.id64}`,
+      `page_size=1&offset=1&selected=${anchorA.id64}&view=cards&near=${anchorA.id64}`,
       { anchor: anchorA },
     );
-    await screen.findByText('Ranked 2');
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    await screen.findByText(SECOND);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(mockedGoto).not.toHaveBeenCalled();
 
     await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
-      target: { value: '1000' },
+      target: { value: '100' },
     });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     await tick();
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto.mock.calls[0][1].replaceState).toBe(false);
-    expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
+    expect(mockedPage.url.searchParams.get('radius')).toBe('100');
     expect(mockedPage.url.searchParams.has('offset')).toBe(false);
     expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
     expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
     expect(mockedPage.url.searchParams.get('view')).toBe('cards');
-    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0]).toEqual({
+      scope: 'near',
+      economies: [],
       reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 1000 }, economy: 'any' },
-      sort_by: 'distance',
+      radius_ly: 100,
+      reach_ly: 250,
       size: 1,
       from: 0,
-      reach_ly: 250,
     });
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 1,000 LY of Anchor A · sorted by distance',
+      'Within 100 LY of Anchor A · nearest first',
     );
 
     const reloadQuery = mockedPage.url.search.slice(1);
     cleanup();
     queryClient.clear();
-    vi.mocked(api.searchExploreSystems).mockClear();
+    vi.mocked(api.findByEconomy).mockClear();
     mockedGoto.mockClear();
     renderEnabled(reloadQuery);
-    await screen.findByText('Ranked 1');
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    await screen.findByText(FIRST);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(mockedGoto).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue(
-      '1000',
-    );
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('100');
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 1,000 LY of Anchor A · sorted by distance',
+      'Within 100 LY of Anchor A · nearest first',
     );
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].filters?.distance,
-    ).toEqual({ min: 0, max: 1000 });
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].radius_ly).toBe(100);
   });
 
   it('commits one reach search, resets pagination and restores its URL on reload', async () => {
     renderEnabled(`page_size=1&offset=1&view=cards&near=${anchorA.id64}`, {
       anchor: anchorA,
     });
-    await screen.findByText('Ranked 2');
+    await screen.findByText(SECOND);
     const reach = screen.getByRole('combobox', {
       name: 'Distance from inhabited space',
     });
@@ -2621,121 +2174,48 @@ describe('Explore shareable body search', () => {
     expect(reach).toHaveAccessibleDescription(
       'Every search keeps to systems this close to an inhabited system.',
     );
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
-    ).toBe(250);
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(250);
 
     await fireEvent.change(reach, { target: { value: '500' } });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     await tick();
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedPage.url.searchParams.get('reach')).toBe('500');
     expect(mockedPage.url.searchParams.has('offset')).toBe(false);
     expect(mockedPage.url.searchParams.get('view')).toBe('cards');
-    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0]).toEqual({
+      scope: 'near',
+      economies: [],
       reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-      sort_by: 'distance',
+      radius_ly: 250,
+      reach_ly: 500,
       size: 1,
       from: 0,
-      min_development_score: 45,
-      reach_ly: 500,
     });
 
     const reloadQuery = mockedPage.url.search.slice(1);
     cleanup();
     queryClient.clear();
-    vi.mocked(api.searchExploreSystems).mockClear();
+    vi.mocked(api.findByEconomy).mockClear();
     mockedGoto.mockClear();
     renderEnabled(reloadQuery);
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(
       screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
     ).toHaveValue('500');
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].reach_ly,
-    ).toBe(500);
-  });
-
-  it('caps a filtered search at the API radius and resumes the chosen radius once filters clear', async () => {
-    // The API rejects anchored searches with body filters beyond 500 LY, so
-    // the wider options are disabled and a wider URL radius is applied as 500.
-    renderEnabled(
-      `min-tier=all&page_size=1&near=${anchorA.id64}&bodies=elw_count%3A1-&radius=1000`,
-      { anchor: anchorA },
-    );
-    await screen.findByText('Ranked 1');
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
-      reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-      body_filters: { elw_count: { min: 1 } },
-      sort_by: 'distance',
-      size: 1,
-      from: 0,
-      reach_ly: 250,
-    });
-    const radius = screen.getByRole('combobox', { name: 'Within' });
-    expect(radius).toHaveValue('500');
-    expect(radius).toHaveAccessibleDescription(
-      'Body filters limit the search to 500 LY; your 1,000 LY radius resumes when the filters are cleared.',
-    );
-    expect(
-      within(radius)
-        .getAllByRole('option')
-        .map((option) => (option as HTMLOptionElement).disabled),
-    ).toEqual([false, false, false, true, true]);
-    expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 500 LY of Anchor A · sorted by distance',
-    );
-    // The URL still records the commander's choice.
-    expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
-
-    await fireEvent.change(radius, { target: { value: '250' } });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].filters?.distance,
-    ).toEqual({ min: 0, max: 250 });
-    expect(mockedPage.url.searchParams.get('radius')).toBe('250');
-    expect(radius).toHaveAccessibleDescription(
-      'Body filters limit the search to 500 LY.',
-    );
-  });
-
-  it('shows the column headings only once there are results to head', async () => {
-    let finish!: (answer: ReturnType<typeof finderPage>) => void;
-    vi.mocked(api.searchExploreSystems).mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
-    );
-    renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(1),
-    );
-    // While the first page loads: no headings (they used to read
-    // "Economy and population") and no "0 shown".
-    expect(document.querySelector('.result-columns')).toBeNull();
-    expect(screen.queryByText('0 shown')).toBeNull();
-
-    finish(finderPage(0, 50));
-    await screen.findByText('Ranked 1');
-    expect(document.querySelector('.result-columns')).not.toBeNull();
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(500);
   });
 
   it('keeps the lines of the shown answer while the next radius is loading', async () => {
+    // Each recorded system is given a distance of 12.5 LY here (across the
+    // band the live site gave none), to see how a line writes a distance.
     const response = {
       ...finderPage(0, 50),
       results: rankedRows.map((system) => ({ ...system, distance: 12.5 })),
     };
     let finish!: (page: typeof response) => void;
-    vi.mocked(api.searchExploreSystems)
+    vi.mocked(api.findByEconomy)
       .mockResolvedValueOnce(response)
       .mockImplementationOnce(
         () =>
@@ -2743,10 +2223,10 @@ describe('Explore shareable body search', () => {
             finish = resolve;
           }),
       );
-    renderEnabled(`min-tier=all&near=${anchorA.id64}`, {
+    renderEnabled(`near=${anchorA.id64}`, {
       anchor: anchorA,
     });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     const list = screen.getByRole('list', { name: 'System results' });
     // A line gives the system's distance only: no line claims a radius,
     // so none can claim the next one before its answer arrives.
@@ -2756,13 +2236,11 @@ describe('Explore shareable body search', () => {
     expect(list).not.toHaveTextContent('within');
 
     await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
-      target: { value: '1000' },
+      target: { value: '100' },
     });
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 1,000 LY of Anchor A · sorted by distance',
+      'Within 100 LY of Anchor A · nearest first',
     );
     const retained = screen.getByRole('list', { name: 'System results' });
     expect(within(retained).getAllByRole('listitem')[0]).toHaveTextContent(
@@ -2771,9 +2249,7 @@ describe('Explore shareable body search', () => {
     expect(retained).not.toHaveTextContent('within');
 
     finish(response);
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(
       within(
         await screen.findByRole('list', { name: 'System results' }),
@@ -2786,27 +2262,26 @@ describe('Explore shareable body search', () => {
       anchor: anchorA,
     });
     await screen.findByText('Invalid search link option removed.');
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(mockedPage.url.searchParams.has('radius')).toBe(false);
     expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
     expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
+    // The default radius, 500 LY, is more than Find looks from a system.
+    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('250');
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 500 LY of Anchor A · tier C or better · sorted by distance',
+      'Within 250 LY of Anchor A · nearest first',
     );
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto.mock.calls[0][1].replaceState).toBe(true);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.calls[0][0].filters?.distance,
-    ).toEqual({ min: 0, max: 500 });
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.findByEconomy).mock.calls[0][0].radius_ly).toBe(250);
   });
 
   it('restores the anchor and filters from a reload with no history payload', async () => {
     renderEnabled(
       `near=${anchorA.id64}&bodies=elw_count:1-,landable_count:2-5`,
     );
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
       'Anchor A',
     );
@@ -2817,22 +2292,21 @@ describe('Explore shareable body search', () => {
     expect(screen.getByText('Landable 2–5')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Body filters' })).toBeEnabled();
     expect(api.getSystem).toHaveBeenCalledWith(anchorA.id64, expect.anything());
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toEqual({
+      scope: 'near',
+      economies: [],
       reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
+      radius_ly: 250,
+      reach_ly: 250,
       body_filters: {
         elw_count: { min: 1 },
         landable_count: { min: 2, max: 5 },
       },
-      sort_by: 'distance',
       size: 50,
       from: 0,
-      reach_ly: 250,
-      min_development_score: 45,
     });
     expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
   });
 
   it('waits for URL resolution and ignores a late response for an earlier anchor', async () => {
@@ -2846,20 +2320,20 @@ describe('Explore shareable body search', () => {
     );
     const history = renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`);
     await waitFor(() => expect(api.getSystem).toHaveBeenCalledTimes(1));
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
     expect(document.querySelectorAll('[data-system-result]')).toHaveLength(0);
     history.restore(`near=${anchorB.id64}&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     finish(anchorDetail(anchorA));
     await tick();
     expect(
       screen.getByRole('heading', { name: 'Near Anchor B' }),
     ).toBeInTheDocument();
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(
-      vi.mocked(api.searchExploreSystems).mock.calls[0][0].reference_coords,
+      vi.mocked(api.findByEconomy).mock.calls[0][0].reference_coords,
     ).toEqual({ x: -10, y: -20, z: -30 });
   });
 
@@ -2873,9 +2347,9 @@ describe('Explore shareable body search', () => {
       );
       expect(mockedPage.state.anchor).toBeNull();
       expect(api.getSystem).not.toHaveBeenCalled();
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
+      expect(api.findByEconomy).not.toHaveBeenCalled();
       expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-      // Filters are never paused now; with no anchor and no ranking asked
+      // Filters are never paused now; with no anchor and no economy asked
       // for, there is simply no search to apply them to yet.
       expect(screen.queryByText('Paused')).not.toBeInTheDocument();
       expect(
@@ -2903,12 +2377,12 @@ describe('Explore shareable body search', () => {
       );
       expect(mockedPage.url.searchParams.has('near')).toBe(false);
       expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
+      expect(api.findByEconomy).not.toHaveBeenCalled();
       expect(screen.queryByText('Paused')).not.toBeInTheDocument();
     },
   );
 
-  it('drops Any-mode pagination and intent with a malformed near so no galaxy-wide search runs', async () => {
+  it('drops pagination and intent with a malformed near so no search across the band runs', async () => {
     renderEnabled(
       'near=bad&page_size=25&offset=25&bodies=elw_count:1-&selected=9007199254740993',
     );
@@ -2923,11 +2397,10 @@ describe('Explore shareable body search', () => {
       '9007199254740993',
     );
     expect(mockedPage.state.finderRequested).not.toBe(true);
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
-  it('drops Any-mode pagination with an unresolvable near so no galaxy-wide search runs', async () => {
+  it('drops pagination with an unresolvable near so no search across the band runs', async () => {
     vi.mocked(api.getSystem).mockRejectedValue(new Error('Missing system'));
     renderEnabled(
       `near=${anchorA.id64}&page_size=25&offset=25&bodies=elw_count:1-`,
@@ -2942,8 +2415,7 @@ describe('Explore shareable body search', () => {
     expect(mockedPage.url.searchParams.has('near')).toBe(false);
     expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
     expect(mockedPage.state.finderRequested).not.toBe(true);
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
     expect(screen.queryByText('Paused')).not.toBeInTheDocument();
   });
 
@@ -2958,15 +2430,15 @@ describe('Explore shareable body search', () => {
       }),
     );
     renderEnabled(`near=${api.SOL_ID64}`);
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(
-      vi.mocked(api.searchExploreSystems).mock.calls[0][0].reference_coords,
+      vi.mocked(api.findByEconomy).mock.calls[0][0].reference_coords,
     ).toEqual({ x: 0, y: 0, z: 0 });
   });
 
   it('does not search while drafting; Apply, removal and Clear all each search once even with cached results', async () => {
     renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     const trigger = screen.getByRole('button', { name: 'Body filters' });
     await fireEvent.click(trigger);
     const dialog = within(screen.getByRole('dialog', { name: 'Body filters' }));
@@ -2978,11 +2450,9 @@ describe('Explore shareable body search', () => {
       dialog.getByRole('spinbutton', { name: 'Water worlds maximum' }),
       { target: { value: '3' } },
     );
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     await fireEvent.click(dialog.getByRole('button', { name: 'Apply' }));
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(mockedPage.url.searchParams.get('bodies')).toBe(
       'elw_count:1-,ww_count:-3',
     );
@@ -2990,20 +2460,16 @@ describe('Explore shareable body search', () => {
     await fireEvent.click(
       screen.getByRole('button', { name: 'Remove Earth-like filter' }),
     );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(3),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(3));
     expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0].body_filters,
+      vi.mocked(api.findByEconomy).mock.lastCall?.[0].body_filters,
     ).toEqual({ ww_count: { max: 3 } });
     await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(4),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(4));
     expect(mockedPage.url.searchParams.has('bodies')).toBe(false);
-    expect(
-      vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-    ).not.toHaveProperty('body_filters');
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0]).not.toHaveProperty(
+      'body_filters',
+    );
     await fireEvent.click(trigger);
     await fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Body filters' })).getByRole(
@@ -3013,9 +2479,7 @@ describe('Explore shareable body search', () => {
         },
       ),
     );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(5),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(5));
     expect(trigger).toHaveFocus();
   });
 
@@ -3023,7 +2487,7 @@ describe('Explore shareable body search', () => {
     renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     const trigger = screen.getByRole('button', { name: 'Body filters' });
     const applied = screen.getByRole('group', {
       name: 'Applied body filters',
@@ -3055,7 +2519,7 @@ describe('Explore shareable body search', () => {
     expect(trigger).toHaveFocus();
     expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
     expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     await fireEvent.click(trigger);
     dialog = screen.getByRole('dialog', { name: 'Body filters' });
     expect(
@@ -3065,13 +2529,11 @@ describe('Explore shareable body search', () => {
       within(dialog).getByRole('spinbutton', { name: 'Earth-like minimum' }),
       { target: { value: '2' } },
     );
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     await fireEvent.click(
       within(dialog).getByRole('button', { name: 'Apply' }),
     );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(trigger).toHaveFocus();
     expect(
       screen.queryByRole('dialog', { name: 'Body filters' }),
@@ -3088,11 +2550,11 @@ describe('Explore shareable body search', () => {
     const history = renderEnabled('bodies=elw_count:1-');
     const trigger = screen.getByRole('button', { name: 'Body filters' });
     expect(trigger).toBeEnabled();
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
     history.restore(`near=${anchorA.id64}&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
@@ -3102,215 +2564,7 @@ describe('Explore shareable body search', () => {
     expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
     expect(trigger).toBeEnabled();
     expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('Explore body filters in archetype mode', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queryClient.clear();
-    localStorage.clear();
-    stubRuntime();
-    mockFacadeDefaults();
-    mockRankedPages();
-  });
-  afterEach(() => {
-    cleanup();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  it.each([
-    { tier: 'B', query: '' },
-    { tier: 'A', query: '&min-tier=A' },
-  ])(
-    'describes galaxy-wide archetype scope at tier $tier and disables the retained radius',
-    async ({ tier, query }) => {
-      renderEnabled(`archetype=manufacturing_hub&radius=1000${query}`, {
-        anchor: null,
-      });
-      await screen.findByText('Ranked 1');
-      const scope = `Galaxy-wide · ranked by Manufacturing Hub fit · minimum tier ${tier}`;
-      expect(document.getElementById('results-scope')).toHaveTextContent(scope);
-      const list = screen.getByRole('list', { name: 'System results' });
-      expect(list).toHaveAttribute('aria-describedby', 'results-scope');
-      expect(list).toHaveAccessibleDescription(scope);
-      const radius = screen.getByRole('combobox', { name: 'Within' });
-      expect(radius).toBeDisabled();
-      expect(radius).toHaveValue('1000');
-      expect(radius).toHaveAccessibleDescription(
-        'Search radius works when you search near a system.',
-      );
-      expect(vi.mocked(api.getArchetypeRankings).mock.calls[0][0]).toEqual({
-        archetype: 'manufacturing_hub',
-        min_score: tier === 'B' ? 60 : 76,
-        page_size: 50,
-        offset: 0,
-        reach_ly: 250,
-      });
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    },
-  );
-
-  it('sends the reach with a type ranking and starts it again from the first page', async () => {
-    renderEnabled('archetype=manufacturing_hub&page_size=1&offset=1');
-    await screen.findByText('Ranked 2');
-    expect(
-      vi.mocked(api.getArchetypeRankings).mock.lastCall?.[0].reach_ly,
-    ).toBe(250);
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
-      { target: { value: '500' } },
-    );
-    await waitFor(() =>
-      expect(api.getArchetypeRankings).toHaveBeenLastCalledWith(
-        {
-          archetype: 'manufacturing_hub',
-          min_score: 60,
-          page_size: 1,
-          offset: 0,
-          reach_ly: 500,
-        },
-        expect.anything(),
-      ),
-    );
-    expect(mockedPage.url.searchParams.get('reach')).toBe('500');
-    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-  });
-
-  it('searches a type near a system nearest first, within the capped radius', async () => {
-    renderEnabled(
-      `archetype=manufacturing_hub&min-tier=A&radius=1000&near=${anchorA.id64}`,
-      { anchor: anchorA },
-    );
-    await screen.findByText('Ranked 1');
-    const scope =
-      'Within 500 LY of Anchor A · Manufacturing Hub fit, minimum tier A · sorted by distance';
-    expect(document.getElementById('results-scope')).toHaveTextContent(scope);
-    expect(
-      screen.getByRole('heading', { name: 'Manufacturing Hub near Anchor A' }),
-    ).toBeInTheDocument();
-    const radius = screen.getByRole('combobox', { name: 'Within' });
-    expect(radius).toBeEnabled();
-    expect(radius).toHaveValue('500');
-    expect(radius).toHaveAccessibleDescription(
-      'A colony type limits the search to 500 LY; your 1,000 LY radius resumes when Any is chosen again.',
-    );
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-      reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-      sort_by: 'distance',
-      size: 50,
-      from: 0,
-      reach_ly: 250,
-      archetype: 'manufacturing_hub',
-      min_score: 76,
-    });
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    expect(mockedPage.url.searchParams.get('radius')).toBe('1000');
-  });
-
-  it('thins a type ranking galaxy-wide with body filters and goes back to the ranking once they are cleared', async () => {
-    renderEnabled(
-      'archetype=manufacturing_hub&page_size=1&offset=1&bodies=elw_count:1-,ww_count:2-',
-      { anchor: null },
-    );
-    await screen.findByText('Ranked 2');
-    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-    expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Galaxy-wide · ranked by Manufacturing Hub fit · minimum tier B · body filters within the best 10,000',
-    );
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-      galaxy_wide: true,
-      sort_by: 'development',
-      size: 1,
-      from: 1,
-      reach_ly: 250,
-      archetype: 'manufacturing_hub',
-      min_score: 60,
-      body_filters: { elw_count: { min: 1 }, ww_count: { min: 2 } },
-    });
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Remove Earth-like filter' }),
-    );
-    await waitFor(() =>
-      expect(mockedPage.url.searchParams.get('bodies')).toBe('ww_count:2-'),
-    );
-    // A change of filters starts the results again from the first page.
-    expect(mockedPage.url.searchParams.has('offset')).toBe(false);
-    await waitFor(() =>
-      expect(
-        vi.mocked(api.searchExploreSystems).mock.lastCall?.[0],
-      ).toMatchObject({ from: 0, body_filters: { ww_count: { min: 2 } } }),
-    );
-    await fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
-    await waitFor(() =>
-      expect(mockedPage.url.searchParams.has('bodies')).toBe(false),
-    );
-    await waitFor(() =>
-      expect(api.getArchetypeRankings).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          archetype: 'manufacturing_hub',
-          offset: 0,
-        }),
-        expect.anything(),
-      ),
-    );
-  });
-
-  it('thins the galaxy-wide Any list with body filters', async () => {
-    renderEnabled('page_size=1&bodies=elw_count:1-', { anchor: null });
-    await screen.findByText('Ranked 1');
-    expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Galaxy-wide · best colony potential · body filters within the best 10,000',
-    );
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-      galaxy_wide: true,
-      sort_by: 'development',
-      size: 1,
-      from: 0,
-      reach_ly: 250,
-      body_filters: { elw_count: { min: 1 } },
-    });
-    expect(screen.getByRole('button', { name: 'Body filters' })).toBeEnabled();
-    expect(screen.getByRole('combobox', { name: 'Within' })).toBeDisabled();
-  });
-
-  it('applies body filters to a type near a system and keeps them on Any', async () => {
-    renderEnabled(
-      `archetype=manufacturing_hub&near=${anchorA.id64}&bodies=elw_count:1-`,
-      { anchor: anchorA },
-    );
-    await screen.findByText('Ranked 1');
-    const trigger = screen.getByRole('button', { name: 'Body filters' });
-    expect(trigger).toBeEnabled();
-    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toMatchObject({
-      archetype: 'manufacturing_hub',
-      min_score: 60,
-      body_filters: { elw_count: { min: 1 } },
-    });
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'any' } },
-    );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
-    const anyRequest = vi.mocked(api.searchExploreSystems).mock.calls[1][0];
-    expect(anyRequest.body_filters).toEqual({ elw_count: { min: 1 } });
-    expect(anyRequest).not.toHaveProperty('archetype');
-    expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-    expect(
-      screen
-        .getByRole('group', { name: 'Applied body filters' })
-        .querySelector('.kit-chip'),
-    ).toHaveTextContent('Applied');
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -3344,7 +2598,7 @@ describe('Explore view-state remount', () => {
       {},
       viewState,
     );
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     const list = screen.getByRole('list', { name: 'System results' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     const resultText = list.textContent;
@@ -3353,7 +2607,7 @@ describe('Explore view-state remount', () => {
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: 'Retained URL-only draft' } },
     );
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     await host.rerender({ mounted: false });
@@ -3374,8 +2628,7 @@ describe('Explore view-state remount', () => {
       'Retained URL-only draft',
     );
     expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
   it('opens the map again where it was left, showing the same system, without another flight', async () => {
@@ -3385,11 +2638,11 @@ describe('Explore view-state remount', () => {
       { anchor: anchorA },
       viewState,
     );
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     const list = screen.getByRole('list', { name: 'System results' });
     await fireEvent.click(
       within(list).getByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     const first = await theMap();
@@ -3397,7 +2650,7 @@ describe('Explore view-state remount', () => {
       expect(first.getSelection()?.id64).toBe(rankedRows[1].id64),
     );
     expect(first.flights.at(-1)!.target).toMatchObject({
-      cursor: [20, 2, 40],
+      cursor: at(rankedRows[1]),
       distance: 70,
     });
     first.land();
@@ -3419,7 +2672,7 @@ describe('Explore view-state remount', () => {
     });
     expect(second.flights).toHaveLength(0);
     expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
   it('retains the draft, committed search, selection, scroll and My journeys switch without repeating a stale search', async () => {
@@ -3429,22 +2682,22 @@ describe('Explore view-state remount', () => {
       { anchor: anchorA },
       viewState,
     );
-    await screen.findByText('Ranked 1');
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
+    await screen.findByText(FIRST);
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toEqual({
+      scope: 'near',
+      economies: [],
       reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 250 }, economy: 'any' },
+      radius_ly: 250,
+      reach_ly: 250,
       body_filters: { elw_count: { min: 1 } },
-      sort_by: 'distance',
       size: 3,
       from: 0,
-      reach_ly: 250,
-      min_development_score: 45,
     });
     const list = screen.getByRole('list', { name: 'System results' });
     await fireEvent.click(
       within(list).getByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     const firstMap = await theMap();
@@ -3472,7 +2725,7 @@ describe('Explore view-state remount', () => {
     const cachedResults = queryClient
       .getQueryCache()
       .getAll()
-      .filter((cached) => cached.queryKey[2] === 'results');
+      .filter((cached) => cached.queryKey[2] === 'by-economy');
     expect(cachedResults).toHaveLength(1);
     for (const cached of cachedResults) {
       queryClient.setQueryData(cached.queryKey, cached.state.data, {
@@ -3497,7 +2750,7 @@ describe('Explore view-state remount', () => {
     ).toBeInTheDocument();
     expect(
       within(restoredList).getByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     ).toHaveAttribute('aria-pressed', 'true');
     expect(mockedPage.url.href).toBe(committedUrl);
@@ -3511,8 +2764,7 @@ describe('Explore view-state remount', () => {
       'aria-checked',
       'true',
     );
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
 
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
@@ -3521,18 +2773,16 @@ describe('Explore view-state remount', () => {
     await fireEvent.click(
       await screen.findByRole('option', { name: /Anchor B/ }),
     );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
-    expect(vi.mocked(api.searchExploreSystems).mock.lastCall?.[0]).toEqual({
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0]).toEqual({
+      scope: 'near',
+      economies: [],
       reference_coords: { x: -10, y: -20, z: -30 },
-      filters: { distance: { min: 0, max: 250 }, economy: 'any' },
+      radius_ly: 250,
+      reach_ly: 250,
       body_filters: { elw_count: { min: 1 } },
-      sort_by: 'distance',
       size: 3,
       from: 0,
-      reach_ly: 250,
-      min_development_score: 45,
     });
     // The star now searched near is selected, so the map flies to it.
     await waitFor(() =>
@@ -3544,159 +2794,6 @@ describe('Explore view-state remount', () => {
     });
     await host.rerender({ mounted: false });
     expect(secondMap.disposed).toBe(true);
-  });
-
-  it('keeps the previous Any results through a failed ranking and remount without retrying it', async () => {
-    vi.mocked(api.getArchetypeRankings).mockRejectedValue(
-      new api.ApiError(503, '/api/archetypes/rankings', {
-        detail: 'Temporarily unavailable',
-      }),
-    );
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    // Galaxy-wide, so picking a type asks the rankings route.
-    const host = renderEnabled('page_size=3', { anchor: null }, viewState);
-    await screen.findByText('Ranked 1');
-    const list = screen.getByRole('list', {
-      name: 'System results',
-    });
-    const resultText = list.textContent;
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'manufacturing_hub' } },
-    );
-    await screen.findByRole('heading', {
-      name: 'Ranking temporarily unavailable',
-    });
-    expect(
-      screen.getByRole('list', { name: 'System results' }).textContent,
-    ).toBe(resultText);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
-
-    await host.rerender({ mounted: false });
-    await host.rerender({ mounted: true });
-
-    await screen.findByRole('heading', {
-      name: 'Ranking temporarily unavailable',
-    });
-    const restoredList = screen.getByRole('list', {
-      name: 'System results',
-    });
-    expect(restoredList.textContent).toBe(resultText);
-    expect(within(restoredList).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByRole('combobox', { name: 'Colony type' })).toHaveValue(
-      'manufacturing_hub',
-    );
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).toHaveBeenCalledTimes(1);
-
-    await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() =>
-      expect(api.getArchetypeRankings).toHaveBeenCalledTimes(2),
-    );
-    await screen.findByRole('heading', {
-      name: 'Ranking temporarily unavailable',
-    });
-    expect(
-      screen.getByRole('list', { name: 'System results' }).textContent,
-    ).toBe(resultText);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-  });
-
-  it('retains a type near a system, its tier, page and filters without repeating the search', async () => {
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    const host = renderEnabled(
-      `archetype=manufacturing_hub&min-tier=A&page_size=2&offset=1&near=${anchorA.id64}&radius=1000&bodies=elw_count:1-`,
-      { anchor: anchorA },
-      viewState,
-    );
-    await screen.findByText('Ranked 2');
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.searchExploreSystems).mock.calls[0][0]).toEqual({
-      reference_coords: { x: 10, y: 20, z: 30 },
-      filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-      body_filters: { elw_count: { min: 1 } },
-      sort_by: 'distance',
-      size: 2,
-      from: 1,
-      reach_ly: 250,
-      archetype: 'manufacturing_hub',
-      min_score: 76,
-    });
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
-    expect(viewState.radius).toBe(1000);
-    const list = screen.getByRole('list', { name: 'System results' });
-    await fireEvent.click(
-      within(list).getByRole('button', {
-        name: /^Ranked 2\b/,
-      }),
-    );
-    await fireEvent.input(
-      screen.getByRole('combobox', { name: 'System name' }),
-      { target: { value: 'Another unsubmitted destination' } },
-    );
-    list.scrollTop = 128;
-    await fireEvent.scroll(list);
-    const ranking = viewState.rankingState;
-    const committedUrl = mockedPage.url.href;
-
-    await host.rerender({ mounted: false });
-    const cachedRankings = queryClient
-      .getQueryCache()
-      .getAll()
-      .filter((cached) => cached.queryKey[2] === 'results');
-    expect(cachedRankings).toHaveLength(1);
-    for (const cached of cachedRankings) {
-      queryClient.setQueryData(cached.queryKey, cached.state.data, {
-        updatedAt: 1,
-      });
-    }
-    await host.rerender({ mounted: true });
-
-    const restoredList = await screen.findByRole('list', {
-      name: 'System results',
-    });
-    expect(within(restoredList).getByText('Ranked 2')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Colony type' })).toHaveValue(
-      'manufacturing_hub',
-    );
-    expect(screen.getByRole('combobox', { name: 'Show only' })).toHaveValue(
-      'A',
-    );
-    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-      'Another unsubmitted destination',
-    );
-    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('500');
-    expect(viewState.radius).toBe(1000);
-    expect(screen.getByRole('combobox', { name: 'Within' })).toBeEnabled();
-    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-    expect(screen.queryByText('Paused')).not.toBeInTheDocument();
-    expect(restoredList.scrollTop).toBe(128);
-    expect(
-      within(restoredList).getByRole('button', {
-        name: /^Ranked 2\b/,
-      }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(viewState.rankingState).toEqual(ranking);
-    expect(mockedPage.url.href).toBe(committedUrl);
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(1);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-
-    await fireEvent.change(
-      screen.getByRole('combobox', { name: 'Colony type' }),
-      { target: { value: 'any' } },
-    );
-    await waitFor(() =>
-      expect(api.searchExploreSystems).toHaveBeenCalledTimes(2),
-    );
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
-    const anyRequest = vi.mocked(api.searchExploreSystems).mock.lastCall?.[0];
-    expect(anyRequest?.body_filters).toEqual({ elw_count: { min: 1 } });
-    expect(anyRequest).not.toHaveProperty('archetype');
   });
 });
 
@@ -3723,7 +2820,7 @@ describe('Full-window map beside the Finder', () => {
   }
 
   it('leaves Show on map unavailable when selected coordinates are missing', async () => {
-    vi.mocked(api.searchExploreSystems).mockResolvedValue({
+    vi.mocked(api.findByEconomy).mockResolvedValue({
       ...finderPage(0, 3),
       results: [{ ...rankedRows[0], coords: undefined }],
     });
@@ -3731,7 +2828,7 @@ describe('Full-window map beside the Finder', () => {
       anchor: anchorA,
     });
     const selection = await screen.findByRole('button', {
-      name: /^Ranked 1\b/,
+      name: startsWith(FIRST),
     });
     await fireEvent.click(selection);
     for (const opener of screen.getAllByRole('button', {
@@ -3780,8 +2877,7 @@ describe('Full-window map beside the Finder', () => {
     expect(map.querySelector('.selection-status')).toHaveTextContent(
       'Select a result to show it on the map.',
     );
-    expect(api.searchExploreSystems).not.toHaveBeenCalled();
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
   it('moves the map’s camera with Centre on and Whole galaxy without touching the search or the URL', async () => {
@@ -3793,11 +2889,11 @@ describe('Full-window map beside the Finder', () => {
     });
     await fireEvent.click(
       await within(results).findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     const map = await screen.findByRole('region', {
-      name: 'Ranked 2 · Galaxy map',
+      name: `${SECOND} · Galaxy map`,
     });
     const galaxyMap = await theMap();
     await waitFor(() =>
@@ -3805,7 +2901,7 @@ describe('Full-window map beside the Finder', () => {
     );
     galaxyMap.land();
     await tick();
-    const searchCount = vi.mocked(api.searchExploreSystems).mock.calls.length;
+    const searchCount = vi.mocked(api.findByEconomy).mock.calls.length;
     const url = mockedPage.url.href;
     const home = { ...galaxyMap.flights[0].target };
 
@@ -3817,15 +2913,18 @@ describe('Full-window map beside the Finder', () => {
     galaxyMap.land();
     await tick();
     await fireEvent.click(
-      within(map).getByRole('button', { name: 'Centre on Ranked 2' }),
+      within(map).getByRole('button', { name: `Centre on ${SECOND}` }),
     );
     expect(galaxyMap.flights.at(-1)!.target).toEqual(home);
-    expect(home).toEqual({ cursor: [20, 2, 40], distance: 70, pitch: 35 });
+    expect(home).toEqual({
+      cursor: at(rankedRows[1]),
+      distance: 70,
+      pitch: 35,
+    });
     // The selection, the search and the address are as they were.
     expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64);
     expect(mockedPage.url.href).toBe(url);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(searchCount);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(searchCount);
     expect(fakeMaps).toHaveLength(1);
   });
 
@@ -3838,15 +2937,15 @@ describe('Full-window map beside the Finder', () => {
     });
     await fireEvent.click(
       await within(results).findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     const map = await screen.findByRole('region', {
-      name: 'Ranked 2 · Galaxy map',
+      name: `${SECOND} · Galaxy map`,
     });
     const origin = mockedPage.url.searchParams.toString();
     const inspect = within(map).getByRole('link', {
-      name: 'Inspect Ranked 2',
+      name: `Inspect ${SECOND}`,
     });
     const href = new URL(inspect.getAttribute('href')!, mockedPage.url);
     expect(href.pathname).toBe('/inspect');
@@ -3862,7 +2961,7 @@ describe('Full-window map beside the Finder', () => {
     expect(said).toHaveAttribute('role', 'status');
     await waitFor(() =>
       expect(said).toHaveTextContent(
-        'Ranked 2 and the 0 real stars within 15 ly of it.',
+        `${SECOND} and the 0 real stars within 15 ly of it.`,
       ),
     );
     mockedGoto.mockClear();
@@ -3902,8 +3001,7 @@ describe('Full-window map beside the Finder', () => {
       expect(map).toBeInTheDocument();
       expect(input).toHaveFocus();
       expect(input).toHaveValue('Qzz');
-      expect(api.searchExploreSystems).not.toHaveBeenCalled();
-      expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+      expect(api.findByEconomy).not.toHaveBeenCalled();
     },
   );
 
@@ -3917,7 +3015,7 @@ describe('Full-window map beside the Finder', () => {
     const list = await screen.findByRole('list', { name: 'System results' });
     await fireEvent.click(
       await within(list).findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     await fireEvent.input(
@@ -3929,7 +3027,7 @@ describe('Full-window map beside the Finder', () => {
     const first = await theMap();
     const canvas = document.querySelector('canvas');
     const committedUrl = mockedPage.url.href;
-    const beforeSearch = vi.mocked(api.searchExploreSystems).mock.calls.length;
+    const beforeSearch = vi.mocked(api.findByEconomy).mock.calls.length;
 
     const hide = screen.getByRole('button', { name: 'Hide Finder' });
     expect(hide).toHaveAttribute('aria-controls', 'finder-panel');
@@ -3971,20 +3069,21 @@ describe('Full-window map beside the Finder', () => {
     expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
     expect(
       within(list).getByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     ).toHaveAttribute('aria-pressed', 'true');
     expect(mockedPage.url.href).toBe(committedUrl);
-    expect(api.searchExploreSystems).toHaveBeenCalledTimes(beforeSearch);
-    expect(api.getArchetypeRankings).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(beforeSearch);
   });
 
   /** The chosen result's line, and its "Show on map", in the result's
    *  pop-out. */
   const lineOf = (list: HTMLElement) =>
-    within(list).getByRole('button', { name: /^Ranked 2\b/ });
+    within(list).getByRole('button', { name: startsWith(SECOND) });
   async function showOnMapFor(): Promise<HTMLElement> {
-    const details = await screen.findByRole('dialog', { name: 'Ranked 2' });
+    const details = await screen.findByRole('dialog', {
+      name: `Why here? ${SECOND}`,
+    });
     return within(details).getByRole('button', { name: 'Show on map' });
   }
 
@@ -4003,7 +3102,7 @@ describe('Full-window map beside the Finder', () => {
     const list = await screen.findByRole('list', { name: 'System results' });
     await fireEvent.click(
       await within(list).findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     list.scrollTop = 96;
@@ -4018,7 +3117,7 @@ describe('Full-window map beside the Finder', () => {
     expect(map.flights).toHaveLength(0);
     // In words, the page already says what the map will show.
     expect(document.querySelector('.selection-status')).toHaveTextContent(
-      'Ranked 2',
+      SECOND,
     );
 
     await fireEvent.click(opener);
@@ -4028,7 +3127,7 @@ describe('Full-window map beside the Finder', () => {
     await waitFor(() => expect(onTheMap(map)).toEqual([rankedRows[1].id64]));
     expect(map.flights).toHaveLength(1);
     expect(map.flights[0].target).toEqual({
-      cursor: [20, 2, 40],
+      cursor: at(rankedRows[1]),
       distance: 70,
       pitch: 35,
     });
@@ -4084,7 +3183,7 @@ describe('Full-window map beside the Finder', () => {
     const list = await screen.findByRole('list', { name: 'System results' });
     await fireEvent.click(
       await within(list).findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     const mapSection = document.querySelector<HTMLElement>(
@@ -4107,7 +3206,7 @@ describe('Full-window map beside the Finder', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(map.flights).toHaveLength(2);
     expect(map.flights[1].target).toEqual({
-      cursor: [20, 2, 40],
+      cursor: at(rankedRows[1]),
       distance: 70,
       pitch: 35,
     });
@@ -4151,7 +3250,7 @@ describe('Full-window map beside the Finder', () => {
     expect(mapWindow.inert).toBe(true);
     await fireEvent.click(
       await within(list).findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     const map = await theMap();
@@ -4166,7 +3265,9 @@ describe('Full-window map beside the Finder', () => {
     expect(viewState.mapInFront).toBe(true);
     expect(results).toHaveAttribute('hidden');
     // The result's pop-out gave way to the map.
-    expect(screen.queryByRole('dialog', { name: 'Ranked 2' })).toBeNull();
+    expect(
+      screen.queryByRole('dialog', { name: `Why here? ${SECOND}` }),
+    ).toBeNull();
     expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
     expect(mapWindow.inert).toBe(false);
     const back = screen.getByRole('button', { name: 'Show results' });
@@ -4205,9 +3306,7 @@ describe('Full-window map beside the Finder', () => {
     expect(document.getElementById('explore-results')).toHaveAttribute(
       'hidden',
     );
-    expect(
-      screen.getByText('Search for a system above to see what is near it.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(emptyResultsPrompt)).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Show results' }),
     ).not.toBeInTheDocument();
@@ -4306,7 +3405,7 @@ describe('Explore shows the selected system on the map', () => {
       expect.objectContaining({ position: [0, 0, 0], radius: 15 }),
     ]);
     // Find's results are a list beside the map; they are not on it.
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(onTheMap(map)).not.toContain(rankedRows[0].id64);
     // The same is said in words, and the map is named for the system.
     expect(document.querySelector('.selection-status')).toHaveTextContent(
@@ -4334,7 +3433,7 @@ describe('Explore shows the selected system on the map', () => {
     await fireEvent.click(
       await within(suggestions).findByRole('option', { name: /Sol/ }),
     );
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     const said = document.querySelector<HTMLElement>('.selection-status')!;
     expect(said).toHaveTextContent(
       'The galaxy map could not start on this device.',
@@ -4383,7 +3482,7 @@ describe('Explore shows the selected system on the map', () => {
     // and a lookup of the star by its id, and meanwhile the page said its
     // position was unavailable. The suggestion that was chosen carries it.
     let answerSearch!: (page: ReturnType<typeof finderPage>) => void;
-    vi.mocked(api.searchExploreSystems).mockReturnValue(
+    vi.mocked(api.findByEconomy).mockReturnValue(
       new Promise((resolve) => {
         answerSearch = resolve as typeof answerSearch;
       }),
@@ -4411,7 +3510,7 @@ describe('Explore shows the selected system on the map', () => {
     // changes nothing that is shown.
     const flights = map.flights.length;
     answerSearch(finderPage(0, 3));
-    await screen.findByText('Ranked 1');
+    await screen.findByText(FIRST);
     expect(map.getSelection()?.name).toBe('Sol');
     expect(map.flights).toHaveLength(flights);
     expect(map.systemCount()).toBe(51);
@@ -4515,7 +3614,7 @@ describe('Explore shows the selected system on the map', () => {
     });
     await fireEvent.click(
       await screen.findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     await waitFor(() =>
@@ -4533,28 +3632,36 @@ describe('Explore shows the selected system on the map', () => {
     });
     await fireEvent.click(
       await screen.findByRole('button', {
-        name: /^Ranked 2\b/,
+        name: startsWith(SECOND),
       }),
     );
     await waitFor(() =>
       expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
     );
     expect(map.flights.at(-1)!.target).toMatchObject({
-      cursor: [20, 2, 40],
+      cursor: at(rankedRows[1]),
       distance: 70,
     });
     await waitFor(() =>
       expect(document.querySelector('.selection-status')).toHaveTextContent(
-        'Ranked 2 and the 0 real stars within 15 ly of it.',
+        `${SECOND} and the 0 real stars within 15 ly of it.`,
       ),
     );
     // Sol and its stars are gone: only the selected system is shown.
     expect(onTheMap(map)).toEqual([rankedRows[1].id64]);
+    const [x, , z] = at(rankedRows[1]);
     expect(map.spheres).toEqual([
-      expect.objectContaining({ position: [20, 2, 40], radius: 15 }),
+      expect.objectContaining({ position: at(rankedRows[1]), radius: 15 }),
     ]);
+    // The stars within 15 ly of it are asked for: a box around it, out to
+    // whole light years.
     expect(api.getCatalogueViewportSystems).toHaveBeenLastCalledWith(
-      expect.objectContaining({ minX: 5, maxX: 35, minZ: 25, maxZ: 55 }),
+      expect.objectContaining({
+        minX: Math.floor(x - 15),
+        maxX: Math.ceil(x + 15),
+        minZ: Math.floor(z - 15),
+        maxZ: Math.ceil(z + 15),
+      }),
       expect.anything(),
     );
   });

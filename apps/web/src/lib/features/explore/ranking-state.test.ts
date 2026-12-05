@@ -6,20 +6,15 @@ import {
   PAGE_SIZE_MAX,
   PAGE_SIZE_MIN,
   RANKING_URL_PARAMETERS,
-  WEIGHT_CONTRACT_DEFINED,
   hasRankingSearchParams,
   lastPageCorrection,
   lastValidOffset,
   normalizeRankingState,
   parseRankingSearchParams,
-  parseWeightParameters,
   rankingWireWindow,
-  selectFinderRequest,
   serializeRankingSearchParams,
   stripRankingSearchParams,
 } from './ranking-state';
-import { REACH_OPTIONS, SEARCH_RADIUS_OPTIONS } from './search-state';
-import { BODY_FILTER_OPTIONS } from './body-filters';
 
 const params = (query: string) => new URLSearchParams(query);
 const parse = (query: string) => parseRankingSearchParams(params(query));
@@ -28,59 +23,14 @@ const serialize = (
   base = '',
 ) => serializeRankingSearchParams(state, params(base)).toString();
 
-describe('FinderRankingState normalization', () => {
-  it('defaults to Any, tier C or better, page size 50, offset 0 and no weights', () => {
-    expect(DEFAULT_RANKING_STATE).toEqual({
-      archetype: 'any',
-      minimumTier: 'C',
-      pageSize: 50,
-      offset: 0,
-      weights: {},
-    });
+describe('the page of results', () => {
+  it('defaults to page size 50 from the first result', () => {
+    expect(DEFAULT_RANKING_STATE).toEqual({ pageSize: 50, offset: 0 });
     expect(normalizeRankingState(undefined)).toEqual(DEFAULT_RANKING_STATE);
-    expect(PAGE_SIZE_MIN).toBe(1);
-    expect(PAGE_SIZE_MAX).toBe(50);
-    expect(DEFAULT_PAGE_SIZE).toBe(50);
+    expect([PAGE_SIZE_MIN, PAGE_SIZE_MAX, DEFAULT_PAGE_SIZE]).toEqual([
+      1, 50, 50,
+    ]);
     expect(NAVIGATION_LIMIT).toBe(1_000);
-  });
-
-  it('gives Any a "Show only" floor of all, C, B, A or S, defaulting to C', () => {
-    for (const tier of ['all', 'C', 'B', 'A', 'S'] as const)
-      expect(
-        normalizeRankingState({ archetype: 'any', minimumTier: tier })
-          .minimumTier,
-      ).toBe(tier);
-    for (const bad of [null, 'D', 'c', '', 'any'])
-      expect(
-        normalizeRankingState({ archetype: 'any', minimumTier: bad as never })
-          .minimumTier,
-      ).toBe('C');
-  });
-
-  it('defaults a selected archetype to B and fails closed on C/D', () => {
-    expect(normalizeRankingState({ archetype: 'flexible' })).toMatchObject({
-      archetype: 'flexible',
-      minimumTier: 'B',
-    });
-    expect(
-      normalizeRankingState({ archetype: 'flexible', minimumTier: 'S' })
-        .minimumTier,
-    ).toBe('S');
-    expect(
-      normalizeRankingState({
-        archetype: 'flexible',
-        minimumTier: 'C' as never,
-      }).minimumTier,
-    ).toBe('B');
-    expect(
-      normalizeRankingState({
-        archetype: 'flexible',
-        minimumTier: 'all',
-      }).minimumTier,
-    ).toBe('B');
-    expect(
-      normalizeRankingState({ archetype: 'bogus' as never }),
-    ).toMatchObject({ archetype: 'any', minimumTier: 'C' });
   });
 
   it('accepts page sizes 1..50 inclusive and otherwise uses 50', () => {
@@ -104,13 +54,6 @@ describe('FinderRankingState normalization', () => {
     for (const offset of [-1, 1.5, Number.NaN]) {
       expect(normalizeRankingState({ offset }).offset).toBe(0);
     }
-  });
-
-  it('keeps weights empty until the slice-2 contract exists', () => {
-    expect(WEIGHT_CONTRACT_DEFINED).toBe(false);
-    expect(
-      normalizeRankingState({ weights: { capacity: 2500 } }).weights,
-    ).toEqual({});
   });
 });
 
@@ -205,14 +148,14 @@ describe('last valid page calculation', () => {
   });
 });
 
-describe('ranking URL parsing', () => {
-  it('names the exact F4 parameters', () => {
+describe('the page in the address', () => {
+  it("names the page options, and the colony types' old ones it removes", () => {
     expect(RANKING_URL_PARAMETERS).toEqual([
       'archetype',
       'min-tier',
+      'weight',
       'page_size',
       'offset',
-      'weight',
     ]);
   });
 
@@ -224,69 +167,39 @@ describe('ranking URL parsing', () => {
     });
   });
 
-  it('round-trips a complete selected-mode URL', () => {
-    const parsed = parse(
-      'archetype=manufacturing_hub&min-tier=A&page_size=1&offset=50',
-    );
-    expect(parsed.state).toEqual({
-      archetype: 'manufacturing_hub',
-      minimumTier: 'A',
-      pageSize: 1,
-      offset: 50,
-      weights: {},
+  it('round-trips a page', () => {
+    const parsed = parse('page_size=1&offset=50');
+    expect(parsed).toEqual({
+      state: { pageSize: 1, offset: 50 },
+      issues: [],
+      canonical: true,
     });
-    expect(parsed.issues).toEqual([]);
-    expect(parsed.canonical).toBe(true);
-    expect(serialize(parsed.state)).toBe(
-      'archetype=manufacturing_hub&min-tier=A&page_size=1&offset=50',
+    expect(serialize(parsed.state)).toBe('page_size=1&offset=50');
+  });
+
+  it("removes the colony types' old options, saying so, and keeps the page", () => {
+    const parsed = parse(
+      'archetype=manufacturing_hub&min-tier=A&weight=capacity:2500&page_size=1&offset=50',
     );
-  });
-
-  it('canonicalizes archetype=any to omission', () => {
-    const parsed = parse('archetype=any');
-    expect(parsed.state.archetype).toBe('any');
-    expect(parsed.issues).toEqual([]);
-    expect(parsed.canonical).toBe(false);
-    expect(serialize(parsed.state)).toBe('');
-  });
-
-  it('fails an unknown archetype closed to Any with a non-blocking notice', () => {
-    const parsed = parse('archetype=agri_hub&min-tier=D');
-    expect(parsed.state).toEqual(DEFAULT_RANKING_STATE);
+    expect(parsed.state).toEqual({ pageSize: 1, offset: 50 });
     expect(parsed.issues).toEqual([
-      { parameter: 'archetype', reason: 'unsupported', value: 'agri_hub' },
-      { parameter: 'min-tier', reason: 'unsupported', value: 'D' },
+      {
+        parameter: 'archetype',
+        reason: 'unsupported',
+        value: 'manufacturing_hub',
+      },
+      { parameter: 'min-tier', reason: 'unsupported', value: 'A' },
+      { parameter: 'weight', reason: 'unsupported', value: 'capacity:2500' },
     ]);
     expect(parsed.canonical).toBe(false);
-  });
-
-  it('keeps min-tier in Any mode and omits the C and B defaults', () => {
-    for (const tier of ['all', 'B', 'A', 'S']) {
-      const parsed = parse(`min-tier=${tier}`);
-      expect(parsed.state.minimumTier).toBe(tier);
-      expect(parsed.issues).toEqual([]);
-      expect(parsed.canonical).toBe(true);
-      expect(serialize(parsed.state)).toBe(`min-tier=${tier}`);
-    }
-    const anyC = parse('min-tier=C');
-    expect(anyC.state.minimumTier).toBe('C');
-    expect(anyC.canonical).toBe(false);
-    expect(serialize(anyC.state)).toBe('');
-    expect(parse('min-tier=D').issues).toEqual([
-      { parameter: 'min-tier', reason: 'unsupported', value: 'D' },
-    ]);
-    const selectedB = parse('archetype=flexible&min-tier=B');
-    expect(selectedB.state.minimumTier).toBe('B');
-    expect(selectedB.canonical).toBe(false);
-    expect(serialize(selectedB.state)).toBe('archetype=flexible');
-  });
-
-  it('treats C/D as unsupported and falls back to B in selected mode', () => {
-    const parsed = parse('archetype=flexible&min-tier=C');
-    expect(parsed.state.minimumTier).toBe('B');
-    expect(parsed.issues).toEqual([
-      { parameter: 'min-tier', reason: 'unsupported', value: 'C' },
-    ]);
+    expect(
+      serialize(
+        parsed.state,
+        'archetype=manufacturing_hub&min-tier=A&page_size=1&offset=50',
+      ),
+    ).toBe('page_size=1&offset=50');
+    // An old option alone does not ask for a page of results.
+    expect(hasRankingSearchParams(params('archetype=flexible'))).toBe(false);
   });
 
   it('rejects duplicate, fractional, negative and out-of-range page sizes/offsets', () => {
@@ -332,7 +245,7 @@ describe('ranking URL parsing', () => {
     const parsed = parseRankingSearchParams(params(base));
     expect(parsed.canonical).toBe(false);
     expect(serialize(parsed.state, base)).toBe(
-      'archetype=flexible&offset=50&selected=9007199254740993&system=158872029&view=cards&zoom=2',
+      'offset=50&selected=9007199254740993&system=158872029&view=cards&zoom=2',
     );
     const stripped = stripRankingSearchParams(params(base));
     expect(stripped.toString()).toBe(
@@ -340,279 +253,18 @@ describe('ranking URL parsing', () => {
     );
     expect(hasRankingSearchParams(params(base))).toBe(true);
     expect(hasRankingSearchParams(stripped)).toBe(false);
-    expect(hasRankingSearchParams(params('weight=capacity:2500'))).toBe(true);
   });
 
   it('serializes keys in the canonical order so one state yields one URL', () => {
-    const state = {
-      offset: 100,
-      pageSize: 10,
-      minimumTier: 'S' as const,
-      archetype: 'stronghold' as const,
-      weights: {},
-    };
-    expect(serialize(state)).toBe(
-      'archetype=stronghold&min-tier=S&page_size=10&offset=100',
+    const state = { offset: 100, pageSize: 10 };
+    expect(serialize(state)).toBe('page_size=10&offset=100');
+    expect(serialize(state, 'offset=3&page_size=7')).toBe(
+      'page_size=10&offset=100',
     );
-    expect(
-      serialize(state, 'offset=3&page_size=7&min-tier=A&archetype=paradise'),
-    ).toBe('archetype=stronghold&min-tier=S&page_size=10&offset=100');
-  });
-
-  it('does not parse or emit weights until slice 2 defines the contract', () => {
-    const parsed = parse('weight=capacity:2500&weight=risk:100');
-    expect(parsed.state.weights).toEqual({});
-    expect(parsed.issues).toEqual([
-      { parameter: 'weight', reason: 'ignored', value: 'capacity:2500' },
-      { parameter: 'weight', reason: 'ignored', value: 'risk:100' },
-    ]);
-    expect(serialize(parsed.state)).toBe('');
-  });
-
-  it('never promotes supported body counts or economy names into ranking weights', () => {
-    const dimensions = [
-      ...BODY_FILTER_OPTIONS.map(({ key }) => key),
-      'agriculture',
-      'industrial',
-    ];
-    for (const archetype of ['any', 'paradise'] as const) {
-      const query = new URLSearchParams({ archetype });
-      for (const dimension of dimensions)
-        query.append('weight', `${dimension}:2500`);
-      const parsed = parseRankingSearchParams(query);
-      expect(parsed.state.weights).toEqual({});
-      expect(parsed.issues).toEqual(
-        dimensions.map((dimension) => ({
-          parameter: 'weight',
-          reason: 'ignored',
-          value: `${dimension}:2500`,
-        })),
-      );
-      expect(
-        serializeRankingSearchParams(parsed.state, query).has('weight'),
-      ).toBe(false);
-      for (const anchor of [null, { x: 1, y: 2, z: 3 }]) {
-        const request = selectFinderRequest(parsed.state, anchor, {});
-        expect(request).toEqual(
-          selectFinderRequest(normalizeRankingState({ archetype }), anchor, {}),
-        );
-        expect(request.request).not.toHaveProperty('weights');
-        expect(request.request).not.toHaveProperty('weight');
-      }
-    }
-  });
-
-  it('parses basis-point weights only when the contract is explicitly enabled', () => {
-    const enabled = parseWeightParameters(
-      ['capacity:2500', 'risk:10000', 'risk:5', 'bad', 'over:10001', 'neg:-1'],
-      { contractDefined: true },
-    );
-    expect(enabled.weights).toEqual({ capacity: 2500, risk: 10_000 });
-    expect(enabled.issues).toEqual([
-      { parameter: 'weight', reason: 'duplicate', value: 'risk:5' },
-      { parameter: 'weight', reason: 'invalid', value: 'bad' },
-      { parameter: 'weight', reason: 'invalid', value: 'over:10001' },
-      { parameter: 'weight', reason: 'invalid', value: 'neg:-1' },
-    ]);
-    expect(parseWeightParameters(['capacity:2500']).weights).toEqual({});
   });
 });
 
-describe('request selection', () => {
-  const anchor = { x: 1, y: 2, z: 3 };
-
-  it('sends Any galaxy-wide with no floor, and near a system with the C floor', () => {
-    expect(selectFinderRequest(parse('').state, null, {})).toEqual({
-      kind: 'any',
-      request: {
-        galaxy_wide: true,
-        sort_by: 'development',
-        size: 50,
-        from: 0,
-        reach_ly: 250,
-      },
-      pageSize: 50,
-    });
-    const page = selectFinderRequest(
-      parse('page_size=1&offset=2').state,
-      anchor,
-      {},
-    );
-    expect(page).toEqual({
-      kind: 'any',
-      request: {
-        reference_coords: { x: 1, y: 2, z: 3 },
-        filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-        sort_by: 'distance',
-        size: 1,
-        from: 2,
-        reach_ly: 250,
-        min_development_score: 45,
-      },
-      pageSize: 1,
-    });
-    // Galaxy-wide stays exactly the request the nightly warm-up asks.
-    for (const tier of ['all', 'C', 'B', 'A', 'S'])
-      expect(
-        selectFinderRequest(parse(`min-tier=${tier}`).state, null, {}).request,
-      ).not.toHaveProperty('min_development_score');
-  });
-
-  it('sends each "Show only" tier near a system as its score, and none for all', () => {
-    const scores = { all: undefined, C: 45, B: 60, A: 76, S: 88 } as const;
-    for (const [tier, score] of Object.entries(scores)) {
-      const { request } = selectFinderRequest(
-        parse(`min-tier=${tier}`).state,
-        anchor,
-        { radius: 2000 },
-      );
-      if (score === undefined) {
-        expect(request).not.toHaveProperty('min_development_score');
-        // With no floor the search is not filtered and keeps its radius.
-        expect(request).toMatchObject({ filters: { distance: { max: 2000 } } });
-      } else {
-        expect(request).toMatchObject({ min_development_score: score });
-        // A floor is a filter: the radius takes the API's filtered cap.
-        expect(request).toMatchObject({ filters: { distance: { max: 500 } } });
-      }
-    }
-  });
-
-  it.each(SEARCH_RADIUS_OPTIONS)(
-    'uses radius %s for anchored Any',
-    (radius) => {
-      const page = selectFinderRequest(
-        parse('min-tier=all&page_size=1&offset=2').state,
-        anchor,
-        { radius },
-      );
-      expect(page).toEqual({
-        kind: 'any',
-        request: {
-          reference_coords: anchor,
-          filters: { distance: { min: 0, max: radius }, economy: 'any' },
-          sort_by: 'distance',
-          size: 1,
-          from: 2,
-          reach_ly: 250,
-        },
-        pageSize: 1,
-      });
-    },
-  );
-
-  it('sends the chosen reach with every kind of request', () => {
-    for (const reach of REACH_OPTIONS) {
-      for (const at of [null, anchor]) {
-        expect(
-          selectFinderRequest(parse('').state, at, { reach }).request,
-        ).toMatchObject({ reach_ly: reach });
-      }
-      expect(
-        selectFinderRequest(parse('archetype=flexible').state, anchor, {
-          reach,
-        }).request,
-      ).toMatchObject({ reach_ly: reach });
-    }
-    // Anything else falls back to the default, 250.
-    expect(
-      selectFinderRequest(parse('').state, null, {
-        reach: 1000 as never,
-      }).request,
-    ).toMatchObject({ reach_ly: 250 });
-  });
-
-  it('uses the default radius for invalid runtime input', () => {
-    expect(
-      selectFinderRequest(parse('').state, anchor, {
-        radius: 2001 as never,
-      }).request,
-    ).toMatchObject({ filters: { distance: { min: 0, max: 500 } } });
-  });
-
-  it('leaves galaxy-wide and archetype requests unchanged by the radius', () => {
-    expect(
-      selectFinderRequest(parse('').state, null, { radius: 1000 }),
-    ).toEqual(selectFinderRequest(parse('').state, null, {}));
-    const state = parse(
-      'archetype=mining_hub&min-tier=S&page_size=24&offset=48',
-    ).state;
-    expect(selectFinderRequest(state, anchor, { radius: 1000 })).toEqual(
-      selectFinderRequest(state, anchor, {}),
-    );
-  });
-
-  it('sends a selected archetype near a system as a nearest-first search, capped at 500 LY', () => {
-    expect(
-      selectFinderRequest(parse('archetype=flexible').state, anchor, {}),
-    ).toEqual({
-      kind: 'any',
-      request: {
-        reference_coords: { x: 1, y: 2, z: 3 },
-        filters: { distance: { min: 0, max: 500 }, economy: 'any' },
-        sort_by: 'distance',
-        size: 50,
-        from: 0,
-        reach_ly: 250,
-        archetype: 'flexible',
-        min_score: 60,
-      },
-      pageSize: 50,
-    });
-    for (const [radius, sent] of [
-      [100, 100],
-      [250, 250],
-      [500, 500],
-      [1000, 500],
-      [2000, 500],
-    ] as const) {
-      expect(
-        selectFinderRequest(
-          parse('archetype=mining_hub&min-tier=S&page_size=1&offset=2').state,
-          anchor,
-          { radius },
-        ).request,
-      ).toMatchObject({
-        filters: { distance: { min: 0, max: sent } },
-        size: 1,
-        from: 2,
-        archetype: 'mining_hub',
-        min_score: 88,
-      });
-    }
-  });
-
-  it('sends a selected archetype without a system to rankings with the B default and facade page size', () => {
-    expect(
-      selectFinderRequest(parse('archetype=flexible').state, null, {}),
-    ).toEqual({
-      kind: 'rankings',
-      request: {
-        archetype: 'flexible',
-        min_score: 60,
-        page_size: 50,
-        offset: 0,
-        reach_ly: 250,
-      },
-    });
-    expect(
-      selectFinderRequest(
-        parse('archetype=mining_hub&min-tier=S&page_size=1&offset=2').state,
-        null,
-        {},
-      ),
-    ).toEqual({
-      kind: 'rankings',
-      request: {
-        archetype: 'mining_hub',
-        min_score: 88,
-        page_size: 1,
-        offset: 2,
-        reach_ly: 250,
-      },
-    });
-  });
-
+describe('the page as the API is asked for it', () => {
   it('clamps the wire window at the 1,000 boundary', () => {
     expect(rankingWireWindow({ pageSize: 50, offset: 950 })).toEqual({
       limit: 50,
@@ -625,62 +277,6 @@ describe('request selection', () => {
     expect(rankingWireWindow({ pageSize: 50, offset: 1_000 })).toEqual({
       limit: 50,
       offset: 950,
-    });
-    const nearCeiling = selectFinderRequest(
-      parse('offset=975').state,
-      null,
-      {},
-    );
-    expect(nearCeiling.request).toMatchObject({ size: 25, from: 975 });
-  });
-
-  it('falls back to the galaxy-wide request for non-finite anchor coordinates', () => {
-    for (const bad of [
-      { x: Number.NaN, y: 2, z: 3 },
-      { x: 1, y: Number.POSITIVE_INFINITY, z: 3 },
-      { x: 1, y: 2, z: Number.NEGATIVE_INFINITY },
-    ]) {
-      expect(selectFinderRequest(parse('').state, bad, {}).request).toEqual({
-        galaxy_wide: true,
-        sort_by: 'development',
-        size: 50,
-        from: 0,
-        reach_ly: 250,
-      });
-    }
-  });
-
-  it('keeps the facade page size distinct from the clamped wire size near the ceiling in both modes', () => {
-    const any = selectFinderRequest(
-      parse('page_size=50&offset=975').state,
-      null,
-      {},
-    );
-    expect(any).toEqual({
-      kind: 'any',
-      request: {
-        galaxy_wide: true,
-        sort_by: 'development',
-        size: 25,
-        from: 975,
-        reach_ly: 250,
-      },
-      pageSize: 50,
-    });
-    const selected = selectFinderRequest(
-      parse('archetype=flexible&page_size=50&offset=975').state,
-      null,
-      {},
-    );
-    expect(selected).toEqual({
-      kind: 'rankings',
-      request: {
-        archetype: 'flexible',
-        min_score: 60,
-        page_size: 50,
-        offset: 975,
-        reach_ly: 250,
-      },
     });
   });
 });

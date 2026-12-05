@@ -12,11 +12,9 @@ import {
 import { readExploreAnchor, type ExploreAnchor } from './navigation';
 import {
   hasRankingSearchParams,
-  normalizeRankingState,
   parseRankingSearchParams,
   serializeRankingSearchParams,
   stripRankingSearchParams,
-  type FinderRankingState,
 } from './ranking-state';
 import {
   parseExploreSearchParams,
@@ -29,10 +27,6 @@ type ExploreSelections = Pick<
   'selectedSystem' | 'pins' | 'compare'
 >;
 export const MAX_RESULT_SCROLL_TOP = 10_000_000;
-
-/** The page of a ranking state and nothing else of it. */
-const pageOnly = (state: FinderRankingState): FinderRankingState =>
-  normalizeRankingState({ pageSize: state.pageSize, offset: state.offset });
 
 /**
  * One instance per Explore route visit, supplied to every layout of that visit.
@@ -107,24 +101,18 @@ export class ExploreViewState {
   readonly parsedRanking = $derived.by(() =>
     parseRankingSearchParams(this.readLocation().url.searchParams),
   );
-  // Find by economy, where the address asks for it (`by=economy`).
+  // Find by economy: the economies asked for, and in what order.
   readonly parsedEconomy = $derived.by(() =>
     parseEconomySearchParams(this.readLocation().url.searchParams),
   );
   readonly economyState = $derived.by(
     (): EconomyFindState => this.parsedEconomy.state,
   );
-  readonly rankingState = $derived.by(() => {
-    const state = this.parsedRanking.state;
-    // Find by economy has no colony types and no tiers: of the ranking
-    // options it keeps the page alone.
-    return this.economyState.on ? pageOnly(state) : state;
-  });
-  /** A search only for what is near a system: no colony type, no economy. */
+  /** The page of results the address asks for. */
+  readonly rankingState = $derived.by(() => this.parsedRanking.state);
+  /** A search only for what is near a system: no economy. */
   readonly nearOnly = $derived.by(
-    () =>
-      this.rankingState.archetype === 'any' &&
-      this.economyState.economies.length === 0,
+    () => this.economyState.economies.length === 0,
   );
   readonly urlSelection = $derived.by((): Id64 | null => {
     const values = this.readLocation().url.searchParams.getAll('selected');
@@ -233,10 +221,8 @@ export class ExploreViewState {
     const near =
       parsed.near ?? (!params.has('near') ? (anchor?.id64 ?? null) : null);
     const economy = parseEconomySearchParams(params).state;
-    const asked = parseRankingSearchParams(params).state;
-    const ranking = economy.on ? pageOnly(asked) : asked;
-    const nearOnly =
-      ranking.archetype === 'any' && economy.economies.length === 0;
+    const ranking = parseRankingSearchParams(params).state;
+    const nearOnly = economy.economies.length === 0;
     const rejectedNear = params.has('near') && parsed.near === null;
     let search = serializeExploreSearchParams({ ...parsed, near }, params);
     const selected = params.getAll('selected');

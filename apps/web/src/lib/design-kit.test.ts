@@ -15,6 +15,7 @@ import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
 import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
 import { parseId64 } from '$lib/domain/id64';
+import { recorded } from '$lib/features/explore/economy-fixtures';
 import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTestHost.svelte';
 
 const { mockedPage } = vi.hoisted(() => ({
@@ -31,7 +32,6 @@ vi.mock('$app/navigation', () => ({
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
-  searchExploreSystems: vi.fn(),
   findByEconomy: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getAuthSession: vi.fn(),
@@ -178,11 +178,10 @@ const adoptedComponents = [
   'lib/features/explore/ExploreWorkspace.svelte',
   'lib/features/explore/ExploreMapWindow.svelte',
   'lib/features/explore/BodyFilters.svelte',
-  'lib/features/explore/ArchetypePicker.svelte',
   'lib/features/explore/EconomyPicker.svelte',
   'lib/features/explore/EconomyResultCard.svelte',
   'lib/features/explore/EconomyWhy.svelte',
-  'lib/features/explore/FinderResultRanking.svelte',
+  'lib/features/explore/ResultsSummary.svelte',
   'lib/components/SystemDetail.svelte',
   'lib/components/GalaxyImpactPanel.svelte',
   'lib/features/explore/WatchlistPanel.svelte',
@@ -283,7 +282,9 @@ describe('design-kit action opt-in', () => {
       y: 20,
       z: 30,
     };
-    mockedPage.url = new URL(`http://localhost/explore?near=${anchor.id64}`);
+    mockedPage.url = new URL(
+      `http://localhost/explore?by=economy&near=${anchor.id64}`,
+    );
     mockedPage.state = { anchor };
     vi.mocked(api.getAuthSession).mockResolvedValue({
       authenticated: false,
@@ -291,35 +292,11 @@ describe('design-kit action opt-in', () => {
     });
     await auth.bootstrap();
     vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [anchor] });
-    vi.mocked(api.searchExploreSystems).mockResolvedValue({
-      results: [
-        {
-          id64: parseId64('9007199254740994'),
-          name: 'Nearby catalogue system',
-          coords: { x: 11, y: 21, z: 31 },
-          distance: 1.73,
-          main_star_type: 'G',
-        },
-      ],
-      page: {
-        page_size: 24,
-        count: 1,
-        total: 1,
-        navigable_total: 1,
-        offset: 0,
-        navigation_limit: 10_000,
-        truncation: { source: 'local-search', total_is_capped: false },
-      },
-      ranking: {
-        ranking_version: 'v3-colony-potential-2',
-        ranking_sha256: 'ranking-sha',
-        derived_generation_id: 'generation-id',
-        publication_sequence: 1,
-        archetype_version: 'archetype-version',
-        archetype_manifest_sha256: 'manifest-sha',
-        archetype_model_sha256: 'model-sha',
-      },
-    });
+    // What the live site answered for the systems nearest Sol
+    // (./features/explore/economy-fixtures).
+    const answer = recorded('none-near-sol');
+    const first = answer.results[0];
+    vi.mocked(api.findByEconomy).mockResolvedValue(answer);
     vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
       systems: [],
       truncated: false,
@@ -332,8 +309,7 @@ describe('design-kit action opt-in', () => {
       expect(found).not.toBeNull();
       return found!;
     });
-    expect(row).toHaveTextContent('Nearby catalogue system');
-    expect(row).toHaveTextContent('G star');
+    expect(row).toHaveTextContent(first.name!);
 
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
@@ -357,7 +333,7 @@ describe('design-kit action opt-in', () => {
     }
 
     const inspect = within(results).getByRole('link', {
-      name: 'Inspect Nearby catalogue system',
+      name: `Inspect ${first.name}`,
     });
     expect(inspect).toHaveClass('inspect-link', 'secondary-button');
     const inspectStyle = getComputedStyle(inspect);
@@ -371,7 +347,7 @@ describe('design-kit action opt-in', () => {
     expect(
       getComputedStyle(
         within(results).getByRole('button', {
-          name: 'Pin Nearby catalogue system',
+          name: `Details of ${first.name}`,
         }),
       ).borderRadius,
     ).toBe(resolveToken('--radius-pill'));
