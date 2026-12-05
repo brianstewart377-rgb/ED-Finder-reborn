@@ -20,7 +20,6 @@ import {
 } from '$lib/galaxy-map/map-content';
 import { stellarPresentation } from '$lib/spatial/stellar-presentation';
 import { createQuery } from '@tanstack/svelte-query';
-import { archetypeLabel } from './archetypes';
 import type { ExploreViewState } from './explore-view-state.svelte.ts';
 import type { ExploreAnchor } from './navigation';
 
@@ -163,12 +162,7 @@ export function createSelectedSystem(source: {
   const showing = $derived.by((): Showing | null => {
     const chosen = chosenSystem;
     if (!chosen) return null;
-    const facts = {
-      potential: selectedMapSystem?.overall_development_potential,
-      primary: archetypeLabel(selectedMapSystem?.primary_archetype),
-      secondary: archetypeLabel(selectedMapSystem?.secondary_archetype),
-      claim: selectedMapSystem?.claim_status,
-    };
+    const facts = { claim: selectedMapSystem?.claim_status };
     const answer = starsNearChosen.data;
     if (!answer)
       return {

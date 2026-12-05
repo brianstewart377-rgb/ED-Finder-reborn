@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
 import type { ExploreSystem, WatchlistEntry } from '$lib/api/client';
-import { snapshotRankingIdentity } from '$lib/persistence/storage';
+import { snapshotDistanceReference } from '$lib/persistence/storage';
 import type {
   CompareEntry,
   PersistedStore,
@@ -12,25 +12,22 @@ type SelectionResult = { selected: boolean; error: string | null };
 const saveError =
   'Your shortlist could not be saved in this browser. Check browser storage before leaving this page.';
 
-/** Missing facts on an older saved surface stay unknown when saved again. */
-function withSavedRankingIdentity(snapshot: CompareEntry): CompareEntry {
+/**
+ * A saved system as it is saved again. Where its distance was measured from
+ * is said outright, null when the save does not say; everything else stays
+ * as it was saved.
+ */
+function withSavedReference(snapshot: CompareEntry): CompareEntry {
   return {
-    ...snapshotRankingIdentity(snapshot),
-    overall_development_potential: null,
-    // Preserve stored scores and historical keys; the identity reader decides
-    // whether they are comparable without rewriting the original evidence.
     ...snapshot,
+    distance_reference: snapshotDistanceReference(snapshot),
   };
 }
 
 /**
- * Snapshot a Finder row for pin/compare. The ranking identity the facade
- * stamped on the row (score kind, selected archetype, distance reference and
- * all seven provenance fields) is persisted explicitly so a later comparison
- * can tell a selected fit from an overall potential and one ranking/model
- * identity from another. A selected fit never enters generic
- * `archetype_score`: the facade leaves that field null on ranking rows, so the
- * legacy fallback below only ever sees the overall potential.
+ * Snapshot a Find result for pin/compare: the system's own facts, and where
+ * its distance was measured from, so that a later comparison only sets
+ * distances side by side when they were measured from the same system.
  */
 export function snapshotFromExplore(system: ExploreSystem): CompareEntry {
   // A result of Find by economy carries its card, which is worked out
@@ -40,20 +37,12 @@ export function snapshotFromExplore(system: ExploreSystem): CompareEntry {
   return {
     ...kept,
     name: system.name?.trim() || `System ${system.id64}`,
-    archetype_score:
-      system.archetype_score ?? system.overall_development_potential ?? null,
-    overall_development_potential: system.overall_development_potential ?? null,
-    ranking_score: system.ranking_score ?? null,
-    ranking_tier: system.ranking_tier ?? null,
-    score_kind: system.score_kind ?? 'unknown',
-    selected_archetype: system.selected_archetype ?? null,
     distance_reference: system.distance_reference ?? null,
-    ranking_provenance: system.ranking_provenance ?? null,
   };
 }
 
 export function snapshotFromPin(pin: PinnedEntry): CompareEntry {
-  return withSavedRankingIdentity({
+  return withSavedReference({
     ...pin,
     captured_at:
       pin.captured_at === undefined ? pin.pinned_at : pin.captured_at,
@@ -68,18 +57,12 @@ export function snapshotFromPin(pin: PinnedEntry): CompareEntry {
 }
 
 export function snapshotFromWatchlist(entry: WatchlistEntry): CompareEntry {
-  return withSavedRankingIdentity({
+  return withSavedReference({
     id64: entry.system_id64,
     name: entry.name,
     coords: { x: entry.x ?? null, y: entry.y ?? null, z: entry.z ?? null },
     population: entry.population,
     is_colonised: entry.is_colonised,
-    archetype_score: entry.archetype_score ?? entry.score ?? null,
-    primary_archetype: entry.primary_archetype,
-    secondary_archetype: entry.secondary_archetype,
-    buildability_score: entry.buildability_score,
-    purity_score: entry.purity_score,
-    economy_suggestion: entry.economy_suggestion,
   });
 }
 

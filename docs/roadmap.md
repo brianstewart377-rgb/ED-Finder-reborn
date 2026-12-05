@@ -175,8 +175,8 @@ Step 7 is built in parts:
   then its bodies known, ground slots and orbital slots; then what was
   saved with it, leaving out any row nothing is known for. The economies
   are read afresh from Find's facts each time (Refresh reads them again);
-  the old scores, tiers and colony types are not shown. The watchlist and
-  pins still show a saved score in words until step 8.
+  the old scores, tiers and colony types are not shown. (The watchlist and
+  pins stopped showing a saved score in words in step 8.)
 
 Step 8 is done in four parts, in this order, so that nothing still asks for
 what is taken away:
@@ -194,8 +194,11 @@ what is taken away:
    picker, its result lines and its "why it scored what it did" pop-out are
    gone from the page. An old Find address opens Find by economy; any
    colony type, lowest tier or weighting in it is dropped, and the page says
-   an option it no longer uses was removed. The watchlist and pins stop
-   showing saved scores in words next.
+   an option it no longer uses was removed. Last (5 December), the
+   watchlist and pins stopped showing saved scores and colony types, and
+   lost their sort by score; the map's panel for the chosen system lost its
+   three lines of them. A new pin or comparison saves none. An older save
+   keeps what was saved with it, unread and not rewritten. Part 2 is done.
 3. The nightly work stops scoring colony types, and that code, the Ratings V4
    code and the old Find's API routes are deleted.
 4. Last, after a fresh backup, a migration drops the old scores table and its

@@ -25,7 +25,7 @@ import {
   replaceExpansionPlanSlotSystem,
   normaliseSnapshotDistanceReference,
   selectedRouteCodec,
-  snapshotRankingIdentity,
+  snapshotDistanceReference,
   syncKeyCodec,
   type ExpansionPlanRecord,
 } from './storage';
@@ -798,82 +798,64 @@ describe('persistence compatibility', () => {
     vi.unstubAllGlobals();
   });
 
-  it('round-trips the F4a ranking identity on compare snapshots and normalizes invalid fields', () => {
-    const provenance = {
-      ranking_version: 'v3-colony-potential-2',
-      ranking_sha256: 'ranking-sha',
-      derived_generation_id: 'generation-id',
-      publication_sequence: 1,
-      archetype_version: 'v3-archetype-1',
-      archetype_manifest_sha256: 'manifest-sha',
-      archetype_model_sha256: 'model-sha',
+  it('checks where a saved distance was measured from, and leaves old score details as they were saved', () => {
+    // Saves from before 5 December 2026 hold the old Find's score details.
+    // Nothing reads them now, so they are neither checked nor rewritten.
+    const oldScores = {
+      ranking_score: 100,
+      ranking_tier: 'S',
+      score_kind: 'selected_fit',
+      selected_archetype: 'flexible',
+      ranking_provenance: { ranking_version: 'v3-colony-potential-2' },
+      overall_development_potential: 100,
     };
     const raw = JSON.stringify([
       {
         id64: '9007199254740993',
         name: 'Ranked',
-        ranking_score: 100,
-        ranking_tier: 'S',
-        score_kind: 'selected_fit',
-        selected_archetype: 'flexible',
+        ...oldScores,
         distance_reference: { kind: 'sol', id64: 10477373803, name: 'Sol' },
-        ranking_provenance: provenance,
-        overall_development_potential: 100,
       },
       {
         id64: '42',
         name: 'Tampered',
         ranking_score: 'high',
-        ranking_tier: 'Z',
-        score_kind: 'guess',
         distance_reference: { kind: 'elsewhere', id64: '1', name: 'X' },
-        ranking_provenance: { ...provenance, archetype_model_sha256: 7 },
       },
     ]);
     const decoded = compareCodec.decode(raw);
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
-    expect(decoded.value[0]).toMatchObject({
+    expect(decoded.value[0]).toEqual({
       id64: '9007199254740993',
-      ranking_score: 100,
-      ranking_tier: 'S',
-      score_kind: 'selected_fit',
-      selected_archetype: 'flexible',
+      name: 'Ranked',
+      ...oldScores,
       distance_reference: { kind: 'sol', id64: '10477373803', name: 'Sol' },
-      ranking_provenance: provenance,
     });
-    expect(decoded.value[1]).toMatchObject({
-      ranking_score: null,
-      ranking_tier: null,
-      score_kind: 'unknown',
-      selected_archetype: null,
+    expect(decoded.value[1]).toEqual({
+      id64: '42',
+      name: 'Tampered',
+      ranking_score: 'high',
       distance_reference: null,
-      ranking_provenance: null,
     });
     expect(compareCodec.decode(compareCodec.encode(decoded.value))).toEqual(
       decoded,
     );
   });
 
-  it('keeps legacy pre-F4 snapshots byte-compatible and reads them as unknown mode', () => {
+  it('keeps the oldest saves byte-compatible and reads no distance reference from them', () => {
     const decoded = compareCodec.decode(legacyPersistenceFixtures.compareV2);
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
     expect(decoded.value[0]).not.toHaveProperty('score_kind');
-    expect(snapshotRankingIdentity(decoded.value[0])).toEqual({
-      ranking_score: null,
-      ranking_tier: null,
-      score_kind: 'unknown',
-      selected_archetype: null,
-      distance_reference: null,
-      ranking_provenance: null,
-    });
+    expect(decoded.value[0]).not.toHaveProperty('distance_reference');
+    expect(snapshotDistanceReference(decoded.value[0])).toBeNull();
     const pins = pinnedCodec.decode(legacyPersistenceFixtures.pinnedBareArray);
     expect(pins.ok).toBe(true);
     if (pins.ok) expect(pins.value[0]).not.toHaveProperty('ranking_provenance');
   });
 
-  it('hydrates pre-F4c pin and compare snapshots without rewriting or guessing facts', () => {
+  it('hydrates older pin and compare snapshots without rewriting or guessing facts', () => {
     const legacy = {
       id64: '9007199254740993',
       name: 'Older saved system',
@@ -896,12 +878,7 @@ describe('persistence compatibility', () => {
     expect(get(compare).diagnostic).toBeNull();
     expect(get(compare).value).toEqual([legacy]);
     expect(get(pins).value[0]).toMatchObject(legacy);
-    expect(snapshotRankingIdentity(get(compare).value[0])).toMatchObject({
-      score_kind: 'unknown',
-      selected_archetype: null,
-      distance_reference: null,
-      ranking_provenance: null,
-    });
+    expect(snapshotDistanceReference(get(compare).value[0])).toBeNull();
     expect(get(compare).value[0]).not.toHaveProperty(
       'overall_development_potential',
     );
@@ -910,7 +887,7 @@ describe('persistence compatibility', () => {
     expect(localStorage.getItem(PERSISTENCE_KEYS.pins)).toBe(rawPins);
   });
 
-  it('preserves an unknown historical selected key through F4 hydration and write-through', () => {
+  it('keeps an old colony type and score in a save through hydration and write-through', () => {
     const historical = {
       id64: '42',
       name: 'Historical selection',
@@ -930,9 +907,6 @@ describe('persistence compatibility', () => {
 
     expect(get(compare).value).toEqual([historical]);
     expect(write).not.toHaveBeenCalled();
-    expect(
-      snapshotRankingIdentity(get(compare).value[0]).selected_archetype,
-    ).toBeNull();
     expect(compare.set(get(compare).value)).toBe(true);
     expect(localStorage.getItem(PERSISTENCE_KEYS.compare)).toBe(raw);
   });
@@ -966,21 +940,6 @@ describe('persistence compatibility', () => {
         name: 'HD 38179',
       }),
     ).toEqual({ kind: 'anchor', id64: '158872029', name: 'HD 38179' });
-  });
-
-  it('normalizes an unknown persisted selected archetype to null', () => {
-    expect(
-      snapshotRankingIdentity({
-        score_kind: 'selected_fit',
-        selected_archetype: 'agri_hub',
-      }).selected_archetype,
-    ).toBeNull();
-    expect(
-      snapshotRankingIdentity({
-        score_kind: 'selected_fit',
-        selected_archetype: 'flexible',
-      }).selected_archetype,
-    ).toBe('flexible');
   });
 
   it('recovers a malformed nested distance reference without discarding the collection', () => {

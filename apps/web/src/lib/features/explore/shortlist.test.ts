@@ -4,7 +4,7 @@ import { parseId64 } from '$lib/domain/id64';
 import { compare, pins } from '$lib/persistence/stores';
 import {
   PERSISTENCE_KEYS,
-  snapshotRankingIdentity,
+  snapshotDistanceReference,
 } from '$lib/persistence/storage';
 import { recorded } from './economy-fixtures';
 import {
@@ -21,7 +21,6 @@ const system = {
   coords: { x: 1, y: 2, z: 3 },
   distance: 12,
   primaryEconomy: 'Industrial',
-  overall_development_potential: 81,
   elw_count: 2,
 };
 
@@ -47,7 +46,6 @@ describe('Finder shortlist actions', () => {
       y: 2,
       z: 3,
       economy: 'Industrial',
-      archetype_score: 81,
     });
     expect(snapshotFromPin(saved[1])).toMatchObject({ ...first, elw_count: 2 });
     expect(togglePin(pins, first).selected).toBe(false);
@@ -94,11 +92,21 @@ describe('Finder shortlist actions', () => {
       system_id64: system.id64,
       name: system.name,
       added_at: '2026-09-21T00:00:00Z',
+      population: 0,
+      // What the watchlist once sent of the old Find's scores is not kept.
       score: 30,
       archetype_score: 70,
+      primary_archetype: 'agri_hub',
       economy_suggestion: 'Agriculture',
     });
-    expect(snapshot).toMatchObject({ id64: system.id64, archetype_score: 70 });
+    expect(snapshot).toEqual({
+      id64: system.id64,
+      name: system.name,
+      coords: { x: null, y: null, z: null },
+      population: 0,
+      is_colonised: undefined,
+      distance_reference: null,
+    });
     expect(snapshot.primaryEconomy).toBeUndefined();
     expect(snapshot.elw_count).toBeUndefined();
   });
@@ -138,137 +146,68 @@ describe('Finder shortlist actions', () => {
     spy.mockRestore();
   });
 
-  it('persists distinct overall and selected scores, API tiers, zero distance and provenance', () => {
-    const provenance = {
-      ranking_version: 'v3-colony-potential-2',
-      ranking_sha256: 'ranking-sha',
-      derived_generation_id: 'generation-id',
-      publication_sequence: 1,
-      archetype_version: 'v3-archetype-1',
-      archetype_manifest_sha256: 'manifest-sha',
-      archetype_model_sha256: 'model-sha',
-    };
-    const selected = snapshotFromExplore({
+  it('keeps a zero distance and where it was measured from, through pin, compare and reload', () => {
+    const reference = {
+      kind: 'sol',
+      id64: parseId64('10477373803'),
+      name: 'Sol',
+    } as const;
+    const found = snapshotFromExplore({
       ...system,
-      archetype_score: null,
-      overall_development_potential: 100,
-      ranking_score: 75,
-      ranking_tier: 'B',
-      archetype_tier: null,
       distance: 0,
-      // A future API best_tier belongs to the separate overall value only.
-      ...{ best_tier: 'A' },
-      score_kind: 'selected_fit',
-      selected_archetype: 'flexible',
-      distance_reference: {
-        kind: 'sol',
-        id64: parseId64('10477373803'),
-        name: 'Sol',
-      },
-      ranking_provenance: provenance,
+      distance_reference: reference,
     });
-    expect(selected).toMatchObject({
-      archetype_score: 100,
-      overall_development_potential: 100,
-      ranking_score: 75,
-      ranking_tier: 'B',
-      archetype_tier: null,
+    expect(found).toMatchObject({
       distance: 0,
-      best_tier: 'A',
-      score_kind: 'selected_fit',
-      selected_archetype: 'flexible',
-      distance_reference: { kind: 'sol', id64: '10477373803', name: 'Sol' },
-      ranking_provenance: provenance,
+      distance_reference: reference,
     });
-    expect(toggleComparison(compare, selected).selected).toBe(true);
-    expect(get(compare).value[0]).toMatchObject({
-      overall_development_potential: 100,
-      ranking_score: 75,
-      ranking_tier: 'B',
-      score_kind: 'selected_fit',
-      selected_archetype: 'flexible',
-      distance: 0,
-      distance_reference: { kind: 'sol', id64: '10477373803', name: 'Sol' },
-      ranking_provenance: provenance,
-    });
-    expect(togglePin(pins, selected).selected).toBe(true);
-    expect(get(pins).value[0]).toMatchObject({
-      overall_development_potential: 100,
-      ranking_score: 75,
-      ranking_tier: 'B',
-      distance: 0,
-      distance_reference: { kind: 'sol', id64: '10477373803', name: 'Sol' },
-      ranking_provenance: provenance,
-    });
+    expect(toggleComparison(compare, found).selected).toBe(true);
+    expect(togglePin(pins, found).selected).toBe(true);
     compare.hydrate();
     pins.hydrate();
     expect(get(compare).value[0]).toEqual({
-      ...selected,
+      ...found,
       captured_at: expect.any(String),
     });
-    expect(snapshotFromPin(get(pins).value[0])).toMatchObject(selected);
+    expect(snapshotFromPin(get(pins).value[0])).toMatchObject(found);
   });
 
-  it('keeps old pin and watchlist scores separate from known overall potential', () => {
-    const legacyPin = {
+  it('leaves an older pin as it was saved, old scores and all, and reads no reference from it', () => {
+    // A pin from before 5 December 2026 holds the old Find's scores. They
+    // are not shown or compared any more, and not rewritten either.
+    const olderPin = {
       id64: system.id64,
       name: 'Older pin',
       pinned_at: '2026-09-21T00:00:00Z',
       archetype_score: 84,
       primary_archetype: 'agri_hub',
+      selected_archetype: 'agri_hub',
+      score_kind: 'selected_fit',
+      ranking_score: 73,
       distance: 0,
       notes: 'Keep this',
     };
-    const fromPin = snapshotFromPin(legacyPin);
-    const fromWatchlist = snapshotFromWatchlist({
-      system_id64: system.id64,
-      name: 'Older watchlist entry',
-      score: 12,
-      archetype_score: 84,
-      primary_archetype: 'agri_hub',
-    });
-    expect(fromPin).toMatchObject(legacyPin);
-    for (const snapshot of [fromPin, fromWatchlist]) {
-      expect(snapshot.archetype_score).toBe(84);
-      expect(snapshot.primary_archetype).toBe('agri_hub');
-      expect(snapshotRankingIdentity(snapshot)).toMatchObject({
-        score_kind: 'unknown',
-        ranking_score: null,
-        selected_archetype: null,
-        distance_reference: null,
-        ranking_provenance: null,
-      });
-      expect(snapshot.overall_development_potential).toBeNull();
-      expect(snapshot.score_kind).toBe('unknown');
-    }
+    const fromPin = snapshotFromPin(olderPin);
+    expect(fromPin).toMatchObject(olderPin);
+    expect(fromPin.distance_reference).toBeNull();
+    expect(snapshotDistanceReference(fromPin)).toBeNull();
+    expect(toggleComparison(compare, fromPin).selected).toBe(true);
+    expect(get(compare).value[0]).toMatchObject(olderPin);
   });
 
-  it('preserves the historical selected key when an older F4 pin is compared again', () => {
-    const snapshot = snapshotFromPin({
-      id64: system.id64,
-      name: 'Historical archetype',
-      pinned_at: '',
-      selected_archetype: 'agri_hub',
-      ranking_score: 73,
-      score_kind: 'selected_fit',
-    });
-    expect(toggleComparison(compare, snapshot).selected).toBe(true);
-    expect(get(compare).value[0].selected_archetype).toBe('agri_hub');
-    expect(
-      snapshotRankingIdentity(get(compare).value[0]).selected_archetype,
-    ).toBeNull();
-  });
-
-  it('records a pre-F4 row without identity as unknown mode with null provenance', () => {
-    expect(snapshotFromExplore(system)).toMatchObject({
-      archetype_score: 81,
-      ranking_score: null,
-      ranking_tier: null,
-      score_kind: 'unknown',
-      selected_archetype: null,
-      distance_reference: null,
-      ranking_provenance: null,
-    });
+  it('saves no score, tier or colony type with a result, and null where no reference is known', () => {
+    const snapshot = snapshotFromExplore(system);
+    expect(snapshot.distance_reference).toBeNull();
+    for (const old of [
+      'archetype_score',
+      'overall_development_potential',
+      'ranking_score',
+      'ranking_tier',
+      'score_kind',
+      'selected_archetype',
+      'ranking_provenance',
+    ])
+      expect(old in snapshot, old).toBe(false);
   });
 
   it('does not keep a result’s card with a pin or a comparison', () => {

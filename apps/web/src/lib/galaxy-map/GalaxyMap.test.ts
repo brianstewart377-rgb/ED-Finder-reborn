@@ -353,7 +353,7 @@ describe('a system chosen in Find', () => {
 
   const withFacts = (): Showing => ({
     ...found(),
-    facts: { potential: 53, primary: null, secondary: null, claim: 'free' },
+    facts: { claim: 'free' },
   });
   const saidBy =
     (map: FakeMap) =>

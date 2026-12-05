@@ -1,14 +1,8 @@
 import type { SystemEconomies } from '$lib/api/client';
 import {
-  snapshotRankingIdentity,
+  snapshotDistanceReference,
   type CompareEntry,
 } from '$lib/persistence/storage';
-import {
-  archetypeLabel,
-  isArchetypeKey,
-  isTier,
-  tierLabel,
-} from './archetypes';
 import { ECONOMY_NAMES } from './economy-state';
 import { amount, economyLabel } from './economy-words';
 
@@ -51,39 +45,8 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
-const SEMANTIC_PROVENANCE_FIELDS = [
-  'ranking_version',
-  'ranking_sha256',
-  'archetype_version',
-  'archetype_model_sha256',
-] as const;
-
-/** Data refreshes change freshness, not the four score-semantics identities. */
-export function comparableOverallScores(
-  entries: readonly CompareEntry[],
-): boolean {
-  const identities = entries.map(snapshotRankingIdentity);
-  if (identities.some((identity) => identity.score_kind === 'unknown'))
-    return false;
-  const provenance = identities.map((identity) => identity.ranking_provenance);
-  const first = provenance[0];
-  return Boolean(
-    first &&
-    SEMANTIC_PROVENANCE_FIELDS.every((field) => text(first[field])) &&
-    provenance.every(
-      (value) =>
-        value &&
-        SEMANTIC_PROVENANCE_FIELDS.every(
-          (field) => value[field] === first[field],
-        ),
-    ),
-  );
-}
-
 function comparableDistance(entries: readonly CompareEntry[]): boolean {
-  const references = entries.map(
-    (entry) => snapshotRankingIdentity(entry).distance_reference,
-  );
+  const references = entries.map(snapshotDistanceReference);
   const first = references[0];
   return Boolean(
     first &&
@@ -95,55 +58,14 @@ function comparableDistance(entries: readonly CompareEntry[]): boolean {
 }
 
 export function distanceReferenceLabel(entry: CompareEntry): string | null {
-  const reference = snapshotRankingIdentity(entry).distance_reference;
+  const reference = snapshotDistanceReference(entry);
   if (!reference) return null;
   return `Distance from ${reference.kind === 'sol' ? 'Sol' : (text(reference.name) ?? reference.id64)}`;
 }
 
 /** A reference proves a measurement, including zero; no reference is unknown. */
 export function snapshotDistance(entry: CompareEntry): number | null {
-  return snapshotRankingIdentity(entry).distance_reference
-    ? finite(entry.distance)
-    : null;
-}
-
-function apiScore(value: number | null, tier: unknown): string {
-  if (value === null) return UNKNOWN;
-  return `${value}${isTier(tier) ? ` · ${tierLabel(tier)}` : ''}`;
-}
-
-/** Any-mode ranking tiers belong to overall potential, never selected fit. */
-function snapshotOverallTier(entry: CompareEntry): unknown {
-  const identity = snapshotRankingIdentity(entry);
-  return identity.score_kind === 'overall_potential'
-    ? (identity.ranking_tier ?? entry.best_tier)
-    : entry.best_tier;
-}
-
-/** Stored values remain readable even when they cannot enter a comparison. */
-export function snapshotScoreSummary(entry: CompareEntry): string {
-  const identity = snapshotRankingIdentity(entry);
-  const parts: string[] = [];
-  const overall = finite(entry.overall_development_potential);
-  if (overall !== null)
-    parts.push(
-      `Best Colony Potential ${apiScore(overall, snapshotOverallTier(entry))}`,
-    );
-  if (identity.score_kind === 'selected_fit') {
-    const label = archetypeLabel(text(entry.selected_archetype));
-    parts.push(
-      `${label ? `${label}${isArchetypeKey(entry.selected_archetype) ? '' : ' (an old colony type)'} fit` : 'Stored selected fit'} ${apiScore(identity.ranking_score, identity.ranking_tier)}`,
-    );
-  } else if (overall === null && identity.ranking_score !== null) {
-    parts.push(`Stored ranking score ${identity.ranking_score}`);
-  }
-  if (parts.length === 0) {
-    const stored = finite(entry.archetype_score);
-    parts.push(`Stored score ${stored === null ? UNKNOWN : stored}`);
-  }
-  if (!identity.ranking_provenance || identity.score_kind === 'unknown')
-    parts.push("Older save: we don't know which search scored it");
-  return parts.join('; ');
+  return snapshotDistanceReference(entry) ? finite(entry.distance) : null;
 }
 
 export function snapshotCapturedAt(entry: CompareEntry): string | null {

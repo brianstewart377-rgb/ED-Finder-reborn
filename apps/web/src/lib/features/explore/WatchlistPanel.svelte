@@ -4,15 +4,12 @@
   import type { Id64 } from '$lib/domain/id64';
   import { usePersistenceContext } from '$lib/persistence/context';
   import type { CompareEntry, PinnedEntry } from '$lib/persistence/storage';
-  import { archetypeLabel } from './archetypes';
   import {
-    comparableOverallScores,
     COMPARE_MAX,
     distanceReferenceLabel,
     formatCaptureTime,
     snapshotCapturedAt,
     snapshotDistance,
-    snapshotScoreSummary,
   } from './compare-metrics';
   import { inspectHref, navigateWithAnchor } from './navigation';
   import {
@@ -23,7 +20,7 @@
   } from './shortlist';
   import { createWatchlistQuery } from './watchlist-query.svelte';
 
-  type Sort = 'recent' | 'name' | 'development' | 'distance';
+  type Sort = 'recent' | 'name' | 'distance';
   let {
     inPopout = false,
   }: {
@@ -44,36 +41,11 @@
   const watchedIds = $derived(
     new Set(watched.map((entry) => entry.system_id64)),
   );
-  const pinScoresComparable = $derived(comparableOverallScores($pins.value));
-  const watchScoresComparable = $derived(
-    comparableOverallScores(watched.map(snapshotFromWatchlist)),
-  );
-  $effect(() => {
-    if (pinSort === 'development' && !pinScoresComparable) pinSort = 'recent';
-    if (watchSort === 'development' && !watchScoresComparable)
-      watchSort = 'recent';
-  });
   const sortedPins = $derived(
-    [...$pins.value].sort((a, b) =>
-      sortRows(
-        a,
-        b,
-        pinSort === 'development' && !pinScoresComparable ? 'recent' : pinSort,
-        'pinned_at',
-      ),
-    ),
+    [...$pins.value].sort((a, b) => sortRows(a, b, pinSort, 'pinned_at')),
   );
   const sortedWatchlist = $derived(
-    [...watched].sort((a, b) =>
-      sortRows(
-        a,
-        b,
-        watchSort === 'development' && !watchScoresComparable
-          ? 'recent'
-          : watchSort,
-        'added_at',
-      ),
-    ),
+    [...watched].sort((a, b) => sortRows(a, b, watchSort, 'added_at')),
   );
   const exportHref = $derived(
     `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify($pins.value, null, 2))}`,
@@ -108,13 +80,6 @@
         : 'Uninhabited';
     return value.toLocaleString();
   }
-  function score(
-    entry: Record<string, unknown> | WatchlistEntry,
-  ): number | null {
-    return numeric(
-      (entry as Record<string, unknown>).overall_development_potential,
-    );
-  }
   function dateValue(value: unknown): number {
     return typeof value === 'string' ? Date.parse(value) || 0 : 0;
   }
@@ -125,7 +90,6 @@
     timestamp: 'pinned_at' | 'added_at',
   ): number {
     if (sort === 'name') return a.name.localeCompare(b.name);
-    if (sort === 'development') return (score(b) ?? -1) - (score(a) ?? -1);
     if (sort === 'distance')
       return (distance(a) ?? Infinity) - (distance(b) ?? Infinity);
     return (
@@ -137,17 +101,6 @@
     return [entry.x, entry.y, entry.z]
       .map((value) => numeric(value)?.toFixed(2) ?? 'Unknown')
       .join(', ');
-  }
-  function label(value: unknown): string | null {
-    return typeof value === 'string' && value ? archetypeLabel(value) : null;
-  }
-  function archetype(entry: PinnedEntry | WatchlistEntry): string {
-    return (
-      label(entry.primary_archetype) ??
-      label(entry.economy_suggestion) ??
-      label('economy' in entry ? entry.economy : null) ??
-      'Unknown'
-    );
   }
   function formattedDate(value: unknown): string {
     return typeof value === 'string' && Number.isFinite(Date.parse(value))
@@ -211,8 +164,6 @@
         <select bind:value={pinSort}>
           <option value="recent">Recently pinned</option><option value="name"
             >Name</option
-          ><option value="development" disabled={!pinScoresComparable}
-            >Best Colony Potential: highest first</option
           ><option value="distance">Distance from Sol: nearest first</option>
         </select>
       </label>
@@ -228,12 +179,6 @@
         >
       {/if}
     </header>
-    {#if sortedPins.length > 0 && !pinScoresComparable}
-      <p>
-        Score sorting is unavailable for older saves or different ranking
-        versions.
-      </p>
-    {/if}
     {#if confirmClear && $pins.value.length > 0}
       <div
         class="clear-confirmation"
@@ -269,9 +214,7 @@
           <thead
             ><tr
               ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
-                scope="col">Saved scores</th
-              ><th scope="col">Colony type</th><th scope="col"
-                >Saved distance</th
+                scope="col">Saved distance</th
               ><th scope="col">Captured at</th><th scope="col">Links</th><th
                 scope="col">Actions</th
               ></tr
@@ -295,15 +238,6 @@
                   >{coordinates(entry)}{#if distance(entry) !== null}<span
                       class="detail-line"
                       >{distance(entry)?.toFixed(1)} ly from Sol</span
-                    >{/if}</td
-                >
-                <td>
-                  {snapshotScoreSummary(entry)}
-                </td>
-                <td
-                  >{archetype(entry)}{#if label(entry.secondary_archetype)}<span
-                      class="detail-line"
-                      >{label(entry.secondary_archetype)}</span
                     >{/if}</td
                 >
                 <td>
@@ -390,8 +324,6 @@
         <select bind:value={watchSort}>
           <option value="recent">Recently added</option><option value="name"
             >Name</option
-          ><option value="development" disabled={!watchScoresComparable}
-            >Best Colony Potential: highest first</option
           ><option value="distance">Distance from Sol: nearest first</option>
         </select>
       </label>
@@ -404,12 +336,6 @@
         onclick={() => watchlist.query.refetch()}>Refresh watchlist</button
       >
     </header>
-    {#if watched.length > 0 && !watchScoresComparable}
-      <p>
-        These scores can't be sorted by potential: they come from different
-        versions of Find's scores, or the version is not known.
-      </p>
-    {/if}
     {#if watchlist.error}
       <p role="alert">{watchlist.error}</p>
       <button
@@ -449,7 +375,6 @@
             ><tr
               ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
                 scope="col">Population</th
-              ><th scope="col">Saved scores</th><th scope="col">Colony type</th
               ><th scope="col">Added</th><th scope="col">Actions</th></tr
             ></thead
           >
@@ -474,13 +399,6 @@
                     >{/if}</td
                 >
                 <td>{populationLabel(entry)}</td>
-                <td>{snapshotScoreSummary(snapshotFromWatchlist(entry))}</td>
-                <td
-                  >{archetype(entry)}{#if label(entry.secondary_archetype)}<span
-                      class="detail-line"
-                      >{label(entry.secondary_archetype)}</span
-                    >{/if}</td
-                >
                 <td>{formattedDate(entry.added_at)}</td>
                 <td
                   ><div class="row-actions">

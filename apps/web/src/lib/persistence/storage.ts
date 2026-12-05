@@ -2,7 +2,6 @@ import { writable, type Readable } from 'svelte/store';
 import { ADMIN_TOKEN_SESSION_KEY as SHARED_ADMIN_TOKEN_SESSION_KEY } from '@ed-finder/api-client/core';
 
 import { parseId64, type Id64 } from '../domain/id64';
-import { isArchetypeKey } from '../features/explore/archetypes';
 
 /**
  * The one browser-storage key authority for the Svelte application. Runtime
@@ -426,92 +425,10 @@ export type PinnedEntry = JsonRecord & {
 };
 export type CompareEntry = JsonRecord & { id64: Id64; name: string };
 
-/**
- * Persisted ranking identity of a pin/compare snapshot (Finder F4a, design
- * section 6). New saves write every field explicitly; a legacy snapshot that
- * predates F4a carries none of them and reads as `score_kind: 'unknown'` with
- * `null` provenance and reference, so it is listed with its stored values but
- * never enters a score or distance comparison.
- */
-export const SNAPSHOT_SCORE_KINDS = [
-  'overall_potential',
-  'selected_fit',
-  'unknown',
-] as const;
-export type SnapshotScoreKind = (typeof SNAPSHOT_SCORE_KINDS)[number];
-export const SNAPSHOT_TIERS = ['S', 'A', 'B', 'C', 'D'] as const;
-export type SnapshotTier = (typeof SNAPSHOT_TIERS)[number];
-
 export interface SnapshotDistanceReference extends JsonRecord {
   kind: 'anchor' | 'sol';
   id64: Id64;
   name: string;
-}
-
-export interface SnapshotRankingProvenance extends JsonRecord {
-  ranking_version: string;
-  ranking_sha256: string;
-  derived_generation_id: string;
-  publication_sequence: number;
-  archetype_version: string;
-  archetype_manifest_sha256: string;
-  archetype_model_sha256: string;
-}
-
-export interface SnapshotRankingIdentity extends JsonRecord {
-  ranking_score: number | null;
-  ranking_tier: SnapshotTier | null;
-  score_kind: SnapshotScoreKind;
-  selected_archetype: string | null;
-  distance_reference: SnapshotDistanceReference | null;
-  ranking_provenance: SnapshotRankingProvenance | null;
-}
-
-export const RANKING_IDENTITY_FIELDS = [
-  'ranking_score',
-  'ranking_tier',
-  'score_kind',
-  'selected_archetype',
-  'distance_reference',
-  'ranking_provenance',
-] as const;
-
-const finiteNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
-
-export function normaliseSnapshotProvenance(
-  value: unknown,
-): SnapshotRankingProvenance | null {
-  if (!isRecord(value)) return null;
-  const {
-    ranking_version,
-    ranking_sha256,
-    derived_generation_id,
-    publication_sequence,
-    archetype_version,
-    archetype_manifest_sha256,
-    archetype_model_sha256,
-  } = value;
-  if (
-    typeof ranking_version !== 'string' ||
-    typeof ranking_sha256 !== 'string' ||
-    typeof derived_generation_id !== 'string' ||
-    !Number.isInteger(publication_sequence) ||
-    (publication_sequence as number) < 0 ||
-    typeof archetype_version !== 'string' ||
-    typeof archetype_manifest_sha256 !== 'string' ||
-    typeof archetype_model_sha256 !== 'string'
-  )
-    return null;
-  return {
-    ranking_version,
-    ranking_sha256,
-    derived_generation_id,
-    publication_sequence: publication_sequence as number,
-    archetype_version,
-    archetype_manifest_sha256,
-    archetype_model_sha256,
-  };
 }
 
 /** Sol's canonical id64 (`apps/api/src/helpers.py` `SOL_ID64`). */
@@ -537,52 +454,26 @@ export function normaliseSnapshotDistanceReference(
 }
 
 /**
- * Read a snapshot's ranking identity, normalizing a legacy record (no F4
- * fields) to unknown/null rather than guessing a mode or reference.
+ * Where a pin's or a comparison's saved distance was measured from. A save
+ * with no reference, or a damaged one, reads as null: its distance is then
+ * not known, rather than guessed.
  */
-export function snapshotRankingIdentity(
+export function snapshotDistanceReference(
   entry: JsonRecord,
-): SnapshotRankingIdentity {
-  const scoreKind = entry.score_kind;
-  const tier = entry.ranking_tier;
-  const archetype = entry.selected_archetype;
-  return {
-    ranking_score: finiteNumber(entry.ranking_score)
-      ? entry.ranking_score
-      : null,
-    ranking_tier: (SNAPSHOT_TIERS as readonly unknown[]).includes(tier)
-      ? (tier as SnapshotTier)
-      : null,
-    score_kind: (SNAPSHOT_SCORE_KINDS as readonly unknown[]).includes(scoreKind)
-      ? (scoreKind as SnapshotScoreKind)
-      : 'unknown',
-    // Only a canonical V3 key is a selected-fit identity; anything else is
-    // unknown rather than a value two corrupted entries could agree on.
-    selected_archetype: isArchetypeKey(archetype) ? archetype : null,
-    distance_reference: normaliseSnapshotDistanceReference(
-      entry.distance_reference,
-    ),
-    ranking_provenance: normaliseSnapshotProvenance(entry.ranking_provenance),
-  };
+): SnapshotDistanceReference | null {
+  return normaliseSnapshotDistanceReference(entry.distance_reference);
 }
 
 /**
- * Codec step for pins/compare: validate every ranking identity field that is
- * present (an invalid value is normalized, never trusted) and leave a legacy
- * record's stored shape otherwise untouched.
+ * Codec step for pins/compare: a distance reference that is present is
+ * checked (a damaged one becomes null, never trusted). Everything else in
+ * the record is left as it was saved, including the old Find's scores, tier
+ * and colony type in saves made before 5 December 2026: nothing reads them
+ * now, and they are not rewritten.
  */
-function normaliseSnapshotRankingFields<T extends JsonRecord>(entry: T): T {
-  if (!RANKING_IDENTITY_FIELDS.some((field) => field in entry)) return entry;
-  return {
-    ...entry,
-    ...snapshotRankingIdentity(entry),
-    // Historical keys remain readable evidence, even though they cannot be a
-    // V3 selected-fit identity. Keep the raw key on hydration/write-through;
-    // comparison eligibility always uses snapshotRankingIdentity instead.
-    ...(typeof entry.selected_archetype === 'string'
-      ? { selected_archetype: entry.selected_archetype }
-      : {}),
-  };
+function normaliseSnapshotReference<T extends JsonRecord>(entry: T): T {
+  if (!('distance_reference' in entry)) return entry;
+  return { ...entry, distance_reference: snapshotDistanceReference(entry) };
 }
 
 /**
@@ -1045,7 +936,7 @@ export const pinnedCodec = jsonCodec<PinnedEntry[]>(
         typeof entry.name === 'string' &&
         entry.name.trim().length > 0 &&
         typeof entry.pinned_at === 'string',
-    )?.map(normaliseSnapshotRankingFields) ?? null,
+    )?.map(normaliseSnapshotReference) ?? null,
 );
 export const compareCodec = jsonCodec<CompareEntry[]>(
   (value) =>
@@ -1053,7 +944,7 @@ export const compareCodec = jsonCodec<CompareEntry[]>(
       recoverSnapshotReferences(value),
       (entry): entry is CompareEntry =>
         typeof entry.name === 'string' && entry.name.trim().length > 0,
-    )?.map(normaliseSnapshotRankingFields) ?? null,
+    )?.map(normaliseSnapshotReference) ?? null,
 );
 export const fcCodec = jsonCodec<FcState>((value) => {
   const normalised = canonicaliseIds(value);
