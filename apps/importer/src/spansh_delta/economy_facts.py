@@ -31,10 +31,10 @@ number packs every step of its order into one (``edfinder_api.find_numbers``),
 so that the database can sort millions of systems by it. The card's details are not stored: a page
 works them out again for the cards it shows, by the same code.
 
-The nightly scoring (``spansh_delta.scores``) keeps the table up to date, by
-``bring_up_to_date``:
+The nightly work after the galaxy update (``find_rows.apply_waiting``) keeps
+the table up to date:
 
-  * systems the galaxy update changed get new rows, beside their new scores;
+  * systems the galaxy update changed get new rows, beside their new Find rows;
   * the first fill carries on for up to ``FILL_MINUTES`` after each run, from
     where it stopped, until every system in reach has a row.
     ``v3_state.economy_facts_fill`` records how far it has got;
@@ -96,7 +96,7 @@ REACH = "v3_state.system_reach"
 # Systems worked out at a time.
 BATCH_SYSTEMS = 500
 # How long the first fill goes on after each nightly run, at most. It runs
-# after the galaxy update and the scoring, twice a day.
+# after the galaxy update and its nightly work, twice a day.
 FILL_MINUTES = 120
 # The fill says how far it has got this often. Every minute, as the galaxy
 # update does, was 120 lines a run and pushed the rest out of the log.
@@ -197,7 +197,7 @@ UPSERT = (
 )
 POSITIONS_SQL = "SELECT id64, x_ly, y_ly, z_ly FROM {systems} WHERE id64 = ANY(%s::bigint[])"
 # The counts Find filters on, from the systems' search rows as Find serves
-# them. The scoring has just written those rows for the systems it re-scored,
+# them. The nightly work has just written those rows for the systems it took,
 # and the facts row is written straight after, so the two say the same.
 COUNTS_SQL = (f"SELECT system_id64, {', '.join(COUNT_COLUMNS)} FROM v3_app.system_search "
               "WHERE system_id64 = ANY(%s::bigint[])")
@@ -218,7 +218,7 @@ def _list(numbers: tuple[int, ...] | None) -> list[int] | None:
 
 @dataclass
 class FactsReport:
-    """What the nightly scoring did to the facts."""
+    """What the nightly work did to the facts."""
 
     # Why nothing was done, when nothing was.
     skipped: str | None = None
@@ -332,7 +332,7 @@ def without_facts(connection: psycopg.Connection[Any]) -> list[int]:
 
 def changed(connection: psycopg.Connection[Any], schema: str, system_ids: Sequence[int],
             report: FactsReport) -> None:
-    """Systems whose galaxy rows changed: new rows for them (nightly scoring)."""
+    """Systems whose galaxy rows changed: new rows for them (the nightly work)."""
     if report.skipped is None:
         for batch in _in_batches(list(system_ids)):
             report.changed += write(connection, schema, batch, report)

@@ -593,4 +593,5 @@ def test_without_the_migrations_the_scoring_says_so_and_goes_on(pi, tmp_path):
     assert report.facts.skipped == (
         "not kept in this database (migrations 031, 032 and 033 have not all been applied)")
     assert "Economy facts: not kept in this database" in "\n".join(report.lines())
-    assert report.added + report.changed + report.same == 7
+    # Each of the eight systems within reach got its Find row all the same.
+    assert (report.written, report.not_written) == (8, {})

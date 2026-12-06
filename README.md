@@ -140,12 +140,13 @@ reaches back far enough (see "Which file" below) and applies it:
 | Command | What it does |
 |---|---|
 | `check` | Downloads the file and says what would change. Read only: the database is not touched. |
-| `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. With scoring switched on, it then gives new scores to the systems on the waiting list, either way. |
-| `status` | Shows the last update, how many systems are waiting for new scores, whether scoring is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), which file each run takes, and the file on disk. |
-| `check-scores` | Works scores out again for the systems of the file on disk, from Spansh's records and from our own rows, and compares them with the stored ones. Read only. |
-| `score` | Gives new scores to the systems on the waiting list. Needs no file. |
+| `run` | Downloads the file and applies it. If Spansh has nothing new there is nothing to apply. With scoring switched on, it then writes the Find rows of the systems on the waiting list, either way (the step is still called scoring). |
+| `status` | Shows the last update, how many systems are on the waiting list, whether scoring is switched on, how far Find's facts for each system have got (migration `031`), when Find's lists across the band were last written (migration `033`), which file each run takes, and the file on disk. |
+| `check-scores` | Retired in step 8 of the ratings rebuild: it says so and does nothing, as there are no scores left to check. |
+| `check-find-rows` | Builds the Find row of systems within 500 ly taken at random from the galaxy tables alone, and compares each with the row stored. Read only. |
+| `score` | Writes the Find rows of the systems on the waiting list (the step that used to score them). Needs no file. |
 | `reach` | Works out afresh which systems are within 500 ly and 250 ly of an inhabited system. Needs migration `028` (the Pi). |
-| `catch-up` | For a galaxy that missed some of Spansh's changes. Reads Spansh's whole-galaxy file as it downloads, saves every system changed since the galaxy was imported (less two days, or `--since YYYY-MM-DD`), then applies them like `run`, scores included. Run again after a stop, it carries on from the saved file. `--limit N` only tries the first N systems. |
+| `catch-up` | For a galaxy that missed some of Spansh's changes. Reads Spansh's whole-galaxy file as it downloads, saves every system changed since the galaxy was imported (less two days, or `--since YYYY-MM-DD`), then applies them like `run`, Find rows included. Run again after a stop, it carries on from the saved file. `--limit N` only tries the first N systems. |
 
 Which file:
 
@@ -193,8 +194,8 @@ How it works:
 - Each system's rows are worked out by the same adapter the full import used
   and compared with what we hold. Identical systems are not touched.
 - A system that differs has its rows replaced and is added to
-  `v3_state.rescore_queue`, in the same transaction, so its scores and Find
-  row get rebuilt.
+  `v3_state.rescore_queue`, the waiting list, in the same transaction, so
+  its Find row gets written again.
 - A body, ring or station the file no longer lists is kept and marked
   `RETIRED`, never deleted. Every reader already skips rows that are not
   `ACTIVE`.
@@ -205,69 +206,73 @@ How it works:
   two, and writing what changed. The run's record in `v3_source.source_run`
   keeps the same (`seconds_by_stage`).
 
-Scores are worked out from a system's rows in the galaxy tables, by the frozen
-scoring code (`scripts/ratings_v4`, `scripts/v3_system_*`, `shared_contracts`).
-One thing they use is each body's class ("Earth-like world", "Icy body":
-Spansh's sub-type). The galaxy tables hold it in `bodies.body_class` since
-migration `027`, and the galaxy update writes it with every row it writes. So
-a system the update has changed can be scored from the database alone, at any
-time: no Spansh file has to be at hand.
+Each system's Find row (`v3_derived.system_search`: its name and place, its
+main star, its body and station counts, and the counts Find's body filters
+use) is worked out from its rows in the galaxy tables alone
+(`apps/importer/src/spansh_delta/find_rows.py`). Until December 2026 the
+frozen Ratings V4 code scored each changed system and built the Find row from
+the scores; step 8 of the ratings rebuild retired the scores, and the same
+query now takes what it took from them from the galaxy tables. One thing it
+uses is each body's class ("Earth-like world", "Icy body": Spansh's
+sub-type). The galaxy tables hold it in `bodies.body_class` since migration
+`027`, and the galaxy update writes it with every row it writes. So a system
+the update has changed gets its Find row from the database alone, at any time:
+no Spansh file has to be at hand.
 
 A body row written before migration `027` has no class of its own: the column
-is empty. Its class is in its score row
+is empty. Its class is in its old score row
 (`v3_derived.body_mechanics.body_class`), which holds the same thing. The
 galaxy update compares by that, so it does not rewrite a system just to fill
-the column in. The copy to the Raspberry Pi fills every row.
+the column in. The copy to the Raspberry Pi filled every row, so on the Pi no
+body row is without its class.
 
-`score` (`apps/importer/src/spansh_delta/scores.py`) works through the waiting
-list. A system waiting for new scores gets its score tables replaced where
-they differ and its Find row rebuilt, and leaves the list, all in one
-transaction. A system that only gained or lost a station has its Find row
-rebuilt. A system that cannot be scored stays on the list, and the report says
-why. With `EDFINDER_GALAXY_SCORES=on` in `deploy.conf`, `run` does the scoring
-itself every time, whether or not Spansh had anything new, so a night when the
-scoring fails is made up by the next run.
+`score` (`python -m spansh_delta.scores apply`, which runs
+`spansh_delta.find_rows apply`) works through the waiting list. Each system on
+it gets its Find row written again and leaves the list, 200 systems to a
+transaction. No Ratings V4 table is read or written. A system whose row
+cannot be written stays on the list, keeping the row it had, and the report
+says why. With `EDFINDER_GALAXY_SCORES=on` in `deploy.conf`, `run` does this
+itself every time, whether or not Spansh had anything new, so a night when it
+fails is made up by the next run.
 
-One reason a system cannot be scored is "the class of one of its bodies is not
-in the database". That is a system which a galaxy update from before migration
-`027` rewrote, so its rows have no classes, and which was not scored before
-the new code arrived. Its old score rows are not used for the classes, because
-a body's class may be the very thing that changed. The next galaxy update that
-lists the system writes its classes, and it is scored then.
+One reason a row is not written is "the class of one of its bodies is not in
+the database". That is a system which a galaxy update from before migration
+`027` rewrote, so its rows have no classes. Its old score rows are not used
+for the classes, because a body's class may be the very thing that changed.
+The next galaxy update that lists the system writes its classes, and its Find
+row is written then. Another is that the database refuses the row: until
+migration `035` is applied, it refuses a Find row for a system with no
+Ratings V4 row, so a newly found system waits for `035`.
 
-On the Raspberry Pi the scores are kept only for systems within 500 ly of an
+On the Raspberry Pi Find rows are kept only for systems within 500 ly of an
 inhabited system ("reach"; migration `028`, `apps/importer/src/spansh_delta/reach.py`).
 `v3_state.system_reach` lists those systems and says which are within 250 ly
-too. Where that table exists, the scoring:
+too. Where that table exists, the nightly work:
 
 - brings reach up to date first, and will not start until it has been worked
   out once (`galaxy_update.py reach`; on the Pi it takes a while);
 - works it out afresh once a week, from the systems inhabited at the time
   (`v3_state.system_state`), and in between measures the systems the galaxy
   update has just found against the same inhabited systems;
-- takes systems further than 500 ly off the waiting list unscored;
-- after the waiting list, scores any system in reach that has no scores yet.
+- takes systems further than 500 ly off the waiting list with no Find row
+  written;
+- after the waiting list, writes a Find row for any system in reach that has
+  none yet.
 
 So a new colony counts within a week. The systems it brings within 500 ly lie
 250 to 500 ly from it, far from where anyone colonises next. Working reach out
 afresh stops, changing nothing, if the inhabited systems or the systems in
 reach have dropped by more than a tenth since last time: colonies do not
 vanish, so that would mean the system state is damaged. Without migration
-`028` (a database with no reach, as the old server's was) the scoring takes
-every system on the waiting list, as before.
+`028` (a database with no reach, as the old server's was) the nightly work
+takes every system on the waiting list, as before.
 
-`check-scores` writes nothing. For the systems of the file on disk whose
-records say what our rows say, it reports three things: whether systems
-nothing has changed get exactly their stored scores and Find row back; whether
-scoring from our own rows gives the same as scoring from Spansh's records; and
-whether each system waiting for new scores can be scored. Its line "only the
-record's stamp differs" counts systems whose scores are identical and whose
-stamp is not. The stamp says which record the scores were made from (a
-fingerprint of it, and the date of a body's class). It differs whenever the
-stored scores were made from our own rows, or Spansh has re-dated a body. It
-is not a score.
+`check-find-rows` writes nothing. It builds the Find row of 100,000 systems
+within 500 ly taken at random (`--limit N` for another number) from the
+galaxy tables alone, and compares each with the row stored. On 6 December
+2026, on the Pi, all 100,000 were the same.
 
-`deploy/edfinder-galaxy-update.timer` runs it at 04:30 UTC, after Spansh
+`deploy/edfinder-galaxy-update.timer` runs the galaxy update (`run`) at 04:30 UTC, after Spansh
 publishes the file (between 02:00 and 03:30 UTC on the days we have looked),
 and again at 16:30 UTC in case the file was late or the first run failed. It
 needs `state_refresh.py` beside it (they share the download code) and
@@ -286,8 +291,8 @@ This is the ratings rebuild ("Ratings rebuild — design"; where it stands is in
 you pick one economy or two, and it lists systems by what the game's rules say
 their best body offers. This section is how that is kept and read.
 
-Where migrations `031`, `032` and `033` are applied, the nightly scoring keeps
-Find's facts for each system in reach up to date
+Where migrations `031`, `032` and `033` are applied, the nightly work after the
+galaxy update (`score`) keeps Find's facts for each system in reach up to date
 (`v3_state.economy_facts`,
 `apps/importer/src/spansh_delta/economy_facts.py`; the ratings rebuild, build
 steps 4 and 5). Each row holds how many of the system's bodies we know, its
@@ -296,7 +301,7 @@ order, where the system is (its coordinates and the 32 ly cube of space,
 "cell", it is in), and the 19 counts Find's body filters use, copied from the
 system's search row whenever the facts row is written. Systems whose galaxy
 rows changed get new rows, beside
-their scores. The first fill of every system in reach goes on for up to
+their Find rows. The first fill of every system in reach goes on for up to
 2 hours after each run, carrying on where it stopped, until it is done;
 `galaxy_update.py status` says how far it has got. When a fill finishes, the
 rows are put in cell order on disk (`CLUSTER`), so that a search near a system
@@ -306,11 +311,11 @@ it runs. When the rulebook changes, or what a row holds does (the layout,
 `find_numbers.LAYOUT`), a new fill starts from the beginning, and Find reads
 nothing until a fill for its layout has finished: no search ever meets a row
 written the old way. The layout is `facts-2` since the rows carry the body
-counts. Without all three migrations the scoring keeps no facts, says so and
-carries on as before. Migration `033` itself only adds the columns and the
+counts. Without all three migrations the nightly work keeps no facts, says
+so and carries on as before. Migration `033` itself only adds the columns and the
 list tables; it reads and writes no row.
 
-Once a fill has finished, the scoring also writes Find's ranked lists across
+Once a fill has finished, the nightly work also writes Find's ranked lists across
 the whole band afresh after each run (`v3_state.economy_top`, migration `033`;
 `apps/importer/src/spansh_delta/economy_top.py`). The band holds about 41
 million systems, too many to sort for one search, so the best 20,000 are
