@@ -1,4 +1,4 @@
-"""Find's ranked lists across the whole band, written afresh after each scoring run.
+"""Find's ranked lists across the whole band, written afresh after each nightly run.
 
     python -m spansh_delta.economy_top status    read only
 
@@ -161,7 +161,7 @@ def one_list_sql(list_no: int) -> str:
 
 @dataclass
 class ListsReport:
-    """What the nightly scoring did to the lists."""
+    """What the nightly work did to the lists."""
 
     # Why nothing was done, when nothing was.
     skipped: str | None = None

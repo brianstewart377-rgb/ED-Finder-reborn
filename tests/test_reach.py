@@ -1,5 +1,5 @@
 """Reach: which systems are within 500 ly and 250 ly of an inhabited system,
-and the nightly scoring keeping to them (spansh_delta.reach, migration 028).
+and the nightly work keeping to them (spansh_delta.reach, migration 028).
 
 The galaxy is the twelve real fixture systems, with their real positions:
 eight lie within 500 ly of Sol (five of them within 250 ly), and four lie
@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 
 from spansh_delta import apply as galaxy_update  # noqa: E402
+from spansh_delta import find_rows  # noqa: E402
 from spansh_delta import reach  # noqa: E402
 from spansh_delta import scores  # noqa: E402
 from tests.helpers import finder_seed  # noqa: E402
@@ -47,9 +48,29 @@ FURTHER = {1457973727914, 7780836610810, MAIA}  # 287, 298 and 383 ly from Sol
 WITHIN_500_OF_SOL = NEAR_SOL | FURTHER
 
 
+def as_the_copy_left_them(galaxy: Galaxy) -> int:
+    """Each body's class, filled in as the copy to the Pi filled it
+    (scripts/pi/copy_to_pi.py, removed in #107): the body's own if it has one,
+    else the one in its score row, else, for a barycentre or a belt cluster,
+    its plain type. Returns how many rows it filled."""
+    with galaxy.connection.transaction():
+        galaxy.connection.execute(ANNOUNCE)
+        return galaxy.connection.execute(sql.SQL(
+            """UPDATE {}.bodies b SET body_class = coalesce(
+                   (SELECT m.body_class FROM v3_derived.body_mechanics m
+                     WHERE m.derived_generation_id = %s AND m.system_id64 = b.system_id64
+                       AND m.body_pk = b.body_pk),
+                   (SELECT t.public_code FROM v3_vocab.body_type t
+                     WHERE t.body_type_id = b.body_type_id
+                       AND t.public_code IN ('barycentre', 'belt_cluster')))
+                WHERE b.body_class IS NULL""").format(sql.Identifier(galaxy.schema)),
+            (galaxy.generation,)).rowcount
+
+
 @contextmanager
 def copy_of(template):  # noqa: F811  (the fixture imported above)
-    """A copy of the scored galaxy as the Pi has it: it keeps reach."""
+    """A copy of the scored galaxy as the Pi has it: it keeps reach, and each
+    body row holds its class, as the copy to the Pi left them."""
     database, schema, records, generation = template
     dsn = os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"]
     name = "reach_" + uuid4().hex
@@ -61,6 +82,7 @@ def copy_of(template):  # noqa: F811  (the fixture imported above)
             with psycopg.connect(conninfo, autocommit=True) as connection:
                 found = Galaxy(connection, schema, deepcopy(records), conninfo)
                 found.generation = generation
+                as_the_copy_left_them(found)
                 yield found
         finally:
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
@@ -108,8 +130,9 @@ def work_out(galaxy: Galaxy) -> reach.ReachReport:
     return reach.rebuild(galaxy.connection, target, progress=False)
 
 
-def waiting(galaxy: Galaxy, **options) -> scores.ApplyReport:
-    return scores.apply_waiting(galaxy.connection, progress=False, **options)
+def waiting(galaxy: Galaxy, **options) -> find_rows.ApplyReport:
+    """The nightly work after the galaxy update."""
+    return find_rows.apply_waiting(galaxy.connection, progress=False, **options)
 
 
 def has_scores(galaxy: Galaxy, system_id64: int) -> dict[str, int]:
@@ -244,10 +267,10 @@ def test_reach_is_left_as_it_was_when_the_system_state_looks_damaged(pi):
     assert pi.one("SELECT to_regclass('v3_state.system_reach_next')") == (None,)
 
 
-# -- before each night's scoring -----------------------------------------------------
+# -- before each night's work ----------------------------------------------------------
 
 
-def test_the_scoring_will_not_start_until_reach_has_been_worked_out(pi, tmp_path, monkeypatch, capsys):
+def test_the_nightly_work_will_not_start_until_reach_has_been_worked_out(pi, tmp_path, monkeypatch, capsys):
     run(pi, tmp_path, [pi.records[HD_38179]])
     with pytest.raises(galaxy_update.Refused, match="reach has not been worked out yet"):
         waiting(pi)
@@ -258,7 +281,7 @@ def test_the_scoring_will_not_start_until_reach_has_been_worked_out(pi, tmp_path
     assert set(queue(pi)) == {HD_38179}
 
 
-def test_the_scoring_takes_only_systems_within_reach(pi, tmp_path):
+def test_the_nightly_work_takes_only_systems_within_reach(pi, tmp_path):
     inhabit(pi, SOL, 0, 0, 0)
     work_out(pi)
     run(pi, tmp_path, pi.records.values())
@@ -268,17 +291,17 @@ def test_the_scoring_takes_only_systems_within_reach(pi, tmp_path):
               for table in SCORE_TABLES}
     report = waiting(pi)
     assert (report.outside_reach, report.systems_read, report.still_waiting) == (4, 8, 0)
-    # Seven scored; one only gained or lost a station, so only its Find row was rebuilt.
-    assert (report.added + report.changed + report.same, report.find_only, report.cannot_score) == (7, 1, {})
+    # Each of the eight within reach got its Find row written again.
+    assert (report.written, report.not_written) == (8, {})
     # The four further away were measured (they had no row), and are not in reach.
     assert (report.reach_report.rebuilt, report.reach_report.measured, report.reach_report.added) == (False, 4, 0)
-    assert report.unscored_in_reach == 0
-    # The four further away keep the scores they had; nothing scored them.
+    assert report.without_find_row == 0
+    # The four further away keep the rows they had; nothing wrote them.
     assert stored == {table: pi.all(f"SELECT xmin::text, t::text FROM v3_derived.{table} t "
                                     "WHERE system_id64 = ANY(%s) ORDER BY 2", [THAILE, HD_38179, FAR_AWAY])
                       for table in SCORE_TABLES}
     text = "\n".join(report.lines())
-    assert "Taken off the waiting list, further than 500 ly:" in text and "(not scored)" in text
+    assert "Taken off the waiting list, further than 500 ly:" in text and "(no Find row written)" in text
     assert report.as_dict()["outside_reach"] == 4 and report.as_dict()["reach"]["rebuilt"] is False
 
 
@@ -304,37 +327,41 @@ def test_new_systems_are_measured_against_the_same_inhabited_systems(pi, tmp_pat
         == {7001: True, 7002: False, 7003: None, 7004: None}
     assert (report.outside_reach, report.systems_read, report.added, report.still_waiting) == (2, 2, 2, 0)
     assert has_scores(pi, 7001)["system_search"] == 1 and has_scores(pi, 7004)["system_search"] == 0
+    # A Find row, and no score row: the nightly work keeps no scores.
+    assert has_scores(pi, 7001)["system_rating_vector"] == 0
     assert "Waiting systems measured for reach (new ones):" in "\n".join(report.lines())
 
     # The next time reach is worked out afresh, the new colony counts, and the
-    # system beside it, which has no scores, gets them.
+    # system beside it, which has no Find row, gets one.
     report = work_out(pi)
     assert report.added == 2 and in_reach(pi)[7004] is True
     report = waiting(pi)
-    assert (report.systems_read, report.unscored_in_reach, report.added) == (0, 1, 1)
+    assert (report.systems_read, report.without_find_row, report.added) == (0, 1, 1)
     assert has_scores(pi, 7004)["system_search"] == 1
 
 
-def test_a_system_that_comes_within_reach_gets_scores_from_its_own_rows(pi, tmp_path):
+def test_a_system_that_comes_within_reach_gets_a_find_row_from_its_own_rows(pi, tmp_path):
     inhabit(pi, SOL, 0, 0, 0)
     work_out(pi)
-    # The far-away system has no scores (on the Pi, systems out of reach have none), and
+    # The far-away system has no rows (on the Pi, systems out of reach have none), and
     # the galaxy update rewrites its rows, so they have their classes.
     forget_scores(pi, FAR_AWAY)
     run(pi, tmp_path, [pi.records[FAR_AWAY]])
     report = waiting(pi)
-    assert (report.outside_reach, report.systems_read, report.unscored_in_reach) == (1, 0, 0)
+    assert (report.outside_reach, report.systems_read, report.without_find_row) == (1, 0, 0)
     assert set(has_scores(pi, FAR_AWAY).values()) == {0} and queue(pi) == {}
 
     x, y, z = position(pi, FAR_AWAY)
     inhabit(pi, 9001, x + 10, y, z)
     work_out(pi)
     report = waiting(pi)
-    assert (report.systems_read, report.unscored_in_reach, report.added, report.cannot_score) == (0, 1, 1, {})
-    assert has_scores(pi, FAR_AWAY)["system_rating_vector"] == 1 and has_scores(pi, FAR_AWAY)["system_search"] == 1
-    assert "Systems within 500 ly that had no scores:" in "\n".join(report.lines())
-    # Scored once; the next night there is nothing more to do.
-    assert waiting(pi).unscored_in_reach == 0
+    assert (report.systems_read, report.without_find_row, report.added, report.not_written) == (0, 1, 1, {})
+    # Its Find row, and no score row.
+    assert has_scores(pi, FAR_AWAY) == {"system_rating_vector": 0, "body_mechanics": 0, "economy_opportunity": 0,
+                                        "system_archetype": 0, "system_search": 1}
+    assert "Systems within 500 ly that had no Find row:" in "\n".join(report.lines())
+    # Written once; the next night there is nothing more to do.
+    assert waiting(pi).without_find_row == 0
 
 
 def test_reach_is_worked_out_afresh_each_week_and_after_a_full_galaxy_file(pi, tmp_path, monkeypatch):
@@ -353,11 +380,11 @@ def test_reach_is_worked_out_afresh_each_week_and_after_a_full_galaxy_file(pi, t
     monkeypatch.setattr(reach, "REBUILD_WHEN_WAITING", 3)
     run(pi, tmp_path, [pi.records[SOL], pi.records[THAILE], pi.records[HD_38179]])
     report = waiting(pi)
-    assert (report.reach_report.rebuilt, report.reach_report.why) == (True, "3 systems are waiting for scores")
+    assert (report.reach_report.rebuilt, report.reach_report.why) == (True, "3 systems are on the waiting list")
     assert (report.outside_reach, report.systems_read) == (2, 1)
 
 
-def test_a_limit_counts_the_systems_in_reach_without_scores_too(pi, tmp_path):
+def test_a_limit_counts_the_systems_in_reach_without_a_find_row_too(pi, tmp_path):
     inhabit(pi, SOL, 0, 0, 0)
     work_out(pi)
     for system_id in (ACHENAR, BORANN):
@@ -366,10 +393,10 @@ def test_a_limit_counts_the_systems_in_reach_without_scores_too(pi, tmp_path):
     galaxy = pi.connection
     galaxy.execute("DELETE FROM v3_state.rescore_queue WHERE system_id64 <> %s", (MAIA,))
     report = waiting(pi, limit=2)
-    assert (report.systems_read, report.unscored_in_reach, report.added, report.stopped_early) == (1, 2, 1, True)
+    assert (report.systems_read, report.without_find_row, report.added, report.stopped_early) == (1, 2, 1, True)
     report = waiting(pi, limit=1)
     assert (report.systems_read, report.added) == (0, 1)
-    assert waiting(pi).unscored_in_reach == 0
+    assert waiting(pi).without_find_row == 0
 
 
 # -- the command ---------------------------------------------------------------------
@@ -395,7 +422,7 @@ def test_the_command_works_reach_out_and_says_what_came_of_it(pi, monkeypatch, c
     with psycopg.connect(pi.conninfo, autocommit=True) as other:
         other.execute("SELECT pg_advisory_lock(%s)", (galaxy_update.LOCK_KEY,))
         assert reach.main(["rebuild"]) == 1
-        assert "a galaxy update or a scoring run is going on" in capsys.readouterr().out
+        assert "a galaxy update or a nightly run is going on" in capsys.readouterr().out
 
     pi.connection.execute("DROP TABLE v3_state.reach_log")
     assert reach.main(["rebuild"]) == 2

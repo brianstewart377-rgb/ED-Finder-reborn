@@ -3,8 +3,8 @@
     python -m spansh_delta.reach rebuild    work reach out afresh, now
     python -m spansh_delta.reach status     when it was last worked out (read only)
 
-The Raspberry Pi keeps scores and Find rows only for the systems within 500 ly
-of an inhabited system, and Find shows those within 250 ly unless it is asked
+The Raspberry Pi keeps Find rows and Find's facts only for the systems within
+500 ly of an inhabited system, and Find shows those within 250 ly unless it is asked
 for more (docs/pi-move.md, "One band, not two"). Migration 028 holds the
 answer:
 
@@ -20,13 +20,14 @@ against the systems that are inhabited now: those with a population in
 the rows that differ are changed, in one transaction at the end, so the app can
 be in use meanwhile. It uses several of the machine's cores.
 
-The nightly scoring calls :func:`update` first. It
+The nightly work after the galaxy update (``find_rows.apply_waiting``) calls
+:func:`update` first. It
 
-  * refuses if reach has never been worked out: without it the scoring would
-    score systems anywhere in the galaxy;
+  * refuses if reach has never been worked out: without it the nightly work
+    would write Find rows for systems anywhere in the galaxy;
   * works reach out afresh when that was last done a week or more ago, or when
-    so many systems wait for scores (after a full galaxy file) that measuring
-    them one at a time would take longer;
+    so many systems wait on the waiting list (after a full galaxy file) that
+    measuring them one at a time would take longer;
   * otherwise measures each system on the waiting list that has no row yet
     (mostly systems the galaxy update has just found) against the same
     inhabited systems as last time, and gives it a row if it is within 500 ly.
@@ -35,8 +36,8 @@ So a new colony counts from the next weekly rebuild. The systems it brings
 within 500 ly (or 250) lie 250 to 500 ly from it, far from where anyone
 colonises next, so a few days do not matter.
 
-Without migration 028 (the old server) none of this is used, and the scoring
-works as it always did.
+Without migration 028 (the old server) none of this is used, and the nightly
+work takes every system on the waiting list.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ REACH_LY = 500
 NEAR_LY = 250
 # Work reach out afresh at least this often, so new colonies count.
 REBUILD_EVERY = timedelta(days=7)
-# With more systems than this waiting for scores, working reach out afresh for
+# With more systems than this on the waiting list, working reach out afresh for
 # the whole galaxy, on several cores, is quicker than measuring each of them.
 REBUILD_WHEN_WAITING = 2_000_000
 # Systems from the waiting list measured in one statement.
@@ -78,7 +79,8 @@ NEXT_ANCHORS = ("v3_state", "reach_anchor_next")
 NEXT_REACH = ("v3_state", "system_reach_next")
 
 NOT_WORKED_OUT = (
-    "reach has not been worked out yet, so the scoring cannot tell which systems to score. "
+    "reach has not been worked out yet, so the nightly work cannot tell which systems to "
+    "write Find rows for. "
     "Work it out once first (python3 galaxy_update.py reach on the machine; it takes a while)")
 
 
@@ -175,7 +177,7 @@ def rebuild(connection: psycopg.Connection[Any], target: galaxy.Target, *, why: 
     """Work reach out afresh for the whole galaxy.
 
     ``connection`` must be autocommit, and the caller must hold the galaxy
-    update's lock, so that no galaxy update or scoring changes the systems
+    update's lock, so that no galaxy update or nightly run changes the systems
     meanwhile. Changes nothing unless it gets to the end.
     """
     if not connection.autocommit:
@@ -260,7 +262,7 @@ def rebuild(connection: psycopg.Connection[Any], target: galaxy.Target, *, why: 
 
 
 def update(connection: psycopg.Connection[Any], target: galaxy.Target, *, progress: bool = True) -> ReachReport:
-    """Bring reach up to date before the scoring. See the top of this module.
+    """Bring reach up to date before the nightly work. See the top of this module.
 
     ``connection`` must be autocommit, and the caller must hold the galaxy
     update's lock.
@@ -274,7 +276,7 @@ def update(connection: psycopg.Connection[Any], target: galaxy.Target, *, progre
     if since >= REBUILD_EVERY:
         return rebuild(connection, target, why=f"last done {since.days} days ago", progress=progress)
     if waiting >= REBUILD_WHEN_WAITING:
-        return rebuild(connection, target, why=f"{waiting:,} systems are waiting for scores",
+        return rebuild(connection, target, why=f"{waiting:,} systems are on the waiting list",
                        progress=progress)
     report = ReachReport()
     cube = _cube_schema(connection)
@@ -302,8 +304,8 @@ def update(connection: psycopg.Connection[Any], target: galaxy.Target, *, progre
 
 def drop_outside(connection: psycopg.Connection[Any]) -> int:
     """Take off the waiting list every system further than 500 ly from an
-    inhabited system. Its scores are not wanted; if a colony later brings it
-    within reach, it is scored then, from its rows as they are by that time.
+    inhabited system. Its Find row is not wanted; if a colony later brings it
+    within reach, it gets one then, from its rows as they are by that time.
 
     A part of the list at a time, so that a very long list (after a full galaxy
     file) is not one statement that runs for an hour."""
@@ -319,13 +321,14 @@ def drop_outside(connection: psycopg.Connection[Any]) -> int:
         dropped += connection.execute(drop, (ids,)).rowcount
 
 
-def without_scores(connection: psycopg.Connection[Any], generation_id: str) -> list[int]:
-    """Systems in reach that have no scores in the published set, in id order:
-    systems that came within reach since they were last scored, mostly."""
+def without_find_row(connection: psycopg.Connection[Any], generation_id: str) -> list[int]:
+    """Systems in reach that have no Find row in the published set, in id
+    order: systems that came within reach since the nightly work last went
+    over them, mostly."""
     return [row[0] for row in connection.execute(
         f"SELECT r.system_id64 FROM {REACH} r WHERE NOT EXISTS ("
-        "SELECT 1 FROM v3_derived.system_rating_vector v "
-        "WHERE v.derived_generation_id = %s AND v.system_id64 = r.system_id64) "
+        "SELECT 1 FROM v3_derived.system_search f "
+        "WHERE f.derived_generation_id = %s AND f.system_id64 = r.system_id64) "
         "ORDER BY r.system_id64", (generation_id,)).fetchall()]
 
 
@@ -363,7 +366,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise galaxy.Refused("this database does not keep reach (migration 028 has not been applied)")
             target = galaxy.preflight(connection, need_queue=False)
             if not connection.execute("SELECT pg_try_advisory_lock(%s)", (galaxy.LOCK_KEY,)).fetchone()[0]:
-                raise galaxy.UpdateError("a galaxy update or a scoring run is going on; this did not start")
+                raise galaxy.UpdateError("a galaxy update or a nightly run is going on; this did not start")
             try:
                 report = rebuild(connection, target)
             finally:

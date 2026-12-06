@@ -1,15 +1,16 @@
 """Each system's Find row, from the galaxy tables alone. Ratings rebuild, step 8.
 
+    python -m spansh_delta.find_rows apply [--limit N]    the nightly work
     python -m spansh_delta.find_rows check [--limit N]    read only
 
 Find by economy and the system-name search read one row per system from the
 Find table (``v3_derived.system_search``): its name and place, its main star,
-its body and station counts, and the counts Find's body filters use. The
-nightly scoring writes that row with the frozen Ratings V4 builder's query
-(``scripts/v3_system_search.py``, through ``scores.find_rows_sql``), which
-takes three things from Ratings V4's own tables. ``find_rows_sql`` is the same
-query with each of them taken from the galaxy tables instead ("Ratings
-rebuild — design", "Step 8, the last part: freeing Find from Ratings V4"):
+its body and station counts, and the counts Find's body filters use. Until
+December 2026 the nightly scoring wrote that row with the frozen Ratings V4
+builder's query (``scripts/v3_system_search.py``), which takes three things
+from Ratings V4's own tables. ``find_rows_sql`` is the same query with each of
+them taken from the galaxy tables instead ("Ratings rebuild — design",
+"Step 8, the last part: freeing Find from Ratings V4"):
 
   * Which systems get a row: those asked for that the galaxy holds. The
     frozen query takes those with a row in ``system_rating_vector``.
@@ -17,7 +18,7 @@ rebuild — design", "Step 8, the last part: freeing Find from Ratings V4"):
     Ratings V4's row holds a copy of that very column.
   * Each body's class, for the main star and the count of each kind of body:
     the body row's own (``bodies.body_class``, migration 027). The nightly
-    scoring takes the class it gives Ratings V4 from there, and the copy to
+    scoring took the class it gave Ratings V4 from there, and the copy to
     the Pi filled that column from Ratings V4's rows. A row with no class
     counts as its plain type, as Ratings V4 counts a body Spansh gives no
     sub-type for. Whether a body can be terraformed, and its star class, are
@@ -28,12 +29,35 @@ rebuild — design", "Step 8, the last part: freeing Find from Ratings V4"):
     reads any more, are 0.
 
 Every other column is worked out exactly as the frozen query works it out.
+On 6 December 2026, on the Pi, 100,000 systems taken at random got exactly
+the rows stored this way.
+
+``apply`` is the nightly work after the galaxy update (``scores apply`` runs
+it, the name the galaxy update tool on the Pi knows it by):
+
+  * Where the database keeps reach (migration 028, the Pi), reach is brought
+    up to date first, and systems further than 500 ly are taken off the
+    waiting list with no Find row written (``spansh_delta.reach``).
+  * Each system on the waiting list (``v3_state.rescore_queue``) gets its Find
+    row written again and leaves the list: a batch of them in one transaction.
+    One the galaxy does not hold, or one of whose bodies has no class in its
+    row (written before migration 027 and not since; never so on the Pi), keeps
+    its row and stays on the list, and the report says why.
+  * Then every system within 500 ly that has no Find row gets one: systems that
+    came within reach, mostly.
+  * Find's facts and lists are kept up to date beside the rows
+    (``economy_facts``, ``economy_top``), and Haul's list of goods from the
+    file in the image (``commodities``).
+
+No Ratings V4 table is read or written. The Find table refuses changes except
+from a transaction that announces itself as the nightly update (migration
+025); every write here does that.
 
 ``check`` writes nothing. It takes systems at random from those within 500 ly
 (the speed trial's sample: ``speed_trial.sample``), leaves out the ones on the
-waiting list for new scores (their stored rows are due to be written again),
-and for the rest builds each row the new way and compares it with the row
-stored, column by column, leaving out completeness and confidence. Each batch
+waiting list (their stored rows are due to be written again), and for the
+rest builds each row the new way and compares it with the row stored, column
+by column, leaving out completeness and confidence. Each batch
 is read in one snapshot of the database, so a row is never compared with one
 written after it. The connection is read only.
 """
@@ -43,6 +67,8 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import dataclass, field
+import json
+import os
 import sys
 import time
 from typing import Any, Callable, Sequence
@@ -51,10 +77,11 @@ import psycopg
 from psycopg import sql
 
 from . import apply as galaxy
+from . import commodities, economy_facts, economy_top, reach
 from .speed_trial import duration, sample
 
 # The Find table's columns, in the order of the frozen builder's insert
-# (scores.FIND_COLUMNS; a test holds the two together).
+# (scripts/v3_system_search.py; a test holds the two together).
 FIND_COLUMNS = (
     "derived_generation_id", "system_id64", "name", "x_ly", "y_ly", "z_ly", "position_ly",
     "galaxy_region_id", "region_name", "main_star_class", "body_count", "landable_count",
@@ -215,11 +242,21 @@ STORED_SQL = sql.SQL(
 WAITING_SQL = sql.SQL("SELECT system_id64 FROM {} WHERE system_id64 = ANY(%s::bigint[])").format(
     sql.SQL(galaxy.QUEUE_TABLE))
 # Bodies the counts use whose row holds no class of its own.
-CLASSLESS_SQL = """SELECT count(*) FROM {schema}.bodies b
+_CLASSLESS = """FROM {schema}.bodies b
   LEFT JOIN v3_vocab.body_type bt ON bt.body_type_id = b.body_type_id
  WHERE b.system_id64 = ANY(%s::bigint[]) AND b.lifecycle_state = 'ACTIVE'
    AND (bt.public_code IS NULL OR bt.public_code NOT IN ('barycentre', 'belt_cluster'))
    AND b.body_class IS NULL"""
+CLASSLESS_SQL = "SELECT count(*) " + _CLASSLESS
+CLASSLESS_SYSTEMS_SQL = "SELECT DISTINCT b.system_id64 " + _CLASSLESS
+ANNOUNCE = "SET LOCAL edfinder.nightly_update = 'on'"
+COPY_SQL = sql.SQL("COPY v3_derived.system_search ({}) FROM STDIN").format(
+    sql.SQL(", ").join(map(sql.Identifier, FIND_COLUMNS)))
+DELETE_SQL = ("DELETE FROM v3_derived.system_search WHERE derived_generation_id = %s "
+              "AND system_id64 = ANY(%s::bigint[])")
+# Why a system on the waiting list keeps its row and stays on the list.
+NOT_HELD = "the galaxy does not hold it"
+UNKNOWN_CLASS = "the class of one of its bodies is not in the database"
 
 
 def find_rows_sql(schema: str) -> sql.Composable:
@@ -292,7 +329,7 @@ class CheckReport:
         out = [
             row("Systems within 500 ly:", self.in_reach),
             row("Taken at random:", self.sampled),
-            row("Left out, on the waiting list for new scores:", self.waiting),
+            row("Left out, on the waiting list:", self.waiting),
             row("With no Find row stored:", self.not_stored),
         ]
         if self.not_stored:
@@ -396,32 +433,290 @@ def check(connection: psycopg.Connection[Any], *, limit: int = DEFAULT_SYSTEMS,
     return report
 
 
+# -- the nightly work ------------------------------------------------------------
+
+
+@dataclass
+class ApplyReport:
+    systems_read: int = 0
+    # What happened to each system whose Find row was written.
+    added: int = 0
+    changed: int = 0
+    same: int = 0
+    # Systems that kept their row and stay on the waiting list, and why.
+    not_written: dict[int, str] = field(default_factory=dict)
+    not_written_reasons: Counter = field(default_factory=Counter)
+    still_waiting: int = 0
+    seconds: float = 0.0
+    stopped_early: bool = False
+    # Where the database keeps reach: how it was brought up to date, how many
+    # waiting systems were further than 500 ly, and how many systems in reach
+    # had no Find row.
+    reach_report: reach.ReachReport | None = None
+    outside_reach: int = 0
+    without_find_row: int = 0
+    # Find's facts for each system (economy_facts), where reach is kept, and
+    # its ranked lists across the band (economy_top), written afresh from them.
+    facts: economy_facts.FactsReport | None = None
+    lists: economy_top.ListsReport | None = None
+    # Haul's list of goods, brought up to date from the file in the image.
+    commodities: commodities.CommoditiesReport | None = None
+
+    @property
+    def written(self) -> int:
+        return self.added + self.changed + self.same
+
+    def as_dict(self) -> dict[str, Any]:
+        found = {
+            "systems_read": self.systems_read, "find_rows": self.written, "added": self.added,
+            "changed": self.changed, "same": self.same, "not_written": len(self.not_written),
+            "still_waiting": self.still_waiting, "seconds": round(self.seconds, 1),
+            "stopped_early": self.stopped_early,
+        }
+        if self.reach_report is not None:
+            found.update(reach=self.reach_report.as_dict(), outside_reach=self.outside_reach,
+                         without_find_row=self.without_find_row)
+        if self.facts is not None:
+            found["economy_facts"] = self.facts.as_dict()
+        if self.lists is not None:
+            found["economy_lists"] = self.lists.as_dict()
+        if self.commodities is not None:
+            found["commodities"] = self.commodities.as_dict()
+        return found
+
+    def lines(self) -> list[str]:
+        def row(label: str, number: int, note: str = "") -> str:
+            return f"{label:<48}{number:>10,}" + (f"   {note}" if note else "")
+
+        out = list(self.reach_report.lines()) if self.reach_report is not None else []
+        if self.reach_report is not None:
+            out.append(row(f"Taken off the waiting list, further than {reach.REACH_LY} ly:",
+                           self.outside_reach, "(no Find row written)"))
+        out.append(row("Systems taken from the waiting list:", self.systems_read,
+                       "(stopped at the limit)" if self.stopped_early else ""))
+        if self.reach_report is not None:
+            out.append(row(f"Systems within {reach.REACH_LY} ly that had no Find row:",
+                           self.without_find_row))
+        out += [row("Find rows written:", self.written),
+                row("  for systems that had none:", self.added),
+                row("  changed:", self.changed),
+                row("  the same as before:", self.same),
+                row("  could not be written:", len(self.not_written), "(still waiting)")]
+        for reason, count in self.not_written_reasons.most_common(8):
+            out.append(f"      {count:,} x {reason}")
+        for system_id, reason in list(self.not_written.items())[:5]:
+            out.append(f"      for example system {system_id}: {reason}")
+        if UNKNOWN_CLASS in self.not_written_reasons:
+            out.append("      (Its rows were last written before migration 027, when classes began to be "
+                       "kept.\n       The next galaxy update that lists the system fills them in.)")
+        out.append(row("Systems still waiting:", self.still_waiting))
+        if self.facts is not None:
+            out += self.facts.lines()
+        if self.lists is not None:
+            out += self.lists.lines()
+        if self.commodities is not None:
+            out += self.commodities.lines()
+        minutes, seconds = divmod(int(self.seconds), 60)
+        out.append(f"Took {minutes} min {seconds} s.")
+        return out
+
+
+def _write(connection: psycopg.Connection[Any], schema: str, generation_id: str,
+           system_ids: Sequence[int]) -> tuple[dict[int, str], dict[int, str]]:
+    """One transaction: write these systems' Find rows afresh from the galaxy
+    tables and take them off the waiting list. Returns what happened to each
+    one written ("added", "changed" or "same") and why each other one was not."""
+    with connection.transaction():
+        connection.execute(ANNOUNCE)
+        # As the frozen builder ran its version of the query: for a batch,
+        # compiling it would take longer than running it.
+        connection.execute("SET LOCAL jit = off")
+        before = stored(connection, generation_id, system_ids)
+        built = build(connection, schema, generation_id, system_ids)
+        classless = {int(row[0]) for row in connection.execute(
+            sql.SQL(CLASSLESS_SYSTEMS_SQL).format(schema=sql.Identifier(schema)), (list(system_ids),))}
+        held_back = {system_id: NOT_HELD if system_id not in built else UNKNOWN_CLASS
+                     for system_id in system_ids if system_id not in built or system_id in classless}
+        written = [system_id for system_id in system_ids if system_id not in held_back]
+        if written:
+            connection.execute(DELETE_SQL, (generation_id, written))
+            with connection.cursor() as cursor, cursor.copy(COPY_SQL) as copy:
+                for system_id in written:
+                    copy.write_row(built[system_id])
+            connection.execute(sql.SQL("DELETE FROM {} WHERE system_id64 = ANY(%s::bigint[])").format(
+                sql.SQL(galaxy.QUEUE_TABLE)), (written,))
+    compared = [index for index, column in enumerate(FIND_COLUMNS) if column in COMPARED]
+    outcome = {}
+    for system_id in written:
+        if system_id not in before:
+            outcome[system_id] = "added"
+        elif any(before[system_id][index] != built[system_id][index] for index in compared):
+            outcome[system_id] = "changed"
+        else:
+            outcome[system_id] = "same"
+    return outcome, held_back
+
+
+def write_batch(connection: psycopg.Connection[Any], schema: str, generation_id: str,
+                system_ids: Sequence[int], report: ApplyReport, *, from_the_list: bool = True) -> None:
+    """Write these systems' Find rows and take them off the waiting list.
+
+    One transaction; if the database refuses a row, one transaction per system
+    instead, so that only the system at fault stays on the waiting list.
+    ``from_the_list`` is False for systems in reach that have no Find row,
+    which are not on it.
+    """
+    if from_the_list:
+        report.systems_read += len(system_ids)
+    try:
+        outcome, held_back = _write(connection, schema, generation_id, system_ids)
+    except galaxy.ROW_ERRORS:
+        # The database refused a row. Go again one system at a time.
+        outcome, held_back = {}, {}
+        for system_id in system_ids:
+            try:
+                one, kept = _write(connection, schema, generation_id, [system_id])
+            except galaxy.ROW_ERRORS as error:
+                one, kept = {}, {system_id: galaxy._database_reason(error)}
+            outcome.update(one)
+            held_back.update(kept)
+    for kind in outcome.values():
+        setattr(report, kind, getattr(report, kind) + 1)
+    for system_id, reason in held_back.items():
+        report.not_written[system_id] = reason
+        report.not_written_reasons[reason] += 1
+
+
+def apply_waiting(connection: psycopg.Connection[Any], *, limit: int | None = None,
+                  progress: bool = True,
+                  fill_minutes: float = economy_facts.FILL_MINUTES) -> ApplyReport:
+    """Write Find rows for the systems on the waiting list, from the galaxy
+    tables alone. See the top of this module.
+
+    ``connection`` must be autocommit. Systems are taken in batches, one
+    transaction each, so this can be stopped and started again at any point.
+    Where reach is kept, Find's facts for each system are kept up to date
+    beside the rows (``economy_facts``); the first fill of them carries on for
+    up to ``fill_minutes`` at the end. Once a fill has finished, Find's ranked
+    lists across the band are written afresh from the facts (``economy_top``).
+    Haul's list of goods is brought up to date from the file in the image
+    first (``commodities``).
+    """
+    if not connection.autocommit:
+        raise ValueError("the connection must be in autocommit mode")
+    report = ApplyReport()
+    started = time.monotonic()
+    connection.execute(sql.SQL("SET statement_timeout = {}").format(sql.Literal(galaxy.STATEMENT_TIMEOUT)))
+    connection.execute("SET lock_timeout = '60s'")
+    target = galaxy.preflight(connection, need_queue=True)
+    if not connection.execute("SELECT pg_try_advisory_lock(%s)", (galaxy.LOCK_KEY,)).fetchone()[0]:
+        raise galaxy.UpdateError("a galaxy update or another nightly run is going on; this one did not start")
+    try:
+        report.commodities = commodities.keep(connection)
+        generation_id = published_generation(connection)
+        if reach.available(connection):
+            report.reach_report = reach.update(connection, target, progress=progress)
+            report.outside_reach = reach.drop_outside(connection)
+            report.facts = (economy_facts.FactsReport() if economy_facts.available(connection)
+                            else economy_facts.FactsReport(skipped=economy_facts.NOT_KEPT))
+        take = sql.SQL("SELECT system_id64, changed_tables FROM {} WHERE system_id64 > %s "
+                       "ORDER BY system_id64 LIMIT %s").format(sql.SQL(galaxy.QUEUE_TABLE))
+        last, after = started, -1
+        while True:
+            size = galaxy.BATCH_SYSTEMS if limit is None else min(galaxy.BATCH_SYSTEMS, limit - report.systems_read)
+            if size <= 0:
+                report.stopped_early = True
+                break
+            rows = connection.execute(take, (after, size)).fetchall()
+            if not rows:
+                break
+            after = rows[-1][0]
+            batch = {int(system_id): list(tables) for system_id, tables in rows}
+            write_batch(connection, target.schema, generation_id, list(batch), report)
+            if report.facts is not None:
+                # A station coming or going changes none of the facts.
+                economy_facts.changed(
+                    connection, target.schema,
+                    [system_id for system_id, tables in batch.items() if set(tables) & set(galaxy.SCORING_TABLES)],
+                    report.facts)
+            if progress and time.monotonic() - last >= galaxy.PROGRESS_SECONDS:
+                last = time.monotonic()
+                galaxy.say(f"  ... {report.systems_read:,} systems taken from the waiting list, "
+                           f"{report.written:,} Find rows written, {int(last - started) // 60} min")
+        if report.reach_report is not None and not report.stopped_early:
+            # Systems in reach with no Find row: ones that came within reach.
+            missing = reach.without_find_row(connection, generation_id)
+            report.without_find_row = len(missing)
+            position = 0
+            while position < len(missing):
+                # A limit counts these systems too.
+                size = galaxy.BATCH_SYSTEMS if limit is None else min(
+                    galaxy.BATCH_SYSTEMS, limit - report.systems_read - position)
+                if size <= 0:
+                    report.stopped_early = True
+                    break
+                batch = missing[position:position + size]
+                write_batch(connection, target.schema, generation_id, batch, report, from_the_list=False)
+                position += len(batch)
+                if progress and time.monotonic() - last >= galaxy.PROGRESS_SECONDS:
+                    last = time.monotonic()
+                    galaxy.say(f"  ... {position:,} of {len(missing):,} systems in reach "
+                               f"without a Find row done, {int(last - started) // 60} min")
+        if report.facts is not None and not report.stopped_early:
+            economy_facts.carry_on(connection, target.schema, report.facts, minutes=fill_minutes,
+                                   progress=progress)
+            if report.facts.skipped is None:
+                report.lists = economy_top.rebuild(connection, progress=progress)
+        report.still_waiting = connection.execute(
+            sql.SQL("SELECT count(*) FROM {}").format(sql.SQL(galaxy.QUEUE_TABLE))).fetchone()[0]
+    finally:
+        try:
+            connection.execute("SELECT pg_advisory_unlock(%s)", (galaxy.LOCK_KEY,))
+        except psycopg.Error:
+            pass
+    report.seconds = time.monotonic() - started
+    return report
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m spansh_delta.find_rows",
-        description="Build Find rows from the galaxy tables alone and compare them with "
-                    "the rows stored. Read only.")
-    parser.add_argument("mode", choices=("check",))
-    parser.add_argument("--limit", type=int, default=DEFAULT_SYSTEMS,
-                        help=f"how many systems to take (default {DEFAULT_SYSTEMS:,})")
+        description="apply: write Find rows for the systems on the waiting list, from the galaxy "
+                    "tables alone. check: build Find rows that way and compare them with the rows "
+                    "stored; read only.")
+    parser.add_argument("mode", choices=("apply", "check"))
+    parser.add_argument("--limit", type=int, default=None,
+                        help=f"apply: stop after this many systems. check: how many systems to take "
+                             f"(default {DEFAULT_SYSTEMS:,})")
     args = parser.parse_args(argv)
-    if args.limit < 1:
+    if args.limit is not None and args.limit < 1:
         galaxy.say("FAILED: --limit must be 1 or more")
         return 1
     connection = galaxy.connect()
     if connection is None:
         return galaxy.EXIT_NO_CONNECTION
     with connection:
-        galaxy.say(f"Find rows built from the galaxy tables alone, compared with the rows stored, "
-                   f"for {args.limit:,} systems at random within 500 ly. Read only.")
         try:
-            report = check(connection, limit=args.limit)
+            if args.mode == "apply":
+                galaxy.say("Writing Find rows for the systems on the waiting list")
+                written = apply_waiting(connection, limit=args.limit)
+                for line in written.lines():
+                    galaxy.say(line)
+                if os.environ.get("EDFINDER_GALAXY_JSON") == "1":
+                    galaxy.say("JSON " + json.dumps(written.as_dict(), sort_keys=True))
+                galaxy.say("DONE")
+                return 0
+            limit = DEFAULT_SYSTEMS if args.limit is None else args.limit
+            galaxy.say(f"Find rows built from the galaxy tables alone, compared with the rows stored, "
+                       f"for {limit:,} systems at random within 500 ly. Read only.")
+            report = check(connection, limit=limit)
         except galaxy.Refused as error:
             galaxy.say(f"REFUSED: {error}")
             return 2
-        except psycopg.Error as error:
-            galaxy.say(f"FAILED: {galaxy._reason(error)}")
-            galaxy.say("Nothing was changed.")
+        except (galaxy.UpdateError, ValueError, OSError, psycopg.Error) as error:
+            galaxy.say(f"FAILED: {galaxy._reason(error) if isinstance(error, psycopg.Error) else error}")
+            if args.mode == "check":
+                galaxy.say("Nothing was changed.")
             return 1
     for line in report.lines():
         galaxy.say(line)

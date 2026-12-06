@@ -211,16 +211,26 @@ what is taken away:
    rebuild — design" ("Step 8, the last part"); the owner agreed it on
    5 December. Its steps:
    1. Migration `035` cuts the Find table's tie to Ratings V4 (built
-      5 December; the owner applies it after a backup).
+      5 December; the owner applies it after a backup). Until it is
+      applied, a system with no Ratings V4 row cannot get a Find row: it
+      stays on the waiting list, and gets its row the first night after.
    2. A read-only check on the Pi that the new way builds the same rows
       (built 5 December: `galaxy_update.py check-find-rows`). It builds the
       Find row of 100,000 systems within 500 ly taken at random from the
       galaxy tables alone and compares each with the row stored. On the
       twelve real test systems the new way gives every stored row exactly,
       and again after the nightly work has rewritten and rescored some of
-      them. The owner runs it on the Pi; the nightly work is changed only if
-      it finds no difference.
-   3. The nightly work changed.
+      them. Done: on 6 December, on the Pi, all 100,000 were the same.
+   3. The nightly work changed (built 6 December). After each galaxy update
+      it writes the Find row of each system on the waiting list again, from
+      the galaxy tables alone, and nothing else: no Ratings V4 table is read
+      or written, and no colony type is scored. Find's facts, Find's lists
+      and Haul's list of goods are kept up to date as before. A system the
+      galaxy does not hold, or one with a body whose class is not in its
+      row (none on the Pi), keeps its row and waits, and the report says
+      why. The galaxy update tool on the Pi still calls this step "the
+      scoring" and needs no change; its `check-scores` now says the score
+      check is retired. Its wording goes with the code in sub-step 6.
    4. A few nights watched.
    5. After a fresh full backup, migration `036` drops the four tables.
    6. The Ratings V4 and colony-type code deleted.

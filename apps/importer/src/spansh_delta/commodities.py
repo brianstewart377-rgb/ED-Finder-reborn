@@ -15,8 +15,9 @@ THIRD_PARTY_NOTICES.md). When that list changes, ``CONSTRUCTION_LIST_SINCE``
 moves to the day it changed, so the nightly markets (``haul_markets.py``)
 write every station again with the new list.
 
-Each scoring run (``scores.apply_waiting``) and each nightly markets run bring
-the table up to date from the two files where migration 034 is applied: a new
+Each nightly run after the galaxy update (``find_rows.apply_waiting``) and each
+nightly markets run bring the table up to date from the two files where
+migration 034 is applied: a new
 good is added, a good whose name, symbol, kind or ``construction`` changed is
 written again, and a good no longer in the list is marked not active. Nothing
 else is touched, so a good the table has already is not written again.
@@ -88,7 +89,7 @@ def available(connection: psycopg.Connection[Any]) -> bool:
 
 @dataclass
 class CommoditiesReport:
-    """What the nightly scoring did to the commodity list."""
+    """What the nightly work did to the commodity list."""
 
     # Why nothing was done, when nothing was.
     skipped: str | None = None
@@ -116,7 +117,7 @@ def keep(connection: psycopg.Connection[Any], path: Path = FILE,
          construction_path: Path = CONSTRUCTION_FILE) -> CommoditiesReport:
     """Bring the table up to date from the file. ``connection`` must be
     autocommit; the work is one transaction. Any failure is reported, not
-    raised, so the scoring run goes on."""
+    raised, so the nightly run goes on."""
     if not available(connection):
         return CommoditiesReport(skipped=NOT_KEPT)
     try:
