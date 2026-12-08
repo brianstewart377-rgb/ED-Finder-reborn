@@ -148,6 +148,8 @@ jobs:
           # The nightly galaxy update ships in this image.
           docker run --rm "$IMAGE" python -m spansh_delta.apply --help | grep -q "check,apply"
           docker run --rm "$IMAGE" python -m spansh_delta.scores --help | grep -q "check,apply"
+          # Plan's layout solver: HiGHS loads and solves on this processor type.
+          docker run --rm "$IMAGE" python -m edfinder_api.layout_solver check | grep -q "DONE: the layout solver works on this machine"
 
       - name: Smoke-test the web image
         if: matrix.name == 'web'

@@ -6,8 +6,10 @@ dependencies = [
   "Pillow==13.0.0",
   "asyncpg==0.31.0",
   "fastapi==0.141.1",
+  "highspy==1.16.0",
   "httpx==0.28.1",
   "ijson==3.5.1",
+  "numpy==2.5.2",
   "psycopg[binary]==3.3.4",
   "pydantic-settings==2.15.0",
   "pydantic==2.13.5",
@@ -20,7 +22,8 @@ dependencies = [
 # CI-only dependencies are locked beside the deployable API dependencies so
 # validation cannot accidentally exercise a separately resolved graph.
 # (Psycopg 3 and ijson are runtime dependencies: the nightly galaxy update,
-# python -m spansh_delta.apply, runs from the API image.)
+# python -m spansh_delta.apply, runs from the API image. HiGHS, with the NumPy
+# it needs, is Plan's layout solver: apps/api/src/layout_solver.)
 [dependency-groups]
 test = [
   "PyYAML==6.0.3",

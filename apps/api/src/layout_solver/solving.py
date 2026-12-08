@@ -1,0 +1,306 @@
+"""Solve a layout, then have Plan's own engine confirm it.
+
+Nothing is given back that Plan has not confirmed: every new step has to
+pass ``evaluate_plan`` in the order given, the points left have to be the
+model's, and every watched port's economies have to be, to the hundredth,
+what ``evaluate_economies`` works out for the finished plan. If any of that
+fails the solve fails (``Disagreement``); it never returns a plan anyway.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from edfinder_api.cpe import Plan, Site, evaluate_economies, evaluate_plan
+from edfinder_api.cpe.plan import PlanInvalid
+
+from . import highs
+from .engine import ORBITAL, SURFACE, Kept, Probes, economy_names, hundredths, read_kept
+from .model import Build, Model, Watched, build_model, resolve_targets
+from .order import build_order
+from .problem import BadRequest, Disagreement, NoPlan, Options, Problem, Target, check_options
+
+_LINKS = {"own": "own", "strong_link": "strong", "passed_on_link": "strong",
+          "planetary_port_link": "planetary", "weak_links": "weak"}
+
+
+@dataclass(frozen=True)
+class Adds:
+    """What one new site adds to a port's economy, and how: the port's
+    ``own`` start, a ``strong`` link, the ``planetary`` port's link, or a
+    ``weak`` link. The port is a target, or a protected port whose strongest
+    economy the site helps to keep ahead."""
+
+    port_site_id: str
+    economy: str
+    strength: float
+    link: str
+
+
+@dataclass(frozen=True)
+class NewSite:
+    """One proposed step. ``role``: ``port`` (it will lead at its body),
+    ``nested_port`` or ``facility``. ``on_predicted_slots``: the body's
+    ground-slot count is a prediction, so the step is a guess until the
+    count is read in the game. ``t2``, ``t3``: the points the step earns,
+    less what it spends. ``adds``: what it does for the targets."""
+
+    site: Site
+    role: str
+    on_predicted_slots: bool
+    t2: int
+    t3: int
+    cost: float
+    adds: tuple[Adds, ...]
+
+
+@dataclass(frozen=True)
+class TargetResult:
+    """A target's port after the plan, in Plan's own figures, strongest
+    economy first. ``short_by``: each asked-for lead that is not reached, and
+    by how much."""
+
+    target: Target
+    site_id: str
+    body_ref: str
+    economies: Mapping[str, float]
+    short_by: Mapping[str, float]
+
+
+@dataclass(frozen=True)
+class Solution:
+    """A layout Plan has confirmed.
+
+    ``proven``: no better layout exists for what was asked; False when the
+    time ran out and this is the best found. ``sites``: the whole plan, the
+    kept sites first and then the new ones in the order to build them.
+    ``set_aside``: the member's planned sites that were not kept.
+    ``blocked_kept``: kept planned steps that Plan blocks (they are left as
+    they are). ``notes``: the engine's notes on the new sites. ``cost``: of
+    the new sites together, in the unit of the cost table, or in builds.
+    """
+
+    proven: bool
+    sites: tuple[Site, ...]
+    new_sites: tuple[NewSite, ...]
+    set_aside: tuple[str, ...]
+    targets: tuple[TargetResult, ...]
+    points_before: tuple[int, int]
+    points_after: tuple[int, int]
+    cost: float
+    blocked_kept: tuple[str, ...]
+    notes: tuple[Mapping[str, str | None], ...]
+    seconds: float
+    decisions: int
+    rows: int
+
+
+def solve(problem: Problem, options: Options) -> Solution:
+    """Propose what to build where. Raises ``BadRequest`` for a request that
+    cannot be solved as given, ``NoPlan`` when nothing meets it, and
+    ``Disagreement`` if Plan's engine does not confirm the result."""
+    started = time.perf_counter()
+    check_options(options)
+    kept_sites = tuple(site for number, site in enumerate(problem.sites)
+                       if number == 0 or options.keep_planned or site.status != "planned")
+    probes = Probes(problem.economy_bodies, problem.system)
+    try:
+        kept = read_kept(problem.system_id64, problem.bodies, problem.economy_bodies,
+                         problem.system, kept_sites, probes)
+    except PlanInvalid as error:
+        raise BadRequest("Plan refuses this plan: " + "; ".join(
+            issue.message for issue in error.issues)) from error
+    except ValueError as error:
+        raise BadRequest(f"Plan's economy rules refuse this plan: {error}") from error
+    model = build_model(problem, options, kept, probes, resolve_targets(problem, options, kept))
+
+    def time_left() -> float:
+        return max(0.1, options.time_limit - (time.perf_counter() - started))
+
+    proven = True
+    if options.fill:
+        # First how many slots can be used at all; then the best layout
+        # among those that use that many.
+        every_build = {column: 1.0 for column in model.columns.values()}
+        outcome, values = _run(model, every_build, time_left(), options)
+        proven = outcome == highs.BEST
+        model.lp.row(every_build, least=sum(values[column] for column in every_build))
+    outcome, values = _run(model, model.gain, time_left(), options)
+    proven = proven and outcome == highs.BEST
+
+    chosen = model.chosen(values)
+    column_of = dict(chosen)
+    ordered = build_order([build for build, _ in chosen], model.big_port_order(values), kept.available)
+    taken = {site.site_id for site in problem.sites}
+    new: list[Site] = []
+    number = 0
+    for build in ordered:
+        number += 1
+        while f"solver-{number}" in taken:
+            number += 1
+        new.append(Site(f"solver-{number}", build.facility_id, build.body_ref, build.kind, "planned"))
+    return _confirmed(problem, options, kept, model, values, ordered, new, column_of,
+                      proven, time.perf_counter() - started)
+
+
+def _run(model: Model, gain: Mapping[int, float], seconds: float, options: Options) -> tuple[str, list[int]]:
+    outcome, values = highs.run(model.lp, gain, seconds, options.threads)
+    if outcome == highs.IMPOSSIBLE:
+        raise NoPlan(
+            "No layout meets everything asked for. A target at a body with no port needs a port "
+            "founded there, within the points, the budget and the free slots.")
+    if outcome == highs.NOTHING_FOUND:
+        raise NoPlan(f"No layout was found within the time limit of {options.time_limit:g} s. Allow more time.")
+    return outcome, values or [0] * len(model.lp.upper)
+
+
+def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, values: Sequence[int],
+               ordered: Sequence[Build], new: Sequence[Site], column_of: Mapping[Build, int],
+               proven: bool, seconds: float) -> Solution:
+    sites = kept.sites + tuple(new)
+    evaluation = evaluate_plan(Plan(problem.system_id64, problem.bodies, sites))
+    steps = {step.site_id: step for step in evaluation.steps}
+    for site in new:
+        step = steps[site.site_id]
+        if step.result != "OK":
+            raise Disagreement(
+                f"Plan does not pass the step {site.facility_id} at {site.body_ref} "
+                f"({site.slot_kind}): {step.result} {', '.join(step.reasons)}.")
+    points = (evaluation.after_plan.t2, evaluation.after_plan.t3)
+    if points != (model.t2.value(values), model.t3.value(values)):
+        raise Disagreement(
+            f"Plan leaves {points} points; the solver counted "
+            f"{(model.t2.value(values), model.t3.value(values))}.")
+
+    economies = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan")
+    ports = {port.site_id: port for port in economies.ports}
+    founded: dict[tuple[str, str], str] = {}
+    for build, site in zip(ordered, new, strict=True):
+        role = ports[site.site_id].role if site.site_id in ports else None
+        if build.role == "port":
+            founded[(build.body_ref, build.kind)] = site.site_id
+        if (build.role == "port" and role not in ("main", "remaining_planetary")) or (
+                build.role == "nested_port" and role != "converted"):
+            raise Disagreement(f"Plan gives the new port {site.site_id} the part {role!r}.")
+
+    names = economy_names()
+    results: list[TargetResult] = []
+    for watched in model.watched:
+        site_id = _port_of(watched, founded)
+        port = ports[site_id]
+        leads = port.role == "main" if watched.port != SURFACE else port.role in ("main", "remaining_planetary")
+        engine = {economy.name: hundredths(economy.strength) for economy in port.economies}
+        ours = {name: watched.economies[name].value(values) for name in names}
+        if not leads or {name: value for name, value in ours.items() if value} != engine:
+            raise Disagreement(
+                f"Port {site_id} at {watched.body_ref}: Plan works out {engine} ({port.role}); "
+                f"the solver added up {ours}.")
+        if watched.asked is not None:
+            results.append(TargetResult(
+                watched.asked.target, site_id, watched.body_ref,
+                {economy.name: economy.strength for economy in port.economies},
+                _short_by(watched.asked.target, engine, options)))
+
+    # What each new site does: for a target, everything it adds; for a
+    # protected port, only what it adds to the economy kept ahead there
+    # (a build can be there just to hold that lead).
+    adds: dict[str, list[Adds]] = {site.site_id: [] for site in new}
+    for watched in model.watched:
+        site_id = _port_of(watched, founded)
+        for economy in ports[site_id].economies:
+            if watched.asked is None and economy.name != watched.strongest:
+                continue
+            for item in economy.items:
+                if watched.asked is None and item.kind == "weak_links":
+                    continue
+                each = item.value / item.count if item.kind == "weak_links" else item.value
+                for source in item.source_site_ids:
+                    if source in adds:
+                        adds[source].append(Adds(site_id, economy.name, round(each, 2), _LINKS[item.kind]))
+    new_sites = tuple(
+        NewSite(
+            site, build.role, build.guess,
+            steps[site.site_id].reward_t2 - steps[site.site_id].cost_t2,
+            steps[site.site_id].reward_t3 - steps[site.site_id].cost_t3,
+            model.cost[column_of[build]], tuple(adds[site.site_id]))
+        for build, site in zip(ordered, new, strict=True))
+    new_ids = set(adds)
+    return Solution(
+        proven=proven,
+        sites=sites,
+        new_sites=new_sites,
+        set_aside=tuple(site.site_id for site in problem.sites if site not in kept.sites),
+        targets=tuple(results),
+        points_before=(kept.t2, kept.t3),
+        points_after=points,
+        cost=sum(step.cost for step in new_sites),
+        blocked_kept=kept.blocked,
+        notes=tuple({"code": note.code, "site_id": note.site_id, "body_ref": note.body_ref,
+                     "message": note.message} for note in economies.notes if note.site_id in new_ids),
+        seconds=round(seconds, 3),
+        decisions=len(model.lp.upper),
+        rows=len(model.lp.rows),
+    )
+
+
+def _port_of(watched: Watched, founded: Mapping[tuple[str, str], str]) -> str:
+    """The site that is the watched port once the plan is built."""
+    if watched.site_id is not None:
+        return watched.site_id
+    ref = watched.body_ref
+    if watched.port == "main":
+        return founded.get((ref, ORBITAL)) or founded[(ref, SURFACE)]
+    return founded[(ref, watched.port)]
+
+
+def _short_by(target: Target, strengths: Mapping[str, int], options: Options) -> dict[str, float]:
+    """Each lead the target asked for that Plan's figures do not reach, and
+    by how much. A lead over economies the port does not have is one entry,
+    "over the rest": it only says the economy in front is itself too weak."""
+    lead = round(100 * (options.lead if target.lead is None else target.lead))
+    others = [name for name in economy_names() if name not in (target.first, target.second)]
+    wanted = ([(target.first, name, lead) for name in others] if target.second is None else
+              [(target.first, target.second, lead),
+               *((target.second, name, max(1, lead // 2)) for name in others)])
+    short: dict[str, float] = {}
+    for front, behind, gap in wanted:
+        missing = gap - (strengths.get(front, 0) - strengths.get(behind, 0))
+        if missing > 0:
+            label = f"{front} over {behind}" if strengths.get(behind, 0) else f"{front} over the rest"
+            short[label] = max(short.get(label, 0.0), missing / 100)
+    return short
+
+
+def solution_to_json(solution: Solution) -> dict:
+    """The solution as plain data. ``plan_sites`` is the whole plan in the
+    shape the Plan page's evaluation takes its sites."""
+    return {
+        "proven": solution.proven,
+        "seconds": solution.seconds,
+        "decisions": solution.decisions,
+        "rows": solution.rows,
+        "points_before": dict(zip(("t2", "t3"), solution.points_before, strict=True)),
+        "points_after": dict(zip(("t2", "t3"), solution.points_after, strict=True)),
+        "cost": solution.cost,
+        "new_sites": [{
+            "site_id": step.site.site_id, "facility_id": step.site.facility_id,
+            "body_ref": step.site.body_ref, "slot_kind": step.site.slot_kind, "role": step.role,
+            "on_predicted_slots": step.on_predicted_slots, "t2": step.t2, "t3": step.t3, "cost": step.cost,
+            "adds": [{"port_site_id": item.port_site_id, "economy": item.economy,
+                      "strength": item.strength, "link": item.link} for item in step.adds],
+        } for step in solution.new_sites],
+        "targets": [{
+            "site_id": result.site_id, "body_ref": result.body_ref, "first": result.target.first,
+            "second": result.target.second, "economies": dict(result.economies),
+            "short_by": dict(result.short_by),
+        } for result in solution.targets],
+        "set_aside": list(solution.set_aside),
+        "blocked_kept": list(solution.blocked_kept),
+        "notes": [dict(note) for note in solution.notes],
+        "plan_sites": [{
+            "site_id": site.site_id, "facility_id": site.facility_id, "body_ref": site.body_ref,
+            "slot_kind": site.slot_kind, "status": site.status, "name": site.name,
+        } for site in solution.sites],
+    }
