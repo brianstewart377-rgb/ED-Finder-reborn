@@ -68,11 +68,10 @@ class Options:
     strongest economy ahead. ``lead``: how far a target's first economy must
     lead its second (or every other, where no second is named); the second
     must lead the rest by half of it. ``fill``: use as many free slots as
-    can be used. ``costs``: what each facility costs to build, by its id, in
-    the caller's own unit (tonnes of cargo, once Plan has them); without it
-    every build costs 1. ``budget``: the most the new builds may cost
-    together. ``cost_weight``: how many hundredths of strength one unit of
-    cost is worth (None: 10 a build without ``costs``, 0.005 a unit with).
+    can be used. ``budget``: the most cargo the new builds may take
+    together, in tonnes (Plan's own figure for each facility: cpe/cargo.py).
+    ``cost_weight``: how many hundredths of strength a tonne of cargo has to
+    win to be worth hauling (None: 0.005, which is 200 tonnes a hundredth).
     ``forbid``: facilities not to build. ``max_big_ports``: the most new big
     ports. ``time_limit``: seconds; a run that reaches it gives the best
     plan found so far. ``threads``: processor threads for HiGHS (None: its
@@ -88,7 +87,6 @@ class Options:
     protect_other_ports: bool = True
     lead: float = 0.5
     fill: bool = False
-    costs: Mapping[str, float] | None = None
     budget: float | None = None
     cost_weight: float | None = None
     forbid: frozenset[str] = frozenset()
@@ -277,10 +275,6 @@ def options_from_json(data: Any) -> Options:
         values["max_big_ports"] = _count(given["max_big_ports"], "options.max_big_ports")
     if "threads" in given:
         values["threads"] = _count(given["threads"], "options.threads", least=1, optional=True)
-    if given.get("costs") is not None:
-        values["costs"] = {
-            _text(key, "A facility id in options.costs"): _number(cost, f"options.costs[{key}]")
-            for key, cost in _mapping(given["costs"], "options.costs").items()}
     if "forbid" in given:
         values["forbid"] = frozenset(
             _text(item, "A facility id in options.forbid")
@@ -314,5 +308,3 @@ def check_options(options: Options) -> None:
         value = getattr(options, name)
         if value is not None and value < 0:
             raise BadRequest(f"{name} cannot be below 0.")
-    if options.costs is not None and any(cost < 0 for cost in options.costs.values()):
-        raise BadRequest("A facility's cost cannot be below 0.")

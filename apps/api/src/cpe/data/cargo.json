@@ -1,0 +1,298 @@
+{
+ "cargo_version": 1,
+ "source": {
+  "name": "Colonization Construction v3 (By DaftMav)",
+  "spreadsheet_version": "3.4",
+  "sheet": "Commodities",
+  "read_on": "2026-12-08",
+  "cells": "Row 1 names each structure, row 7 is the sheet's own total for it, and rows 9 to 74 are the goods, each under the game's own name for it (column C). The columns that end \"(Primary)\" are the same port as a system's first port."
+ },
+ "facilities": {
+  "asteroid_base": {
+   "structure": "Orbital - Starport - Asteroid Base",
+   "tonnes": 53723,
+   "goods": {"liquidoxygen": 3781, "water": 1609, "foodcartridges": 242, "fruitandvegetables": 145, "ceramiccomposites": 1207, "cmmcomposite": 11261, "insulatingmembrane": 644, "polymers": 1046, "semiconductors": 161, "superconductors": 282, "powergenerators": 65, "waterpurifiers": 105, "aluminium": 10055, "copper": 644, "steel": 14076, "titanium": 8205, "computercomponents": 145, "medicaldiagnosticequipment": 25, "nonlethalweapons": 25},
+   "first_port": {"tonnes": 70533, "goods": {"liquidoxygen": 4976, "water": 2209, "foodcartridges": 242, "fruitandvegetables": 145, "ceramiccomposites": 1327, "cmmcomposite": 14241, "insulatingmembrane": 824, "polymers": 1166, "semiconductors": 221, "superconductors": 342, "powergenerators": 65, "waterpurifiers": 105, "aluminium": 12555, "copper": 764, "steel": 19436, "titanium": 11660, "computercomponents": 205, "medicaldiagnosticequipment": 25, "nonlethalweapons": 25}}
+  },
+  "coriolis_station": {
+   "structure": "Orbital - Starport - Coriolis",
+   "tonnes": 53723,
+   "goods": {"liquidoxygen": 3781, "water": 1609, "foodcartridges": 242, "fruitandvegetables": 145, "ceramiccomposites": 1207, "cmmcomposite": 11261, "insulatingmembrane": 644, "polymers": 1046, "semiconductors": 161, "superconductors": 282, "powergenerators": 65, "waterpurifiers": 105, "aluminium": 10055, "copper": 644, "steel": 14076, "titanium": 8205, "computercomponents": 145, "medicaldiagnosticequipment": 25, "nonlethalweapons": 25},
+   "first_port": {"tonnes": 70533, "goods": {"liquidoxygen": 4976, "water": 2209, "foodcartridges": 242, "fruitandvegetables": 145, "ceramiccomposites": 1327, "cmmcomposite": 14241, "insulatingmembrane": 824, "polymers": 1166, "semiconductors": 221, "superconductors": 342, "powergenerators": 65, "waterpurifiers": 105, "aluminium": 12555, "copper": 764, "steel": 19436, "titanium": 11660, "computercomponents": 205, "medicaldiagnosticequipment": 25, "nonlethalweapons": 25}}
+  },
+  "dodecahedron_t3": {
+   "structure": "Orbital - Starport - Dodecahedron",
+   "tonnes": 236304,
+   "goods": {"liquidoxygen": 17015, "water": 7241, "foodcartridges": 605, "fruitandvegetables": 363, "ceramiccomposites": 5432, "cmmcomposite": 50675, "insulatingmembrane": 1610, "polymers": 2615, "semiconductors": 403, "superconductors": 705, "powergenerators": 163, "waterpurifiers": 263, "aluminium": 45248, "copper": 2898, "steel": 63342, "titanium": 36923, "autofabricators": 314, "computercomponents": 363, "medicaldiagnosticequipment": 63, "nonlethalweapons": 63},
+   "first_port": {"tonnes": 269924, "goods": {"liquidoxygen": 19405, "water": 8441, "foodcartridges": 605, "fruitandvegetables": 363, "ceramiccomposites": 5672, "cmmcomposite": 56635, "insulatingmembrane": 1970, "polymers": 2855, "semiconductors": 523, "superconductors": 825, "powergenerators": 163, "waterpurifiers": 263, "aluminium": 50248, "copper": 3138, "steel": 74062, "titanium": 43833, "autofabricators": 314, "computercomponents": 483, "medicaldiagnosticequipment": 63, "nonlethalweapons": 63}}
+  },
+  "extraction_facility": {
+   "structure": "Surface - Hub - Extraction",
+   "tonnes": 9893,
+   "goods": {"surfacestabilisers": 756, "evacuationshelter": 51, "survivalequipment": 26, "foodcartridges": 51, "fruitandvegetables": 34, "ceramiccomposites": 252, "polymers": 672, "buildingfabricators": 210, "emergencypowercells": 42, "geologicalequipment": 210, "aluminium": 2352, "copper": 84, "steel": 3359, "bioreducinglichen": 714, "computercomponents": 38, "hazardousenvironmentsuits": 126, "mutomimager": 160, "robotics": 252, "structuralregulators": 504}
+  },
+  "hightech_research": {
+   "structure": "Surface - Hub - High Tech",
+   "tonnes": 9921,
+   "goods": {"surfacestabilisers": 539, "evacuationshelter": 45, "survivalequipment": 27, "foodcartridges": 54, "fruitandvegetables": 36, "ceramiccomposites": 225, "cmmcomposite": 270, "polymers": 673, "semiconductors": 108, "superconductors": 108, "buildingfabricators": 135, "emergencypowercells": 59, "powergenerators": 27, "thermalcoolingunits": 211, "aluminium": 2512, "copper": 113, "steel": 3768, "computercomponents": 68, "microcontrollers": 90, "robotics": 449, "structuralregulators": 404}
+  },
+  "industrial_facility": {
+   "structure": "Surface - Hub - Industrial",
+   "tonnes": 9753,
+   "goods": {"surfacestabilisers": 498, "evacuationshelter": 50, "survivalequipment": 25, "foodcartridges": 50, "fruitandvegetables": 34, "ceramiccomposites": 249, "polymers": 664, "semiconductors": 75, "superconductors": 75, "buildingfabricators": 208, "emergencypowercells": 42, "heliostaticfurnaces": 415, "mineralextractors": 415, "powergenerators": 25, "thermalcoolingunits": 117, "aluminium": 2407, "copper": 83, "steel": 3320, "computercomponents": 38, "hazardousenvironmentsuits": 83, "microcontrollers": 50, "robotics": 332, "structuralregulators": 498}
+  },
+  "military_installation": {
+   "structure": "Surface - Hub - Military",
+   "tonnes": 9922,
+   "goods": {"surfacestabilisers": 583, "evacuationshelter": 75, "survivalequipment": 50, "foodcartridges": 125, "fruitandvegetables": 42, "ceramiccomposites": 375, "cmmcomposite": 333, "polymers": 708, "buildingfabricators": 333, "emergencypowercells": 63, "powergenerators": 38, "basicmedicines": 109, "combatstabilisers": 25, "aluminium": 2414, "copper": 105, "steel": 3746, "computercomponents": 75, "microcontrollers": 55, "structuralregulators": 542, "militarygradefabrics": 42, "battleweapons": 42, "reactivearmour": 42}
+  },
+  "ocellus_station": {
+   "structure": "Orbital - Starport - Ocellus",
+   "tonnes": 209122,
+   "goods": {"liquidoxygen": 15124, "water": 6436, "foodcartridges": 484, "fruitandvegetables": 290, "ceramiccomposites": 4828, "cmmcomposite": 45044, "insulatingmembrane": 1288, "polymers": 2092, "semiconductors": 322, "superconductors": 564, "powergenerators": 130, "waterpurifiers": 210, "aluminium": 40220, "copper": 2576, "steel": 56304, "titanium": 32820, "computercomponents": 290, "medicaldiagnosticequipment": 50, "nonlethalweapons": 50},
+   "first_port": {"tonnes": 242742, "goods": {"liquidoxygen": 17514, "water": 7636, "foodcartridges": 484, "fruitandvegetables": 290, "ceramiccomposites": 5068, "cmmcomposite": 51004, "insulatingmembrane": 1648, "polymers": 2332, "semiconductors": 442, "superconductors": 684, "powergenerators": 130, "waterpurifiers": 210, "aluminium": 45220, "copper": 2816, "steel": 67024, "titanium": 39730, "computercomponents": 410, "medicaldiagnosticequipment": 50, "nonlethalweapons": 50}}
+  },
+  "orbis_t3": {
+   "structure": "Orbital - Starport - Orbis",
+   "tonnes": 209122,
+   "goods": {"liquidoxygen": 15124, "water": 6436, "foodcartridges": 484, "fruitandvegetables": 290, "ceramiccomposites": 4828, "cmmcomposite": 45044, "insulatingmembrane": 1288, "polymers": 2092, "semiconductors": 322, "superconductors": 564, "powergenerators": 130, "waterpurifiers": 210, "aluminium": 40220, "copper": 2576, "steel": 56304, "titanium": 32820, "computercomponents": 290, "medicaldiagnosticequipment": 50, "nonlethalweapons": 50},
+   "first_port": {"tonnes": 242742, "goods": {"liquidoxygen": 17514, "water": 7636, "foodcartridges": 484, "fruitandvegetables": 290, "ceramiccomposites": 5068, "cmmcomposite": 51004, "insulatingmembrane": 1648, "polymers": 2332, "semiconductors": 442, "superconductors": 684, "powergenerators": 130, "waterpurifiers": 210, "aluminium": 45220, "copper": 2816, "steel": 67024, "titanium": 39730, "computercomponents": 410, "medicaldiagnosticequipment": 50, "nonlethalweapons": 50}}
+  },
+  "orbital_installation_comm_station": {
+   "structure": "Orbital - Installation - Comm Station",
+   "tonnes": 6721,
+   "goods": {"liquidoxygen": 678, "water": 22, "foodcartridges": 26, "fruitandvegetables": 9, "ceramiccomposites": 85, "insulatingmembrane": 106, "polymers": 170, "semiconductors": 34, "superconductors": 60, "powergenerators": 9, "waterpurifiers": 13, "aluminium": 1322, "copper": 85, "steel": 2542, "titanium": 1525, "computercomponents": 22, "microcontrollers": 13}
+  },
+  "orbital_installation_government": {
+   "structure": "Orbital - Installation - Government",
+   "tonnes": 10077,
+   "goods": {"liquidoxygen": 1479, "water": 154, "foodcartridges": 93, "fruitandvegetables": 37, "ceramiccomposites": 154, "insulatingmembrane": 247, "polymers": 370, "powergenerators": 13, "waterpurifiers": 31, "aluminium": 1959, "copper": 93, "steel": 3080, "titanium": 2341, "computercomponents": 13, "nonlethalweapons": 13}
+  },
+  "orbital_installation_medical": {
+   "structure": "Orbital - Installation - Medical",
+   "tonnes": 10081,
+   "goods": {"liquidoxygen": 1727, "water": 278, "foodcartridges": 75, "fruitandvegetables": 50, "ceramiccomposites": 155, "insulatingmembrane": 309, "polymers": 371, "powergenerators": 19, "waterpurifiers": 38, "basicmedicines": 50, "combatstabilisers": 19, "aluminium": 1357, "copper": 112, "steel": 3084, "titanium": 2282, "computercomponents": 31, "hazardousenvironmentsuits": 25, "medicaldiagnosticequipment": 99}
+  },
+  "orbital_installation_military": {
+   "structure": "Orbital - Installation - Military",
+   "tonnes": 10080,
+   "goods": {"liquidoxygen": 1424, "water": 238, "foodcartridges": 107, "fruitandvegetables": 48, "ceramiccomposites": 238, "cmmcomposite": 356, "insulatingmembrane": 178, "polymers": 416, "powergenerators": 18, "waterpurifiers": 42, "basicmedicines": 24, "combatstabilisers": 48, "aluminium": 1317, "copper": 131, "steel": 2966, "titanium": 2373, "computercomponents": 42, "microcontrollers": 18, "militarygradefabrics": 36, "battleweapons": 30, "reactivearmour": 30}
+  },
+  "orbital_installation_mining_outpost": {
+   "structure": "Orbital - Installation - Mining Outpost",
+   "tonnes": 6723,
+   "goods": {"liquidoxygen": 1028, "water": 73, "foodcartridges": 52, "fruitandvegetables": 18, "ceramiccomposites": 86, "insulatingmembrane": 129, "polymers": 215, "geologicalequipment": 26, "powergenerators": 9, "waterpurifiers": 22, "aluminium": 921, "copper": 52, "steel": 2141, "titanium": 1628, "bioreducinglichen": 172, "computercomponents": 13, "hazardousenvironmentsuits": 13, "mutomimager": 43, "resonatingseparators": 22, "robotics": 60}
+  },
+  "orbital_installation_pirate_base": {
+   "structure": "Orbital - Installation - Pirate Base",
+   "tonnes": 6721,
+   "goods": {"liquidoxygen": 911, "water": 65, "beer": 380, "liquor": 228, "foodcartridges": 61, "fruitandvegetables": 16, "ceramiccomposites": 95, "insulatingmembrane": 95, "polymers": 190, "powergenerators": 8, "waterpurifiers": 16, "aluminium": 1233, "copper": 57, "steel": 1707, "titanium": 1594, "computercomponents": 19, "battleweapons": 23, "reactivearmour": 23}
+  },
+  "orbital_installation_relay_station": {
+   "structure": "Orbital - Installation - Relay Station",
+   "tonnes": 6721,
+   "goods": {"liquidoxygen": 780, "water": 25, "foodcartridges": 30, "fruitandvegetables": 10, "ceramiccomposites": 98, "insulatingmembrane": 122, "polymers": 195, "semiconductors": 39, "superconductors": 59, "powergenerators": 10, "waterpurifiers": 15, "aluminium": 1033, "copper": 88, "steel": 2437, "titanium": 1755, "computercomponents": 25}
+  },
+  "orbital_installation_research_station": {
+   "structure": "Orbital - Installation - Research Station",
+   "tonnes": 10083,
+   "goods": {"liquidoxygen": 1506, "water": 157, "foodcartridges": 76, "fruitandvegetables": 26, "ceramiccomposites": 157, "insulatingmembrane": 314, "polymers": 377, "semiconductors": 51, "superconductors": 88, "geologicalequipment": 26, "powergenerators": 13, "waterpurifiers": 38, "basicmedicines": 13, "aluminium": 1380, "copper": 126, "steel": 3136, "titanium": 2383, "advancedcatalysers": 44, "computercomponents": 38, "hazardousenvironmentsuits": 32, "medicaldiagnosticequipment": 51, "microcontrollers": 13, "mutomimager": 38}
+  },
+  "orbital_installation_satellite": {
+   "structure": "Orbital - Installation - Satellite",
+   "tonnes": 6721,
+   "goods": {"liquidoxygen": 678, "water": 22, "foodcartridges": 26, "fruitandvegetables": 9, "ceramiccomposites": 85, "insulatingmembrane": 106, "polymers": 170, "semiconductors": 34, "superconductors": 60, "powergenerators": 9, "waterpurifiers": 13, "aluminium": 1322, "copper": 85, "steel": 2542, "titanium": 1525, "computercomponents": 22, "microcontrollers": 13}
+  },
+  "orbital_installation_security_station": {
+   "structure": "Orbital - Installation - Security Station",
+   "tonnes": 10082,
+   "goods": {"liquidoxygen": 1458, "water": 31, "foodcartridges": 37, "fruitandvegetables": 13, "ceramiccomposites": 122, "insulatingmembrane": 183, "polymers": 243, "powergenerators": 13, "waterpurifiers": 19, "combatstabilisers": 25, "aluminium": 1774, "copper": 122, "steel": 3645, "titanium": 2309, "computercomponents": 31, "militarygradefabrics": 19, "battleweapons": 19, "nonlethalweapons": 19}
+  },
+  "orbital_installation_space_bar": {
+   "structure": "Orbital - Installation - Space Bar",
+   "tonnes": 10076,
+   "goods": {"liquidoxygen": 1738, "water": 311, "beer": 497, "liquor": 311, "wine": 621, "animalmeat": 38, "coffee": 63, "fish": 19, "fruitandvegetables": 38, "tea": 178, "ceramiccomposites": 125, "insulatingmembrane": 249, "polymers": 311, "powergenerators": 13, "waterpurifiers": 38, "aluminium": 1217, "copper": 75, "steel": 2483, "titanium": 1738, "computercomponents": 13}
+  },
+  "orbital_installation_space_farm": {
+   "structure": "Orbital - Installation - Space Farm",
+   "tonnes": 6722,
+   "goods": {"liquidoxygen": 1071, "pesticides": 123, "water": 173, "foodcartridges": 46, "fruitandvegetables": 69, "grain": 92, "ceramiccomposites": 77, "insulatingmembrane": 192, "polymers": 230, "cropharvesters": 77, "powergenerators": 8, "waterpurifiers": 31, "agriculturalmedicines": 115, "aluminium": 842, "copper": 46, "steel": 1912, "titanium": 1453, "computercomponents": 12, "biowaste": 153}
+  },
+  "orbital_outpost_civilian": {
+   "structure": "Orbital - Outpost - Civilian",
+   "tonnes": 18473,
+   "goods": {"liquidoxygen": 1553, "water": 621, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 497, "cmmcomposite": 3912, "insulatingmembrane": 311, "polymers": 497, "semiconductors": 56, "superconductors": 100, "powergenerators": 19, "waterpurifiers": 38, "copper": 218, "steel": 5588, "titanium": 4843, "computercomponents": 50, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13},
+   "first_port": {"tonnes": 21835, "goods": {"liquidoxygen": 1792, "water": 741, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 521, "cmmcomposite": 4508, "insulatingmembrane": 347, "polymers": 521, "semiconductors": 68, "superconductors": 112, "powergenerators": 19, "waterpurifiers": 38, "aluminium": 500, "copper": 242, "steel": 6660, "titanium": 5534, "computercomponents": 62, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13}}
+  },
+  "orbital_outpost_commercial": {
+   "structure": "Orbital - Outpost - Commercial",
+   "tonnes": 18473,
+   "goods": {"liquidoxygen": 1553, "water": 621, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 497, "cmmcomposite": 3912, "insulatingmembrane": 311, "polymers": 497, "semiconductors": 56, "superconductors": 100, "powergenerators": 19, "waterpurifiers": 38, "copper": 218, "steel": 5588, "titanium": 4843, "computercomponents": 50, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13},
+   "first_port": {"tonnes": 21835, "goods": {"liquidoxygen": 1792, "water": 741, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 521, "cmmcomposite": 4508, "insulatingmembrane": 347, "polymers": 521, "semiconductors": 68, "superconductors": 112, "powergenerators": 19, "waterpurifiers": 38, "aluminium": 500, "copper": 242, "steel": 6660, "titanium": 5534, "computercomponents": 62, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13}}
+  },
+  "orbital_outpost_criminal": {
+   "structure": "Orbital - Outpost - Criminal",
+   "tonnes": 18473,
+   "goods": {"liquidoxygen": 1553, "water": 621, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 497, "cmmcomposite": 3912, "insulatingmembrane": 311, "polymers": 497, "semiconductors": 56, "superconductors": 100, "powergenerators": 19, "waterpurifiers": 38, "copper": 218, "steel": 5588, "titanium": 4843, "computercomponents": 50, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13},
+   "first_port": {"tonnes": 21835, "goods": {"liquidoxygen": 1792, "water": 741, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 521, "cmmcomposite": 4508, "insulatingmembrane": 347, "polymers": 521, "semiconductors": 68, "superconductors": 112, "powergenerators": 19, "waterpurifiers": 38, "aluminium": 500, "copper": 242, "steel": 6660, "titanium": 5534, "computercomponents": 62, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13}}
+  },
+  "orbital_outpost_industrial": {
+   "structure": "Orbital - Outpost - Industrial",
+   "tonnes": 18473,
+   "goods": {"liquidoxygen": 1553, "water": 621, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 497, "cmmcomposite": 3912, "insulatingmembrane": 311, "polymers": 497, "semiconductors": 56, "superconductors": 100, "powergenerators": 19, "waterpurifiers": 38, "copper": 218, "steel": 5588, "titanium": 4843, "computercomponents": 50, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13},
+   "first_port": {"tonnes": 21835, "goods": {"liquidoxygen": 1792, "water": 741, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 521, "cmmcomposite": 4508, "insulatingmembrane": 347, "polymers": 521, "semiconductors": 68, "superconductors": 112, "powergenerators": 19, "waterpurifiers": 38, "aluminium": 500, "copper": 242, "steel": 6660, "titanium": 5534, "computercomponents": 62, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13}}
+  },
+  "orbital_outpost_military": {
+   "structure": "Orbital - Outpost - Military",
+   "tonnes": 18473,
+   "goods": {"liquidoxygen": 1553, "water": 621, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 497, "cmmcomposite": 3912, "insulatingmembrane": 311, "polymers": 497, "semiconductors": 56, "superconductors": 100, "powergenerators": 19, "waterpurifiers": 38, "copper": 218, "steel": 5588, "titanium": 4843, "computercomponents": 50, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13},
+   "first_port": {"tonnes": 21835, "goods": {"liquidoxygen": 1792, "water": 741, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 521, "cmmcomposite": 4508, "insulatingmembrane": 347, "polymers": 521, "semiconductors": 68, "superconductors": 112, "powergenerators": 19, "waterpurifiers": 38, "aluminium": 500, "copper": 242, "steel": 6660, "titanium": 5534, "computercomponents": 62, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13}}
+  },
+  "orbital_outpost_scientific": {
+   "structure": "Orbital - Outpost - Scientific",
+   "tonnes": 18473,
+   "goods": {"liquidoxygen": 1553, "water": 621, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 497, "cmmcomposite": 3912, "insulatingmembrane": 311, "polymers": 497, "semiconductors": 56, "superconductors": 100, "powergenerators": 19, "waterpurifiers": 38, "copper": 218, "steel": 5588, "titanium": 4843, "computercomponents": 50, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13},
+   "first_port": {"tonnes": 21835, "goods": {"liquidoxygen": 1792, "water": 741, "foodcartridges": 94, "fruitandvegetables": 50, "ceramiccomposites": 521, "cmmcomposite": 4508, "insulatingmembrane": 347, "polymers": 521, "semiconductors": 68, "superconductors": 112, "powergenerators": 19, "waterpurifiers": 38, "aluminium": 500, "copper": 242, "steel": 6660, "titanium": 5534, "computercomponents": 62, "medicaldiagnosticequipment": 13, "nonlethalweapons": 13}}
+  },
+  "planetary_port": {
+   "structure": "Surface - Planetary Port - Port",
+   "tonnes": 216030,
+   "goods": {"liquidoxygen": 14232, "surfacestabilisers": 3660, "evacuationshelter": 816, "survivalequipment": 220, "foodcartridges": 544, "fruitandvegetables": 380, "ceramiccomposites": 4884, "cmmcomposite": 40656, "polymers": 2712, "semiconductors": 408, "superconductors": 544, "buildingfabricators": 2442, "emergencypowercells": 272, "powergenerators": 272, "aluminium": 42282, "copper": 2442, "steel": 60984, "titanium": 34560, "computercomponents": 408, "terrainenrichmentsystems": 272, "medicaldiagnosticequipment": 192, "structuralregulators": 2712, "nonlethalweapons": 136}
+  },
+  "refinery": {
+   "structure": "Surface - Hub - Refinery",
+   "tonnes": 9919,
+   "goods": {"surfacestabilisers": 558, "evacuationshelter": 56, "survivalequipment": 28, "foodcartridges": 56, "fruitandvegetables": 38, "ceramiccomposites": 279, "polymers": 744, "buildingfabricators": 233, "emergencypowercells": 47, "powergenerators": 28, "thermalcoolingunits": 103, "aluminium": 2697, "copper": 93, "steel": 3720, "advancedcatalysers": 112, "computercomponents": 42, "hazardousenvironmentsuits": 117, "resonatingseparators": 84, "robotics": 419, "structuralregulators": 465}
+  },
+  "surface_hub_civilian": {
+   "structure": "Surface - Hub - Civilian",
+   "tonnes": 9772,
+   "goods": {"pesticides": 378, "surfacestabilisers": 588, "evacuationshelter": 68, "survivalequipment": 38, "foodcartridges": 68, "fruitandvegetables": 42, "ceramiccomposites": 126, "polymers": 630, "buildingfabricators": 84, "cropharvesters": 210, "emergencypowercells": 42, "agriculturalmedicines": 235, "aluminium": 2433, "copper": 68, "steel": 3775, "computercomponents": 21, "structuralregulators": 336, "biowaste": 630}
+  },
+  "surface_hub_exploration": {
+   "structure": "Surface - Hub - Exploration",
+   "tonnes": 9923,
+   "goods": {"surfacestabilisers": 1419, "evacuationshelter": 36, "survivalequipment": 18, "foodcartridges": 54, "fruitandvegetables": 36, "ceramiccomposites": 134, "polymers": 666, "buildingfabricators": 89, "emergencypowercells": 45, "geologicalequipment": 621, "powergenerators": 32, "aluminium": 2483, "copper": 178, "steel": 3547, "computercomponents": 49, "hazardousenvironmentsuits": 249, "structuralregulators": 267}
+  },
+  "surface_hub_outpost": {
+   "structure": "Surface - Hub - Outpost",
+   "tonnes": 9198,
+   "goods": {"surfacestabilisers": 1061, "evacuationshelter": 49, "survivalequipment": 29, "foodcartridges": 174, "fruitandvegetables": 87, "ceramiccomposites": 145, "buildingfabricators": 290, "emergencypowercells": 49, "powergenerators": 25, "aluminium": 2797, "copper": 78, "steel": 4051, "computercomponents": 25, "structuralregulators": 338}
+  },
+  "surface_hub_scientific": {
+   "structure": "Surface - Hub - Scientific",
+   "tonnes": 9924,
+   "goods": {"surfacestabilisers": 534, "evacuationshelter": 36, "survivalequipment": 27, "foodcartridges": 54, "fruitandvegetables": 36, "ceramiccomposites": 223, "polymers": 712, "semiconductors": 72, "superconductors": 72, "buildingfabricators": 178, "emergencypowercells": 63, "geologicalequipment": 401, "powergenerators": 36, "basicmedicines": 72, "aluminium": 2581, "copper": 112, "steel": 3560, "advancedcatalysers": 170, "computercomponents": 67, "hazardousenvironmentsuits": 156, "medicaldiagnosticequipment": 161, "microcontrollers": 49, "mutomimager": 107, "structuralregulators": 445}
+  },
+  "surface_planetary_port_outpost_civilian": {
+   "structure": "Surface - Planetary Port - Outpost Civilian",
+   "tonnes": 36829,
+   "goods": {"liquidoxygen": 2372, "surfacestabilisers": 610, "evacuationshelter": 204, "survivalequipment": 55, "foodcartridges": 136, "fruitandvegetables": 95, "ceramiccomposites": 814, "cmmcomposite": 6776, "polymers": 678, "semiconductors": 102, "superconductors": 136, "buildingfabricators": 407, "emergencypowercells": 68, "powergenerators": 68, "aluminium": 7047, "copper": 407, "steel": 10164, "titanium": 5760, "computercomponents": 102, "terrainenrichmentsystems": 68, "medicaldiagnosticequipment": 48, "structuralregulators": 678, "nonlethalweapons": 34}
+  },
+  "surface_planetary_port_outpost_industrial": {
+   "structure": "Surface - Planetary Port - Outpost Industrial",
+   "tonnes": 36829,
+   "goods": {"liquidoxygen": 2372, "surfacestabilisers": 610, "evacuationshelter": 204, "survivalequipment": 55, "foodcartridges": 136, "fruitandvegetables": 95, "ceramiccomposites": 814, "cmmcomposite": 6776, "polymers": 678, "semiconductors": 102, "superconductors": 136, "buildingfabricators": 407, "emergencypowercells": 68, "powergenerators": 68, "aluminium": 7047, "copper": 407, "steel": 10164, "titanium": 5760, "computercomponents": 102, "terrainenrichmentsystems": 68, "medicaldiagnosticequipment": 48, "structuralregulators": 678, "nonlethalweapons": 34}
+  },
+  "surface_planetary_port_outpost_scientific": {
+   "structure": "Surface - Planetary Port - Outpost Scientific",
+   "tonnes": 36829,
+   "goods": {"liquidoxygen": 2372, "surfacestabilisers": 610, "evacuationshelter": 204, "survivalequipment": 55, "foodcartridges": 136, "fruitandvegetables": 95, "ceramiccomposites": 814, "cmmcomposite": 6776, "polymers": 678, "semiconductors": 102, "superconductors": 136, "buildingfabricators": 407, "emergencypowercells": 68, "powergenerators": 68, "aluminium": 7047, "copper": 407, "steel": 10164, "titanium": 5760, "computercomponents": 102, "terrainenrichmentsystems": 68, "medicaldiagnosticequipment": 48, "structuralregulators": 678, "nonlethalweapons": 34}
+  },
+  "surface_settlement_agriculture_t1_m": {
+   "structure": "Surface - Settlement - Agriculture T1 M",
+   "tonnes": 5678,
+   "goods": {"liquidoxygen": 448, "pesticides": 252, "surfacestabilisers": 112, "evacuationshelter": 28, "survivalequipment": 28, "foodcartridges": 84, "fruitandvegetables": 126, "grain": 154, "ceramiccomposites": 56, "polymers": 182, "buildingfabricators": 84, "cropharvesters": 420, "emergencypowercells": 168, "aluminium": 1118, "copper": 42, "steel": 1536, "computercomponents": 28, "terrainenrichmentsystems": 140, "structuralregulators": 112, "biowaste": 560}
+  },
+  "surface_settlement_agriculture_t1_s": {
+   "structure": "Surface - Settlement - Agriculture T1 S",
+   "tonnes": 2839,
+   "goods": {"liquidoxygen": 224, "pesticides": 126, "surfacestabilisers": 56, "evacuationshelter": 14, "survivalequipment": 14, "foodcartridges": 42, "fruitandvegetables": 63, "grain": 77, "ceramiccomposites": 28, "polymers": 91, "buildingfabricators": 42, "cropharvesters": 210, "emergencypowercells": 84, "aluminium": 559, "copper": 21, "steel": 768, "computercomponents": 14, "terrainenrichmentsystems": 70, "structuralregulators": 56, "biowaste": 280}
+  },
+  "surface_settlement_agriculture_t2_l": {
+   "structure": "Surface - Settlement - Agriculture T2 L",
+   "tonnes": 8517,
+   "goods": {"liquidoxygen": 672, "pesticides": 378, "surfacestabilisers": 168, "evacuationshelter": 42, "survivalequipment": 42, "foodcartridges": 126, "fruitandvegetables": 189, "grain": 231, "ceramiccomposites": 84, "polymers": 273, "buildingfabricators": 126, "cropharvesters": 630, "emergencypowercells": 252, "aluminium": 1677, "copper": 63, "steel": 2304, "computercomponents": 42, "terrainenrichmentsystems": 210, "structuralregulators": 168, "biowaste": 840}
+  },
+  "surface_settlement_extraction_t1_m": {
+   "structure": "Surface - Settlement - Extraction T1 M",
+   "tonnes": 5690,
+   "goods": {"liquidoxygen": 354, "surfacestabilisers": 178, "evacuationshelter": 60, "survivalequipment": 30, "foodcartridges": 90, "fruitandvegetables": 60, "ceramiccomposites": 118, "polymers": 236, "buildingfabricators": 118, "emergencypowercells": 192, "geologicalequipment": 104, "aluminium": 1264, "copper": 60, "steel": 2056, "bioreducinglichen": 324, "computercomponents": 60, "hazardousenvironmentsuits": 30, "mutomimager": 90, "robotics": 118, "structuralregulators": 148}
+  },
+  "surface_settlement_extraction_t1_s": {
+   "structure": "Surface - Settlement - Extraction T1 S",
+   "tonnes": 2845,
+   "goods": {"liquidoxygen": 177, "surfacestabilisers": 89, "evacuationshelter": 30, "survivalequipment": 15, "foodcartridges": 45, "fruitandvegetables": 30, "ceramiccomposites": 59, "polymers": 118, "buildingfabricators": 59, "emergencypowercells": 96, "geologicalequipment": 52, "aluminium": 632, "copper": 30, "steel": 1028, "bioreducinglichen": 162, "computercomponents": 30, "hazardousenvironmentsuits": 15, "mutomimager": 45, "robotics": 59, "structuralregulators": 74}
+  },
+  "surface_settlement_extraction_t2_l": {
+   "structure": "Surface - Settlement - Extraction T2 L",
+   "tonnes": 8535,
+   "goods": {"liquidoxygen": 531, "surfacestabilisers": 267, "evacuationshelter": 90, "survivalequipment": 45, "foodcartridges": 135, "fruitandvegetables": 90, "ceramiccomposites": 177, "polymers": 354, "buildingfabricators": 177, "emergencypowercells": 288, "geologicalequipment": 156, "aluminium": 1896, "copper": 90, "steel": 3084, "bioreducinglichen": 486, "computercomponents": 90, "hazardousenvironmentsuits": 45, "mutomimager": 135, "robotics": 177, "structuralregulators": 222}
+  },
+  "surface_settlement_industrial_t1_m": {
+   "structure": "Surface - Settlement - Industrial T1 M",
+   "tonnes": 5690,
+   "goods": {"liquidoxygen": 544, "surfacestabilisers": 136, "evacuationshelter": 42, "survivalequipment": 28, "foodcartridges": 82, "fruitandvegetables": 56, "ceramiccomposites": 110, "polymers": 218, "semiconductors": 28, "superconductors": 28, "buildingfabricators": 110, "emergencypowercells": 56, "heliostaticfurnaces": 164, "mineralextractors": 328, "thermalcoolingunits": 28, "aluminium": 1170, "copper": 56, "steel": 2038, "advancedcatalysers": 82, "computercomponents": 56, "hazardousenvironmentsuits": 28, "microcontrollers": 28, "resonatingseparators": 28, "robotics": 110, "structuralregulators": 136}
+  },
+  "surface_settlement_industrial_t1_s": {
+   "structure": "Surface - Settlement - Industrial T1 S",
+   "tonnes": 2845,
+   "goods": {"liquidoxygen": 272, "surfacestabilisers": 68, "evacuationshelter": 21, "survivalequipment": 14, "foodcartridges": 41, "fruitandvegetables": 28, "ceramiccomposites": 55, "polymers": 109, "semiconductors": 14, "superconductors": 14, "buildingfabricators": 55, "emergencypowercells": 28, "heliostaticfurnaces": 82, "mineralextractors": 164, "thermalcoolingunits": 14, "aluminium": 585, "copper": 28, "steel": 1019, "advancedcatalysers": 41, "computercomponents": 28, "hazardousenvironmentsuits": 14, "microcontrollers": 14, "resonatingseparators": 14, "robotics": 55, "structuralregulators": 68}
+  },
+  "surface_settlement_industrial_t2_l": {
+   "structure": "Surface - Settlement - Industrial T2 L",
+   "tonnes": 8535,
+   "goods": {"liquidoxygen": 816, "surfacestabilisers": 204, "evacuationshelter": 63, "survivalequipment": 42, "foodcartridges": 123, "fruitandvegetables": 84, "ceramiccomposites": 165, "polymers": 327, "semiconductors": 42, "superconductors": 42, "buildingfabricators": 165, "emergencypowercells": 84, "heliostaticfurnaces": 246, "mineralextractors": 492, "thermalcoolingunits": 42, "aluminium": 1755, "copper": 84, "steel": 3057, "advancedcatalysers": 123, "computercomponents": 84, "hazardousenvironmentsuits": 42, "microcontrollers": 42, "resonatingseparators": 42, "robotics": 165, "structuralregulators": 204}
+  },
+  "surface_settlement_military_t1_m": {
+   "structure": "Surface - Settlement - Military T1 M",
+   "tonnes": 5684,
+   "goods": {"liquidoxygen": 344, "surfacestabilisers": 120, "evacuationshelter": 72, "survivalequipment": 48, "foodcartridges": 72, "fruitandvegetables": 48, "ceramiccomposites": 120, "cmmcomposite": 712, "polymers": 238, "buildingfabricators": 120, "emergencypowercells": 48, "basicmedicines": 72, "combatstabilisers": 72, "aluminium": 1186, "copper": 60, "steel": 1898, "computercomponents": 84, "microcontrollers": 24, "structuralregulators": 202, "militarygradefabrics": 48, "battleweapons": 48, "reactivearmour": 48}
+  },
+  "surface_settlement_military_t1_s": {
+   "structure": "Surface - Settlement - Military T1 S",
+   "tonnes": 2842,
+   "goods": {"liquidoxygen": 172, "surfacestabilisers": 60, "evacuationshelter": 36, "survivalequipment": 24, "foodcartridges": 36, "fruitandvegetables": 24, "ceramiccomposites": 60, "cmmcomposite": 356, "polymers": 119, "buildingfabricators": 60, "emergencypowercells": 24, "basicmedicines": 36, "combatstabilisers": 36, "aluminium": 593, "copper": 30, "steel": 949, "computercomponents": 42, "microcontrollers": 12, "structuralregulators": 101, "militarygradefabrics": 24, "battleweapons": 24, "reactivearmour": 24}
+  },
+  "surface_settlement_military_t2_l": {
+   "structure": "Surface - Settlement - Military T2 L",
+   "tonnes": 8526,
+   "goods": {"liquidoxygen": 516, "surfacestabilisers": 180, "evacuationshelter": 108, "survivalequipment": 72, "foodcartridges": 108, "fruitandvegetables": 72, "ceramiccomposites": 180, "cmmcomposite": 1068, "polymers": 357, "buildingfabricators": 180, "emergencypowercells": 72, "basicmedicines": 108, "combatstabilisers": 108, "aluminium": 1779, "copper": 90, "steel": 2847, "computercomponents": 126, "microcontrollers": 36, "structuralregulators": 303, "militarygradefabrics": 72, "battleweapons": 72, "reactivearmour": 72}
+  },
+  "surface_settlement_research_bio_t1_m": {
+   "structure": "Surface - Settlement - Research Bio T1 M",
+   "tonnes": 5682,
+   "goods": {"liquidoxygen": 702, "surfacestabilisers": 162, "evacuationshelter": 54, "survivalequipment": 28, "foodcartridges": 82, "fruitandvegetables": 54, "ceramiccomposites": 82, "polymers": 230, "semiconductors": 42, "superconductors": 42, "buildingfabricators": 108, "emergencypowercells": 54, "geologicalequipment": 54, "basicmedicines": 28, "aluminium": 1214, "copper": 68, "steel": 1890, "advancedcatalysers": 190, "computercomponents": 82, "hazardousenvironmentsuits": 54, "medicaldiagnosticequipment": 82, "microcontrollers": 28, "mutomimager": 190, "structuralregulators": 162}
+  },
+  "surface_settlement_research_bio_t1_s": {
+   "structure": "Surface - Settlement - Research Bio T1 S",
+   "tonnes": 2841,
+   "goods": {"liquidoxygen": 351, "surfacestabilisers": 81, "evacuationshelter": 27, "survivalequipment": 14, "foodcartridges": 41, "fruitandvegetables": 27, "ceramiccomposites": 41, "polymers": 115, "semiconductors": 21, "superconductors": 21, "buildingfabricators": 54, "emergencypowercells": 27, "geologicalequipment": 27, "basicmedicines": 14, "aluminium": 607, "copper": 34, "steel": 945, "advancedcatalysers": 95, "computercomponents": 41, "hazardousenvironmentsuits": 27, "medicaldiagnosticequipment": 41, "microcontrollers": 14, "mutomimager": 95, "structuralregulators": 81}
+  },
+  "surface_settlement_research_bio_t2_l": {
+   "structure": "Surface - Settlement - Research Bio T2 L",
+   "tonnes": 8523,
+   "goods": {"liquidoxygen": 1053, "surfacestabilisers": 243, "evacuationshelter": 81, "survivalequipment": 42, "foodcartridges": 123, "fruitandvegetables": 81, "ceramiccomposites": 123, "polymers": 345, "semiconductors": 63, "superconductors": 63, "buildingfabricators": 162, "emergencypowercells": 81, "geologicalequipment": 81, "basicmedicines": 42, "aluminium": 1821, "copper": 102, "steel": 2835, "advancedcatalysers": 285, "computercomponents": 123, "hazardousenvironmentsuits": 81, "medicaldiagnosticequipment": 123, "microcontrollers": 42, "mutomimager": 285, "structuralregulators": 243}
+  },
+  "surface_settlement_tourism_t1_m": {
+   "structure": "Surface - Settlement - Tourism T1 M",
+   "tonnes": 5692,
+   "goods": {"liquidoxygen": 454, "surfacestabilisers": 114, "evacuationshelter": 44, "survivalequipment": 30, "beer": 622, "liquor": 256, "wine": 312, "animalmeat": 142, "coffee": 142, "fish": 72, "fruitandvegetables": 142, "tea": 340, "ceramiccomposites": 86, "polymers": 228, "buildingfabricators": 58, "emergencypowercells": 30, "aluminium": 1018, "copper": 44, "steel": 1414, "computercomponents": 30, "structuralregulators": 114}
+  },
+  "surface_settlement_tourism_t1_s": {
+   "structure": "Surface - Settlement - Tourism T1 S",
+   "tonnes": 2846,
+   "goods": {"liquidoxygen": 227, "surfacestabilisers": 57, "evacuationshelter": 22, "survivalequipment": 15, "beer": 311, "liquor": 128, "wine": 156, "animalmeat": 71, "coffee": 71, "fish": 36, "fruitandvegetables": 71, "tea": 170, "ceramiccomposites": 43, "polymers": 114, "buildingfabricators": 29, "emergencypowercells": 15, "aluminium": 509, "copper": 22, "steel": 707, "computercomponents": 15, "structuralregulators": 57}
+  },
+  "surface_settlement_tourism_t2_l": {
+   "structure": "Surface - Settlement - Tourism T2 L",
+   "tonnes": 8538,
+   "goods": {"liquidoxygen": 681, "surfacestabilisers": 171, "evacuationshelter": 66, "survivalequipment": 45, "beer": 933, "liquor": 384, "wine": 468, "animalmeat": 213, "coffee": 213, "fish": 108, "fruitandvegetables": 213, "tea": 510, "ceramiccomposites": 129, "polymers": 342, "buildingfabricators": 87, "emergencypowercells": 45, "aluminium": 1527, "copper": 66, "steel": 2121, "computercomponents": 45, "structuralregulators": 171}
+  },
+  "tourism_installation": {
+   "structure": "Orbital - Installation - Tourist",
+   "tonnes": 10087,
+   "goods": {"liquidoxygen": 1813, "water": 324, "beer": 389, "liquor": 195, "wine": 259, "animalmeat": 78, "coffee": 130, "fish": 39, "fruitandvegetables": 65, "tea": 259, "ceramiccomposites": 130, "insulatingmembrane": 259, "polymers": 324, "powergenerators": 13, "waterpurifiers": 39, "aluminium": 1269, "copper": 78, "steel": 2598, "titanium": 1813, "computercomponents": 13}
+  }
+ }
+}

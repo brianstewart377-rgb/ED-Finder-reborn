@@ -303,6 +303,24 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## DaftMav's Colonization Construction sheet
+
+Three things in ED-Finder are made from **Colonization Construction v3**, a
+spreadsheet by DaftMav, released through the Frontier Forums
+([the post for version 3.4](https://forums.frontier.co.uk/threads/v3-of-the-colonization-construction-spreadsheet-is-now-available.635762/post-10831804)):
+
+- `apps/api/src/domain/facility_catalogue_v1.json`, Plan's catalogue of
+  facilities, from the sheet's Stats tab;
+- the layout names in `apps/web/src/lib/features/plan/raven-import.ts`, from
+  its Lists tab;
+- `apps/api/src/cpe/data/cargo.json`, what each facility takes to build, from
+  the Commodities tab of version 3.4, read on 8 December 2026.
+
+The sheet states no licence. Its data is used with the author's permission,
+given to the repository owner. The sheet itself is not committed. Its figures
+describe Elite Dangerous game mechanics as its players have recorded them, and
+are held within ED-Finder's Frontier noncommercial fan-project posture.
+
 ## Yokeshi's colony sourcing
 
 The fewest-stops plan on the Haul page (`fewest_stops` in
