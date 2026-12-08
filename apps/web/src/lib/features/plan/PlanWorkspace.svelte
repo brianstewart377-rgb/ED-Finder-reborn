@@ -45,6 +45,7 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import PlanCargo from './PlanCargo.svelte';
   import PlanHaulSites from './PlanHaulSites.svelte';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
@@ -879,6 +880,7 @@
       {stale}
       onwhy={showEconomyWhy}
     />
+    <PlanCargo {model} {facilities} {evaluation} {stale} onstep={jumpToStep} />
   {/if}
   <ReviewExport
     open={reviewOpen}

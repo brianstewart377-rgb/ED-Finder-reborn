@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict
 from functools import cache
 from typing import Literal
@@ -23,6 +24,7 @@ from edfinder_api.cpe import (
     evaluate_plan,
 )
 from edfinder_api.cpe.budget import _cost
+from edfinder_api.cpe.cargo import figures_source, good_names, plan_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.economy import BodyKind, ItemKind, PortEconomy, PortRole
 from edfinder_api.cpe.explain import explain_rule
@@ -279,6 +281,45 @@ class PlanEconomiesV1(PlanModel):
     notes: list[EconomyNoteV1]
 
 
+class PlanCargoGoodV1(PlanModel):
+    # The game's own name for the good, as a journal writes it.
+    symbol: str
+    name: str
+    tonnes: int
+
+
+class PlanCargoSiteV1(PlanModel):
+    site_id: str
+    facility_id: str
+    tonnes: int
+
+
+class PlanCargoFirstPortV1(PlanModel):
+    site_id: str
+    facility_id: str
+    tonnes: int
+    # What the same port takes when it is not a system's first; null where
+    # there is no larger first-port figure for it.
+    later_tonnes: int | None
+    goods: list[PlanCargoGoodV1]
+
+
+class PlanCargoV1(PlanModel):
+    """What the sites that are still only planned take to build. Each figure
+    is an estimate from ``source``: a real site asks a little more or less.
+    Sites being built are not counted; Haul has what each still needs."""
+
+    source: str
+    # The system's first port, while it is only planned. It takes more than
+    # the same port built later, and is not in the figures below.
+    first_port: PlanCargoFirstPortV1 | None
+    # Every other planned site: together, good by good (most first), and
+    # each site's own figure in the plan's order.
+    tonnes: int
+    goods: list[PlanCargoGoodV1]
+    sites: list[PlanCargoSiteV1]
+
+
 class PlanEvaluationV1(PlanModel):
     rulebook_release: str
     system_id64: str
@@ -290,6 +331,9 @@ class PlanEvaluationV1(PlanModel):
     summary: PlanSummaryV1
     explanations: dict[str, PlanRuleExplanationV1]
     economies: PlanEconomiesV1
+    # Always sent. Not required, so that a page talking to an older release
+    # for a moment (a deploy, a rollback) still reads the rest.
+    cargo: PlanCargoV1 | None = None
 
 
 class PlanIssueV1(PlanModel):
@@ -514,6 +558,33 @@ def _port_economy(port: PortEconomy) -> PortEconomyV1:
     )
 
 
+def _goods(amounts: Mapping[str, int]) -> list[PlanCargoGoodV1]:
+    """Most tonnes first; goods of the same tonnes by name."""
+    names = good_names()
+    return [
+        PlanCargoGoodV1(symbol=symbol, name=names[symbol], tonnes=tonnes)
+        for symbol, tonnes in sorted(amounts.items(), key=lambda item: (-item[1], names[item[0]]))
+    ]
+
+
+def _cargo(sites: tuple[Site, ...]) -> PlanCargoV1:
+    found = plan_cargo(sites)
+    first = found.first_port
+    return PlanCargoV1(
+        source=figures_source(),
+        first_port=PlanCargoFirstPortV1(
+            site_id=first.site_id, facility_id=first.facility_id, tonnes=first.cargo.tonnes,
+            later_tonnes=first.later_tonnes, goods=_goods(first.cargo.goods),
+        ) if first else None,
+        tonnes=found.tonnes,
+        goods=_goods(found.goods),
+        sites=[
+            PlanCargoSiteV1(site_id=site.site_id, facility_id=site.facility_id, tonnes=site.cargo.tonnes)
+            for site in found.sites
+        ],
+    )
+
+
 @router.post(
     "/evaluate",
     response_model=PlanEvaluationV1,
@@ -604,4 +675,5 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
                 for note in dict.fromkeys((*economy_now.notes, *economy_after.notes))
             ],
         ),
+        cargo=_cargo(plan.sites),
     )
