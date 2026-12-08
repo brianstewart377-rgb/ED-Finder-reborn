@@ -313,18 +313,24 @@ next") of the document "Colonisation projects on GitHub: what they are and
 what we can use". You say what a system should be good at, and Plan proposes
 which facilities to build on which body, within its slots and points. The
 method is EDCPS's (gaborauth/ed-colonisation-planner, GPL-3.0: read for the
-idea, nothing copied); the solver is HiGHS (MIT). It runs on the Pi, with the
-same rules as Find and Plan's check, provided a speed trial there shows it
-runs well.
+idea, nothing copied); the solver is HiGHS (MIT). It uses the same rules as
+Find and Plan's check.
+
+Where it will run is not settled. On 8 December the owner said it will likely
+be on his gaming PC or a small server, and that it is not to be sized for the
+Pi. So the solver is a package of its own (`apps/api/src/layout_solver`) that
+needs only Plan's engine and HiGHS: no database and no web server. A plan goes
+in and a plan comes out, wherever it is put. It has no page yet; it is run
+from a command line (`python -m edfinder_api.layout_solver`).
 
 | Step | What | State |
 |---|---|---|
 | P0 | Getting a plan into Plan, asked for on 2 December. (a) **Import from Raven** with no file: the member's browser asks Raven Colonial's site for the system once, when the button is pressed; an empty plan shows that button and how to get a file instead. (b) Plan lists the systems the member is building in (from Haul), the plans kept in the browser, and any system by name, and has "Choose another system"; beside a system's plan it shows the member's real construction sites there, how far along each is, and which step of the plan has its name, with a button to move that step on. The game does not say what a site is building, so a site is never added to the plan by itself | Built 2 December |
 | P2 | The rulebook checks the survey raised (the Dodecahedron's score, port costs after the fifth port, the first-port weighting, three body rules), each against the Mega Guide | To do |
 | P3, P4 | Plan counts cargo and the system stats, from DaftMav's "Colonization Construction" sheet (the owner has the author's permission) | To do |
-| S0 | Speed trial of the solver on the Pi with a full-size system | To do |
-| S1 | Counts and points: slots, points, rising port costs, prerequisites | To do |
-| S2 | Links between facilities and ports, checked exactly by Plan's evaluation | To do |
+| S0 | Speed trial of the solver, with a full-size system, on the machine that will run it (`check` shows it works there; `solve` prints how long a system took). On the machine it was built on, either real test system takes under a second | To do |
+| S1 | Counts and points: slots, points, rising port costs, prerequisites | Built 8 December. It proposes what to build where, and in what order: within the free slots whose count is known (a ground count that is a prediction is used as a guess, and marked), the points at every step that spends them, each big port at its rising cost, prerequisites, and Plan's limit of 300 sites. It starts from what is built or being built, or keeps the member's planned sites when asked. Until Plan holds cargo (P3) it counts builds, not tonnes, unless it is handed a cost table: a large port and a small settlement each count as one build |
+| S2 | Links between facilities and ports, checked exactly by Plan's evaluation | Built 8 December. Each port's market is added up from the engine's own numbers, and no answer is given unless Plan's engine confirms it: every step passes its check in the order given, and each target's economies are its figures to the hundredth. A port that is not a target keeps its strongest economy ahead. Two limits are kept on purpose: a new port never takes over from one already there; and a small port beside one that leads it is built only when asked for, because the engine marks what such a port sends as not measured in the game |
 | S3 | What-ifs: leave a slot empty; may demolish | To do |
 | S4 | Stat floors, such as "security at least medium" | To do |
 

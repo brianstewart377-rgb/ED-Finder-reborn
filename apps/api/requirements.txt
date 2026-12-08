@@ -15,6 +15,11 @@ httpx==0.28.1
 # OpenGraph share-card rendering (/api/share/og/{id64}).
 Pillow==13.0.0
 
+# Plan's layout solver (apps/api/src/layout_solver): HiGHS, and the NumPy its
+# Python package needs.
+highspy==1.16.0
+numpy==2.5.2
+
 # Optional error tracking (GlitchTip/Sentry-API-compatible). Only active
 # when SENTRY_DSN is set — see config.py and docs/operations/glitchtip-error-tracking.md.
 sentry-sdk==2.68.1

@@ -1,0 +1,591 @@
+"""Plan's layout solver (apps/api/src/layout_solver), on two real systems.
+
+The systems are real, colonised ones in the shape of the Plan page's own
+request (tests/fixtures/layout_solver/README.md says where every fact comes
+from). Every solve is checked here a second time with Plan's engine alone,
+without anything of the solver's: each new step passes ``evaluate_plan`` in
+the order given, the points left are as reported, and each target's economies
+are ``evaluate_economies``'s for the finished plan.
+
+Needs no database.
+"""
+from __future__ import annotations
+
+import json
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from edfinder_api.cpe import Plan, evaluate_economies, evaluate_plan
+from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
+from edfinder_api.layout_solver import (
+    BadRequest,
+    Disagreement,
+    NoPlan,
+    Options,
+    Target,
+    options_from_json,
+    problem_from_json,
+    solution_to_json,
+    solve,
+)
+from edfinder_api.layout_solver import __main__ as command
+from edfinder_api.layout_solver import highs, solving
+from edfinder_api.layout_solver.engine import is_big_port
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "layout_solver"
+HR_W, PRAEA = "cats-paw-sector-hr-w-d1-4", "praea-euq-wv-w-b2-2"
+CATALOGUE = planner_facilities()
+
+
+def request(name: str) -> dict:
+    """A fixture as a solver request (without its table of predictions)."""
+    data = json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    return {key: data[key] for key in ("plan", "predicted_surface_slots", "body_names")}
+
+
+def real(name: str):
+    """A real system, and its bodies' references by short name."""
+    problem = problem_from_json(request(name))
+    return problem, {label: ref for ref, label in problem.body_names.items()}
+
+
+def hr_w_targets(ref) -> tuple[Target, ...]:
+    """The markets asked for in most of these tests: world 3's port sells
+    refined goods first and mined goods second; worlds 4 and 2 are for mining."""
+    return (Target("Refinery", "Extraction", body_ref=ref["3"]),
+            Target("Extraction", body_ref=ref["4"]),
+            Target("Extraction", body_ref=ref["2"]))
+
+
+def confirm(problem, solution):
+    """Plan's own engine on the finished plan, with nothing of the solver's."""
+    evaluation = evaluate_plan(Plan(problem.system_id64, problem.bodies, solution.sites))
+    steps = {step.site_id: step for step in evaluation.steps}
+    new = [step.site for step in solution.new_sites]
+    for site in new:
+        assert steps[site.site_id].result == "OK", (site, steps[site.site_id].reasons)
+    assert (evaluation.after_plan.t2, evaluation.after_plan.t3) == solution.points_after
+    # The member's own sites come first, untouched, and the new ones after.
+    kept = [site for site in problem.sites if site.site_id not in solution.set_aside]
+    assert list(solution.sites) == kept + new
+    assert len({site.site_id for site in solution.sites}) == len(solution.sites) <= 300
+    assert all(site.status == "planned" for site in new)
+    ports = {port.site_id: port for port in evaluate_economies(
+        solution.sites, problem.economy_bodies, problem.system, "after_plan").ports}
+    for target in solution.targets:
+        port = ports[target.site_id]
+        assert port.role in ("main", "remaining_planetary") and port.body_ref == target.body_ref
+        assert {economy.name: economy.strength for economy in port.economies} == dict(target.economies)
+    return steps, ports
+
+
+def strongest_first(result, first: str, second: str | None = None) -> bool:
+    order = list(result.economies)
+    return order[0] == first and (second is None or order[1] == second)
+
+
+# -- the fixtures themselves -----------------------------------------------------
+
+
+@pytest.mark.parametrize(("name", "built", "building_done", "whole_plan", "blocked"), [
+    (HR_W, (3, 1), (7, 1), (4, 32), 0),
+    (PRAEA, (1, -12), (3, -9), (5, 6), 6),
+])
+def test_plan_gives_each_real_system_the_points_it_is_known_to_have(name, built, building_done, whole_plan, blocked):
+    problem, _ = real(name)
+    whole = evaluate_plan(Plan(problem.system_id64, problem.bodies, problem.sites))
+    assert ((whole.now.t2, whole.now.t3), (whole.after_plan.t2, whole.after_plan.t3)) == (built, whole_plan)
+    assert whole.summary["BLOCKED"] == blocked
+    standing = tuple(site for site in problem.sites if site.status != "planned")
+    after = evaluate_plan(Plan(problem.system_id64, problem.bodies, standing)).after_plan
+    assert (after.t2, after.t3) == building_done
+
+
+# -- markets ---------------------------------------------------------------------
+
+
+def test_the_markets_asked_for_are_reached_and_plan_confirms_every_step():
+    problem, ref = real(HR_W)
+    solution = solve(problem, Options(targets=hr_w_targets(ref)))
+    _, ports = confirm(problem, solution)
+
+    assert solution.proven and solution.new_sites
+    world_3, world_4, world_2 = solution.targets
+    assert all(not result.short_by for result in solution.targets)
+    assert strongest_first(world_3, "Refinery", "Extraction")
+    assert world_3.economies["Refinery"] - world_3.economies["Extraction"] >= 0.5
+    assert strongest_first(world_4, "Extraction") and strongest_first(world_2, "Extraction")
+    # Every economy the engine gives the port is in the answer, not only the
+    # seven a player builds for: world 3 has organics, so Terraforming too.
+    assert world_3.economies["Terraforming"] == 1.0
+    # World 2 had no port: the solver founds one, and it leads there.
+    founded = {step.site.site_id for step in solution.new_sites
+               if step.role == "port" and step.site.body_ref == ref["2"]}
+    assert world_2.site_id in founded and ports[world_2.site_id].role == "main"
+    # What is built or being built is kept; the 39 planned sites are set aside.
+    assert solution.points_before == (7, 1)
+    assert sorted(solution.set_aside) == sorted(
+        site.site_id for site in problem.sites if site.status == "planned")
+    # Nothing criminal, and no port beside another, unless asked for.
+    assert not any(CATALOGUE[step.site.facility_id].economy == "Contraband" for step in solution.new_sites)
+    assert not any(step.role == "nested_port" for step in solution.new_sites)
+
+
+def test_each_step_says_what_it_adds_and_what_it_earns():
+    problem, ref = real(HR_W)
+    solution = solve(problem, Options(targets=hr_w_targets(ref)))
+    steps, ports = confirm(problem, solution)
+    world_3 = solution.targets[0].site_id
+    hubs = [step for step in solution.new_sites
+            if step.site.facility_id == "refinery" and step.site.body_ref == ref["3"]]
+    assert hubs
+    for hub in hubs:
+        (strong,) = [item for item in hub.adds if item.port_site_id == world_3 and item.link == "strong"]
+        # The engine's own item for that hub at that port.
+        refinery = next(economy for economy in ports[world_3].economies if economy.name == "Refinery")
+        (item,) = [item for item in refinery.items if hub.site.site_id in item.source_site_ids]
+        assert (strong.economy, strong.strength) == ("Refinery", item.value)
+        assert (hub.t2, hub.t3) == (-1, 1) and hub.cost == 1.0
+    for step in solution.new_sites:
+        result = steps[step.site.site_id]
+        assert (step.t2, step.t3) == (result.reward_t2 - result.cost_t2, result.reward_t3 - result.cost_t3)
+    assert solution.cost == len(solution.new_sites)
+
+
+def test_a_port_can_be_named_by_its_site_or_by_its_body():
+    problem, ref = real(PRAEA)
+    by_body = solve(problem, Options(targets=(Target("HighTech", body_ref=ref["4"]),), fill=True))
+    by_site = solve(problem, Options(targets=(Target("HighTech", site_id=by_body.targets[0].site_id),), fill=True))
+    confirm(problem, by_body)
+    assert by_site.targets[0].site_id == by_body.targets[0].site_id
+    assert by_site.targets[0].economies == by_body.targets[0].economies
+
+
+def test_the_ground_port_below_an_orbital_one_can_be_a_target():
+    problem, ref = real(PRAEA)
+    # Body 2 has no port. Asked for both, the solver founds one in orbit and
+    # one on the ground; the ground one is then the planetary port.
+    solution = solve(problem, Options(targets=(
+        Target("Industrial", body_ref=ref["2"], port="orbital"),
+        Target("Refinery", body_ref=ref["2"], port="surface"))))
+    _, ports = confirm(problem, solution)
+    orbital, ground = solution.targets
+    assert (ports[orbital.site_id].role, ports[ground.site_id].role) == ("main", "remaining_planetary")
+    assert strongest_first(orbital, "Industrial") and strongest_first(ground, "Refinery")
+    # Asked for the ground port alone, nothing is put in orbit above it.
+    alone = solve(problem, Options(targets=(Target("Refinery", body_ref=ref["2"], port="surface"),)))
+    _, ports = confirm(problem, alone)
+    assert ports[alone.targets[0].site_id].role == "main"
+    assert not any(step.role == "port" and step.site.slot_kind == "orbital" and step.site.body_ref == ref["2"]
+                   for step in alone.new_sites)
+
+
+def test_an_asteroid_belt_takes_only_an_asteroid_base():
+    problem, ref = real(PRAEA)
+    solution = solve(problem, Options(targets=(Target("Extraction", body_ref=ref["A Belt"]),)))
+    confirm(problem, solution)
+    at_belt = [step for step in solution.new_sites if step.site.body_ref == ref["A Belt"]]
+    assert [(step.site.facility_id, step.role) for step in at_belt] == [("asteroid_base", "port")]
+    assert strongest_first(solution.targets[0], "Extraction")
+
+
+# -- points and order --------------------------------------------------------------
+
+
+def test_points_below_zero_stop_only_the_steps_that_spend_them():
+    problem, ref = real(PRAEA)
+    targets = (Target("Refinery", "Industrial", body_ref=ref["14 b"], lead=1.0),
+               Target("Tourism", "Agriculture", body_ref=ref["7"]),
+               Target("Agriculture", "Tourism", body_ref=ref["6"]))
+    solution = solve(problem, Options(targets=targets))
+    steps, _ = confirm(problem, solution)
+    # Its standing sites earn fewer T3 points than its big ports cost, so T3
+    # starts below zero.
+    assert solution.points_before == (3, -9)
+    below_zero = [step for step in solution.new_sites if steps[step.site.site_id].t3_before < 0]
+    assert below_zero and all(steps[step.site.site_id].cost_t3 == 0 for step in below_zero)
+    assert all(not result.short_by for result in solution.targets)
+
+
+def test_big_ports_are_paid_for_in_order_at_their_rising_cost():
+    problem, ref = real(PRAEA)
+    # Each belt has one free orbital slot, which only an asteroid base can
+    # take: to fill every slot both are built. Three big ports stand already.
+    solution = solve(problem, Options(fill=True, max_big_ports=2))
+    steps, _ = confirm(problem, solution)
+    big = [step.site for step in solution.new_sites if is_big_port(step.site.facility_id)]
+    assert sorted(site.body_ref for site in big) == sorted([ref["A Belt"], ref["B Belt"]])
+    assert [(steps[site.site_id].counted_port_number, steps[site.site_id].cost_t2) for site in big] == [(4, 7), (5, 9)]
+    # They come last, after everything that earns the points they cost.
+    assert [step.site for step in solution.new_sites[-2:]] == big
+    # Every free slot whose count is known is used: 44 in orbit, 37 on the ground.
+    assert len(solution.new_sites) == 81 and solution.proven
+
+
+def test_with_big_ports_off_none_is_built():
+    problem, ref = real(PRAEA)
+    solution = solve(problem, Options(fill=True, big_ports=False))
+    confirm(problem, solution)
+    assert not any(is_big_port(step.site.facility_id) for step in solution.new_sites)
+    # The two belt slots stay empty: nothing else may go there.
+    assert len(solution.new_sites) == 79
+
+
+def test_a_build_comes_after_what_it_needs():
+    problem, ref = real(HR_W)
+    # The primary port, a scientific outpost, has two free slots in orbit. In
+    # orbit only a Military Installation or a Security Station adds Military,
+    # and each needs something else built first.
+    solution = solve(problem, Options(targets=(Target("Military", body_ref=ref["15 b"]),)))
+    confirm(problem, solution)
+    assert strongest_first(solution.targets[0], "Military") and not solution.targets[0].short_by
+    built = [step.site.facility_id for step in solution.new_sites]
+    assert {"orbital_installation_military", "orbital_installation_security_station"} & set(built)
+    have = {site.facility_id for site in solution.sites if site.status in ("complete", "building")}
+    for facility_id in built:
+        assert all(group & have for group in prerequisites_for(facility_id)), facility_id
+        have.add(facility_id)
+    # Steps that cost nothing come first: they earn what the others spend.
+    spends = [bool(CATALOGUE[facility_id].yellow_cp_cost) for facility_id in built
+              if not is_big_port(facility_id)]
+    assert spends == sorted(spends)
+
+
+def test_a_wrong_order_is_refused_and_no_plan_is_given(monkeypatch):
+    problem, ref = real(HR_W)
+    in_order = solving.build_order
+    monkeypatch.setattr(solving, "build_order", lambda *given: in_order(*given)[::-1])
+    # Backwards, the facilities that spend T2 points come before those that
+    # earn them, and Plan blocks one: the solver must not pass that on.
+    with pytest.raises(Disagreement, match="Plan does not pass the step"):
+        solve(problem, Options(targets=hr_w_targets(ref)))
+
+
+# -- what is kept ------------------------------------------------------------------
+
+
+def test_planned_sites_are_kept_when_asked_and_built_around():
+    problem, ref = real(PRAEA)
+    targets = (Target("Tourism", "Agriculture", body_ref=ref["7"]), Target("HighTech", body_ref=ref["4"]))
+    solution = solve(problem, Options(targets=targets, keep_planned=True))
+    steps, _ = confirm(problem, solution)
+    assert solution.set_aside == () and solution.sites[:len(problem.sites)] == problem.sites
+    # Six of the member's own steps are blocked in Plan. They are left as
+    # they are, and nothing new is put in the slots they mean to take.
+    assert len(solution.blocked_kept) == 6
+    assert all(steps[site_id].result == "BLOCKED" for site_id in solution.blocked_kept)
+    taken = Counter((site.body_ref, site.slot_kind) for site in solution.sites if site.status != "demolished")
+    slots = {(body.body_ref, kind): count for body in problem.bodies
+             for kind, count in (("orbital", body.orbital_slots), ("surface", body.surface_slots))}
+    for step in solution.new_sites:
+        place = (step.site.body_ref, step.site.slot_kind)
+        assert taken[place] <= slots[place], place
+    assert solution.points_before == (5, 6)
+
+
+# -- options -----------------------------------------------------------------------
+
+
+def test_ground_slots_that_are_predictions_are_used_as_guesses_or_left():
+    data = json.loads((FIXTURES / f"{HR_W}.json").read_text(encoding="utf-8"))
+    # As if no ground count had been read in the game: the page then sends
+    # its own prediction for every body that can be landed on.
+    for body in data["plan"]["bodies"]:
+        if body["body_ref"] in data["surface_predictions"]:
+            body["surface_slots"] = data["surface_predictions"][body["body_ref"]]
+    data["predicted_surface_slots"] = sorted(data["surface_predictions"])
+    problem = problem_from_json({key: data[key] for key in ("plan", "predicted_surface_slots", "body_names")})
+    ref = {label: found for found, label in problem.body_names.items()}
+
+    guessing = solve(problem, Options(targets=hr_w_targets(ref)))
+    confirm(problem, guessing)
+    on_ground = [step for step in guessing.new_sites if step.site.slot_kind == "surface"]
+    assert on_ground and all(step.on_predicted_slots for step in on_ground)
+    assert not any(step.on_predicted_slots for step in guessing.new_sites if step.site.slot_kind == "orbital")
+
+    careful = solve(problem, Options(targets=hr_w_targets(ref), use_predicted_slots=False))
+    confirm(problem, careful)
+    assert careful.new_sites and all(step.site.slot_kind == "orbital" for step in careful.new_sites)
+
+
+def test_slots_counted_in_the_game_are_used_before_guesses():
+    data = json.loads((FIXTURES / f"{HR_W}.json").read_text(encoding="utf-8"))
+    # Worlds 10 to 16 and world 1 have moons that can be landed on; say that
+    # only their ground counts are predictions (15 b, where the primary port
+    # is, keeps its count).
+    guessed = sorted(ref for ref in data["surface_predictions"]
+                     if data["body_names"][ref].startswith("1") and data["body_names"][ref] != "15 b")
+    assert len(guessed) == 27
+    for body in data["plan"]["bodies"]:
+        if body["body_ref"] in guessed:
+            body["surface_slots"] = data["surface_predictions"][body["body_ref"]]
+    data["predicted_surface_slots"] = guessed
+    problem = problem_from_json({key: data[key] for key in ("plan", "predicted_surface_slots", "body_names")})
+    ref = {label: found for found, label in problem.body_names.items()}
+    solution = solve(problem, Options(targets=hr_w_targets(ref)))
+    confirm(problem, solution)
+    # There is room enough on counted slots for all that is worth building.
+    assert solution.new_sites and not any(step.on_predicted_slots for step in solution.new_sites)
+    assert not {step.site.body_ref for step in solution.new_sites if step.site.slot_kind == "surface"} & set(guessed)
+    # Only when every slot is to be filled are the guessed ones used.
+    filled = solve(problem, Options(targets=hr_w_targets(ref), fill=True))
+    confirm(problem, filled)
+    on_guesses = [step for step in filled.new_sites if step.on_predicted_slots]
+    assert on_guesses and {step.site.body_ref for step in on_guesses} <= set(guessed)
+    assert all(step.site.slot_kind == "surface" for step in on_guesses)
+
+
+def test_a_port_that_is_not_a_target_keeps_its_strongest_economy_ahead():
+    problem, ref = real(HR_W)
+    standing = tuple(site for site in problem.sites if site.status != "planned")
+
+    def leads(sites) -> dict[str, tuple[str, float]]:
+        """Each leading port's strongest economy, and how far ahead it is."""
+        found = {}
+        for port in evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports:
+            if port.role in ("main", "remaining_planetary"):
+                first, *rest = port.economies
+                found[port.site_id] = (first.name, round(first.strength - (rest[0].strength if rest else 0), 2))
+        return found
+
+    before = leads(standing)
+    solution = solve(problem, Options(targets=hr_w_targets(ref)))
+    confirm(problem, solution)
+    after = leads(solution.sites)
+    targets = {result.site_id for result in solution.targets}
+    others = [site_id for site_id in before if site_id not in targets]
+    assert len(others) == 3
+    for site_id in others:
+        name, gap = before[site_id]
+        assert after[site_id][0] == name and after[site_id][1] >= min(gap, 0.5), site_id
+    # Left unprotected, the same aim is met by weak links that eat into a
+    # port's lead: here the primary port's High Tech.
+    loose = solve(problem, Options(targets=hr_w_targets(ref), protect_other_ports=False))
+    confirm(problem, loose)
+    eaten = leads(loose.sites)
+    assert any(eaten[site_id][1] < min(before[site_id][1], 0.5) or eaten[site_id][0] != before[site_id][0]
+               for site_id in others)
+
+
+def test_a_budget_and_a_cost_table_are_kept_to():
+    problem, ref = real(HR_W)
+    few = solve(problem, Options(targets=hr_w_targets(ref), budget=8))
+    confirm(problem, few)
+    # Without a cost table a build costs 1: the budget is a number of builds.
+    assert len(few.new_sites) == few.cost == 8
+    # A table in the caller's own unit. Here each facility's tier from the
+    # catalogue stands in for cargo, which Plan does not hold yet (roadmap P3).
+    tiers = {facility_id: float(template.tier) for facility_id, template in CATALOGUE.items()}
+    costed = solve(problem, Options(targets=hr_w_targets(ref), costs=tiers, budget=12, cost_weight=1.0))
+    confirm(problem, costed)
+    assert costed.new_sites and costed.cost == sum(tiers[step.site.facility_id] for step in costed.new_sites) <= 12
+    assert [step.cost for step in costed.new_sites] == [tiers[step.site.facility_id] for step in costed.new_sites]
+    with pytest.raises(BadRequest, match="The cost table has no cost for: .*refinery"):
+        solve(problem, Options(targets=hr_w_targets(ref), costs={"asteroid_base": 1.0}))
+    # World 2 has no port, and none can be founded for nothing.
+    with pytest.raises(NoPlan, match="No layout meets everything asked for"):
+        solve(problem, Options(targets=hr_w_targets(ref), budget=0))
+
+
+def test_forbidden_and_criminal_facilities():
+    problem, ref = real(PRAEA)
+    target = (Target("Contraband", body_ref=ref["9"]),)
+    lawful = solve(problem, Options(targets=target))
+    confirm(problem, lawful)
+    assert not lawful.new_sites and lawful.targets[0].short_by
+    criminal = solve(problem, Options(targets=target, criminal=True, protect_other_ports=False))
+    confirm(problem, criminal)
+    assert {step.site.facility_id for step in criminal.new_sites} >= {"orbital_installation_pirate_base"}
+    assert strongest_first(criminal.targets[0], "Contraband") and not criminal.targets[0].short_by
+    without = solve(problem, Options(targets=target, criminal=True, forbid=frozenset({"orbital_installation_pirate_base"})))
+    confirm(problem, without)
+    assert "orbital_installation_pirate_base" not in {step.site.facility_id for step in without.new_sites}
+
+
+def test_a_small_port_beside_another_only_when_allowed():
+    problem, ref = real(PRAEA)
+    # Body 9's port is an industrial outpost in orbit. No facility adds
+    # Industrial from orbit; an industrial outpost nested beside it does.
+    target = (Target("Industrial", body_ref=ref["9"]),)
+    plain = solve(problem, Options(targets=target))
+    nested = solve(problem, Options(targets=target, nested_ports=True))
+    _, ports = confirm(problem, nested)
+    beside = [step for step in nested.new_sites if step.role == "nested_port"]
+    assert beside and all(ports[step.site.site_id].role == "converted" for step in beside)
+    assert ("orbital_outpost_industrial", ref["9"]) in {(step.site.facility_id, step.site.body_ref) for step in beside}
+    assert nested.targets[0].economies["Industrial"] > plain.targets[0].economies["Industrial"]
+    # The engine marks what such a port sends as not measured in the game;
+    # the solution passes those notes on.
+    assert {"converted_port_links_not_measured", "converted_port_weak_links_inferred"} <= {
+        note["code"] for note in nested.notes}
+    assert not any(step.role == "nested_port" for step in plain.new_sites)
+
+
+def test_filling_uses_every_free_slot_and_still_serves_the_targets():
+    problem, ref = real(HR_W)
+    solution = solve(problem, Options(targets=hr_w_targets(ref), fill=True))
+    confirm(problem, solution)
+    # 65 free slots in orbit and 92 on the ground.
+    assert len(solution.new_sites) == 157 and solution.proven
+    assert all(not result.short_by for result in solution.targets)
+
+
+def test_the_same_request_gives_the_same_answer():
+    problem, ref = real(HR_W)
+    options = Options(targets=hr_w_targets(ref))
+    first, second = (solution_to_json(solve(problem, options)) for _ in range(2))
+    del first["seconds"], second["seconds"]
+    assert first == second
+
+
+def test_when_the_time_runs_out_the_best_found_so_far_is_given(monkeypatch):
+    problem, ref = real(HR_W)
+    really = highs.run
+    monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.TIME_LIMIT, really(*given)[1]))
+    solution = solve(problem, Options(targets=hr_w_targets(ref)))
+    confirm(problem, solution)
+    assert solution.new_sites and solution.proven is False
+    monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.NOTHING_FOUND, []))
+    with pytest.raises(NoPlan, match="within the time limit of 60 s"):
+        solve(problem, Options(targets=hr_w_targets(ref)))
+
+
+# -- what is refused ---------------------------------------------------------------
+
+
+def test_requests_that_cannot_be_solved_are_refused_in_plain_words():
+    problem, ref = real(PRAEA)
+    barycentre = next(body.body_ref for body in problem.bodies if body.body_ref not in problem.body_names
+                      or problem.body_names[body.body_ref].startswith("barycentre"))
+    refused = [
+        (Options(), "Nothing was asked for"),
+        (Options(targets=(Target("Gold", body_ref=ref["4"]),)), "Unknown economy 'Gold'"),
+        (Options(targets=(Target("Refinery", "Refinery", body_ref=ref["4"]),)), "must differ"),
+        (Options(targets=(Target("Refinery"),)), "by site_id or by body_ref"),
+        (Options(targets=(Target("Refinery", body_ref="nowhere"),)), "is not in the plan"),
+        (Options(targets=(Target("Refinery", site_id="nothing"),)), "is not in the plan"),
+        # site-03 is an outpost led by another port at its body; site-26 is planned.
+        (Options(targets=(Target("HighTech", site_id="site-03"),)), "does not lead at its body"),
+        (Options(targets=(Target("HighTech", site_id="site-26"),)), "was set aside"),
+        (Options(targets=(Target("HighTech", body_ref=ref["4"]), Target("Military", body_ref=ref["4"]))),
+         "Two targets name the same port"),
+        (Options(targets=(Target("Refinery", body_ref=ref["2"]), Target("Industrial", body_ref=ref["2"], port="orbital"))),
+         "has no port yet and more than one target"),
+        # 14 b has a ground port only.
+        (Options(targets=(Target("Refinery", body_ref=ref["14 b"], port="orbital"),)), "would take over"),
+        (Options(targets=(Target("Refinery", body_ref=barycentre),)), "No port can be built"),
+        (Options(fill=True, forbid=frozenset({"refinary"})), "Unknown facility in forbid: refinary"),
+        (Options(fill=True, budget=-1), "cannot be below 0"),
+    ]
+    for options, words in refused:
+        with pytest.raises(BadRequest, match=words):
+            solve(problem, options)
+    # A plan Plan itself refuses: no primary port.
+    with pytest.raises(BadRequest, match="Plan refuses this plan: .*Primary Port"):
+        solve(replace(problem, sites=()), Options(fill=True))
+
+
+def test_a_request_is_read_strictly():
+    good = request(PRAEA)
+    problem = problem_from_json(good)
+    assert problem.system_id64 == 5076786292249 and len(problem.sites) == 50
+    assert [body.body_ref for body in problem.bodies] == [body.body_ref for body in problem.economy_bodies]
+    for change, words in [
+        ({"plan": None}, "plan must be an object"),
+        ({"plan": {**good["plan"], "system_id64": "HR-W"}}, "must be the system's id64"),
+        ({"plan": {**good["plan"], "bodies": [{"body_ref": "a", "orbital_slots": "two"}]}}, "must be a whole number"),
+        ({"plan": {**good["plan"], "bodies": [{"body_ref": "a", "economy": {"tidally_locked": "yes"}}]}},
+         "must be true or false"),
+        ({"plan": {**good["plan"], "sites": [{"site_id": "x", "colour": "red"}]}}, "unknown field"),
+        ({"predicted_surface_slots": ["nowhere"]}, "not in the plan"),
+        ({"comment": "hello"}, "unknown field"),
+    ]:
+        with pytest.raises(BadRequest, match=words):
+            problem_from_json({**good, **change})
+
+    options = options_from_json({
+        "targets": [{"body_ref": "b", "first": "Refinery", "second": "Extraction", "lead": 1}],
+        "keep_planned": True, "budget": 150000, "costs": {"refinery": 9900}, "forbid": ["asteroid_base"],
+        "time_limit": 5, "threads": 2,
+    })
+    assert options == Options(
+        targets=(Target("Refinery", "Extraction", body_ref="b", lead=1),), keep_planned=True, budget=150000,
+        costs={"refinery": 9900}, forbid=frozenset({"asteroid_base"}), time_limit=5, threads=2)
+    # The defaults the owner chose on 8 December 2026.
+    assert (Options().keep_planned, Options().lead, Options().use_predicted_slots) == (False, 0.5, True)
+    assert options_from_json(None) == Options()
+    for given, words in [
+        ({"keep_planed": True}, "unknown field"),
+        ({"fill": "yes"}, "true or false"),
+        ({"targets": [{"first": "Refinery", "port": "sideways"}]}, "main, orbital or surface"),
+        ({"time_limit": 0}, "0.1 or more"),
+        ({"threads": 0}, "1 or more"),
+    ]:
+        with pytest.raises(BadRequest, match=words):
+            options_from_json(given)
+
+
+# -- as JSON, and from a command line ------------------------------------------------
+
+
+def test_the_answer_as_json_goes_straight_back_into_plan():
+    problem, ref = real(HR_W)
+    solution = solve(problem, Options(targets=hr_w_targets(ref)))
+    answer = json.loads(json.dumps(solution_to_json(solution)))
+    assert answer["proven"] is True and answer["points_before"] == {"t2": 7, "t3": 1}
+    assert len(answer["new_sites"]) == len(solution.new_sites) and answer["cost"] == len(solution.new_sites)
+    assert {"site_id", "facility_id", "body_ref", "slot_kind", "role", "on_predicted_slots", "t2", "t3",
+            "cost", "adds"} == set(answer["new_sites"][0])
+    assert [target["first"] for target in answer["targets"]] == ["Refinery", "Extraction", "Extraction"]
+    # Its sites are the page's own shape: put back into the request, Plan
+    # evaluates them as the solver said.
+    again = request(HR_W)
+    again["plan"]["sites"] = answer["plan_sites"]
+    evaluation = evaluate_plan(Plan(problem.system_id64, problem.bodies, problem_from_json(again).sites))
+    assert {"t2": evaluation.after_plan.t2, "t3": evaluation.after_plan.t3} == answer["points_after"]
+    assert evaluation.summary["BLOCKED"] == evaluation.summary["NEEDS_INFO"] == 0
+
+
+def test_the_command_solves_a_request_and_prints_only_its_own_words(tmp_path, capfd):
+    asking = request(HR_W)
+    ref = {label: found for found, label in asking["body_names"].items()}
+    asking["options"] = {"targets": [{"body_ref": ref["3"], "first": "Refinery", "second": "Extraction"}]}
+    path, out = tmp_path / "request.json", tmp_path / "result.json"
+    path.write_text(json.dumps(asking), encoding="utf-8")
+
+    assert command.main(["solve", str(path), "--out", str(out)]) == 0
+    printed = capfd.readouterr().out
+    assert "No better layout exists for what was asked." in printed
+    assert "Target at 3 (port site-07), asked for Refinery, then Extraction:" in printed
+    assert "Surface - Hub - Refinery at 3 (ground) [-1 T2, +1 T3]" in printed
+    assert printed.rstrip().endswith(f"DONE: the result is also in {out}.")
+    # HiGHS's own start-up line goes to the error stream, not into the answer.
+    assert "HiGHS" not in printed
+    written = json.loads(out.read_text(encoding="utf-8"))
+
+    assert command.main(["solve", str(path), "--json"]) == 0
+    as_json = json.loads(capfd.readouterr().out)
+    del written["seconds"], as_json["seconds"]
+    assert as_json == written and written["new_sites"]
+
+
+def test_the_command_says_plainly_what_is_wrong(tmp_path, capfd):
+    assert command.main(["solve", str(tmp_path / "missing.json")]) == 2
+    assert capfd.readouterr().out.startswith("FAILED: ")
+    path = tmp_path / "request.json"
+    path.write_text(json.dumps(request(PRAEA)), encoding="utf-8")
+    assert command.main(["solve", str(path)]) == 2
+    assert capfd.readouterr().out == "FAILED: Nothing was asked for: name at least one target, or ask to fill every slot.\n"
+    path.write_text("{", encoding="utf-8")
+    assert command.main(["solve", str(path)]) == 2
+    assert capfd.readouterr().out.startswith("FAILED: ")
+
+
+def test_the_check_command_shows_the_solver_works_on_this_machine(capfd):
+    assert command.main(["check"]) == 0
+    printed = capfd.readouterr().out
+    assert printed.startswith("DONE: the layout solver works on this machine. Python 3.")
+    assert ", HiGHS 1." in printed and "Plan confirmed it." in printed and printed.count("\n") == 1
