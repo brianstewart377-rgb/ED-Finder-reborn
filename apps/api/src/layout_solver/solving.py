@@ -45,14 +45,15 @@ class NewSite:
     ``nested_port`` or ``facility``. ``on_predicted_slots``: the body's
     ground-slot count is a prediction, so the step is a guess until the
     count is read in the game. ``t2``, ``t3``: the points the step earns,
-    less what it spends. ``adds``: what it does for the targets."""
+    less what it spends. ``tonnes``: the cargo it takes, by Plan's figure for
+    that kind of facility. ``adds``: what it does for the targets."""
 
     site: Site
     role: str
     on_predicted_slots: bool
     t2: int
     t3: int
-    cost: float
+    tonnes: int
     adds: tuple[Adds, ...]
 
 
@@ -78,8 +79,8 @@ class Solution:
     kept sites first and then the new ones in the order to build them.
     ``set_aside``: the member's planned sites that were not kept.
     ``blocked_kept``: kept planned steps that Plan blocks (they are left as
-    they are). ``notes``: the engine's notes on the new sites. ``cost``: of
-    the new sites together, in the unit of the cost table, or in builds.
+    they are). ``notes``: the engine's notes on the new sites. ``tonnes``:
+    the cargo the new sites take together.
     """
 
     proven: bool
@@ -89,7 +90,7 @@ class Solution:
     targets: tuple[TargetResult, ...]
     points_before: tuple[int, int]
     points_after: tuple[int, int]
-    cost: float
+    tonnes: int
     blocked_kept: tuple[str, ...]
     notes: tuple[Mapping[str, str | None], ...]
     seconds: float
@@ -224,7 +225,7 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
             site, build.role, build.guess,
             steps[site.site_id].reward_t2 - steps[site.site_id].cost_t2,
             steps[site.site_id].reward_t3 - steps[site.site_id].cost_t3,
-            model.cost[column_of[build]], tuple(adds[site.site_id]))
+            model.tonnes[column_of[build]], tuple(adds[site.site_id]))
         for build, site in zip(ordered, new, strict=True))
     new_ids = set(adds)
     return Solution(
@@ -235,7 +236,7 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
         targets=tuple(results),
         points_before=(kept.t2, kept.t3),
         points_after=points,
-        cost=sum(step.cost for step in new_sites),
+        tonnes=sum(step.tonnes for step in new_sites),
         blocked_kept=kept.blocked,
         notes=tuple({"code": note.code, "site_id": note.site_id, "body_ref": note.body_ref,
                      "message": note.message} for note in economies.notes if note.site_id in new_ids),
@@ -283,11 +284,11 @@ def solution_to_json(solution: Solution) -> dict:
         "rows": solution.rows,
         "points_before": dict(zip(("t2", "t3"), solution.points_before, strict=True)),
         "points_after": dict(zip(("t2", "t3"), solution.points_after, strict=True)),
-        "cost": solution.cost,
+        "tonnes": solution.tonnes,
         "new_sites": [{
             "site_id": step.site.site_id, "facility_id": step.site.facility_id,
             "body_ref": step.site.body_ref, "slot_kind": step.site.slot_kind, "role": step.role,
-            "on_predicted_slots": step.on_predicted_slots, "t2": step.t2, "t3": step.t3, "cost": step.cost,
+            "on_predicted_slots": step.on_predicted_slots, "t2": step.t2, "t3": step.t3, "tonnes": step.tonnes,
             "adds": [{"port_site_id": item.port_site_id, "economy": item.economy,
                       "strength": item.strength, "link": item.link} for item in step.adds],
         } for step in solution.new_sites],

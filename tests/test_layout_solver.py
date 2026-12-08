@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from edfinder_api.cpe import Plan, evaluate_economies, evaluate_plan
+from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.layout_solver import (
     BadRequest,
@@ -148,11 +149,13 @@ def test_each_step_says_what_it_adds_and_what_it_earns():
         refinery = next(economy for economy in ports[world_3].economies if economy.name == "Refinery")
         (item,) = [item for item in refinery.items if hub.site.site_id in item.source_site_ids]
         assert (strong.economy, strong.strength) == ("Refinery", item.value)
-        assert (hub.t2, hub.t3) == (-1, 1) and hub.cost == 1.0
+        # A Refinery Hub takes 9,919 t of cargo, by Plan's figure for one.
+        assert (hub.t2, hub.t3, hub.tonnes) == (-1, 1, 9919)
     for step in solution.new_sites:
         result = steps[step.site.site_id]
         assert (step.t2, step.t3) == (result.reward_t2 - result.cost_t2, result.reward_t3 - result.cost_t3)
-    assert solution.cost == len(solution.new_sites)
+        assert step.tonnes == facility_cargo(step.site.facility_id).cargo.tonnes
+    assert solution.tonnes == sum(step.tonnes for step in solution.new_sites)
 
 
 def test_a_port_can_be_named_by_its_site_or_by_its_body():
@@ -370,21 +373,27 @@ def test_a_port_that_is_not_a_target_keeps_its_strongest_economy_ahead():
                for site_id in others)
 
 
-def test_a_budget_and_a_cost_table_are_kept_to():
+def test_cargo_counts_against_a_build_and_a_budget_in_tonnes_is_kept_to():
     problem, ref = real(HR_W)
-    few = solve(problem, Options(targets=hr_w_targets(ref), budget=8))
-    confirm(problem, few)
-    # Without a cost table a build costs 1: the budget is a number of builds.
-    assert len(few.new_sites) == few.cost == 8
-    # A table in the caller's own unit. Here each facility's tier from the
-    # catalogue stands in for cargo, which Plan does not hold yet (roadmap P3).
-    tiers = {facility_id: float(template.tier) for facility_id, template in CATALOGUE.items()}
-    costed = solve(problem, Options(targets=hr_w_targets(ref), costs=tiers, budget=12, cost_weight=1.0))
-    confirm(problem, costed)
-    assert costed.new_sites and costed.cost == sum(tiers[step.site.facility_id] for step in costed.new_sites) <= 12
-    assert [step.cost for step in costed.new_sites] == [tiers[step.site.facility_id] for step in costed.new_sites]
-    with pytest.raises(BadRequest, match="The cost table has no cost for: .*refinery"):
-        solve(problem, Options(targets=hr_w_targets(ref), costs={"asteroid_base": 1.0}))
+    free = solve(problem, Options(targets=hr_w_targets(ref)))
+    confirm(problem, free)
+    # Left to itself it founds world 2's port as a small outpost (18,473 t).
+    # A planetary port there would be stronger, at 216,030 t: not worth it.
+    assert free.tonnes > 150_000
+    assert not any(is_big_port(step.site.facility_id) for step in free.new_sites)
+    tight = solve(problem, Options(targets=hr_w_targets(ref), budget=150_000))
+    confirm(problem, tight)
+    assert tight.new_sites and tight.tonnes <= 150_000
+    assert all(not result.short_by for result in tight.targets)
+    # With cargo weighed ten times as heavily, less is worth hauling.
+    dear = solve(problem, Options(targets=hr_w_targets(ref), cost_weight=0.05))
+    confirm(problem, dear)
+    assert dear.tonnes < free.tonnes
+    # And weighed at nothing, strength is all that counts: more is hauled.
+    cheap = solve(problem, Options(targets=hr_w_targets(ref), cost_weight=0.0))
+    confirm(problem, cheap)
+    assert cheap.tonnes > free.tonnes
+    assert cheap.targets[0].economies["Extraction"] >= free.targets[0].economies["Extraction"]
     # World 2 has no port, and none can be founded for nothing.
     with pytest.raises(NoPlan, match="No layout meets everything asked for"):
         solve(problem, Options(targets=hr_w_targets(ref), budget=0))
@@ -410,8 +419,14 @@ def test_a_small_port_beside_another_only_when_allowed():
     # Body 9's port is an industrial outpost in orbit. No facility adds
     # Industrial from orbit; an industrial outpost nested beside it does.
     target = (Target("Industrial", body_ref=ref["9"]),)
-    plain = solve(problem, Options(targets=target))
-    nested = solve(problem, Options(targets=target, nested_ports=True))
+    # An outpost takes 18,473 t, which what it adds here is not worth: with
+    # cargo at its usual weight none is built, even when allowed.
+    weighed = solve(problem, Options(targets=target, nested_ports=True))
+    confirm(problem, weighed)
+    assert not any(step.role == "nested_port" for step in weighed.new_sites)
+    # So ask for strength whatever it takes to haul.
+    plain = solve(problem, Options(targets=target, cost_weight=0.0))
+    nested = solve(problem, Options(targets=target, cost_weight=0.0, nested_ports=True))
     _, ports = confirm(problem, nested)
     beside = [step for step in nested.new_sites if step.role == "nested_port"]
     assert beside and all(ports[step.site.site_id].role == "converted" for step in beside)
@@ -508,17 +523,20 @@ def test_a_request_is_read_strictly():
 
     options = options_from_json({
         "targets": [{"body_ref": "b", "first": "Refinery", "second": "Extraction", "lead": 1}],
-        "keep_planned": True, "budget": 150000, "costs": {"refinery": 9900}, "forbid": ["asteroid_base"],
+        "keep_planned": True, "budget": 150000, "cost_weight": 0.01, "forbid": ["asteroid_base"],
         "time_limit": 5, "threads": 2,
     })
     assert options == Options(
         targets=(Target("Refinery", "Extraction", body_ref="b", lead=1),), keep_planned=True, budget=150000,
-        costs={"refinery": 9900}, forbid=frozenset({"asteroid_base"}), time_limit=5, threads=2)
+        cost_weight=0.01, forbid=frozenset({"asteroid_base"}), time_limit=5, threads=2)
     # The defaults the owner chose on 8 December 2026.
     assert (Options().keep_planned, Options().lead, Options().use_predicted_slots) == (False, 0.5, True)
     assert options_from_json(None) == Options()
     for given, words in [
         ({"keep_planed": True}, "unknown field"),
+        # Cargo is Plan's own figure for each facility; none is handed in.
+        ({"costs": {"refinery": 9900}}, "unknown field"),
+        ({"budget": -1}, "0 or more"),
         ({"fill": "yes"}, "true or false"),
         ({"targets": [{"first": "Refinery", "port": "sideways"}]}, "main, orbital or surface"),
         ({"time_limit": 0}, "0.1 or more"),
@@ -536,9 +554,10 @@ def test_the_answer_as_json_goes_straight_back_into_plan():
     solution = solve(problem, Options(targets=hr_w_targets(ref)))
     answer = json.loads(json.dumps(solution_to_json(solution)))
     assert answer["proven"] is True and answer["points_before"] == {"t2": 7, "t3": 1}
-    assert len(answer["new_sites"]) == len(solution.new_sites) and answer["cost"] == len(solution.new_sites)
+    assert len(answer["new_sites"]) == len(solution.new_sites)
+    assert answer["tonnes"] == solution.tonnes == sum(step["tonnes"] for step in answer["new_sites"])
     assert {"site_id", "facility_id", "body_ref", "slot_kind", "role", "on_predicted_slots", "t2", "t3",
-            "cost", "adds"} == set(answer["new_sites"][0])
+            "tonnes", "adds"} == set(answer["new_sites"][0])
     assert [target["first"] for target in answer["targets"]] == ["Refinery", "Extraction", "Extraction"]
     # Its sites are the page's own shape: put back into the request, Plan
     # evaluates them as the solver said.
@@ -560,7 +579,8 @@ def test_the_command_solves_a_request_and_prints_only_its_own_words(tmp_path, ca
     printed = capfd.readouterr().out
     assert "No better layout exists for what was asked." in printed
     assert "Target at 3 (port site-07), asked for Refinery, then Extraction:" in printed
-    assert "Surface - Hub - Refinery at 3 (ground) [-1 T2, +1 T3]" in printed
+    assert " t of cargo to haul. " in printed.splitlines()[0]
+    assert "Surface - Hub - Refinery at 3 (ground) [-1 T2, +1 T3, 9,919 t]" in printed
     assert printed.rstrip().endswith(f"DONE: the result is also in {out}.")
     # HiGHS's own start-up line goes to the error stream, not into the answer.
     assert "HiGHS" not in printed

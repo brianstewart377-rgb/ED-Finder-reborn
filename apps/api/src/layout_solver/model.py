@@ -36,6 +36,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from edfinder_api.cpe import Body
+from edfinder_api.cpe.cargo import facility_cargo
 from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.mechanics import cp_rules
 
@@ -51,11 +52,10 @@ CONTRABAND = "Contraband"
 SECOND_WEIGHT = 0.5
 OTHERS_WEIGHT = 0.25
 ORDER_WEIGHT = 20.0
-# With no cost table a build costs 1, and must win more than a tenth of a
-# point of strength to be worth making. With one, the unit is the caller's
-# (tonnes): 200 tonnes for each hundredth.
-COST_WEIGHT_PER_BUILD = 10.0
-COST_WEIGHT_PER_UNIT = 0.005
+# What a build takes is Plan's own figure for it, in tonnes of cargo
+# (cpe/cargo.py). 200 tonnes have to win a hundredth of strength to be worth
+# hauling.
+TONNE_WEIGHT = 0.005
 # A build on ground slots whose count is a prediction is a guess: it has to
 # be worth half a hundredth more than the same build on counted slots.
 GUESS_WEIGHT = 0.5
@@ -157,7 +157,7 @@ class Model:
     places: dict[tuple[tuple[int, int, int], int], int]
     t2: Linear
     t3: Linear
-    cost: dict[int, float]
+    tonnes: dict[int, int]
     # For sharing out what is built ``ANYWHERE``: by kind, and by whether
     # the slot counts are predictions, those bodies and their free slots.
     shared: dict[tuple[str, bool], list[tuple[str, int]]]
@@ -318,10 +318,6 @@ class _Builder:
     def add_columns(self) -> None:
         self.free = self.capacity()
         candidates = [facility_id for facility_id in sorted(self.catalogue) if self.allowed(facility_id)]
-        if self.options.costs is not None:
-            missing = [facility_id for facility_id in candidates if facility_id not in self.options.costs]
-            if missing:
-                raise BadRequest("The cost table has no cost for: " + ", ".join(missing) + ".")
         # The bodies a watched port is at, or will be: targets, and the
         # ports that are protected. Every other body is like every other.
         watched = {item.body_ref for item in self.asked}
@@ -645,20 +641,20 @@ class _Builder:
                     self.lp.row(difference.terms, least=min(gap, lead) - gap)
             watched.append(port)
 
-    # -- cost, and the aim ------------------------------------------------------
+    # -- cargo, and the aim -----------------------------------------------------
 
-    def add_costs(self) -> dict[int, float]:
-        costs = self.options.costs
-        cost = {column: float(costs[build.facility_id]) if costs is not None else 1.0
-                for build, column in self.columns.items()}
-        weight = self.options.cost_weight
-        if weight is None:
-            weight = COST_WEIGHT_PER_BUILD if costs is None else COST_WEIGHT_PER_UNIT
-        for column, value in cost.items():
+    def add_cargo(self) -> dict[int, int]:
+        """Each build's tonnes of cargo count against it, and all of them
+        together keep to the budget. None of these is a system's first port
+        (that one is always kept), so none takes the first port's figure."""
+        tonnes = {column: facility_cargo(build.facility_id).cargo.tonnes
+                  for build, column in self.columns.items()}
+        weight = TONNE_WEIGHT if self.options.cost_weight is None else self.options.cost_weight
+        for column, value in tonnes.items():
             self.gain[column] -= weight * value
         if self.options.budget is not None:
-            self.lp.row(cost, most=self.options.budget)
-        return cost
+            self.lp.row(tonnes, most=self.options.budget)
+        return tonnes
 
 
 def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
@@ -671,7 +667,7 @@ def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
     watched = builder.add_targets()
     if options.protect_other_ports:
         builder.add_protected(watched)
-    cost = builder.add_costs()
+    tonnes = builder.add_cargo()
     return Model(builder.lp, builder.columns, dict(builder.gain), watched, builder.places,
-                 builder.t2, builder.t3, cost, builder.shared,
+                 builder.t2, builder.t3, tonnes, builder.shared,
                  {body.body_ref: number for number, body in enumerate(problem.bodies)})

@@ -77,7 +77,7 @@ def in_words(problem: Problem, solution: Solution) -> list[str]:
 
     count = len(solution.new_sites)
     lines = [
-        f"{count} new build{'' if count == 1 else 's'}, cost {solution.cost:,.0f}. "
+        f"{count} new build{'' if count == 1 else 's'}, {solution.tonnes:,} t of cargo to haul. "
         + ("No better layout exists for what was asked." if solution.proven
            else "The time ran out: this is the best layout found so far.")
         + f" Solved in {solution.seconds:.2f} s.",
@@ -106,9 +106,10 @@ def in_words(problem: Problem, solution: Solution) -> list[str]:
                      for item in step.adds if item.link != "weak")
         if step.on_predicted_slots:
             notes.append("GUESS: the ground-slot count there is a prediction")
-        points = ", ".join(f"{amount:+d} {name}" for name, amount in (("T2", step.t2), ("T3", step.t3)) if amount)
-        lines.append(f"{number:4d}. {facility(step.site.facility_id)} at {where}"
-                     + (f" [{points}]" if points else "") + ("  (" + "; ".join(notes) + ")" if notes else ""))
+        figures = [f"{amount:+d} {name}" for name, amount in (("T2", step.t2), ("T3", step.t3)) if amount]
+        figures.append(f"{step.tonnes:,} t")
+        lines.append(f"{number:4d}. {facility(step.site.facility_id)} at {where} [{', '.join(figures)}]"
+                     + ("  (" + "; ".join(notes) + ")" if notes else ""))
     return lines
 
 
