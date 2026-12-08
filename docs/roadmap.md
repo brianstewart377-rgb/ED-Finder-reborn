@@ -230,10 +230,18 @@ what is taken away:
       row (none on the Pi), keeps its row and waits, and the report says
       why. The galaxy update tool on the Pi still calls this step "the
       scoring" and needs no change; its `check-scores` now says the score
-      check is retired. Its wording goes with the code in sub-step 6.
+      check is retired. Its wording goes with the code in sub-step 7. Live
+      on the Pi since 8 December (build `15c036ee1a5e`).
    4. A few nights watched.
-   5. After a fresh full backup, migration `036` drops the four tables.
-   6. The Ratings V4 and colony-type code deleted.
+   5. The API's list of a system's bodies stops reading Ratings V4's body
+      table (built 8 December). It read a body's class there when the body's
+      own row had none, which never happened on the Pi: when the galaxy was
+      copied there, every body row with a score row was given its class
+      from it. Missed when the design was written: the list names the table,
+      so once `036` dropped it, the list would fail. Its build goes live
+      before `036`.
+   6. After a fresh full backup, migration `036` drops the four tables.
+   7. The Ratings V4 and colony-type code deleted.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes
