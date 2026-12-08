@@ -8,6 +8,9 @@
   kept only for the systems within 500 ly of an inhabited system (about 41
   million), and brought up to date every night. Nothing is worked out "on
   request".
+- One exception: Plan's layout solver (`apps/api/src/layout_solver`). It is
+  not sized for the Pi, and it works a plan out when it is asked. The owner
+  expects to run it on his gaming PC or a small server (`docs/roadmap.md`).
 
 ## How we work
 
