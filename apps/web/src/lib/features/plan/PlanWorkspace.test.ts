@@ -33,6 +33,7 @@ import {
   type PlannerSite,
 } from './model';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
+import realCargo from './__fixtures__/plan-cargo-real.json';
 import ravenLayout from './__fixtures__/raven-workspace-layout.json';
 import { RAVEN_API, RAVEN_NO_PLAN, RAVEN_UNREACHABLE } from './raven-fetch';
 import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
@@ -1916,6 +1917,43 @@ describe('planner workspace evaluation and browser state', () => {
     // present its blocked count as current, least of all for an empty plan.
     expect(buildOrderTab()).toHaveTextContent('(0)');
     expect(buildOrderTab()).not.toHaveTextContent('blocked');
+  });
+
+  it("shows the plan's cargo below the port economies once the plan is checked", async () => {
+    seedPrimary();
+    // The check's answer for a plan whose first port is still planned: the
+    // figures are a real first port's (a Scientific outpost), under this
+    // test plan's own site.
+    vi.mocked(evaluateV3Plan).mockResolvedValue({
+      ...evaluated(17),
+      cargo: {
+        source: realCargo.before_building.source,
+        first_port: {
+          ...realCargo.before_building.first_port,
+          site_id: 'imported-port',
+          facility_id: port.id,
+        },
+        tonnes: 0,
+        goods: [],
+        sites: [],
+      },
+    });
+    render(PlanWorkspaceTestHost);
+    // Nothing to show before the check has answered.
+    expect(screen.queryByTestId('plan-cargo')).toBeNull();
+    await advance(250);
+    const pane = screen.getByTestId('plan-cargo');
+    expect(
+      within(pane).getByRole('heading', { name: 'Cargo to haul' }),
+    ).toBeInTheDocument();
+    expect(within(pane).getByTestId('plan-cargo-first-port')).toHaveTextContent(
+      `Primary port: ${(21_835).toLocaleString()} t.`,
+    );
+    const economies = screen.getByRole('heading', { name: 'Port economies' });
+    expect(
+      economies.compareDocumentPosition(pane) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('keeps the last evaluation greyed when the plan is abandoned', async () => {

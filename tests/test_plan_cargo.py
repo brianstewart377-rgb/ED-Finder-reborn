@@ -6,28 +6,46 @@ Every number checked here is a cell of that sheet. The file is checked against
 the sheet's own totals (each structure's, and its combined ones), which were
 read from other cells than the amounts they add up.
 
+A plan's cargo is checked on the plan saved for a real system (the layout
+solver's fixture), through the engine and through the Plan page's own route.
+
 Needs no database.
 """
 from __future__ import annotations
 
+import asyncio
+import csv
 import json
+import os
 import sys
 from collections import Counter
 from pathlib import Path
 
+import httpx
 import pytest
+from fastapi import FastAPI
+
+os.environ.setdefault('CORS_ORIGINS', 'https://plan-cargo-test.invalid')
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'apps' / 'api' / 'src'))
 
-from edfinder_api.cpe import cargo  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.cpe import Site, cargo  # noqa: E402
 from edfinder_api.cpe.catalogue import planner_facilities  # noqa: E402
 from edfinder_api.domain import facilities  # noqa: E402
+from edfinder_api.routers import plan as plan_route  # noqa: E402
 
 FILE = ROOT / 'apps' / 'api' / 'src' / 'cpe' / 'data' / 'cargo.json'
 # The 55 goods Haul counts as construction goods. That list was made from
 # another source (BGS-Tally: THIRD_PARTY_NOTICES.md), not from the sheet.
 CONSTRUCTION_GOODS = ROOT / 'apps' / 'importer' / 'src' / 'spansh_delta' / 'construction_goods.txt'
+# Every good's name as Haul shows it.
+HAUL_GOODS = ROOT / 'apps' / 'importer' / 'src' / 'spansh_delta' / 'commodities.csv'
+# A real system and the plan saved for it: 7 sites complete, 4 being built
+# and 39 planned.
+REAL_PLAN = ROOT / 'tests' / 'fixtures' / 'layout_solver' / 'cats-paw-sector-hr-w-d1-4.json'
+SOURCE = 'Colonization Construction v3 (By DaftMav), version 3.4'
 
 
 def figures() -> dict:
@@ -128,3 +146,119 @@ def test_the_reader_reads_the_whole_file_and_what_it_gives_cannot_be_changed():
         cargo.facility_cargo('refinery').cargo.goods['steel'] = 1
     with pytest.raises(KeyError):
         cargo.facility_cargo('colony_ship')
+
+
+def test_each_good_has_the_name_haul_shows_for_it():
+    with HAUL_GOODS.open(encoding='utf-8', newline='') as handle:
+        haul = {row['symbol']: row['name'] for row in csv.DictReader(handle)}
+    names = cargo.good_names()
+    assert len(names) == 55 and all(names[symbol] == haul[symbol] for symbol in names)
+    assert (names['cmmcomposite'], names['heliostaticfurnaces']) == ('CMM Composite', 'Microbial Furnaces')
+    assert cargo.figures_source() == SOURCE
+
+
+def real_plan() -> dict:
+    return json.loads(REAL_PLAN.read_text(encoding='utf-8'))['plan']
+
+
+def as_sites(plan: dict) -> tuple[Site, ...]:
+    return tuple(Site(**site) for site in plan['sites'])
+
+
+def test_a_plans_cargo_is_what_its_planned_sites_take():
+    sites = as_sites(real_plan())
+    planned = [site for site in sites if site.status == 'planned']
+    found = cargo.plan_cargo(sites)
+    # The first port is built already, so it is not apart; nor is any site
+    # that is complete or being built counted.
+    assert found.first_port is None and sites[0].status == 'complete'
+    assert [site.site_id for site in found.sites] == [site.site_id for site in planned]
+    assert len(found.sites) == 39
+    for site, counted in zip(planned, found.sites, strict=True):
+        assert counted.facility_id == site.facility_id and counted.later_tonnes is None
+        assert counted.cargo == cargo.facility_cargo(site.facility_id).cargo
+    assert found.tonnes == sum(site.cargo.tonnes for site in found.sites) == 353_544
+    assert sum(found.goods.values()) == found.tonnes and len(found.goods) == 39
+    assert (found.goods['steel'], found.goods['aluminium'], found.goods['titanium']) == (124_331, 76_434, 35_655)
+
+
+def site(site_id: str, facility_id: str, status: str = 'planned') -> Site:
+    surface = facility_id.startswith(('surface_', 'planetary_'))
+    return Site(site_id, facility_id, 'b', 'surface' if surface else 'orbital', status)
+
+
+def test_a_planned_first_port_is_apart_at_the_first_port_figure():
+    found = cargo.plan_cargo((
+        site('first', 'coriolis_station'), site('again', 'coriolis_station'),
+        site('started', 'refinery', 'building'), site('hub', 'refinery'),
+    ))
+    # As a system's first port a Coriolis takes 70,533 t; built later, 53,723 t.
+    first = found.first_port
+    assert (first.site_id, first.cargo.tonnes, first.later_tonnes) == ('first', 70_533, 53_723)
+    assert first.cargo == cargo.facility_cargo('coriolis_station').as_first_port
+    # It is not in what the rest take. Nor is the site being built.
+    assert [(counted.site_id, counted.cargo.tonnes) for counted in found.sites] == [('again', 53_723), ('hub', 9_919)]
+    assert found.tonnes == 53_723 + 9_919
+    assert found.goods['steel'] == 14_076 + 3_720
+
+
+def test_a_first_port_with_no_first_port_figure_is_at_its_only_figure():
+    # The sheet has first-port figures for ports in orbit only.
+    found = cargo.plan_cargo((site('first', 'surface_planetary_port_outpost_civilian'),))
+    figure = cargo.facility_cargo('surface_planetary_port_outpost_civilian')
+    assert figure.as_first_port is None
+    assert (found.first_port.cargo, found.first_port.later_tonnes) == (figure.cargo, None)
+    assert (found.sites, found.tonnes, dict(found.goods)) == ((), 0, {})
+    # And a first port that is built already is not counted at all.
+    built = cargo.plan_cargo((site('first', 'coriolis_station', 'complete'), site('hub', 'refinery')))
+    assert built.first_port is None and built.tonnes == 9_919
+
+
+def ask(plan: dict) -> httpx.Response:
+    """The Plan page's own request, put to its route."""
+    async def run() -> httpx.Response:
+        limiter.reset()
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(plan_route.router)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://plan.test') as client:
+            return await client.post('/api/v1/plan/evaluate', json=plan)
+    return asyncio.run(run())
+
+
+def test_the_plan_page_is_sent_the_cargo_with_each_goods_name():
+    plan = real_plan()
+    answer = ask(plan)
+    assert answer.status_code == 200
+    found = answer.json()['cargo']
+    assert set(found) == {'source', 'first_port', 'tonnes', 'goods', 'sites'}
+    assert (found['source'], found['first_port'], found['tonnes']) == (SOURCE, None, 353_544)
+    # Good by good, most tonnes first, under the name Haul shows.
+    assert found['goods'][:3] == [
+        {'symbol': 'steel', 'name': 'Steel', 'tonnes': 124_331},
+        {'symbol': 'aluminium', 'name': 'Aluminium', 'tonnes': 76_434},
+        {'symbol': 'titanium', 'name': 'Titanium', 'tonnes': 35_655},
+    ]
+    amounts = [good['tonnes'] for good in found['goods']]
+    assert amounts == sorted(amounts, reverse=True) and sum(amounts) == 353_544 and len(amounts) == 39
+    # And each planned site's own figure, in the plan's order.
+    planned = [site for site in plan['sites'] if site['status'] == 'planned']
+    assert [(each['site_id'], each['facility_id']) for each in found['sites']] == [
+        (site['site_id'], site['facility_id']) for site in planned]
+    assert all(each['tonnes'] == cargo.facility_cargo(each['facility_id']).cargo.tonnes for each in found['sites'])
+
+
+def test_the_plan_page_is_sent_a_planned_first_port_apart():
+    # The same real layout as it stood before anything was built.
+    plan = real_plan()
+    plan['sites'] = [dict(site, status='planned') for site in plan['sites']]
+    found = ask(plan).json()['cargo']
+    first = found['first_port']
+    # Its first port is a Scientific outpost: 21,835 t as a first port,
+    # 18,473 t for the same outpost built later.
+    assert (first['site_id'], first['facility_id']) == (plan['sites'][0]['site_id'], 'orbital_outpost_scientific')
+    assert (first['tonnes'], first['later_tonnes']) == (21_835, 18_473)
+    assert sum(good['tonnes'] for good in first['goods']) == 21_835 and first['goods'][0]['name'] == 'Steel'
+    # The other 49 sites are counted without it.
+    assert len(found['sites']) == 49 and first['site_id'] not in {each['site_id'] for each in found['sites']}
+    assert found['tonnes'] == sum(each['tonnes'] for each in found['sites']) == 544_872

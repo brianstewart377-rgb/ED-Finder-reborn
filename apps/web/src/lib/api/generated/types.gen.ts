@@ -1962,6 +1962,95 @@ export type PlanBodyV1 = {
 };
 
 /**
+ * PlanCargoFirstPortV1
+ */
+export type PlanCargoFirstPortV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Later Tonnes
+     */
+    later_tonnes: number | null;
+    /**
+     * Goods
+     */
+    goods: Array<PlanCargoGoodV1>;
+};
+
+/**
+ * PlanCargoGoodV1
+ */
+export type PlanCargoGoodV1 = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+};
+
+/**
+ * PlanCargoSiteV1
+ */
+export type PlanCargoSiteV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+};
+
+/**
+ * PlanCargoV1
+ *
+ * What the sites that are still only planned take to build. Each figure
+ * is an estimate from ``source``: a real site asks a little more or less.
+ * Sites being built are not counted; Haul has what each still needs.
+ */
+export type PlanCargoV1 = {
+    /**
+     * Source
+     */
+    source: string;
+    first_port: PlanCargoFirstPortV1 | null;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Goods
+     */
+    goods: Array<PlanCargoGoodV1>;
+    /**
+     * Sites
+     */
+    sites: Array<PlanCargoSiteV1>;
+};
+
+/**
  * PlanCatalogueV1
  */
 export type PlanCatalogueV1 = {
@@ -2042,6 +2131,7 @@ export type PlanEvaluationV1 = {
         [key: string]: PlanRuleExplanationV1;
     };
     economies: PlanEconomiesV1;
+    cargo?: PlanCargoV1 | null;
 };
 
 /**

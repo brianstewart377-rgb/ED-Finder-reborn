@@ -1,0 +1,1519 @@
+{
+  "source": "The answers of Plan's own routes on 8 December 2026 for the plan saved for a real system (tests/fixtures/layout_solver/cats-paw-sector-hr-w-d1-4.json): its sites, the catalogue's entry for each facility it uses, and the cargo the check gives for the plan as saved, for the same layout with every site still planned, and for it with every site complete.",
+  "sites": [
+    {
+      "site_id": "site-01",
+      "facility_id": "orbital_outpost_scientific",
+      "body_ref": "3278620676826598283",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    },
+    {
+      "site_id": "site-02",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "252201727233624971",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    },
+    {
+      "site_id": "site-03",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "252201727233624971",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    },
+    {
+      "site_id": "site-04",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "288230524252588939",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    },
+    {
+      "site_id": "site-05",
+      "facility_id": "orbital_outpost_military",
+      "body_ref": "148100877195",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    },
+    {
+      "site_id": "site-06",
+      "facility_id": "asteroid_base",
+      "body_ref": "720576088480156555",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    },
+    {
+      "site_id": "site-07",
+      "facility_id": "surface_planetary_port_outpost_civilian",
+      "body_ref": "612489697423264651",
+      "slot_kind": "surface",
+      "status": "building",
+      "name": null
+    },
+    {
+      "site_id": "site-08",
+      "facility_id": "orbital_outpost_military",
+      "body_ref": "148100877195",
+      "slot_kind": "orbital",
+      "status": "building",
+      "name": null
+    },
+    {
+      "site_id": "site-09",
+      "facility_id": "orbital_outpost_military",
+      "body_ref": "684547291461192587",
+      "slot_kind": "orbital",
+      "status": "building",
+      "name": null
+    },
+    {
+      "site_id": "site-10",
+      "facility_id": "orbital_outpost_military",
+      "body_ref": "684547291461192587",
+      "slot_kind": "orbital",
+      "status": "building",
+      "name": null
+    },
+    {
+      "site_id": "site-11",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-12",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-13",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-14",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-15",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "3278620676826598283",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-16",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-17",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "180144133195697035",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-18",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-19",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "720576088480156555",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-20",
+      "facility_id": "extraction_facility",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-21",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "144115336176733067",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-22",
+      "facility_id": "extraction_facility",
+      "body_ref": "720576088480156555",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-23",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "144115336176733067",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-24",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "180144133195697035",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-25",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "180144133195697035",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-26",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "180144133195697035",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-27",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1116892855688760203",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-28",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "180144133195697035",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-29",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1116892855688760203",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-30",
+      "facility_id": "surface_settlement_extraction_t2_l",
+      "body_ref": "180144133195697035",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-31",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1188950449726688139",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-32",
+      "facility_id": "extraction_facility",
+      "body_ref": "180144133195697035",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-33",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1188950449726688139",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-34",
+      "facility_id": "refinery",
+      "body_ref": "612489697423264651",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-35",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "864691276556012427",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-36",
+      "facility_id": "refinery",
+      "body_ref": "612489697423264651",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-37",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "972777667612904331",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-38",
+      "facility_id": "refinery",
+      "body_ref": "612489697423264651",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-39",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1008806464631868299",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-40",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1008806464631868299",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-41",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1008806464631868299",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-42",
+      "facility_id": "asteroid_base",
+      "body_ref": "180144133195697035",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-43",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1369094434821507979",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-44",
+      "facility_id": "refinery",
+      "body_ref": "612489697423264651",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-45",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1369094434821507979",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-46",
+      "facility_id": "refinery",
+      "body_ref": "612489697423264651",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-47",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1441152028859435915",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-48",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "1441152028859435915",
+      "slot_kind": "orbital",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-49",
+      "facility_id": "surface_settlement_military_t1_m",
+      "body_ref": "684547291461192587",
+      "slot_kind": "surface",
+      "status": "planned",
+      "name": null
+    },
+    {
+      "site_id": "site-50",
+      "facility_id": "orbital_installation_comm_station",
+      "body_ref": "288230524252588939",
+      "slot_kind": "orbital",
+      "status": "complete",
+      "name": null
+    }
+  ],
+  "facilities": [
+    {
+      "id": "asteroid_base",
+      "name": "Asteroid Base",
+      "category": "port",
+      "tier": 2,
+      "allowed_location": "ringed_orbital",
+      "economy": "Extraction",
+      "is_port": true,
+      "escalating_port_tier": 2,
+      "yellow_cp_cost": 3,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 0,
+      "green_cp_generated": 1,
+      "prerequisites": [],
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+    },
+    {
+      "id": "extraction_facility",
+      "name": "Extraction",
+      "category": "extraction",
+      "tier": 2,
+      "allowed_location": "surface",
+      "economy": "Extraction",
+      "is_port": false,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 1,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 0,
+      "green_cp_generated": 1,
+      "prerequisites": [
+        [
+          "surface_settlement_extraction_t1_m",
+          "surface_settlement_extraction_t1_s",
+          "surface_settlement_extraction_t2_l"
+        ]
+      ],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "orbital_installation_comm_station",
+      "name": "Comm Station",
+      "category": "installation",
+      "tier": 1,
+      "allowed_location": "orbital",
+      "economy": null,
+      "is_port": false,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 0,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 1,
+      "green_cp_generated": 0,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "orbital_outpost_military",
+      "name": "Military",
+      "category": "port",
+      "tier": 1,
+      "allowed_location": "orbital",
+      "economy": "Military",
+      "is_port": true,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 0,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 1,
+      "green_cp_generated": 0,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "orbital_outpost_scientific",
+      "name": "Scientific",
+      "category": "port",
+      "tier": 1,
+      "allowed_location": "orbital",
+      "economy": "HighTech",
+      "is_port": true,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 0,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 1,
+      "green_cp_generated": 0,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "refinery",
+      "name": "Refinery",
+      "category": "refinery",
+      "tier": 2,
+      "allowed_location": "surface",
+      "economy": "Refinery",
+      "is_port": false,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 1,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 0,
+      "green_cp_generated": 1,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "surface_planetary_port_outpost_civilian",
+      "name": "Outpost Civilian",
+      "category": "port",
+      "tier": 1,
+      "allowed_location": "surface",
+      "economy": "Colony",
+      "is_port": true,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 0,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 1,
+      "green_cp_generated": 0,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "surface_settlement_extraction_t2_l",
+      "name": "Extraction T2 L",
+      "category": "extraction",
+      "tier": 2,
+      "allowed_location": "surface",
+      "economy": "Extraction",
+      "is_port": false,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 1,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 0,
+      "green_cp_generated": 2,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    },
+    {
+      "id": "surface_settlement_military_t1_m",
+      "name": "Military T1 M",
+      "category": "military",
+      "tier": 1,
+      "allowed_location": "surface",
+      "economy": "Military",
+      "is_port": false,
+      "escalating_port_tier": null,
+      "yellow_cp_cost": 0,
+      "green_cp_cost": 0,
+      "yellow_cp_generated": 1,
+      "green_cp_generated": 0,
+      "prerequisites": [],
+      "rule_ids": ["RB-0002"]
+    }
+  ],
+  "saved": {
+    "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+    "first_port": null,
+    "tonnes": 353544,
+    "goods": [
+      {
+        "symbol": "steel",
+        "name": "Steel",
+        "tonnes": 124331
+      },
+      {
+        "symbol": "aluminium",
+        "name": "Aluminium",
+        "tonnes": 76434
+      },
+      {
+        "symbol": "titanium",
+        "name": "Titanium",
+        "tonnes": 35655
+      },
+      {
+        "symbol": "liquidoxygen",
+        "name": "Liquid oxygen",
+        "tonnes": 22170
+      },
+      {
+        "symbol": "polymers",
+        "name": "Polymers",
+        "tonnes": 13974
+      },
+      {
+        "symbol": "cmmcomposite",
+        "name": "CMM Composite",
+        "tonnes": 11973
+      },
+      {
+        "symbol": "surfacestabilisers",
+        "name": "Surface Stabilisers",
+        "tonnes": 8115
+      },
+      {
+        "symbol": "bioreducinglichen",
+        "name": "Bioreducing Lichen",
+        "tonnes": 7488
+      },
+      {
+        "symbol": "ceramiccomposites",
+        "name": "Ceramic Composites",
+        "tonnes": 6955
+      },
+      {
+        "symbol": "structuralregulators",
+        "name": "Structural Regulators",
+        "tonnes": 6481
+      },
+      {
+        "symbol": "robotics",
+        "name": "Robotics",
+        "tonnes": 4798
+      },
+      {
+        "symbol": "copper",
+        "name": "Copper",
+        "tonnes": 3941
+      },
+      {
+        "symbol": "buildingfabricators",
+        "name": "Building Fabricators",
+        "tonnes": 3862
+      },
+      {
+        "symbol": "emergencypowercells",
+        "name": "Emergency Power Cells",
+        "tonnes": 3577
+      },
+      {
+        "symbol": "foodcartridges",
+        "name": "Food Cartridges",
+        "tonnes": 2700
+      },
+      {
+        "symbol": "insulatingmembrane",
+        "name": "Insulating Membrane",
+        "tonnes": 2552
+      },
+      {
+        "symbol": "geologicalequipment",
+        "name": "Geological Equipment",
+        "tonnes": 2346
+      },
+      {
+        "symbol": "water",
+        "name": "Water",
+        "tonnes": 2005
+      },
+      {
+        "symbol": "mutomimager",
+        "name": "Muon Imager",
+        "tonnes": 1965
+      },
+      {
+        "symbol": "computercomponents",
+        "name": "Computer Components",
+        "tonnes": 1939
+      },
+      {
+        "symbol": "fruitandvegetables",
+        "name": "Fruit and Vegetables",
+        "tonnes": 1637
+      },
+      {
+        "symbol": "evacuationshelter",
+        "name": "Evacuation Shelter",
+        "tonnes": 1495
+      },
+      {
+        "symbol": "hazardousenvironmentsuits",
+        "name": "H.E. Suits",
+        "tonnes": 1458
+      },
+      {
+        "symbol": "superconductors",
+        "name": "Superconductors",
+        "tonnes": 1362
+      },
+      {
+        "symbol": "semiconductors",
+        "name": "Semiconductors",
+        "tonnes": 773
+      },
+      {
+        "symbol": "survivalequipment",
+        "name": "Survival Equipment",
+        "tonnes": 761
+      },
+      {
+        "symbol": "advancedcatalysers",
+        "name": "Advanced Catalysers",
+        "tonnes": 560
+      },
+      {
+        "symbol": "thermalcoolingunits",
+        "name": "Thermal Cooling Units",
+        "tonnes": 515
+      },
+      {
+        "symbol": "resonatingseparators",
+        "name": "Resonating Separators",
+        "tonnes": 420
+      },
+      {
+        "symbol": "powergenerators",
+        "name": "Power Generators",
+        "tonnes": 367
+      },
+      {
+        "symbol": "waterpurifiers",
+        "name": "Water Purifiers",
+        "tonnes": 339
+      },
+      {
+        "symbol": "microcontrollers",
+        "name": "Micro Controllers",
+        "tonnes": 258
+      },
+      {
+        "symbol": "basicmedicines",
+        "name": "Basic Medicines",
+        "tonnes": 72
+      },
+      {
+        "symbol": "combatstabilisers",
+        "name": "Combat Stabilisers",
+        "tonnes": 72
+      },
+      {
+        "symbol": "battleweapons",
+        "name": "Battle Weapons",
+        "tonnes": 48
+      },
+      {
+        "symbol": "militarygradefabrics",
+        "name": "Military Grade Fabrics",
+        "tonnes": 48
+      },
+      {
+        "symbol": "reactivearmour",
+        "name": "Reactive Armour",
+        "tonnes": 48
+      },
+      {
+        "symbol": "medicaldiagnosticequipment",
+        "name": "Medical Diagnostic Equipment",
+        "tonnes": 25
+      },
+      {
+        "symbol": "nonlethalweapons",
+        "name": "Non-Lethal Weapons",
+        "tonnes": 25
+      }
+    ],
+    "sites": [
+      {
+        "site_id": "site-11",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-12",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-13",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-14",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-15",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-16",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-17",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-18",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-19",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-20",
+        "facility_id": "extraction_facility",
+        "tonnes": 9893
+      },
+      {
+        "site_id": "site-21",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-22",
+        "facility_id": "extraction_facility",
+        "tonnes": 9893
+      },
+      {
+        "site_id": "site-23",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-24",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-25",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-26",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-27",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-28",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-29",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-30",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-31",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-32",
+        "facility_id": "extraction_facility",
+        "tonnes": 9893
+      },
+      {
+        "site_id": "site-33",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-34",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-35",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-36",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-37",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-38",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-39",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-40",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-41",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-42",
+        "facility_id": "asteroid_base",
+        "tonnes": 53723
+      },
+      {
+        "site_id": "site-43",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-44",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-45",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-46",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-47",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-48",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-49",
+        "facility_id": "surface_settlement_military_t1_m",
+        "tonnes": 5684
+      }
+    ]
+  },
+  "before_building": {
+    "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+    "first_port": {
+      "site_id": "site-01",
+      "facility_id": "orbital_outpost_scientific",
+      "tonnes": 21835,
+      "later_tonnes": 18473,
+      "goods": [
+        {
+          "symbol": "steel",
+          "name": "Steel",
+          "tonnes": 6660
+        },
+        {
+          "symbol": "titanium",
+          "name": "Titanium",
+          "tonnes": 5534
+        },
+        {
+          "symbol": "cmmcomposite",
+          "name": "CMM Composite",
+          "tonnes": 4508
+        },
+        {
+          "symbol": "liquidoxygen",
+          "name": "Liquid oxygen",
+          "tonnes": 1792
+        },
+        {
+          "symbol": "water",
+          "name": "Water",
+          "tonnes": 741
+        },
+        {
+          "symbol": "ceramiccomposites",
+          "name": "Ceramic Composites",
+          "tonnes": 521
+        },
+        {
+          "symbol": "polymers",
+          "name": "Polymers",
+          "tonnes": 521
+        },
+        {
+          "symbol": "aluminium",
+          "name": "Aluminium",
+          "tonnes": 500
+        },
+        {
+          "symbol": "insulatingmembrane",
+          "name": "Insulating Membrane",
+          "tonnes": 347
+        },
+        {
+          "symbol": "copper",
+          "name": "Copper",
+          "tonnes": 242
+        },
+        {
+          "symbol": "superconductors",
+          "name": "Superconductors",
+          "tonnes": 112
+        },
+        {
+          "symbol": "foodcartridges",
+          "name": "Food Cartridges",
+          "tonnes": 94
+        },
+        {
+          "symbol": "semiconductors",
+          "name": "Semiconductors",
+          "tonnes": 68
+        },
+        {
+          "symbol": "computercomponents",
+          "name": "Computer Components",
+          "tonnes": 62
+        },
+        {
+          "symbol": "fruitandvegetables",
+          "name": "Fruit and Vegetables",
+          "tonnes": 50
+        },
+        {
+          "symbol": "waterpurifiers",
+          "name": "Water Purifiers",
+          "tonnes": 38
+        },
+        {
+          "symbol": "powergenerators",
+          "name": "Power Generators",
+          "tonnes": 19
+        },
+        {
+          "symbol": "medicaldiagnosticequipment",
+          "name": "Medical Diagnostic Equipment",
+          "tonnes": 13
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "tonnes": 13
+        }
+      ]
+    },
+    "tonnes": 544872,
+    "goods": [
+      {
+        "symbol": "steel",
+        "name": "Steel",
+        "tonnes": 181091
+      },
+      {
+        "symbol": "aluminium",
+        "name": "Aluminium",
+        "tonnes": 98824
+      },
+      {
+        "symbol": "titanium",
+        "name": "Titanium",
+        "tonnes": 75092
+      },
+      {
+        "symbol": "cmmcomposite",
+        "name": "CMM Composite",
+        "tonnes": 45658
+      },
+      {
+        "symbol": "liquidoxygen",
+        "name": "Liquid oxygen",
+        "tonnes": 37247
+      },
+      {
+        "symbol": "polymers",
+        "name": "Polymers",
+        "tonnes": 18366
+      },
+      {
+        "symbol": "ceramiccomposites",
+        "name": "Ceramic Composites",
+        "tonnes": 11304
+      },
+      {
+        "symbol": "surfacestabilisers",
+        "name": "Surface Stabilisers",
+        "tonnes": 8725
+      },
+      {
+        "symbol": "bioreducinglichen",
+        "name": "Bioreducing Lichen",
+        "tonnes": 7488
+      },
+      {
+        "symbol": "structuralregulators",
+        "name": "Structural Regulators",
+        "tonnes": 7159
+      },
+      {
+        "symbol": "copper",
+        "name": "Copper",
+        "tonnes": 6204
+      },
+      {
+        "symbol": "water",
+        "name": "Water",
+        "tonnes": 6186
+      },
+      {
+        "symbol": "insulatingmembrane",
+        "name": "Insulating Membrane",
+        "tonnes": 4864
+      },
+      {
+        "symbol": "robotics",
+        "name": "Robotics",
+        "tonnes": 4798
+      },
+      {
+        "symbol": "buildingfabricators",
+        "name": "Building Fabricators",
+        "tonnes": 4269
+      },
+      {
+        "symbol": "emergencypowercells",
+        "name": "Emergency Power Cells",
+        "tonnes": 3645
+      },
+      {
+        "symbol": "foodcartridges",
+        "name": "Food Cartridges",
+        "tonnes": 3558
+      },
+      {
+        "symbol": "computercomponents",
+        "name": "Computer Components",
+        "tonnes": 2474
+      },
+      {
+        "symbol": "superconductors",
+        "name": "Superconductors",
+        "tonnes": 2420
+      },
+      {
+        "symbol": "geologicalequipment",
+        "name": "Geological Equipment",
+        "tonnes": 2346
+      },
+      {
+        "symbol": "fruitandvegetables",
+        "name": "Fruit and Vegetables",
+        "tonnes": 2113
+      },
+      {
+        "symbol": "mutomimager",
+        "name": "Muon Imager",
+        "tonnes": 1965
+      },
+      {
+        "symbol": "evacuationshelter",
+        "name": "Evacuation Shelter",
+        "tonnes": 1699
+      },
+      {
+        "symbol": "hazardousenvironmentsuits",
+        "name": "H.E. Suits",
+        "tonnes": 1458
+      },
+      {
+        "symbol": "semiconductors",
+        "name": "Semiconductors",
+        "tonnes": 1396
+      },
+      {
+        "symbol": "survivalequipment",
+        "name": "Survival Equipment",
+        "tonnes": 816
+      },
+      {
+        "symbol": "waterpurifiers",
+        "name": "Water Purifiers",
+        "tonnes": 648
+      },
+      {
+        "symbol": "powergenerators",
+        "name": "Power Generators",
+        "tonnes": 612
+      },
+      {
+        "symbol": "advancedcatalysers",
+        "name": "Advanced Catalysers",
+        "tonnes": 560
+      },
+      {
+        "symbol": "thermalcoolingunits",
+        "name": "Thermal Cooling Units",
+        "tonnes": 515
+      },
+      {
+        "symbol": "resonatingseparators",
+        "name": "Resonating Separators",
+        "tonnes": 420
+      },
+      {
+        "symbol": "microcontrollers",
+        "name": "Micro Controllers",
+        "tonnes": 310
+      },
+      {
+        "symbol": "medicaldiagnosticequipment",
+        "name": "Medical Diagnostic Equipment",
+        "tonnes": 150
+      },
+      {
+        "symbol": "nonlethalweapons",
+        "name": "Non-Lethal Weapons",
+        "tonnes": 136
+      },
+      {
+        "symbol": "basicmedicines",
+        "name": "Basic Medicines",
+        "tonnes": 72
+      },
+      {
+        "symbol": "combatstabilisers",
+        "name": "Combat Stabilisers",
+        "tonnes": 72
+      },
+      {
+        "symbol": "terrainenrichmentsystems",
+        "name": "Land Enrichment Systems",
+        "tonnes": 68
+      },
+      {
+        "symbol": "battleweapons",
+        "name": "Battle Weapons",
+        "tonnes": 48
+      },
+      {
+        "symbol": "militarygradefabrics",
+        "name": "Military Grade Fabrics",
+        "tonnes": 48
+      },
+      {
+        "symbol": "reactivearmour",
+        "name": "Reactive Armour",
+        "tonnes": 48
+      }
+    ],
+    "sites": [
+      {
+        "site_id": "site-02",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-03",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-04",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-05",
+        "facility_id": "orbital_outpost_military",
+        "tonnes": 18473
+      },
+      {
+        "site_id": "site-06",
+        "facility_id": "asteroid_base",
+        "tonnes": 53723
+      },
+      {
+        "site_id": "site-07",
+        "facility_id": "surface_planetary_port_outpost_civilian",
+        "tonnes": 36829
+      },
+      {
+        "site_id": "site-08",
+        "facility_id": "orbital_outpost_military",
+        "tonnes": 18473
+      },
+      {
+        "site_id": "site-09",
+        "facility_id": "orbital_outpost_military",
+        "tonnes": 18473
+      },
+      {
+        "site_id": "site-10",
+        "facility_id": "orbital_outpost_military",
+        "tonnes": 18473
+      },
+      {
+        "site_id": "site-11",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-12",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-13",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-14",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-15",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-16",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-17",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-18",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-19",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-20",
+        "facility_id": "extraction_facility",
+        "tonnes": 9893
+      },
+      {
+        "site_id": "site-21",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-22",
+        "facility_id": "extraction_facility",
+        "tonnes": 9893
+      },
+      {
+        "site_id": "site-23",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-24",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-25",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-26",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-27",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-28",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-29",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-30",
+        "facility_id": "surface_settlement_extraction_t2_l",
+        "tonnes": 8535
+      },
+      {
+        "site_id": "site-31",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-32",
+        "facility_id": "extraction_facility",
+        "tonnes": 9893
+      },
+      {
+        "site_id": "site-33",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-34",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-35",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-36",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-37",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-38",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-39",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-40",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-41",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-42",
+        "facility_id": "asteroid_base",
+        "tonnes": 53723
+      },
+      {
+        "site_id": "site-43",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-44",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-45",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-46",
+        "facility_id": "refinery",
+        "tonnes": 9919
+      },
+      {
+        "site_id": "site-47",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-48",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      },
+      {
+        "site_id": "site-49",
+        "facility_id": "surface_settlement_military_t1_m",
+        "tonnes": 5684
+      },
+      {
+        "site_id": "site-50",
+        "facility_id": "orbital_installation_comm_station",
+        "tonnes": 6721
+      }
+    ]
+  },
+  "all_built": {
+    "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+    "first_port": null,
+    "tonnes": 0,
+    "goods": [],
+    "sites": []
+  }
+}

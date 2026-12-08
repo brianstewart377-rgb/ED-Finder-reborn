@@ -137,6 +137,61 @@
 .plan-haul-sites p {
   margin: 0;
 }
+/* What the planned sites take to build. */
+.plan-cargo {
+  margin-top: 1rem;
+}
+.plan-cargo p {
+  margin: 0.4rem 0;
+}
+.plan-cargo-part {
+  margin: 0.6rem 0;
+}
+.plan-cargo-part h3 {
+  margin: 0;
+}
+.plan-cargo summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+/* Good by good, most first, down each column in turn. */
+.plan-cargo-goods {
+  columns: 3 15rem;
+  column-gap: 2rem;
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.plan-cargo-goods li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid var(--line);
+  break-inside: avoid;
+}
+.plan-cargo-goods li span + span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.plan-cargo-sites {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-cargo-sites li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+.plan-cargo-sites button {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.85rem;
+}
 /* Import is a disclosure with the import choices inside it. */
 .plan-import {
   position: relative;

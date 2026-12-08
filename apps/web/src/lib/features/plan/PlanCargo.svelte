@@ -1,0 +1,183 @@
+<script lang="ts">
+  // What the plan's planned sites take to build: the tonnes of each good and
+  // the trips that is. The figures come with the plan's check. The hold size
+  // for trips is the member's own, which Haul learns from the EDMC plugin.
+  import { createQuery } from '@tanstack/svelte-query';
+  import { resolve } from '$app/paths';
+  import {
+    getHaul,
+    type PlanCargoGoodV1,
+    type PlanEvaluationV1,
+    type PlanFacilityV1,
+  } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
+  import { tonnes, tripsText } from '$lib/features/haul/haul';
+  import {
+    HAUL_HOLD_KEY,
+    allTonnes,
+    cargoStep,
+    hasCargo,
+    tripsAt,
+  } from './cargo';
+  import type { PlannerModel } from './model';
+
+  let {
+    model,
+    facilities,
+    evaluation,
+    stale = false,
+    onstep,
+  }: {
+    model: PlannerModel;
+    facilities: PlanFacilityV1[];
+    evaluation: PlanEvaluationV1 | null;
+    stale?: boolean;
+    onstep: (siteId: string) => void;
+  } = $props();
+  const id = $props.id();
+
+  const haul = createQuery(() => ({
+    queryKey: HAUL_HOLD_KEY,
+    queryFn: ({ signal }) => getHaul(signal),
+    enabled: $auth.authenticated,
+    staleTime: 60_000,
+    retry: false,
+  }));
+  const hold = $derived(
+    $auth.authenticated ? (haul.data?.hold_size_t ?? null) : null,
+  );
+  const cargo = $derived(evaluation?.cargo ?? null);
+  const first = $derived(cargo?.first_port ?? null);
+  const firstStep = $derived(
+    first
+      ? cargoStep(first.site_id, first.facility_id, model.sites, facilities)
+      : null,
+  );
+  const steps = $derived(
+    (cargo?.sites ?? []).map((site) => ({
+      ...cargoStep(site.site_id, site.facility_id, model.sites, facilities),
+      tonnes: site.tonnes,
+    })),
+  );
+
+  function trips(amount: number): string {
+    const count = tripsAt(amount, hold);
+    return count === null || hold === null
+      ? ''
+      : `About ${tripsText(count)} at your hold of ${tonnes(hold)}.`;
+  }
+</script>
+
+{#snippet goodsList(goods: PlanCargoGoodV1[], label: string)}
+  <ol class="plan-cargo-goods" aria-label={label}>
+    {#each goods as good (good.symbol)}
+      <li data-good={good.symbol}>
+        <span>{good.name}</span>
+        <span>{tonnes(good.tonnes)}</span>
+      </li>
+    {/each}
+  </ol>
+{/snippet}
+
+{#if cargo}
+  <section
+    class="plan-pane plan-cargo"
+    aria-labelledby={`${id}-title`}
+    data-testid="plan-cargo"
+  >
+    <h2 id={`${id}-title`}>Cargo to haul</h2>
+    {#if stale}<p class="plan-muted">
+        Showing the results from before your last change.
+      </p>{/if}
+    {#if !hasCargo(cargo)}
+      <p class="plan-muted" data-testid="plan-cargo-none">
+        No site in this plan is still waiting to be started, so there is no
+        cargo to count. Sites being built are not counted here;
+        <a href={resolve('/haul')}>Haul</a> has what each of those still needs.
+      </p>
+    {:else}
+      <div class:stale>
+        {#if first && firstStep}
+          <div class="plan-cargo-part" data-testid="plan-cargo-first-port">
+            <h3>The first port</h3>
+            <p>
+              <strong>{firstStep.label}: {tonnes(first.tonnes)}.</strong>
+              {#if first.later_tonnes !== null}
+                A system's first port takes more than the same port built later
+                ({tonnes(first.later_tonnes)}).
+              {/if}
+              <span data-testid="plan-cargo-first-port-trips"
+                >{trips(first.tonnes)}</span
+              >
+            </p>
+            <details>
+              <summary>Tonnes of each good ({first.goods.length} goods)</summary
+              >
+              {@render goodsList(first.goods, 'The first port, good by good')}
+            </details>
+          </div>
+        {/if}
+        {#if steps.length > 0}
+          <div class="plan-cargo-part" data-testid="plan-cargo-rest">
+            <h3>
+              {first
+                ? `The other ${steps.length === 1 ? 'planned site' : `${steps.length} planned sites`}`
+                : `The ${steps.length === 1 ? 'planned site' : `${steps.length} planned sites`}`}
+            </h3>
+            <p>
+              <strong>{tonnes(cargo.tonnes)}.</strong>
+              <span data-testid="plan-cargo-trips">{trips(cargo.tonnes)}</span>
+            </p>
+            <details open>
+              <summary>Tonnes of each good ({cargo.goods.length} goods)</summary
+              >
+              {@render goodsList(
+                cargo.goods,
+                'The planned sites together, good by good',
+              )}
+            </details>
+            <details>
+              <summary>Each site's own figure</summary>
+              <ul
+                class="plan-cargo-sites"
+                aria-label="Each planned site's own figure"
+              >
+                {#each steps as step (step.site_id)}
+                  <li data-testid={`plan-cargo-site-${step.site_id}`}>
+                    {#if step.step !== null}
+                      <button type="button" onclick={() => onstep(step.site_id)}
+                        >Step {step.step}</button
+                      >
+                    {/if}
+                    <span>{step.label}</span>
+                    <span>{tonnes(step.tonnes)}</span>
+                  </li>
+                {/each}
+              </ul>
+            </details>
+          </div>
+        {/if}
+        {#if first && steps.length > 0}
+          <p data-testid="plan-cargo-all">
+            <strong
+              >Everything planned, the first port included: {tonnes(
+                allTonnes(cargo),
+              )}.</strong
+            >
+            {trips(allTonnes(cargo))}
+          </p>
+        {/if}
+        {#if hold === null && !haul.isLoading}
+          <p class="plan-muted" data-testid="plan-cargo-no-hold">
+            Trips are counted once Haul knows your ship's hold size.
+          </p>
+        {/if}
+      </div>
+      <p class="plan-muted" data-testid="plan-cargo-source">
+        Each figure is an estimate, from {cargo.source}: a real site asks a
+        little more or less. Sites being built are not counted here;
+        <a href={resolve('/haul')}>Haul</a> has what each of those still needs.
+      </p>
+    {/if}
+  </section>
+{/if}
