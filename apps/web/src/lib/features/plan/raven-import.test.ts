@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalogue from '../../../../../api/src/domain/facility_catalogue_v1.json';
+import realData from './__fixtures__/raven-build-types-seen.json';
 import sample from './__fixtures__/raven-layout-sample.json';
 import { isPlannerSite } from './model';
 import {
@@ -7,6 +8,12 @@ import {
   matchRavenBodies,
   parseRavenLayout,
 } from './raven-import';
+
+// Every build type in real Raven Colonial data, with the number of sites that
+// carry it (the fixture says where it was read).
+const realBuildTypes: Record<string, number> = realData.build_types;
+// A category, not a kind of site: Raven's "?" on something that is not a layout.
+const kindOnly = new Set(['installation?', 'outpost?', 'settlement?']);
 
 // Original 23 import-contract entries must retain their existing mappings.
 const buildTypes = [
@@ -328,6 +335,125 @@ describe('parseRavenLayout', () => {
       ['surface_settlement_industrial_t2_l', 'surface'],
       ['planetary_port', 'surface'],
     ]);
+  });
+
+  it("imports the sites Raven names in its own way, not the sheet's", () => {
+    // Raven's name, and the number of real sites that carry it.
+    const ravenNames = [
+      ['asteroid', 514, 'asteroid_base', 'orbital'],
+      ['dodec', 847, 'dodecahedron_t3', 'orbital'],
+      ['tellus_e', 235, 'surface_hub_exploration', 'surface'],
+      ['tellus_i', 39, 'industrial_facility', 'surface'],
+      ['comus', 55, 'surface_settlement_tourism_t1_m', 'surface'],
+      ['no truss', 15, 'coriolis_station', 'orbital'],
+      ['coriolis', 9, 'coriolis_station', 'orbital'],
+    ] as const;
+    for (const [buildType, sites, facilityId, slotKind] of ravenNames) {
+      expect(realBuildTypes[buildType], buildType).toBe(sites);
+      expect(BUILD_TYPES.has(buildType), buildType).toBe(false);
+      const result = parseRavenLayout(layout({ sites: [site({ buildType })] }));
+      expect(result.warnings, buildType).toEqual([]);
+      expect(result.sites, buildType).toHaveLength(1);
+      expect(result.sites[0], buildType).toMatchObject({
+        raven_build_type: buildType,
+        facility_id: facilityId,
+        slot_kind: slotKind,
+      });
+    }
+    // The sheet's own names for these are in no real Raven site.
+    for (const sheetName of [
+      'ice',
+      'metal',
+      'rock',
+      'no_truss_dodo',
+      'tellus_a',
+      'tellus_b',
+      'comos',
+    ]) {
+      expect(realBuildTypes[sheetName], sheetName).toBeUndefined();
+    }
+  });
+
+  it('imports a site whose layout is not chosen yet as the kind of site it is', () => {
+    let undecided = 0;
+    for (const [buildType, sites] of Object.entries(realBuildTypes)) {
+      if (!buildType.endsWith('?') || kindOnly.has(buildType)) continue;
+      const chosen = parseRavenLayout(
+        layout({ sites: [site({ buildType: buildType.slice(0, -1) })] }),
+      );
+      const open = parseRavenLayout(layout({ sites: [site({ buildType })] }));
+      expect(chosen.sites, buildType).toHaveLength(1);
+      expect(open.warnings, buildType).toEqual([]);
+      expect(open.sites, buildType).toHaveLength(1);
+      // It keeps Raven's spelling, and is the facility its layouts all are.
+      expect(open.sites[0]?.raven_build_type, buildType).toBe(buildType);
+      expect(open.sites[0]?.facility_id, buildType).toBe(
+        chosen.sites[0]?.facility_id,
+      );
+      expect(open.sites[0]?.slot_kind, buildType).toBe(
+        chosen.sites[0]?.slot_kind,
+      );
+      undecided += sites;
+    }
+    expect(undecided).toBe(4700);
+    expect(realBuildTypes['euthenia?']).toBe(417);
+    const mine = parseRavenLayout(
+      layout({ sites: [site({ buildType: 'euthenia?', status: 'plan' })] }),
+    );
+    expect(mine.sites[0]).toMatchObject({
+      facility_id: 'orbital_installation_mining_outpost',
+      status: 'planned',
+    });
+  });
+
+  it('imports every build type in real Raven data, bar the six that cannot be told', () => {
+    const facilities = new Set(
+      catalogue.templates
+        .map((entry) => entry.id)
+        .filter((id) => id !== 'colony_ship'),
+    );
+    // No build type at all; a category only; and "tellus", which is the name
+    // of two different hubs.
+    const cannotBeTold = new Set(['(none)', '', ...kindOnly, 'tellus']);
+    let imported = 0;
+    let leftOut = 0;
+    for (const [buildType, sites] of Object.entries(realBuildTypes)) {
+      const result = parseRavenLayout(
+        layout({
+          sites: [
+            site({ buildType: buildType === '(none)' ? undefined : buildType }),
+          ],
+        }),
+      );
+      expect(result.ok, buildType).toBe(true);
+      if (cannotBeTold.has(buildType)) {
+        expect(result.sites, buildType).toEqual([]);
+        expect(
+          result.warnings.map((warning) => warning.code),
+          buildType,
+        ).toEqual(['unknown_build_type']);
+        leftOut += sites;
+      } else {
+        expect(result.warnings, buildType).toEqual([]);
+        expect(result.sites, buildType).toHaveLength(1);
+        expect(
+          facilities.has(result.sites[0]?.facility_id ?? ''),
+          buildType,
+        ).toBe(true);
+        imported += sites;
+      }
+    }
+    expect(realData.systems).toBe(2364);
+    expect([imported, leftOut, imported + leftOut]).toEqual([
+      49942,
+      1188,
+      realData.sites,
+    ]);
+    // Before Raven's own names and its "?" were read, 43,528 of these came in.
+    const bySheetNameOnly = Object.entries(realBuildTypes)
+      .filter(([buildType]) => BUILD_TYPES.has(buildType))
+      .reduce((sum, [, sites]) => sum + sites, 0);
+    expect(bySheetNameOnly).toBe(43528);
   });
 
   it('skips an unknown build type with a warning identifying the type and site', () => {

@@ -145,6 +145,39 @@ export const BUILD_TYPES: ReadonlyMap<
   ['eunostus', ['industrial_facility', 'surface']],
 ]);
 
+// Raven Colonial's own names, where it does not use the sheet's: each beside
+// the sheet's name for the same thing. Counted in Raven's public system data
+// (__fixtures__/raven-build-types-seen.json: 51,130 sites in 2,364 systems,
+// read on 6 and 7 December 2026).
+const RAVEN_NAMES: ReadonlyMap<string, string> = new Map([
+  // How Raven always writes these five: the sheet's names for them are in no
+  // real site.
+  ['asteroid', 'ice'], // 514 sites: an asteroid base, whichever its layout
+  ['dodec', 'no_truss_dodo'], // 847
+  ['tellus_e', 'tellus_a'], // 235: the Exploration hub's Tellus
+  ['tellus_i', 'tellus_b'], // 39: the Industrial hub's Tellus
+  ['comus', 'comos'], // 55
+  // Two other spellings a few sites carry. Two of the "no truss" sites and
+  // three of the "coriolis" ones were looked up in Spansh's data: all five
+  // are Coriolis starports.
+  ['no truss', 'no_truss'], // 15
+  ['coriolis', 'no_truss'], // 9
+]);
+
+/**
+ * What a Raven build type builds, if that can be told.
+ *
+ * Raven ends a build type with "?" while the kind of site is chosen but not
+ * its layout: "euthenia?" is a mining outpost of either layout. The layout
+ * does not change which facility it is, so such a site is imported (4,700 of
+ * the sites counted). A site with only a category ("installation?"), or with
+ * no build type at all, cannot be told and is left out with a warning.
+ */
+function ravenBuild(buildType: string) {
+  const layout = buildType.endsWith('?') ? buildType.slice(0, -1) : buildType;
+  return BUILD_TYPES.get(RAVEN_NAMES.get(layout) ?? layout);
+}
+
 const STATUSES = new Map<string, RavenImportResult['sites'][number]['status']>([
   ['plan', 'planned'],
   ['build', 'building'],
@@ -334,7 +367,7 @@ function parseLayout(input: unknown): RavenImportResult {
       typeof site.name === 'string' ? site.name.trim() : `sites[${index}]`;
     const build =
       typeof site.buildType === 'string'
-        ? BUILD_TYPES.get(site.buildType)
+        ? ravenBuild(site.buildType)
         : undefined;
     if (!build) {
       const buildType =
