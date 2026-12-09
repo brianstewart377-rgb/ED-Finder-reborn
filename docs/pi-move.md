@@ -765,8 +765,10 @@ made or agreed since, each as a reviewed migration after a fresh backup:
   the four tables of scores and colony types, the three records of how they
   were built, and the four views over them. Nothing reads or writes them
   since the nightly work changed (9 December) and the list of a system's
-  bodies stopped reading one (#211). Applied after a fresh full backup, with
-  a build that has #211 live.
+  bodies stopped reading one (#211). The rule for it: after a fresh full
+  backup, with a build that has #211 live. Applied on 9 December: read-only
+  checks that afternoon found the tables gone, the new galaxy update tool
+  in place and build `7c6295154ef0` live, with Find answering.
 
 (12 Nov) The galaxy map: the owner has chosen the Almanac map, with the
 System Map staying on Babylon, where the plan left the choice open and had
