@@ -15,6 +15,7 @@ import {
   getV3PlanCatalogue,
   listV3PlanBodies,
   getPlanSystem,
+  proposeV3Plan,
   type PlanBodiesV1,
   type PlanEvaluationV1,
   type PlanFacilityV1,
@@ -41,6 +42,7 @@ import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   evaluateV3Plan: vi.fn(),
+  proposeV3Plan: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
   listV3PlanBodies: vi.fn(),
   getPlanSystem: vi.fn(),
@@ -1917,6 +1919,23 @@ describe('planner workspace evaluation and browser state', () => {
     // present its blocked count as current, least of all for an empty plan.
     expect(buildOrderTab()).toHaveTextContent('(0)');
     expect(buildOrderTab()).not.toHaveTextContent('blocked');
+  });
+
+  it('offers to have Plan propose builds, between the port economies and the cargo', async () => {
+    seedPrimary();
+    render(PlanWorkspaceTestHost);
+    await advance(250);
+    const pane = screen.getByTestId('plan-propose');
+    expect(
+      within(pane).getByRole('heading', { name: 'Have Plan propose builds' }),
+    ).toBeInTheDocument();
+    const economies = screen.getByRole('heading', { name: 'Port economies' });
+    expect(
+      economies.compareDocumentPosition(pane) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Nothing is asked of the route until the member presses the button.
+    expect(proposeV3Plan).not.toHaveBeenCalled();
   });
 
   it("shows the plan's cargo below the port economies once the plan is checked", async () => {

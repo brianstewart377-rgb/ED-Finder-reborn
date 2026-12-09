@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import real from '$lib/features/plan/__fixtures__/plan-propose-real.json';
 import {
   ApiError,
   evaluateV3Plan,
   getPlanSystem,
   getV3PlanCatalogue,
   listV3PlanBodies,
+  proposeV3Plan,
+  type PlanProposeRequestV1,
 } from './client';
 
 const json = (body: unknown, status = 200) =>
@@ -78,5 +81,54 @@ describe('V3 planner facade', () => {
     expect(request.method).toBe('POST');
     expect(new URL(request.url).pathname).toBe('/api/v1/plan/evaluate');
     expect(await request.json()).toEqual(body);
+  });
+});
+
+describe('proposeV3Plan', () => {
+  // What the page really sent for a real plan, and what the route really
+  // answered (the fixture says how each was asked).
+  const body = real.request as PlanProposeRequestV1;
+
+  it('posts the plan and the markets, and gives the range of layouts', async () => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(json(real.answer));
+    await expect(proposeV3Plan(body)).resolves.toEqual(real.answer);
+    const request = fetch.mock.calls[0][0] as Request;
+    expect(request.method).toBe('POST');
+    expect(new URL(request.url).pathname).toBe('/api/v1/plan/propose');
+    expect(await request.json()).toEqual(body);
+  });
+
+  it("throws the route's refusal with its own words", async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json(real.refused.body, real.refused.status),
+    );
+    const error = await proposeV3Plan(body).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 400,
+      path: '/api/v1/plan/propose',
+      body: real.refused.body,
+      retryAfterSeconds: null,
+    });
+  });
+
+  it('says how long a busy route asked the page to wait', async () => {
+    const busy = {
+      detail: 'Another layout is being worked out. Try again in a moment.',
+    };
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(busy), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+      }),
+    );
+    const error = await proposeV3Plan(body).catch((error: unknown) => error);
+    expect(error).toMatchObject({
+      status: 503,
+      body: busy,
+      retryAfterSeconds: 5,
+    });
   });
 });

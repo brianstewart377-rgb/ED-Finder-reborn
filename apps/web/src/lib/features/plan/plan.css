@@ -192,6 +192,130 @@
   padding: 0.2rem 0.5rem;
   font-size: 0.85rem;
 }
+/* Have Plan propose builds: the markets asked for, the slider and its stops. */
+.plan-propose {
+  margin-top: 1rem;
+}
+.plan-propose p {
+  margin: 0.4rem 0;
+}
+.plan-propose fieldset {
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.plan-propose legend {
+  padding: 0 0.3rem;
+  font-weight: 650;
+}
+.plan-propose-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.plan-propose-ask label {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+.plan-propose-ask select {
+  max-width: min(26rem, 80vw);
+}
+.plan-propose-switches label {
+  display: block;
+  margin: 0.2rem 0;
+}
+.plan-propose-go,
+.plan-propose-take {
+  font-weight: 650;
+}
+.plan-propose-result {
+  margin-top: 0.75rem;
+}
+.plan-propose-slider {
+  margin: 0.6rem 0;
+}
+.plan-propose-slider label {
+  font-weight: 650;
+}
+.plan-propose-slider div {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.plan-propose-slider input {
+  flex: 1;
+  min-width: 8rem;
+  accent-color: var(--accent);
+}
+/* A wide table scrolls by itself; the page never does. */
+.plan-propose-table {
+  overflow-x: auto;
+}
+.plan-propose-table table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.plan-propose-table caption {
+  padding: 0.2rem 0;
+  text-align: left;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+.plan-propose-table th,
+.plan-propose-table td {
+  padding: 0.25rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.plan-propose-table th:first-child {
+  text-align: left;
+}
+.plan-propose-table tr.chosen {
+  background: var(--neon-soft);
+}
+.plan-propose-table button {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.85rem;
+}
+.plan-propose-stop {
+  margin-top: 0.75rem;
+}
+.plan-propose-stop h3 {
+  margin: 0;
+  font-weight: 650;
+}
+.plan-propose-markets,
+.plan-propose-notes {
+  margin: 0.4rem 0;
+  padding-left: 1.1rem;
+}
+.plan-propose-markets .plan-error {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.35rem;
+}
+.plan-propose summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.plan-propose-steps {
+  margin: 0.4rem 0;
+  padding-left: 2.6rem;
+  list-style: decimal;
+  font-size: 0.9rem;
+}
+.plan-propose-steps li {
+  padding: 0.15rem 0;
+}
+.plan-propose-steps li span + span {
+  display: block;
+}
 /* Import is a disclosure with the import choices inside it. */
 .plan-import {
   position: relative;

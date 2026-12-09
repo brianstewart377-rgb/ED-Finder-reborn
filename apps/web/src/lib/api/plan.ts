@@ -3,12 +3,13 @@
 // Offered to the app through ./client, like everything in this folder.
 import { ApiError } from '@ed-finder/api-client/core';
 import { parseId64 } from '@ed-finder/api-client/id64';
-import type { PlanRequestV1 } from './generated';
+import type { PlanProposeRequestV1, PlanRequestV1 } from './generated';
 import {
   evaluateV3Plan as evaluatePlanSdk,
   getV3PlanCatalogue as getPlanCatalogueSdk,
   getV3System,
   listV3PlanBodies as listPlanBodiesSdk,
+  proposeV3Plan as proposePlanSdk,
 } from './generated/sdk.gen';
 
 export const getV3PlanCatalogue = async (signal?: AbortSignal) =>
@@ -26,12 +27,12 @@ export const listV3PlanBodies = async (
     })
   ).data;
 
-export const evaluateV3Plan = async (
-  body: PlanRequestV1,
-  signal?: AbortSignal,
-) => {
-  const result = await evaluatePlanSdk({ body, throwOnError: false, signal });
-  if (result.data !== undefined) return result.data;
+/** What a refused request is thrown as: the API's error, with how long the
+ * answer asked the page to wait, where it said. */
+function refused(
+  result: { error?: unknown; response?: Response },
+  path: string,
+): ApiError & { retryAfterSeconds: number | null } {
   const header = result.response?.headers.get('Retry-After')?.trim();
   const seconds = header && /^\d+$/.test(header) ? Number(header) : null;
   const retryAfterSeconds =
@@ -39,12 +40,28 @@ export const evaluateV3Plan = async (
   const error =
     result.error instanceof ApiError
       ? result.error
-      : new ApiError(
-          result.response?.status ?? 0,
-          '/api/v1/plan/evaluate',
-          result.error,
-        );
-  throw Object.assign(error, { retryAfterSeconds });
+      : new ApiError(result.response?.status ?? 0, path, result.error);
+  return Object.assign(error, { retryAfterSeconds });
+}
+
+export const evaluateV3Plan = async (
+  body: PlanRequestV1,
+  signal?: AbortSignal,
+) => {
+  const result = await evaluatePlanSdk({ body, throwOnError: false, signal });
+  if (result.data !== undefined) return result.data;
+  throw refused(result, '/api/v1/plan/evaluate');
+};
+
+/** The range of layouts the solver proposes for a plan and the markets
+ * asked for (roadmap S5). Signed-in members only. */
+export const proposeV3Plan = async (
+  body: PlanProposeRequestV1,
+  signal?: AbortSignal,
+) => {
+  const result = await proposePlanSdk({ body, throwOnError: false, signal });
+  if (result.data !== undefined) return result.data;
+  throw refused(result, '/api/v1/plan/propose');
 };
 
 /** Identity only: Plan does not load Inspect's map, stations or ratings. */
