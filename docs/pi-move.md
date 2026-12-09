@@ -1194,6 +1194,18 @@ repo holds, and what is on record:
   modifiers, p. 55, names icy bodies only). Its release tag is now
   `cre-knowledge-v0.5.0+edfinder.1`; the CRE repo itself is unchanged. The
   planner's tests, left behind in the old repo, came over first.
+- (9 Dec) The second set of changes to the rulebook here, each agreed by the
+  owner (the survey's checks, P2 in `docs/roadmap.md`; the evidence is in
+  `docs/development/p2-rulebook-evidence.md`): T2 port costs from the sixth
+  counted port, the specialised ports' own economies, the terraformable
+  boost to Agriculture, the Dodecahedron's system score, and a record of the
+  first starport's weighting (not applied). Its release tag is now
+  `cre-knowledge-v0.5.0+edfinder.2`. The tag is part of Find's facts
+  version, so the first nightly run after the build is live starts a new
+  fill of Find's facts for every system in reach (about five days, as the
+  last one was). Find keeps answering from the finished fill and says it is
+  updating. Two of the eight fixture systems' facts changed, in Agriculture
+  only.
 
 ### The System Map look: decided (owner, 14 November)
 

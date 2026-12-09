@@ -212,7 +212,11 @@ def test_an_asteroid_belt_takes_only_an_asteroid_base():
 
 def test_points_below_zero_stop_only_the_steps_that_spend_them():
     problem, ref = real(PRAEA)
-    targets = (Target("Refinery", "Industrial", body_ref=ref["14 b"], lead=1.0),
+    # At body 14 b the standing planetary Industrial outpost reads 0.9 with the
+    # system's pristine reserves (rulebook release edfinder.2: a specialised
+    # port's own economy takes the reserve boost), so a Refinery lead of 1.0
+    # is out of reach there: the most the plan's links give is 0.95.
+    targets = (Target("Refinery", "Industrial", body_ref=ref["14 b"], lead=0.9),
                Target("Tourism", "Agriculture", body_ref=ref["7"]),
                Target("Agriculture", "Tourism", body_ref=ref["6"]))
     solution = solve(problem, Options(targets=targets))
@@ -543,7 +547,7 @@ def test_the_range_runs_from_the_cheapest_to_the_strongest_and_plan_confirms_eve
     assert any(result.short_by for result in under.targets)
     # So is the strongest. A single solve with cargo weighed at nothing is
     # worth exactly as much, and one tonne less buys a weaker layout.
-    assert strongest.tonnes == 1_081_981
+    assert strongest.tonnes == 1_151_219
     assert worth(solve(problem, Options(targets=targets, cost_weight=0.0))) == worth(strongest)
     assert worth(solve(problem, Options(targets=targets, cost_weight=0.0,
                                         budget=strongest.tonnes - 1))) < worth(strongest)
@@ -569,13 +573,15 @@ def test_with_fill_every_stop_uses_every_slot_that_can_be_used():
     under = solve(problem, Options(targets=targets, fill=True, budget=cheapest.tonnes - 1))
     assert len(under.new_sites) < 157 or any(result.short_by for result in under.targets)
     # Here the strongest layout there is fills the system anyway.
-    assert strongest.tonnes == 1_081_981
+    assert strongest.tonnes == 1_151_219
     assert strongest.tonnes == solve_stops(problem, Options(targets=targets)).stops[-1].solution.tonnes
 
 
 def test_the_range_on_the_second_real_system():
     problem, ref = real(PRAEA)
-    targets = (Target("Refinery", "Industrial", body_ref=ref["14 b"], lead=1.0),
+    # (A Refinery lead of 1.0 at 14 b is out of reach since release
+    # edfinder.2: see test_points_below_zero_stop_only_the_steps_that_spend_them.)
+    targets = (Target("Refinery", "Industrial", body_ref=ref["14 b"], lead=0.9),
                Target("Tourism", "Agriculture", body_ref=ref["7"]),
                Target("Agriculture", "Tourism", body_ref=ref["6"]),
                Target("HighTech", body_ref=ref["4"]))
@@ -632,21 +638,21 @@ def test_a_stop_that_saves_next_to_nothing_is_left_out(monkeypatch):
     found = solve_stops(problem, options)
     (only,) = found.stops
     assert found.left_out == 1 and only.strongest and not only.cheapest
-    assert (only.solution.tonnes, len(only.solution.new_sites)) == (498_359, 81)
+    assert (only.solution.tonnes, len(only.solution.new_sites)) == (498_355, 81)
     confirm(problem, only.solution)
     words = command.stops_in_words(problem, found, None)
     assert words[0].startswith("1 stop: the strongest layout, worked out in ")
     assert words[1] == "1 cheaper stop is left out: it saved under 1% of the cargo of the next stronger one."
     assert stops_to_json(found)["left_out"] == 1
 
-    # The stop left out is the cheapest way to fill the system: 4 t less, of
-    # 498,359 t, for a weaker layout. With the rule off it is there, and the
+    # The stop left out is the cheapest way to fill the system: 12 t less, of
+    # 498,355 t, for a weaker layout. With the rule off it is there, and the
     # strongest is the layout it was.
     monkeypatch.setattr(stops_module, "WORTH_SHOWING", 0.0)
     both = solve_stops(problem, options)
     cheapest, strongest = both.stops
     assert both.left_out == 0 and cheapest.cheapest and strongest.strongest
-    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (498_355, 498_359)
+    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (498_343, 498_355)
     assert worth(cheapest.solution) < worth(strongest.solution) == worth(only.solution)
     assert command.stops_in_words(problem, both, None)[0].startswith("2 stops from the cheapest to the strongest")
 
@@ -837,7 +843,7 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
     assert lines[0].startswith(f"{count} stops from the cheapest to the strongest, worked out in ")
     assert lines[1] == "Stop 1, the cheapest: 4 new builds, 41,156 t of cargo to haul."
     assert lines[2].startswith("    3: Refinery 2.40, Extraction 1.85")
-    assert f"Stop {count}, the strongest: 157 new builds, 1,081,981 t of cargo to haul." in lines
+    assert f"Stop {count}, the strongest: 157 new builds, 1,151,219 t of cargo to haul." in lines
     assert "Stop 1 in full:" in lines and "Build in this order:" in lines
     assert printed.rstrip().endswith(f"DONE: the result is also in {out}.")
     assert "HiGHS" not in printed
@@ -849,7 +855,7 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
     first, last = written["stops"][0], written["stops"][-1]
     assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
     assert first["targets"][0]["weak"] == {"Extraction": 0.05, "Military": 0.1}
-    assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_081_981)
+    assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_151_219)
     assert [stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1]] == sorted(
         stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1])
     problem, _ = real(HR_W)

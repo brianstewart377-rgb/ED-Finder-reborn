@@ -28,9 +28,10 @@ def test_runtime_rulebook_matches_its_asset_record():
     runtime = (ROOT / path).read_bytes()
 
     assert hashlib.sha256(runtime).hexdigest() == entry['sha256']
-    # CRE's release cre-knowledge-v0.5.0, with one change made here (the farm
-    # penalty for rocky ice bodies, 22 November 2026).
-    assert RULEBOOK_RELEASE == 'cre-knowledge-v0.5.0+edfinder.1'
+    # CRE's release cre-knowledge-v0.5.0, with two sets of changes made here
+    # (the farm penalty for rocky ice bodies, 22 November 2026; and the changes
+    # of 9 December 2026 set out in docs/development/p2-rulebook-evidence.md).
+    assert RULEBOOK_RELEASE == 'cre-knowledge-v0.5.0+edfinder.2'
     assert f'({RULEBOOK_RELEASE})' in entry['attribution_text']
 
 

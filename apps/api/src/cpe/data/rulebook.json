@@ -1,14 +1,14 @@
 {
   "schema": "cre-rulebook/v1",
-  "knowledge_version": "0.5.0+edfinder.1",
-  "release_tag": "cre-knowledge-v0.5.0+edfinder.1",
+  "knowledge_version": "0.5.0+edfinder.2",
+  "release_tag": "cre-knowledge-v0.5.0+edfinder.2",
   "title": "Colonisation Research Engine rulebook",
   "purpose": "A pinned, machine-readable list of Elite Dangerous colonisation rules with stable IDs, exact values and sources. Tools such as ed-finder read a tagged release of this file; a rule enters or changes here only after owner review.",
   "game_basis": {
     "community_guide": "Elite Dangerous Colonization Mega Guide 2.3.0 (31 October 2025, game version 4.2.1.2)",
-    "first_party": "Frontier: Trailblazers Update 3 (30 April 2025), update 4.1.2.101, Vanguards Patch 1 (22 August 2025)",
-    "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide or in this rulebook.",
-    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007)."
+    "first_party": "Frontier: Trailblazers Update 3 (30 April 2025), update 4.1.2.101, Vanguards Patch 1 (22 August 2025), the Dodec Update notes (FD-0004) and Frontier's staff post that revised the system-statistics weighting (FD-0005)",
+    "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide, and is not applied in this rulebook; its figures are recorded as RB-0030.",
+    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026)."
   },
   "status_vocabulary": {
     "Confirmed": "A Frontier first-party source states it, or evidence in this repository verified it in game.",
@@ -57,6 +57,32 @@
       "title": "Strong links on a body with both an orbital and a planetary port (Wregoe ZN-X c28-28 A 5, measured 2026-10)",
       "tier": "Tier 1 - in-game measurement",
       "citation_file": "evidence/EV-0007-dual-port-strong-links-wregoe-a5.md"
+    },
+    {
+      "id": "FD-0004",
+      "title": "Elite Dangerous: Dodec Update, patch notes (Frontier, colonisation balancing)",
+      "tier": "Tier 1 - Frontier first-party",
+      "citation_file": "docs/development/p2-rulebook-evidence.md",
+      "url": "https://cms.zaonce.net/en-GB/node/7233"
+    },
+    {
+      "id": "FD-0005",
+      "title": "Elite Dangerous | Update on balancing changes to system development (Frontier staff post)",
+      "tier": "Tier 1 - Frontier first-party",
+      "citation_file": "docs/development/p2-rulebook-evidence.md",
+      "url": "https://forums.frontier.co.uk/threads/643111/#post-10742026"
+    },
+    {
+      "id": "EV-0008",
+      "title": "Specialised ports, terraformable ports and port costs against 1,446 market figures (Spansh, December 2026)",
+      "tier": "Tier 1 - in-game measurement",
+      "citation_file": "docs/development/p2-rulebook-evidence.md"
+    },
+    {
+      "id": "PL-0001",
+      "title": "Other planners' published rules and readings (Raven Colonial, EDCPS), read December 2026",
+      "tier": "Tier 2 - community reference",
+      "citation_file": "docs/development/p2-rulebook-evidence.md"
     }
   ],
   "rules": [
@@ -65,7 +91,7 @@
       "topic": "scope",
       "title": "Patch scope of this rulebook",
       "status": "Extracted",
-      "statement": "These rules describe the game as documented by Mega Guide 2.3.0 and the listed Frontier notes. The 4.2.2.0 patch-note change (-70%, later -25%) is not incorporated; any figure it touches may be out of date.",
+      "statement": "These rules describe the game as documented by Mega Guide 2.3.0 and the listed Frontier notes. The guide does not incorporate the 4.2.2.0 patch-note change (-70%, later -25%). RB-0030 records its figures for the system statistics, which Plan and Find do not work out yet, so any figure that change touches may be out of date.",
       "value": {
         "kind": "scope",
         "guide_version": "2.3.0",
@@ -155,7 +181,7 @@
       "topic": "construction_points",
       "title": "Tier 2 and Tier 3 port construction-point escalation",
       "status": "Extracted",
-      "statement": "Tier 2 and Tier 3 ports after the Primary Port get more expensive in construction points as more are built: the 1st and 2nd counted ports cost the same, and every later one costs more. Ports are counted together, T2 and T3, in the order their construction starts. A T2 port (Coriolis, Asteroid Base) costs 3, 3, 5, 7, 9 yellow points as the 1st to 5th counted port, then 3+(n-2)*2. A T3 port (Orbis, Ocellus, T3 Planetary Port) costs 6, 6, 12, 18, 24 green points, then (n-1)*6. Material costs do not change.",
+      "statement": "Tier 2 and Tier 3 ports after the Primary Port get more expensive in construction points as more are built: the 1st and 2nd counted ports cost the same, and every later one costs more. Ports are counted together, T2 and T3, in the order their construction starts. A T2 port (Coriolis, Asteroid Base) costs 3, 3, 5, 7, 9 yellow points as the 1st to 5th counted port. From the 6th, the guide's formula gives 11, 13, 15; Raven Colonial's rule (the base 3 plus three-quarters of 3 for each counted port after the second, rounded down) gives 12, 14, 16, 18, 21, and this rulebook uses it until an in-game reading settles it. A T3 port (Orbis, Ocellus, T3 Planetary Port) costs 6, 6, 12, 18, 24 green points, then (n-1)*6. Material costs do not change.",
       "value": {
         "kind": "cp_port_escalation",
         "counting": "T2 and T3 ports counted together in the order construction starts; the Primary Port is not counted",
@@ -172,8 +198,26 @@
             7,
             9
           ],
-          "nth_formula": "3+(n-2)*2",
-          "formula_applies_from": 2
+          "nth_formula": "3+floor(9*(n-2)/4)",
+          "formula_applies_from": 2,
+          "guide_nth_formula": "3+(n-2)*2",
+          "from_sixth": {
+            "status": "Disputed",
+            "costs": [
+              12,
+              14,
+              16,
+              18,
+              21
+            ],
+            "guide_costs": [
+              11,
+              13,
+              15,
+              17,
+              19
+            ]
+          }
         },
         "T3": {
           "facilities": [
@@ -218,6 +262,10 @@
           "source_id": "MG-0001",
           "page": 28,
           "quote": "The cost of T3 ports increases by 6 T3 points each step, while the cost of T2 ports only increases by 2 T2 points each step"
+        },
+        {
+          "source_id": "PL-0001",
+          "note": "Raven Colonial's rule for a T2 port's cost after the second counted port, read to confirm its meaning; nothing copied."
         }
       ],
       "related": [
@@ -235,7 +283,8 @@
       "contradictions": [],
       "caveats": [
         "In the text extraction the table header reads 'Port9' and the example reads '2810 (!) Green CPs': those are 'Port' with footnote 9 and '28' with footnote 10 (30 nominally, 2 supplied by the T2 stations).",
-        "The guide's second worked example (T3, T3, T2, T2) says 16 yellow CPs where this table gives 5 + 7 = 12; the table is used here."
+        "The guide's second worked example (T3, T3, T2, T2) says 16 yellow CPs where this table gives 5 + 7 = 12; the table is used here.",
+        "From the 6th counted port the guide and Raven Colonial disagree (11 against 12). There is no in-game reading either way, so the T2 series from the 6th is marked Disputed and uses Raven Colonial's figures (EV-0008)."
       ]
     },
     {
@@ -382,8 +431,8 @@
       "id": "RB-0009",
       "topic": "economy",
       "title": "Colony-type and specialised ports",
-      "status": "Extracted",
-      "statement": "Colony-type ports take their economy from the local body (RB-0010) and its modifiers (RB-0011). Specialised ports instead have a fixed baseline strength of 0.5 (industrial and scientific ground ports) or 1.0 (several orbital versions) for their own economy, ignore the local body and its modifiers, and are affected by strong and weak links like any other port.",
+      "status": "Likely",
+      "statement": "Colony-type ports take their economy from the local body (RB-0010) and its modifiers (RB-0011). Specialised ports instead start their own economy at a fixed baseline strength: 0.5 for the planetary Industrial and Scientific outposts, 1.0 for the orbital Industrial, Scientific and Military outposts and the Asteroid Base. They ignore the local body's own economies, but that economy takes the boosts and decreases of its body and its system like any other port's own economy (RB-0018, RB-0028), and they are affected by strong and weak links as usual.",
       "value": {
         "kind": "port_families",
         "colony_type": {
@@ -411,9 +460,12 @@
           "Asteroid Base": "Extraction"
         },
         "specialised_baseline_strength": {
-          "industrial_or_scientific_ground_port": 0.5,
-          "unnamed_orbital_versions": 1.0
-        }
+          "ground_industrial_or_scientific_port": 0.5,
+          "orbital_versions": 1.0
+        },
+        "baseline_not_measured": [
+          "Orbital Criminal Outpost"
+        ]
       },
       "sources": [
         {
@@ -435,6 +487,10 @@
           "source_id": "MG-0001",
           "page": 48,
           "quote": "Affected by strong and weak links (more on this later) like any other port"
+        },
+        {
+          "source_id": "EV-0008",
+          "note": "Spansh markets of 99 specialised ports fit these baselines with the body and system boosts applied: orbital Industrial 14 of 14, Asteroid Base 8 of 8, orbital Military 32 of 33, planetary Industrial 17 of 18, planetary Scientific 10 of 14, orbital Scientific 14 of 18 (the misses are in markets read in 2025 and January 2026, or in a system with unplaced builds)."
         }
       ],
       "related": [
@@ -444,7 +500,8 @@
       "contradictions": [],
       "caveats": [
         "The extraction reads '1.012': that is 1.0 followed by footnote 12, which says 1.0 means 100% and strengths routinely go above 1.",
-        "The guide says 1.0 applies to 'several orbital versions' without naming them, so the orbital specialised ports and the Asteroid Base cannot be mapped to 0.5 or 1.0 from this rule."
+        "The guide says 1.0 applies to 'several orbital versions' without naming them. The Spansh markets in EV-0008 name them: the orbital Industrial, Scientific and Military outposts and the Asteroid Base. The Criminal outpost's Contraband is not in the market data, so its baseline is not measured.",
+        "The guide says specialised ports are not affected by their body. EV-0008 shows their own economy does take the body's and the system's boosts and decreases (the reserve level, volcanism, organics, geologicals, orbiting an Earth-like world and so on). It is the body's own economies that they do not inherit."
       ]
     },
     {
@@ -760,6 +817,10 @@
         {
           "source_id": "EV-0006",
           "quote": "Each weak link added exactly 0.05 to a port's economy."
+        },
+        {
+          "source_id": "EV-0008",
+          "note": "A converted port sending one weak link per own economy fits the Spansh markets best; four other rules (none, only its strongest economy, one per body, none from bodies without a port) each broke 113 to 269 figures that now match."
         }
       ],
       "related": [
@@ -769,7 +830,8 @@
       "contradictions": [],
       "caveats": [
         "Ports converted to supporting facilities are shielded from incoming weak links (MG-0001 page 53, footnote 19, and page 60).",
-        "Measured in game (EV-0006): the three Praea Euq WV-W b2-2 ports show Military 0.05 and Extraction 0.05 from facilities on other bodies."
+        "Measured in game (EV-0006): the three Praea Euq WV-W b2-2 ports show Military 0.05 and Extraction 0.05 from facilities on other bodies.",
+        "The guide does not say how many weak links a converted colony-type port sends. One per own economy is the rule that real markets fit (EV-0008)."
       ]
     },
     {
@@ -853,8 +915,8 @@
                   "FD-0001",
                   "MG-0001"
                 ],
-                "status": "Disputed",
-                "in_game": "not working (bugged) per MG-0001 page 55",
+                "status": "Confirmed",
+                "in_game": "works in the game: markets read from August 2026 show it (EV-0008); the guide's note that it is bugged dates from October 2025 (MG-0001 page 55)",
                 "contradiction": "C-0013"
               },
               {
@@ -1139,6 +1201,14 @@
         {
           "source_id": "EV-0006",
           "quote": "Both ports dropped by exactly 0.45 when the two farms were demolished, which fits only if a water world tidally locked within a binary pair takes the tidal-lock-to-star decrease."
+        },
+        {
+          "source_id": "EV-0008",
+          "note": "Spansh markets read from August 2026: a Coriolis on a terraformable body with organics reads Agriculture 980 (700 without the boost), another 180 (140), a planetary civilian outpost 225 (145)."
+        },
+        {
+          "source_id": "PL-0001",
+          "note": "EDCPS read a matched pair on 18 August 2026: Agriculture 0.9 on a terraformable body against 0.5 on a non-terraformable one."
         }
       ],
       "related": [
@@ -1156,11 +1226,13 @@
         "Military has no documented strong-link modifiers.",
         "'Life' on water worlds, ammonia worlds, gas giants and Earth-like worlds does not count as organics for these conditions (MG-0001 page 56, footnote 22).",
         "The Agriculture and HighTech water-world boosts are guide-only here, but the guide says they are listed in the in-game Codex and that experiments confirmed them (MG-0001 page 2, footnote 2; C-0012).",
-        "Frontier lists the terraformable Agriculture boost, but the guide reports it 'PRESENTLY BUGGED - NOT WORKING' (MG-0001 page 55), so it is marked Disputed (C-0013); do not apply it.",
         "Frontier lists the moon tidal-lock Agriculture decrease only for ports orbiting such a moon; the guide also lists ports on it (MG-0001 page 55).",
         "A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star for the Agriculture decrease (EV-0006: two farms at Praea Euq WV-W b2-2).",
         "The Water World boost to Agriculture applies to a port's own Agriculture (EV-0006: Heyerdahl Beacon and Low Town, 1.40), which supports the guide's list (C-0012); it stays Extracted for strong links until a link is measured directly.",
-        "One older observation (Spansh, 2025-05-16) is consistent with the terraformable Agriculture boost not working: Simak's Progress shows Agriculture 1.00 on a terraformable water world (EV-0006). It stays Disputed until a current-version observation exists."
+        "Frontier lists the terraformable Agriculture boost and the guide, in October 2025, reported it 'PRESENTLY BUGGED - NOT WORKING' (MG-0001 page 55). Markets read from August 2026 show it working, so it applies (C-0013, settled by EV-0008 and PL-0001).",
+        "One older observation (Spansh, 2025-05-16) shows Agriculture 1.00 on a terraformable water world (EV-0006). It was made before the fix and does not count against the boost now.",
+        "A specialised port's own economy takes these modifiers too (RB-0009, RB-0028; EV-0008).",
+        "The moon tidal-lock decrease stays as the guide and Frontier state it. One EDCPS test on 4 August 2026 found no decrease on three gas-giant moons; our own readings are for planets only (PL-0001, EV-0008)."
       ]
     },
     {
@@ -1596,7 +1668,7 @@
       "topic": "score",
       "title": "System score by facility",
       "status": "Extracted",
-      "statement": "Each completed facility adds a fixed number of points to the system score, as listed in the guide's Appendix C.",
+      "statement": "Each completed facility adds a fixed number of points to the system score, as listed in the guide's Appendix C, with the Dodecahedron starport's 15 added (the guide does not list it).",
       "value": {
         "kind": "system_scores",
         "page": 99,
@@ -1605,6 +1677,7 @@
           "Asteroid Starport": 8,
           "Ocellus Starport": 15,
           "Orbis Starport": 15,
+          "Dodecahedron Starport": 15,
           "Commercial Outpost": 3,
           "Industrial Outpost": 3,
           "Pirate Outpost": 3,
@@ -1667,6 +1740,10 @@
           "source_id": "MG-0001",
           "page": 81,
           "quote": "See Appendix C: Detailed By-Facility System Scores for detailed values by facility."
+        },
+        {
+          "source_id": "PL-0001",
+          "note": "Raven Colonial scores the Dodecahedron starport 15, as it does the Orbis and the Ocellus."
         }
       ],
       "related": [
@@ -1677,7 +1754,8 @@
       ],
       "contradictions": [],
       "caveats": [
-        "Facility names are the guide's own; the validator checks every entry against the appendix text."
+        "Facility names are the guide's own, except the Dodecahedron Starport, which the guide's appendix does not list; the validator checks every other entry against the appendix text.",
+        "The Dodecahedron's 15 is Raven Colonial's figure (PL-0001), the same as the Orbis and the Ocellus. It has not been read in the game."
       ]
     },
     {
@@ -1730,7 +1808,7 @@
       "topic": "economy",
       "title": "Modifiers also apply to a port's own economies",
       "status": "Confirmed",
-      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star.",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
       "value": {
         "kind": "own_economy_modifiers",
         "starting_strength": 1.0,
@@ -1752,6 +1830,10 @@
         {
           "source_id": "EV-0006",
           "quote": "Both ports dropped by exactly 0.45 when the two farms were demolished, which fits only if a water world tidally locked within a binary pair takes the tidal-lock-to-star decrease."
+        },
+        {
+          "source_id": "EV-0008",
+          "note": "Specialised ports' own economies fit the Spansh markets only with the body's and the system's boosts applied."
         }
       ],
       "related": [
@@ -1760,9 +1842,8 @@
       ],
       "contradictions": [],
       "caveats": [
-        "Measured on colony-type ports. Whether a specialised port's own economy takes these modifiers is not settled (RB-0009).",
+        "Measured on colony-type ports first (EV-0006), then on specialised ports (EV-0008). The terraformable Agriculture boost applies (RB-0018).",
         "No port's own economy was observed below 1.0, so whether the 0.1 floor for strong links (RB-0019) also applies here is not known.",
-        "The terraformable Agriculture boost stays off (RB-0018, C-0013).",
         "The current-version cases are the journal observations of October 2026; the Spansh cases date from 2025-05 to 2026-10 (EV-0006)."
       ]
     },
@@ -1806,6 +1887,67 @@
       "caveats": [
         "Measured on one body with a Tier 3 orbital port and a Tier 3 planetary port (Wregoe ZN-X c28-28 A 5, EV-0007). Lower-tier and specialised planetary ports are expected to behave the same but are not measured.",
         "The guide's footnote 20 (MG-0001 page 55) says links form with both ports; the measurement shows orbital facilities link to the orbital port only (C-0014)."
+      ]
+    },
+    {
+      "id": "RB-0030",
+      "topic": "system_stats",
+      "title": "Weighting of the first starport and of later facilities in the system's statistics",
+      "status": "Confirmed",
+      "statement": "The first starport in a system has more weight than later facilities in what building adds to the system's development level, security, standard of living, tech level and wealth: +40%, +40%, +40%, +20% and +40% for the first starport, and -10%, -10%, -20%, -25% and -25% for each later facility. This rulebook records the figures; Plan and Find do not use them until the system statistics are built.",
+      "value": {
+        "kind": "system_stat_weighting",
+        "unit": "percent",
+        "applied_by_engine": false,
+        "initial_starport": {
+          "development_level": 40,
+          "security": 40,
+          "standard_of_living": 40,
+          "tech_level": 20,
+          "wealth": 40
+        },
+        "later_facilities": {
+          "development_level": -10,
+          "security": -10,
+          "standard_of_living": -20,
+          "tech_level": -25,
+          "wealth": -25
+        },
+        "later_facilities_before_the_revision": {
+          "development_level": -60,
+          "security": -20,
+          "standard_of_living": -52,
+          "tech_level": -66,
+          "wealth": -70
+        },
+        "initial_starport_before_the_revision": {
+          "development_level": 20
+        }
+      },
+      "sources": [
+        {
+          "source_id": "FD-0004",
+          "quote": "The initial Starport will have more weight in affecting these values, as below"
+        },
+        {
+          "source_id": "FD-0004",
+          "quote": "Development level: +40%"
+        },
+        {
+          "source_id": "FD-0005",
+          "note": "Frontier's staff post that revised the figures: development level for later facilities -10% (was -60%), security -10% (was -20%), standard of living -20% (was -52%), tech level -25% (was -66%), wealth -25% (was -70%); the first starport's development level +40% (was +20%). Read on 9 December 2026 from a copy of the post."
+        },
+        {
+          "source_id": "PL-0001",
+          "note": "Raven Colonial and EDCPS use the same figures."
+        }
+      ],
+      "related": [],
+      "contradictions": [],
+      "caveats": [
+        "The notes say 'initial Starport'. They do not say whether an Outpost counts as the first starport. Not settled.",
+        "Recorded for the system statistics work (roadmap P4); nothing in Plan or Find reads it yet.",
+        "The page of the patch notes could not be opened on 9 December 2026; the first two quotes are from its search extract, and the revised figures were read from the staff post's copy."
       ]
     }
   ]
