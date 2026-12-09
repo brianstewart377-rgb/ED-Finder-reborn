@@ -58,33 +58,26 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       the stations whose market changed are
                                       written; a run cut short carries on the
                                       next night.
-    python3 galaxy_update.py check-scores
-                                      work scores out again from the file on
-                                      disk and compare them with the stored
-                                      ones. Read only.
-    python3 galaxy_update.py score    give new scores to the systems on the
-                                      waiting list. Needs no file: everything
-                                      the scores use is in the database.
-                                      Where migration 031 is applied it keeps
-                                      Find's facts for each system up to date
-                                      too, and carries their first fill on for
-                                      up to 2 hours (spansh_delta.economy_facts).
+    python3 galaxy_update.py score    the Find-row update: write the Find row
+                                      of each system on the waiting list again,
+                                      from the galaxy tables (python -m
+                                      spansh_delta.find_rows apply). Needs no
+                                      file: everything it uses is in the
+                                      database. Where migration 031 is applied
+                                      it keeps Find's facts for each system up
+                                      to date too, and carries their first
+                                      fill on for up to 2 hours
+                                      (spansh_delta.economy_facts).
                                       Once that fill has finished it writes
                                       Find's ranked lists across the band
                                       afresh (spansh_delta.economy_top;
                                       migration 033).
-    python3 galaxy_update.py colony-types
-                                      score every system's colony types again
-                                      with the rule the app now runs, from the
-                                      score inputs already stored. Once, after
-                                      a deploy that changes that rule (the
-                                      release notes say so). Can be stopped
-                                      and run again; it carries on.
     python3 galaxy_update.py reach    work out afresh which systems are within
                                       500 ly and 250 ly of an inhabited system
                                       (the Pi; migration 028). Needed once
-                                      before the scoring can run there; after
-                                      that the scoring does it each week.
+                                      before the Find-row update can run
+                                      there; after that it does this itself
+                                      each week.
     python3 galaxy_update.py speed-trial
                                       time the planner's economy rules on
                                       20,000 systems within 500 ly taken at
@@ -99,9 +92,8 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       galaxy tables alone, with no Ratings V4
                                       table, and compare each with the row
                                       stored (--limit N: another number).
-                                      Systems on the waiting list for new
-                                      scores are left out
-                                      (python -m spansh_delta.find_rows).
+                                      Systems on the waiting list are left
+                                      out (python -m spansh_delta.find_rows).
                                       Read only; minutes, not hours.
     python3 galaxy_update.py check-parents
                                       say how many bodies imported before
@@ -122,25 +114,27 @@ first update was given the one-day file by hand. catch-up brings it back.)
                                       another day) to a file here (python -m
                                       spansh_delta.recent), then applies that
                                       file the way `run` applies Spansh's,
-                                      scores included. Run again after a stop,
-                                      it carries on from the saved file. With
-                                      --limit N it only tries the first N
-                                      systems, and applies nothing.
+                                      Find rows included. Run again after a
+                                      stop, it carries on from the saved
+                                      file. With --limit N it only tries the
+                                      first N systems, and applies nothing.
 
 These three read Spansh's whole-galaxy file (galaxy.json.gz, about 120 GB) as
 it downloads, so it is never kept on disk (catch-up keeps the systems it saves,
 about a tenth of it, until they are applied); EDFINDER_GALAXY_URL gives another
 file. They take many hours (with --limit 1000000, minutes). fill-parents
-changes only what each body orbits, where we hold that as unknown, and
-re-scores nothing. Neither it nor catch-up runs at the same time as the
-update: a nightly run that starts meanwhile stops and says so. So stop the
+changes only what each body orbits, where we hold that as unknown, and puts
+no system on the waiting list. Neither it nor catch-up runs at the same time
+as the update: a nightly run that starts meanwhile stops and says so. So stop the
 timer first (sudo systemctl stop edfinder-galaxy-update.timer) and start it
 again after.
 
-Every system the update changes goes on a waiting list for new scores. When
-EDFINDER_GALAXY_SCORES is "on", `run` also works through that list each time,
-whether or not Spansh had anything new. So a night when the scoring fails is
-made up by the next run.
+Every system the update changes goes on a waiting list. When
+EDFINDER_GALAXY_SCORES is "on", `run` also works through that list each time
+(the Find-row update, `score`), whether or not Spansh had anything new. So a
+night when that fails is made up by the next run. (The setting keeps the name
+it had when the step gave each system new scores, until step 8 of the ratings
+rebuild retired them.)
 
     --limit N    stop after N systems (for timing a very big file)
     --since D    catch-up: save the systems changed on or after this day
@@ -213,7 +207,7 @@ DEFAULTS: Dict[str, str] = {
     # edfinder_deploy.py). The file is passed to docker, never read here.
     "EDFINDER_NETWORK": "edfinder-v3-production",
     "EDFINDER_API_ENV_FILE": "/etc/ed-finder/v3-production/api.env",
-    # "on": `run` also gives new scores to the systems on the waiting list.
+    # "on": `run` also writes the Find rows of the systems on the waiting list.
     "EDFINDER_GALAXY_SCORES": "off",
     # Where the state refresh keeps Spansh's stations file (as in
     # state_refresh.py), for `markets`.
@@ -378,8 +372,8 @@ class Settings:
 
     @property
     def usual_file(self) -> str:
-        """The file to look for on disk, and the one check-scores fetches, when the
-        file the last update applied is not here."""
+        """The file to look for on disk when the file the last update applied is
+        not here."""
         return fetch.file_name(self.url) if self.url else WEEK_FILE
 
     @property
@@ -630,14 +624,12 @@ def connection_rules(settings: Settings) -> List[str]:
 
 
 # What each command runs inside the container: the module, its mode, and
-# whether it reads the Spansh file. The scoring works from the database.
+# whether it reads the Spansh file. The Find-row update works from the database.
 JOBS = {
     "check": ("spansh_delta.apply", "check", True),
     "run": ("spansh_delta.apply", "apply", True),
-    "check-scores": ("spansh_delta.scores", "check", True),
-    "score": ("spansh_delta.scores", "apply", False),
+    "score": ("spansh_delta.find_rows", "apply", False),
     "reach": ("spansh_delta.reach", "rebuild", False),
-    "colony-types": ("spansh_delta.colony_types", "apply", False),
     # Read only: times the planner's rules on a sample of the database.
     "speed-trial": ("spansh_delta.speed_trial", "run", False),
     # Read only: Find rows built from the galaxy tables alone, compared with
@@ -719,8 +711,8 @@ def run_job(settings: Settings, command_name: str, version: Dict[str, Any],
         if route == "app" and not os.path.isfile(settings.api_env_file):
             raise UpdateError("the API's settings file %s was not found" % settings.api_env_file)
         say("Running the %s from %s ..." % (
-            {"run": "update", "score": "scoring", "reach": "work on reach",
-             "colony-types": "colony type scoring", "speed-trial": "speed trial",
+            {"run": "update", "score": "Find-row update", "reach": "work on reach",
+             "speed-trial": "speed trial",
              "check-find-rows": "check of Find rows",
              "fill-parents": "fill-in of parents",
              "catch-up-save": "first half of the catch-up",
@@ -880,7 +872,7 @@ def catch_up(settings: Settings, since: Optional[date], limit: Optional[int]) ->
     say("The galaxy is now up to date with Spansh's file of %s. The saved file is removed."
         % when_text(made))
     if settings.scores:
-        return finished(run_job(settings, "score", version, None), "scoring")
+        return finished(run_job(settings, "score", version, None), "Find-row update")
     return 0
 
 
@@ -895,14 +887,11 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
 
         if mode == "score":
             # The waiting list is in the database, and so is everything the
-            # scores are worked out from. No file is needed.
-            return finished(run_job(settings, "score", {}, limit), "scoring")
+            # Find rows are written from. No file is needed.
+            return finished(run_job(settings, "score", {}, limit), "Find-row update")
         if mode == "reach":
             # Everything reach is worked out from is in the database too.
             return finished(run_job(settings, "reach", {}, None), "work on reach")
-        if mode == "colony-types":
-            # So is everything colony types are worked out from.
-            return finished(run_job(settings, "colony-types", {}, limit), "colony type scoring")
         if mode == "speed-trial":
             # Read only, from the database. Under the lock, so it never runs
             # beside a nightly update and its times are not thrown off.
@@ -919,29 +908,17 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
             say("Reading %s as it downloads. This takes hours." % url)
             return finished(run_job(settings, mode, {}, limit, url),
                             "fill-in" if mode == "fill-parents" else "check")
-        if mode == "check-scores":
-            # Compared with the file already here, normally the one the last
-            # update applied, so nothing is fetched.
-            name = file_on_disk(settings)
-            if name:
-                version = fetch.read_record(settings.path(name + ".version"))
-                make_readable(settings, name)
-                return finished(run_job(settings, mode, version, limit, name), "check")
-            say("Asking Spansh what is new ...")
-            url = settings.url or settings.source + WEEK_FILE
-            version, applied = fetch.remote_version(url), False
-        else:
-            say("Asking Spansh what is new ...")
-            url, version, applied = choose(settings)
-            if mode == "run" and settings.url and not applied:
-                check_reach(settings, url, version)
-            if mode == "run" and limit is None and applied:
-                if not settings.scores:
-                    say("Spansh has published nothing new since the last update. Nothing to do.")
-                    return 0
-                say("Spansh has published nothing new since the last update. "
-                    "Looking at the waiting list for new scores ...")
-                return finished(run_job(settings, "score", version, None), "scoring")
+        say("Asking Spansh what is new ...")
+        url, version, applied = choose(settings)
+        if mode == "run" and settings.url and not applied:
+            check_reach(settings, url, version)
+        if mode == "run" and limit is None and applied:
+            if not settings.scores:
+                say("Spansh has published nothing new since the last update. Nothing to do.")
+                return 0
+            say("Spansh has published nothing new since the last update. "
+                "Looking at the waiting list ...")
+            return finished(run_job(settings, "score", version, None), "Find-row update")
 
         name = fetch.file_name(url)
         target = settings.path(name)
@@ -965,7 +942,7 @@ def cmd_apply(settings: Settings, mode: str, limit: Optional[int],
         if not settings.url:
             tidy(settings, name)
         if settings.scores:
-            return finished(run_job(settings, "score", version, None), "scoring")
+            return finished(run_job(settings, "score", version, None), "Find-row update")
     return 0
 
 
@@ -980,10 +957,10 @@ def finished(code: int, what: str) -> int:
 def cmd_status(settings: Settings) -> int:
     say(describe(query(settings, LAST_RUN_SQL)))
     try:
-        say("%s systems are waiting for new scores." % query(settings, WAITING_SQL)[0][0])
+        say("%s systems are on the waiting list." % query(settings, WAITING_SQL)[0][0])
     except (UpdateError, IndexError):
-        say("The list of systems waiting for new scores does not exist yet (migration 026).")
-    say("Scoring after each update is switched %s." % ("on" if settings.scores else
+        say("The waiting list does not exist yet (migration 026).")
+    say("The Find-row update after each update is switched %s." % ("on" if settings.scores else
         "off (EDFINDER_GALAXY_SCORES in deploy.conf)"))
     try:
         reach = query(settings, REACH_SQL)
@@ -992,7 +969,7 @@ def cmd_status(settings: Settings) -> int:
     if reach is None:
         say("Reach is not kept in this database (migration 028 has not been applied).")
     elif not reach or len(reach[0]) != 4:
-        say("Reach has not been worked out yet. The scoring will not run until it has: "
+        say("Reach has not been worked out yet. The Find-row update will not run until it has: "
             "python3 galaxy_update.py reach")
     else:
         when, anchors, systems, near = reach[0]
@@ -1007,7 +984,7 @@ def cmd_status(settings: Settings) -> int:
         say("Find's facts for each system are not kept in this database (migration 031 has not "
             "been applied).")
     elif not facts or len(facts[0]) != 5:
-        say("Find's facts for each system: no fill has started yet. The next scoring run starts it.")
+        say("Find's facts for each system: no fill has started yet. The next Find-row update starts it.")
     else:
         version, started, ended, done, in_reach = facts[0]
         say("Find's facts for each system: the fill for %s started %s UTC, %s." % (
@@ -1022,7 +999,7 @@ def cmd_status(settings: Settings) -> int:
         say("Find's lists across the band are not kept in this database (migration 033 has not "
             "been applied).")
     elif not lists or len(lists[0]) != 4:
-        say("Find's lists across the band: not made yet. The scoring makes them after each run, "
+        say("Find's lists across the band: not made yet. The Find-row update makes them after each run, "
             "once the first fill of Find's facts has finished.")
     else:
         version, written, depth, places = lists[0]
@@ -1063,9 +1040,8 @@ def cmd_status(settings: Settings) -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fetch Spansh's file of recent changes to the galaxy and apply it.")
-    parser.add_argument("command", choices=("check", "run", "status", "check-scores", "score", "reach",
-                                            "colony-types", "speed-trial", "check-find-rows",
-                                            "check-parents",
+    parser.add_argument("command", choices=("check", "run", "status", "score", "reach",
+                                            "speed-trial", "check-find-rows", "check-parents",
                                             "fill-parents", "catch-up", "markets"))
     parser.add_argument("--limit", type=int, default=None,
                         help="stop after this many systems (for timing a very big file); "

@@ -6,7 +6,9 @@ Ratings V4's table (v3_derived.body_mechanics): its class, spectral class,
 tidal lock, volcanism, whether it is terraformable, and its reserve. The
 slot predictions took the class from there too. Now the page makes them from
 the galaxy tables (plan_economy_facts.galaxy_body_facts), so retiring Ratings
-V4 cannot break it.
+V4 did not break it. Migration 036 dropped Ratings V4's tables; the facts they
+held for these bodies were kept first (tests/test_galaxy_scores.py), and are
+what the page's facts are compared with.
 
 Runs on PostgreSQL 18 with every migration applied; needs
 RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
@@ -29,16 +31,6 @@ from tests.test_galaxy_scores import galaxy, template  # noqa: E402,F401
 from tests.test_galaxy_update import SOL, fill_classes  # noqa: E402
 from tests.test_reach import pi  # noqa: E402,F401
 
-RATINGS_V4_FACTS = """
-SELECT body_pk, body_class, spectral_class, volcanism, terraformable, tidally_locked, reserve_level
-  FROM v3_derived.body_mechanics
- WHERE derived_generation_id = (
-           SELECT c.derived_generation_id
-             FROM v3_meta.current_derived_generation c
-             JOIN v3_meta.derived_generation d USING (derived_generation_id)
-            WHERE d.lifecycle_state = 'PUBLISHED')
-   AND system_id64 = %s
-"""
 FACTS = ("body_class", "spectral_class", "volcanism", "terraformable", "tidally_locked", "reserve_level")
 
 
@@ -49,8 +41,8 @@ def test_the_galaxy_tables_give_every_fact_ratings_v4_gave(pi):  # noqa: F811
     for system_id in sorted(pi.records):
         rows = speed_trial.read(pi.connection, pi.schema, [system_id])[system_id]
         ours = galaxy_body_facts(rows.bodies, rows.rings)
-        ratings_v4 = {row[0]: dict(zip(FACTS, row[1:], strict=True))
-                      for row in pi.connection.execute(RATINGS_V4_FACTS, (system_id,))}
+        ratings_v4 = {body_pk: {fact: kept[fact] for fact in FACTS}
+                      for body_pk, kept in pi.ratings_v4[system_id].items()}
         assert ours == ratings_v4, system_id
         compared += len(ours)
     # Every body of the twelve systems that is still there, but for the
@@ -62,7 +54,7 @@ def test_the_plan_page_has_its_facts_with_ratings_v4_gone(pi):  # noqa: F811
     from edfinder_api.routers import plan
 
     fill_classes(pi.connection, pi.schema, pi.records.values())
-    pi.connection.execute("ALTER TABLE v3_derived.body_mechanics RENAME TO body_mechanics_gone")
+    assert pi.one("SELECT to_regclass('v3_derived.body_mechanics')") == (None,)
     pi.connection.execute(
         "ALTER TABLE v3_meta.current_derived_generation RENAME TO current_derived_generation_gone")
 

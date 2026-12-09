@@ -759,7 +759,14 @@ made or agreed since, each as a reviewed migration after a fresh backup:
   is removed from one table; no row is read or written. It is the first
   database step of retiring Ratings V4 ("Ratings rebuild — design", "Step 8,
   the last part"), and is applied before the nightly work changes: the build
-  that is live does not notice it.
+  that is live does not notice it. Applied by 9 December (that night every
+  newly found system got its Find row, which the rule would have refused).
+- `036` (built 9 December): Ratings V4's tables go, about 89 GB on the Pi:
+  the four tables of scores and colony types, the three records of how they
+  were built, and the four views over them. Nothing reads or writes them
+  since the nightly work changed (9 December) and the list of a system's
+  bodies stopped reading one (#211). Applied after a fresh full backup, with
+  a build that has #211 live.
 
 (12 Nov) The galaxy map: the owner has chosen the Almanac map, with the
 System Map staying on Babylon, where the plan left the choice open and had

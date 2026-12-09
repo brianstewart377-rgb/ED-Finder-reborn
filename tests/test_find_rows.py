@@ -3,19 +3,19 @@ the query, the nightly work that writes the rows, and the read-only check that
 compares such rows with the rows stored. "Ratings rebuild — design", "Step 8,
 the last part".
 
-The galaxy is the twelve real fixture systems with the scores, colony types
-and Find rows the frozen build code made for them (tests/test_galaxy_scores.py),
-and with each body's class filled in as the copy to the Pi filled it: from the
-body's score row. That is the Pi as it was before the nightly work changed.
+The galaxy is the twelve real fixture systems with the Find rows the frozen
+build code made for them (tests/test_galaxy_scores.py), and with each body's
+class filled in as the copy to the Pi filled it: from the body's score row.
+Ratings V4's tables, the score rows among them, are then dropped by migration
+036, as on the Pi.
 
 For every one of the twelve, the new way gives the Find row stored, in every
 column but Ratings V4's own two numbers. The nightly work writes a waiting
-system's row afresh that way and takes it off the waiting list, writes no
-Ratings V4 table, and leaves every other system alone; a system the galaxy does
-not hold, or one with a body whose class is not in its row, or one whose row
-the database refuses, stays on the list with the reason, and does not stop
-the others. Where reach is kept, tests/test_reach.py tests what the nightly
-work does with it.
+system's row afresh that way and takes it off the waiting list, and leaves
+every other system alone; a system the galaxy does not hold, or one with a
+body whose class is not in its row, or one whose row the database refuses,
+stays on the list with the reason, and does not stop the others. Where reach
+is kept, tests/test_reach.py tests what the nightly work does with it.
 
 The check, on a copy that keeps reach as the Pi does, finds every row the same
 and writes nothing; it leaves out the systems on the waiting list, names a row
@@ -44,9 +44,7 @@ sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 
 from spansh_delta import apply as galaxy_update  # noqa: E402
 from spansh_delta import find_rows  # noqa: E402
-from spansh_delta import scores  # noqa: E402
-from tests.helpers import finder_seed  # noqa: E402
-from tests.test_galaxy_scores import ANNOUNCE, SCORE_TABLES, template  # noqa: E402,F401  (the shared fixture)
+from tests.test_galaxy_scores import ANNOUNCE, template  # noqa: E402,F401  (the shared fixture)
 from tests.test_galaxy_update import (  # noqa: E402
     HD_38179, SEPTEMBER, SMOJOO, SOL, THAILE, Galaxy, _environment, as_new_system, carrier_from, queue, run,
 )
@@ -58,8 +56,6 @@ KINDS = ("elw_count", "ww_count", "ammonia_count", "terraformable_count", "gas_g
          "black_hole_count", "neutron_count", "white_dwarf_count", "other_star_count")
 # A system found for the first time: a real one under a new identity.
 NEWCOMER = 99158872029
-# The four Ratings V4 tables, which the nightly work no longer writes.
-RATINGS_V4 = SCORE_TABLES[:4]
 # A planet class, and the count it goes into.
 CLASS_COUNTS = {"Rocky body": "rocky_count", "High metal content world": "hmc_count",
                 "Icy body": "icy_count", "Rocky ice body": "rocky_ice_count",
@@ -219,7 +215,6 @@ def test_the_waiting_list_gets_its_find_rows_from_the_galaxy_tables_alone(withou
     galaxy, real = without_reach, sorted(without_reach.records)
     run(galaxy, tmp_path, galaxy.records.values())
     assert len(queue(galaxy)) == 12
-    ratings_v4 = rows_of(galaxy, RATINGS_V4)
     others = rows_of(galaxy, ["system_search"], "NOT (system_id64 = ANY(%s))", real)
 
     report = nightly(galaxy)
@@ -236,8 +231,7 @@ def test_the_waiting_list_gets_its_find_rows_from_the_galaxy_tables_alone(withou
     # Maia's stations (45 fleet carriers among them) now count in Find.
     assert find_row(galaxy, MAIA)["station_count"] == galaxy.one(
         "SELECT count(*) FROM {s}.stations WHERE system_id64 = %s AND lifecycle_state = 'ACTIVE'", MAIA)[0] > 45
-    # Not a row of Ratings V4 was written, and no other system's Find row.
-    assert rows_of(galaxy, RATINGS_V4) == ratings_v4
+    # No other system's Find row was written.
     assert rows_of(galaxy, ["system_search"], "NOT (system_id64 = ANY(%s))", real) == others
     text = "\n".join(report.lines())
     assert "Systems taken from the waiting list:" in text and "Find rows written:" in text
@@ -257,14 +251,14 @@ def test_the_waiting_list_gets_its_find_rows_from_the_galaxy_tables_alone(withou
 def test_systems_that_are_not_waiting_are_left_exactly_as_they_are(without_reach, tmp_path):
     galaxy = without_reach
     run(galaxy, tmp_path, [galaxy.records[HD_38179]])
-    others = rows_of(galaxy, SCORE_TABLES, "system_id64 <> %s", HD_38179)
+    others = rows_of(galaxy, ["system_search"], "system_id64 <> %s", HD_38179)
     report = nightly(galaxy)
     assert (report.systems_read, report.written, report.still_waiting) == (1, 1, 0)
-    assert rows_of(galaxy, SCORE_TABLES, "system_id64 <> %s", HD_38179) == others
+    assert rows_of(galaxy, ["system_search"], "system_id64 <> %s", HD_38179) == others
 
 
 @pytest.mark.db
-def test_a_system_found_for_the_first_time_gets_a_find_row_and_no_scores(without_reach, tmp_path):
+def test_a_system_found_for_the_first_time_gets_a_find_row(without_reach, tmp_path):
     galaxy = without_reach
     new = as_new_system(galaxy.records[HD_38179], NEWCOMER, "Test Sector AA-A a1")
     run(galaxy, tmp_path, [new, galaxy.records[HD_38179]])
@@ -277,9 +271,6 @@ def test_a_system_found_for_the_first_time_gets_a_find_row_and_no_scores(without
     where = {"system_id64", "name", "x_ly", "y_ly", "z_ly", "position_ly", "galaxy_region_id", "region_name"}
     assert {column: value for column, value in row.items() if column not in where} \
         == {column: value for column, value in original.items() if column not in where}
-    # No row in any Ratings V4 table: the nightly work keeps none.
-    assert {table: galaxy.one(f"SELECT count(*) FROM v3_derived.{table} WHERE system_id64 = %s",
-                              NEWCOMER)[0] for table in RATINGS_V4} == dict.fromkeys(RATINGS_V4, 0)
 
 
 @pytest.mark.db
@@ -338,13 +329,11 @@ def test_a_system_a_carrier_left_gets_its_find_row_written_again(without_reach, 
     run(galaxy, tmp_path, [arrived], made_at=SEPTEMBER + timedelta(days=1))
     listed = queue(galaxy)
     assert listed[THAILE] == ["stations"] and "stations" in listed[HD_38179]
-    ratings_v4 = rows_of(galaxy, RATINGS_V4)
 
     report = nightly(galaxy)
 
     assert (report.changed, report.not_written, report.still_waiting) == (2, {}, 0)
     assert stations() == (1, 1)
-    assert rows_of(galaxy, RATINGS_V4) == ratings_v4
 
 
 @pytest.mark.db
@@ -421,32 +410,6 @@ def test_a_row_the_database_refuses_keeps_only_its_own_system_waiting(without_re
 
 
 @pytest.mark.db
-def test_before_migration_035_a_system_with_no_scores_waits_for_it(without_reach, tmp_path):
-    """The build is safe to deploy before migration 035 is applied. Without
-    it, the database refuses a Find row for a system with no Ratings V4 row: the
-    system stays on the waiting list with the database's reason, and the others
-    are written. The first night after 035, it gets its row."""
-    galaxy = without_reach
-    tie = "system_search_derived_generation_id_system_id64_fkey"
-    # The rule as migration 004 made it, which 035 takes away.
-    galaxy.connection.execute(
-        f"ALTER TABLE v3_derived.system_search ADD CONSTRAINT {tie} "
-        "FOREIGN KEY (derived_generation_id, system_id64) REFERENCES v3_derived.system_rating_vector "
-        "DEFERRABLE INITIALLY DEFERRED NOT VALID")
-    new = as_new_system(galaxy.records[HD_38179], NEWCOMER, "Test Sector AA-A a1")
-    run(galaxy, tmp_path, [new, galaxy.records[SOL]])
-
-    report = nightly(galaxy)
-
-    assert list(report.not_written) == [NEWCOMER] and report.not_written[NEWCOMER].startswith(tie + ": ")
-    assert (report.written, report.still_waiting) == (1, 1) and find_row(galaxy, NEWCOMER) is None
-
-    finder_seed.apply_migration(galaxy.connection, 35)
-    report = nightly(galaxy)
-    assert (report.added, report.not_written, report.still_waiting) == (1, {}, 0)
-
-
-@pytest.mark.db
 def test_the_waiting_list_can_be_worked_through_a_part_at_a_time(without_reach, tmp_path):
     galaxy = without_reach
     run(galaxy, tmp_path, galaxy.records.values())
@@ -474,26 +437,20 @@ def test_the_command_writes_the_waiting_list_and_prints_plain_results(without_re
     galaxy = without_reach
     _environment(monkeypatch, galaxy.conninfo)
     run(galaxy, tmp_path, galaxy.records.values())
-    # As the galaxy update tool on the Pi runs it, under the old name.
-    assert scores.main(["apply", "--limit", "5"]) == 0
+    # As the galaxy update tool on the Pi runs it.
+    assert find_rows.main(["apply", "--limit", "5"]) == 0
     out = capsys.readouterr().out
     assert "Writing Find rows for the systems on the waiting list" in out and "Find rows written:" in out
     assert out.rstrip().endswith("DONE") and len(queue(galaxy)) == 7
-    # A launcher from before the scores were retired still names a file. It is not needed.
     monkeypatch.setenv("EDFINDER_GALAXY_JSON", "1")
-    assert scores.main(["apply", str(tmp_path / "not-there.json.gz")]) == 0
+    assert find_rows.main(["apply"]) == 0
     out = capsys.readouterr().out
     assert "Systems taken from the waiting list:" in out and '"find_rows": 7' in out and queue(galaxy) == {}
-    # Under its own name.
-    assert find_rows.main(["apply"]) == 0
-    assert capsys.readouterr().out.rstrip().endswith("DONE")
-    assert scores.main(["apply", "--limit", "0"]) == 1
+    assert out.rstrip().endswith("DONE")
+    assert find_rows.main(["apply", "--limit", "0"]) == 1
     assert "FAILED: --limit must be 1 or more" in capsys.readouterr().out
-    # The score check is retired, and says so.
-    assert scores.main(["check", str(tmp_path / "galaxy_1day.json.gz")]) == 2
-    assert "REFUSED: the score check is retired" in capsys.readouterr().out
     galaxy.connection.execute("DROP TABLE v3_state.rescore_queue")
-    assert scores.main(["apply"]) == 2
+    assert find_rows.main(["apply"]) == 2
     assert "REFUSED" in capsys.readouterr().out
 
 
@@ -539,7 +496,7 @@ def test_the_check_names_what_differs_and_leaves_out_the_waiting_list(pi):
         pi.connection.execute("UPDATE v3_derived.system_search SET station_count = station_count + 1, "
                               "has_rings = NOT has_rings WHERE system_id64 = %s", (differs,))
         pi.connection.execute("DELETE FROM v3_derived.system_search WHERE system_id64 = %s", (gone,))
-        # Waiting for new scores, and its stored row made wrong too: it is not compared.
+        # On the waiting list, and its stored row made wrong too: it is not compared.
         pi.connection.execute("UPDATE v3_derived.system_search SET station_count = station_count + 5 "
                               "WHERE system_id64 = %s", (waits,))
     pi.connection.execute(

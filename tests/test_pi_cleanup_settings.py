@@ -25,8 +25,8 @@ WANTED = {
 }
 GALAXY_TABLES = ("bodies", "body_composition", "systems", "rings", "body_signal_current",
                  "station_service_current")
-SCORE_TABLES = ("economy_opportunity", "body_mechanics", "system_search", "system_rating_vector",
-                "system_archetype")
+# Ratings V4's four tables were here too until migration 036 dropped them.
+SCORE_TABLES = ("system_search",)
 
 
 @pytest.fixture(scope="module")

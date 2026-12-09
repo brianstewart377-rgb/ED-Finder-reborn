@@ -15,6 +15,7 @@ Needs PostgreSQL 18 (``pg_restore_relation_stats``).
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 from typing import Any
 
@@ -121,6 +122,13 @@ def _seed_generation(connection, *, systems: int):
     return generation
 
 
+# Migration 036 drops Ratings V4's tables. The published generation and its
+# two Finder products were made from them, on the Pi long before 036, so a
+# test database is seeded with the migrations before 036 applied, as the Pi
+# was, and 036 and every later migration are applied once the seed is done.
+RATINGS_V4_DROPPED = 36
+
+
 def migration_names(*, through: int | None = None) -> list[str]:
     """Every migration after the baseline, in the order production applied
     them; up to and including number `through` when one is given."""
@@ -138,14 +146,22 @@ def apply_migration(connection, number: int) -> None:
     connection.execute(path.read_text(encoding="utf-8"))
 
 
-def build_finder_database(connection, *, systems: int, through: int | None = None) -> str:
+def build_finder_database(connection, *, systems: int, through: int | None = None,
+                          before_036: Callable[[str], None] | None = None) -> str:
     """Apply the real migrations, in production's order, and seed one published
     generation whose two Finder products are published too, so the ``v3_app``
-    views serve it."""
+    views serve it.
+
+    The seed is made with the migrations before 036 applied: it fills Ratings
+    V4's tables, as the Pi's were filled long before 036 dropped them. Then
+    ``before_036(generation)`` runs, if given, for more rows of that time, and
+    036 and every later migration are applied (up to ``through``)."""
     from tests import test_v3_derived_product_publication as fixture
 
-    for name in migration_names(through=through):
-        connection.execute((fixture.MIGRATIONS / name).read_text(encoding="utf-8"))
+    names = migration_names(through=through)
+    for name in names:
+        if int(name[:3]) < RATINGS_V4_DROPPED:
+            connection.execute((fixture.MIGRATIONS / name).read_text(encoding="utf-8"))
     # Imported statistics must not be replaced by autovacuum mid-test.
     for relation in (
         "v3_derived.system_search", "v3_derived.system_archetype",
@@ -163,6 +179,11 @@ def build_finder_database(connection, *, systems: int, through: int | None = Non
             )
     connection.execute("VACUUM (ANALYZE) v3_derived.system_search")
     connection.execute("VACUUM (ANALYZE) v3_derived.system_archetype")
+    if before_036 is not None:
+        before_036(str(generation))
+    for name in names:
+        if int(name[:3]) >= RATINGS_V4_DROPPED:
+            connection.execute((fixture.MIGRATIONS / name).read_text(encoding="utf-8"))
     return str(generation)
 
 
@@ -181,6 +202,8 @@ def import_production_statistics(connection) -> dict[str, float]:
     imported: dict[str, float] = {}
     for (schema, table), production_rows in targets.items():
         qualified = f"{schema}.{table}"
+        if connection.execute("SELECT to_regclass(%s)", (qualified,)).fetchone()[0] is None:
+            continue  # system_archetype, dropped by migration 036
         table_tuples = connection.execute(
             "SELECT reltuples FROM pg_class WHERE oid = %s::regclass", (qualified,),
         ).fetchone()[0]

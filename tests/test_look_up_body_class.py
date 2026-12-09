@@ -1,18 +1,16 @@
 """Look up shows each body's class from the galaxy tables alone
-(GET /api/v1/systems/{id}/bodies), so it shows for a system that has no scores.
+(GET /api/v1/systems/{id}/bodies).
 
 Since migration 027 the galaxy's own body rows hold the class, and the galaxy
 update writes it with every row it writes. A row written before that has no
 class of its own, and shows none. Until step 8 of the ratings rebuild its class
-was read from Ratings V4's score row instead. On the Raspberry Pi that never
-applied (when the galaxy was copied there, every body row with a score row was
-given its class from it), and migration 036 drops those tables, so the list no
-longer reads them.
+was read from Ratings V4's score row instead; migration 036 dropped those
+tables, and the list reads none of them (pull request #211).
 
-The galaxy is the twelve real fixture systems with their real scores. Their
-body rows start without a class of their own, as rows from before migration
-027 are; the nightly galaxy update, run here on the same real records, writes
-it.
+The galaxy is the twelve real fixture systems, with what Ratings V4 held for
+each body kept from before 036. Their body rows start without a class of their
+own, as rows from before migration 027 are; the nightly galaxy update, run
+here on the same real records, writes it.
 
 Runs on PostgreSQL 18 with every migration applied; needs
 RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
@@ -26,11 +24,8 @@ from psycopg.conninfo import conninfo_to_dict
 
 os.environ.setdefault("CORS_ORIGINS", "https://look-up-test.invalid")
 
-from tests.test_galaxy_scores import ANNOUNCE, SCORE_TABLES, galaxy, template  # noqa: E402,F401
-from tests.test_galaxy_update import HD_38179, SOL, Galaxy, run  # noqa: E402
-
-# Ratings V4's four tables, which migration 036 drops.
-RATINGS_V4 = SCORE_TABLES[:4]
+from tests.test_galaxy_scores import galaxy, template  # noqa: E402,F401
+from tests.test_galaxy_update import SOL, Galaxy, run  # noqa: E402
 
 
 def look_up(galaxy: Galaxy, system_id64: int) -> dict[str, tuple[str | None, str | None, str | None]]:  # noqa: F811
@@ -58,25 +53,18 @@ def look_up(galaxy: Galaxy, system_id64: int) -> dict[str, tuple[str | None, str
 
 
 def scored_classes(galaxy: Galaxy, system_id64: int) -> dict[str, str]:  # noqa: F811
-    """Each scored body's name with the class in its score row."""
-    return dict(galaxy.all(
-        "SELECT b.name, m.body_class FROM {s}.bodies b JOIN v3_derived.body_mechanics m USING (body_pk) "
-        "WHERE b.system_id64 = %s AND m.subtype_present", system_id64))
+    """Each scored body's name with the class its score row held, kept from
+    before migration 036 dropped the score rows."""
+    names = dict(galaxy.all("SELECT body_pk, name FROM {s}.bodies WHERE system_id64 = %s", system_id64))
+    return {names[body_pk]: kept["body_class"]
+            for body_pk, kept in galaxy.ratings_v4.get(system_id64, {}).items() if kept["subtype_present"]}
 
 
-def forget_scores(galaxy: Galaxy, system_id64: int) -> None:  # noqa: F811
-    """Leave a system with no scores at all, as one out of reach is on the Pi."""
-    with galaxy.connection.transaction():
-        galaxy.connection.execute(ANNOUNCE)
-        for table in SCORE_TABLES:
-            galaxy.connection.execute(f"DELETE FROM v3_derived.{table} WHERE system_id64 = %s", (system_id64,))
-    assert galaxy.one("SELECT count(*) FROM v3_derived.body_mechanics WHERE system_id64 = %s", system_id64) == (0,)
-
-
-def test_a_row_from_before_the_class_column_shows_no_class_whatever_its_score_row_says(galaxy):  # noqa: F811
+def test_a_row_from_before_the_class_column_shows_no_class(galaxy):  # noqa: F811
     assert galaxy.one("SELECT count(*) FROM {s}.bodies WHERE body_class IS NOT NULL") == (0,)
+    # The score rows that said what each body was are gone.
+    assert galaxy.one("SELECT to_regclass('v3_derived.body_mechanics')") == (None,)
     for system_id in sorted(galaxy.records):
-        # The score rows say what each body is, but the list does not read them.
         assert scored_classes(galaxy, system_id)
         found = look_up(galaxy, system_id)
         assert found and {(body_class, source) for _, body_class, source in found.values()} == {(None, None)}
@@ -105,27 +93,7 @@ def test_the_class_comes_from_the_galaxy_table_once_the_row_has_it(galaxy, tmp_p
     assert len(shown) == 360
 
 
-def test_a_system_with_no_scores_still_shows_its_classes(galaxy, tmp_path):  # noqa: F811
-    """The Pi, for a system further than 500 ly from an inhabited one."""
-    for system_id in (SOL, HD_38179):
-        classes = scored_classes(galaxy, system_id)
-        run(galaxy, tmp_path, [galaxy.records[system_id]])
-        forget_scores(galaxy, system_id)
-        found = look_up(galaxy, system_id)
-        assert {name: body_class for name, (_, body_class, _) in found.items() if body_class is not None} \
-            == classes
-    assert look_up(galaxy, SOL)["Earth"] == ("planet", "Earth-like world", None)
-
-
-def test_with_neither_a_class_of_its_own_nor_a_score_row_no_class_is_shown(galaxy):  # noqa: F811
-    forget_scores(galaxy, SOL)
-    found = look_up(galaxy, SOL)
-    assert len(found) == 41 and {(body_class, source) for _, body_class, source in found.values()} == {(None, None)}
-
-
-def test_the_rows_own_class_is_used_even_where_the_score_row_says_otherwise(galaxy, tmp_path):  # noqa: F811
-    """A body row can be newer than its scores: the galaxy update writes the
-    row, and the scoring comes to the system later."""
+def test_the_rows_own_class_is_shown_and_a_plain_type_is_not(galaxy, tmp_path):  # noqa: F811
     run(galaxy, tmp_path, [galaxy.records[SOL]])
     assert scored_classes(galaxy, SOL)["Venus"] == "High metal content world"
 
@@ -138,7 +106,7 @@ def test_the_rows_own_class_is_used_even_where_the_score_row_says_otherwise(gala
 
     set_class("Venus", "Water world")
     # Spansh's newest record gave no sub-type: the stored class is the plain
-    # type, which is not shown, and the older score row is not used either.
+    # type, which is not shown.
     set_class("Mars", "planet")
     # A body of no known type and no sub-type is stored as "Unknown".
     set_class("Mercury", "Unknown", keep_type=False)
@@ -147,13 +115,3 @@ def test_the_rows_own_class_is_used_even_where_the_score_row_says_otherwise(gala
     assert found["Mars"] == ("planet", None, None)
     assert found["Mercury"] == (None, None, None)
     assert found["Earth"] == ("planet", "Earth-like world", None)
-
-
-def test_the_list_still_answers_once_ratings_v4_tables_are_gone(galaxy, tmp_path):  # noqa: F811
-    """As migration 036 will leave the database."""
-    run(galaxy, tmp_path, [galaxy.records[SOL]])
-    before = look_up(galaxy, SOL)
-    galaxy.connection.execute(
-        "DROP TABLE " + ", ".join(f"v3_derived.{table}" for table in RATINGS_V4) + " CASCADE")
-    assert look_up(galaxy, SOL) == before
-    assert before["Earth"] == ("planet", "Earth-like world", None)

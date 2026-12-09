@@ -34,13 +34,11 @@ CURRENT_GENERATION_PIN: Final[str] = (
     "FROM v3_meta.current_derived_generation pinned WHERE pinned.singleton)"
 )
 
-# The colony type model this API runs. Every colony type row is written by the
-# deployed model: the nightly scoring since migration 025, and a colony type
-# re-score (spansh_delta.colony_types) after the model changes. So the scores'
-# identity is the deployed model's, not the one recorded when the product was
-# first built and published (that manifest is immutable and now only says
-# which publication the rows belong to). Each row carries the version that
-# wrote it; the explanation route serves only rows of this version.
+# The colony type model the old Find ran. Every colony type row was written by
+# it: the nightly scoring from migration 025, and a colony type re-score after
+# the model changed, until step 8 of the ratings rebuild retired both and
+# migration 036 dropped the rows. Its fingerprint stays in the identity
+# reported here until the rest of the Ratings V4 code goes.
 DEPLOYED_ARCHETYPE_MODEL_SHA256 = archetype_model_sha256()
 
 
