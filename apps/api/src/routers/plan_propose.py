@@ -106,8 +106,12 @@ class PlanProposedSiteV1(PlanModel):
 
 
 class PlanProposedEconomyV1(PlanModel):
+    """``weak``: how much of ``strength`` comes by weak links, from every
+    site in the plan."""
+
     name: str
     strength: float
+    weak: float
 
 
 class PlanProposedShortV1(PlanModel):
@@ -135,9 +139,22 @@ class PlanProposedNoteV1(PlanModel):
     message: str
 
 
+class PlanProposedLinksV1(PlanModel):
+    """How a layout's new builds reach the ports asked about. ``ports``:
+    those that are such a port themselves. ``strong``: those that add to one
+    by more than weak links. ``weak_only``: those that add to them by weak
+    links alone. ``none``: those that add nothing to them."""
+
+    ports: int
+    strong: int
+    weak_only: int
+    none: int
+
+
 class PlanProposalV1(PlanModel):
     """One layout of the range. ``proven``: no better layout exists for its
-    place in the range; false when the time ran out on it."""
+    place in the range; false when the time ran out on it. ``links``: how
+    its new builds reach the ports asked about."""
 
     cheapest: bool
     strongest: bool
@@ -145,6 +162,7 @@ class PlanProposalV1(PlanModel):
     tonnes: int
     points_after: PlanTotalsV1
     new_sites: list[PlanProposedSiteV1]
+    links: PlanProposedLinksV1
     targets: list[PlanProposedTargetV1]
     notes: list[PlanProposedNoteV1]
 
@@ -187,6 +205,19 @@ def _work(asked: dict[str, Any], options: dict[str, Any], seconds: float) -> dic
     return stops_to_json(found)
 
 
+def _links(stop: dict[str, Any]) -> PlanProposedLinksV1:
+    """Count a layout's new builds by how they reach the ports asked about.
+    A weak link is a twentieth whatever is built, so a layout of them hauls a
+    great deal for little: the page says so."""
+    asked = {target["site_id"] for target in stop["targets"]}
+    counts = {"ports": 0, "strong": 0, "weak_only": 0, "none": 0}
+    for site in stop["new_sites"]:
+        links = {item["link"] for item in site["adds"] if item["port_site_id"] in asked}
+        counts["ports" if site["site_id"] in asked else "strong" if links - {"weak"}
+               else "weak_only" if links else "none"] += 1
+    return PlanProposedLinksV1(**counts)
+
+
 def _answer(found: dict[str, Any]) -> PlanProposalsV1:
     first = found["stops"][0]
     return PlanProposalsV1(
@@ -198,10 +229,11 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
             cheapest=stop["cheapest"], strongest=stop["strongest"], proven=stop["proven"],
             tonnes=stop["tonnes"], points_after=PlanTotalsV1(**stop["points_after"]),
             new_sites=[PlanProposedSiteV1(**site) for site in stop["new_sites"]],
+            links=_links(stop),
             targets=[PlanProposedTargetV1(
                 site_id=target["site_id"], body_ref=target["body_ref"],
                 first=target["first"], second=target["second"],
-                economies=[PlanProposedEconomyV1(name=name, strength=strength)
+                economies=[PlanProposedEconomyV1(name=name, strength=strength, weak=target["weak"].get(name, 0.0))
                            for name, strength in target["economies"].items()],
                 short_by=[PlanProposedShortV1(lead=lead, by=by) for lead, by in target["short_by"].items()],
             ) for target in stop["targets"]],

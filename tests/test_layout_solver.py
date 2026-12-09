@@ -84,6 +84,14 @@ def confirm(problem, solution):
         port = ports[target.site_id]
         assert port.role in ("main", "remaining_planetary") and port.body_ref == target.body_ref
         assert {economy.name: economy.strength for economy in port.economies} == dict(target.economies)
+        # What comes by weak links is Plan's own items for them, and each
+        # weak link is a twentieth.
+        weak = {economy.name: [item for item in economy.items if item.kind == "weak_links"]
+                for economy in port.economies}
+        assert dict(target.weak) == {
+            name: round(sum(item.value for item in items), 2) for name, items in weak.items() if items}
+        assert all(target.weak[name] == round(0.05 * sum(item.count for item in items), 2)
+                   and 0 < target.weak[name] <= target.economies[name] for name, items in weak.items() if items)
     return steps, ports
 
 
@@ -521,6 +529,16 @@ def test_the_range_runs_from_the_cheapest_to_the_strongest_and_plan_confirms_eve
     # The cheapest is exact. A single solve that may spend one tonne less
     # cannot give every port its market.
     assert cheapest.tonnes == 41_156
+    # What weak links give a port is told apart from the rest. At the
+    # cheapest stop world 3's Refinery owes them nothing, a twentieth of its
+    # Extraction is theirs, and its Military is all theirs.
+    world_3 = cheapest.targets[0]
+    assert (world_3.economies["Refinery"], world_3.economies["Extraction"], world_3.economies["Military"]) == (
+        2.4, 1.85, 0.1)
+    assert dict(world_3.weak) == {"Extraction": 0.05, "Military": 0.1}
+    # At the strongest, with every slot in the system built on, weak links
+    # are a large part of a port's figure.
+    assert all(result.weak[result.target.first] >= 0.3 for result in strongest.targets)
     under = solve(problem, Options(targets=targets, budget=cheapest.tonnes - 1))
     assert any(result.short_by for result in under.targets)
     # So is the strongest. A single solve with cargo weighed at nothing is
@@ -830,6 +848,7 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
     assert written["complete"] is True and written["missed"] == 0 and written["left_out"] == 0
     first, last = written["stops"][0], written["stops"][-1]
     assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
+    assert first["targets"][0]["weak"] == {"Extraction": 0.05, "Military": 0.1}
     assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_081_981)
     assert [stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1]] == sorted(
         stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1])

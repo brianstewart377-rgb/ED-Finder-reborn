@@ -4402,7 +4402,7 @@
   },
   "answer": {
     "complete": true,
-    "seconds": 0.4,
+    "seconds": 0.7,
     "missed": 0.0,
     "left_out": 0,
     "points_before": {
@@ -4447,6 +4447,12 @@
           "t3": -9
         },
         "new_sites": [],
+        "links": {
+          "ports": 0,
+          "strong": 0,
+          "weak_only": 0,
+          "none": 0
+        },
         "targets": [
           {
             "site_id": "site-04",
@@ -4456,23 +4462,28 @@
             "economies": [
               {
                 "name": "Tourism",
-                "strength": 2.2
+                "strength": 2.2,
+                "weak": 0.0
               },
               {
                 "name": "Agriculture",
-                "strength": 1.4
+                "strength": 1.4,
+                "weak": 0.0
               },
               {
                 "name": "Military",
-                "strength": 0.25
+                "strength": 0.25,
+                "weak": 0.25
               },
               {
                 "name": "HighTech",
-                "strength": 0.2
+                "strength": 0.2,
+                "weak": 0.2
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -4485,23 +4496,28 @@
             "economies": [
               {
                 "name": "HighTech",
-                "strength": 3.45
+                "strength": 3.45,
+                "weak": 0.05
               },
               {
                 "name": "Military",
-                "strength": 1.0
+                "strength": 1.0,
+                "weak": 0.2
               },
               {
                 "name": "Agriculture",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               },
               {
                 "name": "Tourism",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -4595,6 +4611,12 @@
             ]
           }
         ],
+        "links": {
+          "ports": 0,
+          "strong": 0,
+          "weak_only": 3,
+          "none": 0
+        },
         "targets": [
           {
             "site_id": "site-04",
@@ -4604,23 +4626,28 @@
             "economies": [
               {
                 "name": "Tourism",
-                "strength": 2.35
+                "strength": 2.35,
+                "weak": 0.15
               },
               {
                 "name": "Agriculture",
-                "strength": 1.4
+                "strength": 1.4,
+                "weak": 0.0
               },
               {
                 "name": "Military",
-                "strength": 0.25
+                "strength": 0.25,
+                "weak": 0.25
               },
               {
                 "name": "HighTech",
-                "strength": 0.2
+                "strength": 0.2,
+                "weak": 0.2
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -4633,23 +4660,28 @@
             "economies": [
               {
                 "name": "HighTech",
-                "strength": 3.45
+                "strength": 3.45,
+                "weak": 0.05
               },
               {
                 "name": "Military",
-                "strength": 1.0
+                "strength": 1.0,
+                "weak": 0.2
               },
               {
                 "name": "Tourism",
-                "strength": 0.2
+                "strength": 0.2,
+                "weak": 0.2
               },
               {
                 "name": "Agriculture",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -5043,6 +5075,12 @@
             ]
           }
         ],
+        "links": {
+          "ports": 0,
+          "strong": 0,
+          "weak_only": 15,
+          "none": 0
+        },
         "targets": [
           {
             "site_id": "site-04",
@@ -5052,23 +5090,28 @@
             "economies": [
               {
                 "name": "Tourism",
-                "strength": 2.65
+                "strength": 2.65,
+                "weak": 0.45
               },
               {
                 "name": "Agriculture",
-                "strength": 1.7
+                "strength": 1.7,
+                "weak": 0.3
               },
               {
                 "name": "Military",
-                "strength": 0.25
+                "strength": 0.25,
+                "weak": 0.25
               },
               {
                 "name": "HighTech",
-                "strength": 0.2
+                "strength": 0.2,
+                "weak": 0.2
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -5081,23 +5124,28 @@
             "economies": [
               {
                 "name": "HighTech",
-                "strength": 3.45
+                "strength": 3.45,
+                "weak": 0.05
               },
               {
                 "name": "Military",
-                "strength": 1.0
+                "strength": 1.0,
+                "weak": 0.2
               },
               {
                 "name": "Tourism",
-                "strength": 0.5
+                "strength": 0.5,
+                "weak": 0.5
               },
               {
                 "name": "Agriculture",
-                "strength": 0.35
+                "strength": 0.35,
+                "weak": 0.35
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -6016,6 +6064,12 @@
             ]
           }
         ],
+        "links": {
+          "ports": 0,
+          "strong": 0,
+          "weak_only": 35,
+          "none": 0
+        },
         "targets": [
           {
             "site_id": "site-04",
@@ -6025,31 +6079,38 @@
             "economies": [
               {
                 "name": "Tourism",
-                "strength": 2.85
+                "strength": 2.85,
+                "weak": 0.65
               },
               {
                 "name": "Agriculture",
-                "strength": 2.05
+                "strength": 2.05,
+                "weak": 0.65
               },
               {
                 "name": "HighTech",
-                "strength": 0.4
+                "strength": 0.4,
+                "weak": 0.4
               },
               {
                 "name": "Military",
-                "strength": 0.25
+                "strength": 0.25,
+                "weak": 0.25
               },
               {
                 "name": "Industrial",
-                "strength": 0.2
+                "strength": 0.2,
+                "weak": 0.2
               },
               {
                 "name": "Extraction",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -6062,31 +6123,38 @@
             "economies": [
               {
                 "name": "HighTech",
-                "strength": 3.65
+                "strength": 3.65,
+                "weak": 0.25
               },
               {
                 "name": "Military",
-                "strength": 1.0
+                "strength": 1.0,
+                "weak": 0.2
               },
               {
                 "name": "Agriculture",
-                "strength": 0.7
+                "strength": 0.7,
+                "weak": 0.7
               },
               {
                 "name": "Tourism",
-                "strength": 0.7
+                "strength": 0.7,
+                "weak": 0.7
               },
               {
                 "name": "Industrial",
-                "strength": 0.2
+                "strength": 0.2,
+                "weak": 0.2
               },
               {
                 "name": "Extraction",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               },
               {
                 "name": "Refinery",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -8098,6 +8166,12 @@
             ]
           }
         ],
+        "links": {
+          "ports": 0,
+          "strong": 0,
+          "weak_only": 79,
+          "none": 0
+        },
         "targets": [
           {
             "site_id": "site-04",
@@ -8107,31 +8181,38 @@
             "economies": [
               {
                 "name": "Tourism",
-                "strength": 3.3
+                "strength": 3.3,
+                "weak": 1.1
               },
               {
                 "name": "Agriculture",
-                "strength": 2.45
+                "strength": 2.45,
+                "weak": 1.05
               },
               {
                 "name": "HighTech",
-                "strength": 0.85
+                "strength": 0.85,
+                "weak": 0.85
               },
               {
                 "name": "Industrial",
-                "strength": 0.65
+                "strength": 0.65,
+                "weak": 0.65
               },
               {
                 "name": "Refinery",
-                "strength": 0.5
+                "strength": 0.5,
+                "weak": 0.5
               },
               {
                 "name": "Military",
-                "strength": 0.25
+                "strength": 0.25,
+                "weak": 0.25
               },
               {
                 "name": "Extraction",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -8144,31 +8225,38 @@
             "economies": [
               {
                 "name": "HighTech",
-                "strength": 4.1
+                "strength": 4.1,
+                "weak": 0.7
               },
               {
                 "name": "Tourism",
-                "strength": 1.15
+                "strength": 1.15,
+                "weak": 1.15
               },
               {
                 "name": "Agriculture",
-                "strength": 1.1
+                "strength": 1.1,
+                "weak": 1.1
               },
               {
                 "name": "Military",
-                "strength": 1.0
+                "strength": 1.0,
+                "weak": 0.2
               },
               {
                 "name": "Industrial",
-                "strength": 0.65
+                "strength": 0.65,
+                "weak": 0.65
               },
               {
                 "name": "Refinery",
-                "strength": 0.5
+                "strength": 0.5,
+                "weak": 0.5
               },
               {
                 "name": "Extraction",
-                "strength": 0.05
+                "strength": 0.05,
+                "weak": 0.05
               }
             ],
             "short_by": []
@@ -8227,6 +8315,12 @@
             "t3": 6
           },
           "new_sites": [],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 0,
+            "none": 0
+          },
           "targets": [
             {
               "site_id": "site-04",
@@ -8236,27 +8330,33 @@
               "economies": [
                 {
                   "name": "Tourism",
-                  "strength": 2.75
+                  "strength": 2.75,
+                  "weak": 0.55
                 },
                 {
                   "name": "Agriculture",
-                  "strength": 1.7
+                  "strength": 1.7,
+                  "weak": 0.3
                 },
                 {
                   "name": "HighTech",
-                  "strength": 0.4
+                  "strength": 0.4,
+                  "weak": 0.4
                 },
                 {
                   "name": "Military",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Extraction",
-                  "strength": 0.05
+                  "strength": 0.05,
+                  "weak": 0.05
                 },
                 {
                   "name": "Refinery",
-                  "strength": 0.05
+                  "strength": 0.05,
+                  "weak": 0.05
                 }
               ],
               "short_by": [
@@ -8356,6 +8456,12 @@
               ]
             }
           ],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 4,
+            "none": 0
+          },
           "targets": [
             {
               "site_id": "site-04",
@@ -8365,27 +8471,33 @@
               "economies": [
                 {
                   "name": "Tourism",
-                  "strength": 2.85
+                  "strength": 2.85,
+                  "weak": 0.65
                 },
                 {
                   "name": "Agriculture",
-                  "strength": 1.8
+                  "strength": 1.8,
+                  "weak": 0.4
                 },
                 {
                   "name": "HighTech",
-                  "strength": 0.4
+                  "strength": 0.4,
+                  "weak": 0.4
                 },
                 {
                   "name": "Military",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Extraction",
-                  "strength": 0.05
+                  "strength": 0.05,
+                  "weak": 0.05
                 },
                 {
                   "name": "Refinery",
-                  "strength": 0.05
+                  "strength": 0.05,
+                  "weak": 0.05
                 }
               ],
               "short_by": [
@@ -8789,6 +8901,12 @@
               ]
             }
           ],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 20,
+            "none": 0
+          },
           "targets": [
             {
               "site_id": "site-04",
@@ -8798,27 +8916,33 @@
               "economies": [
                 {
                   "name": "Tourism",
-                  "strength": 3.05
+                  "strength": 3.05,
+                  "weak": 0.85
                 },
                 {
                   "name": "Agriculture",
-                  "strength": 2.0
+                  "strength": 2.0,
+                  "weak": 0.6
                 },
                 {
                   "name": "HighTech",
-                  "strength": 0.4
+                  "strength": 0.4,
+                  "weak": 0.4
                 },
                 {
                   "name": "Extraction",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Military",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Refinery",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 }
               ],
               "short_by": [
@@ -9243,6 +9367,12 @@
               ]
             }
           ],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 20,
+            "none": 0
+          },
           "targets": [
             {
               "site_id": "site-04",
@@ -9252,27 +9382,33 @@
               "economies": [
                 {
                   "name": "Tourism",
-                  "strength": 3.05
+                  "strength": 3.05,
+                  "weak": 0.85
                 },
                 {
                   "name": "Agriculture",
-                  "strength": 2.0
+                  "strength": 2.0,
+                  "weak": 0.6
                 },
                 {
                   "name": "HighTech",
-                  "strength": 0.4
+                  "strength": 0.4,
+                  "weak": 0.4
                 },
                 {
                   "name": "Extraction",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Military",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Refinery",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 }
               ],
               "short_by": [
@@ -9303,7 +9439,7 @@
     },
     "answer": {
       "complete": true,
-      "seconds": 0.9,
+      "seconds": 0.7,
       "missed": 0.55,
       "left_out": 1,
       "points_before": {
@@ -10896,6 +11032,12 @@
               "adds": []
             }
           ],
+          "links": {
+            "ports": 0,
+            "strong": 0,
+            "weak_only": 77,
+            "none": 4
+          },
           "targets": [
             {
               "site_id": "site-08",
@@ -10905,31 +11047,38 @@
               "economies": [
                 {
                   "name": "Extraction",
-                  "strength": 1.65
+                  "strength": 1.65,
+                  "weak": 1.65
                 },
                 {
                   "name": "Industrial",
-                  "strength": 1.65
+                  "strength": 1.65,
+                  "weak": 1.15
                 },
                 {
                   "name": "Refinery",
-                  "strength": 1.2
+                  "strength": 1.2,
+                  "weak": 0.0
                 },
                 {
                   "name": "HighTech",
-                  "strength": 1.15
+                  "strength": 1.15,
+                  "weak": 1.15
                 },
                 {
                   "name": "Military",
-                  "strength": 0.25
+                  "strength": 0.25,
+                  "weak": 0.25
                 },
                 {
                   "name": "Agriculture",
-                  "strength": 0.1
+                  "strength": 0.1,
+                  "weak": 0.1
                 },
                 {
                   "name": "Tourism",
-                  "strength": 0.1
+                  "strength": 0.1,
+                  "weak": 0.1
                 }
               ],
               "short_by": [

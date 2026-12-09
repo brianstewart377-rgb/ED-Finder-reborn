@@ -61,13 +61,16 @@ class NewSite:
 class TargetResult:
     """A target's port after the plan, in Plan's own figures, strongest
     economy first. ``short_by``: each asked-for lead that is not reached, and
-    by how much."""
+    by how much. ``weak``: how much of an economy's strength there comes by
+    weak links, from every site in the plan (an economy with none is left
+    out)."""
 
     target: Target
     site_id: str
     body_ref: str
     economies: Mapping[str, float]
     short_by: Mapping[str, float]
+    weak: Mapping[str, float]
 
 
 @dataclass(frozen=True)
@@ -214,7 +217,10 @@ def _confirmed(problem: Problem, options: Options, kept: Kept, model: Model, val
             results.append(TargetResult(
                 watched.asked.target, site_id, watched.body_ref,
                 {economy.name: economy.strength for economy in port.economies},
-                _short_by(watched.asked.target, engine, options)))
+                _short_by(watched.asked.target, engine, options),
+                {economy.name: by_weak_links for economy in port.economies
+                 if (by_weak_links := round(sum(
+                     item.value for item in economy.items if item.kind == "weak_links"), 2))}))
 
     # What each new site does: for a target, everything it adds; for a
     # protected port, only what it adds to the economy kept ahead there
@@ -307,7 +313,7 @@ def solution_to_json(solution: Solution) -> dict:
         "targets": [{
             "site_id": result.site_id, "body_ref": result.body_ref, "first": result.target.first,
             "second": result.target.second, "economies": dict(result.economies),
-            "short_by": dict(result.short_by),
+            "short_by": dict(result.short_by), "weak": dict(result.weak),
         } for result in solution.targets],
         "set_aside": list(solution.set_aside),
         "blocked_kept": list(solution.blocked_kept),
