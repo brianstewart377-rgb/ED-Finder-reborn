@@ -31,6 +31,8 @@ from edfinder_api.layout_solver import (
     problem_from_json,
     solution_to_json,
     solve,
+    solve_stops,
+    stops_to_json,
 )
 from edfinder_api.layout_solver import __main__ as command
 from edfinder_api.layout_solver import highs, solving
@@ -468,6 +470,182 @@ def test_when_the_time_runs_out_the_best_found_so_far_is_given(monkeypatch):
         solve(problem, Options(targets=hr_w_targets(ref)))
 
 
+# -- the range of layouts, from the cheapest to the strongest (stops.py) ------------
+
+
+def worth(solution) -> float:
+    """What a layout is worth by the solver's aim, from Plan's own figures
+    for its targets: the first economy in full, the second for half, and
+    every other economy at that port against it for a quarter."""
+    total = 0.0
+    for result in solution.targets:
+        for name, strength in result.economies.items():
+            total += strength * (1.0 if name == result.target.first
+                                 else 0.5 if name == result.target.second else -0.25)
+    return round(total, 4)
+
+
+def checked_range(problem, found):
+    """Every stop confirmed by Plan's engine alone; least cargo first, each
+    stop taking more cargo and worth more than the one before it; and the
+    two ends marked."""
+    for stop in found.stops:
+        confirm(problem, stop.solution)
+    cargo = [stop.solution.tonnes for stop in found.stops]
+    value = [worth(stop.solution) for stop in found.stops]
+    assert cargo == sorted(set(cargo)) and value == sorted(set(value)), (cargo, value)
+    first, last = found.stops[0], found.stops[-1]
+    assert first.cheapest and last.strongest
+    assert not any(stop.cheapest or stop.strongest for stop in found.stops[1:-1])
+    assert all((stop.tonnes_a_hundredth is None) == (stop.cheapest or stop.strongest) for stop in found.stops)
+    return first.solution, last.solution
+
+
+def test_the_range_runs_from_the_cheapest_to_the_strongest_and_plan_confirms_every_stop():
+    problem, ref = real(HR_W)
+    targets = hr_w_targets(ref)
+    found = solve_stops(problem, Options(targets=targets))
+    assert found.complete and found.missed == 0 and len(found.stops) >= 5
+    cheapest, strongest = checked_range(problem, found)
+    for stop in found.stops:
+        world_3, world_4, world_2 = stop.solution.targets
+        assert stop.solution.proven and not (world_3.short_by or world_4.short_by or world_2.short_by)
+        assert strongest_first(world_3, "Refinery", "Extraction")
+        assert strongest_first(world_4, "Extraction") and strongest_first(world_2, "Extraction")
+
+    # The cheapest is exact. A single solve that may spend one tonne less
+    # cannot give every port its market.
+    assert cheapest.tonnes == 41_156
+    under = solve(problem, Options(targets=targets, budget=cheapest.tonnes - 1))
+    assert any(result.short_by for result in under.targets)
+    # So is the strongest. A single solve with cargo weighed at nothing is
+    # worth exactly as much, and one tonne less buys a weaker layout.
+    assert strongest.tonnes == 1_081_981
+    assert worth(solve(problem, Options(targets=targets, cost_weight=0.0))) == worth(strongest)
+    assert worth(solve(problem, Options(targets=targets, cost_weight=0.0,
+                                        budget=strongest.tonnes - 1))) < worth(strongest)
+    # The stop at the usual rate is what a single solve gives.
+    single = solve(problem, Options(targets=targets))
+    usual = next(stop.solution for stop in found.stops if stop.tonnes_a_hundredth == 200)
+    assert (usual.tonnes, worth(usual)) == (single.tonnes, worth(single))
+
+
+def test_with_fill_every_stop_uses_every_slot_that_can_be_used():
+    problem, ref = real(HR_W)
+    targets = hr_w_targets(ref)
+    found = solve_stops(problem, Options(targets=targets, fill=True))
+    assert found.complete and found.missed == 0 and len(found.stops) >= 3
+    cheapest, strongest = checked_range(problem, found)
+    for stop in found.stops:
+        # 65 free slots in orbit and 92 on the ground, as a single solve fills.
+        assert len(stop.solution.new_sites) == 157 and stop.solution.proven
+        assert all(not result.short_by for result in stop.solution.targets)
+    # The least cargo that fills the system and gives every port its market:
+    # with one tonne less, a single solve leaves a slot empty or misses one.
+    assert cheapest.tonnes == 724_313
+    under = solve(problem, Options(targets=targets, fill=True, budget=cheapest.tonnes - 1))
+    assert len(under.new_sites) < 157 or any(result.short_by for result in under.targets)
+    # Here the strongest layout there is fills the system anyway.
+    assert strongest.tonnes == 1_081_981
+    assert strongest.tonnes == solve_stops(problem, Options(targets=targets)).stops[-1].solution.tonnes
+
+
+def test_the_range_on_the_second_real_system():
+    problem, ref = real(PRAEA)
+    targets = (Target("Refinery", "Industrial", body_ref=ref["14 b"], lead=1.0),
+               Target("Tourism", "Agriculture", body_ref=ref["7"]),
+               Target("Agriculture", "Tourism", body_ref=ref["6"]),
+               Target("HighTech", body_ref=ref["4"]))
+    for fill in (False, True):
+        found = solve_stops(problem, Options(targets=targets, fill=fill))
+        assert found.complete and found.missed == 0 and len(found.stops) >= 3
+        checked_range(problem, found)
+        assert all(not result.short_by for stop in found.stops for result in stop.solution.targets)
+        assert len({len(stop.solution.new_sites) for stop in found.stops}) == 1 or not fill
+
+
+def test_where_a_market_cannot_be_reached_every_stop_says_so_and_comes_as_near_as_can_be():
+    problem, ref = real(HR_W)
+    # World 3's Refinery cannot lead its Extraction by 20.
+    targets = (Target("Refinery", "Extraction", body_ref=ref["3"], lead=20.0),)
+    found = solve_stops(problem, Options(targets=targets))
+    assert found.complete and found.missed > 0
+    for stop in found.stops:
+        confirm(problem, stop.solution)
+        (world_3,) = stop.solution.targets
+        assert "Refinery over Extraction" in world_3.short_by
+    assert command.stops_in_words(problem, found, None)[1].startswith(
+        "NOT REACHED by any layout: the markets asked for are missed by ")
+    nearest = min(stop.solution.targets[0].short_by["Refinery over Extraction"] for stop in found.stops)
+    # A single solve with cargo weighed at nothing comes no nearer.
+    single = solve(problem, Options(targets=targets, cost_weight=0.0))
+    assert single.targets[0].short_by["Refinery over Extraction"] >= nearest
+
+
+def test_a_budget_holds_for_every_stop_and_none_left_means_one_stop():
+    problem, ref = real(HR_W)
+    found = solve_stops(problem, Options(targets=hr_w_targets(ref), budget=150_000))
+    cheapest, strongest = checked_range(problem, found)
+    assert cheapest.tonnes == 41_156 and 41_156 < strongest.tonnes <= 150_000
+    assert all(not result.short_by for stop in found.stops for result in stop.solution.targets)
+
+    # Praea's world 4 already sells High Tech first. With nothing to spend,
+    # the only layout is to build nothing: one stop, which is both ends.
+    problem, ref = real(PRAEA)
+    found = solve_stops(problem, Options(targets=(Target("HighTech", body_ref=ref["4"]),), budget=0))
+    (only,) = found.stops
+    assert only.cheapest and only.strongest and only.solution.new_sites == () and only.solution.tonnes == 0
+    confirm(problem, only.solution)
+    words = command.stops_in_words(problem, found, None)
+    assert words[0].startswith("1 stop: the cheapest layout is also the strongest, worked out in ")
+    assert words[1] == "Stop 1, the cheapest and the strongest: 0 new builds, 0 t of cargo to haul."
+
+
+def test_when_the_time_runs_out_the_stops_found_so_far_are_given(monkeypatch):
+    problem, ref = real(HR_W)
+    options = Options(targets=hr_w_targets(ref))
+    really, runs = highs.run, []
+
+    def three_runs_then_nothing(*given):
+        runs.append(given)
+        return really(*given) if len(runs) <= 3 else (highs.NOTHING_FOUND, [])
+
+    # The first run finds how near the markets can be come; the next two
+    # find the strongest layout, which is worked out first.
+    monkeypatch.setattr(solving.highs, "run", three_runs_then_nothing)
+    found = solve_stops(problem, options)
+    assert found.complete is False and [stop.strongest for stop in found.stops] == [True]
+    confirm(problem, found.stops[0].solution)
+    assert command.stops_in_words(problem, found, None)[1] == (
+        "The time ran out: these are the stops worked out before it did.")
+
+    # A run that stopped at the time limit gives the best it found, not proven.
+    monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.TIME_LIMIT, really(*given)[1]))
+    found = solve_stops(problem, options)
+    assert found.stops and all(stop.solution.proven is False for stop in found.stops)
+    for stop in found.stops:
+        confirm(problem, stop.solution)
+    assert command.stops_in_words(problem, found, None)[1].endswith(
+        " (The time ran out on this one: the best found so far.)")
+
+    monkeypatch.setattr(solving.highs, "run", lambda *given: (highs.NOTHING_FOUND, []))
+    with pytest.raises(NoPlan, match="within the time limit of 60 s"):
+        solve_stops(problem, options)
+
+
+def test_the_range_refuses_what_it_cannot_take():
+    problem, ref = real(HR_W)
+    with pytest.raises(BadRequest, match="name at least one target"):
+        solve_stops(problem, Options(fill=True))
+    with pytest.raises(BadRequest, match="sets cost_weight itself"):
+        solve_stops(problem, Options(targets=hr_w_targets(ref), cost_weight=0.01))
+    with pytest.raises(BadRequest, match="Unknown economy 'Gold'"):
+        solve_stops(problem, Options(targets=(Target("Gold", body_ref=ref["4"]),)))
+    # World 2 has no port, and none can be founded for nothing.
+    with pytest.raises(NoPlan, match="No layout meets everything asked for"):
+        solve_stops(problem, Options(targets=hr_w_targets(ref), budget=0))
+
+
 # -- what is refused ---------------------------------------------------------------
 
 
@@ -590,6 +768,58 @@ def test_the_command_solves_a_request_and_prints_only_its_own_words(tmp_path, ca
     as_json = json.loads(capfd.readouterr().out)
     del written["seconds"], as_json["seconds"]
     assert as_json == written and written["new_sites"]
+
+
+def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
+    asking = request(HR_W)
+    ref = {label: found for found, label in asking["body_names"].items()}
+    asking["options"] = {"targets": [
+        {"body_ref": ref["3"], "first": "Refinery", "second": "Extraction"},
+        {"body_ref": ref["4"], "first": "Extraction"}, {"body_ref": ref["2"], "first": "Extraction"}]}
+    path, out = tmp_path / "request.json", tmp_path / "result.json"
+    path.write_text(json.dumps(asking), encoding="utf-8")
+
+    assert command.main(["stops", str(path), "--plan", "1", "--out", str(out)]) == 0
+    printed = capfd.readouterr().out
+    lines = printed.splitlines()
+    written = json.loads(out.read_text(encoding="utf-8"))
+    count = len(written["stops"])
+    assert lines[0].startswith(f"{count} stops from the cheapest to the strongest, worked out in ")
+    assert lines[1] == "Stop 1, the cheapest: 4 new builds, 41,156 t of cargo to haul."
+    assert lines[2].startswith("    3: Refinery 2.40, Extraction 1.85")
+    assert f"Stop {count}, the strongest: 157 new builds, 1,081,981 t of cargo to haul." in lines
+    assert "Stop 1 in full:" in lines and "Build in this order:" in lines
+    assert printed.rstrip().endswith(f"DONE: the result is also in {out}.")
+    assert "HiGHS" not in printed
+
+    # As plain data: each stop is a solution with its marks, and its sites go
+    # straight back into Plan's check.
+    assert set(written) == {"complete", "seconds", "missed", "stops"}
+    assert written["complete"] is True and written["missed"] == 0
+    first, last = written["stops"][0], written["stops"][-1]
+    assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
+    assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_081_981)
+    assert [stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1]] == sorted(
+        stop["tonnes_a_hundredth"] for stop in written["stops"][1:-1])
+    problem, _ = real(HR_W)
+    for stop in written["stops"]:
+        again = request(HR_W)
+        again["plan"]["sites"] = stop["plan_sites"]
+        evaluation = evaluate_plan(Plan(problem.system_id64, problem.bodies, problem_from_json(again).sites))
+        assert {"t2": evaluation.after_plan.t2, "t3": evaluation.after_plan.t3} == stop["points_after"]
+        assert evaluation.summary["BLOCKED"] == evaluation.summary["NEEDS_INFO"] == 0
+
+    # The same request gives the same range: printed as JSON, and asked for directly.
+    assert command.main(["stops", str(path), "--json"]) == 0
+    as_json = json.loads(capfd.readouterr().out)
+    direct = json.loads(json.dumps(stops_to_json(solve_stops(problem, options_from_json(asking["options"])))))
+    for answer in (written, as_json, direct):
+        del answer["seconds"]
+        for stop in answer["stops"]:
+            del stop["seconds"]
+    assert as_json == written == direct
+    assert command.main(["stops", str(path), "--plan", str(count + 1)]) == 2
+    assert capfd.readouterr().out == f"FAILED: --plan must be from 1 to {count}, the number of stops.\n"
 
 
 def test_the_command_says_plainly_what_is_wrong(tmp_path, capfd):

@@ -13,6 +13,9 @@ limit and the processor threads are options.
 
 From a command line: ``python -m edfinder_api.layout_solver solve request.json``.
 
+``solve_stops`` gives the range of layouts one request could mean, from the
+cheapest to the strongest: the stops of the Plan page's slider (stops.py).
+
 Every solution has been confirmed by Plan's engine before it is returned
 (solving.py): its steps pass Plan's check in the order given, and its markets
 are Plan's figures.
@@ -29,8 +32,10 @@ from .problem import (
     problem_from_json,
 )
 from .solving import Adds, NewSite, Solution, TargetResult, solution_to_json, solve
+from .stops import Stop, Stops, solve_stops, stops_to_json
 
 __all__ = [
     "Adds", "BadRequest", "Disagreement", "NewSite", "NoPlan", "Options", "Problem", "Solution",
-    "Target", "TargetResult", "options_from_json", "problem_from_json", "solution_to_json", "solve",
+    "Stop", "Stops", "Target", "TargetResult", "options_from_json", "problem_from_json",
+    "solution_to_json", "solve", "solve_stops", "stops_to_json",
 ]
