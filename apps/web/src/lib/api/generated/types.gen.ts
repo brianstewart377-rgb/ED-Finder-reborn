@@ -2289,8 +2289,10 @@ export type PlanProposalV1 = {
  * The range, least cargo first. ``missed``: how far the markets asked
  * for are missed in all, by every layout alike (0: each is reached).
  * ``complete``: false when the time ran out before the whole range was
- * worked out. ``set_aside``: the member's planned sites that the layouts
- * replace. ``blocked_kept``: kept planned steps that Plan blocks.
+ * worked out. ``left_out``: how many cheaper layouts are not here because
+ * each saved under a hundredth of the cargo of the next stronger one.
+ * ``set_aside``: the member's planned sites that the layouts replace.
+ * ``blocked_kept``: kept planned steps that Plan blocks.
  */
 export type PlanProposalsV1 = {
     /**
@@ -2305,6 +2307,10 @@ export type PlanProposalsV1 = {
      * Missed
      */
     missed: number;
+    /**
+     * Left Out
+     */
+    left_out: number;
     points_before: PlanTotalsV1;
     /**
      * Set Aside

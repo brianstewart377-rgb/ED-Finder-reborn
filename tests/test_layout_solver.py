@@ -11,6 +11,7 @@ Needs no database.
 """
 from __future__ import annotations
 
+import itertools
 import json
 from collections import Counter
 from dataclasses import replace
@@ -36,6 +37,7 @@ from edfinder_api.layout_solver import (
 )
 from edfinder_api.layout_solver import __main__ as command
 from edfinder_api.layout_solver import highs, solving
+from edfinder_api.layout_solver import stops as stops_module
 from edfinder_api.layout_solver.engine import is_big_port
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "layout_solver"
@@ -487,15 +489,18 @@ def worth(solution) -> float:
 
 def checked_range(problem, found):
     """Every stop confirmed by Plan's engine alone; least cargo first, each
-    stop taking more cargo and worth more than the one before it; and the
-    two ends marked."""
+    stop taking more cargo and worth more than the one before it, and
+    saving at least a hundredth of the cargo of the one after it; and the
+    two ends marked (the first is the cheapest unless a cheaper stop was
+    left out for saving less than that)."""
     for stop in found.stops:
         confirm(problem, stop.solution)
     cargo = [stop.solution.tonnes for stop in found.stops]
     value = [worth(stop.solution) for stop in found.stops]
     assert cargo == sorted(set(cargo)) and value == sorted(set(value)), (cargo, value)
+    assert all(later - earlier >= 0.01 * later for earlier, later in itertools.pairwise(cargo)), cargo
     first, last = found.stops[0], found.stops[-1]
-    assert first.cheapest and last.strongest
+    assert last.strongest and (first.cheapest or found.left_out)
     assert not any(stop.cheapest or stop.strongest for stop in found.stops[1:-1])
     assert all((stop.tonnes_a_hundredth is None) == (stop.cheapest or stop.strongest) for stop in found.stops)
     return first.solution, last.solution
@@ -599,6 +604,33 @@ def test_a_budget_holds_for_every_stop_and_none_left_means_one_stop():
     words = command.stops_in_words(problem, found, None)
     assert words[0].startswith("1 stop: the cheapest layout is also the strongest, worked out in ")
     assert words[1] == "Stop 1, the cheapest and the strongest: 0 new builds, 0 t of cargo to haul."
+
+
+def test_a_stop_that_saves_next_to_nothing_is_left_out(monkeypatch):
+    # Praea's world 14 b, its port asked to sell mined goods first, with
+    # every slot filled. (No layout gets it the full lead: every stop says so.)
+    problem, ref = real(PRAEA)
+    options = Options(targets=(Target("Extraction", body_ref=ref["14 b"]),), fill=True)
+    found = solve_stops(problem, options)
+    (only,) = found.stops
+    assert found.left_out == 1 and only.strongest and not only.cheapest
+    assert (only.solution.tonnes, len(only.solution.new_sites)) == (498_359, 81)
+    confirm(problem, only.solution)
+    words = command.stops_in_words(problem, found, None)
+    assert words[0].startswith("1 stop: the strongest layout, worked out in ")
+    assert words[1] == "1 cheaper stop is left out: it saved under 1% of the cargo of the next stronger one."
+    assert stops_to_json(found)["left_out"] == 1
+
+    # The stop left out is the cheapest way to fill the system: 4 t less, of
+    # 498,359 t, for a weaker layout. With the rule off it is there, and the
+    # strongest is the layout it was.
+    monkeypatch.setattr(stops_module, "WORTH_SHOWING", 0.0)
+    both = solve_stops(problem, options)
+    cheapest, strongest = both.stops
+    assert both.left_out == 0 and cheapest.cheapest and strongest.strongest
+    assert (cheapest.solution.tonnes, strongest.solution.tonnes) == (498_355, 498_359)
+    assert worth(cheapest.solution) < worth(strongest.solution) == worth(only.solution)
+    assert command.stops_in_words(problem, both, None)[0].startswith("2 stops from the cheapest to the strongest")
 
 
 def test_when_the_time_runs_out_the_stops_found_so_far_are_given(monkeypatch):
@@ -794,8 +826,8 @@ def test_the_range_as_json_and_from_the_command(tmp_path, capfd):
 
     # As plain data: each stop is a solution with its marks, and its sites go
     # straight back into Plan's check.
-    assert set(written) == {"complete", "seconds", "missed", "stops"}
-    assert written["complete"] is True and written["missed"] == 0
+    assert set(written) == {"complete", "seconds", "missed", "left_out", "stops"}
+    assert written["complete"] is True and written["missed"] == 0 and written["left_out"] == 0
     first, last = written["stops"][0], written["stops"][-1]
     assert (first["cheapest"], first["strongest"], first["tonnes_a_hundredth"]) == (True, False, None)
     assert (last["cheapest"], last["strongest"], last["tonnes"]) == (False, True, 1_081_981)

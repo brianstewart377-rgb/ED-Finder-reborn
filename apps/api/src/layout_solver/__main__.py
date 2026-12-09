@@ -122,12 +122,17 @@ def stops_in_words(problem: Problem, result: Stops, plan: int | None) -> list[st
     """The range as lines a person can read: each stop's size and markets,
     and one stop's layout in full where it is asked for."""
     count = len(result.stops)
+    both = count == 1 and result.stops[0].cheapest
     lines = [
         (f"{count} stops from the cheapest to the strongest" if count > 1 else
-         "1 stop: the cheapest layout is also the strongest")
+         "1 stop: the cheapest layout is also the strongest" if both else "1 stop: the strongest layout")
         + f", worked out in {result.seconds:.2f} s."]
     if not result.complete:
         lines.append("The time ran out: these are the stops worked out before it did.")
+    if result.left_out:
+        lines.append(
+            f"{result.left_out} cheaper stop{' is' if result.left_out == 1 else 's are'} left out: "
+            f"{'it' if result.left_out == 1 else 'each'} saved under 1% of the cargo of the next stronger one.")
     if result.missed:
         lines.append(f"NOT REACHED by any layout: the markets asked for are missed by {result.missed:.2f} "
                      "in all. Every stop comes as near them as a layout can.")

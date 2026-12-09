@@ -353,7 +353,9 @@ You say what market each port should have, and Plan proposes which
 facilities to build on which body (`apps/api/src/layout_solver`; where it
 stands is in [`docs/roadmap.md`](docs/roadmap.md)). It gives a range of
 layouts, from the cheapest that gives every port its market to the
-strongest, and Plan's own check confirms every one before it is given.
+strongest, and Plan's own check confirms every one before it is given. A
+layout that saves under 1% of the cargo of the next stronger one is left out
+as no real choice, and the answer says how many were.
 
 This is the one thing the site works out when it is asked, so it is fenced
 in (`apps/api/src/routers/plan_propose.py`): only a signed-in member may ask;

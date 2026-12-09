@@ -113,8 +113,10 @@ def test_a_member_is_given_the_range_and_plans_own_check_passes_every_layout():
         return found, checks
 
     found, checks = session(scenario)
-    assert set(found) == {"complete", "seconds", "missed", "points_before", "set_aside", "blocked_kept", "stops"}
-    assert (found["complete"], found["missed"], found["points_before"]) == (True, 0, {"t2": 7, "t3": 1})
+    assert set(found) == {"complete", "seconds", "missed", "left_out", "points_before", "set_aside",
+                          "blocked_kept", "stops"}
+    assert (found["complete"], found["missed"], found["left_out"], found["points_before"]) == (
+        True, 0, 0, {"t2": 7, "t3": 1})
     # The 39 planned sites are set aside: only what is built or being built is kept.
     planned = [site["site_id"] for site in asking["plan"]["sites"][1:] if site["status"] == "planned"]
     assert found["set_aside"] == planned and len(planned) == 39 and found["blocked_kept"] == []
@@ -165,6 +167,17 @@ def test_with_fill_every_layout_uses_every_slot_and_planned_sites_can_be_kept():
     assert found["points_before"] == {"t2": 5, "t3": 6} and found["stops"][0]["cheapest"]
     own = {site["site_id"] for site in asking["plan"]["sites"]}
     assert all(site["site_id"] not in own for stop in found["stops"] for site in stop["new_sites"])
+
+
+def test_a_layout_that_saves_next_to_nothing_is_left_out_and_counted():
+    # Praea's world 14 b asked to sell mined goods first, every slot filled:
+    # the cheapest layout saves 4 t of the strongest's 498,359 t.
+    asking, ref = real(PRAEA)
+    asking["targets"] = [{"body_ref": ref["14 b"], "first": "Extraction"}]
+    found = ask(dict(asking, fill=True)).json()
+    (only,) = found["stops"]
+    assert found["left_out"] == 1
+    assert (only["cheapest"], only["strongest"], only["tonnes"], len(only["new_sites"])) == (False, True, 498_359, 81)
 
 
 def test_only_a_signed_in_member_is_given_anything(monkeypatch):
