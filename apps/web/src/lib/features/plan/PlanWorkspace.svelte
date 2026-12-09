@@ -46,6 +46,8 @@
     type PlannerSite,
   } from './model';
   import PlanCargo from './PlanCargo.svelte';
+  import PlanPropose from './PlanPropose.svelte';
+  import { takeProposal } from './propose';
   import PlanHaulSites from './PlanHaulSites.svelte';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
@@ -879,6 +881,16 @@
       {evaluation}
       {stale}
       onwhy={showEconomyWhy}
+    />
+    <PlanPropose
+      {model}
+      bodies={bodies.data}
+      {facilities}
+      {locations}
+      {systemName}
+      {request}
+      ontake={(setAside, stop) =>
+        change((current) => takeProposal(current, setAside, stop))}
     />
     <PlanCargo {model} {facilities} {evaluation} {stale} onstep={jumpToStep} />
   {/if}
