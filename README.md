@@ -347,6 +347,28 @@ One rule for changes here, learnt on 25 November 2026 (the story is in
 in one statement on the Pi. A change to what a row holds gets a new layout
 name, and the nightly fill writes the rows again in its small steps.
 
+## Plan proposes builds: the layout solver
+
+You say what market each port should have, and Plan proposes which
+facilities to build on which body (`apps/api/src/layout_solver`; where it
+stands is in [`docs/roadmap.md`](docs/roadmap.md)). It gives a range of
+layouts, from the cheapest that gives every port its market to the
+strongest, and Plan's own check confirms every one before it is given.
+
+This is the one thing the site works out when it is asked, so it is fenced
+in (`apps/api/src/routers/plan_propose.py`): only a signed-in member may ask;
+one range is worked out at a time, and a second asker is told to try again;
+the whole range has `PLAN_SOLVER_SECONDS` seconds (20 unless set) on one
+processor thread, and gives the layouts it has when they are up; and the
+solver is loaded when the first range is asked for, not when the API starts.
+`PLAN_SOLVER_SECONDS=0` in the API's settings file turns the route off. The
+answer says how long the range took.
+
+It also runs from a command line, with no database and no web server:
+`python -m edfinder_api.layout_solver check` shows that it works on a
+machine, and `python -m edfinder_api.layout_solver stops REQUEST.json`
+prints a request's range and how long it took.
+
 ## The EDDN listener (station sightings)
 
 EDDN is the public live feed that players' tools send their game events to.

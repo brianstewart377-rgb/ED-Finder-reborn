@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     # are in well within a second; one colony type near a system can take
     # ten on the Pi, and the rows should not wait for that.
     find_count_first_wait_ms: int = 1000
+    # Plan's layout solver (roadmap S5): the one thing the site works out
+    # when it is asked. A member's range of layouts has this many seconds
+    # in all, and gives the stops it has when they are up. 0 turns the
+    # route off on a machine that should not run it.
+    plan_solver_seconds: float = 20.0
     # CORS: required in production. Default left as a sentinel that the
     # validator rejects so that an unset env in production fails closed.
     # Set CORS_ORIGINS=https://ed-finder.app,https://www.ed-finder.app in .env
