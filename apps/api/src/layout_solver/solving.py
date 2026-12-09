@@ -98,11 +98,10 @@ class Solution:
     rows: int
 
 
-def solve(problem: Problem, options: Options) -> Solution:
-    """Propose what to build where. Raises ``BadRequest`` for a request that
-    cannot be solved as given, ``NoPlan`` when nothing meets it, and
-    ``Disagreement`` if Plan's engine does not confirm the result."""
-    started = time.perf_counter()
+def prepare(problem: Problem, options: Options) -> tuple[Kept, Model]:
+    """Read the plan as it stands, and build the model of what may be added
+    to it. Raises ``BadRequest`` for a request that cannot be solved as
+    given."""
     check_options(options)
     kept_sites = tuple(site for number, site in enumerate(problem.sites)
                        if number == 0 or options.keep_planned or site.status != "planned")
@@ -115,7 +114,15 @@ def solve(problem: Problem, options: Options) -> Solution:
             issue.message for issue in error.issues)) from error
     except ValueError as error:
         raise BadRequest(f"Plan's economy rules refuse this plan: {error}") from error
-    model = build_model(problem, options, kept, probes, resolve_targets(problem, options, kept))
+    return kept, build_model(problem, options, kept, probes, resolve_targets(problem, options, kept))
+
+
+def solve(problem: Problem, options: Options) -> Solution:
+    """Propose what to build where. Raises ``BadRequest`` for a request that
+    cannot be solved as given, ``NoPlan`` when nothing meets it, and
+    ``Disagreement`` if Plan's engine does not confirm the result."""
+    started = time.perf_counter()
+    kept, model = prepare(problem, options)
 
     def time_left() -> float:
         return max(0.1, options.time_limit - (time.perf_counter() - started))
@@ -130,7 +137,13 @@ def solve(problem: Problem, options: Options) -> Solution:
         model.lp.row(every_build, least=sum(values[column] for column in every_build))
     outcome, values = _run(model, model.gain, time_left(), options)
     proven = proven and outcome == highs.BEST
+    return laid_out(problem, options, kept, model, values, proven, time.perf_counter() - started)
 
+
+def laid_out(problem: Problem, options: Options, kept: Kept, model: Model, values: Sequence[int],
+             proven: bool, seconds: float) -> Solution:
+    """The layout a set of values stands for: its new sites in the order to
+    build them, confirmed by Plan's engine (``Disagreement`` if it is not)."""
     chosen = model.chosen(values)
     column_of = dict(chosen)
     ordered = build_order([build for build, _ in chosen], model.big_port_order(values), kept.available)
@@ -142,8 +155,7 @@ def solve(problem: Problem, options: Options) -> Solution:
         while f"solver-{number}" in taken:
             number += 1
         new.append(Site(f"solver-{number}", build.facility_id, build.body_ref, build.kind, "planned"))
-    return _confirmed(problem, options, kept, model, values, ordered, new, column_of,
-                      proven, time.perf_counter() - started)
+    return _confirmed(problem, options, kept, model, values, ordered, new, column_of, proven, seconds)
 
 
 def _run(model: Model, gain: Mapping[int, float], seconds: float, options: Options) -> tuple[str, list[int]]:

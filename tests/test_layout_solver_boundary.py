@@ -52,5 +52,5 @@ def test_the_solver_imports_only_the_planner_and_highs(source: Path) -> None:
 def test_every_file_of_the_solver_is_checked() -> None:
     names = sorted(path.name for path in SOLVER.rglob("*.py"))
     assert names == ["__init__.py", "__main__.py", "engine.py", "highs.py", "model.py", "order.py",
-                     "problem.py", "solving.py"]
+                     "problem.py", "solving.py", "stops.py"]
     assert "highspy" in imports(SOLVER / HIGHS_FILE)

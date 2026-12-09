@@ -152,6 +152,12 @@ class Model:
     lp: Lp
     columns: dict[Build, int]
     gain: Terms
+    # The gain before any cargo is counted against it.
+    aim: Terms
+    # Each asked-for lead that may be missed: the column that holds how far
+    # it is missed, and the row that says so (its terms, and the least they
+    # must come to with that column).
+    misses: list[tuple[int, Terms, float]]
     watched: list[Watched]
     # Big ports: (points class, place in the order) -> column.
     places: dict[tuple[tuple[int, int, int], int], int]
@@ -182,6 +188,20 @@ class Model:
                 raise Disagreement(f"{len(waiting)} {kind} builds were left with no body to go to.")
         return sorted(found, key=lambda pair: (self.body_order[pair[0].body_ref], pair[0].kind,
                                                pair[0].role, pair[0].facility_id))
+
+    def gain_at(self, weight: float) -> Terms:
+        """The aim, with each tonne of cargo counting ``weight`` hundredths
+        of strength against its build."""
+        gain = dict(self.aim)
+        for column, tonnes in self.tonnes.items():
+            gain[column] = gain.get(column, 0.0) - weight * tonnes
+        return gain
+
+    def missed(self, values: Sequence[int]) -> int:
+        """How far the asked-for leads are missed in all, in hundredths."""
+        return sum(
+            max(0, round(least - sum(value * values[column] for column, value in terms.items())))
+            for _, terms, least in self.misses)
 
     def big_port_order(self, values: Sequence[int]) -> list[Build]:
         """The new big ports in the order the model paid for them."""
@@ -265,6 +285,7 @@ class _Builder:
         self.lp = Lp()
         self.columns: dict[Build, int] = {}
         self.gain: Terms = defaultdict(float)
+        self.misses: list[tuple[int, Terms, float]] = []
         self.names = economy_names()
         self.weak = probes.weak()
         self.bodies: dict[str, Body] = {body.body_ref: body for body in problem.bodies}
@@ -607,8 +628,9 @@ class _Builder:
                 if difference.fixed():
                     continue
                 short = self.lp.column(1e7, whole=False)
-                self.lp.row({**difference.terms, short: 1},
-                            least=gap - (difference.constant - port.economies[name].constant))
+                least = gap - (difference.constant - port.economies[name].constant)
+                self.lp.row({**difference.terms, short: 1}, least=least)
+                self.misses.append((short, dict(difference.terms), least))
                 self.gain[short] -= ORDER_WEIGHT
 
         if second is None:
@@ -667,7 +689,8 @@ def build_model(problem: Problem, options: Options, kept: Kept, probes: Probes,
     watched = builder.add_targets()
     if options.protect_other_ports:
         builder.add_protected(watched)
+    aim = dict(builder.gain)
     tonnes = builder.add_cargo()
-    return Model(builder.lp, builder.columns, dict(builder.gain), watched, builder.places,
+    return Model(builder.lp, builder.columns, dict(builder.gain), aim, builder.misses, watched, builder.places,
                  builder.t2, builder.t3, tonnes, builder.shared,
                  {body.body_ref: number for number, body in enumerate(problem.bodies)})

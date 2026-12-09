@@ -1,12 +1,16 @@
 """The layout solver from a command line.
 
     python -m edfinder_api.layout_solver solve REQUEST.json [--out RESULT.json] [--json]
+    python -m edfinder_api.layout_solver stops REQUEST.json [--plan N] [--out RESULT.json] [--json]
     python -m edfinder_api.layout_solver check
 
 ``solve`` reads a request (a file, or - for what is typed or piped in),
 prints the proposed layout in plain words, and with --out also writes it as
-JSON. --json prints only the JSON. ``check`` solves a small made-up system,
-to show that the solver and HiGHS work on this machine.
+JSON. --json prints only the JSON. ``stops`` gives the range of layouts the
+request could mean, from the cheapest to the strongest (stops.py), one line
+or two for each; --plan N also prints stop N's layout in full. ``check``
+solves a small made-up system, to show that the solver and HiGHS work on
+this machine.
 
 A request is JSON with ``plan`` (what the Plan page sends to be evaluated),
 ``predicted_surface_slots`` (the bodies whose ground count is a prediction),
@@ -29,6 +33,7 @@ from edfinder_api.cpe.catalogue import planner_facilities
 from . import highs
 from .problem import BadRequest, Disagreement, NoPlan, Problem, options_from_json, problem_from_json
 from .solving import Solution, solution_to_json, solve
+from .stops import Stops, solve_stops, stops_to_json
 
 # A made-up system, only for ``check``: one star and one rocky planet with a
 # small port in orbit and two free ground slots. It is nobody's system.
@@ -113,6 +118,39 @@ def in_words(problem: Problem, solution: Solution) -> list[str]:
     return lines
 
 
+def stops_in_words(problem: Problem, result: Stops, plan: int | None) -> list[str]:
+    """The range as lines a person can read: each stop's size and markets,
+    and one stop's layout in full where it is asked for."""
+    count = len(result.stops)
+    lines = [
+        (f"{count} stops from the cheapest to the strongest" if count > 1 else
+         "1 stop: the cheapest layout is also the strongest")
+        + f", worked out in {result.seconds:.2f} s."]
+    if not result.complete:
+        lines.append("The time ran out: these are the stops worked out before it did.")
+    if result.missed:
+        lines.append(f"NOT REACHED by any layout: the markets asked for are missed by {result.missed:.2f} "
+                     "in all. Every stop comes as near them as a layout can.")
+    for number, stop in enumerate(result.stops, start=1):
+        solution = stop.solution
+        ends = [name for name, marked in (("the cheapest", stop.cheapest), ("the strongest", stop.strongest))
+                if marked]
+        built = len(solution.new_sites)
+        lines.append(
+            f"Stop {number}{', ' + ' and '.join(ends) if ends else ''}: {built} new build"
+            f"{'' if built == 1 else 's'}, {solution.tonnes:,} t of cargo to haul."
+            + ("" if solution.proven else " (The time ran out on this one: the best found so far.)"))
+        for found in solution.targets:
+            name = problem.body_names.get(found.body_ref, found.body_ref)
+            lines.append(f"    {name}: " + ", ".join(
+                f"{economy} {strength:.2f}" for economy, strength in found.economies.items()))
+    if plan is not None:
+        lines.append("")
+        lines.append(f"Stop {plan} in full:")
+        lines.extend(in_words(problem, result.stops[plan - 1].solution))
+    return lines
+
+
 def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m edfinder_api.layout_solver", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -121,6 +159,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
     solving.add_argument("request", help="the request file, or - to read it from what is piped in")
     solving.add_argument("--out", help="also write the result as JSON to this file")
     solving.add_argument("--json", action="store_true", help="print the result as JSON, and nothing else")
+    ranging = commands.add_parser("stops", help="the range of layouts a request could mean")
+    ranging.add_argument("request", help="the request file, or - to read it from what is piped in")
+    ranging.add_argument("--plan", type=int, metavar="N", help="also print stop N's layout in full")
+    ranging.add_argument("--out", help="also write the result as JSON to this file")
+    ranging.add_argument("--json", action="store_true", help="print the result as JSON, and nothing else")
     commands.add_parser("check", help="show that the solver works on this machine")
     chosen = parser.parse_args(arguments)
 
@@ -134,7 +177,12 @@ def main(arguments: Sequence[str] | None = None) -> int:
                                     if isinstance(request, dict) else request)
         options = options_from_json(request.get("options"))
         with own_output_only():
-            solution = solve(problem, options)
+            if chosen.command == "stops":
+                found = solve_stops(problem, options)
+                if chosen.plan is not None and not 1 <= chosen.plan <= len(found.stops):
+                    raise BadRequest(f"--plan must be from 1 to {len(found.stops)}, the number of stops.")
+            else:
+                solution = solve(problem, options)
     except (BadRequest, NoPlan, OSError, json.JSONDecodeError) as error:
         print(f"FAILED: {error}")
         return 2
@@ -153,13 +201,16 @@ def main(arguments: Sequence[str] | None = None) -> int:
               f"HiGHS {version}, {platform.machine()}. The made-up system was solved in "
               f"{solution.seconds:.2f} s ({built} build{'' if built == 1 else 's'}), and Plan confirmed it.")
         return 0
-    result = solution_to_json(solution)
+    if chosen.command == "stops":
+        result, words = stops_to_json(found), stops_in_words(problem, found, chosen.plan)
+    else:
+        result, words = solution_to_json(solution), in_words(problem, solution)
     if chosen.out:
         Path(chosen.out).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     if chosen.json:
         print(json.dumps(result, indent=1))
     else:
-        print("\n".join(in_words(problem, solution)))
+        print("\n".join(words))
         if chosen.out:
             print(f"DONE: the result is also in {chosen.out}.")
     return 0
