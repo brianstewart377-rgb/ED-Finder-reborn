@@ -64,6 +64,7 @@ from edfinder_api.routers.find_economy import router as find_economy_router
 from edfinder_api.routers.watchlist import router as watchlist_router
 from edfinder_api.routers.v3 import router as v3_router
 from edfinder_api.routers.plan import router as plan_router
+from edfinder_api.routers.plan_propose import router as plan_propose_router
 from edfinder_api.routers.v3_journal import router as v3_journal_router
 from edfinder_api.routers.v3_journal_contributions import router as v3_journal_contributions_router
 from edfinder_api.routers.plugin_keys import router as plugin_keys_router
@@ -318,6 +319,7 @@ app.include_router(find_economy_router)
 app.include_router(map_router)
 app.include_router(v3_router)
 app.include_router(plan_router)
+app.include_router(plan_propose_router)
 app.include_router(v3_journal_router)
 app.include_router(v3_journal_contributions_router)
 app.include_router(plugin_keys_router)

@@ -1,0 +1,263 @@
+"""Plan proposes what to build: the layout solver behind a route (roadmap S5).
+
+The Plan page sends the plan it has, the market wanted at each port and a
+few switches. The answer is the range of layouts from the cheapest to the
+strongest (``layout_solver/stops.py``), each one confirmed by Plan's engine.
+
+This is the one thing the site works out when it is asked (CLAUDE.md, "The
+scale"), so it is fenced in:
+
+- only a signed-in member may ask;
+- one range is worked out at a time, and a second asker is told to try
+  again in a moment;
+- the whole range has ``PLAN_SOLVER_SECONDS`` (20 unless set), on one
+  processor thread, and gives the stops it has when the time is up;
+- it runs off the web server's own loop, which goes on answering meanwhile;
+- ``PLAN_SOLVER_SECONDS=0`` turns the route off on a machine that should
+  not run it;
+- the solver and HiGHS are loaded when the first range is asked for, not
+  when the API starts.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from typing import Any, Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from edfinder_api.auth import get_request_user
+from edfinder_api.config import limiter, log, settings
+from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
+from edfinder_api.routers.plan import PlanModel, PlanRequestV1, PlanTotalsV1
+
+router = APIRouter(prefix="/api/v1/plan", tags=["v3-plan"])
+
+BUSY = "Another layout is being worked out. Try again in a moment."
+SWITCHED_OFF = "Plan's solver is switched off on this machine."
+NOT_CONFIRMED = ("The solver's result did not pass Plan's own check, so no layout is given. "
+                 "This is a fault in ED-Finder, not in your plan.")
+
+# The range being worked out now, if any. The API runs as one process
+# (Dockerfile.release), so this is the whole machine's.
+_running: asyncio.Task[Any] | None = None
+
+
+class PlanTargetV1(BaseModel):
+    """The market wanted at one port: its first economy and, if named, its
+    second. The port is named by ``site_id`` (a port in the plan) or by
+    ``body_ref`` and ``port``; where the body has no such port yet, one is
+    proposed. ``lead``: how far the first economy must stay ahead (0.5
+    unless set)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    first: str = Field(min_length=1, max_length=32, strict=True)
+    second: str | None = Field(default=None, min_length=1, max_length=32, strict=True)
+    body_ref: str | None = Field(default=None, min_length=1, max_length=64, strict=True)
+    port: Literal["main", "orbital", "surface"] = "main"
+    site_id: str | None = Field(default=None, min_length=1, max_length=64, strict=True)
+    lead: float | None = Field(default=None, ge=0, le=100)
+
+
+class PlanProposeRequestV1(BaseModel):
+    """``plan`` is what the page sends to be checked. ``fill``: every layout
+    uses every free slot that can be used. ``keep_planned``: the member's
+    planned sites are kept and built around; otherwise only what is built
+    or being built is kept. ``use_predicted_slots``: ground slots whose
+    count is the page's prediction (``predicted_surface_slots``) may be
+    built on, each such step marked as a guess."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plan: PlanRequestV1
+    predicted_surface_slots: list[str] = Field(default_factory=list, max_length=1000)
+    targets: list[PlanTargetV1] = Field(min_length=1, max_length=16)
+    fill: bool = Field(default=False, strict=True)
+    keep_planned: bool = Field(default=False, strict=True)
+    use_predicted_slots: bool = Field(default=True, strict=True)
+
+
+class PlanProposedAddsV1(PlanModel):
+    port_site_id: str
+    economy: str
+    strength: float
+    link: Literal["own", "strong", "planetary", "weak"]
+
+
+class PlanProposedSiteV1(PlanModel):
+    """One proposed step, in the order to build. ``t2``, ``t3``: the points
+    it earns, less what it spends. ``adds``: what it does for the ports
+    asked about."""
+
+    site_id: str
+    facility_id: str
+    body_ref: str
+    slot_kind: Literal["orbital", "surface"]
+    role: Literal["port", "nested_port", "facility"]
+    on_predicted_slots: bool
+    t2: int
+    t3: int
+    tonnes: int
+    adds: list[PlanProposedAddsV1]
+
+
+class PlanProposedEconomyV1(PlanModel):
+    name: str
+    strength: float
+
+
+class PlanProposedShortV1(PlanModel):
+    lead: str
+    by: float
+
+
+class PlanProposedTargetV1(PlanModel):
+    """A port asked about, as the layout leaves it, in Plan's own figures,
+    strongest economy first. ``short_by``: each asked-for lead it does not
+    reach."""
+
+    site_id: str
+    body_ref: str
+    first: str
+    second: str | None
+    economies: list[PlanProposedEconomyV1]
+    short_by: list[PlanProposedShortV1]
+
+
+class PlanProposedNoteV1(PlanModel):
+    code: str
+    site_id: str | None
+    body_ref: str | None
+    message: str
+
+
+class PlanProposalV1(PlanModel):
+    """One layout of the range. ``proven``: no better layout exists for its
+    place in the range; false when the time ran out on it."""
+
+    cheapest: bool
+    strongest: bool
+    proven: bool
+    tonnes: int
+    points_after: PlanTotalsV1
+    new_sites: list[PlanProposedSiteV1]
+    targets: list[PlanProposedTargetV1]
+    notes: list[PlanProposedNoteV1]
+
+
+class PlanProposalsV1(PlanModel):
+    """The range, least cargo first. ``missed``: how far the markets asked
+    for are missed in all, by every layout alike (0: each is reached).
+    ``complete``: false when the time ran out before the whole range was
+    worked out. ``set_aside``: the member's planned sites that the layouts
+    replace. ``blocked_kept``: kept planned steps that Plan blocks."""
+
+    complete: bool
+    seconds: float
+    missed: float
+    points_before: PlanTotalsV1
+    set_aside: list[str]
+    blocked_kept: list[str]
+    stops: list[PlanProposalV1]
+
+
+class PlanCannotProposeV1(PlanModel):
+    """``bad_request``: the request cannot be solved as it is given.
+    ``no_layout``: no layout meets everything asked for."""
+
+    error: Literal["bad_request", "no_layout"]
+    message: str
+
+
+def _work(asked: dict[str, Any], options: dict[str, Any], seconds: float) -> dict[str, Any]:
+    """Work the range out. Runs in a thread; HiGHS lets go of the
+    interpreter while it solves, so the loop keeps answering."""
+    # Loaded here, on first use, so that starting the API loads none of it.
+    from edfinder_api.layout_solver import options_from_json, problem_from_json, solve_stops, stops_to_json
+
+    problem = problem_from_json(asked)
+    found = solve_stops(problem, replace(options_from_json(options), time_limit=seconds, threads=1))
+    return stops_to_json(found)
+
+
+def _answer(found: dict[str, Any]) -> PlanProposalsV1:
+    first = found["stops"][0]
+    return PlanProposalsV1(
+        complete=found["complete"], seconds=found["seconds"], missed=found["missed"],
+        points_before=PlanTotalsV1(**first["points_before"]),
+        set_aside=first["set_aside"], blocked_kept=first["blocked_kept"],
+        stops=[PlanProposalV1(
+            cheapest=stop["cheapest"], strongest=stop["strongest"], proven=stop["proven"],
+            tonnes=stop["tonnes"], points_after=PlanTotalsV1(**stop["points_after"]),
+            new_sites=[PlanProposedSiteV1(**site) for site in stop["new_sites"]],
+            targets=[PlanProposedTargetV1(
+                site_id=target["site_id"], body_ref=target["body_ref"],
+                first=target["first"], second=target["second"],
+                economies=[PlanProposedEconomyV1(name=name, strength=strength)
+                           for name, strength in target["economies"].items()],
+                short_by=[PlanProposedShortV1(lead=lead, by=by) for lead, by in target["short_by"].items()],
+            ) for target in stop["targets"]],
+            notes=[PlanProposedNoteV1(**note) for note in stop["notes"]],
+        ) for stop in found["stops"]],
+    )
+
+
+@router.post(
+    "/propose",
+    response_model=PlanProposalsV1,
+    operation_id="proposeV3Plan",
+    # 400: the request cannot be solved, or nothing meets it (the message
+    # says which and why). 401: not signed in. 503: switched off here, or
+    # busy with another member's range.
+    responses={400: {"model": PlanCannotProposeV1}},
+)
+@limiter.limit("20/minute")
+async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposalsV1 | JSONResponse:
+    global _running
+    if await get_request_user(request) is None:
+        raise HTTPException(401, "Sign-in required")
+    seconds = settings.plan_solver_seconds
+    if seconds <= 0:
+        raise HTTPException(503, SWITCHED_OFF)
+    if _running is not None and not _running.done():
+        raise HTTPException(503, BUSY, headers={"Retry-After": "5"})
+
+    asked = {"plan": body.plan.model_dump(mode="json"),
+             "predicted_surface_slots": body.predicted_surface_slots}
+    options = {"targets": [target.model_dump(exclude_defaults=True) for target in body.targets],
+               "fill": body.fill, "keep_planned": body.keep_planned,
+               "use_predicted_slots": body.use_predicted_slots}
+    # A task of its own, so that it is still "running" for the next asker
+    # if this member's page goes away before the thread has finished.
+    task = _running = asyncio.create_task(run_cpu_bound(_work, asked, options, seconds))
+    task.add_done_callback(lambda done: done.cancelled() or done.exception())
+    try:
+        found = await asyncio.shield(task)
+    except CpuWorkBusy as error:
+        raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
+    except Exception as error:
+        refused = _refusal(error)
+        if refused is None:
+            raise
+        return refused
+    return _answer(found)
+
+
+def _refusal(error: Exception) -> JSONResponse | None:
+    """The answer for what the solver itself refuses. Its own exceptions are
+    named here, not imported at the top, for the same reason as in
+    ``_work``."""
+    from edfinder_api.layout_solver import BadRequest, Disagreement, NoPlan
+
+    if isinstance(error, Disagreement):
+        log.error("Plan's solver gave a layout that Plan does not confirm: %s", error)
+        raise HTTPException(500, NOT_CONFIRMED) from error
+    if isinstance(error, (BadRequest, NoPlan)):
+        kind = "no_layout" if isinstance(error, NoPlan) else "bad_request"
+        return JSONResponse(status_code=400, content=PlanCannotProposeV1(
+            error=kind, message=str(error)).model_dump())
+    return None

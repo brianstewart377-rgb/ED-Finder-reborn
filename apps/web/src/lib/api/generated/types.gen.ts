@@ -1962,6 +1962,23 @@ export type PlanBodyV1 = {
 };
 
 /**
+ * PlanCannotProposeV1
+ *
+ * ``bad_request``: the request cannot be solved as it is given.
+ * ``no_layout``: no layout meets everything asked for.
+ */
+export type PlanCannotProposeV1 = {
+    /**
+     * Error
+     */
+    error: 'bad_request' | 'no_layout';
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
  * PlanCargoFirstPortV1
  */
 export type PlanCargoFirstPortV1 = {
@@ -2226,6 +2243,271 @@ export type PlanIssueV1 = {
      * Message
      */
     message: string;
+};
+
+/**
+ * PlanProposalV1
+ *
+ * One layout of the range. ``proven``: no better layout exists for its
+ * place in the range; false when the time ran out on it.
+ */
+export type PlanProposalV1 = {
+    /**
+     * Cheapest
+     */
+    cheapest: boolean;
+    /**
+     * Strongest
+     */
+    strongest: boolean;
+    /**
+     * Proven
+     */
+    proven: boolean;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    points_after: PlanTotalsV1;
+    /**
+     * New Sites
+     */
+    new_sites: Array<PlanProposedSiteV1>;
+    /**
+     * Targets
+     */
+    targets: Array<PlanProposedTargetV1>;
+    /**
+     * Notes
+     */
+    notes: Array<PlanProposedNoteV1>;
+};
+
+/**
+ * PlanProposalsV1
+ *
+ * The range, least cargo first. ``missed``: how far the markets asked
+ * for are missed in all, by every layout alike (0: each is reached).
+ * ``complete``: false when the time ran out before the whole range was
+ * worked out. ``set_aside``: the member's planned sites that the layouts
+ * replace. ``blocked_kept``: kept planned steps that Plan blocks.
+ */
+export type PlanProposalsV1 = {
+    /**
+     * Complete
+     */
+    complete: boolean;
+    /**
+     * Seconds
+     */
+    seconds: number;
+    /**
+     * Missed
+     */
+    missed: number;
+    points_before: PlanTotalsV1;
+    /**
+     * Set Aside
+     */
+    set_aside: Array<string>;
+    /**
+     * Blocked Kept
+     */
+    blocked_kept: Array<string>;
+    /**
+     * Stops
+     */
+    stops: Array<PlanProposalV1>;
+};
+
+/**
+ * PlanProposeRequestV1
+ *
+ * ``plan`` is what the page sends to be checked. ``fill``: every layout
+ * uses every free slot that can be used. ``keep_planned``: the member's
+ * planned sites are kept and built around; otherwise only what is built
+ * or being built is kept. ``use_predicted_slots``: ground slots whose
+ * count is the page's prediction (``predicted_surface_slots``) may be
+ * built on, each such step marked as a guess.
+ */
+export type PlanProposeRequestV1 = {
+    plan: PlanRequestV1;
+    /**
+     * Predicted Surface Slots
+     */
+    predicted_surface_slots?: Array<string>;
+    /**
+     * Targets
+     */
+    targets: Array<PlanTargetV1>;
+    /**
+     * Fill
+     */
+    fill?: boolean;
+    /**
+     * Keep Planned
+     */
+    keep_planned?: boolean;
+    /**
+     * Use Predicted Slots
+     */
+    use_predicted_slots?: boolean;
+};
+
+/**
+ * PlanProposedAddsV1
+ */
+export type PlanProposedAddsV1 = {
+    /**
+     * Port Site Id
+     */
+    port_site_id: string;
+    /**
+     * Economy
+     */
+    economy: string;
+    /**
+     * Strength
+     */
+    strength: number;
+    /**
+     * Link
+     */
+    link: 'own' | 'strong' | 'planetary' | 'weak';
+};
+
+/**
+ * PlanProposedEconomyV1
+ */
+export type PlanProposedEconomyV1 = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Strength
+     */
+    strength: number;
+};
+
+/**
+ * PlanProposedNoteV1
+ */
+export type PlanProposedNoteV1 = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Site Id
+     */
+    site_id: string | null;
+    /**
+     * Body Ref
+     */
+    body_ref: string | null;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * PlanProposedShortV1
+ */
+export type PlanProposedShortV1 = {
+    /**
+     * Lead
+     */
+    lead: string;
+    /**
+     * By
+     */
+    by: number;
+};
+
+/**
+ * PlanProposedSiteV1
+ *
+ * One proposed step, in the order to build. ``t2``, ``t3``: the points
+ * it earns, less what it spends. ``adds``: what it does for the ports
+ * asked about.
+ */
+export type PlanProposedSiteV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string;
+    /**
+     * Slot Kind
+     */
+    slot_kind: 'orbital' | 'surface';
+    /**
+     * Role
+     */
+    role: 'port' | 'nested_port' | 'facility';
+    /**
+     * On Predicted Slots
+     */
+    on_predicted_slots: boolean;
+    /**
+     * T2
+     */
+    t2: number;
+    /**
+     * T3
+     */
+    t3: number;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Adds
+     */
+    adds: Array<PlanProposedAddsV1>;
+};
+
+/**
+ * PlanProposedTargetV1
+ *
+ * A port asked about, as the layout leaves it, in Plan's own figures,
+ * strongest economy first. ``short_by``: each asked-for lead it does not
+ * reach.
+ */
+export type PlanProposedTargetV1 = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string;
+    /**
+     * First
+     */
+    first: string;
+    /**
+     * Second
+     */
+    second: string | null;
+    /**
+     * Economies
+     */
+    economies: Array<PlanProposedEconomyV1>;
+    /**
+     * Short By
+     */
+    short_by: Array<PlanProposedShortV1>;
 };
 
 /**
@@ -2591,6 +2873,42 @@ export type PlanSystemEconomyV1 = {
      * Has Neutron Star
      */
     has_neutron_star?: boolean;
+};
+
+/**
+ * PlanTargetV1
+ *
+ * The market wanted at one port: its first economy and, if named, its
+ * second. The port is named by ``site_id`` (a port in the plan) or by
+ * ``body_ref`` and ``port``; where the body has no such port yet, one is
+ * proposed. ``lead``: how far the first economy must stay ahead (0.5
+ * unless set).
+ */
+export type PlanTargetV1 = {
+    /**
+     * First
+     */
+    first: string;
+    /**
+     * Second
+     */
+    second?: string | null;
+    /**
+     * Body Ref
+     */
+    body_ref?: string | null;
+    /**
+     * Port
+     */
+    port?: 'main' | 'orbital' | 'surface';
+    /**
+     * Site Id
+     */
+    site_id?: string | null;
+    /**
+     * Lead
+     */
+    lead?: number | null;
 };
 
 /**
@@ -4354,6 +4672,35 @@ export type EvaluateV3PlanResponses = {
 };
 
 export type EvaluateV3PlanResponse = EvaluateV3PlanResponses[keyof EvaluateV3PlanResponses];
+
+export type ProposeV3PlanData = {
+    body: PlanProposeRequestV1;
+    path?: never;
+    query?: never;
+    url: '/api/v1/plan/propose';
+};
+
+export type ProposeV3PlanErrors = {
+    /**
+     * Bad Request
+     */
+    400: PlanCannotProposeV1;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProposeV3PlanError = ProposeV3PlanErrors[keyof ProposeV3PlanErrors];
+
+export type ProposeV3PlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanProposalsV1;
+};
+
+export type ProposeV3PlanResponse = ProposeV3PlanResponses[keyof ProposeV3PlanResponses];
 
 export type CreateVerifiedJournalImportData = {
     body: V3JournalImportRequest;
