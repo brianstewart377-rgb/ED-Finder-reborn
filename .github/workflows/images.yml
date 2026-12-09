@@ -147,7 +147,7 @@ jobs:
           docker run --rm "$IMAGE" python -c "import os; assert os.environ['BUILD_SHA'] == '${{ steps.meta.outputs.sha }}'"
           # The nightly galaxy update ships in this image.
           docker run --rm "$IMAGE" python -m spansh_delta.apply --help | grep -q "check,apply"
-          docker run --rm "$IMAGE" python -m spansh_delta.scores --help | grep -q "check,apply"
+          docker run --rm "$IMAGE" python -m spansh_delta.find_rows --help | grep -q "apply,check"
           # Plan's layout solver: HiGHS loads and solves on this processor type.
           docker run --rm "$IMAGE" python -m edfinder_api.layout_solver check | grep -q "DONE: the layout solver works on this machine"
 
