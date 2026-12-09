@@ -200,36 +200,6 @@ def test_run_downloads_the_file_and_runs_the_update_from_the_live_image(spansh, 
     assert "Downloading galaxy_1day.json.gz" in out and "Running the update from " + IMAGE in out
 
 
-def test_check_scores_uses_the_file_already_on_disk_and_is_read_only(spansh, docker, tmp_path, capsys):
-    spansh.publish(FILE, b"night one", MONDAY)
-    chosen = settings(spansh, tmp_path / "galaxy")
-    assert tool.cmd_apply(chosen, "run", None) == 0
-    # Spansh publishes the next file; the check must still use the one that was applied.
-    spansh.publish(FILE, b"night two!", TUESDAY)
-    capsys.readouterr()
-
-    assert tool.cmd_apply(chosen, "check-scores", None) == 0
-
-    assert spansh.downloads() == [FILE] and chosen.path(FILE).read_bytes() == b"night one"
-    check = docker.calls("run")[-1]
-    assert check[check.index("-m"):] == ["-m", "spansh_delta.scores", "check", "/data/" + FILE]
-    assert "container:edfinder-v3-phase4c-full-20260827_r5-postgres" in check
-    out = capsys.readouterr().out
-    assert "Running the check from " + IMAGE in out and "Asking Spansh" not in out
-    # It does not count as applying anything.
-    assert tool.fetch.read_record(chosen.record)["applied"]["modified"] == MONDAY
-
-
-def test_check_scores_fetches_the_file_when_there_is_none_and_passes_a_limit(spansh, docker, tmp_path):
-    spansh.publish(FILE, b"night one", MONDAY)
-    chosen = settings(spansh, tmp_path / "galaxy")
-    assert tool.cmd_apply(chosen, "check-scores", 500) == 0
-    assert spansh.downloads() == [FILE] and not chosen.record.exists()
-    check = docker.calls("run")[-1]
-    assert check[check.index("-m"):] == ["-m", "spansh_delta.scores", "check", "/data/" + FILE,
-                                         "--limit", "500"]
-
-
 def modules(docker) -> list[tuple[str, str]]:
     return [(call[call.index("-m") + 1], call[call.index("-m") + 2]) for call in docker.calls("run")]
 
@@ -246,18 +216,18 @@ def test_with_scoring_on_a_run_updates_the_galaxy_then_scores_the_waiting_list(s
     spansh.publish(FILE, b"night one", MONDAY)
     chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")
     assert tool.cmd_apply(chosen, "run", None) == 0
-    assert modules(docker) == [("spansh_delta.apply", "apply"), ("spansh_delta.scores", "apply")]
-    # The scoring is given no file: it works from the database.
+    assert modules(docker) == [("spansh_delta.apply", "apply"), ("spansh_delta.find_rows", "apply")]
+    # The Find-row update is given no file: it works from the database.
     scoring = docker.calls("run")[-1]
-    assert scoring[scoring.index("-m"):] == ["-m", "spansh_delta.scores", "apply"]
+    assert scoring[scoring.index("-m"):] == ["-m", "spansh_delta.find_rows", "apply"]
     assert tool.fetch.read_record(chosen.record)["applied"]["modified"] == MONDAY
-    assert "Running the scoring from " + IMAGE in capsys.readouterr().out
+    assert "Running the Find-row update from " + IMAGE in capsys.readouterr().out
     # Nothing new from Spansh: the galaxy is not updated again, but the
     # waiting list is looked at every time.
     assert tool.cmd_apply(chosen, "run", None) == 0
-    assert modules(docker) == [("spansh_delta.apply", "apply"), ("spansh_delta.scores", "apply"),
-                               ("spansh_delta.scores", "apply")]
-    assert "Looking at the waiting list for new scores" in capsys.readouterr().out
+    assert modules(docker) == [("spansh_delta.apply", "apply"), ("spansh_delta.find_rows", "apply"),
+                               ("spansh_delta.find_rows", "apply")]
+    assert "Looking at the waiting list ..." in capsys.readouterr().out
     assert spansh.downloads() == [FILE]
 
 
@@ -275,20 +245,20 @@ def test_a_night_when_scoring_fails_is_made_up_by_the_next_run_even_after_a_new_
         spansh, docker, tmp_path, capsys):
     spansh.publish(FILE, b"night one", MONDAY)
     chosen = settings(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")
-    docker.state["module_exit"] = {"spansh_delta.scores": 1}
+    docker.state["module_exit"] = {"spansh_delta.find_rows": 1}
     docker.save()
     assert tool.cmd_apply(chosen, "run", None) == 1
-    assert "FAILED: the scoring ended with code 1" in capsys.readouterr().out
+    assert "FAILED: the Find-row update ended with code 1" in capsys.readouterr().out
     # The update itself is recorded as done; what it changed is on the waiting list.
     assert tool.fetch.read_record(chosen.record)["applied"]["modified"] == MONDAY
 
-    # Spansh publishes the next night's file before the scoring has worked.
+    # Spansh publishes the next night's file before the Find-row update has worked.
     # Nothing is lost: the waiting list is in the database, not in the old file.
     spansh.publish(FILE, b"night two!", TUESDAY)
     docker.state["module_exit"] = {}
     docker.save()
     assert tool.cmd_apply(chosen, "run", None) == 0
-    assert modules(docker)[2:] == [("spansh_delta.apply", "apply"), ("spansh_delta.scores", "apply")]
+    assert modules(docker)[2:] == [("spansh_delta.apply", "apply"), ("spansh_delta.find_rows", "apply")]
     assert tool.fetch.read_record(chosen.record)["applied"]["modified"] == TUESDAY
 
 
@@ -296,8 +266,8 @@ def test_score_by_hand_needs_no_file_and_fetches_nothing(spansh, docker, tmp_pat
     chosen = settings(spansh, tmp_path / "galaxy")
     assert tool.cmd_apply(chosen, "score", 500) == 0
     scoring = docker.calls("run")[-1]
-    assert scoring[scoring.index("-m"):] == ["-m", "spansh_delta.scores", "apply", "--limit", "500"]
-    assert modules(docker) == [("spansh_delta.scores", "apply")]
+    assert scoring[scoring.index("-m"):] == ["-m", "spansh_delta.find_rows", "apply", "--limit", "500"]
+    assert modules(docker) == [("spansh_delta.find_rows", "apply")]
     assert spansh.downloads() == [] and not chosen.record.exists()
 
 
@@ -313,25 +283,6 @@ def test_reach_by_hand_needs_no_file_and_works_it_out_in_the_container(spansh, d
     docker.save()
     assert tool.cmd_apply(chosen, "reach", None) == 2
     assert "FAILED: the work on reach ended with code 2" in capsys.readouterr().out
-
-
-def test_colony_types_by_hand_need_no_file_and_are_scored_in_the_container(
-        spansh, docker, tmp_path, capsys):
-    chosen = settings(spansh, tmp_path / "galaxy")
-    assert tool.cmd_apply(chosen, "colony-types", None) == 0
-    worked = docker.calls("run")[-1]
-    assert worked[worked.index("-m"):] == ["-m", "spansh_delta.colony_types", "apply"]
-    assert spansh.downloads() == [] and not chosen.record.exists()
-    assert "Running the colony type scoring from " + IMAGE in capsys.readouterr().out
-    # A limit, for timing it on the first systems.
-    assert tool.cmd_apply(chosen, "colony-types", 100000) == 0
-    worked = docker.calls("run")[-1]
-    assert worked[worked.index("-m"):] == [
-        "-m", "spansh_delta.colony_types", "apply", "--limit", "100000"]
-    docker.state["run_exit"]["local"] = 2
-    docker.save()
-    assert tool.cmd_apply(chosen, "colony-types", None) == 2
-    assert "FAILED: the colony type scoring ended with code 2" in capsys.readouterr().out
 
 
 def test_the_speed_trial_needs_no_file_and_runs_in_the_container(spansh, docker, tmp_path, capsys):
@@ -558,7 +509,7 @@ def test_catch_up_gives_new_scores_afterwards_when_scoring_is_on(spansh, docker,
     chosen = catching_up(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")
     assert tool.cmd_apply(chosen, "catch-up", None) == 0
     assert [job[:2] for job in jobs(docker)] == [
-        ["spansh_delta.recent", "save"], ["spansh_delta.apply", "apply"], ["spansh_delta.scores", "apply"]]
+        ["spansh_delta.recent", "save"], ["spansh_delta.apply", "apply"], ["spansh_delta.find_rows", "apply"]]
 
 
 def test_main_knows_catch_up_and_since_is_for_it_only(spansh, docker, tmp_path, monkeypatch, capsys):
@@ -573,16 +524,6 @@ def test_main_knows_catch_up_and_since_is_for_it_only(spansh, docker, tmp_path, 
     assert "FAILED: --since is for catch-up only" in capsys.readouterr().out
     assert tool.main(["catch-up", "--since", "1 September"]) == 1
     assert "is not a day like 2026-08-22" in capsys.readouterr().out
-
-
-def test_a_failed_score_check_says_so(spansh, docker, tmp_path, capsys):
-    spansh.publish(FILE, b"night one", MONDAY)
-    chosen = settings(spansh, tmp_path / "galaxy")
-    assert tool.cmd_apply(chosen, "run", None) == 0
-    docker.state["run_exit"]["local"] = 1
-    docker.save()
-    assert tool.cmd_apply(chosen, "check-scores", None) == 1
-    assert "FAILED: the check ended with code 1" in capsys.readouterr().out
 
 
 def test_a_second_run_of_the_same_file_does_nothing_and_a_new_file_runs_again(
@@ -953,7 +894,7 @@ def test_the_16_30_run_after_the_1_day_file_finds_nothing_new(spansh, docker, tm
     assert tool.cmd_apply(chosen, "run", None) == 0
     assert spansh.downloads() == [FILE] and applied(docker) == ["/data/" + FILE]
     assert "Spansh has published nothing new since the last update." in capsys.readouterr().out
-    assert modules(docker)[-1] == ("spansh_delta.scores", "apply")
+    assert modules(docker)[-1] == ("spansh_delta.find_rows", "apply")
 
 
 def test_the_16_30_run_after_the_7_day_file_finds_nothing_new(spansh, docker, tmp_path, capsys):
@@ -1057,7 +998,7 @@ def test_nothing_new_is_judged_from_the_database_and_scoring_still_runs(spansh, 
 
     assert tool.cmd_apply(chosen, "run", None) == 0
 
-    assert spansh.downloads() == [] and modules(docker) == [("spansh_delta.scores", "apply")]
+    assert spansh.downloads() == [] and modules(docker) == [("spansh_delta.find_rows", "apply")]
     assert "Spansh has published nothing new since the last update." in capsys.readouterr().out
     # A check still checks, against tonight's file.
     assert tool.cmd_apply(chosen, "check", None) == 0
@@ -1079,8 +1020,7 @@ def test_the_same_file_twice_is_nothing_new_even_if_the_database_dates_it_earlie
     assert "nothing new" in capsys.readouterr().out
 
 
-def test_after_a_run_only_the_file_just_applied_is_kept_and_check_scores_uses_it(
-        spansh, docker, tmp_path):
+def test_after_a_run_only_the_file_just_applied_is_kept(spansh, docker, tmp_path):
     directory = tmp_path / "galaxy"
     # Left by the one-day launcher: its file, and the record of applying it.
     old = settings(spansh, directory)
@@ -1090,17 +1030,10 @@ def test_after_a_run_only_the_file_just_applied_is_kept_and_check_scores_uses_it
 
     spansh.publish(WEEK, b"seven days", TONIGHT)
     chosen = choosing(spansh, directory)
-    # Until the first new run, check-scores goes on using the file last applied.
-    assert tool.cmd_apply(chosen, "check-scores", None) == 0
-    assert docker.calls("run")[-1][-1] == "/data/" + FILE
-
     database_says(docker, "2026-11-11 03:19:43")
     assert tool.cmd_apply(chosen, "run", None) == 0
     assert sorted(path.name for path in directory.iterdir()) == [
         "galaxy_7days.json.gz", "galaxy_7days.json.gz.version", "last-applied.json", "lock"]
-
-    assert tool.cmd_apply(chosen, "check-scores", None) == 0
-    assert docker.calls("run")[-1][-1] == "/data/" + WEEK
     assert spansh.downloads() == [FILE, WEEK]
 
 
@@ -1123,16 +1056,6 @@ def test_a_failed_update_keeps_the_old_file_and_is_tried_again(spansh, docker, t
     assert tool.cmd_apply(chosen, "run", None) == 0
     assert applied(docker)[-2:] == ["/data/" + WEEK, "/data/" + WEEK]
     assert spansh.downloads() == [FILE, WEEK]  # not downloaded twice
-
-
-def test_check_scores_with_no_file_here_fetches_the_7_day_file_without_asking_the_database(
-        spansh, docker, tmp_path):
-    spansh.publish(WEEK, b"seven days", TONIGHT)
-    chosen = choosing(spansh, tmp_path / "galaxy")
-    database_says(docker, None)
-    assert tool.cmd_apply(chosen, "check-scores", None) == 0
-    assert spansh.downloads() == [WEEK] and not chosen.record.exists()
-    assert docker.calls("run")[-1][-1] == "/data/" + WEEK
 
 
 def test_status_says_how_the_file_is_chosen(spansh, docker, tmp_path, capsys):
@@ -1170,12 +1093,13 @@ def test_status_shows_the_last_update_the_queue_and_the_file(spansh, docker, tmp
     out = capsys.readouterr().out
     assert ("Last update: 2026-11-10 04:41 UTC, finished (galaxy_1day.json.gz). "
             "115929 systems read, 61234 changed, 2701 new.") in out
-    assert "63935 systems are waiting for new scores." in out
-    assert "Scoring after each update is switched off (EDFINDER_GALAXY_SCORES in deploy.conf)." in out
+    assert "63935 systems are on the waiting list." in out
+    assert ("The Find-row update after each update is switched off (EDFINDER_GALAXY_SCORES in "
+            "deploy.conf).") in out
     assert "galaxy_1day.json.gz: 0.0 GB, published " + MONDAY in out
     assert "Each run takes %s/%s (EDFINDER_GALAXY_URL)." % (spansh.origin, FILE) in out
     assert tool.cmd_status(settings(spansh, tmp_path / "galaxy", EDFINDER_GALAXY_SCORES="on")) == 0
-    assert "Scoring after each update is switched on." in capsys.readouterr().out
+    assert "The Find-row update after each update is switched on." in capsys.readouterr().out
 
 
 def test_status_before_anything_has_happened(spansh, docker, tmp_path, capsys):
@@ -1194,7 +1118,7 @@ def test_status_says_when_reach_was_worked_out(spansh, docker, tmp_path, capsys)
     docker.state["psql"] = {"acquisition_kind = 'DELTA'": "", "rescore_queue": "0", "reach_log": ""}
     docker.save()
     assert tool.cmd_status(chosen) == 0
-    assert ("Reach has not been worked out yet. The scoring will not run until it has: "
+    assert ("Reach has not been worked out yet. The Find-row update will not run until it has: "
             "python3 galaxy_update.py reach") in capsys.readouterr().out
     docker.state["psql"]["reach_log"] = "2026-11-13 04:41|157009|39176623|15102345"
     docker.save()
@@ -1213,7 +1137,7 @@ def test_status_says_how_far_finds_facts_have_got(spansh, docker, tmp_path, caps
     docker.state["psql"]["economy_facts_fill"] = ""
     docker.save()
     assert tool.cmd_status(chosen) == 0
-    assert ("Find's facts for each system: no fill has started yet. The next scoring run starts it."
+    assert ("Find's facts for each system: no fill has started yet. The next Find-row update starts it."
             in capsys.readouterr().out)
     docker.state["psql"]["economy_facts_fill"] = (
         "cre-knowledge-v0.5.0+edfinder.1/facts-1|2026-11-24 04:41||3500000|40912345")
@@ -1240,7 +1164,7 @@ def test_status_says_when_finds_lists_across_the_band_were_written(spansh, docke
     docker.state["psql"]["economy_top_build"] = ""
     docker.save()
     assert tool.cmd_status(chosen) == 0
-    assert ("Find's lists across the band: not made yet. The scoring makes them after each run, "
+    assert ("Find's lists across the band: not made yet. The Find-row update makes them after each run, "
             "once the first fill of Find's facts has finished.") in capsys.readouterr().out
     docker.state["psql"]["economy_top_build"] = (
         "cre-knowledge-v0.5.0+edfinder.1/facts-1|2026-11-30 18:10|20000|720000")

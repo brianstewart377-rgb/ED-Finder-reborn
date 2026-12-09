@@ -16,11 +16,12 @@ For every system in the file:
      store.
   2. They are compared with the rows we hold. Identical: nothing is written.
      A body row written before the galaxy tables held each body's class
-     (migration 027) is compared by the class in its score row instead, so
-     such a row is not rewritten just to fill the class in.
+     (migration 027) has none to compare, so the system counts as changed,
+     and writing it fills the class in. (Until migration 036 dropped Ratings
+     V4's tables, the class in the body's score row stood in for it.)
   3. Different or new: the system's rows are replaced, and the system is added
-     to ``v3_state.rescore_queue`` in the same transaction, so its scores and
-     Find row get rebuilt by the re-score job.
+     to the waiting list (``v3_state.rescore_queue``) in the same transaction,
+     so the nightly work writes its Find row again (``find_rows``).
 
 How rows are replaced:
 
@@ -125,12 +126,13 @@ VOCABULARY_TABLES = {
     "economy": "economy",
 }
 
-# The galaxy tables the scores are worked out from. A change in any other
-# table (stations, composition, genera) leaves a system's scores as they are.
+# The galaxy tables Find's facts are worked out from (and Ratings V4's scores
+# were, until step 8 of the ratings rebuild). A change in any other table
+# (stations, composition, genera) leaves a system's facts as they are.
 SCORING_TABLES = ("systems", "bodies", "rings", "body_signal_current")
 
-# Kinds of body that are never scored, so have no score row to take a class
-# from. Their class is their plain type.
+# Kinds of body whose class is their plain type: a body row of one of these
+# from before migration 027, which has no class of its own, is compared by it.
 UNSCORED_BODY_TYPES = {
     identifier: plain_class(token)
     for token, (identifier, _) in VOCABULARY["body_type"].items()
@@ -275,7 +277,7 @@ class Report:
                                + f"{self.retired[table]:>12,}   (kept, marked retired)")
             if self.carriers_moved:
                 out.append(f"Stations that changed system:     {self.carriers_moved:>12,}   (fleet carriers)")
-        out.append(("Systems that would be queued:" if check else "Systems queued for new scores:").ljust(34)
+        out.append(("Systems that would be queued:" if check else "Systems put on the waiting list:").ljust(34)
                    + f"{self.queued:>12,}")
         if self.unknown_words:
             out.append(f"Words this version does not know: {len(self.unknown_words):>12,}"
@@ -304,10 +306,7 @@ def _duration(seconds: float) -> str:
 class Target:
     generation_id: str
     schema: str
-    # The published scores, if there are any. A body row written before
-    # migration 027 has its class there (v3_derived.body_mechanics).
-    scored_generation: str | None = None
-    # Whether the waiting list for new scores exists (migration 026).
+    # Whether the waiting list exists (migration 026).
     has_queue: bool = False
 
 
@@ -330,8 +329,8 @@ def preflight(connection: psycopg.Connection[Any], *, need_queue: bool = True) -
     if len(rows) != 1 or not _SCHEMA.fullmatch(rows[0][1] or ""):
         raise Refused("there is not exactly one published galaxy to update")
     target = Target(
-        rows[0][0], rows[0][1], _scored_generation(connection),
-        connection.execute("SELECT to_regclass(%s)", (QUEUE_TABLE,)).fetchone()[0] is not None)
+        rows[0][0], rows[0][1],
+        has_queue=connection.execute("SELECT to_regclass(%s)", (QUEUE_TABLE,)).fetchone()[0] is not None)
     problems: list[str] = []
 
     columns: dict[str, dict[str, bool]] = {table: {} for table in CONTENT_TABLES}
@@ -424,20 +423,6 @@ def preflight(connection: psycopg.Connection[Any], *, need_queue: bool = True) -
     return target
 
 
-def _scored_generation(connection: psycopg.Connection[Any]) -> str | None:
-    if not connection.execute(
-            "SELECT to_regclass('v3_meta.current_derived_generation') IS NOT NULL "
-            "AND to_regclass('v3_derived.body_mechanics') IS NOT NULL").fetchone()[0]:
-        return None
-    rows = connection.execute(
-        """SELECT g.derived_generation_id::text
-             FROM v3_meta.current_derived_generation c
-             JOIN v3_meta.derived_generation g USING (derived_generation_id)
-            WHERE g.lifecycle_state = 'PUBLISHED'"""
-    ).fetchall()
-    return rows[0][0] if len(rows) == 1 else None
-
-
 # -- reading what we hold ---------------------------------------------------
 
 
@@ -469,50 +454,14 @@ class Stored:
     all_keys: dict[str, set[int]]
 
 
-def class_of(body: Mapping[str, Any], scored: Mapping[int, str]) -> str | None:
+def class_of(body: Mapping[str, Any]) -> str | None:
     """The class we know a stored body row by, or None if we know none.
 
     Its own ``body_class`` if it has one. A row written before migration 027
-    has none: its class is then the one in its score row (``scored``, by
-    ``body_pk``; see :func:`scored_classes` for when that can be relied on),
-    which holds the same thing; or, for a kind of body that is never scored,
-    its plain type.
+    has none: for a barycentre or a belt cluster its class is then its plain
+    type; for any other body we know none.
     """
-    return (body.get("body_class") or scored.get(int(body["body_pk"]))
-            or UNSCORED_BODY_TYPES.get(body.get("body_type_id")))
-
-
-def waiting_for_scores(connection: psycopg.Connection[Any], target: Target,
-                       system_ids: Sequence[int]) -> set[int]:
-    """Which of these systems are on the waiting list for new scores."""
-    if not system_ids or not target.has_queue:
-        return set()
-    return {int(row[0]) for row in connection.execute(
-        sql.SQL("SELECT system_id64 FROM {} WHERE system_id64 = ANY(%s::bigint[]) "
-                "AND changed_tables && %s::text[]").format(sql.SQL(QUEUE_TABLE)),
-        (list(system_ids), list(SCORING_TABLES)))}
-
-
-def scored_classes(connection: psycopg.Connection[Any], target: Target,
-                   bodies: Sequence[Mapping[str, Any]]) -> dict[int, str]:
-    """The class in the score row of each body row that has none of its own.
-
-    Not for a system that is waiting for new scores. Its rows have changed
-    since its score rows were made, so a score row may say what a body used to
-    be. (A galaxy update from before migration 027 could leave a system like
-    that: rows rewritten, no class in them, not yet scored again.)
-    """
-    systems = sorted({int(row["system_id64"]) for row in bodies if row.get("body_class") is None})
-    if not systems or target.scored_generation is None:
-        return {}
-    waiting = waiting_for_scores(connection, target, systems)
-    systems = [system_id for system_id in systems if system_id not in waiting]
-    if not systems:
-        return {}
-    return dict(connection.execute(
-        "SELECT body_pk, body_class FROM v3_derived.body_mechanics "
-        "WHERE derived_generation_id = %s AND system_id64 = ANY(%s::bigint[])",
-        (target.scored_generation, systems)).fetchall())
+    return body.get("body_class") or UNSCORED_BODY_TYPES.get(body.get("body_type_id"))
 
 
 def read_stored(connection: psycopg.Connection[Any], target: Target,
@@ -558,10 +507,9 @@ def read_stored(connection: psycopg.Connection[Any], target: Target,
         for row in _fetch(connection, schema, table, key, list(owner[parent])):
             stored[owner[parent][int(row[key])]].tables[table].append(row)
 
-    bodies = [row for system in stored.values() for row in system.tables["bodies"]]
-    scored = scored_classes(connection, target, bodies)
-    for row in bodies:
-        row["body_class"] = class_of(row, scored)
+    for system in stored.values():
+        for row in system.tables["bodies"]:
+            row["body_class"] = class_of(row)
     return stored
 
 

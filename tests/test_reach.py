@@ -34,9 +34,8 @@ sys.path.insert(0, str(ROOT / "apps" / "importer" / "src"))
 from spansh_delta import apply as galaxy_update  # noqa: E402
 from spansh_delta import find_rows  # noqa: E402
 from spansh_delta import reach  # noqa: E402
-from spansh_delta import scores  # noqa: E402
 from tests.helpers import finder_seed  # noqa: E402
-from tests.test_galaxy_scores import ANNOUNCE, SCORE_TABLES, template  # noqa: E402,F401
+from tests.test_galaxy_scores import ANNOUNCE, template  # noqa: E402,F401
 from tests.test_galaxy_update import (  # noqa: E402
     HD_38179, SOL, THAILE, Galaxy, _environment, as_new_system, queue, run,
 )
@@ -52,26 +51,33 @@ def as_the_copy_left_them(galaxy: Galaxy) -> int:
     """Each body's class, filled in as the copy to the Pi filled it
     (scripts/pi/copy_to_pi.py, removed in #107): the body's own if it has one,
     else the one in its score row, else, for a barycentre or a belt cluster,
-    its plain type. Returns how many rows it filled."""
+    its plain type. The score rows are the ones kept before migration 036
+    dropped them (tests/test_galaxy_scores.py). Returns how many rows it
+    filled."""
+    scored = [(system_id, body_pk, facts["body_class"])
+              for system_id, bodies in galaxy.ratings_v4.items() for body_pk, facts in bodies.items()]
     with galaxy.connection.transaction():
-        galaxy.connection.execute(ANNOUNCE)
+        galaxy.connection.execute(
+            "CREATE TEMPORARY TABLE scored (system_id64 bigint, body_pk bigint, body_class text) "
+            "ON COMMIT DROP")
+        with galaxy.connection.cursor() as cursor, cursor.copy("COPY scored FROM STDIN") as copy:
+            for row in scored:
+                copy.write_row(row)
         return galaxy.connection.execute(sql.SQL(
             """UPDATE {}.bodies b SET body_class = coalesce(
-                   (SELECT m.body_class FROM v3_derived.body_mechanics m
-                     WHERE m.derived_generation_id = %s AND m.system_id64 = b.system_id64
-                       AND m.body_pk = b.body_pk),
+                   (SELECT s.body_class FROM scored s
+                     WHERE s.system_id64 = b.system_id64 AND s.body_pk = b.body_pk),
                    (SELECT t.public_code FROM v3_vocab.body_type t
                      WHERE t.body_type_id = b.body_type_id
                        AND t.public_code IN ('barycentre', 'belt_cluster')))
-                WHERE b.body_class IS NULL""").format(sql.Identifier(galaxy.schema)),
-            (galaxy.generation,)).rowcount
+                WHERE b.body_class IS NULL""").format(sql.Identifier(galaxy.schema))).rowcount
 
 
 @contextmanager
 def copy_of(template):  # noqa: F811  (the fixture imported above)
     """A copy of the scored galaxy as the Pi has it: it keeps reach, and each
     body row holds its class, as the copy to the Pi left them."""
-    database, schema, records, generation = template
+    database, schema, records, generation, ratings_v4 = template
     dsn = os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"]
     name = "reach_" + uuid4().hex
     with psycopg.connect(dsn, autocommit=True) as admin:
@@ -82,6 +88,7 @@ def copy_of(template):  # noqa: F811  (the fixture imported above)
             with psycopg.connect(conninfo, autocommit=True) as connection:
                 found = Galaxy(connection, schema, deepcopy(records), conninfo)
                 found.generation = generation
+                found.ratings_v4 = ratings_v4
                 as_the_copy_left_them(found)
                 yield found
         finally:
@@ -135,9 +142,9 @@ def waiting(galaxy: Galaxy, **options) -> find_rows.ApplyReport:
     return find_rows.apply_waiting(galaxy.connection, progress=False, **options)
 
 
-def has_scores(galaxy: Galaxy, system_id64: int) -> dict[str, int]:
-    return {table: galaxy.one(f"SELECT count(*) FROM v3_derived.{table} WHERE system_id64 = %s",
-                              system_id64)[0] for table in SCORE_TABLES}
+def has_find_row(galaxy: Galaxy, system_id64: int) -> bool:
+    return galaxy.one("SELECT count(*) FROM v3_derived.system_search WHERE system_id64 = %s",
+                      system_id64) == (1,)
 
 
 def newcomer(galaxy: Galaxy, id64: int, where: tuple[float, float, float], shift: int) -> dict:
@@ -154,11 +161,11 @@ def newcomer(galaxy: Galaxy, id64: int, where: tuple[float, float, float], shift
     return record
 
 
-def forget_scores(galaxy: Galaxy, system_id64: int) -> None:
+def forget_find_row(galaxy: Galaxy, system_id64: int) -> None:
+    """Leave a system with no Find row, as one out of reach is on the Pi."""
     with galaxy.connection.transaction():
         galaxy.connection.execute(ANNOUNCE)
-        for table in SCORE_TABLES:
-            galaxy.connection.execute(f"DELETE FROM v3_derived.{table} WHERE system_id64 = %s", (system_id64,))
+        galaxy.connection.execute("DELETE FROM v3_derived.system_search WHERE system_id64 = %s", (system_id64,))
 
 
 # -- the migration --------------------------------------------------------------
@@ -276,7 +283,7 @@ def test_the_nightly_work_will_not_start_until_reach_has_been_worked_out(pi, tmp
         waiting(pi)
     assert set(queue(pi)) == {HD_38179}
     _environment(monkeypatch, pi.conninfo)
-    assert scores.main(["apply"]) == 2
+    assert find_rows.main(["apply"]) == 2
     assert "REFUSED: reach has not been worked out yet" in capsys.readouterr().out
     assert set(queue(pi)) == {HD_38179}
 
@@ -286,9 +293,8 @@ def test_the_nightly_work_takes_only_systems_within_reach(pi, tmp_path):
     work_out(pi)
     run(pi, tmp_path, pi.records.values())
     assert len(queue(pi)) == 12
-    stored = {table: pi.all(f"SELECT xmin::text, t::text FROM v3_derived.{table} t "
-                            "WHERE system_id64 = ANY(%s) ORDER BY 2", [THAILE, HD_38179, FAR_AWAY])
-              for table in SCORE_TABLES}
+    stored = pi.all("SELECT xmin::text, t::text FROM v3_derived.system_search t "
+                    "WHERE system_id64 = ANY(%s) ORDER BY 2", [THAILE, HD_38179, FAR_AWAY])
     report = waiting(pi)
     assert (report.outside_reach, report.systems_read, report.still_waiting) == (4, 8, 0)
     # Each of the eight within reach got its Find row written again.
@@ -297,9 +303,8 @@ def test_the_nightly_work_takes_only_systems_within_reach(pi, tmp_path):
     assert (report.reach_report.rebuilt, report.reach_report.measured, report.reach_report.added) == (False, 4, 0)
     assert report.without_find_row == 0
     # The four further away keep the rows they had; nothing wrote them.
-    assert stored == {table: pi.all(f"SELECT xmin::text, t::text FROM v3_derived.{table} t "
-                                    "WHERE system_id64 = ANY(%s) ORDER BY 2", [THAILE, HD_38179, FAR_AWAY])
-                      for table in SCORE_TABLES}
+    assert stored == pi.all("SELECT xmin::text, t::text FROM v3_derived.system_search t "
+                            "WHERE system_id64 = ANY(%s) ORDER BY 2", [THAILE, HD_38179, FAR_AWAY])
     text = "\n".join(report.lines())
     assert "Taken off the waiting list, further than 500 ly:" in text and "(no Find row written)" in text
     assert report.as_dict()["outside_reach"] == 4 and report.as_dict()["reach"]["rebuilt"] is False
@@ -326,9 +331,7 @@ def test_new_systems_are_measured_against_the_same_inhabited_systems(pi, tmp_pat
     assert {system_id: in_reach(pi).get(system_id) for system_id in newcomers} \
         == {7001: True, 7002: False, 7003: None, 7004: None}
     assert (report.outside_reach, report.systems_read, report.added, report.still_waiting) == (2, 2, 2, 0)
-    assert has_scores(pi, 7001)["system_search"] == 1 and has_scores(pi, 7004)["system_search"] == 0
-    # A Find row, and no score row: the nightly work keeps no scores.
-    assert has_scores(pi, 7001)["system_rating_vector"] == 0
+    assert has_find_row(pi, 7001) and not has_find_row(pi, 7004)
     assert "Waiting systems measured for reach (new ones):" in "\n".join(report.lines())
 
     # The next time reach is worked out afresh, the new colony counts, and the
@@ -337,7 +340,7 @@ def test_new_systems_are_measured_against_the_same_inhabited_systems(pi, tmp_pat
     assert report.added == 2 and in_reach(pi)[7004] is True
     report = waiting(pi)
     assert (report.systems_read, report.without_find_row, report.added) == (0, 1, 1)
-    assert has_scores(pi, 7004)["system_search"] == 1
+    assert has_find_row(pi, 7004)
 
 
 def test_a_system_that_comes_within_reach_gets_a_find_row_from_its_own_rows(pi, tmp_path):
@@ -345,20 +348,18 @@ def test_a_system_that_comes_within_reach_gets_a_find_row_from_its_own_rows(pi, 
     work_out(pi)
     # The far-away system has no rows (on the Pi, systems out of reach have none), and
     # the galaxy update rewrites its rows, so they have their classes.
-    forget_scores(pi, FAR_AWAY)
+    forget_find_row(pi, FAR_AWAY)
     run(pi, tmp_path, [pi.records[FAR_AWAY]])
     report = waiting(pi)
     assert (report.outside_reach, report.systems_read, report.without_find_row) == (1, 0, 0)
-    assert set(has_scores(pi, FAR_AWAY).values()) == {0} and queue(pi) == {}
+    assert not has_find_row(pi, FAR_AWAY) and queue(pi) == {}
 
     x, y, z = position(pi, FAR_AWAY)
     inhabit(pi, 9001, x + 10, y, z)
     work_out(pi)
     report = waiting(pi)
     assert (report.systems_read, report.without_find_row, report.added, report.not_written) == (0, 1, 1, {})
-    # Its Find row, and no score row.
-    assert has_scores(pi, FAR_AWAY) == {"system_rating_vector": 0, "body_mechanics": 0, "economy_opportunity": 0,
-                                        "system_archetype": 0, "system_search": 1}
+    assert has_find_row(pi, FAR_AWAY)
     assert "Systems within 500 ly that had no Find row:" in "\n".join(report.lines())
     # Written once; the next night there is nothing more to do.
     assert waiting(pi).without_find_row == 0
@@ -388,7 +389,7 @@ def test_a_limit_counts_the_systems_in_reach_without_a_find_row_too(pi, tmp_path
     inhabit(pi, SOL, 0, 0, 0)
     work_out(pi)
     for system_id in (ACHENAR, BORANN):
-        forget_scores(pi, system_id)
+        forget_find_row(pi, system_id)
     run(pi, tmp_path, [pi.records[ACHENAR], pi.records[BORANN], pi.records[MAIA]])
     galaxy = pi.connection
     galaxy.execute("DELETE FROM v3_state.rescore_queue WHERE system_id64 <> %s", (MAIA,))

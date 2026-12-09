@@ -228,11 +228,10 @@ what is taken away:
       and Haul's list of goods are kept up to date as before. A system the
       galaxy does not hold, or one with a body whose class is not in its
       row (none on the Pi), keeps its row and waits, and the report says
-      why. The galaxy update tool on the Pi still calls this step "the
-      scoring" and needs no change; its `check-scores` now says the score
-      check is retired. Its wording goes with the code in sub-step 7. Live
-      on the Pi since 8 December (build `15c036ee1a5e`).
-   4. A few nights watched.
+      why. Live on the Pi since 8 December (build `15c036ee1a5e`).
+   4. A few nights watched. The first, on 9 December: 25,677 systems taken
+      from the waiting list, every one given its Find row (8,577 of them
+      newly found), none left waiting, in 54 minutes.
    5. The API's list of a system's bodies stops reading Ratings V4's body
       table (built 8 December). It read a body's class there when the body's
       own row had none, which never happened on the Pi: when the galaxy was
@@ -240,8 +239,18 @@ what is taken away:
       from it. Missed when the design was written: the list names the table,
       so once `036` dropped it, the list would fail. Its build goes live
       before `036`.
-   6. After a fresh full backup, migration `036` drops the four tables.
-   7. The Ratings V4 and colony-type code deleted.
+   6. Migration `036` drops Ratings V4's four tables, the three records of
+      how they were built, and the four views over them (built 9 December).
+      It comes with the code that could not outlive them, because the tests
+      build their databases with every migration: the galaxy update's
+      fall-back to a body's class in its score row, the colony-type job, and
+      the score check. The galaxy update tool on the Pi now calls the
+      nightly step the Find-row update and runs `spansh_delta.find_rows`
+      itself. The owner installs the new tool, deploys, and applies `036`
+      after a fresh full backup (Sunday's weekly one).
+   7. The rest of the Ratings V4 code deleted: the frozen builder, which
+      still makes the test galaxy's rows as the Pi had them, and the loader
+      the tests read the real systems with.
 
 Not in step 6: showing counts players have read in the game in place of the
 orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes

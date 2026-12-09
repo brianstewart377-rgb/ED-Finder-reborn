@@ -284,7 +284,7 @@ def status_lines(connection: psycopg.Connection[Any]) -> list[str]:
         f"(SELECT count(DISTINCT t.list_no) FROM {TABLE} t WHERE t.build_id = b.build_id) "
         f"FROM {BUILDS} b WHERE b.is_current").fetchone()
     if row is None:
-        return ["Find's lists across the band: not made yet. The scoring makes them after each run, "
+        return ["Find's lists across the band: not made yet. The Find-row update makes them after each run, "
                 "once the first fill of Find's facts has finished."]
     _, version, depth, finished_at, places, lists = row
     when = finished_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

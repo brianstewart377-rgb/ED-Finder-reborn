@@ -9,9 +9,11 @@
 -- full galaxy file will leave far more (docs/pi-move.md, section 2).
 --
 -- These settings start it after a million changed rows instead (two million
--- for the statistics), whatever the table's size, on the eleven tables that
+-- for the statistics), whatever the table's size, on the seven tables that
 -- have more than ten million rows. The rest keep the default, which suits a
--- small table.
+-- small table. (There were eleven until migration 036 dropped Ratings V4's
+-- four tables: economy_opportunity, body_mechanics, system_rating_vector and
+-- system_archetype.)
 --
 -- Only settings change: no rows and no structure. Each table's takes a moment
 -- and does not stop the app reading or writing it. Safe to run more than
@@ -44,11 +46,8 @@ BEGIN
                                 'body_signal_current', 'station_service_current'] LOOP
         EXECUTE format('ALTER TABLE %I.%I SET (%s)', galaxy, item, settings);
     END LOOP;
-    FOREACH item IN ARRAY ARRAY['economy_opportunity', 'body_mechanics', 'system_search',
-                                'system_rating_vector', 'system_archetype'] LOOP
-        EXECUTE format('ALTER TABLE v3_derived.%I SET (%s)', item, settings);
-    END LOOP;
-    RAISE NOTICE 'Clean-up settings made on 11 tables (galaxy %).', galaxy;
+    EXECUTE format('ALTER TABLE v3_derived.system_search SET (%s)', settings);
+    RAISE NOTICE 'Clean-up settings made on 7 tables (galaxy %).', galaxy;
 END
 $settings$;
 

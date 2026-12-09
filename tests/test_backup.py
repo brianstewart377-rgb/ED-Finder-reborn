@@ -237,15 +237,15 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 121
-    assert "DONE:" in said and "121 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 114
+    assert "DONE:" in said and "114 tables" in said
 
     # Bring it back into an empty database, and count.
     live = row_counts(kit.galaxy.conninfo)
     # 106 until migration 030 added the two tables of station sightings, 108
     # until 031 added the two of Find's facts for each system, 112 until 034
-    # added the nine of Haul.
-    assert len(live) == 121
+    # added the nine of Haul, 121 until 036 dropped Ratings V4's seven.
+    assert len(live) == 114
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -259,7 +259,7 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
             assert done.returncode == 0, done.stderr.decode()[-500:]
             conninfo = make_conninfo(DSN, dbname=scratch)
             assert row_counts(conninfo) == live
-            # The rules that guard the score tables came back with them.
+            # The rules that guard the Find table came back with it.
             with psycopg.connect(conninfo, autocommit=True) as restored:
                 with pytest.raises(psycopg.errors.RaiseException, match="governed purge"):
                     restored.execute("DELETE FROM v3_derived.system_search")

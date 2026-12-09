@@ -112,7 +112,7 @@ def test_the_scoring_writes_every_list_as_the_slow_sort_of_the_facts(pi, tmp_pat
 
 def test_the_report_and_the_status_say_what_was_written(pi, tmp_path):
     assert top.status_lines(pi.connection) == [
-        "Find's lists across the band: not made yet. The scoring makes them after each run, "
+        "Find's lists across the band: not made yet. The Find-row update makes them after each run, "
         "once the first fill of Find's facts has finished."]
     inhabit(pi, SOL, 0, 0, 0)
     work_out(pi)
