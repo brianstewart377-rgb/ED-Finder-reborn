@@ -140,6 +140,14 @@ def test_a_member_is_given_the_range_and_plans_own_check_passes_every_layout():
             assert [(economy["name"], economy["strength"]) for economy in target["economies"]] == [
                 (economy["name"], economy["strength"]) for economy in ports[target["site_id"]]["economies"]]
             assert target["economies"][0]["name"] == target["first"]
+            # And what comes by weak links is what Plan's check lists as weak links.
+            assert [economy["weak"] for economy in target["economies"]] == [
+                round(sum(item["value"] for item in economy["items"] if item["kind"] == "weak_links"), 2)
+                for economy in ports[target["site_id"]]["economies"]]
+    # At the cheapest layout world 3's Refinery owes weak links nothing, and its Military is all theirs.
+    assert [(economy["name"], economy["strength"], economy["weak"]) for economy in first["targets"][0]["economies"]
+            if economy["name"] in ("Refinery", "Extraction", "Military")] == [
+        ("Refinery", 2.4, 0.0), ("Extraction", 1.85, 0.05), ("Military", 0.1, 0.1)]
     # A step says what it adds, and to which port: a refinery hub on world 3
     # sends its strong link to the port asked about there.
     world_3 = stops[-1]["targets"][0]
@@ -147,6 +155,21 @@ def test_a_member_is_given_the_range_and_plans_own_check_passes_every_layout():
                if site["facility_id"] == "refinery" and site["body_ref"] == world_3["body_ref"])
     assert set(hub) == {"site_id", "facility_id", "body_ref", "slot_kind", "role", "on_predicted_slots",
                         "t2", "t3", "tonnes", "adds"}
+    # Each layout counts its builds by how they reach the ports asked about.
+    # The cheapest is the new port on world 2 and three builds with a strong
+    # link; the strongest builds on every slot, and most of those only reach
+    # the three ports by weak links.
+    assert first["links"] == {"ports": 1, "strong": 3, "weak_only": 0, "none": 0}
+    assert (last["links"]["ports"], last["links"]["none"]) == (1, 0)
+    assert last["links"]["weak_only"] > last["links"]["strong"] >= 3
+    for stop in stops:
+        asked = {target["site_id"] for target in stop["targets"]}
+        others = [site for site in stop["new_sites"] if site["site_id"] not in asked]
+        direct = [site for site in others if any(
+            add["port_site_id"] in asked and add["link"] in ("own", "strong", "planetary") for add in site["adds"])]
+        nothing = [site for site in others if not any(add["port_site_id"] in asked for add in site["adds"])]
+        assert stop["links"] == {"ports": len(stop["new_sites"]) - len(others), "strong": len(direct),
+                                 "weak_only": len(others) - len(direct) - len(nothing), "none": len(nothing)}
     assert (hub["tonnes"], hub["role"], hub["slot_kind"]) == (9_919, "facility", "surface")
     assert any((add["port_site_id"], add["economy"], add["link"]) == (world_3["site_id"], "Refinery", "strong")
                and add["strength"] > 0 for add in hub["adds"])
@@ -156,6 +179,9 @@ def test_with_fill_every_layout_uses_every_slot_and_planned_sites_can_be_kept():
     found = ask(dict(hr_w(), fill=True)).json()
     assert len(found["stops"]) >= 3 and {len(stop["new_sites"]) for stop in found["stops"]} == {157}
     assert (found["stops"][0]["tonnes"], found["stops"][-1]["tonnes"]) == (724_313, 1_081_981)
+    # The cheapest way to fill the system puts a build that adds nothing to
+    # the ports asked about in many of its slots, and the count says so.
+    assert found["stops"][0]["links"]["none"] > 0 and sum(found["stops"][0]["links"].values()) == 157
 
     asking, ref = real(PRAEA)
     asking["targets"] = [{"body_ref": ref["7"], "first": "Tourism", "second": "Agriculture"},
@@ -177,6 +203,11 @@ def test_a_layout_that_saves_next_to_nothing_is_left_out_and_counted():
     found = ask(dict(asking, fill=True)).json()
     (only,) = found["stops"]
     assert found["left_out"] == 1
+    # Nothing can be built on that port's own world: every build reaches it
+    # by a weak link or not at all.
+    assert (only["links"]["ports"], only["links"]["strong"]) == (0, 0)
+    assert only["links"]["weak_only"] > only["links"]["none"] > 0
+    assert only["links"]["weak_only"] + only["links"]["none"] == 81
     assert (only["cheapest"], only["strongest"], only["tonnes"], len(only["new_sites"])) == (False, True, 498_359, 81)
 
 

@@ -31,6 +31,7 @@
     carrierLoads,
     emptyAsk,
     marketText,
+    weakLinkNote,
     percent,
     predictedSurfaceRefs,
     remember,
@@ -157,6 +158,7 @@
   const outOfDate = $derived(!!result && resultFor !== askingKey);
   const stops = $derived(result?.stops ?? []);
   const stop = $derived(stops[Math.min(chosen, stops.length - 1)] ?? null);
+  const weakNote = $derived(stop ? weakLinkNote(stop) : null);
   const stopNumber = $derived(stop ? stops.indexOf(stop) + 1 : 0);
   // Plan's notes on the layout, each said once.
   const notes = $derived([
@@ -583,6 +585,11 @@
               </li>
             {/each}
           </ul>
+          {#if weakNote}
+            <p class="plan-muted" data-testid="plan-propose-weak">
+              {weakNote}
+            </p>
+          {/if}
           <p class="plan-muted">
             Points now: T2 {result.points_before.t2}, T3 {result.points_before
               .t3}. After these builds: T2 {stop.points_after.t2}, T3 {stop

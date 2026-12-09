@@ -188,19 +188,41 @@ export function percent(strength: number): string {
   return `${Math.round(strength * 100).toLocaleString('en')}%`;
 }
 
-/** A port's economies in words, strongest first: "Refinery 630%, Extraction
- * 580%". */
+/** A port's economies in words, strongest first, each with what weak
+ * links give of it: "Refinery 630% (weak links 30%), Extraction 580% (weak
+ * links 400%)". */
 export function marketText(
-  economies: readonly { name: string; strength: number }[],
+  economies: readonly { name: string; strength: number; weak?: number }[],
   most = 3,
 ): string {
   return economies
     .slice(0, most)
     .map(
       (economy) =>
-        `${ratingEconomyLabel(economy.name)} ${percent(economy.strength)}`,
+        `${ratingEconomyLabel(economy.name)} ${percent(economy.strength)}` +
+        (economy.weak ? ` (weak links ${percent(economy.weak)})` : ''),
     )
     .join(', ');
+}
+
+/** What to say of a layout whose builds lean on weak links, or null where
+ * every build does more. The route counts the builds (`links`); a weak link
+ * is 5% whatever is built, so a layout of them hauls a great deal for
+ * little, and a member should see that before taking it. */
+export function weakLinkNote(stop: PlanProposalV1): string | null {
+  const total = stop.new_sites.length;
+  const weakOnly = stop.links?.weak_only ?? 0;
+  const none = stop.links?.none ?? 0;
+  const lines: string[] = [];
+  if (weakOnly > 0)
+    lines.push(
+      `Builds that add to the ports you asked about only by weak links: ${weakOnly} of ${total} (a weak link is 5%, whatever is built).`,
+    );
+  if (none > 0)
+    lines.push(
+      `Builds that add nothing to the ports you asked about: ${none} of ${total}.`,
+    );
+  return lines.length > 0 ? lines.join(' ') : null;
 }
 
 // -- what the member asked for last, kept in this browser ------------------------

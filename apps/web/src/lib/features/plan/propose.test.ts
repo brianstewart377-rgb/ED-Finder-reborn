@@ -22,6 +22,7 @@ import {
   remembered,
   takeProposal,
   toProposeRequest,
+  weakLinkNote,
   withoutOrbitalCount,
   type Ask,
 } from './propose';
@@ -231,12 +232,42 @@ describe('how a stop reads', () => {
       '330%',
       '1,855%',
     ]);
+    // Each economy says what weak links give of it: at world 7, 110 of
+    // Tourism's 330, and all of High Tech's 85.
     const strongest = answer.stops.at(-1)!;
     expect(marketText(strongest.targets[0].economies)).toBe(
-      'Tourism 330%, Agriculture 245%, High Tech 85%',
+      'Tourism 330% (weak links 110%), Agriculture 245% (weak links 105%), High Tech 85% (weak links 85%)',
     );
     expect(marketText(strongest.targets[1].economies, 1)).toBe(
-      'High Tech 410%',
+      'High Tech 410% (weak links 70%)',
+    );
+    // An economy that owes weak links nothing says nothing of them: the
+    // Refinery of world 14 b's port, third there.
+    const filled = (real.left_out.answer as PlanProposalsV1).stops[0];
+    expect(marketText(filled.targets[0].economies)).toBe(
+      'Extraction 165% (weak links 165%), Industrial 165% (weak links 115%), Refinery 120%',
+    );
+  });
+
+  it('says when a layout leans on weak links, from the counts the route gives', () => {
+    // Nothing built: nothing to say.
+    expect(weakLinkNote(answer.stops[0])).toBeNull();
+    // Both ports' own worlds are full, so every one of the strongest
+    // layout's 79 builds reaches them by weak links alone.
+    expect(answer.stops.at(-1)!.links).toEqual({
+      ports: 0,
+      strong: 0,
+      weak_only: 79,
+      none: 0,
+    });
+    expect(weakLinkNote(answer.stops.at(-1)!)).toBe(
+      'Builds that add to the ports you asked about only by weak links: 79 of 79 (a weak link is 5%, whatever is built).',
+    );
+    // With every slot filled, some builds add nothing to the port at all.
+    const filled = (real.left_out.answer as PlanProposalsV1).stops[0];
+    expect(weakLinkNote(filled)).toBe(
+      'Builds that add to the ports you asked about only by weak links: 77 of 81 (a weak link is 5%, whatever is built). ' +
+        'Builds that add nothing to the ports you asked about: 4 of 81.',
     );
   });
 });

@@ -308,9 +308,14 @@ describe('the layouts', () => {
     expect(
       markets.map((item) => item.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'Coriolis at 7: Tourism 330%, Agriculture 245%, High Tech 85%',
-      'Scientific at 4: High Tech 410%, Tourism 115%, Agriculture 110%',
+      'Coriolis at 7: Tourism 330% (weak links 110%), Agriculture 245% (weak links 105%), High Tech 85% (weak links 85%)',
+      'Scientific at 4: High Tech 410% (weak links 70%), Tourism 115% (weak links 115%), Agriculture 110% (weak links 110%)',
     ]);
+    // Both ports' own worlds are full: every build is a weak link, and the
+    // layout says so before it is taken.
+    expect(screen.getByTestId('plan-propose-weak')).toHaveTextContent(
+      'Builds that add to the ports you asked about only by weak links: 79 of 79 (a weak link is 5%, whatever is built).',
+    );
     expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
       'Points now: T2 3, T3 -9. After these builds: T2 18, T3 23.',
     );
@@ -386,6 +391,7 @@ describe('the layouts', () => {
       'Nothing more needs building: the ports already sell what you asked for.',
     );
     expect(screen.queryByTestId('plan-propose-take')).toBeNull();
+    expect(screen.queryByTestId('plan-propose-weak')).toBeNull();
 
     await fireEvent.click(
       within(screen.getByTestId('plan-propose-stops')).getByRole('button', {
@@ -441,7 +447,7 @@ describe('the layouts', () => {
     );
     const stop = screen.getByTestId('plan-propose-stop');
     expect(stop).toHaveTextContent(
-      'Coriolis at 7: Tourism 305%, Agriculture 200%, High Tech 40%',
+      'Coriolis at 7: Tourism 305% (weak links 85%), Agriculture 200% (weak links 60%), High Tech 40% (weak links 40%)',
     );
     expect(stop).toHaveTextContent(
       'Not reached: Agriculture over Tourism, short by 155%.',
@@ -503,6 +509,9 @@ describe('the layouts', () => {
     ).toBeInTheDocument();
     expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
       '498,359 t of cargo in all',
+    );
+    expect(screen.getByTestId('plan-propose-weak')).toHaveTextContent(
+      'Builds that add to the ports you asked about only by weak links: 77 of 81 (a weak link is 5%, whatever is built). Builds that add nothing to the ports you asked about: 4 of 81.',
     );
   });
 

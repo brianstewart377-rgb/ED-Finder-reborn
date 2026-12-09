@@ -2249,7 +2249,8 @@ export type PlanIssueV1 = {
  * PlanProposalV1
  *
  * One layout of the range. ``proven``: no better layout exists for its
- * place in the range; false when the time ran out on it.
+ * place in the range; false when the time ran out on it. ``links``: how
+ * its new builds reach the ports asked about.
  */
 export type PlanProposalV1 = {
     /**
@@ -2273,6 +2274,7 @@ export type PlanProposalV1 = {
      * New Sites
      */
     new_sites: Array<PlanProposedSiteV1>;
+    links: PlanProposedLinksV1;
     /**
      * Targets
      */
@@ -2384,6 +2386,9 @@ export type PlanProposedAddsV1 = {
 
 /**
  * PlanProposedEconomyV1
+ *
+ * ``weak``: how much of ``strength`` comes by weak links, from every
+ * site in the plan.
  */
 export type PlanProposedEconomyV1 = {
     /**
@@ -2394,6 +2399,37 @@ export type PlanProposedEconomyV1 = {
      * Strength
      */
     strength: number;
+    /**
+     * Weak
+     */
+    weak: number;
+};
+
+/**
+ * PlanProposedLinksV1
+ *
+ * How a layout's new builds reach the ports asked about. ``ports``:
+ * those that are such a port themselves. ``strong``: those that add to one
+ * by more than weak links. ``weak_only``: those that add to them by weak
+ * links alone. ``none``: those that add nothing to them.
+ */
+export type PlanProposedLinksV1 = {
+    /**
+     * Ports
+     */
+    ports: number;
+    /**
+     * Strong
+     */
+    strong: number;
+    /**
+     * Weak Only
+     */
+    weak_only: number;
+    /**
+     * None
+     */
+    none: number;
 };
 
 /**
