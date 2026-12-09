@@ -20,6 +20,11 @@ amount, and says so (``short_by``). The markets come first and the slots
 second: a slot is left empty where filling it would cost a port its market.
 Every stop has been confirmed by Plan's engine, as a single ``solve`` is.
 
+A stop is no choice where it saves next to nothing: one that saves under a
+hundredth of the cargo of the next stronger stop is left out, and the range
+says how many were (``left_out``). A member counts in trips and carrier
+loads, and a hundredth of the cargo is seldom one of either.
+
 The model is built once and solved a dozen times, so the whole range takes
 about as long as ten single solves.
 """
@@ -38,11 +43,16 @@ from .solving import Solution, laid_out, prepare, solution_to_json
 # take. 200 is the rate a single solve uses (model.py).
 LADDER = (50, 100, 200, 400, 700, 1000, 2000, 5000)
 
+# A stop is shown only where it saves at least this share of the cargo of
+# the next stronger stop shown.
+WORTH_SHOWING = 0.01
+
 
 @dataclass(frozen=True)
 class Stop:
     """One layout of the range. ``cheapest`` and ``strongest`` mark the two
-    ends (one layout is both where there is nothing to choose).
+    ends (one layout is both where there is nothing to choose; and no stop
+    is marked the cheapest where the cheapest saved too little to be shown).
     ``tonnes_a_hundredth``: for a stop between, the rate it was worked out
     at."""
 
@@ -58,12 +68,14 @@ class Stops:
     markets are missed in all, in strength, by every stop alike (0: each is
     reached). ``complete``: False when the time ran out before every stop
     was worked out, and these are the ones that were. ``seconds``: how long
-    the whole range took."""
+    the whole range took. ``left_out``: how many stops are not here because
+    each saved under a hundredth of the cargo of the next stronger one."""
 
     stops: tuple[Stop, ...]
     missed: float
     complete: bool
     seconds: float
+    left_out: int = 0
 
 
 class _OutOfTime(Exception):
@@ -162,7 +174,8 @@ def solve_stops(problem: Problem, options: Options) -> Stops:
         complete = False
     if not found:
         raise NoPlan(f"No layout was found within the time limit of {options.time_limit:g} s. Allow more time.")
-    return Stops(_in_order(found), missed / 100, complete, round(time.perf_counter() - started, 3))
+    stops, left_out = _in_order(found)
+    return Stops(stops, missed / 100, complete, round(time.perf_counter() - started, 3), left_out)
 
 
 def _looks(stop: Stop) -> tuple:
@@ -172,15 +185,18 @@ def _looks(stop: Stop) -> tuple:
             tuple(tuple(sorted(result.economies.items())) for result in solution.targets))
 
 
-def _in_order(found: Sequence[_Found]) -> tuple[Stop, ...]:
-    """The stops, least cargo first. A stop between is left out where it is
-    no choice: it looks the same as one already there, or it does not take
-    more cargo and give a better layout than the stop before it, or it does
-    not stay below the strongest in both."""
+def _in_order(found: Sequence[_Found]) -> tuple[tuple[Stop, ...], int]:
+    """The stops, least cargo first, and how many were left out for saving
+    next to nothing. A stop between is left out where it is no choice: it
+    looks the same as one already there, or it does not take more cargo and
+    give a better layout than the stop before it, or it does not stay below
+    the strongest in both. Then, from the strongest down, any stop is left
+    out that saves under ``WORTH_SHOWING`` of the cargo of the next stronger
+    stop shown; those are the ones counted."""
     cheapest = next((item for item in found if item.stop.cheapest), None)
     strongest = next((item for item in found if item.stop.strongest), None)
     if cheapest and strongest and _looks(cheapest.stop) == _looks(strongest.stop):
-        return (replace(strongest.stop, cheapest=True),)
+        return (replace(strongest.stop, cheapest=True),), 0
     ordered = [cheapest] if cheapest else []
     seen = {_looks(end.stop) for end in (cheapest, strongest) if end}
     between = sorted((item for item in found if not (item.stop.cheapest or item.stop.strongest)),
@@ -198,7 +214,13 @@ def _in_order(found: Sequence[_Found]) -> tuple[Stop, ...]:
         ordered.append(item)
     if strongest:
         ordered.append(strongest)
-    return tuple(item.stop for item in ordered)
+    shown: list[_Found] = []
+    for item in reversed(ordered):
+        above = shown[-1].stop.solution.tonnes if shown else None
+        if above is not None and above - item.stop.solution.tonnes < WORTH_SHOWING * above:
+            continue
+        shown.append(item)
+    return tuple(item.stop for item in reversed(shown)), len(ordered) - len(shown)
 
 
 def stops_to_json(result: Stops) -> dict:
@@ -208,6 +230,7 @@ def stops_to_json(result: Stops) -> dict:
         "complete": result.complete,
         "seconds": result.seconds,
         "missed": result.missed,
+        "left_out": result.left_out,
         "stops": [{
             "cheapest": stop.cheapest, "strongest": stop.strongest,
             "tonnes_a_hundredth": stop.tonnes_a_hundredth,

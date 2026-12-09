@@ -470,6 +470,14 @@
             ones that were.
           </p>
         {/if}
+        {#if result.left_out > 0}
+          <p class="plan-muted" data-testid="plan-propose-left-out">
+            {result.left_out === 1
+              ? 'One cheaper layout is not shown: it saves'
+              : `${result.left_out} cheaper layouts are not shown: each saves`}
+            under 1% of the cargo of the next one.
+          </p>
+        {/if}
         {#if stops.length > 1}
           <div class="plan-propose-slider">
             <label for={`${id}-slider`}>How much to build</label>
@@ -493,7 +501,9 @@
           <table data-testid="plan-propose-stops">
             <caption
               >The {stops.length === 1
-                ? 'one layout there is'
+                ? result.complete && result.left_out === 0
+                  ? 'one layout there is'
+                  : 'one layout shown'
                 : `${stops.length} layouts, cheapest first`}</caption
             >
             <thead>

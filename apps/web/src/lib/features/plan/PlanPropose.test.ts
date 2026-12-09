@@ -471,11 +471,38 @@ describe('the layouts', () => {
     );
     expect(
       within(screen.getByTestId('plan-propose-stops')).getByText(
-        'The one layout there is',
+        'The one layout shown',
       ),
     ).toBeInTheDocument();
     expect(screen.getByTestId('plan-propose-stop')).not.toHaveTextContent(
       'not proven the best',
+    );
+    expect(screen.queryByTestId('plan-propose-left-out')).toBeNull();
+  });
+
+  it('says when a cheaper layout is not shown because it saves next to nothing', async () => {
+    // What the route really answered for mined goods first at world 14 b
+    // with every slot filled: the cheapest way to fill the system saves 4 t
+    // of the strongest's 498,359 t, so only the strongest is given.
+    const answer = real.left_out.answer as PlanProposalsV1;
+    asked(real.left_out.asks as Ask[], real.left_out.switches);
+    vi.mocked(api.proposeV3Plan).mockResolvedValue(answer);
+    show();
+    await proposed();
+    expect(screen.getByTestId('plan-propose-left-out')).toHaveTextContent(
+      'One cheaper layout is not shown: it saves under 1% of the cargo of the next one.',
+    );
+    expect(screen.queryByTestId('plan-propose-slider')).toBeNull();
+    expect(stopHeading()).toHaveTextContent(
+      'Stop 1 of 1, the strongest: 81 new builds',
+    );
+    expect(
+      within(screen.getByTestId('plan-propose-stops')).getByText(
+        'The one layout shown',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
+      '498,359 t of cargo in all',
     );
   });
 

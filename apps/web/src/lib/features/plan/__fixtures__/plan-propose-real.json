@@ -1,5 +1,5 @@
 {
-  "source": "The answers of Plan's own routes on 9 December 2026 for the plan of a real system (tests/fixtures/layout_solver/praea-euq-wv-w-b2-2.json, whose README says where every fact comes from): the bodies route's answer for the system; the catalogue; the plan's sites and slot counts as the page keeps them; two markets asked for (Tourism then Agriculture at world 7, High Tech at world 4) with the request the page sends for them; the propose route's answer to that request; its answers for a market no layout reaches (Agriculture first at world 7, the planned sites kept), with the usual time and with too little time for more than one layout; and its refusal of a market asked for at a planet with no free slot.",
+  "source": "The answers of Plan's own routes on 9 December 2026 for the plan of a real system (tests/fixtures/layout_solver/praea-euq-wv-w-b2-2.json, whose README says where every fact comes from): the bodies route's answer for the system; the catalogue; the plan's sites and slot counts as the page keeps them; two markets asked for (Tourism then Agriculture at world 7, High Tech at world 4) with the request the page sends for them; the propose route's answer to that request; its answers for a market no layout reaches (Agriculture first at world 7, the planned sites kept), with the usual time and with too little time for more than one layout; its answer where a cheaper layout saves too little to be shown (mined goods first at world 14 b, every slot filled); and its refusal of a market asked for at a planet with no free slot.",
   "system_name": "Praea Euq WV-W b2-2",
   "bodies": {
     "generation_id": "ab778bcd-d6af-4ae4-b749-9a078e03a118",
@@ -4402,8 +4402,9 @@
   },
   "answer": {
     "complete": true,
-    "seconds": 0.5,
+    "seconds": 0.4,
     "missed": 0.0,
+    "left_out": 0,
     "points_before": {
       "t2": 3,
       "t3": -9
@@ -8199,8 +8200,9 @@
     },
     "answer": {
       "complete": true,
-      "seconds": 0.2,
+      "seconds": 0.4,
       "missed": 1.55,
+      "left_out": 0,
       "points_before": {
         "t2": 5,
         "t3": 6
@@ -8835,6 +8837,7 @@
       "complete": false,
       "seconds": 0.1,
       "missed": 1.55,
+      "left_out": 0,
       "points_before": {
         "t2": 5,
         "t3": 6
@@ -9281,6 +9284,1680 @@
             }
           ],
           "notes": []
+        }
+      ]
+    }
+  },
+  "left_out": {
+    "asks": [
+      {
+        "body_ref": "2485992071094806041",
+        "first": "Extraction",
+        "second": ""
+      }
+    ],
+    "switches": {
+      "fill": true,
+      "keepPlanned": false,
+      "usePredicted": true
+    },
+    "answer": {
+      "complete": true,
+      "seconds": 0.9,
+      "missed": 0.55,
+      "left_out": 1,
+      "points_before": {
+        "t2": 3,
+        "t3": -9
+      },
+      "set_aside": [
+        "site-17",
+        "site-19",
+        "site-24",
+        "site-26",
+        "site-28",
+        "site-30",
+        "site-32",
+        "site-33",
+        "site-34",
+        "site-36",
+        "site-37",
+        "site-38",
+        "site-39",
+        "site-40",
+        "site-41",
+        "site-42",
+        "site-43",
+        "site-44",
+        "site-45",
+        "site-46",
+        "site-47",
+        "site-48",
+        "site-49",
+        "site-50"
+      ],
+      "blocked_kept": [],
+      "stops": [
+        {
+          "cheapest": false,
+          "strongest": true,
+          "proven": true,
+          "tonnes": 498359,
+          "points_after": {
+            "t2": 36,
+            "t3": 8
+          },
+          "new_sites": [
+            {
+              "site_id": "solver-1",
+              "facility_id": "orbital_installation_comm_station",
+              "body_ref": "216177858900076057",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": []
+            },
+            {
+              "site_id": "solver-2",
+              "facility_id": "orbital_installation_comm_station",
+              "body_ref": "252206655919040025",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": []
+            },
+            {
+              "site_id": "solver-3",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-4",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-5",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "252206655919040025",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-6",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "396321843994895897",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-7",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "396321843994895897",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-8",
+              "facility_id": "orbital_installation_space_farm",
+              "body_ref": "432350641013859865",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6722,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Agriculture",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-20",
+                  "economy": "Agriculture",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-9",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "576465829089715737",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-10",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-31",
+                  "economy": "Extraction",
+                  "strength": 1.2,
+                  "link": "strong"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-11",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-12",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1116897784374175257",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-13",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-14",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-15",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-16",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1152926581393139225",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-17",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-18",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-19",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1188955378412103193",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-20",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1261012972450031129",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-21",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1261012972450031129",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-22",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1297041769468995097",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-23",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1513214551582778905",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-24",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1513214551582778905",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-25",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1549243348601742873",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-26",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1585272145620706841",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-27",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-28",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-29",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1621300942639670809",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-30",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1657329739658634777",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-31",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1657329739658634777",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-32",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1657329739658634777",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-33",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1693358536677598745",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-34",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1693358536677598745",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-35",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1837473724753454617",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-36",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1837473724753454617",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-37",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-38",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-39",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "1945560115810346521",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-40",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-41",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-42",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2017617709848274457",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-43",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-44",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-45",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-46",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2053646506867238425",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-47",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2089675303886202393",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-48",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2089675303886202393",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-49",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2089675303886202393",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-50",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2161732897924130329",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-51",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2161732897924130329",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-52",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2161732897924130329",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-53",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2197761694943094297",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-54",
+              "facility_id": "surface_settlement_industrial_t1_s",
+              "body_ref": "2197761694943094297",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 2845,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Industrial",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-55",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2305848085999986201",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-56",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2341876883018950169",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-57",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2341876883018950169",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-58",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2522020868113770009",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-59",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2594078462151697945",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-60",
+              "facility_id": "orbital_installation_mining_outpost",
+              "body_ref": "2594078462151697945",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6723,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Extraction",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-61",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "2630107259170661913",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-62",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "2630107259170661913",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-63",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "2630107259170661913",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-64",
+              "facility_id": "orbital_installation_relay_station",
+              "body_ref": "2666136056189625881",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": 1,
+              "t3": 0,
+              "tonnes": 6721,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-65",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "HighTech",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-66",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "HighTech",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-67",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "288235452938003993",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-15",
+                  "economy": "HighTech",
+                  "strength": 0.8,
+                  "link": "strong"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-68",
+              "facility_id": "orbital_installation_space_bar",
+              "body_ref": "540437032070751769",
+              "slot_kind": "orbital",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 10076,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "Tourism",
+                  "strength": 0.05,
+                  "link": "weak"
+                },
+                {
+                  "port_site_id": "site-35",
+                  "economy": "Tourism",
+                  "strength": 1.2,
+                  "link": "strong"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-69",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2197761694943094297",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-70",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2305848085999986201",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-71",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2305848085999986201",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-72",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2341876883018950169",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-73",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2341876883018950169",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-74",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2449963274075842073",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-75",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2522020868113770009",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-76",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2558049665132733977",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-77",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2558049665132733977",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-78",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2594078462151697945",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-79",
+              "facility_id": "surface_settlement_research_bio_t1_s",
+              "body_ref": "2630107259170661913",
+              "slot_kind": "surface",
+              "role": "facility",
+              "on_predicted_slots": false,
+              "t2": -1,
+              "t3": 1,
+              "tonnes": 2841,
+              "adds": [
+                {
+                  "port_site_id": "site-08",
+                  "economy": "HighTech",
+                  "strength": 0.05,
+                  "link": "weak"
+                }
+              ]
+            },
+            {
+              "site_id": "solver-80",
+              "facility_id": "asteroid_base",
+              "body_ref": "belt:2390557064870649594",
+              "slot_kind": "orbital",
+              "role": "port",
+              "on_predicted_slots": false,
+              "t2": -7,
+              "t3": 1,
+              "tonnes": 53723,
+              "adds": []
+            },
+            {
+              "site_id": "solver-81",
+              "facility_id": "asteroid_base",
+              "body_ref": "belt:4109453834225151252",
+              "slot_kind": "orbital",
+              "role": "port",
+              "on_predicted_slots": false,
+              "t2": -9,
+              "t3": 1,
+              "tonnes": 53723,
+              "adds": []
+            }
+          ],
+          "targets": [
+            {
+              "site_id": "site-08",
+              "body_ref": "2485992071094806041",
+              "first": "Extraction",
+              "second": null,
+              "economies": [
+                {
+                  "name": "Extraction",
+                  "strength": 1.65
+                },
+                {
+                  "name": "Industrial",
+                  "strength": 1.65
+                },
+                {
+                  "name": "Refinery",
+                  "strength": 1.2
+                },
+                {
+                  "name": "HighTech",
+                  "strength": 1.15
+                },
+                {
+                  "name": "Military",
+                  "strength": 0.25
+                },
+                {
+                  "name": "Agriculture",
+                  "strength": 0.1
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.1
+                }
+              ],
+              "short_by": [
+                {
+                  "lead": "Extraction over Industrial",
+                  "by": 0.5
+                },
+                {
+                  "lead": "Extraction over Refinery",
+                  "by": 0.05
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "specialised_baseline_not_measured",
+              "site_id": "solver-80",
+              "body_ref": "belt:2390557064870649594",
+              "message": "Specialised-port baseline is not measured (RB-0009). The guide does not identify which orbital versions have a 1.0 baseline."
+            },
+            {
+              "code": "specialised_baseline_not_measured",
+              "site_id": "solver-81",
+              "body_ref": "belt:4109453834225151252",
+              "message": "Specialised-port baseline is not measured (RB-0009). The guide does not identify which orbital versions have a 1.0 baseline."
+            }
+          ]
         }
       ]
     }
