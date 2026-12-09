@@ -97,7 +97,10 @@ checksums and extraction details are in the folder's `README.md`.
 rulebook, copied from the Colonisation Research Engine release
 `cre-knowledge-v0.5.0`. On 22 November 2026 one rule condition was added here
 by the owner's decision, and its release tag became
-`cre-knowledge-v0.5.0+edfinder.1`. It quotes short passages from the
+`cre-knowledge-v0.5.0+edfinder.1`. On 9 December 2026 a second set of changes
+was made here by the owner's decision, with their evidence
+(`docs/development/p2-rulebook-evidence.md`), and its release tag became
+`cre-knowledge-v0.5.0+edfinder.2`. It quotes short passages from the
 **Elite Dangerous Colonization Mega Guide** (CMDR Mechan and contributing CMDRs,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see the section
 above) and from Frontier Developments' update notes, and it describes Elite

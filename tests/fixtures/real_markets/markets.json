@@ -1,0 +1,1747 @@
+{
+  "systems": [
+    {
+      "system": "Greae Phoea OT-G d11-259",
+      "reserve": "pristine",
+      "has_black_hole": false,
+      "has_white_dwarf": false,
+      "has_neutron_star": false,
+      "markets_read": "2026-11-01 to 2026-12-08",
+      "bodies": [
+        {
+          "body_ref": "0",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "2",
+          "parent_ref": "0",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "3",
+          "parent_ref": "0",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "4",
+          "parent_ref": "0",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "5",
+          "parent_ref": "4",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "6",
+          "parent_ref": "0",
+          "kind": "water_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": true,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "7",
+          "parent_ref": "0",
+          "kind": "water_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": true,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "8",
+          "parent_ref": "7",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "9",
+          "parent_ref": "0",
+          "kind": "water_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "11",
+          "parent_ref": "0",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "s0",
+          "facility_id": "coriolis_station",
+          "body_ref": "7",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s1",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "0",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s2",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "0",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s3",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s4",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "7",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s5",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "3",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s6",
+          "facility_id": "coriolis_station",
+          "body_ref": "8",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s7",
+          "facility_id": "surface_planetary_port_outpost_industrial",
+          "body_ref": "8",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s8",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "2",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s9",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "4",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s10",
+          "facility_id": "orbital_installation_medical",
+          "body_ref": "7",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s11",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "3",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s12",
+          "facility_id": "refinery",
+          "body_ref": "8",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s13",
+          "facility_id": "surface_planetary_port_outpost_scientific",
+          "body_ref": "5",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s14",
+          "facility_id": "refinery",
+          "body_ref": "5",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s15",
+          "facility_id": "refinery",
+          "body_ref": "5",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s16",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "9",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s17",
+          "facility_id": "refinery",
+          "body_ref": "5",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s18",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "5",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s19",
+          "facility_id": "orbis_t3",
+          "body_ref": "6",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s20",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "9",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s21",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "11",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s22",
+          "facility_id": "orbital_installation_space_bar",
+          "body_ref": "6",
+          "slot_kind": "orbital"
+        }
+      ],
+      "markets": {
+        "s0": {
+          "Agriculture": 180,
+          "HighTech": 200,
+          "Military": 10,
+          "Refinery": 20,
+          "Tourism": 145
+        },
+        "s6": {
+          "HighTech": 10,
+          "Industrial": 80,
+          "Military": 10,
+          "Refinery": 275,
+          "Tourism": 5
+        },
+        "s7": {
+          "HighTech": 10,
+          "Industrial": 90,
+          "Military": 10,
+          "Refinery": 135,
+          "Tourism": 5
+        },
+        "s12": {
+          "Refinery": 140
+        },
+        "s13": {
+          "HighTech": 100,
+          "Military": 10,
+          "Refinery": 365,
+          "Tourism": 5
+        },
+        "s14": {
+          "Refinery": 140
+        },
+        "s15": {
+          "Refinery": 140
+        },
+        "s17": {
+          "Refinery": 140
+        },
+        "s19": {
+          "Agriculture": 180,
+          "HighTech": 10,
+          "Military": 10,
+          "Refinery": 20,
+          "Tourism": 260
+        },
+        "s20": {
+          "Agriculture": 140,
+          "HighTech": 10,
+          "Military": 10,
+          "Refinery": 20,
+          "Tourism": 145
+        }
+      }
+    },
+    {
+      "system": "Col 285 Sector GL-X c1-11",
+      "reserve": "pristine",
+      "has_black_hole": false,
+      "has_white_dwarf": false,
+      "has_neutron_star": false,
+      "markets_read": "2026-08-04 to 2026-11-30",
+      "bodies": [
+        {
+          "body_ref": "2",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "3",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "10",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "11",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "12",
+          "parent_ref": "11",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "14",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": true,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "15",
+          "parent_ref": "2",
+          "kind": "water_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": true,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "16",
+          "parent_ref": "15",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "17",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": true,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "18",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "23",
+          "parent_ref": "3",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "24",
+          "parent_ref": "3",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "26",
+          "parent_ref": "3",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "27",
+          "parent_ref": "3",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "29",
+          "parent_ref": "3",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "30",
+          "parent_ref": "29",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "s0",
+          "facility_id": "coriolis_station",
+          "body_ref": "14",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s2",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "11",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s3",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "11",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s4",
+          "facility_id": "surface_settlement_military_t1_m",
+          "body_ref": "30",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s5",
+          "facility_id": "surface_planetary_port_outpost_civilian",
+          "body_ref": "12",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s6",
+          "facility_id": "surface_settlement_agriculture_t1_s",
+          "body_ref": "14",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s7",
+          "facility_id": "surface_settlement_military_t1_s",
+          "body_ref": "24",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s8",
+          "facility_id": "surface_settlement_agriculture_t1_m",
+          "body_ref": "14",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s9",
+          "facility_id": "surface_settlement_agriculture_t1_m",
+          "body_ref": "14",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s10",
+          "facility_id": "surface_settlement_industrial_t1_s",
+          "body_ref": "17",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s11",
+          "facility_id": "surface_settlement_tourism_t1_s",
+          "body_ref": "30",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s12",
+          "facility_id": "surface_settlement_agriculture_t2_l",
+          "body_ref": "14",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s13",
+          "facility_id": "surface_settlement_research_bio_t1_s",
+          "body_ref": "27",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s14",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "3",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s15",
+          "facility_id": "surface_settlement_military_t1_m",
+          "body_ref": "24",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s16",
+          "facility_id": "surface_settlement_military_t1_m",
+          "body_ref": "24",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s17",
+          "facility_id": "orbital_outpost_industrial",
+          "body_ref": "3",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s18",
+          "facility_id": "surface_settlement_agriculture_t2_l",
+          "body_ref": "14",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s19",
+          "facility_id": "surface_settlement_military_t2_l",
+          "body_ref": "10",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s20",
+          "facility_id": "surface_settlement_tourism_t1_m",
+          "body_ref": "30",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s21",
+          "facility_id": "surface_settlement_tourism_t1_m",
+          "body_ref": "10",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s22",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "10",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s23",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "30",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s24",
+          "facility_id": "surface_settlement_research_bio_t1_m",
+          "body_ref": "27",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s25",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": "27",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s26",
+          "facility_id": "surface_settlement_industrial_t1_m",
+          "body_ref": "17",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s27",
+          "facility_id": "surface_settlement_industrial_t1_m",
+          "body_ref": "17",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s28",
+          "facility_id": "surface_settlement_industrial_t1_m",
+          "body_ref": "17",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s29",
+          "facility_id": "surface_settlement_extraction_t1_s",
+          "body_ref": "26",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s30",
+          "facility_id": "refinery",
+          "body_ref": "12",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s31",
+          "facility_id": "surface_settlement_industrial_t2_l",
+          "body_ref": "17",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s32",
+          "facility_id": "surface_settlement_extraction_t1_m",
+          "body_ref": "26",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s33",
+          "facility_id": "surface_settlement_extraction_t1_m",
+          "body_ref": "26",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s34",
+          "facility_id": "surface_settlement_research_bio_t1_m",
+          "body_ref": "27",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s35",
+          "facility_id": "surface_settlement_extraction_t2_l",
+          "body_ref": "23",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s36",
+          "facility_id": "surface_settlement_extraction_t2_l",
+          "body_ref": "23",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s39",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "18",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s40",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "14",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s44",
+          "facility_id": "coriolis_station",
+          "body_ref": "16",
+          "slot_kind": "orbital"
+        }
+      ],
+      "markets": {
+        "s0": {
+          "Agriculture": 980,
+          "Extraction": 165,
+          "HighTech": 25,
+          "Industrial": 30,
+          "Military": 25,
+          "Refinery": 5,
+          "Terraforming": 100,
+          "Tourism": 20
+        },
+        "s5": {
+          "Agriculture": 30,
+          "Extraction": 25,
+          "HighTech": 25,
+          "Industrial": 30,
+          "Military": 25,
+          "Refinery": 260,
+          "Tourism": 20
+        },
+        "s14": {
+          "Agriculture": 30,
+          "Extraction": 25,
+          "HighTech": 125,
+          "Industrial": 105,
+          "Military": 25,
+          "Refinery": 5,
+          "Tourism": 20
+        },
+        "s23": {
+          "Agriculture": 170,
+          "Extraction": 25,
+          "HighTech": 25,
+          "Industrial": 30,
+          "Military": 60,
+          "Refinery": 145,
+          "Terraforming": 100,
+          "Tourism": 250
+        },
+        "s26": {
+          "Industrial": 140
+        },
+        "s29": {
+          "Extraction": 140
+        }
+      }
+    },
+    {
+      "system": "52 Herculis",
+      "reserve": "pristine",
+      "has_black_hole": false,
+      "has_white_dwarf": false,
+      "has_neutron_star": false,
+      "markets_read": "2026-10-29 to 2026-11-16",
+      "bodies": [
+        {
+          "body_ref": "0",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "7",
+          "parent_ref": "0",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "13",
+          "parent_ref": "0",
+          "kind": "gas_giant",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "16",
+          "parent_ref": "0",
+          "kind": "gas_giant",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "19",
+          "parent_ref": "16",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "20",
+          "parent_ref": "0",
+          "kind": "gas_giant",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "22",
+          "parent_ref": "20",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "23",
+          "parent_ref": "22",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "30",
+          "parent_ref": "0",
+          "kind": "gas_giant",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "34",
+          "parent_ref": "30",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "44",
+          "parent_ref": "0",
+          "kind": "gas_giant",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "47",
+          "parent_ref": "44",
+          "kind": "rocky_body",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "s0",
+          "facility_id": "orbis_t3",
+          "body_ref": "13",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s1",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "19",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s2",
+          "facility_id": "surface_settlement_military_t1_m",
+          "body_ref": "23",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s3",
+          "facility_id": "asteroid_base",
+          "body_ref": "13",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s4",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "7",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s5",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "7",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s6",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "13",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s7",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "34",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s8",
+          "facility_id": "orbital_installation_mining_outpost",
+          "body_ref": "13",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s9",
+          "facility_id": "orbital_installation_government",
+          "body_ref": "13",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s10",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "47",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s20",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "13",
+          "slot_kind": "orbital"
+        }
+      ],
+      "markets": {
+        "s0": {
+          "Agriculture": 10,
+          "Extraction": 340,
+          "HighTech": 140,
+          "Industrial": 140,
+          "Military": 10
+        },
+        "s3": {
+          "Extraction": 140
+        },
+        "s4": {
+          "Agriculture": 45,
+          "Extraction": 190,
+          "HighTech": 5,
+          "Military": 10
+        }
+      }
+    },
+    {
+      "system": "Col 285 Sector UU-K b23-4",
+      "reserve": "pristine",
+      "has_black_hole": false,
+      "has_white_dwarf": false,
+      "has_neutron_star": false,
+      "markets_read": "2026-08-24 to 2026-11-16",
+      "bodies": [
+        {
+          "body_ref": "2",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "8",
+          "parent_ref": null,
+          "kind": "brown_dwarf",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "10",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": true,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "11",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "31",
+          "parent_ref": "8",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "32",
+          "parent_ref": "31",
+          "kind": "rocky_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "39",
+          "parent_ref": "8",
+          "kind": "icy_body",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "49",
+          "parent_ref": null,
+          "kind": "gas_giant",
+          "in_binary_pair": true,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "52",
+          "parent_ref": "49",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "53",
+          "parent_ref": "52",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "s0",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "39",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s1",
+          "facility_id": "surface_settlement_military_t2_l",
+          "body_ref": "53",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s2",
+          "facility_id": "surface_planetary_port_outpost_civilian",
+          "body_ref": "53",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s3",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "8",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s4",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "8",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s5",
+          "facility_id": "refinery",
+          "body_ref": "32",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s6",
+          "facility_id": "surface_planetary_port_outpost_civilian",
+          "body_ref": "32",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s7",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "32",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s8",
+          "facility_id": "orbital_installation_military",
+          "body_ref": "53",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s9",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "32",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s10",
+          "facility_id": "refinery",
+          "body_ref": "11",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s11",
+          "facility_id": "surface_settlement_agriculture_t2_l",
+          "body_ref": "11",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s12",
+          "facility_id": "refinery",
+          "body_ref": "11",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s13",
+          "facility_id": "refinery",
+          "body_ref": "11",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s14",
+          "facility_id": "surface_planetary_port_outpost_civilian",
+          "body_ref": "10",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s15",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "10",
+          "slot_kind": "orbital"
+        }
+      ],
+      "markets": {
+        "s0": {
+          "Agriculture": 10,
+          "Extraction": 5,
+          "HighTech": 105,
+          "Industrial": 5,
+          "Military": 10,
+          "Refinery": 25
+        },
+        "s6": {
+          "Agriculture": 10,
+          "Extraction": 180,
+          "HighTech": 5,
+          "Industrial": 140,
+          "Military": 10,
+          "Refinery": 275
+        },
+        "s7": {
+          "Agriculture": 10,
+          "Extraction": 420,
+          "HighTech": 5,
+          "Industrial": 300,
+          "Military": 10,
+          "Refinery": 435
+        },
+        "s9": {
+          "Extraction": 180,
+          "Industrial": 140,
+          "Refinery": 140
+        },
+        "s11": {
+          "Agriculture": 100
+        },
+        "s14": {
+          "Agriculture": 225,
+          "Extraction": 145,
+          "HighTech": 5,
+          "Industrial": 5,
+          "Military": 10,
+          "Refinery": 25,
+          "Terraforming": 100
+        }
+      }
+    },
+    {
+      "system": "IC 2391 Sector LH-V b2-5",
+      "reserve": "pristine",
+      "has_black_hole": false,
+      "has_white_dwarf": false,
+      "has_neutron_star": false,
+      "markets_read": "2026-08-30 to 2026-09-11",
+      "bodies": [
+        {
+          "body_ref": "1",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "2",
+          "parent_ref": null,
+          "kind": "other_star",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "8",
+          "parent_ref": "1",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "9",
+          "parent_ref": "1",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "11",
+          "parent_ref": "1",
+          "kind": "water_world",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "23",
+          "parent_ref": "1",
+          "kind": "gas_giant",
+          "in_binary_pair": true,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "26",
+          "parent_ref": "23",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "28",
+          "parent_ref": "23",
+          "kind": "icy_body",
+          "in_binary_pair": true,
+          "tidally_locked": true,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "29",
+          "parent_ref": "23",
+          "kind": "icy_body",
+          "in_binary_pair": true,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "30",
+          "parent_ref": "23",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "31",
+          "parent_ref": "1",
+          "kind": "icy_body",
+          "in_binary_pair": true,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": true,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "46",
+          "parent_ref": "2",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "47",
+          "parent_ref": "46",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": true,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 1
+        },
+        {
+          "body_ref": "48",
+          "parent_ref": "2",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "49",
+          "parent_ref": "48",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": false,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "58",
+          "parent_ref": "2",
+          "kind": "icy_body",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 0,
+          "biological_signals": 0
+        },
+        {
+          "body_ref": "59",
+          "parent_ref": "2",
+          "kind": "high_metal_content_world",
+          "in_binary_pair": false,
+          "tidally_locked": false,
+          "volcanism": true,
+          "terraformable": false,
+          "has_rings": false,
+          "geological_signals": 1,
+          "biological_signals": 0
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "s0",
+          "facility_id": "orbital_outpost_industrial",
+          "body_ref": "9",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s1",
+          "facility_id": "surface_settlement_military_t1_m",
+          "body_ref": "49",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s2",
+          "facility_id": "surface_settlement_agriculture_t1_m",
+          "body_ref": "47",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s3",
+          "facility_id": "refinery",
+          "body_ref": "9",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s4",
+          "facility_id": "surface_settlement_extraction_t2_l",
+          "body_ref": "9",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s5",
+          "facility_id": "surface_settlement_research_bio_t1_s",
+          "body_ref": "28",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s6",
+          "facility_id": "surface_settlement_agriculture_t1_s",
+          "body_ref": "47",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s7",
+          "facility_id": "surface_settlement_industrial_t2_l",
+          "body_ref": "9",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s8",
+          "facility_id": "surface_settlement_agriculture_t1_s",
+          "body_ref": "47",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s9",
+          "facility_id": "orbital_installation_medical",
+          "body_ref": "9",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s10",
+          "facility_id": "surface_settlement_agriculture_t1_s",
+          "body_ref": "47",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s11",
+          "facility_id": "surface_settlement_military_t1_s",
+          "body_ref": "59",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s12",
+          "facility_id": "surface_settlement_extraction_t1_s",
+          "body_ref": "30",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s13",
+          "facility_id": "coriolis_station",
+          "body_ref": "9",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s14",
+          "facility_id": "surface_settlement_extraction_t1_s",
+          "body_ref": "30",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s15",
+          "facility_id": "refinery",
+          "body_ref": "9",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s16",
+          "facility_id": "surface_planetary_port_outpost_industrial",
+          "body_ref": "8",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s17",
+          "facility_id": "refinery",
+          "body_ref": "8",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s18",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "58",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s19",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "8",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s20",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "31",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s21",
+          "facility_id": "surface_settlement_tourism_t1_m",
+          "body_ref": "26",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s22",
+          "facility_id": "surface_settlement_industrial_t1_m",
+          "body_ref": "29",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s23",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "58",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s24",
+          "facility_id": "orbital_installation_space_bar",
+          "body_ref": "11",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s25",
+          "facility_id": "surface_settlement_agriculture_t1_s",
+          "body_ref": "28",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s26",
+          "facility_id": "refinery",
+          "body_ref": "9",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s27",
+          "facility_id": "surface_settlement_extraction_t1_s",
+          "body_ref": "59",
+          "slot_kind": "surface"
+        },
+        {
+          "site_id": "s28",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": "11",
+          "slot_kind": "orbital"
+        },
+        {
+          "site_id": "s29",
+          "facility_id": "surface_settlement_research_bio_t1_m",
+          "body_ref": "26",
+          "slot_kind": "surface"
+        }
+      ],
+      "markets": {
+        "s13": {
+          "Agriculture": 125,
+          "Extraction": 355,
+          "HighTech": 175,
+          "Industrial": 345,
+          "Military": 15,
+          "Refinery": 365,
+          "Terraforming": 100,
+          "Tourism": 10
+        },
+        "s28": {
+          "Agriculture": 125,
+          "Extraction": 20,
+          "HighTech": 20,
+          "Industrial": 15,
+          "Military": 15,
+          "Refinery": 20,
+          "Tourism": 265
+        }
+      }
+    }
+  ]
+}

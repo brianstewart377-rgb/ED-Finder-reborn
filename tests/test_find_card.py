@@ -180,18 +180,22 @@ def test_a_rule_is_explained_with_every_page_its_sources_name():
 
 
 def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
-    """The facts table on the Pi was filled over a week by the code as it
-    stood on 2 December 2026. This is the fingerprint of what that code
+    """The facts table on the Pi is filled over a week by the code as it
+    stands in release ``edfinder.2`` (9 December 2026; before it, ``edfinder.1``
+    filled it as of 2 December). This is the fingerprint of what that code
     stores for the real fixture systems. If it changes, the planner's code
     gives other numbers than the rows on the Pi hold, and every card would
     be out of step with its place in the list.
+
+    ``edfinder.2`` changed two of the eight systems' numbers, and only
+    Agriculture's (the terraformable boost, RB-0018).
 
     So: do not put a new fingerprint here on its own. A change to what
     ``cpe/body_facts.py`` gives needs a new layout name
     (``find_numbers.LAYOUT``) or a new rulebook release, which starts a new
     fill; the fingerprint is changed in that same pull request.
     """
-    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.1/facts-2"
+    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.2/facts-2"
     stored = near.all("SELECT system_id64, bodies_known, ground_slots, strongest, purest, pairs "
                       "FROM v3_state.economy_facts ORDER BY 1")
     assert len(stored) == 8
@@ -200,7 +204,7 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
           [int(n) for n in by_pair]] for system, known, ground, by_strength, by_purity, by_pair in stored],
         separators=(",", ":"))
     assert hashlib.sha256(written.encode()).hexdigest() == \
-        "cea7d34e7f63165c83c450678a2fd692c495aa6d2c76203dcce0dac834654657"
+        "49e19e7746b4312e770037d99fbe27a5aeb1c5c83000fe44d05fcd3da7ef2d81"
 
 
 # -- what a card says, worked out by hand ---------------------------------------------------------

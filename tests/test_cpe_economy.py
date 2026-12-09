@@ -1,6 +1,7 @@
 """Measured CRE economy examples and the pure planner's link explanations."""
 from __future__ import annotations
 
+import json
 import sys
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
@@ -22,6 +23,7 @@ from edfinder_api.cpe import (  # noqa: E402
     Site,
     evaluate_economies,
 )
+from edfinder_api.cpe import economy as economy_module  # noqa: E402
 from edfinder_api.cpe.catalogue import facility  # noqa: E402
 from edfinder_api.cpe.rules import rule  # noqa: E402
 
@@ -101,19 +103,63 @@ def test_measured_own_economies(facility_id, host, reserve, expected) -> None:
         assert {'RB-0010', 'RB-0012', 'RB-0028'} <= set(own.rule_ids)
 
 
-def test_simaks_progress_disputed_terraforming_boost_is_not_applied() -> None:
-    # Simak's Progress (EV-0006): terraforming does not cancel the tidal decrease.
+def test_terraformable_boost_applies_to_agriculture_and_does_not_cancel_the_tidal_decrease() -> None:
+    # Simak's Progress (EV-0006) read Agriculture 1.00 on a terraformable water
+    # world on 2025-05-16, before the fix: its plus 0.4 for the water world and
+    # minus 0.4 for the tidal lock leave 1.0. Since the fix (EV-0008) the
+    # terraformable body adds 0.4, and it does not cancel the tidal decrease.
     host = body(kind='water_world', tidally_locked=True, parent_ref='star', terraformable=True)
     result = evaluate_economies(
         (site('port', 'orbital_outpost_civilian'),),
         (body('star', 'other_star'), host), EconomySystem('pristine'), 'now',
     )
-    assert strengths(result.ports[0]) == {'Agriculture': 1.0, 'Tourism': 1.4}
+    assert strengths(result.ports[0]) == {'Agriculture': 1.4, 'Tourism': 1.4}
     assert economy(result.ports[0], 'Agriculture').items[0].modifiers == (
         ('orbiting_water_world', 0.4),
+        ('on_or_orbiting_terraformable_body', 0.4),
         ('on_or_orbiting_planet_tidally_locked_to_star', -0.4),
     )
-    assert 'terraformable_boost_not_applied' in note_codes(result)
+    assert not note_codes(result) & {'terraformable_boost_not_applied', 'disputed_modifier_not_applied'}
+
+
+def test_terraformable_boost_is_for_agriculture_only() -> None:
+    result = evaluate_economies(
+        (site('port', 'coriolis_station'),),
+        (body(kind='rocky_body', terraformable=True),), EconomySystem('common'), 'now',
+    )
+    assert strengths(result.ports[0]) == {'Refinery': 1.0}
+    organics = evaluate_economies(
+        (site('port', 'coriolis_station'),),
+        (body(kind='rocky_body', terraformable=True, biological_signals=2),), EconomySystem('common'), 'now',
+    )
+    # Organics add Agriculture and Terraforming at 1.0; organics and the
+    # terraformable body each add 0.4 to Agriculture (EV-0008: 1.8), and
+    # nothing is added to Terraforming.
+    assert strengths(organics.ports[0])['Agriculture'] == 1.8
+    assert strengths(organics.ports[0])['Terraforming'] == 1.0
+
+
+def test_a_condition_the_sources_dispute_is_left_out_and_the_plan_is_told(monkeypatch) -> None:
+    # No condition is disputed in this release; the guard is for the next one.
+    real = economy_module._value
+
+    def disputed(rule_id):
+        value = real(rule_id)
+        if rule_id != 'RB-0018':
+            return value
+        plain = json.loads(json.dumps(value, default=dict))
+        for condition in plain['economies']['Agriculture']['boosts']:
+            if condition['condition'] == 'on_or_orbiting_terraformable_body':
+                condition['status'] = 'Disputed'
+        return plain
+
+    monkeypatch.setattr(economy_module, '_value', disputed)
+    result = evaluate_economies(
+        (site('port', 'coriolis_station'),),
+        (body(kind='rocky_body', terraformable=True, biological_signals=2),), EconomySystem('common'), 'now',
+    )
+    assert strengths(result.ports[0])['Agriculture'] == 1.4
+    assert 'disputed_modifier_not_applied' in note_codes(result)
 
 
 def test_inherited_economies_do_not_stack_sources() -> None:
@@ -422,16 +468,48 @@ def test_unplaced_sites_form_and_receive_no_links() -> None:
     ('orbital_outpost_scientific', 'HighTech', 1.0),
     ('asteroid_base', 'Extraction', 1.0),
 ])
-def test_specialised_ports_ignore_body_and_modifiers_and_report_unmeasured_baseline(facility_id, name, baseline) -> None:
-    host = body(kind='earth_like_world', volcanism=True, has_rings=True,
-                geological_signals=2, biological_signals=2)
-    result = evaluate_economies((site('port', facility_id),), (host,), EconomySystem('pristine'), 'now')
+def test_specialised_ports_start_at_their_baseline_and_ignore_their_bodys_economies(facility_id, name, baseline) -> None:
+    # Nothing on this body or in this system boosts or decreases any economy a
+    # specialised port has, so the port stays at its baseline, and none of the
+    # body's own economies (here Refinery from the rock, Extraction from the
+    # rings) appear.
+    host = body(kind='rocky_body', has_rings=True)
+    result = evaluate_economies((site('port', facility_id),), (host,), EconomySystem('common'), 'now')
     assert strengths(result.ports[0]) == {name: baseline}
     item = result.ports[0].economies[0].items[0]
-    assert item.base == item.value == baseline and item.modifiers == ()
-    assert 'RB-0009' in item.rule_ids
+    assert item.base == baseline and 'RB-0009' in item.rule_ids
     notes = [note for note in result.notes if note.code == 'specialised_baseline_not_measured']
-    assert len(notes) == 1 and notes[0].site_id == 'port'
+    # Only the Criminal outpost's baseline is unmeasured: Contraband is not in
+    # the market data (EV-0008).
+    assert [note.site_id for note in notes] == (['port'] if facility_id == 'orbital_outpost_criminal' else [])
+
+
+@pytest.mark.parametrize(('facility_id', 'host_facts', 'reserve', 'expected'), [
+    # Real readings (EV-0008): a planetary Industrial outpost in a system with
+    # pristine reserves reads 90 (0.5 + 0.4); an orbital Industrial outpost 140
+    # (1.0 + 0.4); an Asteroid Base 140.
+    ('surface_planetary_port_outpost_industrial', {}, 'pristine', 0.9),
+    ('orbital_outpost_industrial', {}, 'pristine', 1.4),
+    ('asteroid_base', {}, 'pristine', 1.4),
+    # Low reserves take 0.4 off the same economies.
+    ('orbital_outpost_industrial', {}, 'low', 0.6),
+    # The body's own boosts reach a specialised port's own economy: volcanism
+    # adds 0.4 to Extraction (an Asteroid Base on a volcanic body in a
+    # pristine system: 1.0 + 0.4 + 0.4), organics 0.4 to a Scientific
+    # outpost's HighTech.
+    ('asteroid_base', {'volcanism': True}, 'pristine', 1.8),
+    ('surface_planetary_port_outpost_scientific', {'biological_signals': 2}, 'common', 0.9),
+    # What does not apply to the economy does not count: volcanism is for Extraction.
+    ('orbital_outpost_industrial', {'volcanism': True}, 'common', 1.0),
+    # Military has no modifiers.
+    ('orbital_outpost_military', {'volcanism': True, 'biological_signals': 2}, 'pristine', 1.0),
+])
+def test_specialised_ports_own_economy_takes_the_reserve_and_body_boosts(facility_id, host_facts, reserve, expected) -> None:
+    host = body(kind='rocky_body', **host_facts)
+    result = evaluate_economies((site('port', facility_id),), (host,), EconomySystem(reserve), 'now')
+    (own,) = result.ports[0].economies
+    assert own.strength == expected
+    assert own.items[0].kind == 'own' and {'RB-0009', 'RB-0018'} <= set(own.items[0].rule_ids)
 
 
 @pytest.mark.parametrize('kind', ['earth_like_world', 'water_world', 'ammonia_world', 'gas_giant'])

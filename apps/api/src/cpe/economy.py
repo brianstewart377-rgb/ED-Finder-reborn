@@ -25,6 +25,11 @@ PortRole = Literal['main', 'remaining_planetary', 'converted', 'unplaced']
 ItemKind = Literal['own', 'strong_link', 'passed_on_link', 'planetary_port_link', 'weak_links']
 View = Literal['now', 'after_plan']
 _STARS = frozenset({'black_hole', 'neutron_star', 'white_dwarf', 'brown_dwarf', 'other_star'})
+# The one specialised port whose baseline nobody has read in the game
+# (RB-0009): its Contraband is not in the market data. The others are
+# measured: the orbital Industrial, Scientific and Military outposts and the
+# Asteroid Base at 1.0, the planetary Industrial and Scientific outposts at 0.5.
+_UNMEASURED_SPECIALISED_PORTS = frozenset({'orbital_outpost_criminal'})
 
 
 @dataclass(frozen=True)
@@ -260,6 +265,7 @@ class _Evaluation:
     def modified_item(
         self, site: Site, economy: str, kind: ItemKind, base: int, rule_ids: tuple[str, ...],
     ) -> _Item:
+        """A strength with the rulebook's boosts and decreases (RB-0018)."""
         flags = self.condition_flags(site)
         modifiers: list[tuple[str, int]] = []
         rules = [*rule_ids, 'RB-0018', 'RB-0019']
@@ -270,9 +276,12 @@ class _Evaluation:
                 if not flags[condition_id]:
                     continue
                 if condition['status'] == 'Disputed':
+                    # No condition is disputed in this release. One that
+                    # becomes so is left out, and the plan is told.
                     self.note(
-                        'terraformable_boost_not_applied',
-                        'Agriculture terraformable boost is Disputed (RB-0018, C-0013); not applied.',
+                        'disputed_modifier_not_applied',
+                        f'{economy}: a modifier the sources dispute is not applied '
+                        f'({condition_id}, RB-0018).',
                         site.body_ref,
                     )
                     continue
@@ -300,15 +309,19 @@ class _Evaluation:
                 'surface_planetary_port_outpost_industrial',
                 'surface_planetary_port_outpost_scientific',
             )
-            baseline = baselines['industrial_or_scientific_ground_port' if ground else 'unnamed_orbital_versions']
-            message = 'Specialised-port baseline is not measured (RB-0009).'
-            if not ground:
-                message += ' The guide does not identify which orbital versions have a 1.0 baseline.'
-            self.note('specialised_baseline_not_measured', message, site.body_ref, site.site_id)
+            baseline = baselines['ground_industrial_or_scientific_port' if ground else 'orbital_versions']
+            if site.facility_id in _UNMEASURED_SPECIALISED_PORTS:
+                self.note('specialised_baseline_not_measured',
+                          'The baseline of this type of specialised port is not measured (RB-0009).',
+                          site.body_ref, site.site_id)
             if not template.economy:
                 return {}
-            base = _hundredths(baseline)
-            return {template.economy: _Item('own', base, (), False, base, (site.site_id,), None, ('RB-0009',))}
+            # A specialised port starts from its own type, not from its body's
+            # economies. Its own economy still takes the boosts and decreases
+            # of its body and of the system, as any other port's does
+            # (RB-0009, RB-0018).
+            return {template.economy: self.modified_item(
+                site, template.economy, 'own', _hundredths(baseline), ('RB-0009',))}
         body = self.body(site)
         if body.kind is None:
             return {}
@@ -342,7 +355,8 @@ class _Evaluation:
                           'Converted-port strong links use its tier and own economies; not measured (RB-0020).',
                           site.body_ref, site.site_id)
                 self.note('converted_port_weak_links_inferred',
-                          'One weak link per own economy of a converted port is inferred, not stated in the rulebook.',
+                          'One weak link per own economy of a converted port: the guide does not state it; '
+                          'real markets fit it (RB-0016).',
                           site.body_ref, site.site_id)
 
     def sender_economies(self, site: Site) -> tuple[str, ...]:

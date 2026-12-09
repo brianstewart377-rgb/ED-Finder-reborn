@@ -56,21 +56,23 @@ def test_primary_coriolis_is_free_earns_rewards_and_does_not_count() -> None:
 
 
 def test_complete_ports_use_one_shared_counter_through_sixth_port() -> None:
+    # From the 6th counted port a T2 port costs 12, 14, 16 (Raven Colonial's
+    # rule, RB-0003, marked Disputed), not the guide's 11, 13, 15.
     ids = ('coriolis_station', 'coriolis_station', 'orbis_t3',
            'coriolis_station', 'coriolis_station', 'coriolis_station')
     result = evaluate_plan(plan(PRIMARY, *(site(str(i), fid, 'complete') for i, fid in enumerate(ids, 1))))
     assert [step.counted_port_number for step in result.steps] == [None, 1, 2, 3, 4, 5, 6]
     assert [(step.cost_t2, step.cost_t3) for step in result.steps] == [
-        (0, 0), (3, 0), (3, 0), (0, 12), (7, 0), (9, 0), (11, 0)
+        (0, 0), (3, 0), (3, 0), (0, 12), (7, 0), (9, 0), (12, 0)
     ]
     assert [(step.t2_before, step.t3_before, step.t2_after, step.t3_after) for step in result.steps] == [
         (0, 0, 1, 0), (1, 0, -2, 1), (-2, 1, -5, 2), (-5, 2, -5, -10),
-        (-5, -10, -12, -9), (-12, -9, -21, -8), (-21, -8, -32, -7)
+        (-5, -10, -12, -9), (-12, -9, -21, -8), (-21, -8, -33, -7)
     ]
-    assert balances(result) == ((-32, -7), (-32, -7))
+    assert balances(result) == ((-33, -7), (-33, -7))
     assert all(step.result == 'COUNTED' for step in result.steps)
     assert result.steps[-1].rule_ids == ('RB-0003', 'RB-0005', 'RB-0006')
-    assert (result.next_port_cost.t2, result.next_port_cost.t3) == (13, 36)
+    assert (result.next_port_cost.t2, result.next_port_cost.t3) == (14, 36)
     assert result.next_port_cost.t2 == cp_rules.t2_port_yellow_cost(7)
     assert result.next_port_cost.t3 == cp_rules.t3_port_green_cost(7)
 

@@ -39,7 +39,6 @@ NON_ESCALATING_PORT_IDS = frozenset({
 })
 
 T2_PORT_MIN_YELLOW_COST = 3
-T2_PORT_YELLOW_INCREMENT = 2
 T3_PORT_GREEN_INCREMENT = 6
 
 
@@ -55,13 +54,21 @@ def escalating_port_tier(facility: FacilityTemplate) -> int | None:
 
 
 def t2_port_yellow_cost(counted_port_number: int) -> int:
-    """Yellow cost of a T2 port at the shared 1-based counted port number.
+    """Yellow cost of a T2 port at the shared 1-based counted port number:
+    3, 3, 5, 7, 9, then 12, 14, 16, 18, 21 (RB-0003).
 
-    Mega Guide v2.3.0 PDF p27-28; CRE CL-0013..CL-0024, CR-0010..CR-0012.
+    The base cost of 3, and three-quarters of it more for each counted port
+    after the second, rounded down. Every source gives the first five (Mega
+    Guide v2.3.0 PDF p27-28). From the sixth they differ and nothing read in
+    the game settles it: the guide's own formula, 3+(n-2)*2, goes on 11, 13,
+    15; the three-quarters rule is the one Raven Colonial counts by. The
+    higher figure is used, so that a plan is never told it can afford a port
+    the game refuses.
     """
     # The p28 T3,T3,T2,T2 example totals 16 yellow; the table gives 5+7=12.
     # Keep the table from the third counted port onward: not verified in-game.
-    return max(T2_PORT_MIN_YELLOW_COST, T2_PORT_YELLOW_INCREMENT * counted_port_number - 1)
+    after_second = max(0, counted_port_number - 2)
+    return T2_PORT_MIN_YELLOW_COST + (3 * T2_PORT_MIN_YELLOW_COST * after_second) // 4
 
 
 def t3_port_green_cost(counted_port_number: int) -> int:
