@@ -61,12 +61,60 @@ export function plainName(name: string | null | undefined): string {
   return (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-/** The step of the plan (counted from 0) with the site's name, or null. A
- * demolished step is not a match. */
+/** Which step of the plan the member has said a real site is, by the site's
+ * market number: the step's id. Kept in this browser. */
+export type JoinedSites = Record<string, string>;
+
+const JOINED_KEY = 'edfinder.plan.joined-sites';
+
+/** What the member has said, or nothing when none is kept or it cannot be
+ * read. */
+export function loadJoined(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+): JoinedSites {
+  try {
+    const raw = storage?.getItem(JOINED_KEY);
+    if (!raw) return {};
+    const found: unknown = JSON.parse(raw);
+    if (!found || typeof found !== 'object' || Array.isArray(found)) return {};
+    return Object.fromEntries(
+      Object.entries(found).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps what the member has said in this browser. Does nothing when it
+ * cannot. */
+export function saveJoined(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  joined: JoinedSites,
+): void {
+  try {
+    storage?.setItem(JOINED_KEY, JSON.stringify(joined));
+  } catch {
+    // Private windows and full storage: it lasts until the page closes.
+  }
+}
+
+/** The step of the plan (counted from 0) the site is: the one the member said
+ * it is, if that step is still in the plan, otherwise the one with the site's
+ * name. A demolished step is not a match. */
 export function planStep(
   site: HaulSite,
   planSites: readonly PlannerSite[],
+  joined: JoinedSites = {},
 ): number | null {
+  const said = joined[String(site.market_id)];
+  if (said !== undefined) {
+    const index = planSites.findIndex(
+      (planned) => planned.site_id === said && planned.status !== 'demolished',
+    );
+    if (index !== -1) return index;
+  }
   const name = plainName(site.site_name);
   if (!name) return null;
   const index = planSites.findIndex(
@@ -74,6 +122,26 @@ export function planStep(
       planned.status !== 'demolished' && plainName(planned.name) === name,
   );
   return index === -1 ? null : index;
+}
+
+/** The steps (counted from 0) the member may say a real site is: every step
+ * that is still in the plan and not already said to be another site. */
+export function stepsToChoose(
+  site: HaulSite,
+  planSites: readonly PlannerSite[],
+  joined: JoinedSites,
+): number[] {
+  const taken = new Set(
+    Object.entries(joined)
+      .filter(([market]) => market !== String(site.market_id))
+      .map(([, step]) => step),
+  );
+  const open: number[] = [];
+  planSites.forEach((planned, index) => {
+    if (planned.status !== 'demolished' && !taken.has(planned.site_id))
+      open.push(index);
+  });
+  return open;
 }
 
 /** The status the plan's step should move on to, by what the game says, or
