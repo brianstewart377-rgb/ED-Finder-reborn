@@ -85,6 +85,9 @@ class HaulAnswer(BaseModel):
     carrier_at: Optional[datetime] = None
     builds: list[HaulBuild]
     together: HaulTable
+    carrier_total_t: Optional[int] = None
+    carrier_total_at: Optional[datetime] = None
+    carrier_counted_t: Optional[int] = None
 
 
 def _table(found: builds.Table) -> HaulTable:
@@ -116,6 +119,8 @@ async def get_haul(
     return HaulAnswer(
         hold_size_t=found.hold_size_t, hold_size_at=found.hold_size_at, hold_at=found.hold_at,
         carrier_at=found.carrier_at,
+        carrier_total_t=found.carrier_total_t, carrier_total_at=found.carrier_total_at,
+        carrier_counted_t=found.carrier_counted_t,
         builds=[HaulBuild(market_id=build.market_id, read_at=build.read_at,
                           system_id64=None if build.system_id64 is None else str(build.system_id64),
                           system_name=build.system_name, site_name=build.site_name, site_type=build.site_type,

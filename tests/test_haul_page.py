@@ -291,6 +291,40 @@ def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(dat
     assert answer["together"]["to_buy_t"] == sum(good["to_buy"] for good in together.values())
 
 
+def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(database):
+    """The journal never lists a carrier's cargo good by good, only its total
+    and each transfer, so the page can say how much of the total the added-up
+    figures cover."""
+    async def mine(client, key):
+        return (await haul(client)).json()
+
+    async def theirs(client, key):
+        return (await haul(client, "theirs")).json()
+
+    # No carrier known: neither figure.
+    answer = session(database, mine)
+    assert (answer["carrier_total_t"], answer["carrier_total_at"], answer["carrier_counted_t"]) == (
+        None, None, None)
+
+    carrier_id = 3700000007
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, total_cargo_t, total_seen_at) "
+        "VALUES (%s, %s, 18777, '2026-11-08T10:02:43Z')", (MINE, carrier_id))
+    # A status line has been seen, but no transfers: the total alone.
+    answer = session(database, mine)
+    assert (answer["carrier_total_t"], answer["carrier_counted_t"]) == (18777, None)
+    assert answer["carrier_total_at"].startswith("2026-11-08T10:02:43")
+
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, source_at) "
+        "VALUES (%s, %s, 'steel', 1000, 'transfers', now()), (%s, %s, 'titanium', 803, 'transfers', now())",
+        (MINE, carrier_id, MINE, carrier_id))
+    answer = session(database, mine)
+    assert (answer["carrier_total_t"], answer["carrier_counted_t"]) == (18777, 1803)
+    # Nobody else's carrier shows up here.
+    assert session(database, theirs)["carrier_total_t"] is None
+
+
 def test_a_colonisation_ship_is_shown_by_its_own_name_and_kind(database):
     """The game names a system's colonisation ship with a key first and
     reports a wrong StationType; the page shows the name and the right kind.

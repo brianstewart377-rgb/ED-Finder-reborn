@@ -4,6 +4,7 @@ import {
   ageText,
   asOf,
   buildNames,
+  carrierNote,
   countedIds,
   credits,
   fromArrival,
@@ -228,5 +229,29 @@ describe('which builds count', () => {
       },
     };
     expect(() => saveChoices(full, { '7': true })).not.toThrow();
+  });
+});
+
+describe('what the page says about the carrier’s total', () => {
+  const at = '2026-11-08T10:02:43Z';
+  const later = new Date('2026-11-08T12:00:00Z');
+
+  it('says nothing without a total, or when the journal accounts for all of it', () => {
+    expect(carrierNote(null, null, at, later)).toBeNull();
+    expect(carrierNote(undefined, 5, at, later)).toBeNull();
+    expect(carrierNote(1803, 1803, at, later)).toBeNull();
+    expect(carrierNote(1000, 1803, at, later)).toBeNull();
+  });
+
+  it('says how much the journal accounts for, and when the total was seen', () => {
+    const note = carrierNote(18777, 1803, at, later) ?? '';
+    expect(note).toContain('Your carrier holds 18,777 t in all, as of');
+    expect(note).toContain('accounts for 1,803 t of it');
+    expect(carrierNote(18777, null, at, later)).toContain(
+      'no transfers to it yet',
+    );
+    expect(carrierNote(18777, 0, 'soon', later)).toContain(
+      'Your carrier holds 18,777 t in all. The journal',
+    );
   });
 });

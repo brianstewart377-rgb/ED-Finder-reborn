@@ -362,6 +362,49 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
   });
 
+  it('says how much of the carrier the journal accounts for, when it is less than the total', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      carrier_total_t: 18_777,
+      carrier_total_at: ago(1 / 24),
+      carrier_counted_t: 1_803,
+    });
+    render(HaulBoard);
+    const note = await screen.findByTestId('haul-carrier-note');
+    expect(note).toHaveTextContent('Your carrier holds 18,777 t in all');
+    expect(note).toHaveTextContent(
+      'The journal accounts for 1,803 t of it, added up from the transfers it has seen',
+    );
+    expect(note).toHaveTextContent('"Still to buy" may be too high');
+    cleanup();
+
+    // Status seen, no transfers yet.
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      carrier_total_t: 18_777,
+      carrier_total_at: ago(1 / 24),
+      carrier_counted_t: null,
+    });
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-carrier-note')).toHaveTextContent(
+      'The journal has shown no transfers to it yet, so nothing is taken off.',
+    );
+    cleanup();
+
+    // Everything accounted for, or nothing known of the carrier: no note.
+    for (const figures of [
+      { carrier_total_t: 1_803, carrier_counted_t: 1_803 },
+      { carrier_total_t: null, carrier_counted_t: null },
+    ]) {
+      vi.mocked(api.getHaul).mockResolvedValue({ ...answer, ...figures });
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-carrier-note')).toBeNull();
+      cleanup();
+    }
+  });
+
   it('says how to start when there are no builds', async () => {
     vi.mocked(api.getHaul).mockResolvedValue({
       hold_size_t: null,

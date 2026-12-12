@@ -1359,6 +1359,18 @@ export type HaulAnswer = {
      */
     builds: Array<HaulBuild>;
     together: HaulTable;
+    /**
+     * Carrier Total T
+     */
+    carrier_total_t?: number | null;
+    /**
+     * Carrier Total At
+     */
+    carrier_total_at?: string | null;
+    /**
+     * Carrier Counted T
+     */
+    carrier_counted_t?: number | null;
 };
 
 /**

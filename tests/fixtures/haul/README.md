@@ -29,3 +29,16 @@ first (`$EXT_PANEL_ColonisationShip; ...`) and reports a wrong `StationType`.
 It has no `timestamp`; the tests give it one when they send it.
 
 `tests/test_plugin_events.py` sends them as ED-Finder's EDMC plugin would.
+
+`carrier-journal-samples.jsonl`: eight journal lines the game wrote on one
+morning in November 2026 for a fleet carrier: five `CargoTransfer` lines
+(copied unchanged; they name nothing but goods and tonnes) and three
+`CarrierStats` lines (the carrier's number, call sign and name replaced with
+made-up ones, and its money and crew sections removed, because they say
+whose it is; the cargo and fuel figures and the `SpaceUsage` block are
+unchanged). In time order the transfers put 1,232 t of steel and two lots of
+1,232 t of titanium on the carrier, take 1,232 t of steel off it, then take
+512 t of steel, 661 t of titanium, 44 t of polymers and 15 t of food
+cartridges off it. The carrier's own total (`SpaceUsage.Cargo`) is 18,777 t,
+far more than these lines account for: the journal never lists a carrier's
+cargo good by good. `tests/test_haul_carrier.py` sends them.
