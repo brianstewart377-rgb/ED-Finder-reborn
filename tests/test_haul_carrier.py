@@ -1,0 +1,209 @@
+"""A member's own fleet carrier, from their journal ("Haul — design", step 7):
+edfinder_api/haul/carrier.py, through the plugin's address.
+
+The journal lines are real (tests/fixtures/haul/carrier-journal-samples.jsonl:
+five ``CargoTransfer`` lines and three ``CarrierStats`` lines the game wrote
+on one morning, with the carrier's number, call sign and name replaced). The
+``Docked`` lines are built here, at that made-up carrier, in a real system's
+name taken from the Spansh records as tests/test_plugin_events.py does; this
+file holds neither the system's name nor any player's.
+
+What must hold: transfers add up to a figure for each good only while the
+member is docked at their own carrier, which a status line has named; a new
+game session forgets where the member was docked; sending the same journals
+again changes nothing; a transfer that would take a good below nothing leaves
+it at nothing and says it does not add up; the carrier's own total is kept
+from its newest status line; and a line that is not what the game writes is
+refused.
+
+Needs RATINGS_V4_VALIDATION_DATABASE_URL. CI sets EDF_DB_TESTS_REQUIRED=1 so
+it cannot be skipped there.
+"""
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+import pytest
+
+from tests.test_plugin_events import (  # noqa: F401  (events_database is a fixture)
+    MINE, events_database, limiter, send, the_site, through_the_address)
+from edfinder_api.haul import carrier  # noqa: E402
+
+SAMPLES = Path(__file__).resolve().parent / "fixtures" / "haul" / "carrier-journal-samples.jsonl"
+# The made-up carrier the real lines were given, and another one's number.
+CARRIER = 3700000007
+ANOTHER = 3700000009
+
+
+def lines() -> list[dict]:
+    return [json.loads(line) for line in SAMPLES.read_text(encoding="utf-8").splitlines()]
+
+
+def docked_at_a_carrier(market_id: int, at: str) -> dict:
+    """The game's Docked line at a fleet carrier, in a real system."""
+    site = the_site()
+    return {"timestamp": at, "event": "Docked", "StationName": "AAA-000", "StationType": "FleetCarrier",
+            "StarSystem": site["system_name"], "SystemAddress": site["system_id64"], "MarketID": market_id}
+
+
+def transfer(at: str, good: str, count: int, direction: str = "tocarrier") -> dict:
+    return {"timestamp": at, "event": "CargoTransfer",
+            "Transfers": [{"Type": good, "Count": count, "Direction": direction}]}
+
+
+@pytest.fixture
+def database(events_database):
+    for table in ("haul_carrier_stock", "haul_carrier", "haul_site_reading"):
+        events_database.execute("DELETE FROM v3_private.%s" % table)
+    events_database.execute("DELETE FROM v3_identity.plugin_key")
+    limiter.reset()
+    return events_database
+
+
+def stock(database) -> dict[str, tuple]:
+    return {row[0]: (row[1], row[2], row[3]) for row in database.execute(
+        "SELECT symbol, tonnes, source, does_not_add_up FROM v3_private.haul_carrier_stock "
+        "ORDER BY symbol").fetchall()}
+
+
+def run(database, *batches, docked=None):
+    """Send each batch in turn; the receipts' bodies."""
+    async def scenario(client, pool, key):
+        return [(await send(client, key, batch, docked=docked)) for batch in batches]
+
+    answers = through_the_address(database, scenario)
+    assert [answer.status_code for answer in answers] == [200] * len(batches), [a.text for a in answers]
+    return [answer.json() for answer in answers]
+
+
+def the_morning() -> list[dict]:
+    """Docked at the carrier, then the real lines in time order."""
+    return [docked_at_a_carrier(CARRIER, "2026-11-08T09:34:11Z"), *lines()]
+
+
+def test_transfers_at_the_members_own_carrier_are_added_up_from_the_real_lines(database):
+    (receipt,) = run(database, the_morning())
+    # Five transfers took effect; of the three status lines the newest is
+    # kept and the two before it are spent.
+    assert receipt == {"received": 9, "kept": 6, "repeated": 2, "left_for_later": 0, "refused": 0,
+                       "reasons": []}
+    # Steel: +1232, -1232, then 512 more taken than ever arrived: nothing left
+    # and it does not add up. Titanium: two lots of 1232 and 661 taken off.
+    # Polymers and food cartridges were only ever taken off.
+    assert stock(database) == {
+        "steel": (0, "transfers", True),
+        "titanium": (1232 * 2 - 661, "transfers", False),
+        "polymers": (0, "transfers", True),
+        "foodcartridges": (0, "transfers", True),
+    }
+    newest = [line for line in lines() if line["event"] == "CarrierStats"][-1]
+    assert database.execute(
+        "SELECT owner_account_id, carrier_id, callsign, total_cargo_t, total_seen_at "
+        "FROM v3_private.haul_carrier").fetchall()[0][:4] == (
+            MINE, CARRIER, "AAA-000", newest["SpaceUsage"]["Cargo"])
+
+
+def test_sending_the_same_journals_again_changes_nothing(database):
+    first, again = run(database, the_morning(), the_morning())
+    assert first["kept"] == 6
+    # Every transfer and the carrier's total are already there.
+    assert (again["kept"], again["repeated"], again["refused"]) == (0, 8, 0)
+    assert stock(database)["titanium"] == (1232 * 2 - 661, "transfers", False)
+    assert database.execute("SELECT count(*) FROM v3_private.haul_carrier").fetchone()[0] == 1
+
+
+def test_past_journals_sent_after_newer_ones_do_not_move_a_figure_back(database):
+    morning = the_morning()
+    late = transfer("2026-11-08T12:00:00Z", "titanium", 100)
+    run(database, [morning[0], *lines()[:3], late])
+    # An older transfer than the one already applied is left out, not added.
+    before = stock(database)
+    older = transfer("2026-11-08T09:40:00Z", "titanium", 500)
+    (receipt,) = run(database, [morning[0], older])
+    assert receipt["kept"] == 0
+    assert stock(database) == before
+
+
+def test_only_the_members_own_carrier_counts(database):
+    site_dock = docked_at_a_carrier(ANOTHER, "2026-11-08T09:00:00Z")
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    # Docked at a different carrier: the member's own is named, but this is not it.
+    (elsewhere,) = run(database, [stats, site_dock, transfer("2026-11-08T09:05:00Z", "steel", 50)])
+    assert elsewhere["left_for_later"] == 1 and stock(database) == {}
+    # Not docked anywhere the journal has shown.
+    (nowhere,) = run(database, [transfer("2026-11-08T09:06:00Z", "steel", 50)])
+    assert nowhere["left_for_later"] == 1 and stock(database) == {}
+    # A carrier the member's status lines have never named is not theirs.
+    database.execute("DELETE FROM v3_private.haul_carrier")
+    (unnamed,) = run(database, [docked_at_a_carrier(CARRIER, "2026-11-08T09:07:00Z"),
+                                transfer("2026-11-08T09:08:00Z", "steel", 50)])
+    assert unnamed["left_for_later"] == 1 and stock(database) == {}
+    # Once a status line names it, the same lines count.
+    (named,) = run(database, [stats, docked_at_a_carrier(CARRIER, "2026-11-08T09:07:00Z"),
+                              transfer("2026-11-08T09:08:00Z", "steel", 50)])
+    assert named["kept"] == 2 and stock(database) == {"steel": (50, "transfers", False)}
+    # It is kept under the member whose key sent it, and no one else.
+    assert database.execute(
+        "SELECT DISTINCT owner_account_id FROM v3_private.haul_carrier_stock").fetchall() == [(MINE,)]
+
+
+def test_a_new_game_session_forgets_where_the_member_was_docked(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    session = {"timestamp": "2026-11-08T09:30:00Z", "event": "LoadGame"}
+    (receipt,) = run(database, [stats, docked_at_a_carrier(CARRIER, "2026-11-08T09:10:00Z"), session,
+                                transfer("2026-11-08T09:35:00Z", "steel", 50)])
+    # The game starts docked without writing a Docked line, so the transfer
+    # cannot be placed.
+    assert receipt["left_for_later"] == 2 and stock(database) == {}
+
+
+def test_the_plugins_last_docked_line_places_the_first_transfer_of_a_batch(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    dock = docked_at_a_carrier(CARRIER, "2026-11-08T09:10:00Z")
+    (receipt,) = run(database, [stats, transfer("2026-11-08T09:35:00Z", "steel", 50)], docked=dock)
+    assert receipt["kept"] == 2 and stock(database) == {"steel": (50, "transfers", False)}
+
+
+def test_goods_moved_in_the_same_second_are_added_together(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    both = [transfer("2026-11-08T10:00:00Z", "steel", 100), transfer("2026-11-08T10:00:00Z", "steel", 50),
+            transfer("2026-11-08T10:00:00Z", "steel", 30, "toship")]
+    batch = [stats, docked_at_a_carrier(CARRIER, "2026-11-08T09:59:00Z"), *both]
+    first, again = run(database, batch, batch)
+    assert first["kept"] == 4 and stock(database) == {"steel": (120, "transfers", False)}
+    assert again["kept"] == 0
+
+
+def test_lines_that_are_not_what_the_game_writes_are_refused(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    no_usage = copy.deepcopy(stats)
+    del no_usage["SpaceUsage"]
+    odd_call_sign = {**copy.deepcopy(stats), "Callsign": "not a call sign", "timestamp": "2026-11-08T09:50:00Z"}
+    batch = [
+        stats, odd_call_sign, {**no_usage, "timestamp": "2026-11-08T09:51:00Z"},
+        docked_at_a_carrier(CARRIER, "2026-11-08T09:52:00Z"),
+        transfer("2026-11-08T10:00:00Z", "steel", 10, "sideways"),
+        transfer("2026-11-08T10:00:01Z", "Liquid oxygen", 10),
+        transfer("2026-11-08T10:00:02Z", "steel", -10),
+        {"timestamp": "2026-11-08T10:00:03Z", "event": "CargoTransfer", "Transfers": []},
+        transfer("2026-11-08T10:00:04Z", "steel", 10),
+    ]
+    (receipt,) = run(database, batch)
+    assert receipt["refused"] == 5 and receipt["kept"] == 2
+    assert any("neither to the carrier nor to the ship" in reason for reason in receipt["reasons"])
+    assert any("space usage is missing" in reason for reason in receipt["reasons"])
+    # The odd call sign is dropped, the figure is kept.
+    assert database.execute("SELECT callsign FROM v3_private.haul_carrier").fetchall() == [(None,)]
+    assert stock(database) == {"steel": (10, "transfers", False)}
+
+
+def test_what_a_status_line_and_a_transfer_hold_is_checked_by_the_helpers():
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    assert carrier.stats_of(stats) == carrier.Stats(CARRIER, "AAA-000", stats["SpaceUsage"]["Cargo"])
+    assert carrier.transfers_of(lines()[-1]) == [
+        ("steel", -512), ("titanium", -661), ("polymers", -44), ("foodcartridges", -15)]
+    assert carrier.carrier_dock(docked_at_a_carrier(CARRIER, "2026-11-08T09:00:00Z")) == CARRIER
+    assert carrier.carrier_dock({**docked_at_a_carrier(CARRIER, "x"), "StationType": "Coriolis"}) is None
+    assert carrier.carrier_dock(None) is None

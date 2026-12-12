@@ -14,6 +14,7 @@
   import {
     asOf,
     buildNames,
+    carrierNote,
     countedIds,
     isStale,
     loadChoices,
@@ -51,6 +52,16 @@
 
   const builds = $derived(answer?.builds ?? []);
   const counted = $derived(countedIds(builds, choices, now));
+  const note = $derived(
+    answer
+      ? carrierNote(
+          answer.carrier_total_t,
+          answer.carrier_counted_t,
+          answer.carrier_total_at,
+          now,
+        )
+      : null,
+  );
   const chosenBuild = $derived(
     chosen === 'all'
       ? null
@@ -334,10 +345,14 @@
                 Trips are counted once Haul knows your ship's hold size.
               {/if}
               {#if !carrierColumn && !holdColumn}
-                Your carrier and your hold are not taken off yet: that comes
-                with the plugin's next version.
+                Your carrier and your hold are not taken off yet. Your carrier
+                appears once the plugin has sent its status and transfers: press
+                Send past journals in the plugin.
               {/if}
             </p>
+          {/if}
+          {#if note}
+            <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
           {/if}
           {#if chosenBuild}
             {#key chosenBuild.market_id}

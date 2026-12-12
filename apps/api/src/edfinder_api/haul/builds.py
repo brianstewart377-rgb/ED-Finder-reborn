@@ -87,6 +87,12 @@ class Haul:
     carrier_at: Optional[datetime]
     builds: list[Build]
     together: Table
+    # The carrier's own total cargo from its newest status line, when that
+    # was, and how much of it the journal accounts for, good by good: the
+    # page says so when the second is less than the first.
+    carrier_total_t: Optional[int] = None
+    carrier_total_at: Optional[datetime] = None
+    carrier_counted_t: Optional[int] = None
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -237,6 +243,12 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         account_id)
     carrier = {row["symbol"]: int(row["tonnes"]) for row in stock} if stock else None
     carrier_at = min(row["source_at"] for row in stock) if stock else None
+    counted_t = sum(int(row["tonnes"]) for row in stock) if stock else None
+    totals = await conn.fetch(
+        "SELECT total_cargo_t, total_seen_at FROM v3_private.haul_carrier "
+        " WHERE owner_account_id = $1 AND total_cargo_t IS NOT NULL", account_id)
+    total_t = sum(int(row["total_cargo_t"]) for row in totals) if totals else None
+    total_at = max(row["total_seen_at"] for row in totals) if totals else None
 
     needs_of = {row["market_id"]: _json(row["needs"]) for row in open_ones}
     symbols = sorted({need["symbol"] for needs in needs_of.values() for need in needs})
@@ -254,7 +266,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                                if counted is None or row["market_id"] in counted]),
                      names, carrier, hold, hold_size_t)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
-                carrier_at, builds, together)
+                carrier_at, builds, together, total_t, total_at, counted_t)
 
 
 def _json(value: Any) -> Any:

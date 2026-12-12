@@ -20,9 +20,12 @@ hold (a fighter, or a combat ship with none fitted) leaves it as it is, so
 trips are still counted at the member's hauler. An older ``Loadout`` never
 replaces a newer one, so "send past journals" can send old ones safely.
 
+The member's own fleet carrier is kept from ``CarrierStats`` and
+``CargoTransfer`` (haul/carrier.py, step 7).
+
 Only the kinds in ``KINDS`` may be sent. The other kinds there (deliveries,
-claims, carrier and cargo events) are accepted and left for later steps;
-"send past journals" sends them again then.
+claims, and the rest of the carrier and cargo events) are accepted and left
+for later steps; "send past journals" sends them again then.
 
 All SQL is parameterised.
 """
@@ -185,6 +188,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
                docked_before: Optional[Mapping[str, Any]] = None) -> Outcome:
     """Keep the readings a batch of journal events holds. Run inside a
     transaction. The events need not be in order; they are taken by time."""
+    from . import carrier  # carrier.py takes its helpers from this module
+
     outcome = Outcome(received=len(events))
     timed = []
     for position, event in enumerate(events):
@@ -200,9 +205,52 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     timed.sort(key=lambda item: (item[0], item[1]))
 
     docked = site_of(docked_before)
+    at_carrier = carrier.carrier_dock(docked_before)
+    # The member's carriers: those named before, and any a status line in this
+    # batch names, wherever in the batch it comes.
+    own = await carrier.known_ids(conn, account_id)
+    stats: dict[int, tuple[datetime, Any]] = {}
+    for moment, position, event in timed:
+        if event["event"] != carrier.CARRIER_STATS:
+            continue
+        try:
+            found = carrier.stats_of(event)
+        except Refused as refused:
+            outcome.refused += 1
+            outcome.reasons.append("event %d: %s" % (position, refused))
+            continue
+        own.add(found.carrier_id)
+        if found.carrier_id in stats:
+            outcome.repeated += 1
+        stats[found.carrier_id] = (moment, found)
+    # Each good's change to a carrier, by the second it happened, and which of
+    # the batch's transfer events made it, to say if any took effect.
+    moves: dict[tuple[datetime, int, str], int] = {}
+    transfer_keys: list[list[tuple[datetime, int, str]]] = []
     loadouts: list[tuple[datetime, int]] = []
     for moment, position, event in timed:
         kind = event["event"]
+        if kind == carrier.CARRIER_STATS:
+            continue
+        if kind == carrier.LOAD_GAME:
+            at_carrier = None
+        if kind == carrier.CARGO_TRANSFER:
+            if at_carrier is None or at_carrier not in own:
+                outcome.left_for_later += 1
+                continue
+            try:
+                changes = carrier.transfers_of(event)
+            except Refused as refused:
+                outcome.refused += 1
+                outcome.reasons.append("event %d: %s" % (position, refused))
+                continue
+            keys = []
+            for symbol, change in changes:
+                key = (moment, at_carrier, symbol)
+                moves[key] = moves.get(key, 0) + change
+                keys.append(key)
+            transfer_keys.append(keys)
+            continue
         if kind == LOADOUT:
             try:
                 size = hold_size_of(event)
@@ -217,6 +265,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
                 loadouts.append((moment, size))
             continue
         if kind == DOCKED:
+            at_carrier = carrier.carrier_dock(event)
             docked = site_of(event)
             if docked is not None:
                 await _name_earlier_readings(conn, account_id, docked)
@@ -234,6 +283,18 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             continue
         site = docked if docked is not None and docked.market_id == reading.market_id else None
         if await _keep(conn, account_id, reading, site):
+            outcome.kept += 1
+        else:
+            outcome.repeated += 1
+    for carrier_id, (moment, found) in stats.items():
+        if await carrier.keep_stats(conn, account_id, found, moment):
+            outcome.kept += 1
+        else:
+            outcome.repeated += 1
+    applied = {key for key, change in sorted(moves.items()) if
+               await carrier.apply_move(conn, account_id, key[1], key[2], change, key[0])}
+    for keys in transfer_keys:
+        if any(key in applied for key in keys):
             outcome.kept += 1
         else:
             outcome.repeated += 1

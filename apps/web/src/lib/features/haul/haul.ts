@@ -83,6 +83,26 @@ export function showsCarrier(table: HaulTable): boolean {
   );
 }
 
+/** What the page says about how much of the carrier's cargo the journal
+ * accounts for, or null when there is nothing to say: the journal gives the
+ * carrier's total and each transfer, never what is on it good by good. */
+export function carrierNote(
+  total: number | null | undefined,
+  counted: number | null | undefined,
+  seenAt: string | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  if (total === null || total === undefined) return null;
+  const known = counted ?? 0;
+  if (known >= total) return null;
+  const when = asOf(seenAt, now);
+  const first = `Your carrier holds ${tonnes(total)} in all${when ? `, ${when}` : ''}.`;
+  if (known === 0) {
+    return `${first} The journal has shown no transfers to it yet, so nothing is taken off.`;
+  }
+  return `${first} The journal accounts for ${tonnes(known)} of it, added up from the transfers it has seen, so more may be on your carrier than shown and "Still to buy" may be too high.`;
+}
+
 export function showsHold(table: HaulTable): boolean {
   return table.goods.some(
     (good) => good.hold !== null && good.hold !== undefined,
