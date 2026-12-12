@@ -30,6 +30,7 @@ from tests.test_reach import pi  # noqa: E402,F401
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "sql" / "v3" / "migrations" / "034_v3_haul_tables.sql"
+CLAIM_MIGRATION = ROOT / "sql" / "v3" / "migrations" / "037_v3_haul_system_claim.sql"
 
 TABLES = {
     ("v3_vocab", "commodity"),
@@ -44,6 +45,10 @@ TABLES = {
 }
 
 
+# The table a later migration added (037); the nine above are 034's.
+CLAIM_TABLE = ("v3_private", "haul_system_claim")
+
+
 def code_of(text: str) -> str:
     """The SQL without its comments (no string in this file holds '--')."""
     return "\n".join(line.split("--", 1)[0] for line in text.splitlines())
@@ -53,7 +58,7 @@ def haul_tables(pi) -> set[tuple[str, str]]:
     return set(pi.all(
         "SELECT schemaname, tablename FROM pg_tables "
         "WHERE tablename LIKE 'haul\\_%%' OR (schemaname, tablename) IN "
-        "(('v3_vocab', 'commodity'), ('v3_identity', 'plugin_key'))"))
+        "(('v3_vocab', 'commodity'), ('v3_identity', 'plugin_key'))")) - {CLAIM_TABLE}
 
 
 # -- the file -----------------------------------------------------------------------
@@ -185,3 +190,30 @@ def test_a_ships_figures_come_with_their_time(pi):
     # One row per member.
     with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
         connection.execute("INSERT INTO v3_private.haul_ship (owner_account_id) VALUES (%s)", (account,))
+
+
+# -- migration 037: the claimed systems -----------------------------------------------------
+
+
+def test_migration_037_only_creates_the_claim_table():
+    text = CLAIM_MIGRATION.read_text(encoding="utf-8")
+    assert text.lstrip().startswith("--")
+    assert "\nBEGIN;\n" in text and text.rstrip().endswith("COMMIT;")
+    assert "SET LOCAL lock_timeout = '5s';" in text
+    assert b"\r\n" not in CLAIM_MIGRATION.read_bytes()
+    statements = [" ".join(part.split()) for part in code_of(text).split(";") if part.strip()]
+    allowed = ("BEGIN", "COMMIT", "SET LOCAL lock_timeout", "CREATE TABLE IF NOT EXISTS ", "COMMENT ON TABLE ")
+    for statement in statements:
+        assert statement.startswith(allowed), statement
+    for word in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "DROP", "ALTER", "COPY", "SELECT"):
+        assert not re.search(r"\b%s\b" % word, code_of(text)), word
+    assert re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)\.(\w+)", text) == [CLAIM_TABLE]
+
+
+def test_migration_037_makes_an_empty_private_table_and_can_run_again(pi):
+    count = "SELECT count(*) FROM v3_private.haul_system_claim"
+    assert pi.one(count) == (0,)
+    finder_seed.apply_migration(pi.connection, 37)
+    assert pi.one(count) == (0,)
+    # In a schema the nightly small backup takes (checked once, above).
+    assert CLAIM_TABLE[0] == "v3_private"

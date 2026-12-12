@@ -61,6 +61,9 @@ class Build:
     site_type: Optional[str]
     progress: float
     table: Table
+    # In a system the member has claimed, or nothing is known of their claims,
+    # or the build's system is not known yet.
+    mine: bool = True
 
 
 @dataclass
@@ -93,6 +96,9 @@ class Haul:
     carrier_total_t: Optional[int] = None
     carrier_total_at: Optional[datetime] = None
     carrier_counted_t: Optional[int] = None
+    # Whether any system the member has claimed is known. When not, every
+    # build is listed as theirs and the page says why.
+    claims_known: bool = False
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -257,16 +263,20 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
 
     system_names = await _system_names(conn, galaxy_schema, open_ones)
 
+    from . import claims  # claims.py takes its helpers from readings.py
+
+    claimed = await claims.claimed(conn, account_id)
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
-              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t))
+              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t),
+              claimed is None or row["system_id64"] is None or row["system_id64"] in claimed)
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones
                                if counted is None or row["market_id"] in counted]),
                      names, carrier, hold, hold_size_t)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
-                carrier_at, builds, together, total_t, total_at, counted_t)
+                carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None)
 
 
 def _json(value: Any) -> Any:

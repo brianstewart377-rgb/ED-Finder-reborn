@@ -306,8 +306,19 @@ What was decided on 28 November:
   Later the same day: builds are listed system by system, and a system with
   more than one build has a tick-box on its heading that counts or uncounts
   all of them at once. The game's depot line never says whose site it is, so
-  another commander's site that the member has docked at is listed too; the
-  member unticks it.
+  another commander's site that the member has docked at was listed too.
+  Later still (migration `037`, agreed with the owner on 12 December): only
+  sites in systems the member has claimed are listed and counted. The game
+  writes `ColonisationSystemClaim` when a commander claims a system; Haul keeps
+  the system and the time in `v3_private.haul_system_claim`, one row per
+  member and system (a release line is not kept, so a system given up stays
+  listed). A build in any other system is hidden behind "N builds are in
+  systems you have not claimed: show them"; shown, it starts unticked. Until a
+  member has any claim kept, or until `037` is applied, every site is listed
+  as before and the page says to press **Send past journals** once. A site
+  whose system is not known yet is never hidden. The member's commanders all
+  feed one account, so a system claimed by either counts for both. Joining a site to a plan step from the Plan page ("Docked? Build
+  it", as Raven Colonial does) is the next change.
 
 | Step | What | State |
 |---|---|---|

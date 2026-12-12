@@ -18,6 +18,7 @@
     carrierNote,
     countedIds,
     groupTick,
+    isOthers,
     isStale,
     loadChoices,
     percentDone,
@@ -29,6 +30,7 @@
     systemGroups,
     tonnes,
     tripsText,
+    visibleBuilds,
     type CountChoices,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
@@ -52,10 +54,14 @@
   let choices = $state<CountChoices>(loadChoices(storage));
   // When the builds were read from the site, for "not read for a fortnight".
   let now = $state(new Date());
+  // Sites in systems the member has not claimed are hidden until asked for.
+  let showOthers = $state(false);
 
   const builds = $derived(answer?.builds ?? []);
-  const counted = $derived(countedIds(builds, choices, now));
-  const groups = $derived(systemGroups(builds));
+  const others = $derived(builds.filter(isOthers));
+  const shown = $derived(visibleBuilds(builds, showOthers));
+  const counted = $derived(countedIds(shown, choices, now));
+  const groups = $derived(systemGroups(shown));
   const note = $derived(
     answer
       ? carrierNote(
@@ -69,7 +75,7 @@
   const chosenBuild = $derived(
     chosen === 'all'
       ? null
-      : (builds.find((build) => build.market_id === chosen) ?? null),
+      : (shown.find((build) => build.market_id === chosen) ?? null),
   );
   const table = $derived<HaulTable | null>(
     chosenBuild ? chosenBuild.needs : (answer?.together ?? null),
@@ -104,7 +110,11 @@
       const when = new Date();
       // Every open build is listed, but the total adds up only those that
       // count: ask again when that is fewer than all of them.
-      const wanted = countedIds(next.builds, choices, when);
+      const wanted = countedIds(
+        visibleBuilds(next.builds, showOthers),
+        choices,
+        when,
+      );
       if (wanted.length !== next.builds.length) {
         next = await getHaul(undefined, wanted);
         if (mine !== generation) return;
@@ -114,7 +124,9 @@
       notReady = false;
       if (
         chosen !== 'all' &&
-        !next.builds.some((build) => build.market_id === chosen)
+        !visibleBuilds(next.builds, showOthers).some(
+          (build) => build.market_id === chosen,
+        )
       )
         chosen = 'all';
     } catch (cause) {
@@ -136,7 +148,28 @@
     saveChoices(storage, choices);
     const mine = ++generation;
     try {
-      const next = await getHaul(undefined, countedIds(builds, choices, now));
+      const next = await getHaul(undefined, countedIds(shown, choices, now));
+      if (mine !== generation) return;
+      answer = next;
+      problem = null;
+    } catch (cause) {
+      if (mine !== generation) return;
+      problem = explain(cause);
+    }
+  }
+
+  /** Shows or hides the sites in systems the member has not claimed, and adds
+   * up again, because hidden sites are not counted. */
+  async function showThem(on: boolean): Promise<void> {
+    showOthers = on;
+    if (
+      chosen !== 'all' &&
+      !visibleBuilds(builds, on).some((build) => build.market_id === chosen)
+    )
+      chosen = 'all';
+    const mine = ++generation;
+    try {
+      const next = await getHaul(undefined, countedIds(shown, choices, now));
       if (mine !== generation) return;
       answer = next;
       problem = null;
@@ -221,204 +254,243 @@
       <summary>The EDMC plugin: download it, and your keys</summary>
       <PluginKeysPanel />
     </details>
-    <div class="haul-layout">
-      <nav class="haul-builds" aria-label="Your builds">
-        <ul>
-          <li>
-            <button
-              type="button"
-              class="haul-build"
-              aria-pressed={chosen === 'all'}
-              onclick={() => (chosen = 'all')}
-              data-testid="haul-all"
-            >
-              <strong>Builds you are counting</strong>
-              <span
-                >{counted.length} of {builds.length === 1
-                  ? '1 build'
-                  : `${builds.length} builds`}
-                · {tonnes(answer.together.left_t)} still needed</span
+    {#if answer.claims_known === false}
+      <p class="state-copy" data-testid="haul-claims-unknown">
+        Haul does not know which systems you have claimed yet, so it lists every
+        construction site you have docked at, including other commanders'. Press
+        Send past journals in the plugin once and it will keep only the sites in
+        systems you claimed.
+      </p>
+    {/if}
+    {#if others.length > 0}
+      <label class="haul-others" data-testid="haul-others">
+        <input
+          type="checkbox"
+          checked={showOthers}
+          onchange={(event) => void showThem(event.currentTarget.checked)}
+          data-testid="haul-show-others"
+        />
+        <span
+          >{others.length === 1
+            ? '1 build is in a system you have not claimed'
+            : `${others.length} builds are in systems you have not claimed`}:
+          show {others.length === 1 ? 'it' : 'them'}</span
+        >
+      </label>
+    {/if}
+    {#if shown.length === 0}
+      <section class="identity-panel" data-testid="haul-all-hidden">
+        <h2>No builds in your systems</h2>
+        <p class="state-copy">
+          Every site Haul has read is in a system you have not claimed. Tick the
+          box above to see them.
+        </p>
+      </section>
+    {:else}
+      <div class="haul-layout">
+        <nav class="haul-builds" aria-label="Your builds">
+          <ul>
+            <li>
+              <button
+                type="button"
+                class="haul-build"
+                aria-pressed={chosen === 'all'}
+                onclick={() => (chosen = 'all')}
+                data-testid="haul-all"
               >
-            </button>
-          </li>
-          {#each groups as group (group.key)}
-            {@const tick = groupTick(group, counted)}
-            {@const on = group.builds.filter((build) =>
-              counted.includes(build.market_id),
-            ).length}
-            <li class="haul-system" data-testid={`haul-system-${group.key}`}>
-              <label class="haul-system-count">
-                <span>
-                  <strong>{group.name}</strong>
-                  <small
-                    >{on} of {group.builds.length === 1
-                      ? '1 build'
-                      : `${group.builds.length} builds`} counted</small
-                  >
-                </span>
-                <input
-                  type="checkbox"
-                  checked={tick === 'all'}
-                  indeterminate={tick === 'some'}
-                  onchange={(event) =>
-                    void count(
-                      group.builds.map((build) => build.market_id),
-                      event.currentTarget.checked,
-                    )}
-                  data-testid={`haul-count-system-${group.key}`}
-                />
-                <span class="sr-only"
-                  >Count all {group.builds.length === 1
+                <strong>Builds you are counting</strong>
+                <span
+                  >{counted.length} of {shown.length === 1
                     ? '1 build'
-                    : `${group.builds.length} builds`} in {group.name} in the total</span
+                    : `${shown.length} builds`}
+                  · {tonnes(answer.together.left_t)} still needed</span
                 >
-              </label>
-              <ul class="haul-system-builds">
-                {#each group.builds as build (build.market_id)}
-                  {@const names = buildNames(build)}
-                  <li class="haul-row">
-                    <label class="haul-count">
-                      <input
-                        type="checkbox"
-                        checked={counted.includes(build.market_id)}
-                        onchange={(event) =>
-                          void count(
-                            [build.market_id],
-                            event.currentTarget.checked,
-                          )}
-                        data-testid={`haul-count-${build.market_id}`}
-                      />
-                      <span class="sr-only"
-                        >Count {names.site} in the total</span
-                      >
-                    </label>
-                    <button
-                      type="button"
-                      class="haul-build"
-                      aria-pressed={chosen === build.market_id}
-                      onclick={() => (chosen = build.market_id)}
-                      data-testid={`haul-build-${build.market_id}`}
-                    >
-                      <strong>{names.site}</strong>
-                      {#if siteType(build.site_type)}<span
-                          >{siteType(build.site_type)}</span
-                        >{/if}
-                      <span class="haul-progress">
-                        <meter
-                          min="0"
-                          max="100"
-                          value={percentDone(build.progress)}
-                          aria-label={`${names.site}: share done`}
-                        ></meter>
-                        {percentDone(build.progress)}% done · {tonnes(
-                          build.needs.left_t,
-                        )} still needed
-                      </span>
-                      <small>{asOf(build.read_at)}</small>
-                      {#if isStale(build.read_at, now)}
-                        <small class="haul-stale" data-testid="haul-stale"
-                          >Not read for over {STALE_AFTER_DAYS} days: it may be finished.</small
-                        >
-                      {/if}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
+              </button>
             </li>
-          {/each}
-        </ul>
-      </nav>
-      {#if table}
-        <section class="haul-needs" aria-labelledby="haul-needs-heading">
-          <h2 id="haul-needs-heading">
-            {chosenBuild ? buildTitle(chosenBuild) : 'Builds you are counting'}
-          </h2>
-          <p class="state-copy">
-            {#if chosenBuild}
-              The game's own list from your last docking there, {asOf(
-                chosenBuild.read_at,
-              )}.
-            {:else}
-              The builds you have ticked on the left, added up. What is on your
-              carrier and in your hold is counted once.
-            {/if}
-          </p>
-          {#if table.goods.length === 0}
-            <p class="state-copy">Nothing more is needed.</p>
-          {:else}
-            <div class="haul-table-scroll">
-              <table class="haul-table" data-testid="haul-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Good</th>
-                    <th scope="col">Still needed</th>
-                    {#if carrierColumn}<th scope="col">On your carrier</th>{/if}
-                    {#if holdColumn}<th scope="col">In your hold</th>{/if}
-                    {#if buyColumn}<th scope="col">Still to buy</th>{/if}
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each table.goods as good (good.symbol)}
-                    <tr>
-                      <th scope="row">{good.name ?? good.symbol}</th>
-                      <td>{tonnes(good.left)}</td>
-                      {#if carrierColumn}<td>{tonnes(good.carrier ?? 0)}</td
-                        >{/if}
-                      {#if holdColumn}<td>{tonnes(good.hold ?? 0)}</td>{/if}
-                      {#if buyColumn}<td>{tonnes(good.to_buy)}</td>{/if}
-                    </tr>
-                  {/each}
-                </tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row">Total</th>
-                    <td data-testid="haul-left-total">{tonnes(table.left_t)}</td
+            {#each groups as group (group.key)}
+              {@const tick = groupTick(group, counted)}
+              {@const on = group.builds.filter((build) =>
+                counted.includes(build.market_id),
+              ).length}
+              <li class="haul-system" data-testid={`haul-system-${group.key}`}>
+                <label class="haul-system-count">
+                  <span>
+                    <strong>{group.name}</strong>
+                    <small
+                      >{on} of {group.builds.length === 1
+                        ? '1 build'
+                        : `${group.builds.length} builds`} counted</small
                     >
-                    {#if carrierColumn}<td></td>{/if}
-                    {#if holdColumn}<td></td>{/if}
-                    {#if buyColumn}<td data-testid="haul-buy-total"
-                        >{tonnes(table.to_buy_t)}</td
-                      >{/if}
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-            <p class="state-copy" data-testid="haul-trips">
-              {#if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
-                About {tripsText(table.trips)} at your hold of {tonnes(
-                  answer.hold_size_t,
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={tick === 'all'}
+                    indeterminate={tick === 'some'}
+                    onchange={(event) =>
+                      void count(
+                        group.builds.map((build) => build.market_id),
+                        event.currentTarget.checked,
+                      )}
+                    data-testid={`haul-count-system-${group.key}`}
+                  />
+                  <span class="sr-only"
+                    >Count all {group.builds.length === 1
+                      ? '1 build'
+                      : `${group.builds.length} builds`} in {group.name} in the total</span
+                  >
+                </label>
+                <ul class="haul-system-builds">
+                  {#each group.builds as build (build.market_id)}
+                    {@const names = buildNames(build)}
+                    <li class="haul-row">
+                      <label class="haul-count">
+                        <input
+                          type="checkbox"
+                          checked={counted.includes(build.market_id)}
+                          onchange={(event) =>
+                            void count(
+                              [build.market_id],
+                              event.currentTarget.checked,
+                            )}
+                          data-testid={`haul-count-${build.market_id}`}
+                        />
+                        <span class="sr-only"
+                          >Count {names.site} in the total</span
+                        >
+                      </label>
+                      <button
+                        type="button"
+                        class="haul-build"
+                        aria-pressed={chosen === build.market_id}
+                        onclick={() => (chosen = build.market_id)}
+                        data-testid={`haul-build-${build.market_id}`}
+                      >
+                        <strong>{names.site}</strong>
+                        {#if siteType(build.site_type)}<span
+                            >{siteType(build.site_type)}</span
+                          >{/if}
+                        <span class="haul-progress">
+                          <meter
+                            min="0"
+                            max="100"
+                            value={percentDone(build.progress)}
+                            aria-label={`${names.site}: share done`}
+                          ></meter>
+                          {percentDone(build.progress)}% done · {tonnes(
+                            build.needs.left_t,
+                          )} still needed
+                        </span>
+                        <small>{asOf(build.read_at)}</small>
+                        {#if isStale(build.read_at, now)}
+                          <small class="haul-stale" data-testid="haul-stale"
+                            >Not read for over {STALE_AFTER_DAYS} days: it may be
+                            finished.</small
+                          >
+                        {/if}
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              </li>
+            {/each}
+          </ul>
+        </nav>
+        {#if table}
+          <section class="haul-needs" aria-labelledby="haul-needs-heading">
+            <h2 id="haul-needs-heading">
+              {chosenBuild
+                ? buildTitle(chosenBuild)
+                : 'Builds you are counting'}
+            </h2>
+            <p class="state-copy">
+              {#if chosenBuild}
+                The game's own list from your last docking there, {asOf(
+                  chosenBuild.read_at,
                 )}.
               {:else}
-                Trips are counted once Haul knows your ship's hold size.
-              {/if}
-              {#if !carrierColumn && !holdColumn}
-                Your carrier and your hold are not taken off yet. Your carrier
-                appears once the plugin has sent its status and transfers: press
-                Send past journals in the plugin.
+                The builds you have ticked on the left, added up. What is on
+                your carrier and in your hold is counted once.
               {/if}
             </p>
-          {/if}
-          {#if note}
-            <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
-          {/if}
-          {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
-            <CarrierStockBox goods={table.goods} onsaved={refresh} />
-          {/if}
-          {#if chosenBuild}
-            {#key chosenBuild.market_id}
-              <WhereToBuy
-                marketId={chosenBuild.market_id}
-                needs={chosenBuild.needs}
-              />
-            {/key}
-          {:else if table.goods.length > 0}
-            <p class="state-copy" data-testid="haul-where-pick">
-              Choose a build on the left to see where to buy what it needs.
-            </p>
-          {/if}
-        </section>
-      {/if}
-    </div>
+            {#if table.goods.length === 0}
+              <p class="state-copy">Nothing more is needed.</p>
+            {:else}
+              <div class="haul-table-scroll">
+                <table class="haul-table" data-testid="haul-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Good</th>
+                      <th scope="col">Still needed</th>
+                      {#if carrierColumn}<th scope="col">On your carrier</th
+                        >{/if}
+                      {#if holdColumn}<th scope="col">In your hold</th>{/if}
+                      {#if buyColumn}<th scope="col">Still to buy</th>{/if}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {#each table.goods as good (good.symbol)}
+                      <tr>
+                        <th scope="row">{good.name ?? good.symbol}</th>
+                        <td>{tonnes(good.left)}</td>
+                        {#if carrierColumn}<td>{tonnes(good.carrier ?? 0)}</td
+                          >{/if}
+                        {#if holdColumn}<td>{tonnes(good.hold ?? 0)}</td>{/if}
+                        {#if buyColumn}<td>{tonnes(good.to_buy)}</td>{/if}
+                      </tr>
+                    {/each}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Total</th>
+                      <td data-testid="haul-left-total"
+                        >{tonnes(table.left_t)}</td
+                      >
+                      {#if carrierColumn}<td></td>{/if}
+                      {#if holdColumn}<td></td>{/if}
+                      {#if buyColumn}<td data-testid="haul-buy-total"
+                          >{tonnes(table.to_buy_t)}</td
+                        >{/if}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <p class="state-copy" data-testid="haul-trips">
+                {#if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
+                  About {tripsText(table.trips)} at your hold of {tonnes(
+                    answer.hold_size_t,
+                  )}.
+                {:else}
+                  Trips are counted once Haul knows your ship's hold size.
+                {/if}
+                {#if !carrierColumn && !holdColumn}
+                  Your carrier and your hold are not taken off yet. Your carrier
+                  appears once the plugin has sent its status and transfers:
+                  press Send past journals in the plugin.
+                {/if}
+              </p>
+            {/if}
+            {#if note}
+              <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
+            {/if}
+            {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
+              <CarrierStockBox goods={table.goods} onsaved={refresh} />
+            {/if}
+            {#if chosenBuild}
+              {#key chosenBuild.market_id}
+                <WhereToBuy
+                  marketId={chosenBuild.market_id}
+                  needs={chosenBuild.needs}
+                />
+              {/key}
+            {:else if table.goods.length > 0}
+              <p class="state-copy" data-testid="haul-where-pick">
+                Choose a build on the left to see where to buy what it needs.
+              </p>
+            {/if}
+          </section>
+        {/if}
+      </div>
+    {/if}
   {/if}
 {/if}
 
@@ -437,6 +509,18 @@
     cursor: pointer;
     color: var(--accent);
     margin-bottom: 0.5rem;
+  }
+  .haul-others {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    cursor: pointer;
+  }
+  .haul-others input {
+    width: 1.1rem;
+    height: 1.1rem;
+    cursor: pointer;
   }
   .haul-layout {
     display: grid;
