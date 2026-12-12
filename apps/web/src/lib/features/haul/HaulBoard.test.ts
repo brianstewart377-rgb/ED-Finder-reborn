@@ -214,24 +214,70 @@ describe('the Haul page', () => {
     );
   });
 
-  it('shows where to buy for one build, and asks for a build first', async () => {
+  it('opens where to buy as a panel for one build, and asks for a build first', async () => {
     const answer = answerFor(257);
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     await screen.findByTestId('haul-where-pick');
-    expect(screen.queryByTestId('haul-where')).toBeNull();
+    expect(screen.queryByTestId('haul-where-open')).toBeNull();
+    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
     expect(api.getHaulSellers).not.toHaveBeenCalled();
     const build = answer.builds[1];
     await showSystemOf(build);
     await fireEvent.click(screen.getByTestId(`haul-build-${build.market_id}`));
-    expect(await screen.findByTestId('haul-where')).toBeTruthy();
     expect(screen.queryByTestId('haul-where-pick')).toBeNull();
+    // It is a panel to open, not a section at the bottom of the page.
+    expect(screen.queryByTestId('haul-where')).toBeNull();
+    await fireEvent.click(await screen.findByTestId('haul-where-open'));
+    const panel = await screen.findByTestId('haul-where-panel');
+    expect(panel.tagName).toBe('ASIDE');
+    expect(panel).toHaveAccessibleName(/^Where to buy for /);
+    expect(within(panel).getByTestId('haul-where')).toBeTruthy();
+    // The list of builds stays on screen beside it.
+    expect(screen.getByTestId(`haul-build-${build.market_id}`)).toBeTruthy();
     // Nothing is looked up until Find stations is pressed.
     expect(api.getHaulSellers).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByTestId('haul-find'));
     expect(vi.mocked(api.getHaulSellers).mock.calls[0][0]).toBe(
       build.market_id,
     );
+  });
+
+  it('closes the where to buy panel with its button or Escape, and when another build is chosen', async () => {
+    const answer = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const first = await screen.findByTestId(
+      `haul-build-${answer.builds[0].market_id}`,
+    );
+    await fireEvent.click(first);
+    await fireEvent.click(await screen.findByTestId('haul-where-open'));
+    await screen.findByTestId('haul-where-panel');
+    await fireEvent.click(screen.getByTestId('haul-where-close'));
+    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(screen.getByTestId('haul-where-open')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+
+    await fireEvent.click(screen.getByTestId('haul-where-open'));
+    await screen.findByTestId('haul-where-panel');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+
+    // Escape inside the Search near box belongs to that box.
+    await fireEvent.click(screen.getByTestId('haul-where-open'));
+    await screen.findByTestId('haul-where-panel');
+    const near = within(screen.getByTestId('haul-where-panel')).getByLabelText(
+      /Search near/,
+    );
+    await fireEvent.keyDown(near, { key: 'Escape' });
+    expect(screen.getByTestId('haul-where-panel')).toBeTruthy();
+
+    // Choosing the combined view, or another build, shuts it.
+    await fireEvent.click(screen.getByTestId('haul-all'));
+    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(screen.getByTestId('haul-where-pick')).toBeTruthy();
   });
 
   it('keeps the plugin a click away once there are builds', async () => {
@@ -483,10 +529,7 @@ describe('the Haul page', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual([
-      'System not known yet: Site not named yet · 1 of 1 counted',
-      'Col 285 Sector BW-U c3-5 · 0 of 1 counted',
-    ]);
+    ).toEqual(['System not known yet', 'Col 285 Sector BW-U c3-5']);
     // It opens on the system docked at most recently.
     expect(select.value).toBe(`site-${two.builds[0].market_id}`);
     expect(screen.getAllByTestId(/^haul-system-(?!select)/)).toHaveLength(1);
@@ -533,6 +576,7 @@ describe('the Haul page', () => {
     await fireEvent.click(
       await screen.findByTestId(`haul-build-${answer.builds[0].market_id}`),
     );
+    await fireEvent.click(await screen.findByTestId('haul-where-open'));
     expect(await screen.findByTestId('haul-where')).toBeTruthy();
     expect(screen.getByTestId('haul-all')).toHaveAttribute(
       'aria-pressed',
@@ -545,6 +589,7 @@ describe('the Haul page', () => {
       'true',
     );
     expect(screen.queryByTestId('haul-where')).toBeNull();
+    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
     expect(screen.getByTestId('haul-where-pick')).toBeTruthy();
   });
 

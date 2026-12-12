@@ -342,50 +342,86 @@ describe('where to buy', () => {
     expect(rows[0]).toHaveTextContent(
       `${first.matches} of ${answer.goods.length}`,
     );
-    expect(rows[0]).toHaveTextContent(`${first.covered_t.toLocaleString()} t`);
     // The stations that are the most matches come first.
     const matches = answer.stations.map((row) => row.matches);
     expect(matches).toEqual([...matches].sort((a, b) => b - a));
-    // Goods stay shut until asked for.
-    expect(within(table).queryByText('Price')).toBeNull();
+    // Every column Raven shows is there.
+    for (const column of [
+      'Station',
+      'Pad',
+      'Matches',
+      'System',
+      'Distance',
+      'Arrival',
+      'Market',
+    ])
+      expect(
+        within(table).getByRole('columnheader', { name: column }),
+      ).toBeTruthy();
+    expect(rows[0]).toHaveTextContent(first.station.system_name ?? '');
   });
 
-  it('opens a station to show each good, its price and stock, and what it can supply', async () => {
+  it('writes each good and how much the station has on the station’s own row', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();
     const row = answer.stations.find((found) => found.partial > 0)!;
     expect(row).toBeTruthy();
-    const id = row.station.market_id;
-    const toggle = within(screen.getByTestId(`haul-station-${id}`)).getByRole(
-      'button',
+    const goods = screen.getByTestId(
+      `haul-station-goods-${row.station.market_id}`,
     );
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const goods = screen.getByTestId(`haul-station-goods-${id}`);
-    expect(within(goods).getAllByRole('row')).toHaveLength(
-      1 + row.goods.length,
-    );
+    // Open at once: nobody has to press anything to see what is there.
+    expect(goods).toBeTruthy();
     for (const good of row.goods) {
-      expect(goods).toHaveTextContent(good.name ?? good.symbol);
-      expect(goods).toHaveTextContent(`${good.price.toLocaleString()} cr`);
+      const chip = within(goods)
+        .getByText(good.name ?? good.symbol)
+        .closest('li') as HTMLElement;
+      expect(chip).toHaveTextContent(`${good.supply.toLocaleString()} t`);
+      expect(chip).toHaveTextContent(`${good.price.toLocaleString()} cr`);
     }
+    // A good it only has some of looks different from one it has enough of.
     const short = row.goods.filter((good) => !good.enough);
-    expect(within(goods).queryAllByText(/^only /)).toHaveLength(short.length);
+    expect(goods.querySelectorAll('.chip.short')).toHaveLength(short.length);
+    // The station's own name still opens and closes its goods.
+    const toggle = within(
+      screen.getByTestId(`haul-station-${row.station.market_id}`),
+    ).getByRole('button');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await fireEvent.click(toggle);
-    expect(screen.queryByTestId(`haul-station-goods-${id}`)).toBeNull();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByTestId(`haul-station-goods-${row.station.market_id}`),
+    ).toBeNull();
+    await fireEvent.click(toggle);
+    expect(
+      screen.getByTestId(`haul-station-goods-${row.station.market_id}`),
+    ).toBeTruthy();
   });
 
-  it('opens and closes every station’s goods at once', async () => {
+  it('collapses and expands every station’s goods at once', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();
-    await fireEvent.click(screen.getByTestId('haul-open-all'));
+    const all = screen.getByTestId('haul-toggle-all');
+    expect(all).toHaveTextContent('Collapse all');
+    await fireEvent.click(all);
+    expect(screen.queryByTestId(/^haul-station-goods-/)).toBeNull();
+    expect(all).toHaveTextContent('Expand all');
+    await fireEvent.click(all);
     for (const row of answer.stations)
       expect(
         screen.getByTestId(`haul-station-goods-${row.station.market_id}`),
       ).toBeTruthy();
-    await fireEvent.click(screen.getByTestId('haul-close-all'));
-    expect(screen.queryByTestId(/^haul-station-goods-/)).toBeNull();
+  });
+
+  it('lists what is still to buy at the top, and folds the criteria away once a search is kept', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    const buying = screen.getByTestId('haul-buying');
+    for (const want of toBuy)
+      expect(buying).toHaveTextContent(want.name ?? want.symbol);
+    const criteria = screen.getByTestId('haul-criteria') as HTMLDetailsElement;
+    expect(criteria.open).toBe(true);
+    await findStations();
+    expect(criteria.open).toBe(false);
+    expect(within(criteria).getByText('Change criteria')).toBeTruthy();
   });
 
   it('can list the nearest first, and back to the most goods', async () => {
@@ -446,16 +482,25 @@ describe('where to buy', () => {
     expect(screen.getByTestId('haul-sellers')).toBeTruthy();
   });
 
-  it('lists the fewest stops in order, and what they leave', async () => {
+  it('lists the fewest stops in order, naming each good to buy there, and what they leave', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();
     const items = within(screen.getByTestId('haul-stops')).getAllByRole(
       'listitem',
     );
+    const stops = items.filter((item) => item.querySelector('.stop-head'));
     expect(answer.stops.length).toBeGreaterThan(0);
     expect(
-      items.map((item) => item.querySelector('strong')?.textContent),
-    ).toEqual(answer.stops.map((stop) => `${stop.station.station_name}, Sol`));
+      stops.map((item) => item.querySelector('strong')?.textContent),
+    ).toEqual(answer.stops.map((stop) => stop.station.station_name));
+    answer.stops.forEach((stop, index) => {
+      for (const good of stop.goods) {
+        expect(stops[index]).toHaveTextContent(good.name ?? good.symbol);
+        expect(stops[index]).toHaveTextContent(
+          `${good.tonnes.toLocaleString()} t`,
+        );
+      }
+    });
     if (answer.not_covered.length > 0)
       expect(screen.getByTestId('haul-not-covered')).toHaveTextContent(
         answer.not_covered[0].name ?? answer.not_covered[0].symbol,

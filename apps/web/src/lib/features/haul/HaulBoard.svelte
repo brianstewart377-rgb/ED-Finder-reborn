@@ -12,12 +12,12 @@
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
+  import WhereToBuyPanel from './WhereToBuyPanel.svelte';
   import {
     asOf,
     buildNames,
     carrierNote,
     countedIds,
-    groupLabel,
     groupTick,
     isOthers,
     isStale,
@@ -60,6 +60,8 @@
   let now = $state(new Date());
   // Sites in systems the member has not claimed are hidden until asked for.
   let showOthers = $state(false);
+  // The build whose Where to buy panel is open, by market number.
+  let whereFor = $state<number | null>(null);
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   let systemKey = $state<string | null>(loadSystemKey(storage));
@@ -167,6 +169,12 @@
       problem = explain(cause);
     }
   }
+
+  // The panel belongs to one build: choosing another build shuts it.
+  $effect(() => {
+    void chosen;
+    whereFor = null;
+  });
 
   /** Shows one system's builds, and remembers which. */
   function pickSystem(key: string): void {
@@ -315,9 +323,7 @@
               >
                 {#each groups as group (group.key)}
                   <option value={group.key} selected={group.key === active?.key}
-                    >{groupLabel(group)} · {group.builds.filter((build) =>
-                      counted.includes(build.market_id),
-                    ).length} of {group.builds.length} counted</option
+                    >{group.name}</option
                   >
                 {/each}
               </select>
@@ -446,6 +452,17 @@
                 your carrier and in your hold is counted once.
               {/if}
             </p>
+            {#if chosenBuild && chosenBuild.needs.goods.length > 0}
+              <p>
+                <button
+                  type="button"
+                  class="primary-button"
+                  aria-expanded={whereFor === chosenBuild.market_id}
+                  onclick={() => (whereFor = chosenBuild.market_id)}
+                  data-testid="haul-where-open">Where to buy these goods</button
+                >
+              </p>
+            {/if}
             {#if table.goods.length === 0}
               <p class="state-copy">Nothing more is needed.</p>
             {:else}
@@ -510,15 +527,22 @@
               <CarrierStockBox goods={table.goods} onsaved={refresh} />
             {/if}
             {#if chosenBuild}
-              {#key chosenBuild.market_id}
-                <WhereToBuy
-                  marketId={chosenBuild.market_id}
-                  needs={chosenBuild.needs}
-                />
-              {/key}
+              {#if whereFor === chosenBuild.market_id}
+                <WhereToBuyPanel
+                  title={buildTitle(chosenBuild)}
+                  onclose={() => (whereFor = null)}
+                >
+                  {#key chosenBuild.market_id}
+                    <WhereToBuy
+                      marketId={chosenBuild.market_id}
+                      needs={chosenBuild.needs}
+                    />
+                  {/key}
+                </WhereToBuyPanel>
+              {/if}
             {:else if table.goods.length > 0}
               <p class="state-copy" data-testid="haul-where-pick">
-                Choose a build on the left to see where to buy what it needs.
+                Choose a build on the left, then press Where to buy these goods.
               </p>
             {/if}
           </section>

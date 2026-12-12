@@ -24,6 +24,7 @@
     coverText,
     credits,
     fromArrival,
+    lightSeconds,
     lightYears,
     matchesText,
     needsChanged,
@@ -61,12 +62,21 @@
     answer !== null && answer.position_known && !Array.isArray(answer.stations),
   );
   let order = $state<StationOrder>('goods');
-  // The stations whose goods are open, by market number.
+  // The stations whose goods are shut, by market number: every station's
+  // goods are written out on its row until the member shuts them.
   let open = $state<Record<number, boolean>>({});
+  // The criteria are open until a search has been made.
+  let criteriaOpen = $state(untrack(() => kept === null));
+  // What this build still needs to buy, named, at the top of the panel.
+  const buying = $derived(needs.goods.filter((good) => good.to_buy > 0));
   const stations = $derived(
     answer !== null && Array.isArray(answer.stations)
       ? orderedStations(answer.stations, order)
       : [],
+  );
+
+  const everyOpen = $derived(
+    stations.every((row) => open[row.station.market_id] !== false),
   );
 
   function showAll(shown: boolean): void {
@@ -103,6 +113,7 @@
       searchedAt = new Date().toISOString();
       notReady = false;
       rememberSearch(marketId, { answer: next, searchedAt });
+      criteriaOpen = false;
     } catch (cause) {
       if (mine !== generation) return;
       if (cause instanceof ApiError && cause.status === 503) notReady = true;
@@ -147,99 +158,118 @@
 
 <section
   class="where-to-buy"
-  aria-labelledby="where-to-buy-heading"
+  aria-label="Where to buy"
   data-testid="haul-where"
 >
-  <h3 id="where-to-buy-heading">Where to buy</h3>
-  <form
-    class="where-controls"
-    onsubmit={(event) => {
-      event.preventDefault();
-      void find();
-    }}
+  {#if buying.length > 0}
+    <div class="buying" data-testid="haul-buying">
+      <h3>Still to buy</h3>
+      <ul class="chips">
+        {#each buying as good (good.symbol)}
+          <li class="chip">
+            <span>{good.name ?? good.symbol}</span>
+            <strong>{tonnes(good.to_buy)}</strong>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+  <details
+    class="where-criteria"
+    bind:open={criteriaOpen}
+    data-testid="haul-criteria"
   >
-    <fieldset>
-      <legend>Your ship's pad</legend>
-      {#each PADS as size (size)}
-        <button
-          type="button"
-          class="secondary-button"
-          aria-pressed={options.pad === size}
-          onclick={() => (options.pad = size)}
-          data-testid={`haul-pad-${size}`}>{size}</button
-        >
-      {/each}
-    </fieldset>
-    <fieldset>
-      <legend>How far</legend>
-      {#each [50, 150] as const as ly (ly)}
-        <button
-          type="button"
-          class="secondary-button"
-          aria-pressed={options.reach === ly}
-          onclick={() => (options.reach = ly)}
-          data-testid={`haul-reach-${ly}`}>{ly} ly</button
-        >
-      {/each}
-    </fieldset>
-    <label>
-      From the star
-      <select bind:value={options.maxArrivalLs} data-testid="haul-arrival">
-        {#each ARRIVAL_CHOICES as choice (choice)}
-          <option value={choice}
-            >{choice === null
-              ? 'Any distance'
-              : `Up to ${choice.toLocaleString()} ls`}</option
+    <summary>{answer === null ? 'Criteria' : 'Change criteria'}</summary>
+    <form
+      class="where-controls"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void find();
+      }}
+    >
+      <fieldset>
+        <legend>Your ship's pad</legend>
+        {#each PADS as size (size)}
+          <button
+            type="button"
+            class="secondary-button"
+            aria-pressed={options.pad === size}
+            onclick={() => (options.pad = size)}
+            data-testid={`haul-pad-${size}`}>{size}</button
           >
         {/each}
-      </select>
-    </label>
-    <div class="where-near">
-      <ReferenceSystemCombobox
-        bind:selected={near}
-        inputId={`haul-near-${marketId}`}
-        label="Search near (leave empty for the build's system)"
-      />
-    </div>
-    <label>
-      <input
-        type="checkbox"
-        bind:checked={options.onlyEnough}
-        data-testid="haul-only-enough"
-      />
-      Only stations with enough
-    </label>
-    <label>
-      <input
-        type="checkbox"
-        bind:checked={options.noSurface}
-        data-testid="haul-no-surface"
-      />
-      No surface ports or settlements
-    </label>
-    <label>
-      <input
-        type="checkbox"
-        bind:checked={options.cheapestFirst}
-        data-testid="haul-cheapest"
-      />
-      Cheapest first
-    </label>
-    <label>
-      <input
-        type="checkbox"
-        bind:checked={options.hideOld}
-        data-testid="haul-hide-old"
-      />
-      Hide markets over 30 days old
-    </label>
-    <button
-      type="submit"
-      class="primary-button"
-      disabled={loading}
-      data-testid="haul-find">{loading ? 'Looking…' : 'Find stations'}</button
-    >
-  </form>
+      </fieldset>
+      <fieldset>
+        <legend>How far</legend>
+        {#each [50, 150] as const as ly (ly)}
+          <button
+            type="button"
+            class="secondary-button"
+            aria-pressed={options.reach === ly}
+            onclick={() => (options.reach = ly)}
+            data-testid={`haul-reach-${ly}`}>{ly} ly</button
+          >
+        {/each}
+      </fieldset>
+      <label>
+        From the star
+        <select bind:value={options.maxArrivalLs} data-testid="haul-arrival">
+          {#each ARRIVAL_CHOICES as choice (choice)}
+            <option value={choice}
+              >{choice === null
+                ? 'Any distance'
+                : `Up to ${choice.toLocaleString()} ls`}</option
+            >
+          {/each}
+        </select>
+      </label>
+      <div class="where-near">
+        <ReferenceSystemCombobox
+          bind:selected={near}
+          inputId={`haul-near-${marketId}`}
+          label="Search near (leave empty for the build's system)"
+        />
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          bind:checked={options.onlyEnough}
+          data-testid="haul-only-enough"
+        />
+        Only stations with enough
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          bind:checked={options.noSurface}
+          data-testid="haul-no-surface"
+        />
+        No surface ports or settlements
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          bind:checked={options.cheapestFirst}
+          data-testid="haul-cheapest"
+        />
+        Cheapest first
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          bind:checked={options.hideOld}
+          data-testid="haul-hide-old"
+        />
+        Hide markets over 30 days old
+      </label>
+      <button
+        type="submit"
+        class="primary-button"
+        disabled={loading}
+        data-testid="haul-find">{loading ? 'Looking…' : 'Find stations'}</button
+      >
+    </form>
+  </details>
 
   {#if notReady}
     <p role="status" data-testid="haul-where-not-ready">
@@ -289,16 +319,27 @@
           pad, fewer limits, or showing old markets.
         </p>
       {:else}
-        <p class="stops-label">
-          <strong>Fewest stops</strong>, nearest first, to cover the most of
-          what is still to buy:
+        <h4>Fewest stops</h4>
+        <p class="state-copy">
+          These stations, nearest first, cover the most of what is still to buy.
         </p>
         <ol class="haul-stops" data-testid="haul-stops">
           {#each answer.stops as stop (stop.station.market_id)}
             <li class:old={stop.station.old}>
-              <strong>{stationTitle(stop.station)}</strong>
-              <span>{tonnes(stop.tonnes)}</span>
-              {#if stop.station.old}<small>may be out of date</small>{/if}
+              <div class="stop-head">
+                <strong>{stop.station.station_name}</strong>
+                <span>{stop.station.system_name ?? ''}</span>
+                <span>{place(stop.station)}</span>
+                {#if stop.station.old}<small>may be out of date</small>{/if}
+              </div>
+              <ul class="chips">
+                {#each stop.goods as good (good.symbol)}
+                  <li class="chip" class:short={good.short}>
+                    <span>{good.name ?? good.symbol}</span>
+                    <strong>{tonnes(good.tonnes)}</strong>
+                  </li>
+                {/each}
+              </ul>
             </li>
           {/each}
         </ol>
@@ -333,24 +374,17 @@
               data-testid="haul-order-near">Nearest first</button
             >
           </div>
-          <div role="group" aria-label="Show the goods">
-            <button
-              type="button"
-              class="secondary-button"
-              onclick={() => showAll(true)}
-              data-testid="haul-open-all">Show every station's goods</button
-            >
-            <button
-              type="button"
-              class="secondary-button"
-              onclick={() => showAll(false)}
-              data-testid="haul-close-all">Hide them</button
-            >
-          </div>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={() => showAll(!everyOpen)}
+            data-testid="haul-toggle-all"
+            >{everyOpen ? 'Collapse all' : 'Expand all'}</button
+          >
         </div>
         <p class="state-copy">
-          The stations that have the most of what is still to buy come first.
-          Press a station to see its goods, prices and stock.
+          Each station lists what it has of what you still need, and how much.
+          Goods it has enough of are bright; goods it only has some of are dim.
         </p>
         <div class="haul-table-scroll">
           <table
@@ -361,9 +395,11 @@
             <thead>
               <tr>
                 <th scope="col">Station</th>
-                <th scope="col">Goods it has enough of</th>
-                <th scope="col">Tonnes it can supply</th>
+                <th scope="col">Pad</th>
+                <th scope="col">Matches</th>
+                <th scope="col">System</th>
                 <th scope="col">Distance</th>
+                <th scope="col">Arrival</th>
                 <th scope="col">Market</th>
               </tr>
             </thead>
@@ -371,6 +407,7 @@
               {#each stations as row (row.station.market_id)}
                 {@const id = row.station.market_id}
                 <tr
+                  class="station-row"
                   class:old={row.station.old}
                   data-testid={`haul-station-${id}`}
                 >
@@ -378,18 +415,19 @@
                     <button
                       type="button"
                       class="station-toggle"
-                      aria-expanded={open[id] === true}
-                      onclick={() => (open[id] = !open[id])}
+                      aria-expanded={open[id] !== false}
+                      onclick={() => (open[id] = open[id] === false)}
                     >
-                      <span aria-hidden="true">{open[id] ? '▾' : '▸'}</span>
+                      <span aria-hidden="true"
+                        >{open[id] !== false ? '▾' : '▸'}</span
+                      >
                       {row.station.station_name}
                     </button>
-                    <small
-                      >{row.station.system_name ?? ''}{row.station.system_name
-                        ? ' · '
-                        : ''}{padText(row.station.largest_pad)}</small
-                    >
                   </th>
+                  <td title={padText(row.station.largest_pad)}
+                    ><span class="pad">{row.station.largest_pad ?? '?'}</span
+                    ></td
+                  >
                   <td
                     >{matchesText(
                       row.matches,
@@ -398,8 +436,9 @@
                         >and {row.partial} with some</small
                       >{/if}</td
                   >
-                  <td>{tonnes(row.covered_t)}</td>
-                  <td>{place(row.station)}</td>
+                  <td>{row.station.system_name ?? ''}</td>
+                  <td>{lightYears(row.station.distance_ly)}</td>
+                  <td>{lightSeconds(row.station.distance_to_arrival_ls)}</td>
                   <td
                     >{ageText(
                       row.station.market_updated_at,
@@ -407,35 +446,26 @@
                       >{/if}</td
                   >
                 </tr>
-                {#if open[id]}
+                {#if open[id] !== false}
                   <tr
                     class="station-goods"
                     class:old={row.station.old}
                     data-testid={`haul-station-goods-${id}`}
                   >
-                    <td colspan="5">
-                      <table class="haul-station-goods">
-                        <thead>
-                          <tr>
-                            <th scope="col">Good</th>
-                            <th scope="col">Price</th>
-                            <th scope="col">In stock</th>
-                            <th scope="col">It can supply</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {#each row.goods as good (good.symbol)}
-                            <tr>
-                              <th scope="row">{good.name ?? good.symbol}</th>
-                              <td>{credits(good.price)}</td>
-                              <td>{tonnes(good.supply)}</td>
-                              <td class:short={!good.enough}
-                                >{coverText(good)}</td
-                              >
-                            </tr>
-                          {/each}
-                        </tbody>
-                      </table>
+                    <td colspan="7">
+                      <ul class="chips">
+                        {#each row.goods as good (good.symbol)}
+                          <li
+                            class="chip"
+                            class:short={!good.enough}
+                            title={`${credits(good.price)} each. ${coverText(good)}.`}
+                          >
+                            <span>{good.name ?? good.symbol}</span>
+                            <strong>{tonnes(good.supply)}</strong>
+                            <small>{credits(good.price)}</small>
+                          </li>
+                        {/each}
+                      </ul>
                     </td>
                   </tr>
                 {/if}
@@ -512,14 +542,52 @@
 </section>
 
 <style>
-  .where-to-buy {
-    margin-top: 1.5rem;
-  }
-  .where-to-buy h3 {
-    margin: 0 0 0.5rem;
+  .where-to-buy h3,
+  .where-to-buy h4 {
+    margin: 0 0 0.4rem;
   }
   .where-to-buy h4 {
-    margin: 1rem 0 0.4rem;
+    margin-top: 1.25rem;
+  }
+  .buying {
+    margin-bottom: 1rem;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    padding: 0.15rem 0.6rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--panel-raised);
+    white-space: nowrap;
+  }
+  .chip strong {
+    font-variant-numeric: tabular-nums;
+  }
+  .chip small {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .chip.short {
+    border-color: var(--line);
+    color: var(--text-muted);
+  }
+  .where-criteria {
+    margin-bottom: 1rem;
+  }
+  .where-criteria summary {
+    cursor: pointer;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
   }
   .where-controls {
     display: flex;
@@ -549,23 +617,21 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  .stops-label {
-    margin: 1rem 0 0.3rem;
-  }
   .haul-stops {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem 1.5rem;
+    display: grid;
+    gap: 0.7rem;
     margin: 0;
     padding-left: 1.4rem;
   }
-  .haul-stops li {
+  .stop-head {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.1rem 0.5rem;
+    align-items: baseline;
+    gap: 0.1rem 0.75rem;
+    margin-bottom: 0.3rem;
   }
-  .haul-stops span,
-  .haul-stops small,
+  .stop-head span,
+  .stop-head small,
   .haul-sellers small,
   .haul-stations small {
     color: var(--text-muted);
@@ -593,25 +659,30 @@
     border-color: var(--accent);
     color: var(--accent);
   }
-  .haul-stations,
-  .haul-station-goods {
+  .haul-stations {
     width: 100%;
     border-collapse: collapse;
   }
   .haul-stations th,
-  .haul-stations td,
-  .haul-station-goods th,
-  .haul-station-goods td {
+  .haul-stations td {
     padding: 0.4rem 0.6rem;
     border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
   }
-  .haul-stations thead th,
-  .haul-station-goods thead th {
+  .haul-stations thead th {
     color: var(--text-dim);
     font-size: 0.8rem;
     text-transform: uppercase;
+  }
+  .haul-stations .station-row th,
+  .haul-stations .station-row td {
+    border-bottom: none;
+    padding-bottom: 0.15rem;
+  }
+  .haul-stations .station-goods td {
+    padding-top: 0.15rem;
+    padding-left: 1.5rem;
   }
   .station-toggle {
     padding: 0;
@@ -623,14 +694,14 @@
     text-align: left;
     cursor: pointer;
   }
-  .station-goods > td {
-    padding-left: 1.5rem;
-  }
-  .haul-station-goods th {
-    font-weight: normal;
-  }
-  .short {
-    color: var(--text-muted);
+  .pad {
+    display: inline-block;
+    min-width: 1.4rem;
+    padding: 0 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: 0.25rem;
+    text-align: center;
+    font-size: 0.85rem;
   }
   .haul-by-good {
     margin-top: 1.25rem;

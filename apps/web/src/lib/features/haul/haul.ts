@@ -161,6 +161,13 @@ export function fromArrival(distance: number | null | undefined): string {
   return `${Math.round(distance).toLocaleString()} ls from the star`;
 }
 
+/** "1,234 ls" for a column of distances from the arrival star; a dash when
+ * not known. */
+export function lightSeconds(distance: number | null | undefined): string {
+  if (distance === null || distance === undefined) return '–';
+  return `${Math.round(distance).toLocaleString()} ls`;
+}
+
 const PAD_NAMES: Readonly<Record<string, string>> = {
   S: 'small pad',
   M: 'medium pad',
@@ -252,14 +259,6 @@ export function systemGroups(builds: readonly HaulBuild[]): SystemGroup[] {
     if (key !== null) known.set(key, group);
   }
   return groups;
-}
-
-/** How the drop-down names a group: the system, and for a lone build whose
- * system is not known yet, its site as well, so two of them can be told apart. */
-export function groupLabel(group: SystemGroup): string {
-  return group.key.startsWith('site-')
-    ? `${group.name}: ${buildNames(group.builds[0]).site}`
-    : group.name;
 }
 
 /** The system whose newest reading is the newest, which is where the member
