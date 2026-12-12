@@ -12,6 +12,7 @@ import {
   fromArrival,
   isStale,
   lightYears,
+  groupTick,
   loadChoices,
   matchesText,
   orderedStations,
@@ -28,6 +29,7 @@ import {
   showsHold,
   siteType,
   STALE_AFTER_DAYS,
+  systemGroups,
   tonnes,
   tripsText,
 } from './haul';
@@ -352,5 +354,54 @@ describe('the stations view', () => {
     expect(coverText({ enough: false, supply: 300, to_buy: 1200 })).toBe(
       'only 300 of 1,200 t',
     );
+  });
+});
+
+describe('the builds of one system', () => {
+  const build = (
+    market_id: number,
+    system_id64: string | null,
+    system_name: string | null,
+  ) => ({ market_id, system_id64, system_name }) as HaulBuild;
+
+  it('gathers a system’s builds together, the systems in the order they first appear', () => {
+    const groups = systemGroups([
+      build(1, '10', 'Alpha'),
+      build(2, '20', 'Beta'),
+      build(3, '10', 'Alpha'),
+      build(4, '20', 'Beta'),
+      build(5, '10', 'Alpha'),
+    ]);
+    expect(
+      groups.map((group) => [
+        group.name,
+        group.builds.map((one) => one.market_id),
+      ]),
+    ).toEqual([
+      ['Alpha', [1, 3, 5]],
+      ['Beta', [2, 4]],
+    ]);
+  });
+
+  it('keeps builds whose system is not known yet apart, and groups by the system’s number when that is all there is', () => {
+    const groups = systemGroups([
+      build(1, null, null),
+      build(2, null, null),
+      build(3, '30', null),
+      build(4, '30', 'Gamma'),
+    ]);
+    expect(groups.map((group) => group.builds.length)).toEqual([1, 1, 2]);
+    expect(groups[0].name).toBe('System not known yet');
+    expect(new Set(groups.map((group) => group.key)).size).toBe(3);
+  });
+
+  it('says whether all, some or none of a system’s builds are counted', () => {
+    const [group] = systemGroups([
+      build(1, '10', 'Alpha'),
+      build(2, '10', 'Alpha'),
+    ]);
+    expect(groupTick(group, [])).toBe('none');
+    expect(groupTick(group, [2])).toBe('some');
+    expect(groupTick(group, [1, 2, 9])).toBe('all');
   });
 });
