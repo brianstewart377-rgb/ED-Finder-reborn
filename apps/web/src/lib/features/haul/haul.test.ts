@@ -273,7 +273,12 @@ describe('what the page says about the carrier’s total', () => {
     expect(carrierNote(null, null, at, later)).toBeNull();
     expect(carrierNote(undefined, 5, at, later)).toBeNull();
     expect(carrierNote(1803, 1803, at, later)).toBeNull();
-    expect(carrierNote(1000, 1803, at, later)).toBeNull();
+  });
+
+  it('says so when Haul counts more than the carrier holds', () => {
+    const note = carrierNote(1000, 1803, at, later) ?? '';
+    expect(note).toContain('Haul counts 1,803 t on it, which is more');
+    expect(note).toContain('one of the two is out of date');
   });
 
   it('says how much Haul has, and when the total was seen', () => {
@@ -281,10 +286,13 @@ describe('what the page says about the carrier’s total', () => {
     expect(note).toContain('Your carrier holds 18,777 t in all, as of');
     expect(note).toContain('Haul has 1,803 t of it');
     expect(carrierNote(18777, null, at, later)).toContain(
-      'no transfers to it yet',
+      'Haul does not know what is on it, good by good',
+    );
+    expect(carrierNote(18777, null, at, later)).toContain(
+      'Enable Fleetcarrier CAPI Queries',
     );
     expect(carrierNote(18777, 0, 'soon', later)).toContain(
-      'Your carrier holds 18,777 t in all. The journal',
+      'Your carrier holds 18,777 t in all. Haul has 0 t of it',
     );
   });
 });

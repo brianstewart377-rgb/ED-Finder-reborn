@@ -10,7 +10,9 @@ Beside each good, what is already on the member's own carrier and in the
 ship's hold, and so what is still to buy. Those figures are counted toward
 each build on its own, and once in "all builds together", where every
 build's needs are added up first. Until the carrier and the hold are known
-(step 7) their columns are empty and nothing is taken off.
+(step 7) their columns are empty and nothing is taken off. The carrier is
+known from the game's own list of what is on it, or from what the member
+typed, never from the journal's transfers alone (haul/carrier.py).
 
 Trips are the tonnes still to deliver divided by the hold size of the
 member's newest ship with a cargo hold, rounded up: every tonne left has to
@@ -243,9 +245,15 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         for item in _json(ship["hold"]):
             hold[item["symbol"]] = hold.get(item["symbol"], 0) + int(item["tonnes"])
 
+    # Only a carrier with a starting figure counts: one from the game's own list or typed by the member.
+    # A carrier whose figures are only added-up transfers has none, and those sums wander (a line
+    # the journal never showed moves a good for good), so they are not taken off what is to buy.
+    based = ("SELECT carrier_id FROM v3_private.haul_carrier_stock "
+             " WHERE owner_account_id = $1 AND source <> 'transfers' GROUP BY carrier_id")
     stock = await conn.fetch(
         "SELECT symbol, sum(tonnes)::bigint AS tonnes, min(source_at) AS source_at "
-        "  FROM v3_private.haul_carrier_stock WHERE owner_account_id = $1 GROUP BY symbol",
+        "  FROM v3_private.haul_carrier_stock WHERE owner_account_id = $1 "
+        "   AND carrier_id IN (" + based + ") GROUP BY symbol",
         account_id)
     carrier = {row["symbol"]: int(row["tonnes"]) for row in stock} if stock else None
     carrier_at = min(row["source_at"] for row in stock) if stock else None

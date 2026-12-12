@@ -21,7 +21,8 @@ trips are still counted at the member's hauler. An older ``Loadout`` never
 replaces a newer one, so "send past journals" can send old ones safely.
 
 The member's own fleet carrier is kept from ``CarrierStats`` and
-``CargoTransfer`` (haul/carrier.py, step 7).
+``CargoTransfer`` (haul/carrier.py, step 7), and from the game's own list of the
+goods on it, which the plugin sends as ``CapiFleetCarrier``.
 
 The systems the member has claimed are kept from ``ColonisationSystemClaim``
 (haul/claims.py, migration 037), so that the page lists the member's own
@@ -48,6 +49,9 @@ KINDS = frozenset({
     "ColonisationBeaconDeployed",
     "Loadout", "Cargo", "CargoTransfer", "CarrierStats", "CarrierBuy", "MarketBuy", "MarketSell",
     "Commander", "LoadGame",
+    # Not a journal line: the plugin makes it from EDMC's copy of Frontier's list of the goods on the
+    # member's carrier (haul/carrier.py).
+    "CapiFleetCarrier",
 })
 
 MAX_GOODS = 200
@@ -228,6 +232,10 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     # Each good's change to a carrier, by the second it happened, and which of
     # the batch's transfer events made it, to say if any took effect.
     moves: dict[tuple[datetime, int, str], int] = {}
+    # The game's own lists of what is on a carrier, taken before the transfers
+    # are added: a transfer after a list is added to it, one before it is in it.
+    lists: list[tuple[datetime, int, Mapping[str, int]]] = []
+    callsigns = {found.callsign: carrier_id for carrier_id, (_, found) in stats.items() if found.callsign}
     transfer_keys: list[list[tuple[datetime, int, str]]] = []
     loadouts: list[tuple[datetime, int]] = []
     claims_table: Optional[bool] = None
@@ -251,6 +259,23 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
                 outcome.kept += 1
             else:
                 outcome.repeated += 1
+            continue
+        if kind == carrier.CAPI_CARGO:
+            try:
+                snapshot = carrier.snapshot_of(event)
+            except Refused as refused:
+                outcome.refused += 1
+                outcome.reasons.append("event %d: %s" % (position, refused))
+                continue
+            carrier_id = callsigns.get(snapshot.callsign)
+            if carrier_id is None:
+                carrier_id = await carrier.carrier_of(conn, account_id, snapshot.callsign)
+            if carrier_id is None:
+                # No status line has named this carrier yet: opening Carrier Management
+                # in the game writes one, and the plugin sends the list again then.
+                outcome.left_for_later += 1
+            else:
+                lists.append((moment, carrier_id, snapshot.goods))
             continue
         if kind == carrier.LOAD_GAME:
             at_carrier = None
@@ -308,6 +333,11 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.repeated += 1
     for carrier_id, (moment, found) in stats.items():
         if await carrier.keep_stats(conn, account_id, found, moment):
+            outcome.kept += 1
+        else:
+            outcome.repeated += 1
+    for moment, carrier_id, goods in lists:
+        if await carrier.set_frontier(conn, account_id, carrier_id, goods, moment):
             outcome.kept += 1
         else:
             outcome.repeated += 1

@@ -212,6 +212,9 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       'at your hold of 257 t. Your carrier and your hold are not taken off yet',
     );
+    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
+      'Enable Fleetcarrier CAPI Queries',
+    );
   });
 
   it('opens where to buy as a panel for one build, and asks for a build first', async () => {
@@ -727,12 +730,13 @@ describe('the Haul page', () => {
     const note = await screen.findByTestId('haul-carrier-note');
     expect(note).toHaveTextContent('Your carrier holds 18,777 t in all');
     expect(note).toHaveTextContent(
-      'Haul has 1,803 t of it, from what you typed and the transfers the journal has shown',
+      "Haul has 1,803 t of it, from the game's list or what you typed and the transfers the journal has shown since",
     );
     expect(note).toHaveTextContent('"Still to buy" may be too high');
     cleanup();
 
-    // Status seen, no transfers yet.
+    // Status seen, but no list of goods (the game's or typed): nothing is
+    // taken off, and the page says how to get one.
     vi.mocked(api.getHaul).mockResolvedValue({
       ...answer,
       carrier_total_t: 18_777,
@@ -740,8 +744,23 @@ describe('the Haul page', () => {
       carrier_counted_t: null,
     });
     render(HaulBoard);
+    const unknown = await screen.findByTestId('haul-carrier-note');
+    expect(unknown).toHaveTextContent(
+      'Haul does not know what is on it, good by good, so nothing is taken off.',
+    );
+    expect(unknown).toHaveTextContent('Enable Fleetcarrier CAPI Queries');
+    cleanup();
+
+    // More counted than the game's total: one of the two is out of date, said aloud.
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      carrier_total_t: 1_803,
+      carrier_total_at: ago(1 / 24),
+      carrier_counted_t: 25_872,
+    });
+    render(HaulBoard);
     expect(await screen.findByTestId('haul-carrier-note')).toHaveTextContent(
-      'The journal has shown no transfers to it yet, so nothing is taken off.',
+      'Haul counts 25,872 t on it, which is more, so one of the two is out of date.',
     );
     cleanup();
 
