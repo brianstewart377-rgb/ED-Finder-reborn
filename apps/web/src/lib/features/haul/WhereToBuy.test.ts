@@ -13,6 +13,7 @@ import * as api from '$lib/api/client';
 import type {
   HaulOffer,
   HaulSellersAnswer,
+  HaulStation,
   HaulStop,
   HaulStopGood,
   HaulTable,
@@ -165,6 +166,45 @@ function answerFor(): HaulSellersAnswer {
       goods: took,
     });
   }
+  // The stations the plain way: those with any of what is wanted, the most
+  // goods they have enough of first, then the most tonnes, then the nearest.
+  const stations: HaulStation[] = offers
+    .map(({ offer, goods: stock }) => {
+      const here = toBuy
+        .filter((want) => stock.has(want.symbol))
+        .map((want) => {
+          const good = stock.get(want.symbol)!;
+          return {
+            symbol: want.symbol,
+            name: want.name,
+            price: good.buyPrice,
+            supply: good.supply,
+            to_buy: want.tonnes,
+            enough: good.supply >= want.tonnes,
+            tonnes: Math.min(good.supply, want.tonnes),
+          };
+        })
+        .sort(
+          (a, b) => Number(b.enough) - Number(a.enough) || b.tonnes - a.tonnes,
+        );
+      const matches = here.filter((good) => good.enough).length;
+      return {
+        station: offer,
+        matches,
+        partial: here.length - matches,
+        covered_t: here.reduce((sum, good) => sum + good.tonnes, 0),
+        goods: here,
+      };
+    })
+    .filter((row) => row.goods.length > 0)
+    .sort(
+      (a, b) =>
+        b.matches - a.matches ||
+        b.covered_t - a.covered_t ||
+        (a.station.distance_to_arrival_ls ?? Infinity) -
+          (b.station.distance_to_arrival_ls ?? Infinity) ||
+        a.station.market_id - b.station.market_id,
+    );
   return {
     market_id: 3954301442,
     system_name: alioth.name,
@@ -181,6 +221,7 @@ function answerFor(): HaulSellersAnswer {
     position_known: true,
     goods,
     stops,
+    stations,
     not_covered: [...left].map(([symbol, tonnes]) => ({
       symbol,
       name: names.get(symbol) ?? null,
@@ -280,6 +321,129 @@ describe('where to buy', () => {
     expect(within(table).queryAllByText('may be out of date')).toHaveLength(
       old.length,
     );
+  });
+
+  it('leads with a table of stations, the one with most goods first, and says how many goods each has', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const table = screen.getByTestId('haul-stations');
+    expect(answer.stations.length).toBeGreaterThan(1);
+    const rows = within(table)
+      .getAllByRole('row')
+      .filter((row) =>
+        row.getAttribute('data-testid')?.match(/^haul-station-\d+$/),
+      );
+    expect(rows).toHaveLength(answer.stations.length);
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(
+      answer.stations.map((row) => `haul-station-${row.station.market_id}`),
+    );
+    const first = answer.stations[0];
+    expect(rows[0]).toHaveTextContent(first.station.station_name);
+    expect(rows[0]).toHaveTextContent(
+      `${first.matches} of ${answer.goods.length}`,
+    );
+    expect(rows[0]).toHaveTextContent(`${first.covered_t.toLocaleString()} t`);
+    // The stations that are the most matches come first.
+    const matches = answer.stations.map((row) => row.matches);
+    expect(matches).toEqual([...matches].sort((a, b) => b - a));
+    // Goods stay shut until asked for.
+    expect(within(table).queryByText('Price')).toBeNull();
+  });
+
+  it('opens a station to show each good, its price and stock, and what it can supply', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const row = answer.stations.find((found) => found.partial > 0)!;
+    expect(row).toBeTruthy();
+    const id = row.station.market_id;
+    const toggle = within(screen.getByTestId(`haul-station-${id}`)).getByRole(
+      'button',
+    );
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const goods = screen.getByTestId(`haul-station-goods-${id}`);
+    expect(within(goods).getAllByRole('row')).toHaveLength(
+      1 + row.goods.length,
+    );
+    for (const good of row.goods) {
+      expect(goods).toHaveTextContent(good.name ?? good.symbol);
+      expect(goods).toHaveTextContent(`${good.price.toLocaleString()} cr`);
+    }
+    const short = row.goods.filter((good) => !good.enough);
+    expect(within(goods).queryAllByText(/^only /)).toHaveLength(short.length);
+    await fireEvent.click(toggle);
+    expect(screen.queryByTestId(`haul-station-goods-${id}`)).toBeNull();
+  });
+
+  it('opens and closes every station’s goods at once', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    await fireEvent.click(screen.getByTestId('haul-open-all'));
+    for (const row of answer.stations)
+      expect(
+        screen.getByTestId(`haul-station-goods-${row.station.market_id}`),
+      ).toBeTruthy();
+    await fireEvent.click(screen.getByTestId('haul-close-all'));
+    expect(screen.queryByTestId(/^haul-station-goods-/)).toBeNull();
+  });
+
+  it('can list the nearest first, and back to the most goods', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const listed = () =>
+      within(screen.getByTestId('haul-stations'))
+        .getAllByRole('row')
+        .map((row) => row.getAttribute('data-testid'))
+        .filter((id): id is string => /^haul-station-\d+$/.test(id ?? ''))
+        .map((id) => Number(id.slice('haul-station-'.length)));
+    const best = answer.stations.map((row) => row.station.market_id);
+    expect(listed()).toEqual(best);
+    await fireEvent.click(screen.getByTestId('haul-order-near'));
+    expect(screen.getByTestId('haul-order-near')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const near = listed();
+    const far = (id: number) =>
+      answer.stations.find((row) => row.station.market_id === id)!.station
+        .distance_to_arrival_ls ?? Infinity;
+    expect(near).toHaveLength(best.length);
+    expect(near.map(far)).toEqual([...near.map(far)].sort((a, b) => a - b));
+    await fireEvent.click(screen.getByTestId('haul-order-goods'));
+    expect(listed()).toEqual(best);
+  });
+
+  it('says which markets may be out of date in the stations table', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const old = answer.stations.filter((row) => row.station.old);
+    const rows = within(screen.getByTestId('haul-stations')).queryAllByText(
+      'may be out of date',
+    );
+    expect(rows).toHaveLength(old.length);
+  });
+
+  it('keeps the by-good list behind a button', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    const details = screen.getByTestId('haul-by-good') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details).toHaveTextContent('By good');
+    expect(within(details).getByTestId('haul-sellers')).toBeTruthy();
+  });
+
+  it('asks for a new search when the kept one was made before stations were listed', async () => {
+    const { stations: _stations, ...before } = answer;
+    void _stations;
+    vi.mocked(api.getHaulSellers).mockResolvedValue(
+      before as unknown as HaulSellersAnswer,
+    );
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    expect(screen.getByTestId('haul-where-before-stations')).toBeTruthy();
+    expect(screen.queryByTestId('haul-stations')).toBeNull();
+    expect(screen.getByTestId('haul-sellers')).toBeTruthy();
   });
 
   it('lists the fewest stops in order, and what they leave', async () => {
@@ -411,6 +575,7 @@ describe('where to buy', () => {
       position_known: false,
       goods: [],
       stops: [],
+      stations: [],
       not_covered: [],
     });
     render(WhereToBuy, { marketId: 2, needs });

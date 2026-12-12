@@ -233,6 +233,35 @@ class HaulStop(BaseModel):
     goods: list[HaulStopGood]
 
 
+class HaulStationGood(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    name: Optional[str] = None
+    price: int
+    supply: int
+    # Still to buy of the good for the build.
+    to_buy: int
+    # Enough in stock for all that is still to buy of the good.
+    enough: bool
+    # What the station can supply towards it: the stock, or what is still to buy if that is less.
+    tonnes: int
+
+
+class HaulStation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    station: HaulOffer
+    # The goods it has enough of for all that is still to buy of them.
+    matches: int
+    # The goods it has some of, but not enough.
+    partial: int
+    # Tonnes it can supply towards what is still to buy, all its goods together.
+    covered_t: int
+    # Enough goods first, then the most tonnes.
+    goods: list[HaulStationGood]
+
+
 class HaulSellersAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -260,6 +289,8 @@ class HaulSellersAnswer(BaseModel):
     stops: list[HaulStop]
     # Tonnes still to buy that the stops do not cover.
     not_covered: list[HaulStopGood]
+    # Up to 60 stations: the ones with the most matches first (or the cheapest of those, when asked).
+    stations: list[HaulStation]
 
 
 def _offer(offer: sellers.Offer, old: bool, names: dict[int, str]) -> HaulOffer:
@@ -325,7 +356,14 @@ async def get_sellers(
                                for good in stop.goods])
                for stop in found.stops],
         not_covered=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
-                     for good in found.not_covered])
+                     for good in found.not_covered],
+        stations=[HaulStation(station=_offer(station.offer, station.old, names), matches=station.matches,
+                              partial=station.partial, covered_t=station.covered_t,
+                              goods=[HaulStationGood(symbol=good.symbol, name=good.name, price=good.price,
+                                                     supply=good.supply, to_buy=good.to_buy, enough=good.enough,
+                                                     tonnes=good.tonnes)
+                                     for good in station.goods])
+                  for station in found.stations])
 
 
 class CarrierFigure(BaseModel):

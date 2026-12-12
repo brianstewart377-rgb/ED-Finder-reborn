@@ -21,10 +21,13 @@
     ageText,
     arrivalText,
     asOf,
+    coverText,
     credits,
     fromArrival,
     lightYears,
+    matchesText,
     needsChanged,
+    orderedStations,
     padText,
     rememberOptions,
     rememberSearch,
@@ -32,6 +35,7 @@
     rememberedSearch,
     tonnes,
     type SearchOptions,
+    type StationOrder,
   } from './haul';
 
   let { marketId, needs }: { marketId: number; needs: HaulTable } = $props();
@@ -52,6 +56,24 @@
       answer.position_known &&
       needsChanged(answer.goods, needs.goods),
   );
+  // A search kept on this browser from before stations were listed has none.
+  const beforeStations = $derived(
+    answer !== null && answer.position_known && !Array.isArray(answer.stations),
+  );
+  let order = $state<StationOrder>('goods');
+  // The stations whose goods are open, by market number.
+  let open = $state<Record<number, boolean>>({});
+  const stations = $derived(
+    answer !== null && Array.isArray(answer.stations)
+      ? orderedStations(answer.stations, order)
+      : [],
+  );
+
+  function showAll(shown: boolean): void {
+    open = Object.fromEntries(
+      stations.map((row) => [row.station.market_id, shown]),
+    );
+  }
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -252,40 +274,31 @@
       <p role="status" data-testid="haul-where-stale">
         This build's needs have changed since; press Find stations again.
       </p>
+    {:else if beforeStations}
+      <p role="status" data-testid="haul-where-before-stations">
+        This search was made before stations were listed; press Find stations
+        again.
+      </p>
     {/if}
     {#if answer.goods.length === 0}
       <p class="state-copy">Nothing is left to buy for this build.</p>
     {:else}
-      <h4>Fewest stops</h4>
       {#if answer.stops.length === 0}
         <p class="state-copy" data-testid="haul-stops-none">
           No station in reach sells what is still to buy. Try 150 ly, a smaller
           pad, fewer limits, or showing old markets.
         </p>
       {:else}
+        <p class="stops-label">
+          <strong>Fewest stops</strong>, nearest first, to cover the most of
+          what is still to buy:
+        </p>
         <ol class="haul-stops" data-testid="haul-stops">
           {#each answer.stops as stop (stop.station.market_id)}
             <li class:old={stop.station.old}>
               <strong>{stationTitle(stop.station)}</strong>
-              <span>
-                {place(stop.station)} · {padText(stop.station.largest_pad)} · {tonnes(
-                  stop.tonnes,
-                )}
-              </span>
-              <span>
-                {stop.goods
-                  .map(
-                    (good) =>
-                      `${good.name ?? good.symbol} ${tonnes(good.tonnes)}${good.short ? ' (all it has)' : ''}`,
-                  )
-                  .join(', ')}
-              </span>
-              <small>
-                Market {ageText(stop.station.market_updated_at)}{stop.station
-                  .old
-                  ? ': may be out of date'
-                  : ''}
-              </small>
+              <span>{tonnes(stop.tonnes)}</span>
+              {#if stop.station.old}<small>may be out of date</small>{/if}
             </li>
           {/each}
         </ol>
@@ -301,65 +314,199 @@
         {/if}
       {/if}
 
-      <h4>By good</h4>
-      <div class="haul-table-scroll">
-        <table class="haul-sellers" data-testid="haul-sellers">
-          <thead>
-            <tr>
-              <th scope="col">Good</th>
-              <th scope="col">Station</th>
-              <th scope="col">Distance</th>
-              <th scope="col">Price</th>
-              <th scope="col">In stock</th>
-              <th scope="col">Market</th>
-            </tr>
-          </thead>
-          <tbody>
-            {#each answer.goods as good (good.symbol)}
-              {#if good.sellers.length === 0}
-                <tr>
-                  <th scope="row"
-                    >{good.name ?? good.symbol}<small
-                      >{tonnes(good.to_buy)} to buy</small
-                    ></th
+      {#if stations.length > 0}
+        <div class="stations-head">
+          <h4>Stations</h4>
+          <div role="group" aria-label="Order the stations">
+            <button
+              type="button"
+              class="secondary-button"
+              aria-pressed={order === 'goods'}
+              onclick={() => (order = 'goods')}
+              data-testid="haul-order-goods">Most goods first</button
+            >
+            <button
+              type="button"
+              class="secondary-button"
+              aria-pressed={order === 'near'}
+              onclick={() => (order = 'near')}
+              data-testid="haul-order-near">Nearest first</button
+            >
+          </div>
+          <div role="group" aria-label="Show the goods">
+            <button
+              type="button"
+              class="secondary-button"
+              onclick={() => showAll(true)}
+              data-testid="haul-open-all">Show every station's goods</button
+            >
+            <button
+              type="button"
+              class="secondary-button"
+              onclick={() => showAll(false)}
+              data-testid="haul-close-all">Hide them</button
+            >
+          </div>
+        </div>
+        <p class="state-copy">
+          The stations that have the most of what is still to buy come first.
+          Press a station to see its goods, prices and stock.
+        </p>
+        <div class="haul-table-scroll">
+          <table
+            class="haul-stations"
+            data-testid="haul-stations"
+            aria-label="Stations with what is still to buy"
+          >
+            <thead>
+              <tr>
+                <th scope="col">Station</th>
+                <th scope="col">Goods it has enough of</th>
+                <th scope="col">Tonnes it can supply</th>
+                <th scope="col">Distance</th>
+                <th scope="col">Market</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each stations as row (row.station.market_id)}
+                {@const id = row.station.market_id}
+                <tr
+                  class:old={row.station.old}
+                  data-testid={`haul-station-${id}`}
+                >
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="station-toggle"
+                      aria-expanded={open[id] === true}
+                      onclick={() => (open[id] = !open[id])}
+                    >
+                      <span aria-hidden="true">{open[id] ? '▾' : '▸'}</span>
+                      {row.station.station_name}
+                    </button>
+                    <small
+                      >{row.station.system_name ?? ''}{row.station.system_name
+                        ? ' · '
+                        : ''}{padText(row.station.largest_pad)}</small
+                    >
+                  </th>
+                  <td
+                    >{matchesText(
+                      row.matches,
+                      answer.goods.length,
+                    )}{#if row.partial > 0}<small
+                        >and {row.partial} with some</small
+                      >{/if}</td
                   >
-                  <td colspan="5" class="none">None in reach</td>
+                  <td>{tonnes(row.covered_t)}</td>
+                  <td>{place(row.station)}</td>
+                  <td
+                    >{ageText(
+                      row.station.market_updated_at,
+                    )}{#if row.station.old}<small>may be out of date</small
+                      >{/if}</td
+                  >
                 </tr>
-              {:else}
-                {#each good.sellers as seller, index (seller.station.market_id)}
-                  <tr class:old={seller.station.old}>
-                    {#if index === 0}
-                      <th scope="row" rowspan={good.sellers.length}
-                        >{good.name ?? good.symbol}<small
-                          >{tonnes(good.to_buy)} to buy</small
-                        ></th
-                      >
-                    {/if}
-                    <td
-                      >{stationTitle(seller.station)}<small
-                        >{padText(seller.station.largest_pad)}</small
-                      ></td
-                    >
-                    <td>{place(seller.station)}</td>
-                    <td>{credits(seller.price)}</td>
-                    <td
-                      >{tonnes(seller.supply)}{seller.enough
-                        ? ''
-                        : ' (not enough)'}</td
-                    >
-                    <td
-                      >{ageText(
-                        seller.station.market_updated_at,
-                      )}{#if seller.station.old}<small>may be out of date</small
-                        >{/if}</td
-                    >
+                {#if open[id]}
+                  <tr
+                    class="station-goods"
+                    class:old={row.station.old}
+                    data-testid={`haul-station-goods-${id}`}
+                  >
+                    <td colspan="5">
+                      <table class="haul-station-goods">
+                        <thead>
+                          <tr>
+                            <th scope="col">Good</th>
+                            <th scope="col">Price</th>
+                            <th scope="col">In stock</th>
+                            <th scope="col">It can supply</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {#each row.goods as good (good.symbol)}
+                            <tr>
+                              <th scope="row">{good.name ?? good.symbol}</th>
+                              <td>{credits(good.price)}</td>
+                              <td>{tonnes(good.supply)}</td>
+                              <td class:short={!good.enough}
+                                >{coverText(good)}</td
+                              >
+                            </tr>
+                          {/each}
+                        </tbody>
+                      </table>
+                    </td>
                   </tr>
-                {/each}
-              {/if}
-            {/each}
-          </tbody>
-        </table>
-      </div>
+                {/if}
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      {/if}
+
+      <details class="haul-by-good" data-testid="haul-by-good">
+        <summary>By good: the best five stations for each good</summary>
+        <div class="haul-table-scroll">
+          <table class="haul-sellers" data-testid="haul-sellers">
+            <thead>
+              <tr>
+                <th scope="col">Good</th>
+                <th scope="col">Station</th>
+                <th scope="col">Distance</th>
+                <th scope="col">Price</th>
+                <th scope="col">In stock</th>
+                <th scope="col">Market</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each answer.goods as good (good.symbol)}
+                {#if good.sellers.length === 0}
+                  <tr>
+                    <th scope="row"
+                      >{good.name ?? good.symbol}<small
+                        >{tonnes(good.to_buy)} to buy</small
+                      ></th
+                    >
+                    <td colspan="5" class="none">None in reach</td>
+                  </tr>
+                {:else}
+                  {#each good.sellers as seller, index (seller.station.market_id)}
+                    <tr class:old={seller.station.old}>
+                      {#if index === 0}
+                        <th scope="row" rowspan={good.sellers.length}
+                          >{good.name ?? good.symbol}<small
+                            >{tonnes(good.to_buy)} to buy</small
+                          ></th
+                        >
+                      {/if}
+                      <td
+                        >{stationTitle(seller.station)}<small
+                          >{padText(seller.station.largest_pad)}</small
+                        ></td
+                      >
+                      <td>{place(seller.station)}</td>
+                      <td>{credits(seller.price)}</td>
+                      <td
+                        >{tonnes(seller.supply)}{seller.enough
+                          ? ''
+                          : ' (not enough)'}</td
+                      >
+                      <td
+                        >{ageText(
+                          seller.station.market_updated_at,
+                        )}{#if seller.station.old}<small
+                            >may be out of date</small
+                          >{/if}</td
+                      >
+                    </tr>
+                  {/each}
+                {/if}
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </details>
     {/if}
   {/if}
 </section>
@@ -402,24 +549,95 @@
     border-color: var(--accent);
     color: var(--accent);
   }
+  .stops-label {
+    margin: 1rem 0 0.3rem;
+  }
   .haul-stops {
-    display: grid;
-    gap: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.5rem;
     margin: 0;
     padding-left: 1.4rem;
   }
   .haul-stops li {
-    display: grid;
-    gap: 0.15rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.5rem;
   }
   .haul-stops span,
   .haul-stops small,
-  .haul-sellers small {
+  .haul-sellers small,
+  .haul-stations small {
     color: var(--text-muted);
   }
-  .haul-sellers small {
+  .haul-sellers small,
+  .haul-stations small {
     display: block;
     font-size: 0.8rem;
+  }
+  .stations-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1rem;
+  }
+  .stations-head h4 {
+    margin: 0;
+  }
+  .stations-head [role='group'] {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .stations-head button[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .haul-stations,
+  .haul-station-goods {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .haul-stations th,
+  .haul-stations td,
+  .haul-station-goods th,
+  .haul-station-goods td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .haul-stations thead th,
+  .haul-station-goods thead th {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+  .station-toggle {
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+  .station-goods > td {
+    padding-left: 1.5rem;
+  }
+  .haul-station-goods th {
+    font-weight: normal;
+  }
+  .short {
+    color: var(--text-muted);
+  }
+  .haul-by-good {
+    margin-top: 1.25rem;
+  }
+  .haul-by-good summary {
+    cursor: pointer;
+    font-weight: 600;
   }
   .old {
     opacity: 0.55;

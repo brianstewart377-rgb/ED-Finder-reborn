@@ -1639,6 +1639,10 @@ export type HaulSellersAnswer = {
      * Not Covered
      */
     not_covered: Array<HaulStopGood>;
+    /**
+     * Stations
+     */
+    stations: Array<HaulStation>;
 };
 
 /**
@@ -1691,6 +1695,63 @@ export type HaulSitesAnswer = {
      * Sites
      */
     sites: Array<HaulSite>;
+};
+
+/**
+ * HaulStation
+ */
+export type HaulStation = {
+    station: HaulOffer;
+    /**
+     * Matches
+     */
+    matches: number;
+    /**
+     * Partial
+     */
+    partial: number;
+    /**
+     * Covered T
+     */
+    covered_t: number;
+    /**
+     * Goods
+     */
+    goods: Array<HaulStationGood>;
+};
+
+/**
+ * HaulStationGood
+ */
+export type HaulStationGood = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Price
+     */
+    price: number;
+    /**
+     * Supply
+     */
+    supply: number;
+    /**
+     * To Buy
+     */
+    to_buy: number;
+    /**
+     * Enough
+     */
+    enough: boolean;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
 };
 
 /**

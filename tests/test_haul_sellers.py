@@ -7,7 +7,11 @@ chosen reach of the build's system, with the good in stock and a pad at least
 the chosen size; those with enough for all of it first, then the nearest (or
 the cheapest, when asked), then the nearest to the arrival star; at most five
 a good; each market's age shown and markets over 30 days old marked, or left
-out when asked. And the fewest stops: up to five stations, each time the one
+out when asked. The stations view, as in Raven Colonial's market search: every station in
+reach with any of what is still to buy, ranked by how many of the goods it has
+enough of for all that is still to buy (its matches), then the tonnes it can
+cover, then the nearest, with each of its goods; counted over every offer in
+reach, not only the five a good lists. And the fewest stops: up to five stations, each time the one
 that covers the most tonnes still uncovered, nearer winning a tie, listed
 nearest first, with what they leave uncovered. The address answers 401
 without a sign-in, 404 for a build that is not the member's, and 503 until
@@ -133,6 +137,31 @@ def plain_stops(offers, to_buy):
         picked.append((best, took))
     picked.sort(key=lambda stop: where[stop[0]])
     return picked, left
+
+
+def plain_stations(offers, to_buy, cheapest=False):
+    """The stations view worked out the plain way: each station's goods that
+    are still needed, its matches (goods it has enough of) and the tonnes it
+    can cover, best first."""
+    left = {symbol: tonnes for symbol, tonnes in to_buy.items() if tonnes > 0}
+    found: dict[int, dict] = {}
+    for offer in offers:
+        if offer.symbol not in left:
+            continue
+        station = found.setdefault(offer.market_id, {"goods": {}, "ly": offer.distance_ly,
+                                                     "ls": offer.distance_to_arrival_ls})
+        station["goods"][offer.symbol] = (offer.price, offer.supply)
+    ranked_ = []
+    for market, station in found.items():
+        matches = sum(1 for symbol, (_, supply) in station["goods"].items() if supply >= left[symbol])
+        covered = sum(min(supply, left[symbol]) for symbol, (_, supply) in station["goods"].items())
+        cost = sum(price * min(supply, left[symbol]) for symbol, (price, supply) in station["goods"].items())
+        arrival = math.inf if station["ls"] is None else station["ls"]
+        ranked_.append(((-matches, -covered, cost if cheapest else 0, station["ly"], arrival, market),
+                        market, matches, covered, station["goods"]))
+    ranked_.sort(key=lambda row: row[0])
+    return [(market, matches, covered, goods) for _, market, matches, covered, goods in ranked_]
+
 
 
 # -- the rules, on real markets ----------------------------------------------------------------
@@ -291,6 +320,84 @@ def test_the_stops_cover_what_they_can_and_say_what_is_left(markets):
         assert {good["symbol"]: (good["tonnes"], good["short"]) for good in stop["goods"]} == took
         assert stop["tonnes"] == sum(tonnes for tonnes, _ in took.values())
     assert {good["symbol"]: good["tonnes"] for good in answer["not_covered"]} == left
+
+
+def test_the_stations_are_ranked_by_matches_then_tonnes_then_nearest(markets):
+    # Within 150 ly of Sol there are many stations, so that the order is tested.
+    wide = {"near": str(SOL), "reach": 150}
+    site, first, scenario = ask(each=[{**wide, "pad": "S"}, {**wide, "pad": "M", "order": "cheapest"}])
+    for response, pad, cheapest in zip(session(markets, scenario), ("S", "M"), (False, True), strict=True):
+        answer = answered(response)
+        home = position(record_of(SOL))
+        plain = plain_stations(offers_near(home, 150, pad), to_buy_of(first), cheapest)
+        assert len(plain) > 5 and len(plain) == len(answer["stations"])
+        assert [row["station"]["market_id"] for row in answer["stations"]] == [market for market, *_ in plain]
+        for row, (market, matches, covered, goods) in zip(answer["stations"], plain, strict=True):
+            assert (row["matches"], row["covered_t"]) == (matches, covered)
+            assert row["partial"] == len(goods) - matches
+            assert {good["symbol"]: (good["price"], good["supply"]) for good in row["goods"]} == goods
+            wanted = to_buy_of(first)
+            for good in row["goods"]:
+                assert good["to_buy"] == wanted[good["symbol"]]
+                assert good["enough"] == (good["supply"] >= good["to_buy"])
+                assert good["tonnes"] == min(good["supply"], good["to_buy"])
+            # The goods it has enough of come first, then the most tonnes.
+            order = [(not good["enough"], -good["tonnes"]) for good in row["goods"]]
+            assert order == sorted(order)
+            updated = datetime.fromisoformat(row["station"]["market_updated_at"])
+            assert row["station"]["old"] == (NOW - updated > sellers.OLD_AFTER)
+        keys = [(-row["matches"], -row["covered_t"]) for row in answer["stations"]]
+        assert keys == sorted(keys)
+
+
+def test_the_stations_follow_the_narrowing_too(markets):
+    near = {"near": str(WITH_SETTLEMENTS), "pad": "S", "arrival": 2000}
+    site, first, scenario = ask(each=[{**near, "surface": "hide"}, {**near, "enough": "only"}, {"old": "hide"}])
+    hidden, only, recent = (answered(response) for response in session(markets, scenario))
+    where = position(record_of(WITH_SETTLEMENTS))
+    to_buy = to_buy_of(first)
+    plain = plain_stations(offers_near(where, 50, "S", surface=False, arrival=2000), to_buy)
+    assert [row["station"]["market_id"] for row in hidden["stations"]] == [market for market, *_ in plain]
+    assert not any(sellers.on_surface(row["station"]["station_type"]) for row in hidden["stations"])
+    # Asked for only the stations with enough, every good a station lists is one it has enough of.
+    plain = plain_stations([offer for offer in offers_near(where, 50, "S", arrival=2000)
+                            if offer.supply >= to_buy.get(offer.symbol, math.inf)], to_buy)
+    assert [row["station"]["market_id"] for row in only["stations"]] == [market for market, *_ in plain]
+    assert all(good["enough"] for row in only["stations"] for good in row["goods"])
+    assert all(not row["station"]["old"] for row in recent["stations"])
+
+
+def test_the_stations_are_counted_over_every_offer_not_only_the_five_a_good_lists(markets, monkeypatch):
+    """With a good listing one station only, a station's matches are still all
+    the goods it has enough of."""
+    wide = {"near": str(SOL), "reach": 150, "pad": "S"}
+    site, first, scenario = ask(each=[wide])
+    before = answered(session(markets, scenario)[0])
+    monkeypatch.setattr(sellers, "OFFERS_PER_GOOD", 1)
+    site, first, scenario = ask(each=[wide])
+    after = answered(session(markets, scenario)[0])
+    assert after["stations"] == before["stations"]
+    assert all(len(good["sellers"]) <= 1 for good in after["goods"])
+    assert len({row["station"]["market_id"] for row in after["stations"]}) > 5
+
+
+def test_only_the_best_stations_are_kept(markets, monkeypatch):
+    wide = {"near": str(SOL), "reach": 150, "pad": "S"}
+    site, first, scenario = ask(each=[wide])
+    everything = answered(session(markets, scenario)[0])["stations"]
+    assert len(everything) > 2
+    monkeypatch.setattr(sellers, "STATION_ROWS", 2)
+    site, first, scenario = ask(each=[wide])
+    kept = answered(session(markets, scenario)[0])["stations"]
+    assert kept == everything[:2]
+
+
+def test_a_station_with_nothing_wanted_is_not_listed(markets):
+    site, first, scenario = ask(each=[{"near": str(SOL), "reach": 150, "pad": "S"}])
+    answer = answered(session(markets, scenario)[0])
+    wanted = set(to_buy_of(first))
+    assert all(good["symbol"] in wanted for row in answer["stations"] for good in row["goods"])
+    assert all(row["goods"] for row in answer["stations"])
 
 
 def test_old_markets_can_be_left_out(markets):

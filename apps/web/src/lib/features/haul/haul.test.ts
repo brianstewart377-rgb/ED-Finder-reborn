@@ -7,11 +7,14 @@ import {
   carrierNote,
   typedFigures,
   countedIds,
+  coverText,
   credits,
   fromArrival,
   isStale,
   lightYears,
   loadChoices,
+  matchesText,
+  orderedStations,
   padText,
   needsChanged,
   rememberOptions,
@@ -303,5 +306,51 @@ describe('what the member types for their carrier', () => {
     expect(typedFigures(goods, { steel: '1234567' }).unreadable).toEqual([
       'Steel',
     ]);
+  });
+});
+
+describe('the stations view', () => {
+  const at = (
+    market_id: number,
+    distance_ly: number,
+    distance_to_arrival_ls: number | null,
+    matches: number,
+  ) => ({
+    matches,
+    station: { market_id, distance_ly, distance_to_arrival_ls },
+  });
+  const found = [
+    at(1, 40, 100, 9),
+    at(2, 10, 900, 5),
+    at(3, 10, null, 7),
+    at(4, 10, 900, 6),
+  ];
+
+  it('keeps the order the site sent for the most goods first, without changing the list it was given', () => {
+    const before = [...found];
+    expect(
+      orderedStations(found, 'goods').map((row) => row.station.market_id),
+    ).toEqual([1, 2, 3, 4]);
+    expect(found).toEqual(before);
+  });
+
+  it('lists the nearest first: light years, then from the star with none last, then most goods', () => {
+    expect(
+      orderedStations(found, 'near').map((row) => row.station.market_id),
+    ).toEqual([4, 2, 3, 1]);
+    const before = [...found];
+    orderedStations(found, 'near');
+    expect(found).toEqual(before);
+  });
+
+  it('says how many goods a station has enough of, and what it can supply of one', () => {
+    expect(matchesText(13, 18)).toBe('13 of 18');
+    expect(matchesText(1234, 5000)).toBe('1,234 of 5,000');
+    expect(coverText({ enough: true, supply: 9000, to_buy: 1200 })).toBe(
+      'all 1,200 t',
+    );
+    expect(coverText({ enough: false, supply: 300, to_buy: 1200 })).toBe(
+      'only 300 of 1,200 t',
+    );
   });
 });
