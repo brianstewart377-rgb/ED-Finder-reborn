@@ -20,6 +20,13 @@ For one of a member's builds, and each good still to buy there:
   of light seconds from its arrival star (a station whose distance is not
   known is then left out); and distances measured from another system the
   member names, such as a hub near a build out past the bubble.
+* **Stations.** The view the page leads with, as in Raven Colonial's market
+  search: each station near the build that has any of what is still to buy,
+  with how many of the goods it has enough of for all that is still to buy
+  (its matches), and each good it has with its price and stock. The stations
+  with the most matches come first, then the most tonnes covered, then (when
+  the member asks for the cheapest first) what those tonnes cost, then the
+  nearest. The database keeps the best 60 stations in that order.
 * **Fewest stops.** For the whole build: the station that covers the most
   tonnes still to buy, those tonnes taken off, and again, up to five stops,
   then listed nearest first. Adapted from the ``make_plan`` of
@@ -39,7 +46,9 @@ not found: the lookup goes through the inhabited systems' positions.
 
 The database keeps, per good, only the best 50 offers in the chosen order, so
 a busy area does not send tens of thousands of rows to Python; the fewest
-stops are picked from those.
+stops are picked from those. The stations are ranked in the database over
+every offer in reach, so a station's matches are never undercounted by that
+cap, and only the best 60 stations' offers are sent.
 
 All SQL is parameterised.
 """
@@ -58,6 +67,8 @@ PER_GOOD = 5
 STOPS = 5
 # Offers per good the database hands over.
 OFFERS_PER_GOOD = 50
+# Stations the database hands over for the stations view.
+STATION_ROWS = 60
 OLD_AFTER = timedelta(days=30)
 # The furthest from the arrival star a member can ask for, in light seconds.
 MAX_ARRIVAL_LS = 1_000_000
@@ -123,6 +134,50 @@ class Stop:
         return sum(good.tonnes for good in self.goods)
 
 
+@dataclass(frozen=True)
+class StationGood:
+    symbol: str
+    name: Optional[str]
+    price: int
+    supply: int
+    # Still to buy of the good for the build.
+    to_buy: int
+
+    @property
+    def enough(self) -> bool:
+        return self.supply >= self.to_buy
+
+    @property
+    def tonnes(self) -> int:
+        """What the station can supply towards what is still to buy."""
+        return min(self.supply, self.to_buy)
+
+
+@dataclass
+class Station:
+    offer: Offer
+    old: bool
+    goods: list[StationGood]
+
+    @property
+    def matches(self) -> int:
+        """The goods it has enough of for all that is still to buy of them."""
+        return sum(1 for good in self.goods if good.enough)
+
+    @property
+    def partial(self) -> int:
+        return len(self.goods) - self.matches
+
+    @property
+    def covered_t(self) -> int:
+        return sum(good.tonnes for good in self.goods)
+
+    @property
+    def cost(self) -> int:
+        """What its covered tonnes cost."""
+        return sum(good.price * good.tonnes for good in self.goods)
+
+
 @dataclass
 class Sellers:
     market_id: int
@@ -145,6 +200,8 @@ class Sellers:
     stops: list[Stop]
     # Tonnes still to buy that the stops do not cover, good by good.
     not_covered: list[StopGood]
+    # Up to STATION_ROWS stations, the ones with the most matches first.
+    stations: list[Station] = field(default_factory=list)
     system_names: dict[int, str] = field(default_factory=dict)
 
 
@@ -220,7 +277,9 @@ def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
     return stops, left
 
 
-OFFERS_SQL = """
+# The reach: the goods wanted, the point searched from, and the inhabited
+# systems within the radius. Shared by both queries, with the same parameters.
+_REACH = """
 WITH wanted AS (
     SELECT c.commodity_id, c.symbol, w.to_buy
       FROM unnest($4::text[], $5::int[]) AS w(symbol, to_buy)
@@ -233,15 +292,10 @@ WITH wanted AS (
      WHERE a.position <@ cube(array[here.x - here.r, here.y - here.r, here.z - here.r],
                               array[here.x + here.r, here.y + here.r, here.z + here.r])
        AND cube_distance(a.position, cube(array[here.x, here.y, here.z])) <= here.r
-), offers AS (
-    SELECT s.market_id, s.station_name, s.station_type, s.system_id64, near.ly,
-           s.distance_to_arrival_ls, s.largest_pad, s.market_updated_at,
-           w.symbol, m.buy_price, m.supply,
-           row_number() OVER (
-               PARTITION BY w.commodity_id
-               ORDER BY (m.supply >= w.to_buy) DESC,
-                        CASE WHEN $9::boolean THEN m.buy_price ELSE 0 END,
-                        near.ly, s.distance_to_arrival_ls NULLS LAST, s.market_id) AS place
+)"""
+
+# Every market in reach that has a wanted good, narrowed as the member asked.
+_FILTERED = """
       FROM near
       JOIN v3_state.haul_market_station s ON s.system_id64 = near.system_id64
       JOIN v3_state.haul_market m ON m.market_id = s.market_id
@@ -250,13 +304,77 @@ WITH wanted AS (
        AND ($8::boolean OR s.market_updated_at >= now() - interval '30 days')
        AND (NOT $12::boolean OR m.supply >= w.to_buy)
        AND (NOT $13::boolean OR NOT (lower(coalesce(s.station_type, '')) LIKE ANY ($15::text[])))
-       AND ($14::float8 IS NULL OR s.distance_to_arrival_ls <= $14::float8)
+       AND ($14::float8 IS NULL OR s.distance_to_arrival_ls <= $14::float8)"""
+
+OFFERS_SQL = _REACH + """, offers AS (
+    SELECT s.market_id, s.station_name, s.station_type, s.system_id64, near.ly,
+           s.distance_to_arrival_ls, s.largest_pad, s.market_updated_at,
+           w.symbol, m.buy_price, m.supply,
+           row_number() OVER (
+               PARTITION BY w.commodity_id
+               ORDER BY (m.supply >= w.to_buy) DESC,
+                        CASE WHEN $9::boolean THEN m.buy_price ELSE 0 END,
+                        near.ly, s.distance_to_arrival_ls NULLS LAST, s.market_id) AS place""" + _FILTERED + """
 )
 SELECT market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
        market_updated_at, symbol, buy_price, supply
   FROM offers
  WHERE place <= $11::int
 """
+
+# The best $11 stations over every offer in reach, and their offers. A
+# station's matches are the goods it has enough of for all that is still to
+# buy; the order is the one ``station_order`` gives.
+STATIONS_SQL = _REACH + """, found AS (
+    SELECT s.market_id, s.station_name, s.station_type, s.system_id64, near.ly,
+           s.distance_to_arrival_ls, s.largest_pad, s.market_updated_at,
+           w.symbol, m.buy_price, m.supply, w.to_buy""" + _FILTERED + """
+), best AS (
+    SELECT market_id
+      FROM found
+     GROUP BY market_id
+     ORDER BY count(*) FILTER (WHERE supply >= to_buy) DESC,
+              sum(least(supply, to_buy)) DESC,
+              CASE WHEN $9::boolean THEN sum(buy_price::float8 * least(supply, to_buy)) ELSE 0 END,
+              min(ly), min(distance_to_arrival_ls) NULLS LAST, market_id
+     LIMIT $11::int
+)
+SELECT found.market_id, station_name, station_type, system_id64, ly, distance_to_arrival_ls, largest_pad,
+       market_updated_at, symbol, buy_price, supply, to_buy
+  FROM found
+  JOIN best USING (market_id)
+"""
+
+
+def station_order(station: Station, cheapest_first: bool) -> tuple:
+    """The stations view's order, as the database picks the best stations:
+    most matches, then most tonnes covered, then (when asked) what they
+    cost, then nearest in light years and to the arrival star."""
+    offer = station.offer
+    return (-station.matches, -station.covered_t, station.cost if cheapest_first else 0, offer.distance_ly,
+            offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else float("inf"),
+            offer.market_id)
+
+
+def stations_of(rows: Sequence[Mapping[str, Any]], names: Mapping[str, Optional[str]], now: datetime,
+                cheapest_first: bool) -> list[Station]:
+    """Stations from the database's rows, each with the goods it sells,
+    those it has enough of first and then the most tonnes."""
+    found: dict[int, Station] = {}
+    for row in rows:
+        market_id = int(row["market_id"])
+        station = found.get(market_id)
+        if station is None:
+            offer = Offer(market_id, row["station_name"], row["station_type"], int(row["system_id64"]),
+                          float(row["ly"]), None if row["distance_to_arrival_ls"] is None
+                          else float(row["distance_to_arrival_ls"]), row["largest_pad"],
+                          row["market_updated_at"], "", 0, 0)
+            station = found[market_id] = Station(offer, is_old(row["market_updated_at"], now), [])
+        station.goods.append(StationGood(row["symbol"], names.get(row["symbol"]), int(row["buy_price"]),
+                                         int(row["supply"]), int(row["to_buy"])))
+    for station in found.values():
+        station.goods.sort(key=lambda good: (not good.enough, -good.tonnes, good.name or good.symbol))
+    return sorted(found.values(), key=lambda station: station_order(station, cheapest_first))
 
 
 async def ready(conn: Any) -> bool:
@@ -300,14 +418,18 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
     near_name = position["name"] if position is not None and near_id64 is not None else None
 
     offers: list[Offer] = []
+    stations: list[Station] = []
     if position is not None and to_buy:
         symbols = sorted(to_buy)
-        rows = await conn.fetch(
-            OFFERS_SQL, float(position["x_ly"]), float(position["y_ly"]), float(position["z_ly"]),
-            symbols, [to_buy[symbol] for symbol in symbols], float(radius_ly), list(PADS[pad]),
-            not hide_old, cheapest_first, pad == "S", OFFERS_PER_GOOD, only_enough, no_surface,
-            None if max_arrival_ls is None else float(max_arrival_ls),
-            ["%" + word + "%" for word in SURFACE_WORDS])
+        # The two queries take the same parameters; only $11 differs.
+        asked = (float(position["x_ly"]), float(position["y_ly"]), float(position["z_ly"]),
+                 symbols, [to_buy[symbol] for symbol in symbols], float(radius_ly), list(PADS[pad]),
+                 not hide_old, cheapest_first, pad == "S")
+        narrowed = (only_enough, no_surface, None if max_arrival_ls is None else float(max_arrival_ls),
+                    ["%" + word + "%" for word in SURFACE_WORDS])
+        rows = await conn.fetch(OFFERS_SQL, *asked, OFFERS_PER_GOOD, *narrowed)
+        stations = stations_of(await conn.fetch(STATIONS_SQL, *asked, STATION_ROWS, *narrowed),
+                               names, now, cheapest_first)
         offers = [Offer(int(row["market_id"]), row["station_name"], row["station_type"], int(row["system_id64"]),
                         float(row["ly"]), None if row["distance_to_arrival_ls"] is None
                         else float(row["distance_to_arrival_ls"]), row["largest_pad"], row["market_updated_at"],
@@ -329,10 +451,11 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
 
     system_names: dict[int, str] = {}
     shown = sorted({seller.offer.system_id64 for good in goods for seller in good.sellers}
-                   | {stop.offer.system_id64 for stop in stops})
+                   | {stop.offer.system_id64 for stop in stops}
+                   | {station.offer.system_id64 for station in stations})
     if galaxy_schema and shown:
         system_names = {int(row["id64"]): row["name"] for row in await conn.fetch(
             f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", shown)}
     return Sellers(market_id, build.system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
-                   position is not None, goods, stops, not_covered, system_names)
+                   position is not None, goods, stops, not_covered, stations, system_names)

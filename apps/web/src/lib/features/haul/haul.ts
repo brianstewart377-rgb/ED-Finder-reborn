@@ -256,6 +256,56 @@ export function ageText(
   return days === 1 ? '1 day old' : `${days.toLocaleString()} days old`;
 }
 
+/** How the stations are listed: the ones with the most of the goods first
+ * (the order the site sends them in), or the nearest first. */
+export type StationOrder = 'goods' | 'near';
+
+interface Placed {
+  matches: number;
+  station: {
+    market_id: number;
+    distance_ly: number;
+    distance_to_arrival_ls?: number | null;
+  };
+}
+
+/** The stations in the order asked for. Nearest first is the distance in
+ * light years, then the distance from the arrival star, then the most
+ * goods. */
+export function orderedStations<T extends Placed>(
+  stations: readonly T[],
+  order: StationOrder,
+): T[] {
+  if (order === 'goods') return [...stations];
+  const far = (value: number | null | undefined) =>
+    value === null || value === undefined ? Infinity : value;
+  return [...stations].sort(
+    (a, b) =>
+      a.station.distance_ly - b.station.distance_ly ||
+      far(a.station.distance_to_arrival_ls) -
+        far(b.station.distance_to_arrival_ls) ||
+      b.matches - a.matches ||
+      a.station.market_id - b.station.market_id,
+  );
+}
+
+/** "13 of 18", the goods a station has enough of out of all still to buy. */
+export function matchesText(matches: number, goods: number): string {
+  return `${matches.toLocaleString()} of ${goods.toLocaleString()}`;
+}
+
+/** What a station can supply of one good: "all 1,200 t" when it has enough,
+ * else "only 300 of 1,200 t". */
+export function coverText(good: {
+  enough: boolean;
+  supply: number;
+  to_buy: number;
+}): string {
+  return good.enough
+    ? `all ${tonnes(good.to_buy)}`
+    : `only ${good.supply.toLocaleString()} of ${tonnes(good.to_buy)}`;
+}
+
 /** "5,000 cr". */
 export function credits(price: number): string {
   return `${price.toLocaleString()} cr`;
