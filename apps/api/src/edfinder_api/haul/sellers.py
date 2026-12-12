@@ -231,7 +231,8 @@ def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
 
     Adapted from ``make_plan`` in Yokeshi/Elit-Dangerous-colony-sourcing
     (MIT): each round takes the station that covers the most of what is
-    still uncovered, nearer winning a tie. Yokeshi counts goods; this counts
+    still uncovered; on a tie a market read in the last 30 days beats one
+    that may be out of date, and then the nearer wins. Yokeshi counts goods; this counts
     tonnes, and takes off what a short station can supply rather than the
     whole good."""
     remaining = {symbol: tonnes for symbol, tonnes in to_buy.items() if tonnes > 0}
@@ -251,7 +252,10 @@ def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
     stops: list[Stop] = []
     while remaining and len(stops) < STOPS:
         best, best_tonnes = None, 0
-        for market_id in sorted(stock, key=nearness):
+        # A market not read for a month is kept for last: it only wins a round
+        # when it covers more than every fresh one.
+        for market_id in sorted(stock, key=lambda found: (is_old(stations[found].market_updated_at, now),
+                                                          nearness(found))):
             tonnes = sum(min(supply, remaining.get(symbol, 0)) for symbol, supply in stock[market_id].items())
             if tonnes > best_tonnes:
                 best, best_tonnes = market_id, tonnes
@@ -336,6 +340,7 @@ STATIONS_SQL = _REACH + """, found AS (
      ORDER BY count(*) FILTER (WHERE supply >= to_buy) DESC,
               sum(least(supply, to_buy)) DESC,
               CASE WHEN $9::boolean THEN sum(buy_price::float8 * least(supply, to_buy)) ELSE 0 END,
+              min(market_updated_at) < now() - interval '30 days',
               min(ly), min(distance_to_arrival_ls) NULLS LAST, market_id
      LIMIT $11::int
 )
@@ -349,9 +354,11 @@ SELECT found.market_id, station_name, station_type, system_id64, ly, distance_to
 def station_order(station: Station, cheapest_first: bool) -> tuple:
     """The stations view's order, as the database picks the best stations:
     most matches, then most tonnes covered, then (when asked) what they
-    cost, then nearest in light years and to the arrival star."""
+    cost, then a market read lately before one that may be out of date, then
+    nearest in light years and to the arrival star."""
     offer = station.offer
-    return (-station.matches, -station.covered_t, station.cost if cheapest_first else 0, offer.distance_ly,
+    return (-station.matches, -station.covered_t, station.cost if cheapest_first else 0, station.old,
+            offer.distance_ly,
             offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else float("inf"),
             offer.market_id)
 

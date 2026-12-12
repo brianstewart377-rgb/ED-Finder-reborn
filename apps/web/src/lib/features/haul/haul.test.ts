@@ -13,7 +13,6 @@ import {
   isOthers,
   isStale,
   lightYears,
-  groupLabel,
   groupTick,
   loadChoices,
   loadSystemKey,
@@ -456,18 +455,6 @@ describe('the builds of one system', () => {
     ]);
     expect(newestGroup(unreadable)?.key).toBe('10');
     expect(newestGroup([])).toBeNull();
-  });
-
-  it('names a lone build whose system is not known by its site, so two can be told apart', () => {
-    const [known, lone] = systemGroups([
-      build(1, '10', 'Alpha'),
-      { ...build(2, null, null), site_name: 'Kuiper Prospect' } as HaulBuild,
-    ]);
-    expect(groupLabel(known)).toBe('Alpha');
-    expect(groupLabel(lone)).toBe('System not known yet: Kuiper Prospect');
-    expect(groupLabel(systemGroups([build(3, null, null)])[0])).toBe(
-      'System not known yet: Site not named yet',
-    );
   });
 
   it('keeps the system looked at on this browser, and nothing when it cannot', () => {

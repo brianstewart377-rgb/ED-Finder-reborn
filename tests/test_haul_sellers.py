@@ -12,7 +12,8 @@ reach with any of what is still to buy, ranked by how many of the goods it has
 enough of for all that is still to buy (its matches), then the tonnes it can
 cover, then the nearest, with each of its goods; counted over every offer in
 reach, not only the five a good lists. And the fewest stops: up to five stations, each time the one
-that covers the most tonnes still uncovered, nearer winning a tie, listed
+that covers the most tonnes still uncovered (on a tie, a market read in the
+last 30 days before one that may be out of date, then the nearer), listed
 nearest first, with what they leave uncovered. The address answers 401
 without a sign-in, 404 for a build that is not the member's, and 503 until
 the tables exist.
@@ -31,7 +32,7 @@ import csv
 import json
 import math
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -109,9 +110,10 @@ def busiest() -> tuple[float, float, float]:
     return max(places, key=lambda here: sum(1 for there in places if math.dist(here, there) <= 150))
 
 
-def plain_stops(offers, to_buy):
+def plain_stops(offers, to_buy, now=NOW):
     """The fewest stops worked out the plain way: each round, every station's
-    cover of what is left, the biggest taken, nearer winning a tie."""
+    cover of what is left, the biggest taken; on a tie a market read lately
+    beats one that may be out of date, then the nearer wins."""
     left = {symbol: tonnes for symbol, tonnes in to_buy.items() if tonnes > 0}
     stock: dict[int, dict[str, int]] = {}
     where: dict[int, tuple] = {}
@@ -119,7 +121,8 @@ def plain_stops(offers, to_buy):
         if offer.symbol in left:
             stock.setdefault(offer.market_id, {})[offer.symbol] = offer.supply
             arrival = offer.distance_to_arrival_ls if offer.distance_to_arrival_ls is not None else math.inf
-            where[offer.market_id] = (offer.distance_ly, arrival, offer.market_id)
+            where[offer.market_id] = (sellers.is_old(offer.market_updated_at, now), offer.distance_ly, arrival,
+                                      offer.market_id)
     picked = []
     while left and len(picked) < 5:
         covers = {market: sum(min(supply, left.get(symbol, 0)) for symbol, supply in goods.items())
@@ -135,11 +138,11 @@ def plain_stops(offers, to_buy):
                 if left[symbol] == 0:
                     del left[symbol]
         picked.append((best, took))
-    picked.sort(key=lambda stop: where[stop[0]])
+    picked.sort(key=lambda stop: where[stop[0]][1:])
     return picked, left
 
 
-def plain_stations(offers, to_buy, cheapest=False):
+def plain_stations(offers, to_buy, cheapest=False, now=NOW):
     """The stations view worked out the plain way: each station's goods that
     are still needed, its matches (goods it has enough of) and the tonnes it
     can cover, best first."""
@@ -149,7 +152,8 @@ def plain_stations(offers, to_buy, cheapest=False):
         if offer.symbol not in left:
             continue
         station = found.setdefault(offer.market_id, {"goods": {}, "ly": offer.distance_ly,
-                                                     "ls": offer.distance_to_arrival_ls})
+                                                     "ls": offer.distance_to_arrival_ls,
+                                                     "old": sellers.is_old(offer.market_updated_at, now)})
         station["goods"][offer.symbol] = (offer.price, offer.supply)
     ranked_ = []
     for market, station in found.items():
@@ -157,7 +161,7 @@ def plain_stations(offers, to_buy, cheapest=False):
         covered = sum(min(supply, left[symbol]) for symbol, (_, supply) in station["goods"].items())
         cost = sum(price * min(supply, left[symbol]) for symbol, (price, supply) in station["goods"].items())
         arrival = math.inf if station["ls"] is None else station["ls"]
-        ranked_.append(((-matches, -covered, cost if cheapest else 0, station["ly"], arrival, market),
+        ranked_.append(((-matches, -covered, cost if cheapest else 0, station["old"], station["ly"], arrival, market),
                         market, matches, covered, station["goods"]))
     ranked_.sort(key=lambda row: row[0])
     return [(market, matches, covered, goods) for _, market, matches, covered, goods in ranked_]
@@ -199,6 +203,60 @@ def test_the_fewest_stops_take_the_biggest_cover_each_time_and_list_nearest_firs
     assert sum(stop.tonnes for stop in stops) + sum(good.tonnes for good in not_covered) == sum(to_buy.values())
     distances = [stop.offer.distance_ly for stop in stops]
     assert distances == sorted(distances)
+
+
+def a_tie_between_a_nearer_stale_market_and_a_fresher_one():
+    """Two real markets that sell the same good, the nearer one read earlier
+    than the other, and the moment at which only the nearer one is more than
+    30 days old. One tonne to buy, so that both cover the same: the tie the
+    real depot lists never make."""
+    offers = offers_near(busiest(), 150)
+    by_good: dict[str, list] = {}
+    for offer in offers:
+        if offer.supply >= 1:
+            by_good.setdefault(offer.symbol, []).append(offer)
+    for symbol, sold in sorted(by_good.items()):
+        near = min(sold, key=lambda offer: (offer.distance_ly, math.inf if offer.distance_to_arrival_ls is None
+                                            else offer.distance_to_arrival_ls, offer.market_id))
+        later = [offer for offer in sold if offer.market_updated_at > near.market_updated_at]
+        if not later:
+            continue
+        fresher = max(later, key=lambda offer: offer.market_updated_at)
+        now = fresher.market_updated_at + sellers.OLD_AFTER - timedelta(minutes=1)
+        assert sellers.is_old(near.market_updated_at, now) and not sellers.is_old(fresher.market_updated_at, now)
+        fresh = [offer for offer in sold if not sellers.is_old(offer.market_updated_at, now)]
+        return offers, symbol, near, min(fresh, key=lambda offer: (
+            offer.distance_ly, math.inf if offer.distance_to_arrival_ls is None else offer.distance_to_arrival_ls,
+            offer.market_id)), now
+    raise AssertionError("no good is sold by a nearer market read earlier than another")
+
+
+def test_a_market_read_lately_is_chosen_before_one_that_may_be_out_of_date_at_the_same_cover():
+    offers, symbol, near, fresh, now = a_tie_between_a_nearer_stale_market_and_a_fresher_one()
+    assert near.market_id != fresh.market_id
+    stops, not_covered = sellers.fewest_stops(offers, {symbol: 1}, {}, now)
+    assert [stop.offer.market_id for stop in stops] == [fresh.market_id] and not_covered == []
+    # With nothing out of date, the nearer market wins as before.
+    stops, _ = sellers.fewest_stops(offers, {symbol: 1}, {}, near.market_updated_at)
+    assert [stop.offer.market_id for stop in stops] == [near.market_id]
+    # The plain way agrees, over the whole area.
+    picked, left = plain_stops(offers, {symbol: 1}, now)
+    assert [market for market, _ in picked] == [fresh.market_id] and left == {}
+
+
+def test_the_stations_list_puts_a_market_read_lately_before_one_that_may_be_out_of_date_at_the_same_cover():
+    offers, symbol, near, fresh, now = a_tie_between_a_nearer_stale_market_and_a_fresher_one()
+    rows = [{"market_id": offer.market_id, "station_name": offer.station_name, "station_type": offer.station_type,
+             "system_id64": offer.system_id64, "ly": offer.distance_ly,
+             "distance_to_arrival_ls": offer.distance_to_arrival_ls, "largest_pad": offer.largest_pad,
+             "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "buy_price": offer.price,
+             "supply": offer.supply, "to_buy": 1}
+            for offer in offers if offer.symbol == symbol and offer.supply >= 1]
+    listed = sellers.stations_of(rows, {}, now, False)
+    assert listed[0].offer.market_id == fresh.market_id and not listed[0].old
+    assert listed.index(next(station for station in listed if station.offer.market_id == near.market_id)) > 0
+    plain = plain_stations([offer for offer in offers if offer.symbol == symbol], {symbol: 1}, False, now)
+    assert [station.offer.market_id for station in listed] == [market for market, *_ in plain]
 
 
 def test_with_nothing_to_buy_there_are_no_stops():
