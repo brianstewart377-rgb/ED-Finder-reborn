@@ -135,7 +135,14 @@
   font-size: 0.85rem;
 }
 .plan-haul-sites p {
-  margin: 0;
+  margin: 0 0 0.4rem;
+}
+.plan-haul-follow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+  font-size: 0.9rem;
 }
 /* What the planned sites take to build. */
 .plan-cargo {

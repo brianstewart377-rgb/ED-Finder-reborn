@@ -81,6 +81,7 @@ function show(
 describe("a system's real construction sites, beside its plan", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    localStorage.clear();
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
     sign(true);
   });
@@ -114,6 +115,7 @@ describe("a system's real construction sites, beside its plan", () => {
   });
 
   it('says which step of the plan a site is, and offers to move the plan on', async () => {
+    localStorage.setItem('edfinder.plan.follow-the-game', 'off');
     const finished = sites.map((site) =>
       site.market_id === older.market_id
         ? { ...site, state: 'complete' as const }
@@ -154,6 +156,7 @@ describe("a system's real construction sites, beside its plan", () => {
   });
 
   it("names the colonisation ship in its own system's plan", async () => {
+    localStorage.setItem('edfinder.plan.follow-the-game', 'off');
     const { onstatus } = show(
       SHIP_SYSTEM,
       planFor(SHIP_SYSTEM, [step('port', 'judson depot', 'planned')]),
@@ -167,6 +170,79 @@ describe("a system's real construction sites, beside its plan", () => {
       }),
     );
     expect(onstatus).toHaveBeenCalledExactlyOnceWith('port', 'building');
+  });
+
+  it('moves the plan on by itself, once, and says so', async () => {
+    const finished = sites.map((site) =>
+      site.market_id === older.market_id
+        ? { ...site, state: 'complete' as const }
+        : site,
+    );
+    vi.mocked(api.getHaulSites).mockResolvedValue({ sites: finished });
+    const { onstatus } = show(
+      TWO_SITE_SYSTEM,
+      planFor(TWO_SITE_SYSTEM, [
+        step('one', older.site_name, 'building'),
+        step('two', 'Somewhere else', 'planned'),
+        step('three', newer.site_name, 'building'),
+      ]),
+    );
+    const moved = await screen.findByTestId('plan-haul-moved');
+    expect(moved).toHaveTextContent(
+      'Moved on from the game just now: Step 1 is now finished.',
+    );
+    // Only the step the game has moved on; the others are left alone.
+    expect(onstatus).toHaveBeenCalledExactlyOnceWith('one', 'complete');
+    // No buttons to press, and the choice is on, ready to turn off.
+    const panel = screen.getByTestId('plan-haul-sites');
+    expect(within(panel).queryByRole('button', { name: /Mark as/ })).toBeNull();
+    expect(screen.getByTestId('plan-haul-follow')).toBeChecked();
+  });
+
+  it('changes nothing when the plan is already where the game is', async () => {
+    const { onstatus } = show(
+      TWO_SITE_SYSTEM,
+      planFor(TWO_SITE_SYSTEM, [
+        step('one', older.site_name, 'building'),
+        step('three', newer.site_name, 'building'),
+        step('gone', 'Elsewhere', 'demolished'),
+      ]),
+    );
+    await screen.findByTestId('plan-haul-sites');
+    expect(onstatus).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('plan-haul-moved')).toBeNull();
+  });
+
+  it('goes back to buttons when the member turns it off, and remembers that', async () => {
+    const plan = planFor(SHIP_SYSTEM, [
+      step('port', 'judson depot', 'planned'),
+    ]);
+    const { onstatus } = show(SHIP_SYSTEM, plan);
+    await screen.findByTestId('plan-haul-moved');
+    expect(onstatus).toHaveBeenCalledExactlyOnceWith('port', 'building');
+    cleanup();
+
+    // Turned off: the plan stays as it is and the button comes back.
+    onstatus.mockClear();
+    localStorage.setItem('edfinder.plan.follow-the-game', 'off');
+    show(SHIP_SYSTEM, plan, onstatus);
+    const row = await screen.findByTestId(`plan-haul-site-${SHIP_MARKET}`);
+    expect(screen.getByTestId('plan-haul-follow')).not.toBeChecked();
+    expect(
+      within(row).getByRole('button', {
+        name: 'Mark as being built in the plan',
+      }),
+    ).toBeTruthy();
+    expect(onstatus).not.toHaveBeenCalled();
+
+    // Turning it on again is remembered, and applies at once.
+    await fireEvent.click(screen.getByTestId('plan-haul-follow'));
+    expect(localStorage.getItem('edfinder.plan.follow-the-game')).toBe('on');
+    await vi.waitFor(() =>
+      expect(onstatus).toHaveBeenCalledExactlyOnceWith('port', 'building'),
+    );
+    await fireEvent.click(screen.getByTestId('plan-haul-follow'));
+    expect(localStorage.getItem('edfinder.plan.follow-the-game')).toBe('off');
   });
 
   it('shows nothing for a system with no sites, a visitor, or when Haul cannot answer', async () => {

@@ -106,3 +106,29 @@ export function progressText(site: HaulSite): string {
   if (site.state === 'failed') return 'Build failed';
   return `${percentDone(site.progress)}% done, ${tonnes(site.left_t)} still to deliver`;
 }
+
+const FOLLOW_KEY = 'edfinder.plan.follow-the-game';
+
+/** Whether the plan moves on by itself when the game says a site is being
+ * built or finished. On until the member turns it off in this browser. */
+export function followsTheGame(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+): boolean {
+  try {
+    return storage?.getItem(FOLLOW_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/** Keeps the choice in this browser. Does nothing when it cannot. */
+export function rememberFollowing(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  follow: boolean,
+): void {
+  try {
+    storage?.setItem(FOLLOW_KEY, follow ? 'on' : 'off');
+  } catch {
+    // Private windows and full storage: the choice lasts until the page closes.
+  }
+}
