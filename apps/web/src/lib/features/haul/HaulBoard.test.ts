@@ -230,8 +230,12 @@ describe('the Haul page', () => {
     render(HaulBoard);
     const build = answer.builds[1];
     const button = await screen.findByTestId(`haul-build-${build.market_id}`);
-    expect(button).toHaveTextContent('Col 285 Sector BW-U c3-5');
-    expect(button).toHaveTextContent('Site not named yet · Orbital site');
+    // The system's name is on the box the build sits in.
+    expect(button.closest('li.haul-system')).toHaveTextContent(
+      'Col 285 Sector BW-U c3-5',
+    );
+    expect(button).toHaveTextContent('Site not named yet');
+    expect(button).toHaveTextContent('Orbital site');
     expect(button).toHaveTextContent('24% done');
     await fireEvent.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -361,6 +365,83 @@ describe('the Haul page', () => {
       expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([]),
     );
     expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
+  });
+
+  // The two real lists, both in one system: one read lately, one a while ago.
+  function oneSystemRecentAndOld(): HaulAnswer {
+    const answer = oneRecentOneOld();
+    answer.builds = answer.builds.map((build) => ({
+      ...build,
+      system_id64: '148100877195',
+      system_name: 'Col 285 Sector BW-U c3-5',
+    }));
+    return answer;
+  }
+
+  it('puts the builds of one system under a heading that counts them all at once', async () => {
+    const answer = oneSystemRecentAndOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const heading = (await screen.findByTestId(
+      'haul-count-system-148100877195',
+    )) as HTMLInputElement;
+    expect(heading.closest('li')).toHaveTextContent('Col 285 Sector BW-U c3-5');
+    expect(heading.closest('li')).toHaveTextContent('1 of 2 builds counted');
+    // One counted, one not: neither all nor none.
+    expect(heading.checked).toBe(false);
+    expect(heading.indeterminate).toBe(true);
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+
+    // Pressing it counts them all, in one new sum.
+    await fireEvent.click(heading);
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([
+        recentId,
+        oldId,
+      ]),
+    );
+    expect(api.getHaul).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
+    expect(heading.checked).toBe(true);
+    expect(heading.indeterminate).toBe(false);
+    expect(screen.getByTestId(`haul-count-${oldId}`)).toBeChecked();
+
+    // Pressing it again counts none of them.
+    await fireEvent.click(heading);
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([]),
+    );
+    expect(api.getHaul).toHaveBeenCalledTimes(4);
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
+    expect(heading.checked).toBe(false);
+    expect(heading.indeterminate).toBe(false);
+    expect(
+      JSON.parse(localStorage.getItem('edfinder.haul.counted') ?? ''),
+    ).toEqual({ [String(recentId)]: false, [String(oldId)]: false });
+  });
+
+  it('follows the ticks of single builds, and gives a lone build a box of its own', async () => {
+    const answer = oneSystemRecentAndOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const heading = (await screen.findByTestId(
+      'haul-count-system-148100877195',
+    )) as HTMLInputElement;
+    await fireEvent.click(screen.getByTestId(`haul-count-${oldId}`));
+    await waitFor(() => expect(heading.checked).toBe(true));
+    expect(heading.indeterminate).toBe(false);
+    await fireEvent.click(screen.getByTestId(`haul-count-${recentId}`));
+    await fireEvent.click(screen.getByTestId(`haul-count-${oldId}`));
+    await waitFor(() => expect(heading.checked).toBe(false));
+    cleanup();
+    // Two systems, one build each: each is a box of its own, with a heading.
+    vi.mocked(api.getHaul).mockResolvedValue(oneRecentOneOld());
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.getAllByTestId(/^haul-system-/)).toHaveLength(2);
+    expect(screen.getAllByTestId(/^haul-count-system-/)).toHaveLength(2);
   });
 
   it('says how much of the carrier Haul has, when it is less than the total', async () => {

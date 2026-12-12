@@ -303,6 +303,11 @@ What was decided on 28 November:
   the age. The total adds up only the ticked builds (`counted` on
   `GET /api/v1/haul`). No table changes. Dropping finished builds by
   themselves (for example from the station's own record) is a later change.
+  Later the same day: builds are listed system by system, and a system with
+  more than one build has a tick-box on its heading that counts or uncounts
+  all of them at once. The game's depot line never says whose site it is, so
+  another commander's site that the member has docked at is listed too; the
+  member unticks it.
 
 | Step | What | State |
 |---|---|---|

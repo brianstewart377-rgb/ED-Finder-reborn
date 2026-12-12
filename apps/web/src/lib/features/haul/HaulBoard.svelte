@@ -17,6 +17,7 @@
     buildNames,
     carrierNote,
     countedIds,
+    groupTick,
     isStale,
     loadChoices,
     percentDone,
@@ -25,6 +26,7 @@
     showsHold,
     siteType,
     STALE_AFTER_DAYS,
+    systemGroups,
     tonnes,
     tripsText,
     type CountChoices,
@@ -53,6 +55,7 @@
 
   const builds = $derived(answer?.builds ?? []);
   const counted = $derived(countedIds(builds, choices, now));
+  const groups = $derived(systemGroups(builds));
   const note = $derived(
     answer
       ? carrierNote(
@@ -123,9 +126,13 @@
     }
   }
 
-  /** Ticks or unticks a build, keeps the choice, and adds up again. */
-  async function count(marketId: number, on: boolean): Promise<void> {
-    choices = { ...choices, [String(marketId)]: on };
+  /** Ticks or unticks builds (one, or all of a system's), keeps the choice,
+   * and adds up again once. */
+  async function count(marketIds: number[], on: boolean): Promise<void> {
+    choices = {
+      ...choices,
+      ...Object.fromEntries(marketIds.map((id) => [String(id), on])),
+    };
     saveChoices(storage, choices);
     const mine = ++generation;
     try {
@@ -234,50 +241,89 @@
               >
             </button>
           </li>
-          {#each builds as build (build.market_id)}
-            {@const names = buildNames(build)}
-            <li class="haul-row">
-              <label class="haul-count">
+          {#each groups as group (group.key)}
+            {@const tick = groupTick(group, counted)}
+            {@const on = group.builds.filter((build) =>
+              counted.includes(build.market_id),
+            ).length}
+            <li class="haul-system" data-testid={`haul-system-${group.key}`}>
+              <label class="haul-system-count">
+                <span>
+                  <strong>{group.name}</strong>
+                  <small
+                    >{on} of {group.builds.length === 1
+                      ? '1 build'
+                      : `${group.builds.length} builds`} counted</small
+                  >
+                </span>
                 <input
                   type="checkbox"
-                  checked={counted.includes(build.market_id)}
+                  checked={tick === 'all'}
+                  indeterminate={tick === 'some'}
                   onchange={(event) =>
-                    void count(build.market_id, event.currentTarget.checked)}
-                  data-testid={`haul-count-${build.market_id}`}
+                    void count(
+                      group.builds.map((build) => build.market_id),
+                      event.currentTarget.checked,
+                    )}
+                  data-testid={`haul-count-system-${group.key}`}
                 />
-                <span class="sr-only">Count {names.site} in the total</span>
-              </label>
-              <button
-                type="button"
-                class="haul-build"
-                aria-pressed={chosen === build.market_id}
-                onclick={() => (chosen = build.market_id)}
-                data-testid={`haul-build-${build.market_id}`}
-              >
-                <strong>{names.system}</strong>
-                <span
-                  >{[names.site, siteType(build.site_type)]
-                    .filter(Boolean)
-                    .join(' · ')}</span
+                <span class="sr-only"
+                  >Count all {group.builds.length === 1
+                    ? '1 build'
+                    : `${group.builds.length} builds`} in {group.name} in the total</span
                 >
-                <span class="haul-progress">
-                  <meter
-                    min="0"
-                    max="100"
-                    value={percentDone(build.progress)}
-                    aria-label={`${names.site}: share done`}
-                  ></meter>
-                  {percentDone(build.progress)}% done · {tonnes(
-                    build.needs.left_t,
-                  )} still needed
-                </span>
-                <small>{asOf(build.read_at)}</small>
-                {#if isStale(build.read_at, now)}
-                  <small class="haul-stale" data-testid="haul-stale"
-                    >Not read for over {STALE_AFTER_DAYS} days: it may be finished.</small
-                  >
-                {/if}
-              </button>
+              </label>
+              <ul class="haul-system-builds">
+                {#each group.builds as build (build.market_id)}
+                  {@const names = buildNames(build)}
+                  <li class="haul-row">
+                    <label class="haul-count">
+                      <input
+                        type="checkbox"
+                        checked={counted.includes(build.market_id)}
+                        onchange={(event) =>
+                          void count(
+                            [build.market_id],
+                            event.currentTarget.checked,
+                          )}
+                        data-testid={`haul-count-${build.market_id}`}
+                      />
+                      <span class="sr-only"
+                        >Count {names.site} in the total</span
+                      >
+                    </label>
+                    <button
+                      type="button"
+                      class="haul-build"
+                      aria-pressed={chosen === build.market_id}
+                      onclick={() => (chosen = build.market_id)}
+                      data-testid={`haul-build-${build.market_id}`}
+                    >
+                      <strong>{names.site}</strong>
+                      {#if siteType(build.site_type)}<span
+                          >{siteType(build.site_type)}</span
+                        >{/if}
+                      <span class="haul-progress">
+                        <meter
+                          min="0"
+                          max="100"
+                          value={percentDone(build.progress)}
+                          aria-label={`${names.site}: share done`}
+                        ></meter>
+                        {percentDone(build.progress)}% done · {tonnes(
+                          build.needs.left_t,
+                        )} still needed
+                      </span>
+                      <small>{asOf(build.read_at)}</small>
+                      {#if isStale(build.read_at, now)}
+                        <small class="haul-stale" data-testid="haul-stale"
+                          >Not read for over {STALE_AFTER_DAYS} days: it may be finished.</small
+                        >
+                      {/if}
+                    </button>
+                  </li>
+                {/each}
+              </ul>
             </li>
           {/each}
         </ul>
@@ -410,6 +456,37 @@
   }
   .haul-row .haul-build {
     padding-right: 2.75rem;
+  }
+  .haul-system {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+  }
+  .haul-system-builds {
+    display: grid;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .haul-system-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.2rem 0.4rem;
+    cursor: pointer;
+  }
+  .haul-system-count small {
+    display: block;
+    color: var(--text-muted);
+  }
+  .haul-system-count input {
+    width: 1.1rem;
+    height: 1.1rem;
+    cursor: pointer;
   }
   .haul-count {
     position: absolute;

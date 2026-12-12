@@ -208,6 +208,48 @@ export function countedIds(
     .map((build) => build.market_id);
 }
 
+/** The builds in one system, as the page groups them. */
+export interface SystemGroup {
+  key: string;
+  name: string;
+  builds: HaulBuild[];
+}
+
+/** The builds grouped by system, the systems in the order their first build
+ * appears. A build whose system is not known yet stands alone. */
+export function systemGroups(builds: readonly HaulBuild[]): SystemGroup[] {
+  const groups: SystemGroup[] = [];
+  const known = new Map<string, SystemGroup>();
+  for (const build of builds) {
+    const key = build.system_id64 ?? build.system_name ?? null;
+    const found = key === null ? undefined : known.get(key);
+    if (found) {
+      found.builds.push(build);
+      continue;
+    }
+    const group = {
+      key: key ?? `site-${build.market_id}`,
+      name: buildNames(build).system,
+      builds: [build],
+    };
+    groups.push(group);
+    if (key !== null) known.set(key, group);
+  }
+  return groups;
+}
+
+/** Whether all, some or none of a system's builds are counted. */
+export function groupTick(
+  group: SystemGroup,
+  counted: readonly number[],
+): 'all' | 'some' | 'none' {
+  const on = group.builds.filter((build) =>
+    counted.includes(build.market_id),
+  ).length;
+  if (on === 0) return 'none';
+  return on === group.builds.length ? 'all' : 'some';
+}
+
 const CHOICES_KEY = 'edfinder.haul.counted';
 
 /** The ticks kept in this browser; empty when none, or when what is kept
