@@ -38,4 +38,19 @@ commander is linked to your account. From the game's Commander and LoadGame
 events only the time and the Frontier ID are sent, not your credits, ship or
 name. Nothing is sent from the game's beta.
 
+### The goods on your fleet carrier
+
+The journal never lists what is on your carrier good by good, so Haul cannot
+add it up reliably. Frontier does list it. EDMC can ask Frontier for it (EDMC
+5.8.0 or newer), but only if you switch it on: in EDMC's **Settings**, on the
+**Configuration** tab, tick **Enable Fleetcarrier CAPI Queries**. EDMC then asks
+after you open Carrier Management, move goods to or from the carrier, or start
+EDMC, at most once every 15 minutes, using your Frontier sign-in in EDMC. The
+plugin sends ED-Finder the carrier's call sign and the name and tonnes of each
+good on it, and nothing else of the carrier.
+
+EDMC follows one commander at a time (the game started last), so the list
+comes for that commander's carrier. To send the other commander's carrier,
+close EDMC, start that commander's game, and open Carrier Management there.
+
 MIT licence: see `LICENSE`.

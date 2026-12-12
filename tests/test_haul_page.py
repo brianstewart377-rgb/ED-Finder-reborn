@@ -319,6 +319,14 @@ def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(da
         "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, source_at) "
         "VALUES (%s, %s, 'steel', 1000, 'transfers', now()), (%s, %s, 'titanium', 803, 'transfers', now())",
         (MINE, carrier_id, MINE, carrier_id))
+    # Figures that are only added-up transfers have no starting figure, and a sum like that wanders
+    # (a line the journal never showed moves a good for good): they are not counted, nor taken off.
+    answer = session(database, mine)
+    assert (answer["carrier_total_t"], answer["carrier_counted_t"], answer["carrier_at"]) == (18777, None, None)
+    assert all(good["carrier"] is None
+               for build in answer["builds"] for good in build["needs"]["goods"])
+    # Once the game's own list (or the member's typed figure) is the start, they count.
+    database.execute("UPDATE v3_private.haul_carrier_stock SET source = 'frontier' WHERE symbol = 'steel'")
     answer = session(database, mine)
     assert (answer["carrier_total_t"], answer["carrier_counted_t"]) == (18777, 1803)
     # Nobody else's carrier shows up here.

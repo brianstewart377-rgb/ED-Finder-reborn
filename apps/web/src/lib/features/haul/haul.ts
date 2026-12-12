@@ -89,9 +89,14 @@ export function showsCarrier(table: HaulTable): boolean {
 }
 
 /** What the page says about how much of the carrier's cargo Haul has, good
- * by good, or null when there is nothing to say: the journal gives the
- * carrier's total and each transfer, never what is on it good by good, so
- * the rest is what the member typed and the transfers since. */
+ * by good, or null when there is nothing to say. The journal gives only the
+ * carrier's total and each transfer, never what is on it good by good, and
+ * adding transfers up wanders (a line the journal never showed moves a good),
+ * so Haul counts a carrier only from a starting figure: the game's own list
+ * (sent by the EDMC plugin when EDMC's fleet carrier option is on) or what
+ * the member typed, with the transfers since. `counted` is null when there is
+ * none. More counted than the game's total means one of the two is out of
+ * date, and the page says so rather than leaving it unsaid. */
 export function carrierNote(
   total: number | null | undefined,
   counted: number | null | undefined,
@@ -100,13 +105,16 @@ export function carrierNote(
 ): string | null {
   if (total === null || total === undefined) return null;
   const known = counted ?? 0;
-  if (known >= total) return null;
+  if (known === total) return null;
   const when = asOf(seenAt, now);
   const first = `Your carrier holds ${tonnes(total)} in all${when ? `, ${when}` : ''}.`;
-  if (known === 0) {
-    return `${first} The journal has shown no transfers to it yet, so nothing is taken off.`;
+  if (counted === null || counted === undefined) {
+    return `${first} Haul does not know what is on it, good by good, so nothing is taken off. EDMC can send the list: in EDMC's Settings, on the Configuration tab, switch on "Enable Fleetcarrier CAPI Queries", then open Carrier Management in the game. Or type what the carrier's cargo screen shows, below.`;
   }
-  return `${first} Haul has ${tonnes(known)} of it, from what you typed and the transfers the journal has shown, so more may be on your carrier than shown and "Still to buy" may be too high.`;
+  if (known > total) {
+    return `${first} Haul counts ${tonnes(known)} on it, which is more, so one of the two is out of date. Open Carrier Management in the game, or type what the carrier's cargo screen shows, below.`;
+  }
+  return `${first} Haul has ${tonnes(known)} of it, from the game's list or what you typed and the transfers the journal has shown since, so more may be on your carrier than shown and "Still to buy" may be too high.`;
 }
 
 /** A fleet carrier's cargo space, in tonnes: the most a figure may be. */

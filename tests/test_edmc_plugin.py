@@ -24,6 +24,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import threading
 import time
 import zipfile
@@ -33,7 +34,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://edmc-plugin-test.invalid")
 
-from edfinder_api.haul import readings  # noqa: E402
+from edfinder_api.haul import carrier, readings  # noqa: E402
 from edfinder_api.routers import plugin_download, plugin_events  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -593,3 +594,79 @@ def test_the_download_says_so_when_the_plugin_is_missing(monkeypatch, tmp_path):
         assert refused.value.status_code == 404
     finally:
         plugin_download.plugin_zip.cache_clear()
+
+
+# -- the goods on the member's fleet carrier, from EDMC's copy of Frontier's list -----------------
+
+
+class CarrierData(dict):
+    """Stands in for EDMC's CAPIData: a dict that also says which commander asked
+    and which Frontier server answered."""
+
+    def __init__(self, content, request_cmdr="Test Pilot", source_host="https://companion.orerve.net"):
+        super().__init__(content)
+        self.request_cmdr = request_cmdr
+        self.source_host = source_host
+
+
+def a_carriers_list() -> dict:
+    """The shape EDMC's documentation and two published plugins read: the call sign
+    in ``name``, a list of stacks in ``cargo``. Goods are real symbols the site's
+    commodity list knows; the call sign is made up."""
+    return {"name": {"callsign": "AAA-000", "vanityName": "54455354"},
+            "timestamp": "2026-11-08T12:00:00Z",
+            "cargo": [{"commodity": "steel", "qty": 1000, "stolen": False},
+                      {"commodity": "steel", "qty": 232, "stolen": True},
+                      {"commodity": "liquidoxygen", "qty": 77, "stolen": False},
+                      {"commodity": "titanium", "qty": "300"}]}
+
+
+def test_the_plugin_sends_the_goods_listed_on_the_carrier_as_a_line_the_site_takes():
+    event = plugin.fleet_carrier_event(a_carriers_list(), "2026-11-08T12:00:00Z")
+    # Stacks of one good are added together; a quantity in text is taken as a number.
+    assert event == {"timestamp": "2026-11-08T12:00:00Z", "event": "CapiFleetCarrier", "Callsign": "AAA-000",
+                     "Cargo": [{"Name": "liquidoxygen", "Count": 77}, {"Name": "steel", "Count": 1232},
+                               {"Name": "titanium", "Count": 300}]}
+    assert event["event"] in plugin.KINDS and event["event"] in readings.KINDS
+    # And the site's own reading of it gives the same goods.
+    shown = carrier.snapshot_of(event)
+    assert (shown.callsign, shown.goods) == ("AAA-000", {"liquidoxygen": 77, "steel": 1232, "titanium": 300})
+
+
+def test_a_list_that_is_not_a_carriers_is_not_sent():
+    for data in (None, [], {}, {"name": {}, "cargo": []}, {"name": {"callsign": "AAA-000"}},
+                 {"name": {"callsign": "AAA-000"}, "cargo": "steel"}, {"name": "AAA-000", "cargo": []},
+                 {"name": {"callsign": 5}, "cargo": []}):
+        assert plugin.fleet_carrier_event(data, "2026-11-08T12:00:00Z") is None, data
+    # Stacks that are not goods are left out; an empty carrier is still a list (everything is nothing).
+    odd = {"name": {"callsign": "AAA-000"}, "cargo": [
+        "steel", {"commodity": "", "qty": 5}, {"commodity": "steel", "qty": -3}, {"commodity": "steel", "qty": True},
+        {"commodity": "steel", "qty": 2.5}, {"commodity": "steel"}, {"qty": 4}]}
+    assert plugin.fleet_carrier_event(odd, "2026-11-08T12:00:00Z")["Cargo"] == []
+
+
+def test_the_carrier_hook_queues_the_list_for_the_commander_edmc_follows(monkeypatch):
+    out, told = sender(Site())
+    monkeypatch.setattr(plugin, "_sender", out)
+    monkeypatch.setitem(plugin._last_fid, "fid", MY_FID)
+    monkeypatch.setitem(plugin._last_fid, "cmdr", "Test Pilot")
+    assert plugin.capi_fleetcarrier(CarrierData(a_carriers_list())) is None
+    (item,) = out.items
+    assert item[1] == MY_FID and item[3] is None
+    assert item[2]["event"] == "CapiFleetCarrier" and item[2]["timestamp"] == "2026-11-08T12:00:00Z"
+    # The list is made by Frontier at one moment: the time is Frontier's when it is one the site takes, else now.
+    for stamp in ("yesterday", 5, None, "2026-11-08 12:00:00"):
+        data = {**a_carriers_list(), "timestamp": stamp}
+        assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", plugin._capi_time(data))
+        assert plugin._capi_time(data) != stamp
+    # Another commander's list, the game's beta, no commander known yet, and a list that is not one: nothing.
+    out.items.clear()
+    plugin.capi_fleetcarrier(CarrierData(a_carriers_list(), request_cmdr="Someone Else"))
+    plugin.capi_fleetcarrier(CarrierData(a_carriers_list(), source_host="https://pts-companion.orerve.net"))
+    plugin.capi_fleetcarrier(CarrierData({"name": {}}))
+    monkeypatch.setitem(plugin._last_fid, "fid", None)
+    plugin.capi_fleetcarrier(CarrierData(a_carriers_list()))
+    assert not out.items
+    # Before the plugin has started there is nobody to send to, and EDMC must never see a failure.
+    monkeypatch.setattr(plugin, "_sender", None)
+    assert plugin.capi_fleetcarrier(CarrierData(a_carriers_list())) is None

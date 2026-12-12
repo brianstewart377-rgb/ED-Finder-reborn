@@ -16,6 +16,16 @@ it at nothing and says it does not add up; the carrier's own total is kept
 from its newest status line; and a line that is not what the game writes is
 refused.
 
+The game's own list of what is on a carrier (``CapiFleetCarrier``, which the
+plugin makes from EDMC's copy of Frontier's ``/fleetcarrier`` answer) is the
+starting figure for every good: goods on it are set, every other good of that
+carrier is set to nothing, transfers after it are added on top and transfers
+before it are in it already, the same list again changes nothing, and a list
+for a carrier no status line has named, or one that is not what the plugin
+sends, changes nothing. The goods in these lists are real (the ones the real
+journal lines above move); the list's shape is the one EDMC's documentation and
+two published plugins read (``name.callsign``, ``cargo[].commodity``, ``qty``).
+
 Needs RATINGS_V4_VALIDATION_DATABASE_URL. CI sets EDF_DB_TESTS_REQUIRED=1 so
 it cannot be skipped there.
 """
@@ -70,7 +80,10 @@ def stock(database) -> dict[str, tuple]:
 
 
 def run(database, *batches, docked=None):
-    """Send each batch in turn; the receipts' bodies."""
+    """Send each batch in turn; the receipts' bodies. Each call makes a key of its
+    own, so the keys of earlier calls are cleared (a member may hold only a few)."""
+    database.execute("DELETE FROM v3_identity.plugin_key")
+
     async def scenario(client, pool, key):
         return [(await send(client, key, batch, docked=docked)) for batch in batches]
 
@@ -264,3 +277,99 @@ def test_a_typed_figure_is_changed_again_and_never_passes_a_carriers_space(datab
     assert (mine, nobodys) == (CARRIER, None)
     assert stock(database)["steel"] == (carrier.CARRIER_CAPACITY_T, "typed", False)
     assert stock(database)["copper"] == (0, "typed", False)
+
+
+def the_games_list(at: str, goods: dict[str, int], callsign: str = "AAA-000") -> dict:
+    """The line the plugin makes from Frontier's list: one stack per good."""
+    return {"timestamp": at, "event": "CapiFleetCarrier", "Callsign": callsign,
+            "Cargo": [{"Name": name, "Count": count} for name, count in goods.items()]}
+
+
+def test_the_games_list_sets_every_good_and_later_transfers_are_added_on_top(database):
+    # The morning's transfers leave steel, polymers and food cartridges at nothing
+    # (flagged: more was taken off than the journal saw arrive) and titanium at 1803.
+    run(database, the_morning())
+    listed = the_games_list("2026-11-08T12:00:00Z", {"steel": 1200, "titanium": 300, "liquidoxygen": 77})
+    (receipt,) = run(database, [listed])
+    assert receipt == {"received": 1, "kept": 1, "repeated": 0, "left_for_later": 0, "refused": 0, "reasons": []}
+    at = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
+    # Listed goods are set, flags cleared; goods not on the list are set to nothing too.
+    assert stock(database) == {
+        "steel": (1200, "frontier", False),
+        "titanium": (300, "frontier", False),
+        "liquidoxygen": (77, "frontier", False),
+        "polymers": (0, "frontier", False),
+        "foodcartridges": (0, "frontier", False),
+    }
+    # Sending the same list again, or the whole morning again, changes nothing.
+    again, morning = run(database, [listed], the_morning())
+    assert again["kept"] == 0 and again["repeated"] == 1
+    assert morning["kept"] == 0
+    assert stock(database)["steel"] == (1200, "frontier", False)
+    # A transfer after the list is added to it; one before it is in it already.
+    after = [docked_at_a_carrier(CARRIER, "2026-11-08T12:59:00Z"),
+             transfer("2026-11-08T13:00:00Z", "steel", 250),
+             transfer("2026-11-08T13:01:00Z", "titanium", 40, "toship"),
+             transfer("2026-11-08T11:59:00Z", "steel", 999)]
+    run(database, after)
+    assert stock(database)["steel"] == (1450, "frontier", False)
+    assert stock(database)["titanium"] == (260, "frontier", False)
+    row = database.execute(
+        "SELECT source_at, changed_at FROM v3_private.haul_carrier_stock WHERE symbol = 'steel'").fetchone()
+    assert row == (at, datetime(2026, 11, 8, 13, 0, tzinfo=timezone.utc))
+    # A list is applied good by good, and only where it is newer than all that is known of the good:
+    # one older than everything kept changes nothing; one between changes only the untouched goods.
+    (older,) = run(database, [the_games_list("2026-11-08T11:00:00Z", {"steel": 5})])
+    assert older["kept"] == 0 and stock(database)["steel"] == (1450, "frontier", False)
+    (between,) = run(database, [the_games_list("2026-11-08T12:30:00Z", {"steel": 5})])
+    assert between["kept"] == 1
+    assert stock(database)["steel"] == (1450, "frontier", False) and stock(database)["liquidoxygen"][0] == 0
+    (newer,) = run(database, [the_games_list("2026-11-08T14:00:00Z", {"steel": 5})])
+    assert newer["kept"] == 1
+    assert stock(database)["steel"] == (5, "frontier", False)
+    assert stock(database)["titanium"] == (0, "frontier", False)
+
+
+def test_a_list_and_the_status_line_that_names_its_carrier_can_come_in_one_batch(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    # No status line has been seen: the list waits for one.
+    (waits,) = run(database, [the_games_list("2026-11-08T12:00:00Z", {"steel": 10})])
+    assert waits["left_for_later"] == 1 and stock(database) == {}
+    (together,) = run(database, [the_games_list("2026-11-08T12:00:00Z", {"steel": 10}), stats])
+    assert together["kept"] == 2 and stock(database) == {"steel": (10, "frontier", False)}
+
+
+def test_a_list_for_a_carrier_that_is_not_the_members_changes_nothing(database):
+    run(database, [[line for line in lines() if line["event"] == "CarrierStats"][0]])
+    (other,) = run(database, [the_games_list("2026-11-08T12:00:00Z", {"steel": 10}, callsign="ZZZ-999")])
+    assert other["left_for_later"] == 1 and stock(database) == {}
+
+
+def test_a_list_that_is_not_what_the_plugin_sends_is_refused(database):
+    run(database, [[line for line in lines() if line["event"] == "CarrierStats"][0]])
+    good = the_games_list("2026-11-08T12:00:00Z", {"steel": 10})
+    too_much = the_games_list("2026-11-08T12:01:00Z", {"steel": 20_000, "titanium": 6_000})
+    batch = [
+        {**good, "timestamp": "2026-11-08T12:02:00Z", "Callsign": "not a call sign"},
+        {**good, "timestamp": "2026-11-08T12:03:00Z", "Cargo": "steel"},
+        {**good, "timestamp": "2026-11-08T12:04:00Z", "Cargo": [{"Name": "steel", "Count": -4}]},
+        {**good, "timestamp": "2026-11-08T12:05:00Z", "Cargo": [{"Name": "steel", "Count": "10"}]},
+        {**good, "timestamp": "2026-11-08T12:06:00Z", "Cargo": ["steel"]},
+        too_much,
+    ]
+    (receipt,) = run(database, batch)
+    assert receipt["refused"] == 6 and receipt["kept"] == 0
+    assert any("more than a carrier can hold" in reason for reason in receipt["reasons"])
+    assert stock(database) == {}
+
+
+def test_what_a_list_holds_is_checked_by_the_helper():
+    shown = carrier.snapshot_of({"event": "CapiFleetCarrier", "Callsign": "AAA-000", "Cargo": [
+        {"Name": "steel", "Count": 100}, {"Name": "Steel", "Count": 20},
+        {"Name": "$titanium_name;", "Count": 5}, {"Name": "Liquid oxygen", "Count": 7},
+        {"Name": "Ancient Key!!", "Count": 0}, {"Name": "", "Count": 3}, {"Name": None, "Count": 3},
+    ]})
+    # Stacks of one good are added; a name with spaces is the symbol without them;
+    # names that are nothing the game writes are left out, not refused.
+    assert shown.callsign == "AAA-000"
+    assert shown.goods == {"steel": 120, "titanium": 5, "liquidoxygen": 7, "ancientkey": 0}

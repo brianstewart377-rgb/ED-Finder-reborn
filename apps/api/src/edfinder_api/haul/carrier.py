@@ -19,6 +19,17 @@ Transfers at any other carrier are left alone, and so are transfers made
 before any status line of the member's carrier has reached the site (the
 journal does not say whose a carrier is until then).
 
+What the journal cannot give, the game can: Frontier's own list of the goods on
+a carrier, which EDMC fetches for the plugin (``capi_fleetcarrier``) and the
+plugin sends as one ``CapiFleetCarrier`` line. It is the carrier's real stock,
+so it replaces every good's figure for that carrier ("frontier" in
+``haul_carrier_stock.source``, goods not on its list set to nothing), and the
+transfers made after it are added on top, as with a typed figure. Adding up
+transfers alone cannot be trusted to stay right: one missed or repeated line
+moves a figure for good, so a carrier whose figures are only added up has no
+starting figure, and the page does not take them off what is still to buy
+(builds.py).
+
 Sending the same journals again changes nothing: a good's figure moves only
 for a transfer later than the last one already applied to it. Transfers of
 one good in the same second in one batch are added together first. A transfer
@@ -46,6 +57,11 @@ _CALLSIGN = re.compile(r"[A-Z0-9]{3}-[A-Z0-9]{3}\Z")
 # The direction words the game writes in a CargoTransfer.
 TO_CARRIER = "tocarrier"
 TO_SHIP = "toship"
+# The line the plugin makes from EDMC's copy of Frontier's list of a carrier's goods.
+CAPI_CARGO = "CapiFleetCarrier"
+# The most goods (stacks of one good added together) such a line may name: the
+# carrier's list holds every good ever put on it, construction goods or not.
+MAX_CAPI_GOODS = 600
 
 
 @dataclass(frozen=True)
@@ -89,6 +105,53 @@ def transfers_of(event: Mapping[str, Any]) -> list[tuple[str, int]]:
         else:
             raise Refused("a transfer is neither to the carrier nor to the ship")
     return found
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """The goods on a carrier, as the game lists them: tonnes by symbol."""
+    callsign: str
+    goods: Mapping[str, int]
+
+
+def snapshot_of(event: Mapping[str, Any]) -> Snapshot:
+    """The call sign and the goods from a ``CapiFleetCarrier`` line.
+
+    The plugin sends each stack as the game lists it (``Name``, ``Count``); the
+    same good may come in several stacks, which are added together. A good's
+    name may be the symbol ('liquidoxygen') or have '$' and '_name;' round it;
+    one that is not a name the game writes is left out, since the carrier's
+    list also holds goods that are not for construction. A carrier cannot hold
+    more than its space, so a list that adds up to more is refused."""
+    callsign = event.get("Callsign")
+    if not isinstance(callsign, str) or not _CALLSIGN.fullmatch(callsign):
+        raise Refused("the carrier's call sign is missing")
+    stacks = event.get("Cargo")
+    if not isinstance(stacks, list) or len(stacks) > 10 * MAX_CAPI_GOODS:
+        raise Refused("the carrier's goods are not a list")
+    goods: dict[str, int] = {}
+    for stack in stacks:
+        if not isinstance(stack, Mapping):
+            raise Refused("a stack of goods is not an object")
+        count = _whole(stack.get("Count"), MAX_TONNES, "a stack's amount")
+        try:
+            symbol = symbol_of(stack.get("Name"))
+        except Refused:
+            # A name with spaces or stops in it ("Liquid oxygen") is the good's
+            # symbol with those taken out; anything else is not for construction.
+            name = stack.get("Name")
+            try:
+                symbol = symbol_of(re.sub(r"[^a-z0-9_]", "", name.lower())) if isinstance(name, str) else None
+            except Refused:
+                symbol = None
+            if symbol is None:
+                continue
+        goods[symbol] = goods.get(symbol, 0) + count
+    if len(goods) > MAX_CAPI_GOODS:
+        raise Refused("the carrier's list names too many goods")
+    if sum(goods.values()) > CARRIER_CAPACITY_T:
+        raise Refused("the carrier's goods add up to more than a carrier can hold")
+    return Snapshot(callsign, goods)
 
 
 def carrier_dock(event: Optional[Mapping[str, Any]]) -> Optional[int]:
@@ -185,3 +248,48 @@ async def set_typed(conn: Any, account_id: uuid.UUID, carrier_id: int,
         """,
         account_id, carrier_id, symbols, tonnes, moment)
     return len(rows)
+
+
+async def carrier_of(conn: Any, account_id: uuid.UUID, callsign: str) -> Optional[int]:
+    """The number of the member's carrier with this call sign, as a status
+    line named it, or None."""
+    return await conn.fetchval(
+        "SELECT carrier_id FROM v3_private.haul_carrier WHERE owner_account_id = $1 AND callsign = $2 "
+        "ORDER BY total_seen_at DESC NULLS LAST LIMIT 1", account_id, callsign)
+
+
+async def set_frontier(conn: Any, account_id: uuid.UUID, carrier_id: int,
+                       goods: Mapping[str, int], moment: datetime) -> bool:
+    """Keep the game's own list of what is on the carrier, taken at ``moment``.
+
+    Each good on the list is set to its figure and starts afresh from it: only
+    transfers made after ``moment`` are added, so sending the journals again
+    never moves it back. Every other good of the carrier is set to nothing,
+    since the list holds all that is aboard. A list older than a figure
+    already kept (the same list again, a newer one, or a transfer after it)
+    leaves that good alone. Returns whether any figure was set."""
+    symbols = list(goods)
+    tonnes = [min(goods[symbol], CARRIER_CAPACITY_T) for symbol in symbols]
+    listed = await conn.fetch(
+        """
+        INSERT INTO v3_private.haul_carrier_stock AS stock
+               (owner_account_id, carrier_id, symbol, tonnes, source, source_at, changed_at, does_not_add_up)
+        SELECT $1, $2, listed.symbol, listed.tonnes, 'frontier', $5, NULL, false
+          FROM unnest($3::text[], $4::integer[]) AS listed(symbol, tonnes)
+        ON CONFLICT (owner_account_id, carrier_id, symbol) DO UPDATE
+           SET tonnes = excluded.tonnes, source = 'frontier', source_at = excluded.source_at,
+               changed_at = NULL, does_not_add_up = false
+         WHERE excluded.source_at > coalesce(stock.changed_at, stock.source_at)
+        RETURNING 1
+        """,
+        account_id, carrier_id, symbols, tonnes, moment)
+    gone = await conn.fetch(
+        """
+        UPDATE v3_private.haul_carrier_stock
+           SET tonnes = 0, source = 'frontier', source_at = $4, changed_at = NULL, does_not_add_up = false
+         WHERE owner_account_id = $1 AND carrier_id = $2 AND NOT (symbol = ANY($3::text[]))
+           AND $4 > coalesce(changed_at, source_at)
+        RETURNING 1
+        """,
+        account_id, carrier_id, symbols, moment)
+    return bool(listed or gone)

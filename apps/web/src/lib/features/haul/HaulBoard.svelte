@@ -515,8 +515,10 @@
                 {/if}
                 {#if !carrierColumn && !holdColumn}
                   Your carrier and your hold are not taken off yet. Your carrier
-                  appears once the plugin has sent its status and transfers:
-                  press Send past journals in the plugin.
+                  appears once Haul has its list of goods: in EDMC's Settings,
+                  on the Configuration tab, switch on "Enable Fleetcarrier CAPI
+                  Queries", then open Carrier Management in the game. Or type
+                  what its cargo screen shows, below.
                 {/if}
               </p>
             {/if}

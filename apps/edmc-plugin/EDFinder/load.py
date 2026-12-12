@@ -17,7 +17,10 @@ two games running at once on one PC (two commanders hauling together) EDMC
 alone would see only one of them; this way both are sent, each with its own
 commander. EDMC's own journal feed is used only for the window.
 
-What is sent, and nothing else: the journal events listed in ``KINDS``, with
+What is sent, and nothing else: the journal events listed in ``KINDS`` and,
+when EDMC's "Enable Fleetcarrier CAPI Queries" option is on, the goods Frontier
+lists on your fleet carrier (one ``CapiFleetCarrier`` line each time EDMC
+fetches them), with
 your commander's Frontier ID so the site can check the commander is linked to
 your account, and the last station you docked at, so a construction site can
 be named. Nothing is sent from the game's beta.
@@ -42,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -58,7 +61,10 @@ KINDS = frozenset({
     "ColonisationBeaconDeployed",
     "Loadout", "Cargo", "CargoTransfer", "CarrierStats", "CarrierBuy", "MarketBuy", "MarketSell",
     "Commander", "LoadGame",
+    # Not a journal line: made here from EDMC's copy of Frontier's list of the goods on your carrier.
+    "CapiFleetCarrier",
 })
+CAPI_CARRIER = "CapiFleetCarrier"
 BATCH_MAX = 500
 # The web server in front of ED-Finder takes at most 1 MB a request, and 500
 # construction-site lists come to about 1.4 MB, so a batch is also cut at
@@ -742,6 +748,91 @@ def _queue_past_journals(say: Callable[[str], None]) -> bool:
 _last_fid: dict = {}
 
 
+def _whole_tonnes(value: Any) -> Optional[int]:
+    """A quantity as a whole number of tonnes, or None when it is not one.
+    Frontier writes a number; a number in text is taken too."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, float) and value.is_integer() and value >= 0:
+        return int(value)
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def fleet_carrier_event(data: Any, moment: str) -> Optional[dict]:
+    """The ``CapiFleetCarrier`` line for what Frontier lists on a carrier, or
+    None when the list is not one (no call sign or no list of goods).
+
+    ``data`` is EDMC's copy of the ``/fleetcarrier`` answer: the call sign is in
+    ``name``, and ``cargo`` is a list of stacks, each with the good's name
+    (``commodity``) and ``qty``. Stacks of one good are added together here, so
+    a long-lived carrier's many small stacks stay one line each. ``moment`` is
+    Frontier's own time for the list when it gives one, else now."""
+    try:
+        name = data["name"]
+        callsign = name["callsign"]
+        stacks = data["cargo"]
+    except (KeyError, TypeError):
+        return None
+    if not isinstance(callsign, str) or not isinstance(stacks, list):
+        return None
+    totals: dict = {}
+    for stack in stacks:
+        if not isinstance(stack, dict):
+            continue
+        good, count = stack.get("commodity"), _whole_tonnes(stack.get("qty"))
+        if not isinstance(good, str) or not good.strip() or count is None:
+            continue
+        totals[good.strip()] = totals.get(good.strip(), 0) + count
+    return {"timestamp": moment, "event": CAPI_CARRIER, "Callsign": callsign,
+            "Cargo": [{"Name": good, "Count": count} for good, count in sorted(totals.items())]}
+
+
+def _utc_now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _capi_time(data: Any) -> str:
+    """Frontier's time for the list when it is a time EDMC can pass on as one
+    (the site wants a UTC time ending in Z), else now."""
+    stamp = None
+    try:
+        stamp = data["timestamp"]
+    except (KeyError, TypeError):
+        pass
+    if isinstance(stamp, str) and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z", stamp):
+        return stamp
+    return _utc_now()
+
+
+def capi_fleetcarrier(data: Any) -> Optional[str]:
+    """EDMC has just fetched Frontier's data for your fleet carrier (only when
+    "Enable Fleetcarrier CAPI Queries" is on in EDMC's settings; EDMC asks when
+    Carrier Management is opened, goods are moved or EDMC starts, at most every
+    15 minutes). Send the goods it lists, as the commander EDMC follows."""
+    if _sender is None:
+        return None
+    try:
+        fid = _last_fid.get("fid")
+        cmdr = _last_fid.get("cmdr")
+        if "pts-companion" in str(getattr(data, "source_host", None) or ""):
+            return None  # the game's beta, which is never sent
+        asked_for = getattr(data, "request_cmdr", None)
+        if asked_for and cmdr and asked_for != cmdr:
+            return None  # not the commander the plugin has been hearing from
+        event = fleet_carrier_event(data, _capi_time(data))
+        if event is None or not fid:
+            return None
+        _sender.add(fid, event, None)
+        _tell("Carrier goods read %s · %s" % ("{:,}".format(len(event["Cargo"])), time.strftime("%H:%M")))
+    except Exception:  # noqa: BLE001 - EDMC must never see a plugin fail on this
+        logger.exception("ED-Finder: could not read the carrier's goods")
+    return None
+
+
 def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Optional[str],
                   entry: dict, state: dict) -> Optional[str]:
     if _watcher is None:
@@ -749,6 +840,7 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
     fid = state.get("FID") if isinstance(state, dict) else None
     if fid:
         _last_fid["fid"] = fid
+        _last_fid["cmdr"] = cmdr
     if _watcher.entry(entry, is_beta):
         _show_site()
     return None
