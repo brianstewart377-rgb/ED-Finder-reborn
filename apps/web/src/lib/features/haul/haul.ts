@@ -254,6 +254,33 @@ export function systemGroups(builds: readonly HaulBuild[]): SystemGroup[] {
   return groups;
 }
 
+/** How the drop-down names a group: the system, and for a lone build whose
+ * system is not known yet, its site as well, so two of them can be told apart. */
+export function groupLabel(group: SystemGroup): string {
+  return group.key.startsWith('site-')
+    ? `${group.name}: ${buildNames(group.builds[0]).site}`
+    : group.name;
+}
+
+/** The system whose newest reading is the newest, which is where the member
+ * last docked: the one the page opens on. Null when there are no systems. */
+export function newestGroup(
+  groups: readonly SystemGroup[],
+): SystemGroup | null {
+  let best: SystemGroup | null = null;
+  let bestTime = -Infinity;
+  for (const group of groups) {
+    for (const build of group.builds) {
+      const time = new Date(build.read_at ?? '').valueOf();
+      if (!Number.isNaN(time) && time > bestTime) {
+        best = group;
+        bestTime = time;
+      }
+    }
+  }
+  return best ?? groups[0] ?? null;
+}
+
 /** Whether all, some or none of a system's builds are counted. */
 export function groupTick(
   group: SystemGroup,
@@ -267,6 +294,31 @@ export function groupTick(
 }
 
 const CHOICES_KEY = 'edfinder.haul.counted';
+const SYSTEM_KEY = 'edfinder.haul.system';
+
+/** The system the member last looked at, kept in this browser; null when none
+ * or when it cannot be read. */
+export function loadSystemKey(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+): string | null {
+  try {
+    return storage?.getItem(SYSTEM_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the system the member is looking at. Does nothing when it cannot. */
+export function saveSystemKey(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  key: string,
+): void {
+  try {
+    storage?.setItem(SYSTEM_KEY, key);
+  } catch {
+    // Private windows and full storage: it lasts until the page closes.
+  }
+}
 
 /** The ticks kept in this browser; empty when none, or when what is kept
  * cannot be read. */

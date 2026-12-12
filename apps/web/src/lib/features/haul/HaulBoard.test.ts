@@ -158,6 +158,23 @@ function signIn(): void {
   });
 }
 
+// The page shows one system at a time: choose the one a build is in.
+async function showSystemOf(build: {
+  market_id: number;
+  system_id64?: string | null;
+  system_name?: string | null;
+}): Promise<void> {
+  await screen.findByTestId('haul-table');
+  const select = screen.queryByTestId(
+    'haul-system-select',
+  ) as HTMLSelectElement | null;
+  if (!select) return;
+  const key =
+    build.system_id64 ?? build.system_name ?? `site-${build.market_id}`;
+  if (select.value !== key)
+    await fireEvent.change(select, { target: { value: key } });
+}
+
 describe('the Haul page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -205,6 +222,7 @@ describe('the Haul page', () => {
     expect(screen.queryByTestId('haul-where')).toBeNull();
     expect(api.getHaulSellers).not.toHaveBeenCalled();
     const build = answer.builds[1];
+    await showSystemOf(build);
     await fireEvent.click(screen.getByTestId(`haul-build-${build.market_id}`));
     expect(await screen.findByTestId('haul-where')).toBeTruthy();
     expect(screen.queryByTestId('haul-where-pick')).toBeNull();
@@ -229,6 +247,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     const build = answer.builds[1];
+    await showSystemOf(build);
     const button = await screen.findByTestId(`haul-build-${build.market_id}`);
     // The system's name is on the box the build sits in.
     expect(button.closest('li.haul-system')).toHaveTextContent(
@@ -261,6 +280,7 @@ describe('the Haul page', () => {
     };
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
+    await showSystemOf(answer.builds[1]);
     await fireEvent.click(
       await screen.findByTestId(`haul-build-${answer.builds[1].market_id}`),
     );
@@ -302,13 +322,16 @@ describe('the Haul page', () => {
     const answer = oneRecentOneOld();
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
+    // The page opens on the system docked at most recently: the recent build.
     const recent = await screen.findByTestId(
       `haul-count-${answer.builds[0].market_id}`,
     );
-    const old = screen.getByTestId(`haul-count-${answer.builds[1].market_id}`);
     expect(recent).toBeChecked();
+    expect(screen.queryByTestId('haul-stale')).toBeNull();
+    // The old one is in the other system: still counted out, and marked.
+    await showSystemOf(answer.builds[1]);
+    const old = screen.getByTestId(`haul-count-${answer.builds[1].market_id}`);
     expect(old).not.toBeChecked();
-    // Both builds stay listed; one is marked.
     expect(screen.getByTestId('haul-stale')).toHaveTextContent(
       'Not read for over 14 days: it may be finished.',
     );
@@ -326,6 +349,7 @@ describe('the Haul page', () => {
     const [recentId, oldId] = answer.builds.map((build) => build.market_id);
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
+    await showSystemOf(answer.builds[1]);
     await fireEvent.click(await screen.findByTestId(`haul-count-${oldId}`));
     await waitFor(() =>
       expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([
@@ -334,6 +358,7 @@ describe('the Haul page', () => {
       ]),
     );
     expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
+    await showSystemOf(answer.builds[0]);
     await fireEvent.click(screen.getByTestId(`haul-count-${recentId}`));
     await waitFor(() =>
       expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([oldId]),
@@ -342,12 +367,16 @@ describe('the Haul page', () => {
       JSON.parse(localStorage.getItem('edfinder.haul.counted') ?? ''),
     ).toEqual({ [String(oldId)]: true, [String(recentId)]: false });
 
-    // Next visit: the member's own ticks win over how old a reading is.
+    // Next visit: the member's own ticks win over how old a reading is, and
+    // the page opens on the system looked at last (the recent build's).
     cleanup();
     vi.mocked(api.getHaul).mockClear();
     render(HaulBoard);
-    expect(await screen.findByTestId(`haul-count-${oldId}`)).toBeChecked();
-    expect(screen.getByTestId(`haul-count-${recentId}`)).not.toBeChecked();
+    expect(
+      await screen.findByTestId(`haul-count-${recentId}`),
+    ).not.toBeChecked();
+    await showSystemOf(answer.builds[1]);
+    expect(screen.getByTestId(`haul-count-${oldId}`)).toBeChecked();
     await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.getHaul).mock.calls[1][1]).toEqual([oldId]);
   });
@@ -357,6 +386,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     for (const build of answer.builds) {
+      await showSystemOf(build);
       await fireEvent.click(
         await screen.findByTestId(`haul-count-${build.market_id}`),
       );
@@ -421,7 +451,7 @@ describe('the Haul page', () => {
     ).toEqual({ [String(recentId)]: false, [String(oldId)]: false });
   });
 
-  it('follows the ticks of single builds, and gives a lone build a box of its own', async () => {
+  it('follows the ticks of single builds, and shows one system at a time', async () => {
     const answer = oneSystemRecentAndOld();
     const [recentId, oldId] = answer.builds.map((build) => build.market_id);
     vi.mocked(api.getHaul).mockResolvedValue(answer);
@@ -436,12 +466,86 @@ describe('the Haul page', () => {
     await fireEvent.click(screen.getByTestId(`haul-count-${oldId}`));
     await waitFor(() => expect(heading.checked).toBe(false));
     cleanup();
-    // Two systems, one build each: each is a box of its own, with a heading.
-    vi.mocked(api.getHaul).mockResolvedValue(oneRecentOneOld());
+    // One system alone needs no drop-down.
+    expect(screen.queryByTestId('haul-system-select')).toBeNull();
+    cleanup();
+    localStorage.clear();
+    // Two systems, one build each: a drop-down chooses which is shown, and
+    // only that system's box is on the page.
+    const two = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(two);
     render(HaulBoard);
     await screen.findByTestId('haul-table');
-    expect(screen.getAllByTestId(/^haul-system-/)).toHaveLength(2);
-    expect(screen.getAllByTestId(/^haul-count-system-/)).toHaveLength(2);
+    const select = screen.getByTestId(
+      'haul-system-select',
+    ) as HTMLSelectElement;
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual([
+      'System not known yet: Site not named yet · 1 of 1 counted',
+      'Col 285 Sector BW-U c3-5 · 0 of 1 counted',
+    ]);
+    // It opens on the system docked at most recently.
+    expect(select.value).toBe(`site-${two.builds[0].market_id}`);
+    expect(screen.getAllByTestId(/^haul-system-(?!select)/)).toHaveLength(1);
+    expect(screen.getAllByTestId(/^haul-count-system-/)).toHaveLength(1);
+    expect(
+      screen.queryByTestId(`haul-build-${two.builds[1].market_id}`),
+    ).toBeNull();
+    await showSystemOf(two.builds[1]);
+    expect(screen.getAllByTestId(/^haul-system-(?!select)/)).toHaveLength(1);
+    expect(
+      screen.getByTestId(`haul-build-${two.builds[1].market_id}`),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId(`haul-build-${two.builds[0].market_id}`),
+    ).toBeNull();
+    // The choice is kept for next time.
+    expect(localStorage.getItem('edfinder.haul.system')).toBe(
+      'Col 285 Sector BW-U c3-5',
+    );
+  });
+
+  it('opens on the system looked at last time, and on the newest when that one is gone', async () => {
+    const answer = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    localStorage.setItem('edfinder.haul.system', 'Col 285 Sector BW-U c3-5');
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(
+      (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
+    ).toBe('Col 285 Sector BW-U c3-5');
+    cleanup();
+    localStorage.setItem('edfinder.haul.system', 'A system no longer here');
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(
+      (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
+    ).toBe(`site-${answer.builds[0].market_id}`);
+  });
+
+  it('goes back to all builds when another system is chosen', async () => {
+    const answer = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await fireEvent.click(
+      await screen.findByTestId(`haul-build-${answer.builds[0].market_id}`),
+    );
+    expect(await screen.findByTestId('haul-where')).toBeTruthy();
+    expect(screen.getByTestId('haul-all')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    // Another system's builds are not the build being looked at.
+    await showSystemOf(answer.builds[1]);
+    expect(screen.getByTestId('haul-all')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByTestId('haul-where')).toBeNull();
+    expect(screen.getByTestId('haul-where-pick')).toBeTruthy();
   });
 
   // The first build is in a system the member claimed, the second is not.
@@ -471,14 +575,17 @@ describe('the Haul page', () => {
 
     // Showing it lists it, unticked, and the sum is not changed by it.
     await fireEvent.click(screen.getByTestId('haul-show-others'));
+    await showSystemOf(answer.builds[1]);
     expect(await screen.findByTestId(`haul-build-${notMineId}`)).toBeTruthy();
     expect(screen.getByTestId(`haul-count-${notMineId}`)).not.toBeChecked();
+    await showSystemOf(answer.builds[0]);
     expect(screen.getByTestId(`haul-count-${mineId}`)).toBeChecked();
     expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 2 builds');
     await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(3));
     expect(vi.mocked(api.getHaul).mock.calls[2][1]).toEqual([mineId]);
 
     // Ticking it counts it.
+    await showSystemOf(answer.builds[1]);
     await fireEvent.click(screen.getByTestId(`haul-count-${notMineId}`));
     await waitFor(() =>
       expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([
@@ -491,8 +598,9 @@ describe('the Haul page', () => {
     // Hiding them again takes it out of the sum, even though it stays ticked.
     await fireEvent.click(screen.getByTestId('haul-show-others'));
     await waitFor(() =>
-      expect(screen.queryByTestId(`haul-build-${notMineId}`)).toBeNull(),
+      expect(screen.queryByTestId('haul-system-select')).toBeNull(),
     );
+    expect(screen.queryByTestId(`haul-build-${notMineId}`)).toBeNull();
     await waitFor(() =>
       expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([mineId]),
     );
@@ -505,6 +613,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     await fireEvent.click(await screen.findByTestId('haul-show-others'));
+    await showSystemOf(answer.builds[1]);
     await fireEvent.click(await screen.findByTestId(`haul-build-${notMineId}`));
     expect(screen.getByTestId(`haul-build-${notMineId}`)).toHaveAttribute(
       'aria-pressed',
@@ -544,7 +653,10 @@ describe('the Haul page', () => {
     expect(await screen.findByTestId('haul-claims-unknown')).toHaveTextContent(
       'Press Send past journals in the plugin once',
     );
-    expect(screen.getAllByTestId(/^haul-build-/)).toHaveLength(2);
+    // Every site is listed: both systems are in the drop-down.
+    expect(
+      within(screen.getByTestId('haul-system-select')).getAllByRole('option'),
+    ).toHaveLength(2);
     expect(screen.queryByTestId('haul-others')).toBeNull();
   });
 

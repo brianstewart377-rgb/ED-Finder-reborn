@@ -17,12 +17,16 @@
     buildNames,
     carrierNote,
     countedIds,
+    groupLabel,
     groupTick,
     isOthers,
     isStale,
     loadChoices,
+    loadSystemKey,
+    newestGroup,
     percentDone,
     saveChoices,
+    saveSystemKey,
     showsCarrier,
     showsHold,
     siteType,
@@ -56,12 +60,18 @@
   let now = $state(new Date());
   // Sites in systems the member has not claimed are hidden until asked for.
   let showOthers = $state(false);
+  // The system being looked at: the one chosen last time, kept in this
+  // browser, otherwise the one docked at most recently.
+  let systemKey = $state<string | null>(loadSystemKey(storage));
 
   const builds = $derived(answer?.builds ?? []);
   const others = $derived(builds.filter(isOthers));
   const shown = $derived(visibleBuilds(builds, showOthers));
   const counted = $derived(countedIds(shown, choices, now));
   const groups = $derived(systemGroups(shown));
+  const active = $derived(
+    groups.find((group) => group.key === systemKey) ?? newestGroup(groups),
+  );
   const note = $derived(
     answer
       ? carrierNote(
@@ -75,7 +85,7 @@
   const chosenBuild = $derived(
     chosen === 'all'
       ? null
-      : (shown.find((build) => build.market_id === chosen) ?? null),
+      : (active?.builds.find((build) => build.market_id === chosen) ?? null),
   );
   const table = $derived<HaulTable | null>(
     chosenBuild ? chosenBuild.needs : (answer?.together ?? null),
@@ -156,6 +166,13 @@
       if (mine !== generation) return;
       problem = explain(cause);
     }
+  }
+
+  /** Shows one system's builds, and remembers which. */
+  function pickSystem(key: string): void {
+    systemKey = key;
+    saveSystemKey(storage, key);
+    chosen = 'all';
   }
 
   /** Shows or hides the sites in systems the member has not claimed, and adds
@@ -289,6 +306,23 @@
     {:else}
       <div class="haul-layout">
         <nav class="haul-builds" aria-label="Your builds">
+          {#if groups.length > 1}
+            <label class="haul-system-pick">
+              <span>System</span>
+              <select
+                onchange={(event) => pickSystem(event.currentTarget.value)}
+                data-testid="haul-system-select"
+              >
+                {#each groups as group (group.key)}
+                  <option value={group.key} selected={group.key === active?.key}
+                    >{groupLabel(group)} · {group.builds.filter((build) =>
+                      counted.includes(build.market_id),
+                    ).length} of {group.builds.length} counted</option
+                  >
+                {/each}
+              </select>
+            </label>
+          {/if}
           <ul>
             <li>
               <button
@@ -307,7 +341,7 @@
                 >
               </button>
             </li>
-            {#each groups as group (group.key)}
+            {#each active ? [active] : [] as group (group.key)}
               {@const tick = groupTick(group, counted)}
               {@const on = group.builds.filter((build) =>
                 counted.includes(build.market_id),
@@ -521,6 +555,25 @@
     width: 1.1rem;
     height: 1.1rem;
     cursor: pointer;
+  }
+  .haul-system-pick {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 0.6rem;
+  }
+  .haul-system-pick span {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+  .haul-system-pick select {
+    width: 100%;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
   }
   .haul-layout {
     display: grid;
