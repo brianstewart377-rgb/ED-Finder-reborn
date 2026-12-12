@@ -8,9 +8,11 @@ import {
 } from '$lib/features/haul/__fixtures__/real-sites';
 import {
   countsText,
+  followsTheGame,
   planStep,
   plainName,
   progressText,
+  rememberFollowing,
   sitesBySystem,
   sitesIn,
   statusToSet,
@@ -109,5 +111,34 @@ describe("Plan's view of Haul's sites", () => {
     expect(ship.left_t).toBeGreaterThan(0);
     expect(progressText({ ...ship, state: 'complete' })).toBe('Finished');
     expect(progressText({ ...ship, state: 'failed' })).toBe('Build failed');
+  });
+});
+
+describe('whether the plan follows the game', () => {
+  it('is on until the member turns it off in this browser', () => {
+    localStorage.clear();
+    expect(followsTheGame(localStorage)).toBe(true);
+    rememberFollowing(localStorage, false);
+    expect(followsTheGame(localStorage)).toBe(false);
+    rememberFollowing(localStorage, true);
+    expect(followsTheGame(localStorage)).toBe(true);
+    // Anything but "off" leaves it on.
+    localStorage.setItem('edfinder.plan.follow-the-game', 'maybe');
+    expect(followsTheGame(localStorage)).toBe(true);
+  });
+
+  it('copes with storage that cannot be reached', () => {
+    expect(followsTheGame(null)).toBe(true);
+    expect(() => rememberFollowing(null, false)).not.toThrow();
+    const broken = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    expect(followsTheGame(broken)).toBe(true);
+    expect(() => rememberFollowing(broken, false)).not.toThrow();
   });
 });
