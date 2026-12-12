@@ -10,6 +10,10 @@ is private until a later step lets a member share one.
 ``GET /api/v1/haul/sites``: every construction site the member has a reading
 of, finished ones too, for Plan to list beside a system's plan.
 
+``PUT /api/v1/haul/carrier/stock`` (step 7): what the member types for what
+their own carrier holds, good by good. The journal gives only transfers, so
+this is the starting figure they add to.
+
 ``GET /api/v1/haul/builds/{market_id}/sellers`` (step 6): where to buy what
 one of those builds still needs, and the fewest stops that cover it, from the
 markets the Pi keeps each night (``edfinder_api.haul.sellers``).
@@ -18,16 +22,17 @@ Until migration 034 has been applied the addresses answer 503.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from edfinder_api.auth import get_request_user
+from edfinder_api.auth import get_request_user, require_same_origin
+from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, sellers
+from edfinder_api.haul import builds, carrier, sellers
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
@@ -321,3 +326,53 @@ async def get_sellers(
                for stop in found.stops],
         not_covered=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
                      for good in found.not_covered])
+
+
+class CarrierFigure(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str = Field(pattern=r"^[a-z0-9_]{1,64}$")
+    # What the carrier's cargo screen shows for the good: never more than a carrier can hold.
+    tonnes: int = Field(ge=0, le=carrier.CARRIER_CAPACITY_T)
+
+
+class CarrierFigures(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    goods: list[CarrierFigure] = Field(min_length=1, max_length=200)
+
+
+class CarrierFiguresSaved(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    saved: int
+    at: datetime
+
+
+@router.put("/carrier/stock", response_model=CarrierFiguresSaved, operation_id="putHaulCarrierStock")
+@limiter.limit("60/hour")
+async def put_carrier_stock(
+    request: Request, body: CarrierFigures, pool: asyncpg.Pool = Depends(get_pool),
+) -> CarrierFiguresSaved:
+    """Keep what the member says their own carrier holds, good by good. The
+    journal gives each transfer but never what was aboard before, so this is
+    the figure the journal's later transfers are added to."""
+    require_same_origin(request)
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    symbols = [one.symbol for one in body.goods]
+    if len(set(symbols)) != len(symbols):
+        raise HTTPException(422, "Each good may be given once.")
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        async with conn.transaction():
+            carrier_id = await carrier.newest_carrier(conn, user.account_id)
+            if carrier_id is None:
+                raise HTTPException(
+                    409, "Your carrier has not been seen yet. Press Send past journals in the plugin first.")
+            moment = datetime.now(timezone.utc)
+            saved = await carrier.set_typed(
+                conn, user.account_id, carrier_id, [(one.symbol, one.tonnes) for one in body.goods], moment)
+    return CarrierFiguresSaved(saved=saved, at=moment)

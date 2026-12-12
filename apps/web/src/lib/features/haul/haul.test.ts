@@ -5,6 +5,7 @@ import {
   asOf,
   buildNames,
   carrierNote,
+  typedFigures,
   countedIds,
   credits,
   fromArrival,
@@ -236,22 +237,71 @@ describe('what the page says about the carrier’s total', () => {
   const at = '2026-11-08T10:02:43Z';
   const later = new Date('2026-11-08T12:00:00Z');
 
-  it('says nothing without a total, or when the journal accounts for all of it', () => {
+  it('says nothing without a total, or when Haul has all of it', () => {
     expect(carrierNote(null, null, at, later)).toBeNull();
     expect(carrierNote(undefined, 5, at, later)).toBeNull();
     expect(carrierNote(1803, 1803, at, later)).toBeNull();
     expect(carrierNote(1000, 1803, at, later)).toBeNull();
   });
 
-  it('says how much the journal accounts for, and when the total was seen', () => {
+  it('says how much Haul has, and when the total was seen', () => {
     const note = carrierNote(18777, 1803, at, later) ?? '';
     expect(note).toContain('Your carrier holds 18,777 t in all, as of');
-    expect(note).toContain('accounts for 1,803 t of it');
+    expect(note).toContain('Haul has 1,803 t of it');
     expect(carrierNote(18777, null, at, later)).toContain(
       'no transfers to it yet',
     );
     expect(carrierNote(18777, 0, 'soon', later)).toContain(
       'Your carrier holds 18,777 t in all. The journal',
     );
+  });
+});
+
+describe('what the member types for their carrier', () => {
+  const good = (symbol: string, carrier: number | null, name?: string) => ({
+    symbol,
+    name: name ?? null,
+    required: 100,
+    provided: 0,
+    left: 100,
+    carrier,
+    hold: null,
+    to_buy: 100,
+  });
+  const goods = [good('steel', null, 'Steel'), good('titanium', 300)];
+
+  it('keeps whole numbers of tonnes that differ from what is shown', () => {
+    expect(typedFigures(goods, { steel: '1,200', titanium: ' 450 ' })).toEqual({
+      figures: [
+        { symbol: 'steel', tonnes: 1200 },
+        { symbol: 'titanium', tonnes: 450 },
+      ],
+      unreadable: [],
+    });
+    // Empty boxes and figures already shown are left out; 0 is a figure.
+    expect(typedFigures(goods, { steel: '', titanium: '300' })).toEqual({
+      figures: [],
+      unreadable: [],
+    });
+    expect(typedFigures(goods, { steel: '0' }).figures).toEqual([]);
+    expect(typedFigures(goods, { titanium: '0' }).figures).toEqual([
+      { symbol: 'titanium', tonnes: 0 },
+    ]);
+  });
+
+  it('names the goods whose box holds something else, and sends nothing for them', () => {
+    expect(
+      typedFigures(goods, {
+        steel: '12.5',
+        titanium: '25,001',
+      }),
+    ).toEqual({ figures: [], unreadable: ['Steel', 'titanium'] });
+    expect(typedFigures(goods, { steel: '-3' }).unreadable).toEqual(['Steel']);
+    expect(typedFigures(goods, { steel: '25,000' }).figures).toEqual([
+      { symbol: 'steel', tonnes: 25000 },
+    ]);
+    expect(typedFigures(goods, { steel: '1234567' }).unreadable).toEqual([
+      'Steel',
+    ]);
   });
 });

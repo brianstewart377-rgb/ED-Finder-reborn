@@ -17,6 +17,7 @@ import HaulBoard from './HaulBoardTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
+  putCarrierStock: vi.fn(),
   getHaulSellers: vi.fn(),
   autocompleteSystems: vi.fn(),
   getPluginKeys: vi.fn(),
@@ -362,7 +363,7 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
   });
 
-  it('says how much of the carrier the journal accounts for, when it is less than the total', async () => {
+  it('says how much of the carrier Haul has, when it is less than the total', async () => {
     const answer = answerFor(257);
     vi.mocked(api.getHaul).mockResolvedValue({
       ...answer,
@@ -374,7 +375,7 @@ describe('the Haul page', () => {
     const note = await screen.findByTestId('haul-carrier-note');
     expect(note).toHaveTextContent('Your carrier holds 18,777 t in all');
     expect(note).toHaveTextContent(
-      'The journal accounts for 1,803 t of it, added up from the transfers it has seen',
+      'Haul has 1,803 t of it, from what you typed and the transfers the journal has shown',
     );
     expect(note).toHaveTextContent('"Still to buy" may be too high');
     cleanup();
@@ -403,6 +404,114 @@ describe('the Haul page', () => {
       expect(screen.queryByTestId('haul-carrier-note')).toBeNull();
       cleanup();
     }
+  });
+
+  describe('typing what is on the carrier', () => {
+    const withCarrier = (): HaulAnswer => ({
+      ...answerFor(257),
+      carrier_total_t: 18_777,
+      carrier_total_at: ago(1 / 24),
+      carrier_counted_t: 0,
+    });
+
+    it('is offered only once the carrier has been seen', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-carrier-type')).toBeNull();
+    });
+
+    it('keeps only what was changed, then asks the site again', async () => {
+      const answer = withCarrier();
+      const [top, second] = answer.together.goods;
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      vi.mocked(api.putCarrierStock).mockResolvedValue({
+        saved: 2,
+        at: new Date().toISOString(),
+      });
+      render(HaulBoard);
+      const box = await screen.findByTestId('haul-carrier-type');
+      await fireEvent.input(
+        within(box).getByTestId(`haul-carrier-type-${top.symbol}`),
+        { target: { value: '1,200' } },
+      );
+      await fireEvent.input(
+        within(box).getByTestId(`haul-carrier-type-${second.symbol}`),
+        { target: { value: '0' } },
+      );
+      // Typed as it already stands (nothing on the carrier): not sent.
+      const calls = vi.mocked(api.getHaul).mock.calls.length;
+      await fireEvent.click(
+        within(box).getByRole('button', { name: 'Save carrier figures' }),
+      );
+      await waitFor(() =>
+        expect(api.putCarrierStock).toHaveBeenCalledWith([
+          { symbol: top.symbol, tonnes: 1200 },
+        ]),
+      );
+      await waitFor(() =>
+        expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(calls),
+      );
+      expect(
+        await screen.findByTestId('haul-carrier-type-done'),
+      ).toHaveTextContent('Kept 2 figures.');
+      // The boxes are empty again.
+      expect(screen.getByTestId(`haul-carrier-type-${top.symbol}`)).toHaveValue(
+        '',
+      );
+    });
+
+    it('says what is wrong with a figure instead of sending it', async () => {
+      const answer = withCarrier();
+      const top = answer.together.goods[0];
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      const box = await screen.findByTestId('haul-carrier-type');
+      const save = () =>
+        fireEvent.click(
+          within(box).getByRole('button', { name: 'Save carrier figures' }),
+        );
+      await save();
+      expect(
+        await screen.findByTestId('haul-carrier-type-problem'),
+      ).toHaveTextContent('Nothing has been changed.');
+      for (const bad of ['lots', '-5', '25,001', '12.5']) {
+        await fireEvent.input(
+          within(box).getByTestId(`haul-carrier-type-${top.symbol}`),
+          { target: { value: bad } },
+        );
+        await save();
+        expect(
+          await screen.findByTestId('haul-carrier-type-problem'),
+        ).toHaveTextContent(
+          `from 0 to 25,000 t for: ${top.name ?? top.symbol}`,
+        );
+      }
+      expect(api.putCarrierStock).not.toHaveBeenCalled();
+    });
+
+    it("shows the site's own words when it refuses", async () => {
+      const answer = withCarrier();
+      const top = answer.together.goods[0];
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      vi.mocked(api.putCarrierStock).mockRejectedValue(
+        new ApiError(409, '/api/v1/haul/carrier/stock', {
+          detail: 'Your carrier has not been seen yet.',
+        }),
+      );
+      render(HaulBoard);
+      const box = await screen.findByTestId('haul-carrier-type');
+      await fireEvent.input(
+        within(box).getByTestId(`haul-carrier-type-${top.symbol}`),
+        { target: { value: '10' } },
+      );
+      await fireEvent.click(
+        within(box).getByRole('button', { name: 'Save carrier figures' }),
+      );
+      expect(
+        await screen.findByTestId('haul-carrier-type-problem'),
+      ).toHaveTextContent('Your carrier has not been seen yet.');
+    });
   });
 
   it('says how to start when there are no builds', async () => {

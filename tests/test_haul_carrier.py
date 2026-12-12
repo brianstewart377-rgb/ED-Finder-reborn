@@ -23,12 +23,13 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 from tests.test_plugin_events import (  # noqa: F401  (events_database is a fixture)
-    MINE, events_database, limiter, send, the_site, through_the_address)
+    MINE, THEIRS, events_database, limiter, send, the_site, through_the_address)
 from edfinder_api.haul import carrier  # noqa: E402
 
 SAMPLES = Path(__file__).resolve().parent / "fixtures" / "haul" / "carrier-journal-samples.jsonl"
@@ -207,3 +208,59 @@ def test_what_a_status_line_and_a_transfer_hold_is_checked_by_the_helpers():
     assert carrier.carrier_dock(docked_at_a_carrier(CARRIER, "2026-11-08T09:00:00Z")) == CARRIER
     assert carrier.carrier_dock({**docked_at_a_carrier(CARRIER, "x"), "StationType": "Coriolis"}) is None
     assert carrier.carrier_dock(None) is None
+
+
+def test_a_typed_figure_is_the_starting_point_the_journals_later_transfers_add_to(database):
+    """The journal never says what was aboard before its first transfer, so
+    the member can type it. Transfers stamped before the figure was typed are
+    in it already; later ones are added; sending the journals again changes
+    nothing."""
+    typed_at = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
+    after = [docked_at_a_carrier(CARRIER, "2026-11-08T12:59:00Z"),
+             transfer("2026-11-08T13:00:00Z", "steel", 250),
+             transfer("2026-11-08T13:01:00Z", "titanium", 40, "toship")]
+    before = [docked_at_a_carrier(CARRIER, "2026-11-08T11:58:00Z"),
+              transfer("2026-11-08T11:59:00Z", "steel", 999)]
+
+    async def scenario(client, pool, key):
+        await send(client, key, the_morning())
+        async with pool.acquire() as conn:
+            saved = await carrier.set_typed(conn, MINE, CARRIER, [("steel", 5000), ("titanium", 100)], typed_at)
+        # The whole morning again, and then one transfer from before the figure was typed.
+        await send(client, key, the_morning())
+        await send(client, key, before)
+        typed_only = stock(database)
+        await send(client, key, after)
+        return saved, typed_only
+
+    saved, typed_only = through_the_address(database, scenario)
+    assert saved == 2
+    # Typed goods are set, and no longer flagged; the others are as they were.
+    assert typed_only == {
+        "steel": (5000, "typed", False),
+        "titanium": (100, "typed", False),
+        "polymers": (0, "transfers", True),
+        "foodcartridges": (0, "transfers", True),
+    }
+    # Later transfers add to the typed figure and leave its source alone.
+    assert stock(database)["steel"] == (5250, "typed", False)
+    assert stock(database)["titanium"] == (60, "typed", False)
+    row = database.execute(
+        "SELECT source_at, changed_at FROM v3_private.haul_carrier_stock WHERE symbol = 'steel'").fetchone()
+    assert row[0] == typed_at and row[1] == datetime(2026, 11, 8, 13, 0, tzinfo=timezone.utc)
+
+
+def test_a_typed_figure_is_changed_again_and_never_passes_a_carriers_space(database):
+    async def scenario(client, pool, key):
+        await send(client, key, the_morning())
+        async with pool.acquire() as conn:
+            moment = datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc)
+            await carrier.set_typed(conn, MINE, CARRIER, [("steel", 100)], moment)
+            await carrier.set_typed(conn, MINE, CARRIER, [("steel", 40_000), ("copper", -5)],
+                                    moment.replace(hour=13))
+            return await carrier.newest_carrier(conn, MINE), await carrier.newest_carrier(conn, THEIRS)
+
+    mine, nobodys = through_the_address(database, scenario)
+    assert (mine, nobodys) == (CARRIER, None)
+    assert stock(database)["steel"] == (carrier.CARRIER_CAPACITY_T, "typed", False)
+    assert stock(database)["copper"] == (0, "typed", False)

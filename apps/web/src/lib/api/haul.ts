@@ -2,6 +2,8 @@
 // builds and what each still needs. Offered to the app through ./client,
 // like everything in this folder.
 import type {
+  CarrierFigure,
+  CarrierFiguresSaved,
   HaulAnswer,
   HaulBuild,
   HaulGood,
@@ -19,9 +21,12 @@ import {
   getHaul as getHaulCall,
   getHaulSellers as getHaulSellersCall,
   getHaulSites as getHaulSitesCall,
+  putHaulCarrierStock as putHaulCarrierStockCall,
 } from './generated/sdk.gen';
 
 export type {
+  CarrierFigure,
+  CarrierFiguresSaved,
   HaulAnswer,
   HaulBuild,
   HaulGood,
@@ -109,3 +114,15 @@ export const getHaulSites = async (
   signal?: AbortSignal,
 ): Promise<HaulSitesAnswer> =>
   (await getHaulSitesCall({ throwOnError: true, signal })).data;
+
+/** Keeps what the member typed for what their own carrier holds, good by
+ * good. The journal's later transfers are added to it. */
+export const putCarrierStock = async (
+  goods: readonly CarrierFigure[],
+): Promise<CarrierFiguresSaved> =>
+  (
+    await putHaulCarrierStockCall({
+      body: { goods: [...goods] },
+      throwOnError: true,
+    })
+  ).data;

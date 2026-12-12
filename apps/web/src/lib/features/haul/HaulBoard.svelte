@@ -10,6 +10,7 @@
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import CarrierStockBox from './CarrierStockBox.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import {
     asOf,
@@ -353,6 +354,9 @@
           {/if}
           {#if note}
             <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
+          {/if}
+          {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
+            <CarrierStockBox goods={table.goods} onsaved={refresh} />
           {/if}
           {#if chosenBuild}
             {#key chosenBuild.market_id}
