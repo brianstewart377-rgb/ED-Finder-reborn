@@ -13,9 +13,12 @@ import {
   isOthers,
   isStale,
   lightYears,
+  groupLabel,
   groupTick,
   loadChoices,
+  loadSystemKey,
   matchesText,
+  newestGroup,
   orderedStations,
   padText,
   needsChanged,
@@ -26,6 +29,7 @@ import {
   DEFAULT_OPTIONS,
   percentDone,
   saveChoices,
+  saveSystemKey,
   showsCarrier,
   showsHold,
   siteType,
@@ -427,5 +431,63 @@ describe('the builds of one system', () => {
     expect(groupTick(group, [])).toBe('none');
     expect(groupTick(group, [2])).toBe('some');
     expect(groupTick(group, [1, 2, 9])).toBe('all');
+  });
+
+  it('opens on the system docked at most recently, and on the first when no time can be read', () => {
+    const read = (market_id: number, system_id64: string, read_at: string) =>
+      ({
+        market_id,
+        system_id64,
+        system_name: 'S' + system_id64,
+        read_at,
+      }) as HaulBuild;
+    const groups = systemGroups([
+      read(1, '10', '2026-12-01T10:00:00Z'),
+      read(2, '20', '2026-12-10T10:00:00Z'),
+      read(3, '10', '2026-12-05T10:00:00Z'),
+      read(4, '30', '2026-12-09T10:00:00Z'),
+    ]);
+    // A newer reading anywhere in a system makes it the newest.
+    expect(newestGroup(groups)?.key).toBe('20');
+    expect(newestGroup(groups.slice(0, 1))?.key).toBe('10');
+    const unreadable = systemGroups([
+      read(1, '10', 'soon'),
+      read(2, '20', 'later'),
+    ]);
+    expect(newestGroup(unreadable)?.key).toBe('10');
+    expect(newestGroup([])).toBeNull();
+  });
+
+  it('names a lone build whose system is not known by its site, so two can be told apart', () => {
+    const [known, lone] = systemGroups([
+      build(1, '10', 'Alpha'),
+      { ...build(2, null, null), site_name: 'Kuiper Prospect' } as HaulBuild,
+    ]);
+    expect(groupLabel(known)).toBe('Alpha');
+    expect(groupLabel(lone)).toBe('System not known yet: Kuiper Prospect');
+    expect(groupLabel(systemGroups([build(3, null, null)])[0])).toBe(
+      'System not known yet: Site not named yet',
+    );
+  });
+
+  it('keeps the system looked at on this browser, and nothing when it cannot', () => {
+    localStorage.clear();
+    expect(loadSystemKey(localStorage)).toBeNull();
+    saveSystemKey(localStorage, '148100877195');
+    expect(loadSystemKey(localStorage)).toBe('148100877195');
+    expect(loadSystemKey(null)).toBeNull();
+    expect(() => saveSystemKey(null, 'x')).not.toThrow();
+    const full = {
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    expect(() => saveSystemKey(full, 'x')).not.toThrow();
+    const broken = {
+      getItem: () => {
+        throw new Error('no');
+      },
+    };
+    expect(loadSystemKey(broken)).toBeNull();
   });
 });

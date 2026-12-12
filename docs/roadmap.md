@@ -319,6 +319,13 @@ What was decided on 28 November:
   whose system is not known yet is never hidden. The member's commanders all
   feed one account, so a system claimed by either counts for both. Joining a site to a plan step from the Plan page ("Docked? Build
   it", as Raven Colonial does) is the next change.
+  The same evening the page stopped stacking the systems: a drop-down chooses
+  the system, and only that system's builds are listed (its heading tick-box
+  still counts them all at once). It opens on the system docked at most
+  recently, remembers the last choice in the browser, and is not shown when
+  there is only one system. "Builds you are counting" still adds up every
+  ticked build in any system; each entry in the drop-down says how many of
+  its builds are counted.
 
 | Step | What | State |
 |---|---|---|
