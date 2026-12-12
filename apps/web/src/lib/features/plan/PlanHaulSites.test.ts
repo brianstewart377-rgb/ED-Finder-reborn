@@ -245,6 +245,91 @@ describe("a system's real construction sites, beside its plan", () => {
     expect(localStorage.getItem('edfinder.plan.follow-the-game')).toBe('off');
   });
 
+  describe('saying which step a real site is', () => {
+    const plan = () =>
+      planFor(TWO_SITE_SYSTEM, [
+        step('one', 'Alpha hub', 'planned'),
+        step('two', 'Beta hub', 'planned'),
+        step('gone', 'Gamma hub', 'demolished'),
+      ]);
+
+    it('offers the steps still open, joins the one chosen, and moves the plan on', async () => {
+      const { onstatus } = show(TWO_SITE_SYSTEM, plan());
+      const choose = await screen.findByTestId(
+        `plan-haul-join-${older.market_id}`,
+      );
+      // A demolished step is not offered.
+      expect(
+        within(choose)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual([
+        'Choose a step',
+        'Step 1: Alpha hub (orbital_outpost_commercial)',
+        'Step 2: Beta hub (orbital_outpost_commercial)',
+      ]);
+      await fireEvent.change(choose, { target: { value: 'two' } });
+      const row = screen.getByTestId(`plan-haul-site-${older.market_id}`);
+      expect(
+        within(row).getByRole('button', { name: 'Step 2 of the plan' }),
+      ).toBeTruthy();
+      expect(
+        within(row).queryByTestId(`plan-haul-join-${older.market_id}`),
+      ).toBeNull();
+      // Kept by the site's number, and the plan follows the game at once.
+      expect(
+        JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? ''),
+      ).toEqual({ [String(older.market_id)]: 'two' });
+      await vi.waitFor(() =>
+        expect(onstatus).toHaveBeenCalledWith('two', 'building'),
+      );
+      // The step is taken: the other site is no longer offered it.
+      const other = screen.getByTestId(`plan-haul-join-${newer.market_id}`);
+      expect(
+        within(other)
+          .getAllByRole('option')
+          .map((option) => (option as HTMLOptionElement).value),
+      ).toEqual(['', 'one']);
+    });
+
+    it('remembers it on the next visit, and lets the member take it back', async () => {
+      localStorage.setItem(
+        'edfinder.plan.joined-sites',
+        JSON.stringify({ [String(older.market_id)]: 'one' }),
+      );
+      show(TWO_SITE_SYSTEM, plan());
+      const row = await screen.findByTestId(
+        `plan-haul-site-${older.market_id}`,
+      );
+      expect(
+        within(row).getByRole('button', { name: 'Step 1 of the plan' }),
+      ).toBeTruthy();
+      await fireEvent.click(
+        within(row).getByRole('button', { name: 'Not this step' }),
+      );
+      expect(
+        within(row).getByTestId(`plan-haul-join-${older.market_id}`),
+      ).toBeTruthy();
+      expect(
+        JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? ''),
+      ).toEqual({});
+    });
+
+    it('forgets a step that has left the plan, and falls back to the name', async () => {
+      localStorage.setItem(
+        'edfinder.plan.joined-sites',
+        JSON.stringify({ [String(older.market_id)]: 'not-in-the-plan' }),
+      );
+      show(TWO_SITE_SYSTEM, plan());
+      const row = await screen.findByTestId(
+        `plan-haul-site-${older.market_id}`,
+      );
+      expect(
+        within(row).getByTestId(`plan-haul-join-${older.market_id}`),
+      ).toBeTruthy();
+    });
+  });
+
   it('shows nothing for a system with no sites, a visitor, or when Haul cannot answer', async () => {
     show('10477373803', planFor('10477373803'));
     await vi.waitFor(() => expect(api.getHaulSites).toHaveBeenCalledOnce());

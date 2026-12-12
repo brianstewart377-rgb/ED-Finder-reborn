@@ -15,12 +15,16 @@
   import {
     HAUL_SITES_KEY,
     followsTheGame,
+    loadJoined,
     planStep,
     progressText,
     rememberFollowing,
+    saveJoined,
     sitesIn,
     statusToSet,
     statusWord,
+    stepsToChoose,
+    type JoinedSites,
   } from './haul-sites';
   import type { PlannerModel, PlannerSite } from './model';
 
@@ -29,15 +33,37 @@
     model,
     onstatus,
     onstep,
+    facilityName = (id: string) => id,
   }: {
     systemId: Id64;
     model: PlannerModel;
     onstatus: (siteId: string, status: PlannerSite['status']) => void;
     onstep: (siteId: string) => void;
+    /** A facility's name in the planner's catalogue, for the step list. */
+    facilityName?: (facilityId: string) => string;
   } = $props();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let follow = $state(followsTheGame(storage));
+  // Which step the member has said a real site is, by the site's number.
+  let joined = $state<JoinedSites>(loadJoined(storage));
+
+  function join(marketId: number, stepId: string | null): void {
+    const next = { ...joined };
+    if (stepId) next[String(marketId)] = stepId;
+    else delete next[String(marketId)];
+    joined = next;
+    saveJoined(storage, next);
+  }
+
+  /** "Step 3: Orbital outpost" or "Step 3: Home port (Orbital outpost)". */
+  function stepLabel(index: number): string {
+    const step = model.sites[index];
+    const kind = facilityName(step.facility_id);
+    return step.name
+      ? `Step ${index + 1}: ${step.name} (${kind})`
+      : `Step ${index + 1}: ${kind}`;
+  }
   // What has been moved on since this page opened, for the line under the
   // list, and the moves already made so none is made twice.
   let moved = $state<string[]>([]);
@@ -55,12 +81,14 @@
   );
   const rows = $derived(
     here.map((site) => {
-      const index = planStep(site, model.sites);
+      const index = planStep(site, model.sites, joined);
       const planned = index === null ? null : model.sites[index];
       return {
         site,
         index,
         planned,
+        said: joined[String(site.market_id)] === planned?.site_id,
+        choices: planned ? [] : stepsToChoose(site, model.sites, joined),
         next: planned ? statusToSet(planned.status, site.state) : null,
       };
     }),
@@ -107,6 +135,14 @@
               >
               ({statusWord(planned.status)})
             </span>
+            {#if row.said}
+              <button
+                type="button"
+                class="plan-haul-unjoin"
+                onclick={() => join(row.site.market_id, null)}
+                >Not this step</button
+              >
+            {/if}
             {#if row.next && !follow}
               {@const next = row.next}
               <button
@@ -117,6 +153,25 @@
             {/if}
           {:else}
             <span class="plan-muted">Not in the plan under this name</span>
+            {#if row.choices.length > 0}
+              <label class="plan-haul-join">
+                Which step of the plan is this?
+                <select
+                  data-testid={`plan-haul-join-${row.site.market_id}`}
+                  onchange={(event) => {
+                    join(row.site.market_id, event.currentTarget.value || null);
+                    event.currentTarget.value = '';
+                  }}
+                >
+                  <option value="">Choose a step</option>
+                  {#each row.choices as choice (choice)}
+                    <option value={model.sites[choice].site_id}
+                      >{stepLabel(choice)}</option
+                    >
+                  {/each}
+                </select>
+              </label>
+            {/if}
           {/if}
         </li>
       {/each}
@@ -140,8 +195,8 @@
     </label>
     <p class="plan-muted">
       The game says where each site is and how far along, not what is being
-      built, so a site is matched to the plan by its name. The plan only moves
-      forwards: planned, being built, finished.
+      built, so a site is matched to the plan by its name, or by the step you
+      say it is. The plan only moves forwards: planned, being built, finished.
       <a href={resolve('/haul')}>Open Haul</a> for what each still needs.
     </p>
   </details>

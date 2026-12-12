@@ -793,6 +793,8 @@
       onstatus={(id, status) =>
         change((current) => updateSite(current, id, { status }))}
       onstep={jumpToStep}
+      facilityName={(id) =>
+        facilities.find((facility) => facility.id === id)?.name ?? id}
     />
     <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
       {#each PLAN_TABS as tab (tab.id)}

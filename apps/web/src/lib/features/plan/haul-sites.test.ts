@@ -9,14 +9,17 @@ import {
 import {
   countsText,
   followsTheGame,
+  loadJoined,
   planStep,
   plainName,
   progressText,
   rememberFollowing,
+  saveJoined,
   sitesBySystem,
   sitesIn,
   statusToSet,
   statusWord,
+  stepsToChoose,
 } from './haul-sites';
 import type { PlannerSite } from './model';
 
@@ -140,5 +143,58 @@ describe('whether the plan follows the game', () => {
     };
     expect(followsTheGame(broken)).toBe(true);
     expect(() => rememberFollowing(broken, false)).not.toThrow();
+  });
+});
+
+describe('saying which step a real site is', () => {
+  const site = sites[0];
+  const steps = [
+    planned('one'),
+    planned('two'),
+    planned('three', 'demolished'),
+    planned(plainName(site.site_name) || 'by name'),
+  ];
+
+  it('prefers the step the member said, while it is still in the plan', () => {
+    const said = { [String(site.market_id)]: steps[1].site_id };
+    expect(planStep(site, steps, said)).toBe(1);
+    // A step that has left the plan, or been demolished, is not used.
+    expect(planStep(site, steps, { [String(site.market_id)]: 'gone' })).toBe(
+      planStep(site, steps),
+    );
+    expect(
+      planStep(site, steps, { [String(site.market_id)]: steps[2].site_id }),
+    ).toBe(planStep(site, steps));
+  });
+
+  it('offers every step still in the plan that is not another site’s', () => {
+    expect(stepsToChoose(site, steps, {})).toEqual([0, 1, 3]);
+    expect(stepsToChoose(site, steps, { '123': steps[0].site_id })).toEqual([
+      1, 3,
+    ]);
+    // Its own choice stays on offer, so it can be changed.
+    expect(
+      stepsToChoose(site, steps, {
+        [String(site.market_id)]: steps[0].site_id,
+      }),
+    ).toEqual([0, 1, 3]);
+  });
+
+  it('keeps what was said in this browser, and copes with what cannot be read', () => {
+    localStorage.clear();
+    expect(loadJoined(localStorage)).toEqual({});
+    saveJoined(localStorage, { '5': 'one' });
+    expect(loadJoined(localStorage)).toEqual({ '5': 'one' });
+    localStorage.setItem(
+      'edfinder.plan.joined-sites',
+      JSON.stringify({ '5': 'one', '6': 7 }),
+    );
+    expect(loadJoined(localStorage)).toEqual({ '5': 'one' });
+    for (const kept of ['{not json', '[1]', 'null', '"x"']) {
+      localStorage.setItem('edfinder.plan.joined-sites', kept);
+      expect(loadJoined(localStorage)).toEqual({});
+    }
+    expect(loadJoined(null)).toEqual({});
+    expect(() => saveJoined(null, { '5': 'one' })).not.toThrow();
   });
 });
