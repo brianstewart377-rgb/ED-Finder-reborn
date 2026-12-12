@@ -615,6 +615,44 @@ export type CardWay = {
 };
 
 /**
+ * CarrierFigure
+ */
+export type CarrierFigure = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+};
+
+/**
+ * CarrierFigures
+ */
+export type CarrierFigures = {
+    /**
+     * Goods
+     */
+    goods: Array<CarrierFigure>;
+};
+
+/**
+ * CarrierFiguresSaved
+ */
+export type CarrierFiguresSaved = {
+    /**
+     * Saved
+     */
+    saved: number;
+    /**
+     * At
+     */
+    at: string;
+};
+
+/**
  * ContributionRow
  */
 export type ContributionRow = {
@@ -5213,3 +5251,28 @@ export type GetHaulSellersResponses = {
 };
 
 export type GetHaulSellersResponse = GetHaulSellersResponses[keyof GetHaulSellersResponses];
+
+export type PutHaulCarrierStockData = {
+    body: CarrierFigures;
+    path?: never;
+    query?: never;
+    url: '/api/v1/haul/carrier/stock';
+};
+
+export type PutHaulCarrierStockErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutHaulCarrierStockError = PutHaulCarrierStockErrors[keyof PutHaulCarrierStockErrors];
+
+export type PutHaulCarrierStockResponses = {
+    /**
+     * Successful Response
+     */
+    200: CarrierFiguresSaved;
+};
+
+export type PutHaulCarrierStockResponse = PutHaulCarrierStockResponses[keyof PutHaulCarrierStockResponses];

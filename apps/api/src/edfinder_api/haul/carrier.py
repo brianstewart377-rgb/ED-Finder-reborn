@@ -34,7 +34,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Sequence
 
 from .readings import MAX_TONNES, Refused, _market_id, _whole, symbol_of
 
@@ -148,3 +148,40 @@ async def apply_move(conn: Any, account_id: uuid.UUID, carrier_id: int, symbol: 
         RETURNING true
         """,
         account_id, carrier_id, symbol, change, moment, MAX_TONNES))
+
+
+# A fleet carrier's cargo space, which no figure typed for it may pass.
+CARRIER_CAPACITY_T = 25_000
+
+
+async def newest_carrier(conn: Any, account_id: uuid.UUID) -> Optional[int]:
+    """The number of the member's carrier whose status line was seen last, or
+    None when the journal has named none. A commander owns one carrier; the
+    newest is taken should the tables ever hold more."""
+    return await conn.fetchval(
+        "SELECT carrier_id FROM v3_private.haul_carrier WHERE owner_account_id = $1 "
+        "ORDER BY total_seen_at DESC NULLS LAST, carrier_id LIMIT 1", account_id)
+
+
+async def set_typed(conn: Any, account_id: uuid.UUID, carrier_id: int,
+                    goods: Sequence[tuple[str, int]], moment: datetime) -> int:
+    """Keep what the member typed for each good, as the carrier holds it now.
+    A typed figure replaces whatever was there and starts the good afresh:
+    only transfers made after ``moment`` are added to it, so sending the
+    journal again never moves it back. A transfer stamped before ``moment``
+    is taken to be in the figure already."""
+    symbols = [symbol for symbol, _ in goods]
+    tonnes = [min(max(count, 0), CARRIER_CAPACITY_T) for _, count in goods]
+    rows = await conn.fetch(
+        """
+        INSERT INTO v3_private.haul_carrier_stock AS stock
+               (owner_account_id, carrier_id, symbol, tonnes, source, source_at, changed_at, does_not_add_up)
+        SELECT $1, $2, typed.symbol, typed.tonnes, 'typed', $5, NULL, false
+          FROM unnest($3::text[], $4::integer[]) AS typed(symbol, tonnes)
+        ON CONFLICT (owner_account_id, carrier_id, symbol) DO UPDATE
+           SET tonnes = excluded.tonnes, source = 'typed', source_at = excluded.source_at,
+               changed_at = NULL, does_not_add_up = false
+        RETURNING 1
+        """,
+        account_id, carrier_id, symbols, tonnes, moment)
+    return len(rows)

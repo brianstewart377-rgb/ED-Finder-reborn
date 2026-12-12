@@ -325,6 +325,65 @@ def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(da
     assert session(database, theirs)["carrier_total_t"] is None
 
 
+def test_what_the_member_types_for_their_carrier_is_kept_and_taken_off_what_is_to_buy(database):
+    """The member types what the carrier's cargo screen shows. It needs the
+    carrier to have been seen, every write needs the site's own origin and a
+    sign-in, and it changes nothing of anyone else's."""
+    site = the_site()
+    first, _ = depot_lists()
+    origin = os.environ["CORS_ORIGINS"].split(",")[0].strip()
+    wanted = left_of(first)
+    goods = sorted(wanted, key=lambda symbol: -wanted[symbol])[:2]
+    # Something to type that the depot is not asking for, and the symbol of a good it is.
+    put = {"goods": [{"symbol": goods[0], "tonnes": 1200}, {"symbol": goods[1], "tonnes": 0}]}
+    address = HAUL + "/carrier/stock"
+    mine = {"X-Test-Account": "mine", "Origin": origin}
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        refused = {
+            "nobody": await client.put(address, json=put, headers={"Origin": origin}),
+            "elsewhere": await client.put(address, json=put, headers={
+                "X-Test-Account": "mine", "Origin": "https://elsewhere.invalid"}),
+            "no origin": await client.put(address, json=put, headers={"X-Test-Account": "mine"}),
+            "no carrier yet": await client.put(address, json=put, headers=mine),
+        }
+        database.execute(
+            "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, total_cargo_t, total_seen_at) "
+            "VALUES (%s, 3700000007, 18777, '2026-11-08T10:02:43Z')", (MINE,))
+        wrong = [
+            await client.put(address, json={"goods": []}, headers=mine),
+            await client.put(address, json={"goods": [{"symbol": goods[0], "tonnes": -1}]}, headers=mine),
+            await client.put(address, json={"goods": [{"symbol": goods[0], "tonnes": 25_001}]}, headers=mine),
+            await client.put(address, json={"goods": [{"symbol": "Not A Symbol", "tonnes": 1}]}, headers=mine),
+            await client.put(address, json={"goods": [{"symbol": goods[0], "tonnes": 1},
+                                                      {"symbol": goods[0], "tonnes": 2}]}, headers=mine),
+            await client.put(address, json={"goods": [{"symbol": goods[0], "tonnes": 1, "more": 1}]}, headers=mine),
+        ]
+        before = (await haul(client)).json()
+        saved = await client.put(address, json=put, headers=mine)
+        after = (await haul(client)).json()
+        theirs = (await haul(client, "theirs")).json()
+        return refused, wrong, before, saved, after, theirs
+
+    refused, wrong, before, saved, after, theirs = session(database, scenario)
+    assert {name: answer.status_code for name, answer in refused.items()} == {
+        "nobody": 401, "elsewhere": 403, "no origin": 403, "no carrier yet": 409}
+    assert [answer.status_code for answer in wrong] == [422] * 6
+    # Nothing was kept by any refused write.
+    assert before["carrier_counted_t"] is None
+    assert saved.status_code == 200 and saved.json()["saved"] == 2
+    good = {one["symbol"]: one for one in after["together"]["goods"]}
+    assert good[goods[0]]["carrier"] == 1200 and good[goods[1]]["carrier"] == 0
+    assert good[goods[0]]["to_buy"] == max(0, wanted[goods[0]] - 1200)
+    assert after["carrier_counted_t"] == 1200
+    assert database.execute(
+        "SELECT symbol, tonnes, source FROM v3_private.haul_carrier_stock ORDER BY symbol").fetchall() == sorted(
+            [(goods[0], 1200, "typed"), (goods[1], 0, "typed")])
+    assert theirs["builds"] == [] and theirs["carrier_counted_t"] is None
+
+
 def test_a_colonisation_ship_is_shown_by_its_own_name_and_kind(database):
     """The game names a system's colonisation ship with a key first and
     reports a wrong StationType; the page shows the name and the right kind.

@@ -1,7 +1,12 @@
 // Words and numbers for the Haul page ("Haul — design", step 4). The figures
 // themselves come from the site: the game's own lists, never sums of
 // deliveries.
-import type { HaulBuild, HaulTable } from '$lib/api/client';
+import type {
+  CarrierFigure,
+  HaulBuild,
+  HaulGood,
+  HaulTable,
+} from '$lib/api/client';
 
 const SITE_TYPES: Readonly<Record<string, string>> = {
   SpaceConstructionDepot: 'Orbital site',
@@ -83,9 +88,10 @@ export function showsCarrier(table: HaulTable): boolean {
   );
 }
 
-/** What the page says about how much of the carrier's cargo the journal
- * accounts for, or null when there is nothing to say: the journal gives the
- * carrier's total and each transfer, never what is on it good by good. */
+/** What the page says about how much of the carrier's cargo Haul has, good
+ * by good, or null when there is nothing to say: the journal gives the
+ * carrier's total and each transfer, never what is on it good by good, so
+ * the rest is what the member typed and the transfers since. */
 export function carrierNote(
   total: number | null | undefined,
   counted: number | null | undefined,
@@ -100,7 +106,33 @@ export function carrierNote(
   if (known === 0) {
     return `${first} The journal has shown no transfers to it yet, so nothing is taken off.`;
   }
-  return `${first} The journal accounts for ${tonnes(known)} of it, added up from the transfers it has seen, so more may be on your carrier than shown and "Still to buy" may be too high.`;
+  return `${first} Haul has ${tonnes(known)} of it, from what you typed and the transfers the journal has shown, so more may be on your carrier than shown and "Still to buy" may be too high.`;
+}
+
+/** A fleet carrier's cargo space, in tonnes: the most a figure may be. */
+export const CARRIER_CAPACITY_T = 25_000;
+
+/** What the member typed for their carrier, as figures to keep. Only a good
+ * whose box holds a whole number of tonnes from 0 to a carrier's space, and
+ * that is not the figure already shown, is kept. `unreadable` names the
+ * goods whose box holds something else, so the page can say so. */
+export function typedFigures(
+  goods: readonly HaulGood[],
+  typed: Readonly<Record<string, string>>,
+): { figures: CarrierFigure[]; unreadable: string[] } {
+  const figures: CarrierFigure[] = [];
+  const unreadable: string[] = [];
+  for (const good of goods) {
+    const text = (typed[good.symbol] ?? '').replace(/[,\s]/g, '');
+    if (text === '') continue;
+    const count = /^[0-9]{1,6}$/.test(text) ? Number(text) : NaN;
+    if (!(count <= CARRIER_CAPACITY_T)) {
+      unreadable.push(good.name ?? good.symbol);
+    } else if (count !== (good.carrier ?? 0)) {
+      figures.push({ symbol: good.symbol, tonnes: count });
+    }
+  }
+  return { figures, unreadable };
 }
 
 export function showsHold(table: HaulTable): boolean {
