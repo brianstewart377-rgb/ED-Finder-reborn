@@ -1409,6 +1409,10 @@ export type HaulAnswer = {
      * Carrier Counted T
      */
     carrier_counted_t?: number | null;
+    /**
+     * Claims Known
+     */
+    claims_known?: boolean;
 };
 
 /**
@@ -1444,6 +1448,10 @@ export type HaulBuild = {
      */
     progress: number;
     needs: HaulTable;
+    /**
+     * Mine
+     */
+    mine?: boolean;
 };
 
 /**

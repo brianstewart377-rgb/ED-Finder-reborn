@@ -23,9 +23,11 @@ replaces a newer one, so "send past journals" can send old ones safely.
 The member's own fleet carrier is kept from ``CarrierStats`` and
 ``CargoTransfer`` (haul/carrier.py, step 7).
 
-Only the kinds in ``KINDS`` may be sent. The other kinds there (deliveries,
-claims, and the rest of the carrier and cargo events) are accepted and left
-for later steps; "send past journals" sends them again then.
+The systems the member has claimed are kept from ``ColonisationSystemClaim``
+(haul/claims.py, migration 037), so that the page lists the member's own
+builds. Only the kinds in ``KINDS`` may be sent. The other kinds there
+(deliveries, and the rest of the carrier and cargo events) are accepted and
+left for later steps; "send past journals" sends them again then.
 
 All SQL is parameterised.
 """
@@ -188,7 +190,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
                docked_before: Optional[Mapping[str, Any]] = None) -> Outcome:
     """Keep the readings a batch of journal events holds. Run inside a
     transaction. The events need not be in order; they are taken by time."""
-    from . import carrier  # carrier.py takes its helpers from this module
+    from . import carrier, claims  # these take their helpers from this module
 
     outcome = Outcome(received=len(events))
     timed = []
@@ -228,9 +230,27 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     moves: dict[tuple[datetime, int, str], int] = {}
     transfer_keys: list[list[tuple[datetime, int, str]]] = []
     loadouts: list[tuple[datetime, int]] = []
+    claims_table: Optional[bool] = None
     for moment, position, event in timed:
         kind = event["event"]
         if kind == carrier.CARRIER_STATS:
+            continue
+        if kind == claims.CLAIM:
+            try:
+                claim = claims.claim_of(event)
+            except Refused as refused:
+                outcome.refused += 1
+                outcome.reasons.append("event %d: %s" % (position, refused))
+                continue
+            if claims_table is None:
+                claims_table = await claims.ready(conn)
+            if not claims_table:
+                # Migration 037 is not applied yet: left, as before.
+                outcome.left_for_later += 1
+            elif await claims.keep(conn, account_id, claim, moment):
+                outcome.kept += 1
+            else:
+                outcome.repeated += 1
             continue
         if kind == carrier.LOAD_GAME:
             at_carrier = None

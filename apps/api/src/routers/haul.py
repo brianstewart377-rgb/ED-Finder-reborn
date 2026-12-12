@@ -79,6 +79,9 @@ class HaulBuild(BaseModel):
     # The game's own share done, from 0 to 1.
     progress: float
     needs: HaulTable
+    # In a system the member has claimed. True too when none of their claims
+    # is known yet, or the build's system is not known yet.
+    mine: bool = True
 
 
 class HaulAnswer(BaseModel):
@@ -93,6 +96,9 @@ class HaulAnswer(BaseModel):
     carrier_total_t: Optional[int] = None
     carrier_total_at: Optional[datetime] = None
     carrier_counted_t: Optional[int] = None
+    # Whether any system the member has claimed is known. When false, every
+    # build is listed as theirs.
+    claims_known: bool = False
 
 
 def _table(found: builds.Table) -> HaulTable:
@@ -129,9 +135,9 @@ async def get_haul(
         builds=[HaulBuild(market_id=build.market_id, read_at=build.read_at,
                           system_id64=None if build.system_id64 is None else str(build.system_id64),
                           system_name=build.system_name, site_name=build.site_name, site_type=build.site_type,
-                          progress=build.progress, needs=_table(build.table))
+                          progress=build.progress, needs=_table(build.table), mine=build.mine)
                 for build in found.builds],
-        together=_table(found.together))
+        together=_table(found.together), claims_known=found.claims_known)
 
 
 class HaulSite(BaseModel):

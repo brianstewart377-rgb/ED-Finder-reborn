@@ -30,6 +30,12 @@ It has no `timestamp`; the tests give it one when they send it.
 
 `tests/test_plugin_events.py` sends them as ED-Finder's EDMC plugin would.
 
+`bgs-tally-system-claim.jsonl`: the game's `ColonisationSystemClaim` line from
+the same BGS-Tally test journal (commit `a1b9491689d0a511d4e7403b26702f7f20766933`,
+MIT), copied unchanged onto one line. It claims the system the colonisation
+ship above is in. It has no `timestamp`; the tests give it one when they send
+it. `tests/test_haul_claims.py` sends it.
+
 `carrier-journal-samples.jsonl`: eight journal lines the game wrote on one
 morning in November 2026 for a fleet carrier: five `CargoTransfer` lines
 (copied unchanged; they name nothing but goods and tonnes) and three

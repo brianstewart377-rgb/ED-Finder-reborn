@@ -10,6 +10,7 @@ import {
   coverText,
   credits,
   fromArrival,
+  isOthers,
   isStale,
   lightYears,
   groupTick,
@@ -32,6 +33,7 @@ import {
   systemGroups,
   tonnes,
   tripsText,
+  visibleBuilds,
 } from './haul';
 
 const utc = { locale: 'en-GB', timeZone: 'UTC' };
@@ -211,6 +213,28 @@ describe('which builds count', () => {
       2, 3,
     ]);
     expect(countedIds([], { '2': true }, today)).toEqual([]);
+  });
+
+  it('does not count a build in a system the member has not claimed, unless they tick it', () => {
+    const own = (market_id: number, read_at: string, mine?: boolean) =>
+      ({ market_id, read_at, mine }) as HaulBuild;
+    const builds = [
+      own(1, '2026-12-11T09:00:00Z', true),
+      own(2, '2026-12-11T09:00:00Z', false),
+      // A build whose system is not known yet is never someone else's.
+      own(3, '2026-12-11T09:00:00Z'),
+    ];
+    expect(isOthers(builds[0])).toBe(false);
+    expect(isOthers(builds[1])).toBe(true);
+    expect(isOthers(builds[2])).toBe(false);
+    expect(countedIds(builds, {}, today)).toEqual([1, 3]);
+    expect(countedIds(builds, { '2': true }, today)).toEqual([1, 2, 3]);
+    expect(visibleBuilds(builds, false).map((one) => one.market_id)).toEqual([
+      1, 3,
+    ]);
+    expect(visibleBuilds(builds, true).map((one) => one.market_id)).toEqual([
+      1, 2, 3,
+    ]);
   });
 
   it('keeps the ticks on this browser, and an empty set when they cannot be read', () => {
