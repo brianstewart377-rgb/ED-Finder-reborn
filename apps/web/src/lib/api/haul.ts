@@ -53,8 +53,22 @@ export interface HaulSellersOptions {
   nearId64: string | null;
 }
 
-export const getHaul = async (signal?: AbortSignal): Promise<HaulAnswer> =>
-  (await getHaulCall({ throwOnError: true, signal })).data;
+/** The member's builds. Every open build is listed; "together" adds up only
+ * the builds in `counted` (market ids), or all of them when it is left out.
+ * An empty list counts none. */
+export const getHaul = async (
+  signal?: AbortSignal,
+  counted?: readonly number[],
+): Promise<HaulAnswer> =>
+  (
+    await getHaulCall({
+      ...(counted === undefined
+        ? {}
+        : { query: { counted: counted.join(',') } }),
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 /** Where to buy what one build still needs ("Haul — design", part 7). */
 export const getHaulSellers = async (

@@ -295,6 +295,14 @@ What was decided on 28 November:
   hold size and what is in its hold.
 - Builds are private, with a switch to share one with all members (a later
   step). Estimates for builds not started yet are a later step.
+- **Which builds count (12 December).** The game only says a site is finished
+  when the member is docked there, so finished builds stayed on the page for
+  ever and the "all together" total grew without end. Each build now has a
+  tick-box. A build not read for 14 days starts unticked and is marked "may
+  be finished"; the member's own ticks are kept in the browser and win over
+  the age. The total adds up only the ticked builds (`counted` on
+  `GET /api/v1/haul`). No table changes. Dropping finished builds by
+  themselves (for example from the station's own record) is a later change.
 
 | Step | What | State |
 |---|---|---|

@@ -1,8 +1,10 @@
 <script lang="ts">
   // The Haul page ("Haul — design", step 4): the member's unfinished builds,
-  // what each still needs, and all of them together. Every figure is the
-  // game's own list from the member's newest docking at the site, sent by
-  // ED-Finder's EDMC plugin.
+  // what each still needs, and the ones they count added up together. Every
+  // figure is the game's own list from the member's newest docking at the
+  // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
+  // is finished unless the member is docked there, so builds not read for a
+  // fortnight start unticked, and the member ticks what counts.
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
@@ -12,12 +14,18 @@
   import {
     asOf,
     buildNames,
+    countedIds,
+    isStale,
+    loadChoices,
     percentDone,
+    saveChoices,
     showsCarrier,
     showsHold,
     siteType,
+    STALE_AFTER_DAYS,
     tonnes,
     tripsText,
+    type CountChoices,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
 
@@ -35,8 +43,14 @@
   let chosen = $state<number | 'all'>('all');
   let wasAuthenticated = false;
   let generation = 0;
+  // What the member has ticked or unticked, kept in this browser.
+  const storage = typeof localStorage === 'undefined' ? null : localStorage;
+  let choices = $state<CountChoices>(loadChoices(storage));
+  // When the builds were read from the site, for "not read for a fortnight".
+  let now = $state(new Date());
 
   const builds = $derived(answer?.builds ?? []);
+  const counted = $derived(countedIds(builds, choices, now));
   const chosenBuild = $derived(
     chosen === 'all'
       ? null
@@ -70,8 +84,17 @@
     loading = true;
     problem = null;
     try {
-      const next = await getHaul();
+      let next = await getHaul();
       if (mine !== generation) return;
+      const when = new Date();
+      // Every open build is listed, but the total adds up only those that
+      // count: ask again when that is fewer than all of them.
+      const wanted = countedIds(next.builds, choices, when);
+      if (wanted.length !== next.builds.length) {
+        next = await getHaul(undefined, wanted);
+        if (mine !== generation) return;
+      }
+      now = when;
       answer = next;
       notReady = false;
       if (
@@ -85,6 +108,22 @@
       else problem = explain(cause);
     } finally {
       if (mine === generation) loading = false;
+    }
+  }
+
+  /** Ticks or unticks a build, keeps the choice, and adds up again. */
+  async function count(marketId: number, on: boolean): Promise<void> {
+    choices = { ...choices, [String(marketId)]: on };
+    saveChoices(storage, choices);
+    const mine = ++generation;
+    try {
+      const next = await getHaul(undefined, countedIds(builds, choices, now));
+      if (mine !== generation) return;
+      answer = next;
+      problem = null;
+    } catch (cause) {
+      if (mine !== generation) return;
+      problem = explain(cause);
     }
   }
 
@@ -174,16 +213,28 @@
               onclick={() => (chosen = 'all')}
               data-testid="haul-all"
             >
-              <strong>All builds together</strong>
+              <strong>Builds you are counting</strong>
               <span
-                >{builds.length === 1 ? '1 build' : `${builds.length} builds`}
+                >{counted.length} of {builds.length === 1
+                  ? '1 build'
+                  : `${builds.length} builds`}
                 · {tonnes(answer.together.left_t)} still needed</span
               >
             </button>
           </li>
           {#each builds as build (build.market_id)}
             {@const names = buildNames(build)}
-            <li>
+            <li class="haul-row">
+              <label class="haul-count">
+                <input
+                  type="checkbox"
+                  checked={counted.includes(build.market_id)}
+                  onchange={(event) =>
+                    void count(build.market_id, event.currentTarget.checked)}
+                  data-testid={`haul-count-${build.market_id}`}
+                />
+                <span class="sr-only">Count {names.site} in the total</span>
+              </label>
               <button
                 type="button"
                 class="haul-build"
@@ -209,6 +260,11 @@
                   )} still needed
                 </span>
                 <small>{asOf(build.read_at)}</small>
+                {#if isStale(build.read_at, now)}
+                  <small class="haul-stale" data-testid="haul-stale"
+                    >Not read for over {STALE_AFTER_DAYS} days: it may be finished.</small
+                  >
+                {/if}
               </button>
             </li>
           {/each}
@@ -217,7 +273,7 @@
       {#if table}
         <section class="haul-needs" aria-labelledby="haul-needs-heading">
           <h2 id="haul-needs-heading">
-            {chosenBuild ? buildTitle(chosenBuild) : 'All builds together'}
+            {chosenBuild ? buildTitle(chosenBuild) : 'Builds you are counting'}
           </h2>
           <p class="state-copy">
             {#if chosenBuild}
@@ -225,8 +281,8 @@
                 chosenBuild.read_at,
               )}.
             {:else}
-              Every build's list added up. What is on your carrier and in your
-              hold is counted once.
+              The builds you have ticked on the left, added up. What is on your
+              carrier and in your hold is counted once.
             {/if}
           </p>
           {#if table.goods.length === 0}
@@ -329,6 +385,38 @@
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .haul-row {
+    position: relative;
+  }
+  .haul-row .haul-build {
+    padding-right: 2.75rem;
+  }
+  .haul-count {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.9rem;
+    display: flex;
+    cursor: pointer;
+  }
+  .haul-count input {
+    width: 1.1rem;
+    height: 1.1rem;
+    cursor: pointer;
+  }
+  .haul-stale {
+    color: var(--warn, var(--text-muted));
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
   .haul-build {
     display: grid;

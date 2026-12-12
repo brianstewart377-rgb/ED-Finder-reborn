@@ -28,7 +28,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Collection, Mapping, Optional, Sequence
 
 
 @dataclass(frozen=True)
@@ -206,10 +206,17 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) 
     return found
 
 
-async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> Haul:
-    """The member's builds, each with its newest reading, and all of them
-    together. ``galaxy_schema`` is the published galaxy's schema, for the
-    systems' names, or None."""
+async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
+               counted: Optional[Collection[int]] = None) -> Haul:
+    """The member's builds, each with its newest reading, and the ones they
+    count together. ``galaxy_schema`` is the published galaxy's schema, for the
+    systems' names, or None.
+
+    Every open build is listed. "Together" adds up only the builds in
+    ``counted`` (by market id), or all of them when it is None: a member's
+    list keeps sites they docked at months ago, and the game says nothing when
+    a site is finished unless they were docked there at the time. An id that is
+    not one of the member's open builds is ignored."""
     readings = await conn.fetch(NEWEST_READINGS_SQL, account_id)
     open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
@@ -243,8 +250,9 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
               table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t))
         for row in open_ones]
-    together = table(added_up([needs_of[row["market_id"]] for row in open_ones]), names, carrier, hold,
-                     hold_size_t)
+    together = table(added_up([needs_of[row["market_id"]] for row in open_ones
+                               if counted is None or row["market_id"] in counted]),
+                     names, carrier, hold, hold_size_t)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
                 carrier_at, builds, together)
 

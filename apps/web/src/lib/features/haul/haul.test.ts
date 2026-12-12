@@ -4,9 +4,12 @@ import {
   ageText,
   asOf,
   buildNames,
+  countedIds,
   credits,
   fromArrival,
+  isStale,
   lightYears,
+  loadChoices,
   padText,
   needsChanged,
   rememberOptions,
@@ -15,9 +18,11 @@ import {
   rememberedSearch,
   DEFAULT_OPTIONS,
   percentDone,
+  saveChoices,
   showsCarrier,
   showsHold,
   siteType,
+  STALE_AFTER_DAYS,
   tonnes,
   tripsText,
 } from './haul';
@@ -168,5 +173,60 @@ describe('the Haul page’s words and numbers', () => {
         { symbol: 'polymers', to_buy: 20 },
       ]),
     ).toBe(true);
+  });
+});
+
+describe('which builds count', () => {
+  // Only the market id and the time of the newest reading matter here.
+  const build = (market_id: number, read_at: string) =>
+    ({ market_id, read_at }) as HaulBuild;
+  const today = new Date('2026-12-12T12:00:00Z');
+
+  it('calls a build stale once its newest reading is over a fortnight old', () => {
+    expect(STALE_AFTER_DAYS).toBe(14);
+    expect(isStale('2026-11-28T12:00:00Z', today)).toBe(false);
+    expect(isStale('2026-11-28T11:59:00Z', today)).toBe(true);
+    expect(isStale('2026-12-12T11:00:00Z', today)).toBe(false);
+    // A time that is not a time is never called stale.
+    expect(isStale('soon', today)).toBe(false);
+    expect(isStale(null, today)).toBe(false);
+  });
+
+  it('counts the builds read lately, and the member’s own tick beats the age', () => {
+    const builds = [
+      build(1, '2026-12-11T09:00:00Z'),
+      build(2, '2026-10-01T09:00:00Z'),
+      build(3, '2026-12-01T09:00:00Z'),
+      build(4, '2026-07-10T16:32:00Z'),
+    ];
+    expect(countedIds(builds, {}, today)).toEqual([1, 3]);
+    expect(countedIds(builds, { '2': true, '1': false }, today)).toEqual([
+      2, 3,
+    ]);
+    expect(countedIds([], { '2': true }, today)).toEqual([]);
+  });
+
+  it('keeps the ticks on this browser, and an empty set when they cannot be read', () => {
+    localStorage.clear();
+    expect(loadChoices(localStorage)).toEqual({});
+    saveChoices(localStorage, { '7': true, '9': false });
+    expect(loadChoices(localStorage)).toEqual({ '7': true, '9': false });
+    localStorage.setItem(
+      'edfinder.haul.counted',
+      JSON.stringify({ '7': true, '8': 'yes', '9': 1 }),
+    );
+    expect(loadChoices(localStorage)).toEqual({ '7': true });
+    for (const kept of ['{not json', '[true]', '"yes"', 'null']) {
+      localStorage.setItem('edfinder.haul.counted', kept);
+      expect(loadChoices(localStorage)).toEqual({});
+    }
+    expect(loadChoices(null)).toEqual({});
+    expect(() => saveChoices(null, { '7': true })).not.toThrow();
+    const full = {
+      setItem: () => {
+        throw new Error('full');
+      },
+    };
+    expect(() => saveChoices(full, { '7': true })).not.toThrow();
   });
 });

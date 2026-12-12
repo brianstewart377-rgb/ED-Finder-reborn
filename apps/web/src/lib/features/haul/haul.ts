@@ -122,6 +122,74 @@ export function padText(pad: string | null | undefined): string {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** The game says nothing when a site is finished unless the member is docked
+ * there at the time, so a build last read this long ago is probably done. */
+export const STALE_AFTER_DAYS = 14;
+
+/** Whether a build's newest reading is older than a fortnight. */
+export function isStale(
+  readAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!readAt) return false;
+  const date = new Date(readAt);
+  if (Number.isNaN(date.valueOf())) return false;
+  return now.valueOf() - date.valueOf() > STALE_AFTER_DAYS * DAY;
+}
+
+/** What the member has ticked or unticked, by market id. A build with no entry
+ * counts unless it is stale. */
+export type CountChoices = Record<string, boolean>;
+
+/** The market ids of the builds that count: the member's own tick where there
+ * is one, otherwise every build that is not stale. */
+export function countedIds(
+  builds: readonly HaulBuild[],
+  choices: CountChoices,
+  now: Date = new Date(),
+): number[] {
+  return builds
+    .filter(
+      (build) =>
+        choices[String(build.market_id)] ?? !isStale(build.read_at, now),
+    )
+    .map((build) => build.market_id);
+}
+
+const CHOICES_KEY = 'edfinder.haul.counted';
+
+/** The ticks kept in this browser; empty when none, or when what is kept
+ * cannot be read. */
+export function loadChoices(
+  storage: Pick<Storage, 'getItem'> | null | undefined,
+): CountChoices {
+  try {
+    const raw = storage?.getItem(CHOICES_KEY);
+    if (!raw) return {};
+    const found: unknown = JSON.parse(raw);
+    if (!found || typeof found !== 'object' || Array.isArray(found)) return {};
+    return Object.fromEntries(
+      Object.entries(found).filter(
+        (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the ticks in this browser. Does nothing when it cannot. */
+export function saveChoices(
+  storage: Pick<Storage, 'setItem'> | null | undefined,
+  choices: CountChoices,
+): void {
+  try {
+    storage?.setItem(CHOICES_KEY, JSON.stringify(choices));
+  } catch {
+    // Private windows and full storage: the ticks last until the page closes.
+  }
+}
+
 /** How old a market's figures are: "today", "1 day old", "45 days old".
  * Empty when the time is not a time. */
 export function ageText(

@@ -179,6 +179,56 @@ def test_all_builds_together_adds_up_what_each_has_left(database):
     assert together["trips"] == math.ceil(sum(summed.values()) / 257)
 
 
+def test_together_adds_up_only_the_builds_the_member_counts(database):
+    """A member's list keeps sites docked at long ago, and the game says
+    nothing when a site is finished unless they were docked there. So the
+    member picks the builds that count: every build stays listed, and only
+    "together" changes."""
+    site, first, second, _ = two_builds(database)
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        other = copy.deepcopy(second)
+        other["timestamp"] = "2025-04-11T11:00:00Z"
+        await send(client, key, [other])
+        asked = {}
+        # The first list was read on the real site, so its build is the site's.
+        for name, counted in (("one", str(site["id"])),
+                              ("none", ""),
+                              ("both", "%d,%d" % (site["id"], second["MarketID"])),
+                              # An id that is not one of the member's builds counts for nothing.
+                              ("stranger", "%d,1" % site["id"])):
+            asked[name] = (await client.get(HAUL, params={"counted": counted},
+                                            headers={"X-Test-Account": "mine"})).json()
+        asked["all"] = (await haul(client)).json()
+        return asked
+
+    asked = session(database, scenario)
+    wanted = left_of(first)
+    assert {good["symbol"]: good["left"] for good in asked["one"]["together"]["goods"]} == wanted
+    assert asked["one"]["together"]["left_t"] == sum(wanted.values())
+    # Every build is still listed, with its own needs, whatever is counted.
+    for answer in asked.values():
+        assert len(answer["builds"]) == 2
+    assert asked["one"]["builds"] == asked["all"]["builds"]
+    assert asked["none"]["together"]["goods"] == [] and asked["none"]["together"]["left_t"] == 0
+    assert asked["stranger"]["together"] == asked["one"]["together"]
+    # Counting both is the same as not saying.
+    assert asked["both"]["together"] == asked["all"]["together"]
+
+
+def test_the_counted_list_must_be_ids_separated_by_commas(database):
+    async def scenario(client, key):
+        bad = []
+        for counted in ("abc", "1,,2", "1;2", "-5", "1, 2"):
+            bad.append((await client.get(HAUL, params={"counted": counted},
+                                         headers={"X-Test-Account": "mine"})).status_code)
+        return bad
+
+    assert session(database, scenario) == [422] * 5
+
+
 def test_a_build_the_game_marks_complete_drops_off(database):
     site = the_site()
     first, _ = depot_lists()
