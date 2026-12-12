@@ -10,6 +10,7 @@
     ECONOMY_CHANGE_THRESHOLD,
     economyPercent,
     economyTotal,
+    groupEconomyNotes,
     type EconomyWhySelection,
   } from './economy-presentation';
 
@@ -68,16 +69,38 @@
       plan now.
     </p>
   {/if}
-  {#if currentEvaluation && currentEvaluation.economies.notes.length > 0}
-    <ul class="economy-notes" aria-label="Economy notes">
-      {#each currentEvaluation.economies.notes as note, index (index)}
-        <li>
-          {#if note.site_id}<strong
-              >{`${siteNames[note.site_id] || note.site_id}: `}</strong
-            >{/if}{note.message}
-        </li>
-      {/each}
-    </ul>
+  {#if currentEvaluation}
+    {@const grouped = groupEconomyNotes(currentEvaluation.economies.notes)}
+    {#if grouped.listed.length > 0}
+      <ul class="economy-notes" aria-label="Economy notes">
+        {#each grouped.listed as note, index (index)}
+          <li>
+            {#if note.site_id}<strong
+                >{`${siteNames[note.site_id] || note.site_id}: `}</strong
+              >{/if}{note.message}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if grouped.unknown.length > 0}
+      <details class="economy-unknowns" data-economy-unknowns>
+        <summary>
+          Some facts about this system's bodies are not known ({grouped.unknownTotal}
+          {grouped.unknownTotal === 1 ? 'note' : 'notes'})
+        </summary>
+        <p class="muted">The figures are worked out without them.</p>
+        <ul aria-label="Facts not known">
+          {#each grouped.unknown as line (line.message)}
+            <li>
+              {line.message}
+              {#if line.count > 1}<span class="muted"
+                  >({line.count} bodies)</span
+                >{/if}
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {/if}
   {/if}
   {#if bodies.economy_facts_generation_id == null}
     <p class="muted">This system's economy data is not available yet.</p>
@@ -89,10 +112,10 @@
     <p class="muted">Add a port to see its economies.</p>
   {:else}
     <p class="muted">
-      Each economy uses the returned strength (1 = 100%). Underlined changes
-      mark economies that appear, disappear or change by more than {ECONOMY_CHANGE_THRESHOLD}
-      percentage points. Focus or hover a segment for its breakdown; activate it to
-      open Why.
+      Each bar segment is one economy, at its own strength. An underlined change
+      is an economy that appears, disappears or moves by more than {ECONOMY_CHANGE_THRESHOLD}
+      percentage points. Hover or focus a segment for its breakdown; press it to open
+      Why.
     </p>
     <div class="economy-ports">
       {#each ports as site (site.site_id)}
@@ -116,7 +139,9 @@
                 >Primary Port</span
               >{/if}
           </h3>
-          <p class="muted">Shared bar scale: 0–{economyPercent(scale)}.</p>
+          <p class="muted">
+            Both bars use the same scale, up to {economyPercent(scale)}.
+          </p>
           <div class="economy-views">
             <EconomyBar
               siteId={site.site_id}
@@ -188,5 +213,16 @@
     padding-left: 1.25rem;
     font-size: 0.85rem;
     line-height: 1.6;
+  }
+  .economy-unknowns {
+    margin: 0.5rem 0;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .economy-unknowns summary {
+    cursor: pointer;
+  }
+  .economy-unknowns ul {
+    padding-left: 1.25rem;
   }
 </style>

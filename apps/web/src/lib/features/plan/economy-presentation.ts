@@ -1,4 +1,4 @@
-import type { EconomyItemV1, EconomyV1 } from '$lib/api';
+import type { EconomyItemV1, EconomyNoteV1, EconomyV1 } from '$lib/api';
 
 export interface EconomyWhySelection {
   siteId: string;
@@ -78,4 +78,44 @@ export function economyRuleIds(
         .flatMap((economy) => economy.items.flatMap((item) => item.rule_ids)),
     ),
   ];
+}
+
+export interface UnknownFactLine {
+  message: string;
+  /** How many notes said it: one per body that lacks the fact. */
+  count: number;
+}
+
+export interface GroupedEconomyNotes {
+  /** Notes worth reading one by one, in the order the engine gave them. */
+  listed: EconomyNoteV1[];
+  /** The "this fact is not known" notes, each message once with a count. */
+  unknown: UnknownFactLine[];
+  /** How many "not known" notes there were before they were grouped. */
+  unknownTotal: number;
+}
+
+/**
+ * The engine says "volcanism is unknown" once for every body that lacks it,
+ * so a system with eighteen such bodies gave dozens of near-identical lines.
+ * The "unknown_" notes are grouped by message; every other note stays as it is.
+ */
+export function groupEconomyNotes(
+  notes: readonly EconomyNoteV1[],
+): GroupedEconomyNotes {
+  const listed: EconomyNoteV1[] = [];
+  const counts = new Map<string, number>();
+  for (const note of notes) {
+    if (note.code.startsWith('unknown_')) {
+      counts.set(note.message, (counts.get(note.message) ?? 0) + 1);
+    } else {
+      listed.push(note);
+    }
+  }
+  const unknown = [...counts].map(([message, count]) => ({ message, count }));
+  return {
+    listed,
+    unknown,
+    unknownTotal: unknown.reduce((total, line) => total + line.count, 0),
+  };
 }

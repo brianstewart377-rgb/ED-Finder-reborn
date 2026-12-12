@@ -127,15 +127,17 @@ describe('port economy bars', () => {
         name: 'After plan: Extraction 150%. Open economy rules.',
       }),
     ).toHaveStyle('width: 66.66666666666666%');
-    expect(screen.getByText('Shared bar scale: 0–225%.')).toBeVisible();
+    expect(
+      screen.getByText('Both bars use the same scale, up to 225%.'),
+    ).toBeVisible();
     expect(
       screen.getByText(
-        'Returned shares total 225%, not 100%. Values are shown as returned, without normalizing.',
+        'These strengths add up to 225%, not 100%. Each economy is shown at its own strength, not as a share of the port.',
       ),
     ).toBeVisible();
     expect(
       screen.getByText(
-        'Returned shares total 150%, not 100%. Values are shown as returned, without normalizing.',
+        'These strengths add up to 150%, not 100%. Each economy is shown at its own strength, not as a share of the port.',
       ),
     ).toBeVisible();
   });
@@ -176,6 +178,60 @@ describe('port economy bars', () => {
     ))
       expect(segment).not.toHaveAttribute('data-economy-change');
     expect(screen.getByText(/more than 5 percentage points/)).toBeVisible();
+  });
+
+  it('shows each "not known" note once with a count, folded away, and keeps other notes listed', () => {
+    const data = fixture();
+    // The engine's own wording (apps/api/src/cpe/economy.py), once per body.
+    const volcanism = 'Volcanism is unknown; no volcanism modifier applied.';
+    const tidal = 'Tidal lock is unknown; treated as false.';
+    data.evaluation.economies.notes = [
+      ...['1', '2', '3'].map((body_ref) => ({
+        code: 'unknown_volcanism',
+        site_id: null,
+        body_ref,
+        message: volcanism,
+      })),
+      {
+        code: 'unknown_tidal_lock',
+        site_id: null,
+        body_ref: '1',
+        message: tidal,
+      },
+      {
+        code: 'MISSING_FACTS',
+        site_id: 'site-1',
+        body_ref: '1',
+        message: 'The reserve level is unknown.',
+      },
+    ];
+    const { container } = render(EconomyBars, data);
+    const folded = container.querySelector(
+      'details[data-economy-unknowns]',
+    ) as HTMLDetailsElement;
+    expect(folded).not.toBeNull();
+    expect(folded.open).toBe(false);
+    expect(folded.querySelector('summary')).toHaveTextContent(
+      "Some facts about this system's bodies are not known (4 notes)",
+    );
+    const lines = within(folded).getByRole('list', {
+      name: 'Facts not known',
+    });
+    expect(within(lines).getAllByRole('listitem')).toHaveLength(2);
+    expect(lines).toHaveTextContent(`${volcanism} (3 bodies)`);
+    expect(lines).toHaveTextContent(tidal);
+    expect(lines).not.toHaveTextContent(`${tidal} (`);
+    expect(
+      screen.getByRole('list', { name: 'Economy notes' }),
+    ).toHaveTextContent('Colony site 1: The reserve level is unknown.');
+    expect(
+      screen.getByRole('list', { name: 'Economy notes' }),
+    ).not.toHaveTextContent('Volcanism');
+  });
+
+  it('shows no folded section when there are no "not known" notes', () => {
+    const { container } = render(EconomyBars, fixture());
+    expect(container.querySelector('[data-economy-unknowns]')).toBeNull();
   });
 
   it('shows the unavailable-generation message and evaluate notes without any bars', () => {

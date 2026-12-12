@@ -113,8 +113,8 @@
     </ul>
     {#if Math.abs(total - 1) > 1e-9}
       <p class="muted" data-economy-total-note>
-        Returned shares total {economyPercent(total)}, not 100%. Values are
-        shown as returned, without normalizing.
+        These strengths add up to {economyPercent(total)}, not 100%. Each
+        economy is shown at its own strength, not as a share of the port.
       </p>
     {/if}
     {#if active}
