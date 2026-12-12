@@ -105,6 +105,11 @@ function tableOf(goods: HaulGood[], hold: number | null): HaulTable {
   };
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+const ago = (days: number): string =>
+  new Date(Date.now() - days * DAY).toISOString();
+
+// Both builds were read an hour ago, so both count by default.
 function answerFor(hold: number | null): HaulAnswer {
   const [first, second] = depots;
   return {
@@ -115,7 +120,7 @@ function answerFor(hold: number | null): HaulAnswer {
     builds: [
       {
         market_id: second.MarketID,
-        read_at: second.timestamp,
+        read_at: ago(1 / 24),
         system_id64: null,
         system_name: null,
         site_name: null,
@@ -125,7 +130,7 @@ function answerFor(hold: number | null): HaulAnswer {
       },
       {
         market_id: first.MarketID,
-        read_at: first.timestamp,
+        read_at: ago(1 / 24),
         system_id64: null,
         system_name: 'Col 285 Sector BW-U c3-5',
         site_name: null,
@@ -268,6 +273,93 @@ describe('the Haul page', () => {
       '0 t',
       `${changed.to_buy.toLocaleString()} t`,
     ]);
+  });
+
+  // The first build was read yesterday, the second 40 days ago.
+  function oneRecentOneOld(): HaulAnswer {
+    const answer = answerFor(257);
+    answer.builds[0] = { ...answer.builds[0], read_at: ago(1) };
+    answer.builds[1] = { ...answer.builds[1], read_at: ago(40) };
+    return answer;
+  }
+
+  it('asks once, and counts every build, when all were read lately', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(api.getHaul).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.getHaul).mock.calls[0]).toEqual([]);
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
+    expect(screen.queryByTestId('haul-stale')).toBeNull();
+  });
+
+  it('starts a build not read for a fortnight unticked, and says it may be finished', async () => {
+    const answer = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const recent = await screen.findByTestId(
+      `haul-count-${answer.builds[0].market_id}`,
+    );
+    const old = screen.getByTestId(`haul-count-${answer.builds[1].market_id}`);
+    expect(recent).toBeChecked();
+    expect(old).not.toBeChecked();
+    // Both builds stay listed; one is marked.
+    expect(screen.getByTestId('haul-stale')).toHaveTextContent(
+      'Not read for over 14 days: it may be finished.',
+    );
+    expect(screen.getAllByTestId('haul-stale')).toHaveLength(1);
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 2 builds');
+    // The total was asked for again, adding up the recent build alone.
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.getHaul).mock.calls[1][1]).toEqual([
+      answer.builds[0].market_id,
+    ]);
+  });
+
+  it('adds up again when a build is ticked or unticked, and keeps the choice', async () => {
+    const answer = oneRecentOneOld();
+    const [recentId, oldId] = answer.builds.map((build) => build.market_id);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await fireEvent.click(await screen.findByTestId(`haul-count-${oldId}`));
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([
+        recentId,
+        oldId,
+      ]),
+    );
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
+    await fireEvent.click(screen.getByTestId(`haul-count-${recentId}`));
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([oldId]),
+    );
+    expect(
+      JSON.parse(localStorage.getItem('edfinder.haul.counted') ?? ''),
+    ).toEqual({ [String(oldId)]: true, [String(recentId)]: false });
+
+    // Next visit: the member's own ticks win over how old a reading is.
+    cleanup();
+    vi.mocked(api.getHaul).mockClear();
+    render(HaulBoard);
+    expect(await screen.findByTestId(`haul-count-${oldId}`)).toBeChecked();
+    expect(screen.getByTestId(`haul-count-${recentId}`)).not.toBeChecked();
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.getHaul).mock.calls[1][1]).toEqual([oldId]);
+  });
+
+  it('counts none when every build is unticked', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    for (const build of answer.builds) {
+      await fireEvent.click(
+        await screen.findByTestId(`haul-count-${build.market_id}`),
+      );
+    }
+    await waitFor(() =>
+      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([]),
+    );
+    expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
   });
 
   it('says how to start when there are no builds', async () => {

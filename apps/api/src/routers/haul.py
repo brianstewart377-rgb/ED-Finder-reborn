@@ -96,15 +96,23 @@ def _table(found: builds.Table) -> HaulTable:
 
 
 @router.get("", response_model=HaulAnswer, operation_id="getHaul")
-async def get_haul(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> HaulAnswer:
+async def get_haul(
+    request: Request,
+    counted: Optional[str] = Query(
+        None, max_length=8000, pattern=r"^([0-9]+(,[0-9]+)*)?$",
+        description="Market ids of the builds that 'together' adds up, comma separated. "
+                    "Absent: all of them. Empty: none."),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulAnswer:
     user = await get_request_user(request)
     if user is None:
         raise HTTPException(401, "Sign-in required")
+    only = None if counted is None else {int(one) for one in counted.split(",") if one}
     galaxy = await current_generation_schema(pool)
     async with pool.acquire() as conn:
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
-        found = await builds.load(conn, user.account_id, galaxy)
+        found = await builds.load(conn, user.account_id, galaxy, only)
     return HaulAnswer(
         hold_size_t=found.hold_size_t, hold_size_at=found.hold_size_at, hold_at=found.hold_at,
         carrier_at=found.carrier_at,

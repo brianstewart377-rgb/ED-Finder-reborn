@@ -5080,9 +5080,25 @@ export type DownloadPluginResponses = {
 export type GetHaulData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Counted
+         *
+         * Market ids of the builds that 'together' adds up, comma separated. Absent: all of them. Empty: none.
+         */
+        counted?: string | null;
+    };
     url: '/api/v1/haul';
 };
+
+export type GetHaulErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulError = GetHaulErrors[keyof GetHaulErrors];
 
 export type GetHaulResponses = {
     /**
