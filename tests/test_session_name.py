@@ -83,6 +83,39 @@ def test_the_name_at_the_top_is_the_commander_who_signed_in_last(database, one_l
     assert through_the_routes(database, scenario) == [FIRST, SECOND, FIRST, SECOND]
 
 
+def test_the_session_lists_every_commander_of_the_account_in_a_steady_order(database, one_login):
+    async def scenario(client, pool):
+        listed = []
+        for number, name in ((one_login.first, FIRST), (one_login.second, SECOND),
+                             (one_login.first, FIRST), (one_login.second, SECOND)):
+            one_login.customer_id, one_login.name = number, name
+            signed_in = await plain_sign_in(client, pool)
+            answer = await client.get(SESSION, headers={"Cookie": the_session_cookie(signed_in)})
+            listed.append(answer.json()["user"]["commander_names"])
+        return listed
+
+    # One commander at the first sign-in, both after; the order never follows who signed in last.
+    assert through_the_routes(database, scenario) == [[FIRST], [FIRST, SECOND], [FIRST, SECOND], [FIRST, SECOND]]
+
+
+def test_a_commander_whose_access_was_taken_away_is_not_listed(database, one_login):
+    async def scenario(client, pool):
+        for number, name in ((one_login.first, FIRST), (one_login.second, SECOND)):
+            one_login.customer_id, one_login.name = number, name
+            signed_in = await plain_sign_in(client, pool)
+        cookie = the_session_cookie(signed_in)
+        async with pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE v3_identity.account_commander_access SET revoked_at = now() "
+                "WHERE commander_id = (SELECT commander_id FROM v3_identity.commander_external_identity "
+                "WHERE subject = $1)",
+                f"F{one_login.second}")
+        answer = await client.get(SESSION, headers={"Cookie": cookie})
+        return answer.json()["user"]["commander_names"]
+
+    assert through_the_routes(database, scenario) == [FIRST]
+
+
 def test_the_sign_in_itself_names_the_commander_who_just_signed_in(database, one_login):
     async def scenario(client, pool):
         named = []
@@ -102,6 +135,6 @@ def test_a_login_with_one_commander_still_shows_that_commander(database, one_log
         one_login.name = FIRST
         signed_in = await plain_sign_in(client, pool)
         answer = await client.get(SESSION, headers={"Cookie": the_session_cookie(signed_in)})
-        return answer.json()["user"]["commander_name"]
+        return answer.json()["user"]["commander_name"], answer.json()["user"]["commander_names"]
 
-    assert through_the_routes(database, scenario) == FIRST
+    assert through_the_routes(database, scenario) == (FIRST, [FIRST])

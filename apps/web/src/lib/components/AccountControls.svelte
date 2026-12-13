@@ -6,6 +6,14 @@
 
   let signingOut = $state(false);
 
+  // Every commander the account holds, so nobody has to guess which one is
+  // signed in; an older answer with only one name still shows that name.
+  const names = $derived.by(() => {
+    const user = $auth.user;
+    if (user?.commander_names?.length) return user.commander_names;
+    return user?.commander_name ? [user.commander_name] : [];
+  });
+
   async function signOut() {
     signingOut = true;
     try {
@@ -35,7 +43,13 @@
       aria-current={page.url.pathname === '/account' ? 'page' : undefined}
     >
       <UserRound size={17} aria-hidden="true" />
-      <span>{$auth.user?.commander_name || 'Commander account'}</span>
+      <span class="commander-names" title={names.join(' · ')}>
+        {#each names as name, index (index)}
+          <span>{name}</span>
+        {:else}
+          <span>Commander account</span>
+        {/each}
+      </span>
     </a>
     <button
       class="quiet-button sign-out-button"

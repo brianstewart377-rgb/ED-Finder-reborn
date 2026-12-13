@@ -24,6 +24,9 @@ class AuthenticatedUser:
     is_owner: bool
     recent_auth_at: datetime
     session_id: uuid.UUID
+    # Every commander the account holds, in a steady order; empty when the
+    # lookup did not ask for them.
+    commander_names: tuple[str, ...] = ()
 
     @property
     def recently_authenticated(self) -> bool:
@@ -60,6 +63,7 @@ def user_from_record(record: asyncpg.Record) -> AuthenticatedUser:
         is_owner=bool(record['is_owner']),
         recent_auth_at=record['recent_auth_at'],
         session_id=uuid.UUID(str(record['session_id'])),
+        commander_names=tuple(str(name) for name in (record['commander_names'] or ())),
     )
 
 
@@ -114,6 +118,21 @@ async def load_session(
                     sessions.recent_auth_expires_at,
                     sessions.absolute_expires_at,
                     commander.commander_name,
+                    (
+                        -- Every commander the account holds, in a steady order
+                        -- (not by sign-in time, which changes at each sign-in).
+                        SELECT array_agg(
+                            listed.commander_name
+                            ORDER BY listed.commander_name, listed.commander_id
+                        )
+                        FROM v3_identity.account_commander_access AS listed_access
+                        JOIN v3_identity.commander AS listed
+                          ON listed.commander_id = listed_access.commander_id
+                        WHERE listed_access.account_id = sessions.account_id
+                          AND listed_access.access_role = 'OWNER'
+                          AND listed_access.revoked_at IS NULL
+                          AND listed.commander_state = 'ACTIVE'
+                    ) AS commander_names,
                     EXISTS (
                         SELECT 1
                         FROM v3_identity.account_role AS account_role

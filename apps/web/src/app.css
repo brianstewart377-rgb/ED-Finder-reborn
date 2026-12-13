@@ -380,6 +380,10 @@ h2 {
 .commander-link span {
   overflow-wrap: anywhere;
 }
+.commander-names {
+  display: flex;
+  flex-direction: column;
+}
 .commander-link svg {
   flex-shrink: 0;
 }

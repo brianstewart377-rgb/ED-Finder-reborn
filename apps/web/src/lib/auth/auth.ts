@@ -11,6 +11,8 @@ import { adminToken } from '$lib/persistence/stores';
 export interface AuthUser {
   account_id: string;
   commander_name: string | null;
+  /** Every commander the account holds, in a steady order. */
+  commander_names?: string[];
   is_owner: boolean;
 }
 export interface AuthState {
@@ -49,6 +51,7 @@ export function createAuthStore(
         ? {
             account_id: session.user.account_id,
             commander_name: session.user.commander_name ?? null,
+            commander_names: session.user.commander_names ?? [],
             is_owner: session.user.is_owner,
           }
         : null,

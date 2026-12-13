@@ -32,6 +32,10 @@ export type AuthUserResponse = {
      */
     commander_name?: string | null;
     /**
+     * Commander Names
+     */
+    commander_names?: Array<string>;
+    /**
      * Is Owner
      */
     is_owner: boolean;
