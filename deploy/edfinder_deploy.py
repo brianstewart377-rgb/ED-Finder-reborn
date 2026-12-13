@@ -42,6 +42,7 @@ import json
 import os
 import re
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -60,6 +61,12 @@ DEFAULTS: Dict[str, str] = {
     "EDFINDER_NETWORK": "edfinder-v3-production",
     # File holding the API's settings and secrets. Never printed.
     "EDFINDER_API_ENV_FILE": "/etc/ed-finder/v3-production/api.env",
+    # Folder holding the key that locks the Frontier keys of members who agreed
+    # to the carrier link. Shown to the API read-only, as /run/edfinder-keys.
+    # Must exist and be closed to other users: make it with
+    #   sudo install -d -m 700 -o root -g root /etc/edfinder-keys
+    # It is never copied by the backup (deploy/backup.py).
+    "EDFINDER_KEYS_DIR": "/etc/edfinder-keys",
     # Address the public web server forwards to.
     "EDFINDER_LIVE_BIND": "127.0.0.1:58080",
     # Spare address used to test a release before it goes live.
@@ -85,6 +92,7 @@ DEFAULTS: Dict[str, str] = {
 }
 
 CLIENT_ADDRESS_HEADERS = ("x_real_ip", "cf_connecting_ip")
+KEYS_DIR = re.compile(r"^/[A-Za-z0-9_./-]+$")
 
 REVISION_LABEL = "org.opencontainers.image.revision"
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -129,6 +137,11 @@ class Settings:
         self.web_repository = values["EDFINDER_WEB_REPOSITORY"]
         self.network = values["EDFINDER_NETWORK"]
         self.api_env_file = values["EDFINDER_API_ENV_FILE"]
+        # A full path of plain characters: anything else would be read by
+        # Docker Compose as a volume name, or as part of the mount's options.
+        if not KEYS_DIR.match(values["EDFINDER_KEYS_DIR"]):
+            raise DeployError("EDFINDER_KEYS_DIR must be a full path of letters, digits and . _ - /")
+        self.keys_dir = Path(values["EDFINDER_KEYS_DIR"])
         self.live_bind = values["EDFINDER_LIVE_BIND"]
         self.trial_bind = values["EDFINDER_TRIAL_BIND"]
         self.project = values["EDFINDER_PROJECT"]
@@ -428,6 +441,32 @@ def takeover_concerns(settings: Settings) -> List[str]:
 
 # -- compose --------------------------------------------------------------------
 
+def keys_folder_problem(settings: Settings) -> str:
+    """Why the keys folder cannot be shown to the API, or "" when it can. It must
+    be there before Docker is asked to mount it (Docker would otherwise make it,
+    open to every user), and closed to other users. Its contents are never read."""
+    folder = settings.keys_dir
+    try:
+        mode = folder.stat().st_mode
+    except FileNotFoundError:
+        return ("the keys folder %s is not there. Make it first, with: "
+                "sudo install -d -m 700 -o root -g root %s" % (folder, folder))
+    except OSError as error:
+        return "the keys folder %s cannot be looked at (%s)" % (folder, error.strerror)
+    if not stat.S_ISDIR(mode):
+        return "%s is not a folder" % folder
+    if mode & 0o077:
+        return ("the keys folder %s can be opened by other users on this machine (mode %o). "
+                "Close it with: sudo chmod 700 %s" % (folder, mode & 0o777, folder))
+    return ""
+
+
+def require_keys_folder(settings: Settings) -> None:
+    problem = keys_folder_problem(settings)
+    if problem:
+        raise Refused(problem)
+
+
 def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
                 restart: str) -> Dict[str, str]:
     env = dict(os.environ)
@@ -436,6 +475,7 @@ def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
         "EDFINDER_API_IMAGE": api,
         "EDFINDER_WEB_IMAGE": web,
         "EDFINDER_API_ENV_FILE": settings.api_env_file,
+        "EDFINDER_KEYS_DIR": str(settings.keys_dir),
         "EDFINDER_WEB_BIND": bind,
         "EDFINDER_NETWORK": settings.network,
         "EDFINDER_RESTART": restart,
@@ -446,6 +486,7 @@ def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
 
 def compose_up(settings: Settings, project: str, release: Release, bind: str,
                restart: str) -> None:
+    require_keys_folder(settings)  # also checked up front by try, live and rollback
     env = compose_env(settings, project, release.api, release.web, bind, restart)
     run(["docker", "compose", "-f", settings.compose_file, "-p", project,
          "up", "-d", "--no-build", "--pull", "never", "--force-recreate", "--remove-orphans"],
@@ -1086,6 +1127,7 @@ def remove_old_images(settings: Settings, state: State) -> None:
 # -- commands -------------------------------------------------------------------
 
 def command_try(settings: Settings, tag: str, pull: bool) -> None:
+    require_keys_folder(settings)
     release = resolve_release(settings, tag, pull)
     trial(settings, release)
     say("OK: %s works on this machine. The live site was not touched." % release.describe())
@@ -1096,6 +1138,7 @@ def command_live(settings: Settings, tag: str, pull: bool, take_over: bool,
     state = State(settings.state_dir)
     # Refuse now, before fetching or testing anything, if the switch itself
     # would be refused.
+    require_keys_folder(settings)
     foreign_holders(settings, take_over, accept_differences)
     release = resolve_release(settings, tag, pull)
     if not skip_trial:
@@ -1115,6 +1158,7 @@ def command_live(settings: Settings, tag: str, pull: bool, take_over: bool,
 
 
 def command_rollback(settings: Settings) -> None:
+    require_keys_folder(settings)
     state = State(settings.state_dir)
     if not state.previous:
         raise Refused("there is no earlier release recorded to roll back to")
@@ -1214,6 +1258,11 @@ def command_check(settings: Settings) -> None:
             "API settings file %s cannot be looked at" % env_file).replace("\n", "\n  "))
     except OSError:
         problems.append("API settings file %s is missing or unreadable" % env_file)
+    problem = keys_folder_problem(settings)
+    if problem:
+        problems.append(problem)
+    else:
+        say("Keys folder %s: present, closed to other users (contents not shown)" % settings.keys_dir)
     for line in describe_live(settings):
         say(line)
     concerns = takeover_concerns(settings) if not problems else []
