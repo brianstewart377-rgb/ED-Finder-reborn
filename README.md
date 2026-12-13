@@ -429,7 +429,7 @@ of thing:
 | Command | What it does |
 |---|---|
 | `check` | Says what a backup would do and whether there is room. Changes nothing. |
-| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`) and the machine's settings files. A few megabytes and a minute. |
+| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`) and the machine's settings files that hold no password or key. A few megabytes and a minute. |
 | `full` | Backs up the whole database in one file. The galaxy could be built again from Spansh's files, but that takes days; this brings it back in hours. Tens of gigabytes and a few hours. |
 | `status` | Lists the backups that are there, and says if the newest is older than it should be. |
 
@@ -455,8 +455,21 @@ of thing:
   Only files the tool made, by their names, are ever removed.
 - **A backup that is there is a whole one.** Each is written under a name
   ending in `.partial`, read back, and only then given its real name.
-- **Settings files are copied unread.** The tool never shows their contents,
-  and the files it writes can be read by root only.
+- **Settings files are copied unread, but passwords and keys are not copied at
+  all.** The backup drive is not locked, so anyone who held it would hold
+  whatever is on it. `EDFINDER_BACKUP_SETTINGS` (default
+  `/opt/edfinder/deploy.conf`) names only files that hold no password or
+  key. The folder where they are kept, `EDFINDER_BACKUP_SECRETS_DIR` (default
+  `/etc/edfinder`), and `/etc/edfinder-keys` are never copied, and the tool
+  refuses to run if `EDFINDER_BACKUP_SETTINGS` names either one or anything
+  inside it. The tool never shows the contents of what it copies, and the
+  files it writes can be read by root only.
+- **What a machine built again needs to make again.** Instead of the secrets,
+  each small backup's `about.json` lists, under `not_copied`, the names of the
+  files in the secrets folder and, for each `.env` file, the names of the
+  settings in it. Never a value. The values themselves are kept by the owner
+  (Frontier's client secret can be made again in Frontier's Developer Zone,
+  and the tunnel token in Cloudflare's dashboard).
 
 A full backup reads every table for hours, and while it does no job can have
 a table to itself. The nightly state refresh needs that for a moment, and

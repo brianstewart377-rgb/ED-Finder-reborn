@@ -11,7 +11,8 @@ Two kinds of backup, because the database is two kinds of thing.
 
   small   What cannot be made again: everything users have written (their
           accounts, watchlists and journal imports) and this machine's own
-          settings files. A few megabytes and a minute. Every night.
+          settings files that hold no password or key. A few megabytes and
+          a minute. Every night.
 
   full    The whole database in one file. The galaxy in it could be built
           again from Spansh's public files, but that takes days; this file
@@ -50,8 +51,15 @@ To bring a backup back, see the README ("Backups").
 
 Settings come from the environment, then from a "deploy.conf" file beside
 this script (KEY=VALUE lines, shared with the other tools), then from the
-defaults below. No setting holds a password, and this tool never shows the
-contents of a settings file: it copies them into the backup unread.
+defaults below. No setting holds a password.
+
+Passwords and keys are never copied. The drive the backups are on is not
+locked, so anyone who held it would hold them. They live in
+EDFINDER_BACKUP_SECRETS_DIR (/etc/edfinder on the Pi) and in /etc/edfinder-keys,
+and the tool refuses to run if EDFINDER_BACKUP_SETTINGS names either, or
+anything inside them. What the small backup does keep of that folder is the
+names of its files and of the settings in its ".env" files, never a value, so
+that a machine built again knows what to make again (README, "Backups").
 
 Standard library only; needs Python 3.9 or newer.
 """
@@ -92,7 +100,12 @@ DEFAULTS: Dict[str, str] = {
     # The small backup: the parts of the database that hold what users have
     # written, and the settings files and folders of this machine.
     "EDFINDER_BACKUP_SCHEMAS": "v3_identity v3_private",
-    "EDFINDER_BACKUP_SETTINGS": "/etc/edfinder /opt/edfinder/deploy.conf",
+    "EDFINDER_BACKUP_SETTINGS": "/opt/edfinder/deploy.conf",
+    # The folder where this machine keeps its passwords and keys. Never
+    # copied (the backup drive is not locked): only the names of what is in it
+    # are noted. Empty: there is no such folder. /etc/edfinder-keys, where the
+    # carrier link's lock key goes, is always kept out as well.
+    "EDFINDER_BACKUP_SECRETS_DIR": "/etc/edfinder",
     # Room that must still be free on the backup drive after a full backup.
     "EDFINDER_BACKUP_SPARE_GB": "20",
     # The nightly jobs a full backup must not run beside (systemd units).
@@ -111,6 +124,11 @@ STAMP = "%Y%m%dT%H%M%SZ"
 SMALL_NAME = re.compile(r"^edfinder-small-[0-9]{8}T[0-9]{6}Z$")
 FULL_NAME = re.compile(r"^edfinder-full-[0-9]{8}T[0-9]{6}Z\.dump$")
 PARTIAL = ".partial"
+# Where passwords and keys are kept, besides EDFINDER_BACKUP_SECRETS_DIR. Never
+# copied into a backup, whatever EDFINDER_BACKUP_SETTINGS says.
+ALWAYS_SECRET = ("/etc/edfinder-keys",)
+# A line of a ".env" file that sets a setting: NAME=value, perhaps after "export ".
+SETTING_NAME = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 # With no earlier full backup to go by, how big one is taken to be: this
 # share of the database's size on disk. A dump leaves the indexes out and is
 # squeezed, so the real figure is well under it.
@@ -203,10 +221,28 @@ class Settings:
         for path in self.settings_paths:
             if not path.is_absolute():
                 raise BackupError("EDFINDER_BACKUP_SETTINGS: %r is not a full path" % str(path))
+        secrets = values["EDFINDER_BACKUP_SECRETS_DIR"].strip()
+        self.secrets_directory: Optional[Path] = Path(secrets) if secrets else None
+        if self.secrets_directory is not None and not self.secrets_directory.is_absolute():
+            raise BackupError("EDFINDER_BACKUP_SECRETS_DIR: %r is not a full path" % secrets)
+        for path in self.settings_paths:
+            for folder in self.secret_folders:
+                if inside(path, folder):
+                    raise BackupError("EDFINDER_BACKUP_SETTINGS: %s is where passwords and keys are kept. "
+                                      "The backup drive is not locked, so they are never copied there. "
+                                      "Take it out of the list" % path)
         self.not_during = values["EDFINDER_BACKUP_NOT_DURING"].split()
         for unit in self.not_during:
             if not NAME.match(unit):
                 raise BackupError("EDFINDER_BACKUP_NOT_DURING: %r is not a unit's name" % unit)
+
+    @property
+    def secret_folders(self) -> List[Path]:
+        """Every folder whose contents must never be copied into a backup."""
+        found = [Path(item) for item in ALWAYS_SECRET]
+        if self.secrets_directory is not None:
+            found.append(self.secrets_directory)
+        return found
 
     @property
     def small_directory(self) -> Path:
@@ -471,9 +507,45 @@ def made_at(item: Path) -> datetime:
 # -- the two kinds ------------------------------------------------------------------
 
 
+def inside(path: Path, folder: Path) -> bool:
+    """Whether a path is the folder or anything in it, by its spelling alone
+    (the folder need not exist)."""
+    path, folder = Path(os.path.normpath(path)), Path(os.path.normpath(folder))
+    return path == folder or folder in path.parents
+
+
+def note_what_is_not_copied(settings: Settings) -> Dict[str, object]:
+    """The names, and only the names, of what the secrets folder holds: its
+    files, and the settings in each ".env" file. So that a machine built again
+    knows what to make again. A value is never kept or shown."""
+    folder = settings.secrets_directory
+    if folder is None:
+        return {}
+    if not folder.is_dir():
+        return {"folder": str(folder), "found": False}
+    files: List[str] = []
+    names: Dict[str, List[str]] = {}
+    try:
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = str(path.relative_to(folder))
+            files.append(relative)
+            if path.suffix == ".env":
+                found: List[str] = []
+                for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                    match = SETTING_NAME.match(line)
+                    if match and match.group(1) not in found:
+                        found.append(match.group(1))
+                names[relative] = found
+    except PermissionError as error:
+        raise BackupError("the secrets folder cannot be read (%s). Run this with sudo" % error.filename) from None
+    return {"folder": str(folder), "found": True, "files": files, "setting_names": names}
+
+
 def pack_settings(settings: Settings, target: Path) -> List[str]:
-    """This machine's settings files, in one file only root can read. Their
-    contents are copied, never read here or shown."""
+    """This machine's settings files that hold no password or key, in one file
+    only root can read. Their contents are copied, never read here or shown."""
     missing = [str(path) for path in settings.settings_paths if not path.exists()]
     if missing:
         raise BackupError("EDFINDER_BACKUP_SETTINGS names what is not there: %s" % ", ".join(missing))
@@ -507,11 +579,12 @@ def small(settings: Settings) -> int:
             found = tables_in_file(settings, partial / "users.dump")
             if found != wanted or found == 0:
                 raise BackupError("the backup holds %d tables, and the database has %d there" % (found, wanted))
-            say("Backing up this machine's settings ...")
+            say("Backing up this machine's settings (not its passwords or keys) ...")
             names = pack_settings(settings, partial / "settings.tar.gz")
+            left_out = note_what_is_not_copied(settings)
             about = {"made": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": "small",
                      "database": settings.db_name, "schemas": settings.schemas, "tables": found,
-                     "settings_files": len(names), "bytes": size_of(partial)}
+                     "settings_files": len(names), "not_copied": left_out, "bytes": size_of(partial)}
             (partial / "about.json").write_text(json.dumps(about, indent=1) + "\n", encoding="utf-8")
             partial.rename(folder / name)
         except BaseException:
@@ -646,6 +719,8 @@ def check(settings: Settings) -> int:
         problems.append("EDFINDER_BACKUP_SETTINGS names what is not there: %s" % ", ".join(missing))
     else:
         say("  Settings to keep: %s." % ", ".join(str(path) for path in settings.settings_paths))
+    say("  Never copied (passwords and keys): %s. Only the names of what is in them are noted."
+        % ", ".join(str(folder) for folder in settings.secret_folders))
     try:
         wanted = tables_in(settings, settings.schemas)
         if wanted == 0:
