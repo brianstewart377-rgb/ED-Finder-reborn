@@ -302,6 +302,19 @@
       "delete_withdraw_behavior": "Supersede-not-delete; withdrawal supersedes by lineage token, never deletes the receipt",
       "retention_class": "CONTRIBUTION_EXPORT_LEDGER",
       "backup_deletion_ledger_behavior": "Retain the minimal supersede receipt ledger; backup restore processing must reapply supersession before any export replay."
+    },
+    {
+      "data_class": "Frontier carrier link",
+      "schema": "v3_private",
+      "relation": "haul_frontier_link",
+      "relation_fq": "v3_private.haul_frontier_link",
+      "logical_domain": "A member's agreement that ED-Finder may read one commander's fleet carrier from Frontier, with the Frontier refresh key locked",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through account_id; journal_fid names the commander the member agreed.",
+      "export_behavior": "Include the commander's Frontier ID, when the member agreed, the wording version, the state and the last read time; never the locked key.",
+      "delete_withdraw_behavior": "Delete the row when the member removes the link, unlinks the Frontier sign-in or closes the account.",
+      "retention_class": "SECURITY_CREDENTIAL",
+      "backup_deletion_ledger_behavior": "Backups hold only the locked key, and the key that locks it is kept outside the backups; backups expire under the nightly retention, and a restore must remove the rows of links removed since."
     }
   ]
 }
