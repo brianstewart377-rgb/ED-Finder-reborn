@@ -137,7 +137,7 @@ async def load_session(
                       AND commander.commander_state = 'ACTIVE'
                     ORDER BY
                         CASE access.access_role WHEN 'OWNER' THEN 0 ELSE 1 END,
-                        access.granted_at,
+                        access.granted_at DESC,
                         commander.commander_id
                     LIMIT 1
                 ) AS commander ON TRUE
