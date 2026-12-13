@@ -215,7 +215,9 @@ def test_lines_that_are_not_what_the_game_writes_are_refused(database):
 
 def test_what_a_status_line_and_a_transfer_hold_is_checked_by_the_helpers():
     stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
-    assert carrier.stats_of(stats) == carrier.Stats(CARRIER, "AAA-000", stats["SpaceUsage"]["Cargo"])
+    usage = stats["SpaceUsage"]
+    assert carrier.stats_of(stats) == carrier.Stats(
+        CARRIER, "AAA-000", usage["Cargo"], usage["Cargo"] + usage["FreeSpace"])
     assert carrier.transfers_of(lines()[-1]) == [
         ("steel", -512), ("titanium", -661), ("polymers", -44), ("foodcartridges", -15)]
     assert carrier.carrier_dock(docked_at_a_carrier(CARRIER, "2026-11-08T09:00:00Z")) == CARRIER
@@ -373,3 +375,101 @@ def test_what_a_list_holds_is_checked_by_the_helper():
     # names that are nothing the game writes are left out, not refused.
     assert shown.callsign == "AAA-000"
     assert shown.goods == {"steel": 120, "titanium": 5, "liquidoxygen": 7, "ancientkey": 0}
+
+
+# -- whose carrier it is, and how much it can hold (migration 039) ---------------------------
+
+MIGRATION_039 = Path(__file__).resolve().parents[1] / "sql" / "v3" / "migrations" / "039_v3_haul_carrier_owner_and_room.sql"
+
+
+def the_carrier_row(database):
+    return database.execute(
+        "SELECT journal_fid, cargo_capacity_t, cargo_capacity_at, total_cargo_t "
+        "FROM v3_private.haul_carrier WHERE carrier_id = %s", (CARRIER,)).fetchone()
+
+
+def test_the_status_line_gives_what_the_carrier_can_hold_and_the_sender_owns_it(database):
+    from tests.test_plugin_events import MY_FID
+    status = [line for line in lines() if line["event"] == "CarrierStats"][-1]
+    usage = status["SpaceUsage"]
+    assert usage["FreeSpace"] == 1703 and usage["Cargo"] == 18777  # the real line this rests on
+    run(database, the_morning())
+    owner, capacity, seen, total = the_carrier_row(database)
+    # Free space plus the cargo aboard in the same line: what moves only when services or packs do.
+    assert (owner, capacity, total) == (MY_FID, 1703 + 18777, 18777)
+    assert seen == datetime.fromisoformat(status["timestamp"].replace("Z", "+00:00"))
+
+
+def test_a_status_line_without_free_space_keeps_what_the_row_had(database):
+    run(database, the_morning())
+    before = the_carrier_row(database)
+    newer = copy.deepcopy([line for line in lines() if line["event"] == "CarrierStats"][-1])
+    newer["timestamp"] = "2026-11-08T11:00:00Z"
+    del newer["SpaceUsage"]["FreeSpace"]
+    newer["SpaceUsage"]["Cargo"] = 100
+    run(database, [newer])
+    after = the_carrier_row(database)
+    assert after[3] == 100, "the newer total is kept"
+    assert after[:3] == before[:3], "but no capacity is made up from a line that gave no free space"
+
+
+def test_a_free_space_no_carrier_could_have_gives_no_capacity():
+    base = {"event": "CarrierStats", "CarrierID": CARRIER, "Callsign": "AAA-000"}
+    usage = {"Cargo": 20000, "FreeSpace": 5001}
+    assert carrier.stats_of({**base, "SpaceUsage": usage}).capacity_t is None
+    assert carrier.stats_of({**base, "SpaceUsage": {**usage, "FreeSpace": 5000}}).capacity_t == 25000
+    for free in (-1, 1.5, "1703", True, None):
+        assert carrier.stats_of({**base, "SpaceUsage": {**usage, "FreeSpace": free}}).capacity_t is None
+
+
+def test_the_carrier_is_noted_as_the_senders_when_the_plugin_sends_its_list_of_goods(database):
+    from tests.test_plugin_events import MY_FID
+    status = [line for line in lines() if line["event"] == "CarrierStats"][-1]
+    # A list for a carrier a status line has named, from another commander's plugin on the same account
+    # (here the same member sending as the second commander).
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign) VALUES (%s, %s, 'AAA-000')",
+        (MINE, CARRIER))
+    listing = {"timestamp": "2026-11-08T12:00:00Z", "event": "CapiFleetCarrier", "Callsign": "AAA-000",
+               "Cargo": [{"Name": "steel", "Count": 5}]}
+    run(database, [listing])
+    assert the_carrier_row(database)[0] == MY_FID
+    assert status["event"] == "CarrierStats"
+
+
+def test_a_build_that_is_live_before_the_migration_keeps_working_and_the_migration_can_be_run_again(
+        database, monkeypatch):
+    for column in ("journal_fid", "cargo_capacity_t", "cargo_capacity_at"):
+        database.execute("ALTER TABLE v3_private.haul_carrier DROP COLUMN %s" % column)
+    monkeypatch.setattr(carrier, "_OWNER_AND_ROOM", False)
+    try:
+        (receipt,) = run(database, the_morning())
+        assert receipt["kept"] == 6 and receipt["refused"] == 0
+        assert database.execute(
+            "SELECT total_cargo_t FROM v3_private.haul_carrier WHERE carrier_id = %s", (CARRIER,)).fetchone() == (18777,)
+    finally:
+        database.execute(MIGRATION_039.read_text(encoding="utf-8"))
+        monkeypatch.setattr(carrier, "_OWNER_AND_ROOM", False)
+    # Applied again on a table that has the columns: nothing changes and nothing fails.
+    database.execute(MIGRATION_039.read_text(encoding="utf-8"))
+    # A row written before the migration has no room figure until the next status line, which is newer.
+    assert the_carrier_row(database)[:3] == (None, None, None)
+    newer = copy.deepcopy([line for line in lines() if line["event"] == "CarrierStats"][-1])
+    newer["timestamp"] = "2026-11-08T11:00:00Z"
+    run(database, [newer])
+    from tests.test_plugin_events import MY_FID
+    assert the_carrier_row(database)[:2] == (MY_FID, 1703 + 18777)
+
+
+def test_the_migration_only_adds_three_empty_columns_to_the_carrier_table():
+    import re
+    text = MIGRATION_039.read_text(encoding="utf-8")
+    code = "\n".join(line.split("--", 1)[0] for line in text.splitlines())
+    assert text.lstrip().startswith("--")
+    assert "\nBEGIN;\n" in text and text.rstrip().endswith("COMMIT;")
+    assert "SET LOCAL lock_timeout = '5s';" in text
+    assert b"\r\n" not in MIGRATION_039.read_bytes()
+    assert re.findall(r"ALTER TABLE (\S+)", code) == ["v3_private.haul_carrier"]
+    assert re.findall(r"ADD COLUMN IF NOT EXISTS (\w+)", code) == ["journal_fid", "cargo_capacity_t", "cargo_capacity_at"]
+    for word in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "COPY", "DROP", "SELECT"):
+        assert not re.search(r"\b%s\b" % word, code), word

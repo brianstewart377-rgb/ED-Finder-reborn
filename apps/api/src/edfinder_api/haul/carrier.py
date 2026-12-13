@@ -69,6 +69,9 @@ class Stats:
     carrier_id: int
     callsign: Optional[str]
     cargo_t: int
+    # The most cargo the carrier can hold: its free space plus the cargo aboard
+    # in the same line. None when the line gives no free space.
+    capacity_t: Optional[int] = None
 
 
 def stats_of(event: Mapping[str, Any]) -> Stats:
@@ -82,7 +85,18 @@ def stats_of(event: Mapping[str, Any]) -> Stats:
     callsign = event.get("Callsign")
     if not isinstance(callsign, str) or not _CALLSIGN.fullmatch(callsign):
         callsign = None
-    return Stats(carrier_id, callsign, cargo)
+    return Stats(carrier_id, callsign, cargo, _capacity_of(usage, cargo))
+
+
+def _capacity_of(usage: Mapping[str, Any], cargo: int) -> Optional[int]:
+    """What the carrier can hold: its free space plus the cargo aboard. A line
+    without a usable free space gives None, never a guess, and so does a sum no
+    carrier could have."""
+    free = usage.get("FreeSpace")
+    if isinstance(free, bool) or not isinstance(free, int) or free < 0:
+        return None
+    capacity = free + cargo
+    return capacity if capacity <= CARRIER_CAPACITY_T else None
 
 
 def transfers_of(event: Mapping[str, Any]) -> list[tuple[str, int]]:
@@ -174,9 +188,50 @@ async def known_ids(conn: Any, account_id: uuid.UUID) -> set[int]:
     return {row["carrier_id"] for row in rows}
 
 
-async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: datetime) -> bool:
+_OWNER_AND_ROOM = False
+
+
+async def has_owner_and_room(conn: Any) -> bool:
+    """Whether migration 039 has added the owner and capacity columns. Asked
+    before anything is written to them, so a build that is live before the
+    migration is applied keeps working as it did. Once yes, always yes."""
+    global _OWNER_AND_ROOM
+    if not _OWNER_AND_ROOM:
+        _OWNER_AND_ROOM = bool(await conn.fetchval(
+            "SELECT count(*) = 3 FROM pg_attribute "
+            "WHERE attrelid = to_regclass('v3_private.haul_carrier') "
+            "AND attname IN ('journal_fid', 'cargo_capacity_t', 'cargo_capacity_at') "
+            "AND NOT attisdropped"))
+    return _OWNER_AND_ROOM
+
+
+async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: datetime,
+                     journal_fid: Optional[str] = None) -> bool:
     """Keep the carrier's call sign and total unless the row has them from a
-    status line as new or newer."""
+    status line as new or newer. With migration 039 applied it also keeps the
+    owner (the commander whose line it is) and what the carrier can hold; a
+    line that does not say keeps what the row already has."""
+    if await has_owner_and_room(conn):
+        return bool(await conn.fetchval(
+            """
+            INSERT INTO v3_private.haul_carrier AS carrier
+                   (owner_account_id, carrier_id, callsign, total_cargo_t, total_seen_at,
+                    journal_fid, cargo_capacity_t, cargo_capacity_at)
+            VALUES ($1, $2, $3, $4, $5::timestamptz, $6, $7::integer,
+                    CASE WHEN $7::integer IS NULL THEN NULL ELSE $5::timestamptz END)
+            ON CONFLICT (owner_account_id, carrier_id) DO UPDATE
+               SET callsign = excluded.callsign,
+                   total_cargo_t = excluded.total_cargo_t,
+                   total_seen_at = excluded.total_seen_at,
+                   journal_fid = coalesce(excluded.journal_fid, carrier.journal_fid),
+                   cargo_capacity_t = coalesce(excluded.cargo_capacity_t, carrier.cargo_capacity_t),
+                   cargo_capacity_at = CASE WHEN excluded.cargo_capacity_t IS NULL
+                                            THEN carrier.cargo_capacity_at ELSE excluded.cargo_capacity_at END
+             WHERE carrier.total_seen_at IS NULL OR carrier.total_seen_at < excluded.total_seen_at
+            RETURNING true
+            """,
+            account_id, stats.carrier_id, stats.callsign, stats.cargo_t, moment,
+            journal_fid, stats.capacity_t))
     return bool(await conn.fetchval(
         """
         INSERT INTO v3_private.haul_carrier AS carrier
@@ -190,6 +245,18 @@ async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: dat
         RETURNING true
         """,
         account_id, stats.carrier_id, stats.callsign, stats.cargo_t, moment))
+
+
+async def tag_owner(conn: Any, account_id: uuid.UUID, carrier_id: int, journal_fid: str) -> None:
+    """Note which commander owns the carrier, when a list of its goods came
+    from that commander (the plugin's, or Frontier's own for the commander the
+    site asked). Does nothing before migration 039, or when it is already so."""
+    if not await has_owner_and_room(conn):
+        return
+    await conn.execute(
+        "UPDATE v3_private.haul_carrier SET journal_fid = $3 "
+        "WHERE owner_account_id = $1 AND carrier_id = $2 AND journal_fid IS DISTINCT FROM $3",
+        account_id, carrier_id, journal_fid)
 
 
 async def apply_move(conn: Any, account_id: uuid.UUID, carrier_id: int, symbol: str,

@@ -96,7 +96,7 @@ async def send_plugin_events(
             linked = {row["journal_fid"] for row in await verified_commanders(conn, account)}
             if not FID_PATTERN.fullmatch(batch.fid) or batch.fid not in linked:
                 raise HTTPException(403, NOT_LINKED)
-            outcome = await readings.take(conn, account, batch.events, batch.docked)
+            outcome = await readings.take(conn, account, batch.events, batch.docked, batch.fid)
         await _carrier_activity(conn, account, batch)
     return PluginReceipt(
         received=outcome.received, kept=outcome.kept, repeated=outcome.repeated,
