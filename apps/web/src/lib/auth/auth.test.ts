@@ -218,6 +218,7 @@ describe('auth store', () => {
       user: {
         account_id: 'account-commander',
         commander_name: 'Commander',
+        commander_names: ['Commander', 'Second Commander'],
         is_owner: false,
       },
       owner_claim_available: true,
@@ -243,6 +244,7 @@ describe('auth store', () => {
       user: {
         account_id: 'account-commander',
         commander_name: 'Commander',
+        commander_names: ['Commander', 'Second Commander'],
         is_owner: false,
       },
       ownerClaimAvailable: true,
@@ -343,6 +345,7 @@ describe('auth store', () => {
       user: {
         account_id: 'account-commander',
         commander_name: 'Commander',
+        commander_names: [],
         is_owner: false,
       },
       ownerClaimAvailable: true,

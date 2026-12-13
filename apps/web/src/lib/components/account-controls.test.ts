@@ -59,6 +59,70 @@ describe('shared account controls', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Account unavailable');
   });
 
+  describe('the commanders it names', () => {
+    const signedIn = (user: Record<string, unknown>) =>
+      state.set({
+        ...guest,
+        authenticated: true,
+        user: {
+          account_id: 'test-account',
+          commander_name: null,
+          is_owner: false,
+          ...user,
+        },
+      });
+    const link = () => screen.getByRole('link', { name: /Commander/ });
+
+    it('names every commander of the account, one to a line', () => {
+      signedIn({
+        commander_name: 'Test Commander Two',
+        commander_names: ['Test Commander One', 'Test Commander Two'],
+      });
+      render(AccountControls);
+      const lines = [...link().querySelectorAll('.commander-names > span')];
+      expect(lines.map((line) => line.textContent)).toEqual([
+        'Test Commander One',
+        'Test Commander Two',
+      ]);
+    });
+
+    it('names a single commander on its own', () => {
+      signedIn({
+        commander_name: 'Test Commander One',
+        commander_names: ['Test Commander One'],
+      });
+      render(AccountControls);
+      expect(link()).toHaveTextContent('Test Commander One');
+      expect(link().querySelectorAll('.commander-names > span')).toHaveLength(
+        1,
+      );
+    });
+
+    it('still names the commander when the answer has only the one name', () => {
+      signedIn({ commander_name: 'Test Commander One' });
+      render(AccountControls);
+      expect(link()).toHaveTextContent('Test Commander One');
+    });
+
+    it('shows two commanders who share a name, without failing', () => {
+      signedIn({
+        commander_names: ['Test Commander One', 'Test Commander One'],
+      });
+      render(AccountControls);
+      expect(link().querySelectorAll('.commander-names > span')).toHaveLength(
+        2,
+      );
+    });
+
+    it('falls back to a plain label when the account has no commander yet', () => {
+      signedIn({});
+      render(AccountControls);
+      expect(
+        screen.getByRole('link', { name: 'Commander account' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it('links the commander to account management and prevents duplicate logout', async () => {
     state.set({
       ...guest,

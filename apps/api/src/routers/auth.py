@@ -51,7 +51,10 @@ class AuthUserResponse(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     account_id: uuid.UUID
+    # The commander who signed in last; kept for older pages.
     commander_name: Optional[str] = None
+    # Every commander the account holds, in a steady order.
+    commander_names: list[str] = Field(default_factory=list)
     is_owner: bool
 
 
@@ -721,6 +724,7 @@ def _session_response(
         user=AuthUserResponse(
             account_id=user.account_id,
             commander_name=user.commander_name,
+            commander_names=list(user.commander_names),
             is_owner=user.is_owner,
         ),
         owner_claim_available=owner_claim_available,
