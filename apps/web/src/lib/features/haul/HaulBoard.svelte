@@ -10,6 +10,7 @@
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import WhereToBuyPanel from './WhereToBuyPanel.svelte';
@@ -279,6 +280,7 @@
       <summary>The EDMC plugin: download it, and your keys</summary>
       <PluginKeysPanel />
     </details>
+    <CarrierLinkBox />
     {#if answer.claims_known === false}
       <p class="state-copy" data-testid="haul-claims-unknown">
         Haul does not know which systems you have claimed yet, so it lists every

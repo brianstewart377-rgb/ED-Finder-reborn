@@ -4,6 +4,8 @@
 psycopg[binary]==3.3.4
 ijson==3.5.1
 asyncpg==0.31.0
+# Locks the Frontier keys of members who agree to the carrier link (edfinder_api/haul/frontier_link.py).
+cryptography==51.0.1
 fastapi==0.141.1
 uvicorn[standard]==0.52.4
 redis[asyncio]==8.1.0

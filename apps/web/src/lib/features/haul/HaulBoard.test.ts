@@ -23,6 +23,9 @@ vi.mock('$lib/api/client', () => ({
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
   cancelPluginKey: vi.fn(),
+  getCarrierLink: vi.fn(),
+  startCarrierLink: vi.fn(),
+  removeCarrierLink: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -180,6 +183,14 @@ describe('the Haul page', () => {
     vi.resetAllMocks();
     localStorage.clear();
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
+    // The carrier link box has its own tests (CarrierLinkBox.test.ts); here the
+    // site has no lock key, so the box stays out of the way.
+    vi.mocked(api.getCarrierLink).mockResolvedValue({
+      available: false,
+      recently_signed_in: true,
+      consent_version: 1,
+      links: [],
+    });
     // Where to buy has its own tests (WhereToBuy.test.ts); here it only waits.
     vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
     signIn();
@@ -289,6 +300,25 @@ describe('the Haul page', () => {
     const setup = await screen.findByTestId('haul-setup');
     expect(setup).not.toHaveAttribute('open');
     expect(within(setup).getByTestId('plugin-download')).toBeTruthy();
+  });
+
+  it('offers the carrier link once there are builds, and only when the site has its lock key', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    await screen.findByTestId('haul-setup');
+    // The site has no lock key (see beforeEach): nothing is offered.
+    await waitFor(() => expect(api.getCarrierLink).toHaveBeenCalled());
+    expect(screen.queryByTestId('haul-carrier-link')).toBeNull();
+    cleanup();
+
+    vi.mocked(api.getCarrierLink).mockResolvedValue({
+      available: true,
+      recently_signed_in: true,
+      consent_version: 1,
+      links: [],
+    });
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-carrier-link-button')).toBeTruthy();
   });
 
   it('shows one build’s list, biggest first, with its share done', async () => {

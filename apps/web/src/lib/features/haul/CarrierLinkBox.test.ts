@@ -1,0 +1,264 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@ed-finder/api-client/core';
+import * as api from '$lib/api/client';
+import type { CarrierLink, CarrierLinkAnswer } from '$lib/api/client';
+import CarrierLinkBox from './CarrierLinkBox.svelte';
+import { BUTTON_TEXT, CONSENT_LINE } from './carrier-link';
+
+vi.mock('$lib/api/client', () => ({
+  getCarrierLink: vi.fn(),
+  startCarrierLink: vi.fn(),
+  removeCarrierLink: vi.fn(),
+}));
+
+const NOW = Date.parse('2026-12-13T15:00:00Z');
+
+function link(more: Partial<CarrierLink> = {}): CarrierLink {
+  return {
+    journal_fid: 'F1234567',
+    commander_name: 'Test Commander',
+    state: 'ready',
+    agreed_at: '2026-12-13T13:00:00Z',
+    last_read_at: '2026-12-13T14:46:00Z',
+    last_problem: null,
+    ...more,
+  };
+}
+
+function answer(more: Partial<CarrierLinkAnswer> = {}): CarrierLinkAnswer {
+  return {
+    available: true,
+    recently_signed_in: true,
+    consent_version: 3,
+    links: [],
+    ...more,
+  };
+}
+
+function show(props: Record<string, unknown> = {}) {
+  const go = vi.fn();
+  render(CarrierLinkBox, {
+    props: { now: () => NOW, go, search: '', ...props },
+  });
+  return go;
+}
+
+describe('the carrier link box on the Haul page', () => {
+  beforeEach(() => vi.resetAllMocks());
+  afterEach(() => cleanup());
+
+  it('shows nothing when the site cannot keep keys and the member has agreed none', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({ available: false }),
+    );
+    show();
+    await waitFor(() => expect(api.getCarrierLink).toHaveBeenCalled());
+    expect(screen.queryByTestId('haul-carrier-link')).toBeNull();
+    expect(screen.queryByTestId('haul-carrier-link-button')).toBeNull();
+  });
+
+  it('shows the consent line, word for word, right above the button', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
+    show();
+    const consent = await screen.findByTestId('haul-carrier-link-consent');
+    const button = screen.getByTestId('haul-carrier-link-button');
+    expect(consent.textContent?.trim()).toBe(CONSENT_LINE);
+    expect(button.textContent?.trim()).toBe(BUTTON_TEXT);
+    expect(
+      consent.compareDocumentPosition(button) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(consent.nextElementSibling).toBe(button);
+  });
+
+  it('sends the member to Frontier with the wording it showed', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
+    vi.mocked(api.startCarrierLink).mockResolvedValue(
+      'https://auth.frontierstore.net/auth?state=abc',
+    );
+    const go = show({ returnTo: '/haul' });
+    await fireEvent.click(
+      await screen.findByTestId('haul-carrier-link-button'),
+    );
+    await waitFor(() => expect(go).toHaveBeenCalled());
+    expect(api.startCarrierLink).toHaveBeenCalledWith('/haul', 3);
+    expect(go).toHaveBeenCalledWith(
+      'https://auth.frontierstore.net/auth?state=abc',
+    );
+  });
+
+  it('offers no button to a member who did not sign in recently, and says why', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({ recently_signed_in: false }),
+    );
+    show();
+    expect(await screen.findByTestId('haul-carrier-link-fresh')).toBeTruthy();
+    expect(screen.queryByTestId('haul-carrier-link-button')).toBeNull();
+    expect(screen.queryByTestId('haul-carrier-link-consent')).toBeNull();
+  });
+
+  it('lists each commander with how the link stands, and a Remove button', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({
+        links: [
+          link(),
+          link({
+            journal_fid: 'F7654321',
+            commander_name: 'Other Commander',
+            state: 'sign_in_needed',
+            last_read_at: null,
+          }),
+        ],
+      }),
+    );
+    show();
+    const first = await screen.findByTestId('haul-carrier-link-F1234567');
+    expect(first.textContent).toContain('Test Commander');
+    expect(first.textContent).toContain('Last list 14 minutes ago.');
+    const second = screen.getByTestId('haul-carrier-link-F7654321');
+    expect(second.textContent).toContain('Sign in with Frontier again');
+    expect(screen.getAllByTestId('haul-carrier-link-remove')).toHaveLength(2);
+  });
+
+  it('keeps the list and Remove when the site has lost its lock key, and offers no button', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({ available: false, links: [link()] }),
+    );
+    show();
+    expect(
+      await screen.findByTestId('haul-carrier-link-F1234567'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('haul-carrier-link-button')).toBeNull();
+    expect(screen.queryByTestId('haul-carrier-link-consent')).toBeNull();
+  });
+
+  it('removes a commander at once and asks the site again', async () => {
+    vi.mocked(api.getCarrierLink)
+      .mockResolvedValueOnce(answer({ links: [link()] }))
+      .mockResolvedValueOnce(answer({ links: [] }));
+    vi.mocked(api.removeCarrierLink).mockResolvedValue(undefined);
+    show();
+    await fireEvent.click(
+      await screen.findByTestId('haul-carrier-link-remove'),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('haul-carrier-link-F1234567')).toBeNull(),
+    );
+    expect(api.removeCarrierLink).toHaveBeenCalledWith('F1234567');
+    expect(api.getCarrierLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the site will not remove it, and keeps the line', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({ links: [link()] }),
+    );
+    vi.mocked(api.removeCarrierLink).mockRejectedValue(
+      new ApiError(503, '/api/v1/haul/carrier-link/F1234567', {
+        detail:
+          'Letting ED-Finder read your carrier is not switched on on this site yet.',
+      }),
+    );
+    show();
+    await fireEvent.click(
+      await screen.findByTestId('haul-carrier-link-remove'),
+    );
+    expect(
+      (await screen.findByTestId('haul-carrier-link-problem')).textContent,
+    ).toContain('not switched on');
+    expect(screen.getByTestId('haul-carrier-link-F1234567')).toBeTruthy();
+  });
+
+  it('tells a member whose sign-in is too old to sign in again', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
+    vi.mocked(api.startCarrierLink).mockRejectedValue(
+      new ApiError(403, '/api/v1/auth/frontier/carrier', {
+        detail: 'Recent authentication required',
+      }),
+    );
+    const go = show();
+    await fireEvent.click(
+      await screen.findByTestId('haul-carrier-link-button'),
+    );
+    expect(
+      (await screen.findByTestId('haul-carrier-link-problem')).textContent,
+    ).toContain('fresh sign-in');
+    expect(go).not.toHaveBeenCalled();
+    expect(screen.getByTestId('haul-carrier-link-button')).not.toBeDisabled();
+  });
+
+  it("shows the site's words when the wording has changed", async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
+    vi.mocked(api.startCarrierLink).mockRejectedValue(
+      new ApiError(409, '/api/v1/auth/frontier/carrier', {
+        detail: 'The wording has changed. Reload the page and read it again.',
+      }),
+    );
+    show();
+    await fireEvent.click(
+      await screen.findByTestId('haul-carrier-link-button'),
+    );
+    expect(
+      (await screen.findByTestId('haul-carrier-link-problem')).textContent,
+    ).toContain('The wording has changed');
+  });
+
+  it('says what happened when the member is back from Frontier, and the note can be dismissed', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({ links: [link({ last_read_at: null })] }),
+    );
+    show({ search: '?carrier=kept' });
+    const note = await screen.findByTestId('haul-carrier-link-note');
+    expect(note.textContent).toMatch(/Kept\./);
+    expect(note.getAttribute('role')).toBe('status');
+    await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByTestId('haul-carrier-link-note')).toBeNull();
+  });
+
+  it('says plainly when nothing was kept, as an alert, even if the box would otherwise be empty', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      answer({ available: false }),
+    );
+    show({ search: '?carrier=not_switched_on' });
+    const note = await screen.findByTestId('haul-carrier-link-note');
+    expect(note.getAttribute('role')).toBe('alert');
+    expect(note.textContent).toContain('nothing was kept');
+  });
+
+  it('says nothing about the check failing when the member is not signed in', async () => {
+    vi.mocked(api.getCarrierLink).mockRejectedValue(
+      new ApiError(401, '/api/v1/haul/carrier-link', {
+        detail: 'Sign-in required',
+      }),
+    );
+    show();
+    await waitFor(() => expect(api.getCarrierLink).toHaveBeenCalled());
+    expect(screen.queryByTestId('haul-carrier-link')).toBeNull();
+    expect(screen.queryByTestId('haul-carrier-link-problem')).toBeNull();
+  });
+
+  it('says so, in one line, when the check itself fails', async () => {
+    vi.mocked(api.getCarrierLink).mockRejectedValue(
+      new ApiError(500, '/api/v1/haul/carrier-link', {}),
+    );
+    show();
+    expect(
+      (await screen.findByTestId('haul-carrier-link-problem')).textContent,
+    ).toContain('could not be checked');
+  });
+
+  it('copes with an answer that is not the shape expected', async () => {
+    vi.mocked(api.getCarrierLink).mockResolvedValue(
+      undefined as unknown as CarrierLinkAnswer,
+    );
+    show();
+    await waitFor(() => expect(api.getCarrierLink).toHaveBeenCalled());
+    expect(screen.queryByTestId('haul-carrier-link')).toBeNull();
+  });
+});

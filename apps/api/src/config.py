@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     frontier_auth_base_url: str = 'https://auth.frontierstore.net'
     frontier_capi_base_url: str = 'https://companion.orerve.net'
     frontier_user_agent: str = 'EDCD-EDFinder-3.0.1'
+    # The file holding the key that locks members' Frontier refresh keys (one
+    # line of 64 hex digits). It is in a folder the Pi mounts read-only into
+    # the API, outside the database and every backup. With no file, the
+    # carrier link is switched off (edfinder_api/haul/frontier_link.py).
+    frontier_token_key_path: str = '/run/edfinder-keys/frontier_token.key'
     # Optional break-glass provisioning by verified Frontier subject. The
     # normal bootstrap is the one-time ADMIN_TOKEN owner claim.
     frontier_owner_customer_ids: str = ''

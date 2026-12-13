@@ -6,7 +6,7 @@ import hashlib
 import logging
 import secrets
 import uuid
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -30,6 +30,7 @@ from edfinder_api.auth import (
 )
 from edfinder_api.config import limiter, settings, trusted_client_address
 from edfinder_api.deps import get_pool, secrets_equal
+from edfinder_api.haul import frontier_link as carrier_keys
 from edfinder_api.journal.commanders import (
     associate_verified_commander,
     fid_from_customer_id,
@@ -129,6 +130,15 @@ def _safe_return_to(value: Optional[str]) -> str:
     return candidate
 
 
+def _with_query(url: str, name: str, value: str) -> str:
+    """``url`` with one query word set, replacing any of that name."""
+    destination = urlsplit(url)
+    query = [(key, val) for key, val in parse_qsl(destination.query, keep_blank_values=True)
+             if key != name]
+    query.append((name, value))
+    return urlunsplit(destination._replace(query=urlencode(query)))
+
+
 # Kept as a name for the OAuth limits and their tests; it is now the same
 # trusted key every rate limit uses.
 _oauth_client_address = trusted_client_address
@@ -197,7 +207,22 @@ def identity_from_frontier_payloads(
     )
 
 
+@dataclass(frozen=True)
+class FrontierExchange:
+    """What a Frontier sign-in gave: who signed in, and the refresh key Frontier
+    returned (None if it returned none). The key is left out of ``repr``, so a
+    traceback or a log line that prints this object does not carry it. It is
+    used only by ``carrier_keys.after_sign_in``, for a member who agreed."""
+
+    identity: dict[str, Any]
+    refresh_key: Optional[str] = field(default=None, repr=False)
+
+
 async def _exchange_frontier_code(code: str, verifier: str) -> dict[str, Any]:
+    return (await _exchange_frontier_tokens(code, verifier)).identity
+
+
+async def _exchange_frontier_tokens(code: str, verifier: str) -> FrontierExchange:
     headers = {
         'Accept': 'application/json',
         'User-Agent': settings.frontier_user_agent,
@@ -252,8 +277,12 @@ async def _exchange_frontier_code(code: str, verifier: str) -> dict[str, Any]:
 
     if not isinstance(decoded, dict) or not isinstance(account, dict):
         raise HTTPException(502, 'Frontier returned an invalid account response')
-    # access_token and any refresh_token in token_payload leave scope here and
-    # are never returned to callers or written to PostgreSQL.
+    # The access token leaves scope here and is never returned or written. The
+    # refresh key goes back only inside FrontierExchange, for a member who agreed
+    # to the carrier link; it is never logged, and is written only locked.
+    refresh_key = token_payload.get('refresh_token')
+    if not isinstance(refresh_key, str) or not refresh_key.strip():
+        refresh_key = None
 
     profile: Optional[dict[str, Any]] = None
     try:
@@ -280,7 +309,10 @@ async def _exchange_frontier_code(code: str, verifier: str) -> dict[str, Any]:
                     type(error).__name__)
         profile = None
 
-    return identity_from_frontier_payloads(decoded, account, profile).model_dump()
+    return FrontierExchange(
+        identity=identity_from_frontier_payloads(decoded, account, profile).model_dump(),
+        refresh_key=refresh_key,
+    )
 
 
 async def _consume_login_state(
@@ -784,6 +816,56 @@ async def frontier_link(
     return response
 
 
+class CarrierLinkRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    # The wording the member read, as the status answer gave it; refused if the
+    # wording has changed since, so what is agreed is what was shown.
+    consent_version: int
+
+
+@router.post('/frontier/carrier', response_model=FrontierLinkResponse, operation_id='startCarrierLink')
+@limiter.limit('5/minute')
+async def frontier_carrier(
+    request: Request,
+    body: CarrierLinkRequest,
+    return_to: Optional[str] = None,
+    pool: asyncpg.Pool = Depends(get_pool),
+):
+    """The member pressed "Let ED-Finder read my carrier's goods": a Frontier
+    sign-in whose key is kept, locked (edfinder_api/haul/frontier_link.py).
+    Needs the site's own origin and a recent sign-in, as linking does."""
+    _require_frontier_ready()
+    require_same_origin(request)
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, 'Sign in before letting ED-Finder read your carrier')
+    if not user.recently_authenticated:
+        raise HTTPException(403, 'Recent authentication required')
+    if body.consent_version != carrier_keys.CONSENT_VERSION:
+        raise HTTPException(409, 'The wording has changed. Reload the page and read it again.')
+    if not carrier_keys.lock_works():
+        raise HTTPException(503, carrier_keys.NOT_SWITCHED_ON_TEXT)
+    async with pool.acquire() as conn:
+        if not await carrier_keys.ready(conn):
+            raise HTTPException(503, carrier_keys.NOT_SWITCHED_ON_TEXT)
+
+    state, challenge = await _create_login_state(
+        pool,
+        return_to=_safe_return_to(return_to),
+        intent='carrier',
+        account_id=user.account_id,
+    )
+    response = JSONResponse({
+        'authorization_url': build_frontier_authorize_url(
+            state=state,
+            code_challenge=challenge,
+        ),
+    })
+    _set_state_cookie(response, state)
+    return response
+
+
 @frontier_callback_compat_router.get('/frontier/callback', include_in_schema=False)
 @router.get('/frontier/callback')
 @limiter.limit('20/minute', key_func=_oauth_client_address)
@@ -805,27 +887,37 @@ async def frontier_callback(
     return_to = _safe_return_to(str(stored['return_to']))
 
     if error or not code:
-        destination = urlsplit(return_to)
-        query = [(key, value) for key, value in parse_qsl(destination.query, keep_blank_values=True)
-                 if key != 'auth']
-        query.append(('auth', 'denied'))
-        response = RedirectResponse(
-            urlunsplit(destination._replace(query=urlencode(query))), status_code=302,
-        )
+        response = RedirectResponse(_with_query(return_to, 'auth', 'denied'), status_code=302)
         _delete_state_cookie(response)
         return response
 
-    identity_payload = await _exchange_frontier_code(code, str(stored['code_verifier']))
+    exchange = await _exchange_frontier_tokens(code, str(stored['code_verifier']))
+    identity = FrontierIdentity.model_validate(exchange.identity)
+    # The carrier link signs the member in to Frontier as a link does, to the
+    # account that pressed the button.
     link_to_account_id = (
         uuid.UUID(str(stored['account_id']))
-        if stored['intent'] == 'LINK' and stored['account_id'] is not None
+        if stored['intent'] in ('LINK', 'CARRIER') and stored['account_id'] is not None
         else None
     )
     user, raw_session, absolute_expires_at = await _upsert_account_and_session(
         pool,
-        FrontierIdentity.model_validate(identity_payload),
+        identity,
         link_to_account_id=link_to_account_id,
     )
+    # Keep the refresh key, locked, if the member agreed; or swap in the newest
+    # one for a commander they agreed before. Never holds the sign-in up.
+    outcome = await carrier_keys.after_sign_in(
+        pool,
+        agreeing=stored['intent'] == 'CARRIER',
+        account_id=user.account_id,
+        issuer=identity.issuer,
+        subject=identity.subject,
+        journal_fid=identity.journal_fid,
+        refresh_key=exchange.refresh_key,
+    )
+    if outcome is not None:
+        return_to = _with_query(return_to, 'carrier', outcome)
 
     response = RedirectResponse(return_to, status_code=302)
     set_session_cookie(
@@ -1047,6 +1139,19 @@ async def unlink_identity(
             )
             if int(identity_count) <= 1:
                 raise HTTPException(409, 'Cannot unlink the last login identity')
+            # A key kept through this sign-in goes with it.
+            if await carrier_keys.ready(conn):
+                removed = await carrier_keys.remove_for_identity(
+                    conn, user.account_id, external_identity_id,
+                )
+                if removed:
+                    await write_security_audit_event(
+                        conn,
+                        event_type='carrier_link.removed',
+                        succeeded=True,
+                        account_id=user.account_id,
+                        metadata={'reason': 'identity_unlinked', 'count': removed},
+                    )
             await conn.execute(
                 """
                 UPDATE v3_identity.external_identity
