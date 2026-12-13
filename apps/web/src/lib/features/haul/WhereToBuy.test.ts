@@ -28,6 +28,7 @@ import WhereToBuy from './WhereToBuyTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({
   getHaulSellers: vi.fn(),
+  getHaulSellersTogether: vi.fn(),
   autocompleteSystems: vi.fn(),
 }));
 
@@ -292,6 +293,76 @@ describe('where to buy', () => {
     );
     expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
       'Stations within 150 ly of the build, with a large pad or bigger.',
+    );
+  });
+
+  it('searches for the ticked builds together when no build is named, and says so', async () => {
+    vi.mocked(api.getHaulSellersTogether).mockResolvedValue({
+      ...answer,
+      market_id: null,
+      system_name: 'Test System',
+    });
+    const counted = [SITE, SITE + 1];
+    render(WhereToBuy, { marketId: null, needs, counted });
+    expect(await screen.findByTestId('haul-where-start')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('haul-where')).getByLabelText(/Search near/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/system of the newest build you are counting/),
+    ).toBeTruthy();
+    await findStations();
+    expect(api.getHaulSellers).not.toHaveBeenCalled();
+    expect(
+      vi.mocked(api.getHaulSellersTogether).mock.calls[0].slice(0, 2),
+    ).toEqual([
+      counted,
+      {
+        pad: 'L',
+        reach: 50,
+        cheapestFirst: false,
+        hideOld: false,
+        onlyEnough: false,
+        noSurface: false,
+        maxArrivalLs: null,
+        nearId64: null,
+      },
+    ]);
+    expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
+      'Stations within 150 ly of Test System, with a large pad or bigger.',
+    );
+  });
+
+  it('keeps the search for the ticked builds apart from any one build’s, and says when they changed', async () => {
+    vi.mocked(api.getHaulSellersTogether).mockResolvedValue({
+      ...answer,
+      market_id: null,
+    });
+    const first = render(WhereToBuy, {
+      marketId: null,
+      needs,
+      counted: [SITE],
+    });
+    await findStations();
+    first.unmount();
+    // The same panel opened again shows the last search at once, with nothing asked.
+    vi.mocked(api.getHaulSellersTogether).mockClear();
+    render(WhereToBuy, { marketId: null, needs, counted: [SITE] });
+    expect(await screen.findByTestId('haul-sellers')).toBeTruthy();
+    expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
+    cleanup();
+    // One build's panel has no search of its own yet: it is not the ticked builds'.
+    render(WhereToBuy, { marketId: SITE, needs });
+    expect(await screen.findByTestId('haul-where-start')).toBeTruthy();
+    cleanup();
+    // What the ticked builds need changed since: it says so.
+    const changed: HaulTable = {
+      ...needs,
+      goods: needs.goods.map((good) => ({ ...good, to_buy: good.to_buy + 1 })),
+    };
+    render(WhereToBuy, { marketId: null, needs: changed, counted: [SITE] });
+    expect(await screen.findByTestId('haul-where-stale')).toHaveTextContent(
+      'The builds you are counting, or what they need, have changed since',
     );
   });
 

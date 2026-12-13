@@ -5,12 +5,20 @@
   import type { HaulTable } from '$lib/api/client';
   import WhereToBuy from './WhereToBuy.svelte';
 
-  let { marketId, needs }: { marketId: number; needs: HaulTable } = $props();
+  let {
+    marketId,
+    needs,
+    counted = [],
+  }: {
+    marketId: number | null;
+    needs: HaulTable;
+    counted?: readonly number[];
+  } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 </script>
 
 <QueryClientProvider {client}
-  ><WhereToBuy {marketId} {needs} /></QueryClientProvider
+  ><WhereToBuy {marketId} {needs} {counted} /></QueryClientProvider
 >

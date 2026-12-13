@@ -56,7 +56,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any, Collection, Mapping, Optional, Sequence
 
 from edfinder_api.haul import builds
 
@@ -180,7 +180,8 @@ class Station:
 
 @dataclass
 class Sellers:
-    market_id: int
+    # The build asked about, or None when it was the builds the member counts, together.
+    market_id: Optional[int]
     system_name: Optional[str]
     radius_ly: int
     pad: str
@@ -393,13 +394,20 @@ async def ready(conn: Any) -> bool:
         "AND to_regclass('v3_state.reach_anchor') IS NOT NULL"))
 
 
-async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Optional[str], *,
+async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_schema: Optional[str], *,
                radius_ly: int = 50, pad: str = "L", cheapest_first: bool = False,
                hide_old: bool = False, only_enough: bool = False, no_surface: bool = False,
                max_arrival_ls: Optional[int] = None, near_id64: Optional[int] = None,
+               counted: Optional[Collection[int]] = None,
                now: Optional[datetime] = None) -> Sellers:
     """Where to buy what the member's build at ``market_id`` still needs.
-    Raises NoSuchBuild when the member has no unfinished build there."""
+    Raises NoSuchBuild when the member has no unfinished build there.
+
+    With no ``market_id``: what the builds in ``counted`` (market ids; all of
+    the member's open builds when None) still need together, as the Haul page's
+    total has it, with the carrier and the hold counted once. Distances are
+    measured from the system of the newest-read of those builds that has a
+    known system, unless ``near_id64`` names another."""
     if radius_ly not in RADII:
         raise ValueError("radius_ly must be one of %s" % (RADII,))
     if pad not in PADS:
@@ -407,17 +415,27 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
     if max_arrival_ls is not None and not 0 < max_arrival_ls <= MAX_ARRIVAL_LS:
         raise ValueError("max_arrival_ls must be from 1 to %d" % MAX_ARRIVAL_LS)
     now = now or datetime.now(timezone.utc)
-    haul = await builds.load(conn, account_id, galaxy_schema)
-    build = next((found for found in haul.builds if found.market_id == market_id), None)
-    if build is None:
-        raise NoSuchBuild(market_id)
-    to_buy = {good.symbol: good.to_buy for good in build.table.goods if good.to_buy > 0}
-    names = {good.symbol: good.name for good in build.table.goods}
+    if market_id is None:
+        haul = await builds.load(conn, account_id, galaxy_schema, counted)
+        wanted = haul.together
+        # The newest read first, as builds.load lists them.
+        around = next((found for found in haul.builds
+                       if (counted is None or found.market_id in counted) and found.system_id64 is not None), None)
+    else:
+        haul = await builds.load(conn, account_id, galaxy_schema)
+        around = next((found for found in haul.builds if found.market_id == market_id), None)
+        if around is None:
+            raise NoSuchBuild(market_id)
+        wanted = around.table
+    system_id64 = around.system_id64 if around is not None else None
+    system_name = around.system_name if around is not None else None
+    to_buy = {good.symbol: good.to_buy for good in wanted.goods if good.to_buy > 0}
+    names = {good.symbol: good.name for good in wanted.goods}
     markets_as_of = await conn.fetchval(
         "SELECT max(finished_at) FROM v3_state.haul_market_fill WHERE finished_at IS NOT NULL")
 
     position = None
-    centre = near_id64 if near_id64 is not None else build.system_id64
+    centre = near_id64 if near_id64 is not None else system_id64
     if galaxy_schema and centre is not None:
         # The schema name is checked by v3_schema.current_generation_schema.
         position = await conn.fetchrow(
@@ -447,7 +465,7 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
     for offer in offers:
         by_good.setdefault(offer.symbol, []).append(offer)
     goods = []
-    for good in build.table.goods:
+    for good in wanted.goods:
         if good.to_buy <= 0:
             continue
         best = ranked(by_good.get(good.symbol, []), good.to_buy, cheapest_first)[:PER_GOOD]
@@ -463,6 +481,6 @@ async def load(conn: Any, account_id: Any, market_id: int, galaxy_schema: Option
     if galaxy_schema and shown:
         system_names = {int(row["id64"]): row["name"] for row in await conn.fetch(
             f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", shown)}
-    return Sellers(market_id, build.system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
+    return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
                    position is not None, goods, stops, not_covered, stations, system_names)
