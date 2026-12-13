@@ -5,7 +5,7 @@
   // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { Check, ShoppingCart } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
@@ -28,6 +28,7 @@
     loadSystemKey,
     newestGroup,
     percentDone,
+    pluginLine,
     saveChoices,
     saveSystemKey,
     showsCarrier,
@@ -109,6 +110,8 @@
   const whereTitle = $derived(
     chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
   );
+  // When the plugin last reached the site, amber once it has been quiet a while.
+  const plugin = $derived(pluginLine(answer?.plugin_seen_at, now));
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -124,10 +127,15 @@
     return cause instanceof Error ? cause.message : String(cause);
   }
 
-  async function refresh(): Promise<void> {
+  /** Asks the site again. A quiet one (the page doing it by itself) shows
+   * nothing while it waits and says nothing when it fails: what is on screen
+   * stays. */
+  async function refresh(quiet = false): Promise<void> {
     const mine = ++generation;
-    loading = true;
-    problem = null;
+    if (!quiet) {
+      loading = true;
+      problem = null;
+    }
     try {
       let next = await getHaul();
       if (mine !== generation) return;
@@ -154,13 +162,44 @@
       )
         chosen = 'all';
     } catch (cause) {
-      if (mine !== generation) return;
+      if (mine !== generation || quiet) return;
       if (cause instanceof ApiError && cause.status === 503) notReady = true;
       else problem = explain(cause);
     } finally {
-      if (mine === generation) loading = false;
+      if (mine === generation && !quiet) loading = false;
     }
   }
+
+  // While the page is open and in view it asks again every two minutes, and
+  // when the member comes back to it, so what the plugin has just sent shows
+  // without pressing Refresh. Not while they are typing in a box.
+  const AGAIN_EVERY_MS = 120_000;
+  function typing(): boolean {
+    const active = document.activeElement;
+    return (
+      active instanceof HTMLInputElement ||
+      active instanceof HTMLTextAreaElement ||
+      active instanceof HTMLSelectElement
+    );
+  }
+  function askAgain(): void {
+    if (
+      answer === null ||
+      loading ||
+      document.visibilityState !== 'visible' ||
+      typing()
+    )
+      return;
+    void refresh(true);
+  }
+  onMount(() => {
+    const timer = setInterval(askAgain, AGAIN_EVERY_MS);
+    document.addEventListener('visibilitychange', askAgain);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', askAgain);
+    };
+  });
 
   /** Ticks or unticks builds (one, or all of a system's), keeps the choice,
    * and adds up again once. */
@@ -296,6 +335,13 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
+  <p
+    class="state-copy haul-plugin"
+    class:haul-plugin-quiet={plugin.quiet}
+    data-testid="haul-plugin-line"
+  >
+    {plugin.text}
+  </p>
   {#if builds.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
       <h2>No builds yet</h2>
@@ -584,7 +630,7 @@
               <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
             {/if}
             {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
-              <CarrierStockBox goods={table.goods} onsaved={refresh} />
+              <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
             {/if}
             {#if whereOpen && somethingToBuy}
               <WhereToBuyPanel
@@ -734,6 +780,13 @@
     cursor: pointer;
   }
   .haul-stale {
+    color: var(--warn, var(--text-muted));
+  }
+  .haul-plugin {
+    margin: -0.5rem 0 1rem;
+    font-size: 0.9rem;
+  }
+  .haul-plugin-quiet {
     color: var(--warn, var(--text-muted));
   }
   .sr-only {

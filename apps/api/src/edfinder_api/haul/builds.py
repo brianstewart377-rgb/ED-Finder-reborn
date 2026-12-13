@@ -103,6 +103,9 @@ class Haul:
     # Whether any system the member has claimed is known. When not, every
     # build is listed as theirs and the page says why.
     claims_known: bool = False
+    # When the member's plugin last reached the site: the newest use of any of
+    # their live keys (noted at most every few minutes), or None if never.
+    plugin_seen_at: Optional[datetime] = None
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -271,6 +274,10 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     total_t = sum(int(row["total_cargo_t"]) for row in totals) if totals else None
     total_at = max(row["total_seen_at"] for row in totals) if totals else None
 
+    plugin_seen_at = await conn.fetchval(
+        "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
+        account_id)
+
     needs_of = {row["market_id"]: _json(row["needs"]) for row in open_ones}
     symbols = sorted({need["symbol"] for needs in needs_of.values() for need in needs})
     names = {row["symbol"]: row["display_name"] for row in await conn.fetch(
@@ -291,7 +298,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                                if counted is None or row["market_id"] in counted]),
                      names, carrier, hold, hold_size_t)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
-                carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None)
+                carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at)
 
 
 def _json(value: Any) -> Any:

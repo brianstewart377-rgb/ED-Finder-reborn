@@ -102,6 +102,8 @@ class HaulAnswer(BaseModel):
     # Whether any system the member has claimed is known. When false, every
     # build is listed as theirs.
     claims_known: bool = False
+    # When the member's plugin last reached the site; None if it never has.
+    plugin_seen_at: Optional[datetime] = None
 
 
 def _good(good: builds.Good) -> HaulGood:
@@ -144,7 +146,8 @@ async def get_haul(
                           system_name=build.system_name, site_name=build.site_name, site_type=build.site_type,
                           progress=build.progress, needs=_table(build.table), mine=build.mine)
                 for build in found.builds],
-        together=_table(found.together), claims_known=found.claims_known)
+        together=_table(found.together), claims_known=found.claims_known,
+        plugin_seen_at=found.plugin_seen_at)
 
 
 class HaulSite(BaseModel):
