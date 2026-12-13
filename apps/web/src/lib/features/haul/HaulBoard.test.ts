@@ -979,6 +979,83 @@ describe('the Haul page', () => {
     });
   });
 
+  describe('knowing what the plugin has sent', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('says when the plugin last reached the site', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        plugin_seen_at: new Date(Date.now() - 12 * 60_000).toISOString(),
+      });
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const line = screen.getByTestId('haul-plugin-line');
+      expect(line).toHaveTextContent('Your plugin reported 12 minutes ago.');
+      expect(line).not.toHaveClass('haul-plugin-quiet');
+    });
+
+    it('turns amber, and does not blame the member, when it has gone quiet', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        plugin_seen_at: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+      });
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const line = screen.getByTestId('haul-plugin-line');
+      expect(line).toHaveTextContent('Your plugin last reported 3 hours ago.');
+      expect(line).toHaveTextContent('while the game and EDMC are running');
+      expect(line).toHaveClass('haul-plugin-quiet');
+    });
+
+    it('says so when no plugin has ever reported', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.getByTestId('haul-plugin-line')).toHaveTextContent(
+        'Haul has not heard from your plugin yet.',
+      );
+    });
+
+    it('asks the site again by itself every two minutes, without a spinner', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const asked = vi.mocked(api.getHaul).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(119_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked + 1);
+      // What is on screen stays while it asks.
+      expect(screen.getByTestId('haul-table')).toBeInTheDocument();
+    });
+
+    it('keeps what is on screen, and says nothing, when a quiet check fails', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(api.getHaul).mockResolvedValueOnce(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
+      await vi.advanceTimersByTimeAsync(121_000);
+      expect(screen.getByTestId('haul-table')).toBeInTheDocument();
+      expect(screen.queryByTestId('haul-problem')).toBeNull();
+    });
+
+    it('does not ask again while the member is typing in a box', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const box = document.createElement('input');
+      document.body.appendChild(box);
+      box.focus();
+      const asked = vi.mocked(api.getHaul).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(130_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
+      box.remove();
+    });
+  });
+
   describe('typing what is on the carrier', () => {
     const withCarrier = (): HaulAnswer => ({
       ...answerFor(257),

@@ -168,6 +168,46 @@ export function isCovered(good: HaulGood): boolean {
   return known && good.left > 0 && good.to_buy === 0;
 }
 
+/** How long the plugin has been quiet. Amber (`quiet`) from this many minutes. */
+export const PLUGIN_QUIET_AFTER_MINUTES = 30;
+
+/** What the page says about when the plugin last reached the site. The site
+ * notes a key's use at most every five minutes, so a recent time is only
+ * "within the last five minutes". The game or EDMC may simply be closed: the
+ * amber line says what Haul can and cannot know. */
+export function pluginLine(
+  value: string | null | undefined,
+  now: Date = new Date(),
+): { text: string; quiet: boolean } {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.valueOf()))
+    return {
+      text: 'Haul has not heard from your plugin yet.',
+      quiet: true,
+    };
+  const minutes = Math.max(
+    0,
+    Math.floor((now.valueOf() - date.valueOf()) / 60_000),
+  );
+  const quiet = minutes >= PLUGIN_QUIET_AFTER_MINUTES;
+  let ago: string;
+  if (minutes < 5) ago = 'within the last 5 minutes';
+  else if (minutes < 60) ago = `${minutes} minutes ago`;
+  else if (minutes < 24 * 60) {
+    const hours = Math.floor(minutes / 60);
+    ago = hours === 1 ? '1 hour ago' : `${hours} hours ago`;
+  } else {
+    const days = Math.floor(minutes / (24 * 60));
+    ago = days === 1 ? '1 day ago' : `${days} days ago`;
+  }
+  return {
+    text: quiet
+      ? `Your plugin last reported ${ago}. Haul only learns what happens while the game and EDMC are running.`
+      : `Your plugin reported ${ago}.`,
+    quiet,
+  };
+}
+
 export function showsHold(table: HaulTable): boolean {
   return table.goods.some(
     (good) => good.hold !== null && good.hold !== undefined,

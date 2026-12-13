@@ -1483,6 +1483,10 @@ export type HaulAnswer = {
      * Claims Known
      */
     claims_known?: boolean;
+    /**
+     * Plugin Seen At
+     */
+    plugin_seen_at?: string | null;
 };
 
 /**

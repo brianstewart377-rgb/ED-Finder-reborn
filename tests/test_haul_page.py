@@ -224,6 +224,30 @@ def test_together_adds_up_only_the_builds_the_member_counts(database):
     assert asked["both"]["together"] == asked["all"]["together"]
 
 
+def test_the_answer_says_when_the_members_plugin_last_reached_the_site(database):
+    """The newest use of any live key of the member's, so a plugin that has
+    gone quiet shows. Nobody else's key counts."""
+    site = the_site()
+    first, _ = depot_lists()
+
+    async def scenario(client, key):
+        before = (await haul(client)).json()["plugin_seen_at"]
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        mine = (await haul(client)).json()["plugin_seen_at"]
+        theirs = (await haul(client, "theirs")).json()["plugin_seen_at"]
+        return before, mine, theirs
+
+    before, mine, theirs = session(database, scenario)
+    assert theirs is None
+    # A key made a moment ago and not yet used has not reported.
+    assert before is None
+    # The key was used to send; the figure is its newest use.
+    assert mine is not None
+    used = datetime.fromisoformat(mine)
+    assert abs((datetime.now(timezone.utc) - used).total_seconds()) < 120
+
+
 def test_the_counted_list_must_be_ids_separated_by_commas(database):
     async def scenario(client, key):
         bad = []

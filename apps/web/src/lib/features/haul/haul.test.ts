@@ -28,6 +28,7 @@ import {
   rememberedSearch,
   DEFAULT_OPTIONS,
   percentDone,
+  pluginLine,
   saveChoices,
   saveSystemKey,
   showsCarrier,
@@ -544,5 +545,42 @@ describe('the builds of one system', () => {
       },
     };
     expect(loadSystemKey(broken)).toBeNull();
+  });
+});
+
+describe('what the page says about the plugin', () => {
+  const now = new Date('2026-12-13T22:00:00Z');
+  const ago = (minutes: number) =>
+    new Date(now.valueOf() - minutes * 60_000).toISOString();
+
+  it('says it has not heard from a plugin that never reported', () => {
+    expect(pluginLine(null, now)).toEqual({
+      text: 'Haul has not heard from your plugin yet.',
+      quiet: true,
+    });
+    expect(pluginLine('not a time', now).quiet).toBe(true);
+  });
+
+  it('is plain for a plugin heard from lately, as the site notes use only every five minutes', () => {
+    expect(pluginLine(ago(0), now)).toEqual({
+      text: 'Your plugin reported within the last 5 minutes.',
+      quiet: false,
+    });
+    expect(pluginLine(ago(4), now).text).toContain('within the last 5 minutes');
+    expect(pluginLine(ago(12), now).text).toBe(
+      'Your plugin reported 12 minutes ago.',
+    );
+    expect(pluginLine(ago(29), now).quiet).toBe(false);
+  });
+
+  it('turns amber from 30 minutes, and does not blame the member', () => {
+    const quiet = pluginLine(ago(30), now);
+    expect(quiet.quiet).toBe(true);
+    expect(quiet.text).toBe(
+      'Your plugin last reported 30 minutes ago. Haul only learns what happens while the game and EDMC are running.',
+    );
+    expect(pluginLine(ago(60), now).text).toContain('1 hour ago');
+    expect(pluginLine(ago(5 * 60), now).text).toContain('5 hours ago');
+    expect(pluginLine(ago(2 * 24 * 60), now).text).toContain('2 days ago');
   });
 });

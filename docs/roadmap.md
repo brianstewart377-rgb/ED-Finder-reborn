@@ -369,8 +369,17 @@ What was decided on 28 November:
   was seen last; a second small table change, with its SQL read first, and the
   page will show trips for both commanders side by side. Then one column per
   carrier and the "fill this carrier" view (which can now say when a site
-  needs more than fits, from the room figure above). Also a line saying when
-  the plugin last spoke to the site, amber after 30 minutes.
+  needs more than fits, from the room figure above).
+- **When the plugin last spoke, and the page keeping itself up to date (13
+  December).** A line under the page's title says when the plugin last reached
+  the site ("within the last 5 minutes", "12 minutes ago"), amber from 30
+  minutes, and says plainly that Haul only learns what happens while the game
+  and EDMC are running. It is the newest use of any live plugin key of the
+  member's (the site notes a key's use at most every five minutes). The page
+  also asks the site again by itself every two minutes while it is open and in
+  view, and when the member comes back to the tab, but not while they are
+  typing in a box; this check shows no spinner and, if it fails, leaves what
+  is on screen alone. No table change.
 
 | Step | What | State |
 |---|---|---|
