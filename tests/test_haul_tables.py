@@ -45,8 +45,9 @@ TABLES = {
 }
 
 
-# The table a later migration added (037); the nine above are 034's.
+# The tables later migrations added (037 and 038); the nine above are 034's.
 CLAIM_TABLE = ("v3_private", "haul_system_claim")
+LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link")}
 
 
 def code_of(text: str) -> str:
@@ -58,7 +59,7 @@ def haul_tables(pi) -> set[tuple[str, str]]:
     return set(pi.all(
         "SELECT schemaname, tablename FROM pg_tables "
         "WHERE tablename LIKE 'haul\\_%%' OR (schemaname, tablename) IN "
-        "(('v3_vocab', 'commodity'), ('v3_identity', 'plugin_key'))")) - {CLAIM_TABLE}
+        "(('v3_vocab', 'commodity'), ('v3_identity', 'plugin_key'))")) - LATER_TABLES
 
 
 # -- the file -----------------------------------------------------------------------
