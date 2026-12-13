@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
@@ -65,6 +66,86 @@ def test_the_visitors_address_comes_from_x_real_ip_unless_the_machine_says_cloud
     for wrong in ("X-Real-IP", "cf_connecting_ip; return 200", "remote_addr"):
         with pytest.raises(tool.DeployError):
             settings(EDFINDER_CLIENT_ADDRESS_FROM=wrong)
+
+
+# -- the keys folder -------------------------------------------------------------
+
+def test_the_keys_folder_is_the_one_the_pi_makes_and_compose_is_told_it():
+    value = settings()
+    assert value.keys_dir == Path("/etc/edfinder-keys")
+    env = tool.compose_env(value, "edfinder", "api-image", "web-image", value.live_bind, "unless-stopped")
+    assert env["EDFINDER_KEYS_DIR"] == "/etc/edfinder-keys"
+    assert settings(EDFINDER_KEYS_DIR="/srv/keys").keys_dir == Path("/srv/keys")
+
+
+@pytest.mark.parametrize("wrong", [
+    "keys", "etc/keys", "~/keys", "/", "/etc/my keys", "/etc/keys:/etc:rw", "/etc/keys,ro", "/etc/$KEYS",
+])
+def test_a_keys_folder_that_compose_would_read_as_something_else_is_refused(wrong):
+    # A name that is not a full path would be made into a Docker volume; a
+    # colon or comma would change the mount's own options.
+    with pytest.raises(tool.DeployError):
+        settings(EDFINDER_KEYS_DIR=wrong)
+
+
+def test_a_keys_folder_that_is_missing_open_or_not_a_folder_is_named(tmp_path):
+    folder = tmp_path / "keys"
+    value = settings(EDFINDER_KEYS_DIR=str(folder))
+    missing = tool.keys_folder_problem(value)
+    assert "is not there" in missing
+    assert "sudo install -d -m 700 -o root -g root %s" % folder in missing
+    folder.write_text("")
+    assert "is not a folder" in tool.keys_folder_problem(value)
+    folder.unlink()
+    folder.mkdir()
+    for mode in (0o755, 0o750, 0o705):
+        folder.chmod(mode)
+        problem = tool.keys_folder_problem(value)
+        assert "can be opened by other users" in problem, oct(mode)
+        assert "(mode %o)" % mode in problem and "sudo chmod 700 %s" % folder in problem
+    folder.chmod(0o700)
+    assert tool.keys_folder_problem(value) == ""
+
+
+def test_nothing_is_started_while_the_keys_folder_is_not_right(tmp_path, monkeypatch):
+    ran = []
+    monkeypatch.setattr(tool, "run", lambda *args, **kwargs: ran.append(args))
+    folder = tmp_path / "keys"
+    value = settings(EDFINDER_KEYS_DIR=str(folder))
+    with pytest.raises(tool.Refused) as refused:
+        tool.compose_up(value, "edfinder", release("a"), value.live_bind, "unless-stopped")
+    assert "is not there" in str(refused.value) and ran == []
+    folder.mkdir()
+    folder.chmod(0o755)
+    with pytest.raises(tool.Refused):
+        tool.compose_up(value, "edfinder", release("a"), value.live_bind, "unless-stopped")
+    assert ran == []
+    folder.chmod(0o700)
+    tool.compose_up(value, "edfinder", release("a"), value.live_bind, "unless-stopped")
+    assert len(ran) == 1
+
+
+@pytest.mark.parametrize("command", [["try", "main"], ["live", "main"], ["rollback"]])
+def test_try_live_and_rollback_refuse_before_doing_anything_without_the_keys_folder(
+        tmp_path, monkeypatch, capsys, command):
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("Docker was asked for something")
+
+    monkeypatch.setattr(tool, "run", must_not_run)
+    monkeypatch.setattr(tool, "docker", must_not_run)
+    monkeypatch.setenv("EDFINDER_KEYS_DIR", str(tmp_path / "missing"))
+    monkeypatch.setenv("EDFINDER_STATE_DIR", str(tmp_path / "state"))
+    assert tool.main(command) == 2
+    printed = capsys.readouterr().out
+    assert "REFUSED, nothing was changed" in printed and "is not there" in printed
+
+
+def test_only_the_api_is_shown_the_keys_folder_and_only_to_read_as_a_folder():
+    services = yaml.safe_load((ROOT / "deploy" / "compose.yml").read_text(encoding="utf-8"))["services"]
+    # One folder (not one file, so a key made later needs no restart), read-only.
+    assert services["api"]["volumes"] == [
+        "${EDFINDER_KEYS_DIR:?set by edfinder_deploy.py}:/run/edfinder-keys:ro"]
+    assert "volumes" not in services["web"]
 
 
 @pytest.mark.parametrize("environ", [

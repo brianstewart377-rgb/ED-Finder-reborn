@@ -139,6 +139,11 @@ class Site:
         self.state_dir = tmp_path / "state"
         self.env_file = tmp_path / "api.env"
         self.env_file.write_text("STUB_SETTING=1\n")
+        # The folder for the key that locks members' Frontier keys: closed to
+        # other users, as the Pi's is.
+        self.keys_dir = tmp_path / "keys"
+        self.keys_dir.mkdir()
+        self.keys_dir.chmod(0o700)
         self.old_api = "edft-old-api-%s" % self.suffix
         self.old_web = "edft-old-web-%s" % self.suffix
         docker("network", "create", self.network)
@@ -151,6 +156,7 @@ class Site:
             "EDFINDER_WEB_REPOSITORY": self.images.web,
             "EDFINDER_NETWORK": self.network,
             "EDFINDER_API_ENV_FILE": str(self.env_file),
+            "EDFINDER_KEYS_DIR": str(self.keys_dir),
             "EDFINDER_LIVE_BIND": "127.0.0.1:%d" % self.live_port,
             "EDFINDER_TRIAL_BIND": "127.0.0.1:%d" % self.trial_port,
             "EDFINDER_PROJECT": self.project,
@@ -247,6 +253,47 @@ def test_check_names_a_missing_network(site):
     result = site.tool("check")
     assert result.returncode == 1
     assert "Docker network %s does not exist" % site.network in result.stdout
+
+
+def test_check_names_a_keys_folder_that_is_open_to_others_or_missing(site):
+    result = site.tool("check")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Keys folder %s: present, closed to other users (contents not shown)" % site.keys_dir in result.stdout
+    site.keys_dir.chmod(0o755)
+    result = site.tool("check")
+    assert result.returncode == 1
+    assert "can be opened by other users" in result.stdout
+    site.keys_dir.chmod(0o700)
+    site.keys_dir.rmdir()
+    result = site.tool("check")
+    assert result.returncode == 1
+    assert "is not there" in result.stdout and "sudo install -d -m 700" in result.stdout
+
+
+def test_a_release_is_not_started_without_the_keys_folder_and_docker_does_not_make_it(site):
+    site.keys_dir.rmdir()
+    result = site.tool("live", tag(SHA_A))
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "REFUSED, nothing was changed" in result.stdout and "is not there" in result.stdout
+    assert not site.keys_dir.exists()
+    assert site.serving() is None and site.serving(site.trial_port) is None
+    assert not any(name.startswith(site.project) for name in site.names())
+
+
+def test_the_api_is_shown_the_keys_folder_read_only_and_a_key_made_later_needs_no_restart(site):
+    result = site.tool("live", tag(SHA_A))
+    assert result.returncode == 0, result.stdout + result.stderr
+    api = site.project + "-api"
+    (site.keys_dir / "made-later.key").write_text("made after the start\n")
+    assert docker("exec", api, "cat", "/run/edfinder-keys/made-later.key") == "made after the start"
+    refused = subprocess.run(["docker", "exec", api, "touch", "/run/edfinder-keys/not-allowed"],
+                             capture_output=True, text=True)
+    assert refused.returncode != 0 and "Read-only" in refused.stderr, refused.stderr
+    assert not (site.keys_dir / "not-allowed").exists()
+    # The web container is not shown it.
+    shown = subprocess.run(["docker", "exec", site.project + "-web", "ls", "/run/edfinder-keys"],
+                           capture_output=True, text=True)
+    assert shown.returncode != 0
 
 
 def test_try_passes_and_leaves_nothing_running(site):

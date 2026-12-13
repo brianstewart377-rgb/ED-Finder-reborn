@@ -80,6 +80,19 @@ automatically. Settings (network, ports, the API settings file) have defaults
 and can be changed in a `deploy.conf` file beside the script; see the top of
 the script.
 
+The API is also shown one folder from the machine, read-only: `EDFINDER_KEYS_DIR`
+(default `/etc/edfinder-keys`), as `/run/edfinder-keys`. It will hold the key
+that locks the Frontier keys of members who agree to the carrier link. The
+folder has to be made first, closed to other users:
+
+```bash
+sudo install -d -m 700 -o root -g root /etc/edfinder-keys
+```
+
+`check` says whether it is right, and `try`, `live` and `rollback` refuse to
+start anything while it is missing or open to other users. The backup never
+copies it.
+
 Before a release goes live the tool also runs three real Find searches against
 it. On a machine whose database has no Finder data yet, put
 `EDFINDER_FIND_CHECK=0` in `deploy.conf`.
