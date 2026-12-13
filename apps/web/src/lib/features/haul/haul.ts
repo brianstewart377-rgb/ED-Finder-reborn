@@ -52,6 +52,17 @@ function day(date: Date, timeZone?: string): string {
   }).format(date);
 }
 
+/** Whether the first time is after the second. False unless both are times. */
+function isLater(
+  first: string | null | undefined,
+  second: string | null | undefined,
+): boolean {
+  if (!first || !second) return false;
+  const a = new Date(first).valueOf();
+  const b = new Date(second).valueOf();
+  return !Number.isNaN(a) && !Number.isNaN(b) && a > b;
+}
+
 /** "as of 14:02 today", "as of 14:02 yesterday", or "as of 3 Nov 2025,
  * 14:02". Empty when the time is not a time. */
 export function asOf(
@@ -96,16 +107,20 @@ export function showsCarrier(table: HaulTable): boolean {
  * (sent by the EDMC plugin when EDMC's fleet carrier option is on) or what
  * the member typed, with the transfers since. `counted` is null when there is
  * none. More counted than the game's total means one of the two is out of
- * date, and the page says so rather than leaving it unsaid. */
+ * date, and the page says so rather than leaving it unsaid, unless the list
+ * (`countedAt`) was taken after the total was seen: then the total is the
+ * older figure, and a newer list cannot be out of date because of it. */
 export function carrierNote(
   total: number | null | undefined,
   counted: number | null | undefined,
   seenAt: string | null | undefined,
   now: Date = new Date(),
+  countedAt?: string | null,
 ): string | null {
   if (total === null || total === undefined) return null;
   const known = counted ?? 0;
   if (known === total) return null;
+  if (known > total && isLater(countedAt, seenAt)) return null;
   const when = asOf(seenAt, now);
   const first = `Your carrier holds ${tonnes(total)} in all${when ? `, ${when}` : ''}.`;
   if (counted === null || counted === undefined) {
