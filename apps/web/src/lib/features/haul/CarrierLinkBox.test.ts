@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
+import { auth } from '$lib/auth/auth';
 import type { CarrierLink, CarrierLinkAnswer } from '$lib/api/client';
 import CarrierLinkBox from './CarrierLinkBox.svelte';
 import { BUTTON_TEXT, CONSENT_LINE } from './carrier-link';
@@ -17,6 +18,11 @@ vi.mock('$lib/api/client', () => ({
   startCarrierLink: vi.fn(),
   removeCarrierLink: vi.fn(),
 }));
+// The login's commanders, as the signed-in session lists them.
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: writable({ user: null }) };
+});
 
 const NOW = Date.parse('2026-12-13T15:00:00Z');
 
@@ -51,8 +57,17 @@ function show(props: Record<string, unknown> = {}) {
   return go;
 }
 
+function commanders(names: string[] | undefined): void {
+  (auth as unknown as { set: (value: unknown) => void }).set({
+    user: names === undefined ? null : { commander_names: names },
+  });
+}
+
 describe('the carrier link box on the Haul page', () => {
-  beforeEach(() => vi.resetAllMocks());
+  beforeEach(() => {
+    vi.resetAllMocks();
+    commanders(undefined);
+  });
   afterEach(() => cleanup());
 
   it('shows nothing when the site cannot keep keys and the member has agreed none', async () => {
@@ -403,6 +418,88 @@ describe('the carrier link box on the Haul page', () => {
         expect(screen.queryByTestId('haul-carrier-link-button')).toBeNull(),
       );
       expect(screen.getByTestId('haul-carrier-link-fresh')).toBeTruthy();
+    });
+  });
+
+  describe('asking the member to sign in again', () => {
+    const ready = (name: string, fid: string) =>
+      link({ commander_name: name, journal_fid: fid });
+    const stale = { recently_signed_in: false, recent_seconds_left: 0 };
+
+    it('offers a Sign in again button, with no need to sign out first', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(answer(stale));
+      const go = show({ returnTo: '/haul' });
+      const hint = await screen.findByTestId('haul-carrier-link-fresh');
+      expect(hint.textContent).toContain('no need to sign out first');
+      await fireEvent.click(screen.getByTestId('haul-carrier-link-signin'));
+      expect(go).toHaveBeenCalledWith(
+        '/api/v1/auth/frontier/login?return_to=%2Fhaul',
+      );
+    });
+
+    it('says nothing when every commander of the login already has a link', async () => {
+      commanders(['Test Commander One', 'Test Commander Two']);
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({
+          ...stale,
+          links: [
+            ready('Test Commander One', 'F1000001'),
+            ready('Test Commander Two', 'F1000002'),
+          ],
+        }),
+      );
+      show();
+      await screen.findByTestId('haul-carrier-link');
+      expect(screen.queryByTestId('haul-carrier-link-fresh')).toBeNull();
+      expect(screen.queryByTestId('haul-carrier-link-signin')).toBeNull();
+    });
+
+    it('still asks when one commander of the login has no link yet', async () => {
+      commanders(['Test Commander One', 'Test Commander Two']);
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ ...stale, links: [ready('Test Commander One', 'F1000001')] }),
+      );
+      show();
+      expect(
+        await screen.findByTestId('haul-carrier-link-signin'),
+      ).toBeTruthy();
+    });
+
+    it('still asks when a link needs the member to sign in again, even if every commander has one', async () => {
+      commanders(['Test Commander One']);
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({
+          ...stale,
+          links: [
+            link({
+              commander_name: 'Test Commander One',
+              state: 'sign_in_needed',
+            }),
+          ],
+        }),
+      );
+      show();
+      expect(
+        await screen.findByTestId('haul-carrier-link-signin'),
+      ).toBeTruthy();
+    });
+
+    it("asks as it always did when the login's commanders are not known", async () => {
+      commanders(undefined);
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ ...stale, links: [ready('Test Commander One', 'F1000001')] }),
+      );
+      show();
+      expect(
+        await screen.findByTestId('haul-carrier-link-signin'),
+      ).toBeTruthy();
+    });
+
+    it('offers the button, not the sign-in, while the sign-in is still fresh', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
+      show();
+      await screen.findByTestId('haul-carrier-link-button');
+      expect(screen.queryByTestId('haul-carrier-link-signin')).toBeNull();
     });
   });
 });

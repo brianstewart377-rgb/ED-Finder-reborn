@@ -7,6 +7,8 @@
   // the member signed in recently. The site enforces both; this only hides.
   import { onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
+  import { frontierLoginUrl } from '$lib/api/auth';
+  import { auth } from '$lib/auth/auth';
   import {
     getCarrierLink,
     removeCarrierLink,
@@ -76,6 +78,23 @@
   const attention = $derived(
     answer !== null && answer.links.some((link) => needsYou(link)),
   );
+  // The commanders of this login that have no agreed link yet; null when the
+  // login's commanders are not known (then the page offers the sign-in as it
+  // always did). Once every commander has a link, the "fresh sign-in" hint
+  // has nothing to ask for, so it stays away.
+  const unlinked = $derived.by(() => {
+    const names = $auth.user?.commander_names;
+    if (!answer || !names || names.length === 0) return null;
+    const linked = new Set(answer.links.map((link) => link.commander_name));
+    return names.filter((name) => !linked.has(name));
+  });
+  const wantsSignIn = $derived(
+    answer !== null &&
+      (answer.links.length === 0 ||
+        attention ||
+        unlinked === null ||
+        unlinked.length > 0),
+  );
   const open = $derived(
     chosen ??
       (answer !== null &&
@@ -97,7 +116,7 @@
           ? (cause.body as { detail: unknown }).detail
           : null;
       if (cause.status === 403)
-        return 'For safety this needs a fresh sign-in. Sign out, sign in again, and then press the button.';
+        return 'For safety this needs a fresh sign-in. Press Sign in again, and then press the carrier button.';
       if (typeof detail === 'string') return detail;
       return 'The site could not be reached. Try again in a minute.';
     }
@@ -119,6 +138,12 @@
         problem = 'The carrier link could not be checked just now.';
       }
     }
+  }
+
+  /** Signs the member in again, without signing them out first: Frontier
+   * sends them back here with a fresh sign-in, and the button appears. */
+  function signInAgain(): void {
+    go(frontierLoginUrl(returnTo));
   }
 
   async function press(): Promise<void> {
@@ -230,11 +255,18 @@
             Press it before {pressBefore}: the site accepts it only for a short
             while after you sign in.
           </p>
-        {:else if answer.available}
+        {:else if answer.available && wantsSignIn}
           <p class="state-copy" data-testid="haul-carrier-link-fresh">
-            Letting ED-Finder read your carrier needs a fresh sign-in. Sign out
-            and sign in again, and the button appears here.
+            Letting ED-Finder read a carrier needs a fresh sign-in. Press the
+            button to sign in again (there is no need to sign out first), and
+            the carrier button appears here when you are back.
           </p>
+          <button
+            type="button"
+            class="secondary-button"
+            onclick={signInAgain}
+            data-testid="haul-carrier-link-signin">Sign in again</button
+          >
         {/if}
         {#if problem}<p role="alert" data-testid="haul-carrier-link-problem">
             {problem}
