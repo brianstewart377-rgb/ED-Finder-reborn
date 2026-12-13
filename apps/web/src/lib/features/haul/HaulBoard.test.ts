@@ -188,6 +188,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getCarrierLink).mockResolvedValue({
       available: false,
       recently_signed_in: true,
+      recent_seconds_left: 600,
       consent_version: 1,
       links: [],
     });
@@ -302,6 +303,16 @@ describe('the Haul page', () => {
     expect(within(setup).getByTestId('plugin-download')).toBeTruthy();
   });
 
+  it('puts the plugin setup below the builds, so the table starts near the top', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    render(HaulBoard);
+    const setup = await screen.findByTestId('haul-setup');
+    const table = await screen.findByTestId('haul-table');
+    expect(
+      table.compareDocumentPosition(setup) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('offers the carrier link once there are builds, and only when the site has its lock key', async () => {
     vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
     render(HaulBoard);
@@ -314,6 +325,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getCarrierLink).mockResolvedValue({
       available: true,
       recently_signed_in: true,
+      recent_seconds_left: 600,
       consent_version: 1,
       links: [],
     });

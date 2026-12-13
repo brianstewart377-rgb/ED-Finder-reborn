@@ -29,6 +29,13 @@ class AuthenticatedUser:
     commander_names: tuple[str, ...] = ()
 
     @property
+    def recent_until(self) -> datetime:
+        """When the sign-in stops counting as recent."""
+        return self.recent_auth_at + timedelta(
+            seconds=settings.auth_recent_auth_ttl_seconds,
+        )
+
+    @property
     def recently_authenticated(self) -> bool:
         cutoff = datetime.now(timezone.utc) - timedelta(
             seconds=settings.auth_recent_auth_ttl_seconds,

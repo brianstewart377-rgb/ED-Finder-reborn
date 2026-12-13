@@ -36,6 +36,7 @@ function answer(more: Partial<CarrierLinkAnswer> = {}): CarrierLinkAnswer {
   return {
     available: true,
     recently_signed_in: true,
+    recent_seconds_left: 600,
     consent_version: 3,
     links: [],
     ...more,
@@ -96,7 +97,7 @@ describe('the carrier link box on the Haul page', () => {
 
   it('offers no button to a member who did not sign in recently, and says why', async () => {
     vi.mocked(api.getCarrierLink).mockResolvedValue(
-      answer({ recently_signed_in: false }),
+      answer({ recently_signed_in: false, recent_seconds_left: 0 }),
     );
     show();
     expect(await screen.findByTestId('haul-carrier-link-fresh')).toBeTruthy();
@@ -260,5 +261,148 @@ describe('the carrier link box on the Haul page', () => {
     show();
     await waitFor(() => expect(api.getCarrierLink).toHaveBeenCalled());
     expect(screen.queryByTestId('haul-carrier-link')).toBeNull();
+  });
+
+  describe('folded into one line', () => {
+    const details = (): HTMLDetailsElement =>
+      screen.getByTestId('haul-carrier-details') as HTMLDetailsElement;
+
+    it('is one closed line while every commander is fine, naming each commander', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({
+          links: [
+            link(),
+            link({
+              journal_fid: 'F7654321',
+              commander_name: 'Other Commander',
+              last_read_at: '2026-12-13T14:59:30Z',
+            }),
+          ],
+        }),
+      );
+      show();
+      const line = await screen.findByTestId('haul-carrier-summary');
+      expect(line.textContent).toContain('Test Commander: list 14 minutes ago');
+      expect(line.textContent).toContain(
+        'Other Commander: list less than a minute ago',
+      );
+      expect(details().open).toBe(false);
+      expect(screen.queryByTestId('haul-carrier-attention')).toBeNull();
+      // Everything is still in the box, behind the line.
+      expect(screen.getAllByTestId('haul-carrier-link-remove')).toHaveLength(2);
+      expect(screen.getByTestId('haul-carrier-link-consent')).toBeTruthy();
+    });
+
+    it('opens by itself when nothing is agreed yet, with the words and the button', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
+      show();
+      const line = await screen.findByTestId('haul-carrier-summary');
+      expect(line.textContent).toContain('not set up yet');
+      expect(details().open).toBe(true);
+    });
+
+    it('opens by itself, and says so in the line, when a commander has to sign in again', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({
+          links: [link({ state: 'sign_in_needed', last_read_at: null })],
+        }),
+      );
+      show();
+      const line = await screen.findByTestId('haul-carrier-summary');
+      expect(line.textContent).toContain('sign in with Frontier again');
+      expect(screen.getByTestId('haul-carrier-attention')).toHaveTextContent(
+        'Needs you',
+      );
+      expect(details().open).toBe(true);
+    });
+
+    it('stays shut for a problem that will mend itself, but says it in the line', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ links: [link({ last_problem: 'frontier_down' })] }),
+      );
+      show();
+      const line = await screen.findByTestId('haul-carrier-summary');
+      expect(line.textContent).toContain('Frontier not answering');
+      expect(details().open).toBe(false);
+    });
+
+    it('opens by itself when the member is back from Frontier, and shuts again once it is dismissed', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ links: [link({ last_read_at: null })] }),
+      );
+      show({ search: '?carrier=kept' });
+      await screen.findByTestId('haul-carrier-link-note');
+      expect(details().open).toBe(true);
+      await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+      await waitFor(() => expect(details().open).toBe(false));
+    });
+
+    it('lets the member open it, and keeps it open', async () => {
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({ links: [link()] }),
+      );
+      show();
+      const line = await screen.findByTestId('haul-carrier-summary');
+      expect(details().open).toBe(false);
+      await fireEvent.click(line);
+      await waitFor(() => expect(details().open).toBe(true));
+      // A later change of the page's own mind does not shut what they opened.
+      await fireEvent.click(screen.getByTestId('haul-carrier-link-remove'));
+      expect(details().open).toBe(true);
+    });
+  });
+
+  describe('the sign-in window', () => {
+    it('says when to press the button by, and counts down on the page own clock', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        vi.mocked(api.getCarrierLink).mockResolvedValue(
+          answer({ recent_seconds_left: 120 }),
+        );
+        let time = NOW;
+        render(CarrierLinkBox, {
+          props: { now: () => time, go: vi.fn(), search: '' },
+        });
+        expect(
+          await screen.findByTestId('haul-carrier-link-button'),
+        ).toBeTruthy();
+        expect(
+          screen.getByTestId('haul-carrier-link-window').textContent,
+        ).toMatch(/Press it before \d{1,2}:\d{2}/);
+        // Three minutes later the two minutes are gone: no button, the plain words instead.
+        time = NOW + 3 * 60_000;
+        await vi.advanceTimersByTimeAsync(15_000);
+        await waitFor(() =>
+          expect(screen.queryByTestId('haul-carrier-link-button')).toBeNull(),
+        );
+        expect(screen.getByTestId('haul-carrier-link-fresh')).toBeTruthy();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('asks the site again when it refuses a press for want of a fresh sign-in, and stops offering the button', async () => {
+      vi.mocked(api.getCarrierLink)
+        .mockResolvedValueOnce(answer({ recent_seconds_left: 600 }))
+        .mockResolvedValueOnce(
+          answer({ recently_signed_in: false, recent_seconds_left: 0 }),
+        );
+      vi.mocked(api.startCarrierLink).mockRejectedValue(
+        new ApiError(403, '/api/v1/auth/frontier/carrier', {
+          detail: 'Recent authentication required',
+        }),
+      );
+      show();
+      await fireEvent.click(
+        await screen.findByTestId('haul-carrier-link-button'),
+      );
+      expect(
+        (await screen.findByTestId('haul-carrier-link-problem')).textContent,
+      ).toContain('fresh sign-in');
+      await waitFor(() =>
+        expect(screen.queryByTestId('haul-carrier-link-button')).toBeNull(),
+      );
+      expect(screen.getByTestId('haul-carrier-link-fresh')).toBeTruthy();
+    });
   });
 });

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CarrierLink } from '$lib/api/client';
-import { CONSENT_LINE, ago, returnedNote, statusLine } from './carrier-link';
+import {
+  CONSENT_LINE,
+  ago,
+  needsYou,
+  returnedNote,
+  shortStatus,
+  statusLine,
+} from './carrier-link';
 
 const NOW = Date.parse('2026-12-13T15:00:00Z');
 const minutesBefore = (minutes: number): string =>
@@ -168,5 +175,50 @@ describe('the consent line', () => {
     ]) {
       expect(CONSENT_LINE).toContain(part);
     }
+  });
+});
+
+describe('the one line about each commander, and when the box opens by itself', () => {
+  it('says the list time in short for a commander that is fine', () => {
+    expect(shortStatus(link({ last_read_at: minutesBefore(14) }), NOW)).toBe(
+      'list 14 minutes ago',
+    );
+    expect(shortStatus(link(), NOW)).toBe('waiting for the first list');
+  });
+
+  it('says the short form of every way a link can need words', () => {
+    expect(shortStatus(link({ state: 'sign_in_needed' }), NOW)).toBe(
+      'sign in with Frontier again',
+    );
+    expect(shortStatus(link({ state: 'no_carrier' }), NOW)).toBe(
+      'no fleet carrier',
+    );
+    expect(shortStatus(link({ last_problem: 'frontier_down' }), NOW)).toBe(
+      'Frontier not answering',
+    );
+    expect(shortStatus(link({ last_problem: 'list_unreadable' }), NOW)).toBe(
+      'list unreadable',
+    );
+    expect(shortStatus(link({ last_problem: 'carrier_unknown' }), NOW)).toBe(
+      'open Carrier Management in the game',
+    );
+  });
+
+  it('shows no code or text from Frontier for a problem it has no words for', () => {
+    expect(
+      shortStatus(
+        link({ last_problem: 'whatever Frontier said', last_read_at: null }),
+        NOW,
+      ),
+    ).toBe('waiting for the first list');
+  });
+
+  it('needs the member only for a sign-in or a carrier the site has not seen', () => {
+    expect(needsYou(link({ state: 'sign_in_needed' }))).toBe(true);
+    expect(needsYou(link({ last_problem: 'carrier_unknown' }))).toBe(true);
+    expect(needsYou(link())).toBe(false);
+    expect(needsYou(link({ state: 'no_carrier' }))).toBe(false);
+    expect(needsYou(link({ last_problem: 'frontier_down' }))).toBe(false);
+    expect(needsYou(link({ last_problem: 'list_unreadable' }))).toBe(false);
   });
 });

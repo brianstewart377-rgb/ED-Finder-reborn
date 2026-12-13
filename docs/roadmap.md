@@ -336,6 +336,23 @@ What was decided on 28 November:
   Next, as separate changes: one column per carrier with an amber "Split"
   label for a good only both carriers together cover, then a "fill this
   carrier" view (what one carrier is short of for the ticked builds).
+- **A shorter top of the page (13 December).** The carrier box is one line
+  (each commander and when the last list came) until the member opens it; it
+  opens by itself when nothing is agreed yet, a commander has to sign in again,
+  or the member has just come back from Frontier. The plugin download and keys
+  moved below the builds. The carrier box also stops offering its button when
+  the short sign-in window the site allows has run out, and says the time to
+  press it by (`recent_seconds_left` on `GET /api/v1/haul/carrier-link`; no
+  table changes).
+- **Agreed on 13 December, not built yet.** Two small table changes, each its
+  own change with its SQL read first. A hold size per commander: the ship
+  table holds one row per account today, so the trips use whichever ship was
+  seen last; the page will show trips for both commanders side by side. And a
+  free-room number per carrier, because carriers differ (services and packs
+  use part of the 25,000 t), so the fill view can say when a site needs more
+  than fits. After those, one column per carrier and the "fill this carrier"
+  view. Also later: a line saying when the plugin last spoke to the site,
+  amber after 30 minutes.
 
 | Step | What | State |
 |---|---|---|

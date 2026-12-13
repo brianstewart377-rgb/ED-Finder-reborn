@@ -17,7 +17,9 @@
   import {
     BUTTON_TEXT,
     CONSENT_LINE,
+    needsYou,
     returnedNote,
+    shortStatus,
     statusLine,
   } from './carrier-link';
 
@@ -40,6 +42,16 @@
   let busy = $state(false);
   let problem = $state<string | null>(null);
   let dismissed = $state(false);
+  // The box is one line until the member opens it. It opens by itself when
+  // there is something to do (nothing agreed yet, a sign-in needed, a note
+  // about coming back from Frontier, a problem); once the member opens or
+  // closes it, that choice wins.
+  let chosen = $state<boolean | null>(null);
+  // The site accepts the button only for a short while after a sign-in. It
+  // says how long is left when it answers; the page counts down from there
+  // with its own clock, so a clock that is out cannot make it wrong.
+  let loadedAt = $state(now());
+  let clock = $state(now());
 
   const note = $derived(
     dismissed || !answer ? null : returnedNote(search, answer.links.length),
@@ -48,6 +60,35 @@
     answer !== null &&
       (answer.available || answer.links.length > 0 || note !== null),
   );
+
+  const leftMs = $derived(
+    answer === null
+      ? 0
+      : answer.recent_seconds_left * 1000 - Math.max(0, clock - loadedAt),
+  );
+  const fresh = $derived(answer !== null && leftMs > 0);
+  const pressBefore = $derived(
+    new Date(clock + leftMs).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    }),
+  );
+  const attention = $derived(
+    answer !== null && answer.links.some((link) => needsYou(link)),
+  );
+  const open = $derived(
+    chosen ??
+      (answer !== null &&
+        (answer.links.length === 0 ||
+          attention ||
+          note !== null ||
+          problem !== null)),
+  );
+
+  function toggled(event: Event & { currentTarget: HTMLDetailsElement }): void {
+    // Only the member's own click changes what the box shows.
+    if (event.currentTarget.open !== open) chosen = event.currentTarget.open;
+  }
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -70,6 +111,8 @@
         next && typeof next === 'object' && Array.isArray(next.links)
           ? next
           : null;
+      loadedAt = now();
+      clock = loadedAt;
     } catch (cause) {
       // Not signed in is not a problem to report here; the page says so.
       if (!(cause instanceof ApiError && cause.status === 401)) {
@@ -87,6 +130,9 @@
     } catch (cause) {
       problem = explain(cause);
       busy = false;
+      // A refused sign-in means the time ran out: ask again, so the page
+      // stops offering the button.
+      if (cause instanceof ApiError && cause.status === 403) await load();
     }
   }
 
@@ -104,64 +150,97 @@
     }
   }
 
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    const timer = setInterval(() => (clock = now()), 15_000);
+    return () => clearInterval(timer);
+  });
 </script>
 
 {#if shown && answer}
   <section class="haul-carrier-link" data-testid="haul-carrier-link">
-    <h2>Your carrier's goods from Frontier</h2>
-    {#if note}
-      <p
-        role={note.kind === 'problem' ? 'alert' : 'status'}
-        data-testid="haul-carrier-link-note"
-      >
-        {note.text}
-        <button
-          type="button"
-          class="quiet-button"
-          onclick={() => (dismissed = true)}>Dismiss</button
-        >
-      </p>
-    {/if}
-    {#if answer.links.length > 0}
-      <ul class="haul-carrier-links">
-        {#each answer.links as link (link.journal_fid)}
-          <li data-testid={`haul-carrier-link-${link.journal_fid}`}>
-            <strong>{link.commander_name ?? 'Your commander'}</strong>
-            <span data-testid="haul-carrier-link-status"
-              >{statusLine(link, now())}</span
-            >
+    <details {open} ontoggle={toggled} data-testid="haul-carrier-details">
+      <summary data-testid="haul-carrier-summary">
+        <strong>Your carrier's goods from Frontier</strong>
+        <span class="haul-carrier-line">
+          {#if answer.links.length === 0}
+            not set up yet
+          {:else}
+            {#each answer.links as link, index (link.journal_fid)}
+              {#if index > 0}<span aria-hidden="true"> · </span>{/if}
+              {link.commander_name ?? 'Your commander'}: {shortStatus(
+                link,
+                now(),
+              )}
+            {/each}
+          {/if}
+        </span>
+        {#if attention}
+          <span
+            class="haul-carrier-attention"
+            data-testid="haul-carrier-attention">Needs you</span
+          >
+        {/if}
+      </summary>
+      <div class="haul-carrier-body">
+        {#if note}
+          <p
+            role={note.kind === 'problem' ? 'alert' : 'status'}
+            data-testid="haul-carrier-link-note"
+          >
+            {note.text}
             <button
               type="button"
-              class="secondary-button"
-              disabled={busy}
-              onclick={() => void remove(link)}
-              data-testid="haul-carrier-link-remove">Remove</button
+              class="quiet-button"
+              onclick={() => (dismissed = true)}>Dismiss</button
             >
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if answer.available && answer.recently_signed_in}
-      <p class="state-copy" data-testid="haul-carrier-link-consent">
-        {CONSENT_LINE}
-      </p>
-      <button
-        type="button"
-        class="primary-button"
-        disabled={busy}
-        onclick={() => void press()}
-        data-testid="haul-carrier-link-button">{BUTTON_TEXT}</button
-      >
-    {:else if answer.available}
-      <p class="state-copy" data-testid="haul-carrier-link-fresh">
-        Letting ED-Finder read your carrier needs a fresh sign-in. Sign out and
-        sign in again, and the button appears here.
-      </p>
-    {/if}
-    {#if problem}<p role="alert" data-testid="haul-carrier-link-problem">
-        {problem}
-      </p>{/if}
+          </p>
+        {/if}
+        {#if answer.links.length > 0}
+          <ul class="haul-carrier-links">
+            {#each answer.links as link (link.journal_fid)}
+              <li data-testid={`haul-carrier-link-${link.journal_fid}`}>
+                <strong>{link.commander_name ?? 'Your commander'}</strong>
+                <span data-testid="haul-carrier-link-status"
+                  >{statusLine(link, now())}</span
+                >
+                <button
+                  type="button"
+                  class="secondary-button"
+                  disabled={busy}
+                  onclick={() => void remove(link)}
+                  data-testid="haul-carrier-link-remove">Remove</button
+                >
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if answer.available && fresh}
+          <p class="state-copy" data-testid="haul-carrier-link-consent">
+            {CONSENT_LINE}
+          </p>
+          <button
+            type="button"
+            class="primary-button haul-carrier-button"
+            disabled={busy}
+            onclick={() => void press()}
+            data-testid="haul-carrier-link-button">{BUTTON_TEXT}</button
+          >
+          <p class="state-copy" data-testid="haul-carrier-link-window">
+            Press it before {pressBefore}: the site accepts it only for a short
+            while after you sign in.
+          </p>
+        {:else if answer.available}
+          <p class="state-copy" data-testid="haul-carrier-link-fresh">
+            Letting ED-Finder read your carrier needs a fresh sign-in. Sign out
+            and sign in again, and the button appears here.
+          </p>
+        {/if}
+        {#if problem}<p role="alert" data-testid="haul-carrier-link-problem">
+            {problem}
+          </p>{/if}
+      </div>
+    </details>
   </section>
 {:else if problem}
   <p role="alert" data-testid="haul-carrier-link-problem">{problem}</p>
@@ -171,10 +250,35 @@
   .haul-carrier-link {
     margin-block: 0.75rem;
   }
+  .haul-carrier-link summary {
+    cursor: pointer;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+  }
+  .haul-carrier-line {
+    color: var(--text-muted);
+  }
+  .haul-carrier-attention {
+    color: var(--warn);
+    font-weight: 700;
+  }
+  .haul-carrier-body {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  .haul-carrier-body p {
+    margin: 0;
+  }
+  .haul-carrier-button {
+    justify-self: start;
+  }
   .haul-carrier-links {
     list-style: none;
     padding: 0;
-    margin: 0 0 0.75rem;
+    margin: 0;
     display: grid;
     gap: 0.5rem;
   }

@@ -15,7 +15,7 @@ harder than giving one. It deletes the row, locked key and all, at once.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 import asyncpg
@@ -51,6 +51,11 @@ class CarrierLinkAnswer(BaseModel):
     # The button is offered only when this is true and ``recently_signed_in`` is.
     available: bool
     recently_signed_in: bool
+    # How many seconds the sign-in still counts as recent, at the moment of
+    # this answer (0 when it no longer does). The page counts down from here
+    # with its own clock, so it can stop offering a button the site would
+    # refuse; a clock that is out cannot make it wrong.
+    recent_seconds_left: int
     # The wording's number; the button's request sends it back.
     consent_version: int
     links: list[CarrierLink]
@@ -75,6 +80,7 @@ async def get_carrier_link(request: Request, pool: asyncpg.Pool = Depends(get_po
     return CarrierLinkAnswer(
         available=works and ready,
         recently_signed_in=user.recently_authenticated,
+        recent_seconds_left=max(0, int((user.recent_until - datetime.now(timezone.utc)).total_seconds())),
         consent_version=frontier_link.CONSENT_VERSION,
         links=[CarrierLink(
             journal_fid=row["journal_fid"], commander_name=names.get(row["journal_fid"]),
