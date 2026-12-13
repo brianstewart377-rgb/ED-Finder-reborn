@@ -281,6 +281,30 @@ describe('what the page says about the carrier’s total', () => {
     expect(note).toContain('one of the two is out of date');
   });
 
+  it('does not call a newer list out of date because of an older total', () => {
+    // The list was taken after the total was seen, so the total is the old figure.
+    expect(
+      carrierNote(1000, 1803, at, later, '2026-11-08T11:00:00Z'),
+    ).toBeNull();
+    // A list taken before the total, or with no time, still draws the warning.
+    expect(
+      carrierNote(1000, 1803, at, later, '2026-11-08T09:00:00Z'),
+    ).toContain('one of the two is out of date');
+    expect(carrierNote(1000, 1803, at, later, null)).toContain(
+      'one of the two is out of date',
+    );
+    expect(carrierNote(1000, 1803, at, later, 'soon')).toContain(
+      'one of the two is out of date',
+    );
+    expect(
+      carrierNote(1000, 1803, null, later, '2026-11-08T11:00:00Z'),
+    ).toContain('one of the two is out of date');
+    // A newer list that holds less than the total is still said aloud.
+    expect(
+      carrierNote(18777, 1803, at, later, '2026-11-08T11:00:00Z'),
+    ).toContain('Haul has 1,803 t of it');
+  });
+
   it('says how much Haul has, and when the total was seen', () => {
     const note = carrierNote(18777, 1803, at, later) ?? '';
     expect(note).toContain('Your carrier holds 18,777 t in all, as of');

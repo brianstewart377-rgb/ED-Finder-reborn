@@ -82,6 +82,7 @@
           answer.carrier_counted_t,
           answer.carrier_total_at,
           now,
+          answer.carrier_at,
         )
       : null,
   );

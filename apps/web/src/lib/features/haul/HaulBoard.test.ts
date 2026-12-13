@@ -794,6 +794,20 @@ describe('the Haul page', () => {
     );
     cleanup();
 
+    // The same figures, but the list was taken after the total was seen: the
+    // total is the older one, so the page does not call anything out of date.
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      carrier_total_t: 1_803,
+      carrier_total_at: ago(1),
+      carrier_at: ago(1 / 24),
+      carrier_counted_t: 25_872,
+    });
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.queryByTestId('haul-carrier-note')).toBeNull();
+    cleanup();
+
     // Everything accounted for, or nothing known of the carrier: no note.
     for (const figures of [
       { carrier_total_t: 1_803, carrier_counted_t: 1_803 },
