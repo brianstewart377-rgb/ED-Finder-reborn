@@ -22,7 +22,10 @@ services:
     image: cloudflare/cloudflared:2026.10.7
     container_name: edfinder-tunnel
     restart: unless-stopped
-    command: ["tunnel", "--no-autoupdate", "run"]
+    # --metrics keeps cloudflared's own status page on the Pi itself. Inside
+    # Docker it otherwise opens on every address, and this container uses the
+    # Pi's own network, so anyone on the home network could open it.
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
     env_file:
       - /etc/edfinder/tunnel.env
     # The host's own network, to reach the web container at 127.0.0.1:58080.
