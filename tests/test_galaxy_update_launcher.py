@@ -37,6 +37,13 @@ with open(os.environ["FAKE_DOCKER_LOG"], "a") as log:
 args = sys.argv[1:]
 if args[0] == "inspect":
     name = args[-1]
+    # A deploy is replacing the API container: for the first few questions it is not there.
+    if name == "edfinder-api" and state.get("api_missing_for"):
+        counter = os.environ["FAKE_DOCKER_STATE"] + ".asked"
+        asked = int(open(counter).read()) if os.path.exists(counter) else 0
+        open(counter, "w").write(str(asked + 1))
+        if asked < state["api_missing_for"]:
+            sys.exit(1)
     if name in state["containers"]:
         print(state["containers"][name])
         sys.exit(0)
@@ -645,6 +652,44 @@ def test_the_apps_settings_file_must_exist_before_it_is_used(spansh, docker, tmp
     with pytest.raises(tool.UpdateError, match="settings file .* was not found"):
         tool.cmd_apply(chosen, "run", None)
     assert docker.calls("run") == []
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    """A missing live container is waited for in real life: here, not at all unless a test says."""
+    monkeypatch.setattr(tool, "IMAGE_WAIT_SECONDS", 0)
+    monkeypatch.setattr(tool, "IMAGE_PAUSE_SECONDS", 0.01)
+
+
+def test_a_deploy_replacing_the_live_container_is_waited_for_not_a_reason_to_stop(
+        spansh, docker, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(tool, "IMAGE_WAIT_SECONDS", 30)
+    spansh.publish(FILE, b"night one", MONDAY)
+    docker.state["api_missing_for"] = 3
+    docker.save()
+    assert tool.cmd_apply(settings(spansh, tmp_path / "galaxy"), "run", None) == 0
+    # Asked four times: three with no container, then the image.
+    assert len(docker.calls("inspect")) >= 4
+    (run,) = docker.calls("run")
+    assert IMAGE in run
+    assert "a deploy may be replacing it" in capsys.readouterr().out
+
+
+def test_every_step_of_one_run_uses_the_image_the_first_step_used(spansh, docker, tmp_path):
+    chosen = settings(spansh, tmp_path / "galaxy")
+    first = tool.run_job(chosen, "reach", {}, None)
+    # A deploy swaps the live container for one of a newer build between the steps.
+    docker.state["containers"] = {"edfinder-api": "ghcr.io/example/api:git-" + "b" * 40}
+    docker.save()
+    second = tool.run_job(chosen, "reach", {}, None)
+    assert (first, second) == (0, 0)
+    images = [[part for part in call if part.startswith("ghcr.io/example/api")] for call in docker.calls("run")]
+    assert images == [[IMAGE], [IMAGE]]
+    # A run of its own, later, takes the newest.
+    later = settings(spansh, tmp_path / "galaxy")
+    tool.run_job(later, "reach", {}, None)
+    assert [part for part in docker.calls("run")[-1] if part.startswith("ghcr.io/example/api")] == [
+        "ghcr.io/example/api:git-" + "b" * 40]
 
 
 def test_no_live_app_means_no_image_to_run_from(spansh, docker, tmp_path):

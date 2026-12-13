@@ -154,6 +154,11 @@ What `run` does:
      started on the app's network with the API's own settings file instead
      (the same connection the API uses). This script only hands docker the
      file's path; it never opens the file.
+     Putting a new build live while this runs is safe: the update's container
+     is its own (not part of the app's compose project, so the deploy tool never
+     touches it); every step of one run uses the image the first step used; and
+     a step that starts while the deploy is swapping the API container waits up
+     to five minutes for the new one instead of ending the run.
 
 The update itself is safe to interrupt and to run twice: systems are applied in
 small transactions, and a second run finds the finished ones already up to date.
@@ -174,6 +179,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -354,6 +360,8 @@ class Settings:
                            ("EDFINDER_NETWORK", self.network)):
             if not NAME.match(value):
                 raise UpdateError("%s: %r is not a plain name" % (key, value))
+        # The image the run's steps use, fixed at the first step (see pinned_image).
+        self.pinned_image: Optional[str] = None
         self.connect = values["EDFINDER_GALAXY_CONNECT"]
         if self.connect not in ("auto", "local", "app"):
             raise UpdateError("EDFINDER_GALAXY_CONNECT must be auto, local or app")
@@ -398,15 +406,42 @@ def docker(*args: str, timeout: float = 60) -> subprocess.CompletedProcess:
         raise UpdateError("docker could not be run: %s" % error) from error
 
 
+# A deploy replaces the API container: the old one is removed and the new one
+# made, so for a few seconds there is no container by that name. A step of the
+# update that asks then must not give up (it used to, and ended the whole run).
+IMAGE_WAIT_SECONDS = 300
+IMAGE_PAUSE_SECONDS = 5
+
+
 def live_image(settings: Settings) -> str:
-    """The image the live API container is running."""
-    done = docker("inspect", "--format", "{{.Config.Image}}", settings.api_container)
-    image = done.stdout.strip()
-    if done.returncode != 0 or not image:
-        raise UpdateError(
-            "the live API container (%s) was not found, so there is no image to run the "
-            "update from. Is the app deployed on this machine?" % settings.api_container)
-    return image
+    """The image the live API container is running. When there is no such
+    container, waits for it (a deploy may be replacing it) for up to
+    IMAGE_WAIT_SECONDS before giving up."""
+    deadline = time.monotonic() + IMAGE_WAIT_SECONDS
+    told = False
+    while True:
+        done = docker("inspect", "--format", "{{.Config.Image}}", settings.api_container)
+        image = done.stdout.strip()
+        if done.returncode == 0 and image:
+            return image
+        if time.monotonic() >= deadline:
+            raise UpdateError(
+                "the live API container (%s) was not found, so there is no image to run the "
+                "update from. Is the app deployed on this machine?" % settings.api_container)
+        if not told:
+            say("The live API container (%s) is not there; a deploy may be replacing it. "
+                "Waiting up to %d s for it ..." % (settings.api_container, IMAGE_WAIT_SECONDS))
+            told = True
+        time.sleep(IMAGE_PAUSE_SECONDS)
+
+
+def pinned_image(settings: Settings) -> str:
+    """The image for every step of this run: the live one when the first step
+    starts. A deploy between two steps then changes nothing for the steps
+    that follow, so one run is never made of two versions."""
+    if settings.pinned_image is None:
+        settings.pinned_image = live_image(settings)
+    return settings.pinned_image
 
 
 def published(version: Dict[str, Any]) -> Optional[datetime]:
@@ -699,7 +734,7 @@ def job_command(settings: Settings, route: str, image: str, command_name: str,
 
 def run_job(settings: Settings, command_name: str, version: Dict[str, Any],
             limit: Optional[int], name: Optional[str] = None, extra: Tuple[str, ...] = ()) -> int:
-    image = live_image(settings)
+    image = pinned_image(settings)
     routes = ["local", "app"] if settings.connect == "auto" else [settings.connect]
     code = 1
     for position, route in enumerate(routes):
