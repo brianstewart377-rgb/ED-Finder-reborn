@@ -1881,6 +1881,10 @@ export type HaulTable = {
      * Trips
      */
     trips?: number | null;
+    /**
+     * Delivered
+     */
+    delivered?: Array<HaulGood>;
 };
 
 /**

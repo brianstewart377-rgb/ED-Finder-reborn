@@ -326,6 +326,16 @@ What was decided on 28 November:
   there is only one system. "Builds you are counting" still adds up every
   ticked build in any system; each entry in the drop-down says how many of
   its builds are counted.
+- **Finished goods (13 December).** The table now keeps a good the site has
+  all of: its row stays at the bottom, struck through from end to end, with a
+  "Delivered" label, and it is never added into the tonnes left, the buy
+  column or the trips (`delivered` on each table of `GET /api/v1/haul`; no
+  table changes). A good the carrier and hold already hold all that is left
+  of gets a green bar and a "Covered" label, only once the carrier or hold
+  figure is known. A short line under the table explains the two labels.
+  Next, as separate changes: one column per carrier with an amber "Split"
+  label for a good only both carriers together cover, then a "fill this
+  carrier" view (what one carrier is short of for the ticked builds).
 
 | Step | What | State |
 |---|---|---|

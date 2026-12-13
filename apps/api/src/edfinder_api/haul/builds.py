@@ -51,6 +51,8 @@ class Table:
     left_t: int = 0
     to_buy_t: int = 0
     trips: Optional[int] = None
+    # Goods the site has all of: shown struck through, never counted.
+    delivered: list[Good] = field(default_factory=list)
 
 
 @dataclass
@@ -140,12 +142,16 @@ def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
           hold_size_t: Optional[int]) -> Table:
     """The goods still needed, biggest first. ``needs`` holds each good's
     symbol, required and provided; ``carrier`` and ``hold`` are None when not
-    known, so their columns stay empty and nothing is taken off."""
+    known, so their columns stay empty and nothing is taken off. A good the
+    site has all of goes in ``delivered`` instead, by name, and is not counted."""
     goods = []
+    delivered = []
     for need in needs:
         required, provided = int(need["required"]), int(need["provided"])
         left = max(0, required - provided)
         if left == 0:
+            if required > 0:
+                delivered.append(Good(need["symbol"], names.get(need["symbol"]), required, provided, 0, None, None, 0))
             continue
         symbol = need["symbol"]
         on_carrier = None if carrier is None else int(carrier.get(symbol, 0))
@@ -153,8 +159,9 @@ def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
         to_buy = max(0, left - (on_carrier or 0) - (in_hold or 0))
         goods.append(Good(symbol, names.get(symbol), required, provided, left, on_carrier, in_hold, to_buy))
     goods.sort(key=lambda good: (-good.left, good.name or good.symbol))
+    delivered.sort(key=lambda good: good.name or good.symbol)
     left_t = sum(good.left for good in goods)
-    return Table(goods, left_t, sum(good.to_buy for good in goods), trips(left_t, hold_size_t))
+    return Table(goods, left_t, sum(good.to_buy for good in goods), trips(left_t, hold_size_t), delivered)
 
 
 def added_up(lists: Sequence[Sequence[Mapping[str, Any]]]) -> list[dict]:

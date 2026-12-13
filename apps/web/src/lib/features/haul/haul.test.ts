@@ -5,6 +5,7 @@ import {
   asOf,
   buildNames,
   carrierNote,
+  isCovered,
   typedFigures,
   countedIds,
   coverText,
@@ -317,6 +318,41 @@ describe('what the page says about the carrier’s total', () => {
     );
     expect(carrierNote(18777, 0, 'soon', later)).toContain(
       'Your carrier holds 18,777 t in all. Haul has 0 t of it',
+    );
+  });
+});
+
+describe('goods the carrier and hold cover', () => {
+  const good = (over: Record<string, unknown>) => ({
+    symbol: 'steel',
+    name: 'Steel',
+    required: 100,
+    provided: 20,
+    left: 80,
+    carrier: null,
+    hold: null,
+    to_buy: 80,
+    ...over,
+  });
+
+  it('is covered when something is known and nothing is left to buy', () => {
+    expect(isCovered(good({ carrier: 80, hold: 0, to_buy: 0 }))).toBe(true);
+    expect(isCovered(good({ carrier: 50, hold: 30, to_buy: 0 }))).toBe(true);
+    expect(isCovered(good({ carrier: null, hold: 80, to_buy: 0 }))).toBe(true);
+  });
+
+  it('is not covered while any of it is still to buy', () => {
+    expect(isCovered(good({ carrier: 79, hold: 0, to_buy: 1 }))).toBe(false);
+  });
+
+  it('is not covered when neither the carrier nor the hold is known', () => {
+    expect(isCovered(good({}))).toBe(false);
+    expect(isCovered(good({ to_buy: 0 }))).toBe(false);
+  });
+
+  it('is not covered when nothing is left, since that good is delivered', () => {
+    expect(isCovered(good({ left: 0, carrier: 10, hold: 0, to_buy: 0 }))).toBe(
+      false,
     );
   });
 });

@@ -821,6 +821,88 @@ describe('the Haul page', () => {
     }
   });
 
+  describe('goods that are finished', () => {
+    const delivered = (symbol: string, name: string): HaulGood => ({
+      symbol,
+      name,
+      required: 100,
+      provided: 100,
+      left: 0,
+      carrier: null,
+      hold: null,
+      to_buy: 0,
+    });
+
+    it('marks a good the carrier and hold already cover, and only then', async () => {
+      const base = answerFor(257);
+      const [first, second, ...rest] = base.together.goods;
+      const goods: HaulGood[] = [
+        { ...first, carrier: first.left, hold: 0, to_buy: 0 },
+        { ...second, carrier: 0, hold: 0, to_buy: second.left },
+        ...rest.map((good) => ({ ...good, carrier: 0, hold: 0 })),
+      ];
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...base,
+        together: { ...base.together, goods },
+      });
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const covered = table.querySelectorAll('tr.haul-row-covered');
+      expect(covered).toHaveLength(1);
+      expect(covered[0]).toHaveTextContent(first.name ?? first.symbol);
+      expect(covered[0]).toHaveTextContent('Covered');
+      expect(screen.getByTestId('haul-legend')).toHaveTextContent('Covered');
+      expect(screen.getByTestId('haul-legend')).not.toHaveTextContent(
+        'Delivered',
+      );
+    });
+
+    it('marks nothing as covered before the carrier and hold are known', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      expect(table.querySelectorAll('tr.haul-row-covered')).toHaveLength(0);
+      expect(screen.queryByTestId('haul-legend')).toBeNull();
+    });
+
+    it('keeps delivered goods in the table, struck through, and out of the totals', async () => {
+      const base = answerFor(257);
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...base,
+        together: {
+          ...base.together,
+          delivered: [
+            delivered('steel', 'Steel'),
+            delivered('copper', 'Copper'),
+          ],
+        },
+      });
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const rows = within(table).getAllByTestId('haul-delivered-row');
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(row).toHaveClass('haul-row-delivered');
+        expect(row).toHaveTextContent('Delivered');
+      }
+      expect(rows[0]).toHaveTextContent('Steel');
+      // The rows come after every good still needed.
+      const all = within(table).getAllByRole('row');
+      expect(all.indexOf(rows[0])).toBeGreaterThan(base.together.goods.length);
+      expect(screen.getByTestId('haul-left-total')).toHaveTextContent(
+        `${base.together.left_t.toLocaleString()} t`,
+      );
+      expect(screen.getByTestId('haul-legend')).toHaveTextContent('Delivered');
+    });
+
+    it('shows no delivered rows when the answer has none', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-delivered-row')).toBeNull();
+    });
+  });
+
   describe('typing what is on the carrier', () => {
     const withCarrier = (): HaulAnswer => ({
       ...answerFor(257),

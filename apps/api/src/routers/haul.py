@@ -63,6 +63,8 @@ class HaulTable(BaseModel):
     to_buy_t: int
     # Empty when the hold size is not known yet.
     trips: Optional[int] = None
+    # Goods the site already has all of; never counted in the figures above.
+    delivered: list[HaulGood] = Field(default_factory=list)
 
 
 class HaulBuild(BaseModel):
@@ -101,12 +103,16 @@ class HaulAnswer(BaseModel):
     claims_known: bool = False
 
 
+def _good(good: builds.Good) -> HaulGood:
+    return HaulGood(symbol=good.symbol, name=good.name, required=good.required, provided=good.provided,
+                    left=good.left, carrier=good.carrier, hold=good.hold, to_buy=good.to_buy)
+
+
 def _table(found: builds.Table) -> HaulTable:
     return HaulTable(
-        goods=[HaulGood(symbol=good.symbol, name=good.name, required=good.required, provided=good.provided,
-                        left=good.left, carrier=good.carrier, hold=good.hold, to_buy=good.to_buy)
-               for good in found.goods],
-        left_t=found.left_t, to_buy_t=found.to_buy_t, trips=found.trips)
+        goods=[_good(good) for good in found.goods],
+        left_t=found.left_t, to_buy_t=found.to_buy_t, trips=found.trips,
+        delivered=[_good(good) for good in found.delivered])
 
 
 @router.get("", response_model=HaulAnswer, operation_id="getHaul")

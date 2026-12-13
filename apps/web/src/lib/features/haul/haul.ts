@@ -158,6 +158,16 @@ export function typedFigures(
   return { figures, unreadable };
 }
 
+/** Whether the carrier and the hold already hold all that is left of a good.
+ * Never true before their figures are known, and never for a good with
+ * nothing left (that one is delivered). */
+export function isCovered(good: HaulGood): boolean {
+  const known =
+    (good.carrier !== null && good.carrier !== undefined) ||
+    (good.hold !== null && good.hold !== undefined);
+  return known && good.left > 0 && good.to_buy === 0;
+}
+
 export function showsHold(table: HaulTable): boolean {
   return table.goods.some(
     (good) => good.hold !== null && good.hold !== undefined,
