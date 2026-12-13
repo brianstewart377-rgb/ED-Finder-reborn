@@ -149,6 +149,7 @@ client.interceptors.error.use((error, response, request) => {
 // The parts of this file that stand by themselves live in files of their
 // own; the app still reaches them through here.
 export * from './auth';
+export * from './carrier-link';
 export * from './find';
 export * from './find-economy';
 export * from './journal';

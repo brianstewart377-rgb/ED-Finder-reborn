@@ -653,6 +653,68 @@ export type CarrierFiguresSaved = {
 };
 
 /**
+ * CarrierLink
+ */
+export type CarrierLink = {
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+    /**
+     * State
+     */
+    state: 'ready' | 'sign_in_needed' | 'no_carrier';
+    /**
+     * Agreed At
+     */
+    agreed_at: string;
+    /**
+     * Last Read At
+     */
+    last_read_at?: string | null;
+    /**
+     * Last Problem
+     */
+    last_problem?: string | null;
+};
+
+/**
+ * CarrierLinkAnswer
+ */
+export type CarrierLinkAnswer = {
+    /**
+     * Available
+     */
+    available: boolean;
+    /**
+     * Recently Signed In
+     */
+    recently_signed_in: boolean;
+    /**
+     * Consent Version
+     */
+    consent_version: number;
+    /**
+     * Links
+     */
+    links: Array<CarrierLink>;
+};
+
+/**
+ * CarrierLinkRequest
+ */
+export type CarrierLinkRequest = {
+    /**
+     * Consent Version
+     */
+    consent_version: number;
+};
+
+/**
  * ContributionRow
  */
 export type ContributionRow = {
@@ -3979,6 +4041,36 @@ export type FrontierLinkApiV1AuthFrontierLinkPostResponses = {
 
 export type FrontierLinkApiV1AuthFrontierLinkPostResponse = FrontierLinkApiV1AuthFrontierLinkPostResponses[keyof FrontierLinkApiV1AuthFrontierLinkPostResponses];
 
+export type StartCarrierLinkData = {
+    body: CarrierLinkRequest;
+    path?: never;
+    query?: {
+        /**
+         * Return To
+         */
+        return_to?: string | null;
+    };
+    url: '/api/v1/auth/frontier/carrier';
+};
+
+export type StartCarrierLinkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StartCarrierLinkError = StartCarrierLinkErrors[keyof StartCarrierLinkErrors];
+
+export type StartCarrierLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: FrontierLinkResponse;
+};
+
+export type StartCarrierLinkResponse = StartCarrierLinkResponses[keyof StartCarrierLinkResponses];
+
 export type FrontierCallbackApiV1AuthFrontierCallbackGetData = {
     body?: never;
     path?: never;
@@ -5345,3 +5437,49 @@ export type PutHaulCarrierStockResponses = {
 };
 
 export type PutHaulCarrierStockResponse = PutHaulCarrierStockResponses[keyof PutHaulCarrierStockResponses];
+
+export type GetCarrierLinkData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/haul/carrier-link';
+};
+
+export type GetCarrierLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: CarrierLinkAnswer;
+};
+
+export type GetCarrierLinkResponse = GetCarrierLinkResponses[keyof GetCarrierLinkResponses];
+
+export type RemoveCarrierLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Journal Fid
+         */
+        journal_fid: string;
+    };
+    query?: never;
+    url: '/api/v1/haul/carrier-link/{journal_fid}';
+};
+
+export type RemoveCarrierLinkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveCarrierLinkError = RemoveCarrierLinkErrors[keyof RemoveCarrierLinkErrors];
+
+export type RemoveCarrierLinkResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveCarrierLinkResponse = RemoveCarrierLinkResponses[keyof RemoveCarrierLinkResponses];
