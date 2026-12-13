@@ -355,15 +355,22 @@ What was decided on 28 November:
   until they do. Rows already there fill as the next status line arrives. The
   page does not show either figure yet: one column per carrier and the "fill
   this carrier" view come next, each as its own change.
+- **Where to buy from the top of the page (13 December).** A shopping-cart
+  "Where to buy" button sits in the bar at the top of the Haul page, always
+  there. With a build chosen it opens the panel for that build, as before;
+  with none chosen it opens it for the builds ticked on the left, added up as
+  the page's total adds them (carrier and hold counted once), so nobody has to
+  go into each build. It is greyed out when nothing is left to buy.
+  `GET /api/v1/haul/sellers?counted=` runs the same lookup over the counted
+  builds, measured from the system of the newest-read one with a known system
+  unless another is named; no table changes.
 - **Agreed on 13 December, not built yet.** A hold size per commander: the
   ship table holds one row per account today, so the trips use whichever ship
   was seen last; a second small table change, with its SQL read first, and the
   page will show trips for both commanders side by side. Then one column per
   carrier and the "fill this carrier" view (which can now say when a site
-  needs more than fits, from the room figure above). Also: a shopping-cart
-  "Where to buy" button at the top of the page that works for whichever builds
-  are ticked, and a line saying when the plugin last spoke to the site, amber
-  after 30 minutes.
+  needs more than fits, from the room figure above). Also a line saying when
+  the plugin last spoke to the site, amber after 30 minutes.
 
 | Step | What | State |
 |---|---|---|

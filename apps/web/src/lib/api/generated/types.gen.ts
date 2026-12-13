@@ -1656,7 +1656,7 @@ export type HaulSellersAnswer = {
     /**
      * Market Id
      */
-    market_id: number;
+    market_id?: number | null;
     /**
      * System Name
      */
@@ -5424,6 +5424,84 @@ export type GetHaulSellersResponses = {
 };
 
 export type GetHaulSellersResponse = GetHaulSellersResponses[keyof GetHaulSellersResponses];
+
+export type GetHaulSellersTogetherData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Counted
+         *
+         * Market ids of the builds to buy for together, comma separated, as the Haul page's total adds them up. Absent: all of them. Empty: none.
+         */
+        counted?: string | null;
+        /**
+         * Reach
+         *
+         * Light years from the build's system: 50 or 150
+         */
+        reach?: number;
+        /**
+         * Pad
+         *
+         * The ship's pad size; bigger pads count too
+         */
+        pad?: 'S' | 'M' | 'L';
+        /**
+         * Order
+         */
+        order?: 'nearest' | 'cheapest';
+        /**
+         * Old
+         *
+         * Markets not reported for over 30 days
+         */
+        old?: 'show' | 'hide';
+        /**
+         * Enough
+         *
+         * Only stations with enough for all of a good
+         */
+        enough?: 'any' | 'only';
+        /**
+         * Surface
+         *
+         * Ports and settlements on a body's surface
+         */
+        surface?: 'show' | 'hide';
+        /**
+         * Arrival
+         *
+         * The furthest from the arrival star, in light seconds
+         */
+        arrival?: number | null;
+        /**
+         * Near
+         *
+         * A system's id64 to measure distances from, instead of the build's
+         */
+        near?: string | null;
+    };
+    url: '/api/v1/haul/sellers';
+};
+
+export type GetHaulSellersTogetherErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulSellersTogetherError = GetHaulSellersTogetherErrors[keyof GetHaulSellersTogetherErrors];
+
+export type GetHaulSellersTogetherResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulSellersAnswer;
+};
+
+export type GetHaulSellersTogetherResponse = GetHaulSellersTogetherResponses[keyof GetHaulSellersTogetherResponses];
 
 export type PutHaulCarrierStockData = {
     body: CarrierFigures;

@@ -19,6 +19,7 @@ vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
   putCarrierStock: vi.fn(),
   getHaulSellers: vi.fn(),
+  getHaulSellersTogether: vi.fn(),
   autocompleteSystems: vi.fn(),
   getPluginKeys: vi.fn(),
   makePluginKey: vi.fn(),
@@ -194,6 +195,9 @@ describe('the Haul page', () => {
     });
     // Where to buy has its own tests (WhereToBuy.test.ts); here it only waits.
     vi.mocked(api.getHaulSellers).mockReturnValue(new Promise(() => {}));
+    vi.mocked(api.getHaulSellersTogether).mockReturnValue(
+      new Promise(() => {}),
+    );
     signIn();
   });
   afterEach(() => cleanup());
@@ -229,32 +233,88 @@ describe('the Haul page', () => {
     );
   });
 
-  it('opens where to buy as a panel for one build, and asks for a build first', async () => {
+  it('has a cart button for where to buy at the top, for the builds being counted, with no build chosen', async () => {
+    const answer = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const button = screen.getByTestId('haul-where-open');
+    // It sits in the bar with Refresh, not among the goods, and has the cart.
+    expect(button.closest('.haul-bar')).toBe(
+      screen.getByTestId('haul-refresh').closest('.haul-bar'),
+    );
+    expect(button.querySelector('svg')).not.toBeNull();
+    expect(button).toHaveTextContent('Where to buy');
+    expect(button).toHaveAccessibleName(
+      'Where to buy for the builds you are counting',
+    );
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
+
+    await fireEvent.click(button);
+    const panel = await screen.findByTestId('haul-where-panel');
+    expect(panel.tagName).toBe('ASIDE');
+    expect(panel).toHaveAccessibleName(
+      'Where to buy for Builds you are counting',
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    // The goods of the ticked builds, added up, are what it is for.
+    expect(
+      within(within(panel).getByTestId('haul-buying')).getAllByRole('listitem'),
+    ).toHaveLength(
+      answer.together.goods.filter((good) => good.to_buy > 0).length,
+    );
+    // Nothing is looked up until Find stations is pressed; then it is the ticked
+    // builds (the old one is unticked), not one build.
+    expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByTestId('haul-find'));
+    expect(api.getHaulSellers).not.toHaveBeenCalled();
+    expect(vi.mocked(api.getHaulSellersTogether).mock.calls[0][0]).toEqual([
+      answer.builds[0].market_id,
+    ]);
+  });
+
+  it('does the same for one build when it is chosen, and keeps the list of builds beside the panel', async () => {
     const answer = answerFor(257);
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
-    await screen.findByTestId('haul-where-pick');
-    expect(screen.queryByTestId('haul-where-open')).toBeNull();
-    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
-    expect(api.getHaulSellers).not.toHaveBeenCalled();
     const build = answer.builds[1];
     await showSystemOf(build);
     await fireEvent.click(screen.getByTestId(`haul-build-${build.market_id}`));
+    // The old "choose a build first" line is gone: the button is always there.
     expect(screen.queryByTestId('haul-where-pick')).toBeNull();
     // It is a panel to open, not a section at the bottom of the page.
     expect(screen.queryByTestId('haul-where')).toBeNull();
-    await fireEvent.click(await screen.findByTestId('haul-where-open'));
+    const button = screen.getByTestId('haul-where-open');
+    expect(button).toHaveAccessibleName(/^Where to buy for (?!the builds)/);
+    await fireEvent.click(button);
     const panel = await screen.findByTestId('haul-where-panel');
-    expect(panel.tagName).toBe('ASIDE');
     expect(panel).toHaveAccessibleName(/^Where to buy for /);
     expect(within(panel).getByTestId('haul-where')).toBeTruthy();
-    // The list of builds stays on screen beside it.
     expect(screen.getByTestId(`haul-build-${build.market_id}`)).toBeTruthy();
-    // Nothing is looked up until Find stations is pressed.
     expect(api.getHaulSellers).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByTestId('haul-find'));
+    expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
     expect(vi.mocked(api.getHaulSellers).mock.calls[0][0]).toBe(
       build.market_id,
+    );
+  });
+
+  it('cannot be pressed when there is nothing left to buy', async () => {
+    const answer = answerFor(257);
+    answer.together = {
+      ...answer.together,
+      goods: answer.together.goods.map((good) => ({ ...good, to_buy: 0 })),
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.getByTestId('haul-where-open')).toBeDisabled();
+    expect(screen.getByTestId('haul-where-open')).toHaveAttribute(
+      'title',
+      'Nothing is left to buy',
     );
   });
 
@@ -292,7 +352,9 @@ describe('the Haul page', () => {
     // Choosing the combined view, or another build, shuts it.
     await fireEvent.click(screen.getByTestId('haul-all'));
     expect(screen.queryByTestId('haul-where-panel')).toBeNull();
-    expect(screen.getByTestId('haul-where-pick')).toBeTruthy();
+    expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
+      'Where to buy for the builds you are counting',
+    );
   });
 
   it('keeps the plugin a click away once there are builds', async () => {
@@ -635,7 +697,9 @@ describe('the Haul page', () => {
     );
     expect(screen.queryByTestId('haul-where')).toBeNull();
     expect(screen.queryByTestId('haul-where-panel')).toBeNull();
-    expect(screen.getByTestId('haul-where-pick')).toBeTruthy();
+    expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
+      'Where to buy for the builds you are counting',
+    );
   });
 
   // The first build is in a system the member claimed, the second is not.

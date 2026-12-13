@@ -7,7 +7,7 @@
   // fortnight start unticked, and the member ticks what counts.
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
-  import { Check } from '@lucide/svelte';
+  import { Check, ShoppingCart } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
@@ -63,8 +63,9 @@
   let now = $state(new Date());
   // Sites in systems the member has not claimed are hidden until asked for.
   let showOthers = $state(false);
-  // The build whose Where to buy panel is open, by market number.
-  let whereFor = $state<number | null>(null);
+  // Whether the Where to buy panel is open: for the build being looked at, or
+  // for the builds being counted when none is chosen.
+  let whereOpen = $state(false);
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   let systemKey = $state<string | null>(loadSystemKey(storage));
@@ -101,6 +102,13 @@
   // Until the carrier or the hold is known, still to buy is still needed:
   // one column says it.
   const buyColumn = $derived(carrierColumn || holdColumn);
+  // Whether anything is left to buy of what is being looked at.
+  const somethingToBuy = $derived(
+    table ? table.goods.some((good) => good.to_buy > 0) : false,
+  );
+  const whereTitle = $derived(
+    chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
+  );
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -174,10 +182,11 @@
     }
   }
 
-  // The panel belongs to one build: choosing another build shuts it.
+  // The panel belongs to what was being looked at: choosing another build, or
+  // all of them, shuts it.
   $effect(() => {
     void chosen;
-    whereFor = null;
+    whereOpen = false;
   });
 
   /** Shows one system's builds, and remembers which. */
@@ -257,13 +266,32 @@
         cargo hold; until then it cannot count trips.
       {/if}
     </p>
-    <button
-      type="button"
-      class="secondary-button"
-      onclick={() => void refresh()}
-      disabled={loading}
-      data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
-    >
+    <div class="haul-bar-actions">
+      {#if builds.length > 0}
+        <button
+          type="button"
+          class="primary-button haul-where-button"
+          aria-expanded={whereOpen}
+          aria-label={`Where to buy for ${whereTitle}`}
+          title={somethingToBuy
+            ? `Where to buy what ${chosenBuild ? 'this build' : 'the builds you are counting'} still need${chosenBuild ? 's' : ''}`
+            : 'Nothing is left to buy'}
+          disabled={!somethingToBuy}
+          onclick={() => (whereOpen = true)}
+          data-testid="haul-where-open"
+        >
+          <ShoppingCart size={18} aria-hidden="true" />
+          Where to buy
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="secondary-button"
+        onclick={() => void refresh()}
+        disabled={loading}
+        data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
+      >
+    </div>
   </div>
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
@@ -453,17 +481,6 @@
                 your carrier and in your hold is counted once.
               {/if}
             </p>
-            {#if chosenBuild && chosenBuild.needs.goods.length > 0}
-              <p>
-                <button
-                  type="button"
-                  class="primary-button"
-                  aria-expanded={whereFor === chosenBuild.market_id}
-                  onclick={() => (whereFor = chosenBuild.market_id)}
-                  data-testid="haul-where-open">Where to buy these goods</button
-                >
-              </p>
-            {/if}
             {#if table.goods.length === 0}
               <p class="state-copy">Nothing more is needed.</p>
             {:else}
@@ -569,24 +586,21 @@
             {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
               <CarrierStockBox goods={table.goods} onsaved={refresh} />
             {/if}
-            {#if chosenBuild}
-              {#if whereFor === chosenBuild.market_id}
-                <WhereToBuyPanel
-                  title={buildTitle(chosenBuild)}
-                  onclose={() => (whereFor = null)}
-                >
-                  {#key chosenBuild.market_id}
-                    <WhereToBuy
-                      marketId={chosenBuild.market_id}
-                      needs={chosenBuild.needs}
-                    />
-                  {/key}
-                </WhereToBuyPanel>
-              {/if}
-            {:else if table.goods.length > 0}
-              <p class="state-copy" data-testid="haul-where-pick">
-                Choose a build on the left, then press Where to buy these goods.
-              </p>
+            {#if whereOpen && somethingToBuy}
+              <WhereToBuyPanel
+                title={chosenBuild
+                  ? buildTitle(chosenBuild)
+                  : 'Builds you are counting'}
+                onclose={() => (whereOpen = false)}
+              >
+                {#key chosenBuild ? chosenBuild.market_id : 'together'}
+                  <WhereToBuy
+                    marketId={chosenBuild ? chosenBuild.market_id : null}
+                    needs={table}
+                    {counted}
+                  />
+                {/key}
+              </WhereToBuyPanel>
             {/if}
           </section>
         {/if}
@@ -606,6 +620,17 @@
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;
+  }
+  .haul-bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .haul-where-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
   }
   .haul-setup {
     margin-block: 1.5rem 1rem;

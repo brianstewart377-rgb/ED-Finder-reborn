@@ -2,6 +2,11 @@
 routers/haul.py and edfinder_api/haul/sellers.py). "Haul — design", part 7,
 step 6.
 
+Where to buy for the builds the member counts, together
+(``GET /api/v1/haul/sellers?counted=``): the same lookup over what the Haul
+page's total adds up, from the system of the newest-read counted build that
+has a known system.
+
 What must hold: for each good still to buy, only fixed stations within the
 chosen reach of the build's system, with the good in stock and a pad at least
 the chosen size; those with enough for all of it first, then the nearest (or
@@ -28,6 +33,7 @@ plain way and compared. Station and system names are never printed.
 from __future__ import annotations
 
 import asyncio
+import copy
 import csv
 import json
 import math
@@ -503,6 +509,77 @@ def test_the_address_answers_503_until_the_tables_exist(markets, monkeypatch):
     monkeypatch.setattr(sellers, "ready", not_yet)
     _, _, scenario = ask()
     assert [answer.status_code for answer in session(markets, scenario)] == [503]
+
+
+# -- the builds the member counts, together -----------------------------------------------------
+
+
+def ask_together(each=({},), who="mine", single=True):
+    """Dock at the real site and read EDDI's first depot list there, then another site's list (read
+    with no docking seen, so in no known system), then ask where to buy for the counted builds, once
+    for each set of options in ``each``; and, last, for the real site's build alone."""
+    site = the_site()
+    first, second = depot_lists()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        other = copy.deepcopy(second)
+        other["timestamp"] = "2025-04-11T11:00:00Z"
+        await send(client, key, [other])
+        headers = {"X-Test-Account": who} if who else {}
+        answers = [await client.get("/api/v1/haul/sellers", params=options, headers=headers) for options in each]
+        if single:
+            answers.append(await client.get("/api/v1/haul/builds/%d/sellers" % site["id"], headers=headers))
+        return answers
+    return site, first, second, scenario
+
+
+def test_the_counted_builds_are_searched_together_from_the_newest_build_with_a_known_system(markets):
+    site_id, other_id = the_site()["id"], depot_lists()[1]["MarketID"]
+    site, first, second, scenario = ask_together(each=[
+        {"counted": str(site_id)}, {"counted": "%d,%d" % (site_id, other_id)}, {"counted": ""}, {}])
+    one, both, none, everything, alone = (answered(response) for response in session(markets, scenario))
+    # One counted build is the build alone, but for saying which build it was.
+    assert one.pop("market_id") is None and alone.pop("market_id") == site["id"]
+    assert one == alone
+    # Both: the two builds' tonnes added up, each good looked up for the sum, from the real site's
+    # system (the other build is in no system the site knows).
+    summed = dict(to_buy_of(first))
+    for symbol, tonnes in to_buy_of(second).items():
+        summed[symbol] = summed.get(symbol, 0) + tonnes
+    assert {good["symbol"]: good["to_buy"] for good in both["goods"]} == summed
+    near = offers_near(position(record_of(SITE_SYSTEM)), 50, "L")
+    assert sellers_of(both) == {
+        symbol: [offer.market_id for offer in sellers.ranked(
+            [offer for offer in near if offer.symbol == symbol], tonnes, False)[:sellers.PER_GOOD]]
+        for symbol, tonnes in summed.items()}
+    assert both["market_id"] is None and both["position_known"]
+    assert any(both["stops"]) and any(both["stations"])
+    # Counting none looks up nothing; not saying counts them all.
+    assert (none["goods"], none["stops"], none["stations"]) == ([], [], [])
+    assert none["market_id"] is None
+    assert everything == both
+
+
+def test_the_search_for_counted_builds_is_the_members_own_and_needs_a_sign_in(markets):
+    _, _, _, theirs = ask_together(who="theirs", single=False)
+    (answer,) = (answered(response) for response in session(markets, theirs))
+    assert (answer["goods"], answer["stops"], answer["stations"]) == ([], [], [])
+    assert answer["position_known"] is False
+    _, _, _, nobody = ask_together(who=None, single=False)
+    assert [response.status_code for response in session(markets, nobody)] == [401]
+    _, _, _, odd = ask_together(each=[{"counted": "abc"}, {"counted": "1,,2"}, {"reach": 100}, {"pad": "XL"}],
+                                single=False)
+    assert [response.status_code for response in session(markets, odd)] == [422] * 4
+
+
+def test_the_search_for_counted_builds_answers_503_until_the_tables_exist(markets, monkeypatch):
+    async def not_yet(conn):
+        return False
+    monkeypatch.setattr(sellers, "ready", not_yet)
+    _, _, _, scenario = ask_together(single=False)
+    assert [response.status_code for response in session(markets, scenario)] == [503]
 
 
 # -- narrowing the search, as Raven Colonial's market search offers ------------------------------

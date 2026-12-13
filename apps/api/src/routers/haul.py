@@ -22,6 +22,7 @@ Until migration 034 has been applied the addresses answer 503.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
@@ -277,7 +278,8 @@ class HaulStation(BaseModel):
 class HaulSellersAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    market_id: int
+    # The build asked about; empty when it was the builds the member counts, together.
+    market_id: Optional[int] = None
     system_name: Optional[str] = None
     radius_ly: int
     pad: str
@@ -314,10 +316,20 @@ def _offer(offer: sellers.Offer, old: bool, names: dict[int, str]) -> HaulOffer:
                      largest_pad=offer.largest_pad, market_updated_at=offer.market_updated_at, old=old)
 
 
-@router.get("/builds/{market_id}/sellers", response_model=HaulSellersAnswer, operation_id="getHaulSellers")
-async def get_sellers(
-    request: Request,
-    market_id: int,
+@dataclass
+class SellersAsk:
+    """What the member narrowed the search to, as both addresses take it."""
+    reach: int
+    pad: str
+    order: str
+    old: str
+    enough: str
+    surface: str
+    arrival: Optional[int]
+    near: Optional[str]
+
+
+def sellers_ask(
     reach: int = Query(50, description="Light years from the build's system: 50 or 150"),
     pad: Literal["S", "M", "L"] = Query("L", description="The ship's pad size; bigger pads count too"),
     order: Literal["nearest", "cheapest"] = Query("nearest"),
@@ -328,11 +340,15 @@ async def get_sellers(
                                    description="The furthest from the arrival star, in light seconds"),
     near: Optional[str] = Query(None, pattern=r"^[1-9][0-9]{0,18}$",
                                 description="A system's id64 to measure distances from, instead of the build's"),
-    pool: asyncpg.Pool = Depends(get_pool),
-) -> HaulSellersAnswer:
-    if reach not in sellers.RADII:
+) -> SellersAsk:
+    return SellersAsk(reach, pad, order, old, enough, surface, arrival, near)
+
+
+async def sellers_answer(request: Request, pool: asyncpg.Pool, ask: SellersAsk, market_id: Optional[int],
+                         counted: Optional[set[int]] = None) -> HaulSellersAnswer:
+    if ask.reach not in sellers.RADII:
         raise HTTPException(422, "reach must be 50 or 150")
-    near_id64 = None if near is None else int(near)
+    near_id64 = None if ask.near is None else int(ask.near)
     if near_id64 is not None and near_id64 >= 2 ** 63:
         raise HTTPException(422, "near is not a system's id64")
     user = await get_request_user(request)
@@ -343,10 +359,10 @@ async def get_sellers(
         if not await builds.ready(conn) or not await sellers.ready(conn):
             raise HTTPException(503, NOT_READY)
         try:
-            found = await sellers.load(conn, user.account_id, market_id, galaxy, radius_ly=reach, pad=pad,
-                                       cheapest_first=order == "cheapest", hide_old=old == "hide",
-                                       only_enough=enough == "only", no_surface=surface == "hide",
-                                       max_arrival_ls=arrival, near_id64=near_id64)
+            found = await sellers.load(conn, user.account_id, market_id, galaxy, radius_ly=ask.reach, pad=ask.pad,
+                                       cheapest_first=ask.order == "cheapest", hide_old=ask.old == "hide",
+                                       only_enough=ask.enough == "only", no_surface=ask.surface == "hide",
+                                       max_arrival_ls=ask.arrival, near_id64=near_id64, counted=counted)
         except sellers.NoSuchBuild:
             raise HTTPException(404, "No unfinished build of yours at that site") from None
     names = found.system_names
@@ -376,6 +392,30 @@ async def get_sellers(
                                                      tonnes=good.tonnes)
                                      for good in station.goods])
                   for station in found.stations])
+
+
+@router.get("/builds/{market_id}/sellers", response_model=HaulSellersAnswer, operation_id="getHaulSellers")
+async def get_sellers(
+    request: Request,
+    market_id: int,
+    ask: SellersAsk = Depends(sellers_ask),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulSellersAnswer:
+    return await sellers_answer(request, pool, ask, market_id)
+
+
+@router.get("/sellers", response_model=HaulSellersAnswer, operation_id="getHaulSellersTogether")
+async def get_sellers_together(
+    request: Request,
+    counted: Optional[str] = Query(
+        None, max_length=8000, pattern=r"^([0-9]+(,[0-9]+)*)?$",
+        description="Market ids of the builds to buy for together, comma separated, as the Haul page's total "
+                    "adds them up. Absent: all of them. Empty: none."),
+    ask: SellersAsk = Depends(sellers_ask),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulSellersAnswer:
+    only = None if counted is None else {int(one) for one in counted.split(",") if one}
+    return await sellers_answer(request, pool, ask, None, only)
 
 
 class CarrierFigure(BaseModel):

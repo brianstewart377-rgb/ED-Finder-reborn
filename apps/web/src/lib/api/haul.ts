@@ -22,6 +22,7 @@ import type {
 import {
   getHaul as getHaulCall,
   getHaulSellers as getHaulSellersCall,
+  getHaulSellersTogether as getHaulSellersTogetherCall,
   getHaulSites as getHaulSitesCall,
   putHaulCarrierStock as putHaulCarrierStockCall,
 } from './generated/sdk.gen';
@@ -79,34 +80,55 @@ export const getHaul = async (
     })
   ).data;
 
+/** The search options as the address takes them. */
+function sellersQuery({
+  reach,
+  pad,
+  cheapestFirst,
+  hideOld,
+  onlyEnough,
+  noSurface,
+  maxArrivalLs,
+  nearId64,
+}: HaulSellersOptions) {
+  return {
+    reach,
+    pad,
+    order: cheapestFirst ? ('cheapest' as const) : ('nearest' as const),
+    old: hideOld ? ('hide' as const) : ('show' as const),
+    enough: onlyEnough ? ('only' as const) : ('any' as const),
+    surface: noSurface ? ('hide' as const) : ('show' as const),
+    ...(maxArrivalLs === null ? {} : { arrival: maxArrivalLs }),
+    ...(nearId64 === null ? {} : { near: nearId64 }),
+  };
+}
+
 /** Where to buy what one build still needs ("Haul — design", part 7). */
 export const getHaulSellers = async (
   marketId: number,
-  {
-    reach,
-    pad,
-    cheapestFirst,
-    hideOld,
-    onlyEnough,
-    noSurface,
-    maxArrivalLs,
-    nearId64,
-  }: HaulSellersOptions,
+  options: HaulSellersOptions,
   signal?: AbortSignal,
 ): Promise<HaulSellersAnswer> =>
   (
     await getHaulSellersCall({
       path: { market_id: marketId },
-      query: {
-        reach,
-        pad,
-        order: cheapestFirst ? 'cheapest' : 'nearest',
-        old: hideOld ? 'hide' : 'show',
-        enough: onlyEnough ? 'only' : 'any',
-        surface: noSurface ? 'hide' : 'show',
-        ...(maxArrivalLs === null ? {} : { arrival: maxArrivalLs }),
-        ...(nearId64 === null ? {} : { near: nearId64 }),
-      },
+      query: sellersQuery(options),
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** Where to buy what the builds in `counted` (market ids, the ticked ones)
+ * still need together, with the carrier and the hold counted once. An empty
+ * list counts none. */
+export const getHaulSellersTogether = async (
+  counted: readonly number[],
+  options: HaulSellersOptions,
+  signal?: AbortSignal,
+): Promise<HaulSellersAnswer> =>
+  (
+    await getHaulSellersTogetherCall({
+      query: { counted: counted.join(','), ...sellersQuery(options) },
       throwOnError: true,
       signal,
     })

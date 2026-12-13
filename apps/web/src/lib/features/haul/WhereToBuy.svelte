@@ -1,14 +1,17 @@
 <script lang="ts">
-  // Where to buy what one build still needs ("Haul — design", part 7):
-  // fixed stations near the build with the goods in stock, read each night
-  // from Spansh's galaxy file. As in Raven Colonial's market search, nothing
-  // is looked up until the member presses Find stations, and the last answer
-  // for each build is kept on the browser. Nothing is asked of another site.
+  // Where to buy what one build, or the builds the member has ticked taken
+  // together, still need ("Haul — design", part 7): fixed stations near the
+  // build with the goods in stock, read each night from Spansh's galaxy file.
+  // As in Raven Colonial's market search, nothing is looked up until the
+  // member presses Find stations, and the last answer for each build (and for
+  // the ticked builds) is kept on the browser. Nothing is asked of another
+  // site.
   import { untrack } from 'svelte';
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getHaulSellers,
+    getHaulSellersTogether,
     type AutocompleteSystem,
     type HaulOffer,
     type HaulPad,
@@ -39,9 +42,22 @@
     type StationOrder,
   } from './haul';
 
-  let { marketId, needs }: { marketId: number; needs: HaulTable } = $props();
+  // `marketId` is empty for the builds the member has ticked together, which
+  // are then `counted`, by market number.
+  let {
+    marketId,
+    needs,
+    counted = [],
+  }: {
+    marketId: number | null;
+    needs: HaulTable;
+    counted?: readonly number[];
+  } = $props();
 
-  const kept = untrack(() => rememberedSearch<HaulSellersAnswer>(marketId));
+  const together = $derived(marketId === null);
+  const kept = untrack(() =>
+    rememberedSearch<HaulSellersAnswer>(marketId ?? 'together'),
+  );
   let options = $state<SearchOptions>(rememberedOptions());
   let near = $state<AutocompleteSystem | null>(null);
   let answer = $state<HaulSellersAnswer | null>(kept?.answer ?? null);
@@ -67,7 +83,7 @@
   let open = $state<Record<number, boolean>>({});
   // The criteria are open until a search has been made.
   let criteriaOpen = $state(untrack(() => kept === null));
-  // What this build still needs to buy, named, at the top of the panel.
+  // What is still to buy, named, at the top of the panel.
   const buying = $derived(needs.goods.filter((good) => good.to_buy > 0));
   const stations = $derived(
     answer !== null && Array.isArray(answer.stations)
@@ -104,15 +120,16 @@
     loading = true;
     problem = null;
     try {
-      const next = await getHaulSellers(marketId, {
-        ...chosen,
-        nearId64: near ? String(near.id64) : null,
-      });
+      const asked = { ...chosen, nearId64: near ? String(near.id64) : null };
+      const next =
+        marketId === null
+          ? await getHaulSellersTogether(counted, asked)
+          : await getHaulSellers(marketId, asked);
       if (mine !== generation) return;
       answer = next;
       searchedAt = new Date().toISOString();
       notReady = false;
-      rememberSearch(marketId, { answer: next, searchedAt });
+      rememberSearch(marketId ?? 'together', { answer: next, searchedAt });
       criteriaOpen = false;
     } catch (cause) {
       if (mine !== generation) return;
@@ -145,7 +162,7 @@
   /** What the answer was searched with, in words. */
   function searchedWith(found: HaulSellersAnswer): string {
     const parts = [
-      `Stations within ${found.radius_ly} ly of ${found.near_name ?? 'the build'}`,
+      `Stations within ${found.radius_ly} ly of ${found.near_name ?? (together ? (found.system_name ?? 'your builds') : 'the build')}`,
       `with a ${padText(found.pad)} or bigger`,
     ];
     if (found.max_arrival_ls) parts.push(arrivalText(found.max_arrival_ls));
@@ -226,8 +243,10 @@
       <div class="where-near">
         <ReferenceSystemCombobox
           bind:selected={near}
-          inputId={`haul-near-${marketId}`}
-          label="Search near (leave empty for the build's system)"
+          inputId={`haul-near-${marketId ?? 'together'}`}
+          label={together
+            ? 'Search near (leave empty for the system of the newest build you are counting)'
+            : "Search near (leave empty for the build's system)"}
         />
       </div>
       <label>
@@ -289,7 +308,9 @@
     <p class="state-copy" data-testid="haul-where-unplaced">
       Haul does not know where {answer.near_id64
         ? 'that system'
-        : "this build's system"} is yet, so it cannot find stations near it.
+        : together
+          ? "your builds' system"
+          : "this build's system"} is yet, so it cannot find stations near it.
     </p>
   {:else}
     <p class="state-copy" aria-live="polite" data-testid="haul-where-summary">
@@ -302,7 +323,9 @@
     </p>
     {#if stale}
       <p role="status" data-testid="haul-where-stale">
-        This build's needs have changed since; press Find stations again.
+        {together
+          ? 'The builds you are counting, or what they need, have changed since;'
+          : "This build's needs have changed since;"} press Find stations again.
       </p>
     {:else if beforeStations}
       <p role="status" data-testid="haul-where-before-stations">
@@ -311,7 +334,11 @@
       </p>
     {/if}
     {#if answer.goods.length === 0}
-      <p class="state-copy">Nothing is left to buy for this build.</p>
+      <p class="state-copy">
+        {together
+          ? 'Nothing is left to buy for the builds you are counting.'
+          : 'Nothing is left to buy for this build.'}
+      </p>
     {:else}
       {#if answer.stops.length === 0}
         <p class="state-copy" data-testid="haul-stops-none">

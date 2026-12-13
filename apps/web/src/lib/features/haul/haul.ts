@@ -537,7 +537,8 @@ export function rememberOptions(options: SearchOptions): void {
   }
 }
 
-/** A build's last search on this browser: the answer and when it was asked. */
+/** A build's last search on this browser (or the last for the ticked builds
+ * together): the answer and when it was asked. */
 export interface FoundSearch<Answer> {
   answer: Answer;
   searchedAt: string;
@@ -556,7 +557,7 @@ function foundAll<Answer>(): Record<string, FoundSearch<Answer>> {
 }
 
 export function rememberedSearch<Answer>(
-  marketId: number,
+  marketId: number | 'together',
 ): FoundSearch<Answer> | null {
   const found = foundAll<Answer>()[String(marketId)];
   if (!found || typeof found.searchedAt !== 'string' || !found.answer)
@@ -567,7 +568,7 @@ export function rememberedSearch<Answer>(
 /** Keeps a build's last search, and only the newest searches of
  * FOUND_KEEP builds. */
 export function rememberSearch<Answer>(
-  marketId: number,
+  marketId: number | 'together',
   found: FoundSearch<Answer>,
 ): void {
   const all = { ...foundAll<Answer>(), [String(marketId)]: found };
