@@ -264,6 +264,14 @@ def test_a_good_read_keeps_the_list_and_saves_the_new_key(database, member, capl
     no_secret_is_in(caplog.text, server, key, "test-client-secret")
 
 
+def test_a_good_read_notes_whose_carrier_it_is(database, member):
+    account, fid, key, server = member
+    assert one_pass(database, server) == runner.KEPT
+    assert database.execute(
+        "SELECT journal_fid FROM v3_private.haul_carrier WHERE owner_account_id = %s", (account,)
+    ).fetchall() == [(fid,)]
+
+
 def test_a_reply_with_no_new_key_leaves_the_old_one_in_place(database, member):
     account, fid, key, server = member
     server.next_key = None

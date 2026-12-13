@@ -538,6 +538,7 @@ class CarrierReader:
                         account_id, fid, CARRIER_UNKNOWN)
                     log.info('Carrier reader: %s', SET_ASIDE)
                     return SET_ASIDE
+                await carrier.tag_owner(conn, account_id, carrier_id, fid)
                 await carrier.set_frontier(conn, account_id, carrier_id, snapshot.goods, moment)
                 await conn.execute(
                     """UPDATE v3_private.haul_frontier_link

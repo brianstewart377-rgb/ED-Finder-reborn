@@ -191,9 +191,12 @@ class Outcome:
 
 
 async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
-               docked_before: Optional[Mapping[str, Any]] = None) -> Outcome:
+               docked_before: Optional[Mapping[str, Any]] = None,
+               journal_fid: Optional[str] = None) -> Outcome:
     """Keep the readings a batch of journal events holds. Run inside a
-    transaction. The events need not be in order; they are taken by time."""
+    transaction. The events need not be in order; they are taken by time.
+    ``journal_fid`` is the commander the plugin sent the batch as: the owner of
+    any carrier the batch's status lines and carrier lists are about."""
     from . import carrier, claims  # these take their helpers from this module
 
     outcome = Outcome(received=len(events))
@@ -332,11 +335,13 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
         else:
             outcome.repeated += 1
     for carrier_id, (moment, found) in stats.items():
-        if await carrier.keep_stats(conn, account_id, found, moment):
+        if await carrier.keep_stats(conn, account_id, found, moment, journal_fid):
             outcome.kept += 1
         else:
             outcome.repeated += 1
     for moment, carrier_id, goods in lists:
+        if journal_fid is not None:
+            await carrier.tag_owner(conn, account_id, carrier_id, journal_fid)
         if await carrier.set_frontier(conn, account_id, carrier_id, goods, moment):
             outcome.kept += 1
         else:
