@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin, write_security_audit_event
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import frontier_link
+from edfinder_api.haul import carrier_runner, frontier_link
 from edfinder_api.journal.commanders import verified_commanders
 
 router = APIRouter(prefix="/api/v1/haul/carrier-link", tags=["haul"])
@@ -101,4 +101,6 @@ async def remove_carrier_link(
             await write_security_audit_event(
                 conn, event_type="carrier_link.removed", succeeded=True, account_id=user.account_id,
                 metadata={"reason": "member_removed"})
+    # Any access key held in memory for the commander goes too.
+    carrier_runner.forget(user.account_id, journal_fid)
     return Response(status_code=204)

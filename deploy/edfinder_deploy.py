@@ -173,6 +173,12 @@ class Settings:
     def trial_project(self) -> str:
         return self.project + "-trial"
 
+    @property
+    def empty_keys_dir(self) -> Path:
+        """An always-empty folder, shown in place of the keys folder to every
+        copy that is not the live site."""
+        return self.state_dir / "no-keys"
+
 
 def split_bind(bind: str) -> Tuple[str, int]:
     host, separator, port = bind.rpartition(":")
@@ -469,13 +475,19 @@ def require_keys_folder(settings: Settings) -> None:
 
 def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
                 restart: str) -> Dict[str, str]:
+    # Only the live project is shown the keys folder and asks Frontier for
+    # carriers. Anything else (the test copy of a new build) is shown an empty
+    # folder and does neither, so a name this tool does not know gets the
+    # same: nothing.
+    live = project == settings.project
     env = dict(os.environ)
     env.update({
         "EDFINDER_PROJECT": project,
         "EDFINDER_API_IMAGE": api,
         "EDFINDER_WEB_IMAGE": web,
         "EDFINDER_API_ENV_FILE": settings.api_env_file,
-        "EDFINDER_KEYS_DIR": str(settings.keys_dir),
+        "EDFINDER_KEYS_DIR": str(settings.keys_dir if live else settings.empty_keys_dir),
+        "EDFINDER_CARRIER_READER": "true" if live else "false",
         "EDFINDER_WEB_BIND": bind,
         "EDFINDER_NETWORK": settings.network,
         "EDFINDER_RESTART": restart,
@@ -487,6 +499,10 @@ def compose_env(settings: Settings, project: str, api: str, web: str, bind: str,
 def compose_up(settings: Settings, project: str, release: Release, bind: str,
                restart: str) -> None:
     require_keys_folder(settings)  # also checked up front by try, live and rollback
+    if project != settings.project:
+        # The folder shown to a copy that is not the live site. Made by this
+        # tool, so Docker never makes it (open to every user); it stays empty.
+        settings.empty_keys_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     env = compose_env(settings, project, release.api, release.web, bind, restart)
     run(["docker", "compose", "-f", settings.compose_file, "-p", project,
          "up", "-d", "--no-build", "--pull", "never", "--force-recreate", "--remove-orphans"],

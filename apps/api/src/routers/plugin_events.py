@@ -16,6 +16,7 @@ Until migration 034 has been applied the address answers 503.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 import asyncpg
@@ -24,12 +25,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import keys, readings
+from edfinder_api.haul import frontier_link, keys, readings
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
 
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
 
+log = logging.getLogger("ed_finder")
+
 MAX_EVENTS = 500
+# Events EDMC itself reacts to at a carrier, which a member who agreed to the
+# carrier link takes as "carrier activity": the carrier's status line, a move of
+# goods to or from it, a purchase at a market, and a new game session. A line
+# that shows the commander owns a carrier is one of two of these.
+CARRIER_ACTIVITY = frozenset({"CarrierStats", "CargoTransfer", "MarketBuy", "LoadGame", "CarrierBuy"})
+SHOWS_A_CARRIER = frozenset({"CarrierStats", "CarrierBuy"})
 NOT_READY = "Haul is not ready on this site yet."
 NOT_LINKED = "This commander is not linked to your ED-Finder account."
 
@@ -88,6 +97,23 @@ async def send_plugin_events(
             if not FID_PATTERN.fullmatch(batch.fid) or batch.fid not in linked:
                 raise HTTPException(403, NOT_LINKED)
             outcome = await readings.take(conn, account, batch.events, batch.docked)
+        await _carrier_activity(conn, account, batch)
     return PluginReceipt(
         received=outcome.received, kept=outcome.kept, repeated=outcome.repeated,
         left_for_later=outcome.left_for_later, refused=outcome.refused, reasons=outcome.reasons)
+
+
+async def _carrier_activity(conn: Any, account: Any, batch: PluginBatch) -> None:
+    """Tell the carrier link that a read is wanted for this commander, when the
+    batch holds carrier activity. It only marks the commander's row (nothing is
+    asked of Frontier while the plugin waits), and it runs after the batch is
+    kept, outside its transaction, so it can never lose a batch."""
+    kinds = {event.get("event") for event in batch.events if isinstance(event, dict)}
+    if not kinds & CARRIER_ACTIVITY:
+        return
+    try:
+        if await frontier_link.ready(conn):
+            await frontier_link.mark_wanted(
+                conn, account, batch.fid, has_carrier=bool(kinds & SHOWS_A_CARRIER))
+    except Exception as error:  # the batch is kept; the log says what kind of thing went wrong
+        log.warning("Carrier link: could not mark a read as wanted (%s)", type(error).__name__)

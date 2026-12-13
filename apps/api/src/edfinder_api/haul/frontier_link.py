@@ -246,6 +246,33 @@ async def remove_for_identity(conn: Any, account_id: uuid.UUID, external_identit
     return len(rows)
 
 
+async def mark_wanted(conn: Any, account_id: uuid.UUID, journal_fid: str, *, has_carrier: bool) -> None:
+    """The member's plugin has just reported carrier activity: a read is
+    wanted. This only sets ``wanted_at`` and calls nothing; the reader (step 5)
+    picks the row up, and never sooner than ``next_try_at``, so a busy plugin
+    cannot make it ask Frontier more than once in 15 minutes.
+
+    ``has_carrier`` is a line that shows the commander owns a carrier (the
+    journal's status line or purchase): it turns a commander Frontier said had
+    none back on. Nothing else does, so a commander with no carrier is not
+    asked about again until the journal shows one. A commander whose key
+    Frontier refused is not touched; only a new sign-in ends that."""
+    await conn.execute(
+        """UPDATE v3_private.haul_frontier_link
+              SET wanted_at = coalesce(wanted_at, now()), updated_at = now()
+            WHERE account_id = $1 AND journal_fid = $2 AND state = 'ready'""",
+        account_id, journal_fid,
+    )
+    if has_carrier:
+        await conn.execute(
+            """UPDATE v3_private.haul_frontier_link
+                  SET state = 'ready', wanted_at = now(), next_try_at = now(),
+                      failures = 0, last_problem = NULL, updated_at = now()
+                WHERE account_id = $1 AND journal_fid = $2 AND state = 'no_carrier'""",
+            account_id, journal_fid,
+        )
+
+
 # -- after a Frontier sign-in ----------------------------------------------------------
 
 

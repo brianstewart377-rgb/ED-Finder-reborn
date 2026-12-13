@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     # the API, outside the database and every backup. With no file, the
     # carrier link is switched off (edfinder_api/haul/frontier_link.py).
     frontier_token_key_path: str = '/run/edfinder-keys/frontier_token.key'
+    # Whether this API asks Frontier for members' carriers, in a loop that runs
+    # as long as the process (edfinder_api/haul/carrier_runner.py). Off unless
+    # the deploy tool says this is the live site: the test copy of a new build
+    # runs against the same database and must not.
+    carrier_reader_enabled: bool = False
     # Optional break-glass provisioning by verified Frontier subject. The
     # normal bootstrap is the one-time ADMIN_TOKEN owner claim.
     frontier_owner_customer_ids: str = ''

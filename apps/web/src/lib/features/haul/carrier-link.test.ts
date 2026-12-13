@@ -79,6 +79,31 @@ describe('the line about each commander', () => {
     ).toBe('Frontier is not answering. ED-Finder will try again later.');
   });
 
+  it('says when Frontier’s list could not be read', () => {
+    expect(
+      statusLine(
+        link({ last_read_at: null, last_problem: 'list_unreadable' }),
+        NOW,
+      ),
+    ).toBe(
+      'Frontier’s list could not be read. ED-Finder will try again later.',
+    );
+  });
+
+  it('says what to do when a list came for a carrier the site has not seen yet', () => {
+    expect(
+      statusLine(
+        link({
+          last_read_at: minutesBefore(40),
+          last_problem: 'carrier_unknown',
+        }),
+        NOW,
+      ),
+    ).toBe(
+      'Frontier’s list came, but ED-Finder has not seen your carrier in the game yet. Open Carrier Management in the game once.',
+    );
+  });
+
   it('shows no code or text from Frontier for a problem it has no words for', () => {
     expect(
       statusLine(
