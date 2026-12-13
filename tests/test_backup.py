@@ -148,14 +148,24 @@ class Kit:
         self.directory = tmp_path / "backups"
         self.log = tmp_path / "docker.log"
         self.log.write_text("")
-        # This machine's settings, as the Pi keeps them: a folder and a file.
+        # Where this machine keeps its passwords and keys, as the Pi does:
+        # never copied, only its names noted.
         self.secret = "owner-token-" + uuid4().hex
+        self.password = "db-password-" + uuid4().hex
         etc = tmp_path / "etc-edfinder"
         etc.mkdir()
-        (etc / "api.env").write_text("OWNER_TOKEN=%s\n" % self.secret)
-        (etc / "postgres-password").write_text(uuid4().hex + "\n")
+        (etc / "api.env").write_text("OWNER_TOKEN=%s\nexport CORS_ORIGINS=https://example.invalid\n# a note\n" % self.secret)
+        (etc / "postgres-password").write_text(self.password + "\n")
+        (etc / "report").mkdir()
+        (etc / "report" / "backup-small.url").write_text("https://hc.invalid/" + uuid4().hex + "\n")
+        self.secrets_dir = etc
+        # The settings that hold no password: a folder and a file.
+        plain = tmp_path / "plain-settings"
+        plain.mkdir()
+        (plain / "network.conf").write_text("NETWORK=edfinder\n")
+        (plain / "ports.conf").write_text("PORT=58080\n")
         (tmp_path / "deploy.conf").write_text("EDFINDER_NETWORK=edfinder\n")
-        self.settings_paths = [etc, tmp_path / "deploy.conf"]
+        self.settings_paths = [plain, tmp_path / "deploy.conf"]
         programs = tmp_path / "bin"
         programs.mkdir()
         for name, text in (("docker", FAKE_DOCKER), ("systemctl", FAKE_SYSTEMCTL)):
@@ -175,6 +185,7 @@ class Kit:
             # Nor whether a drive is attached, unless a test gives the list.
             "EDFINDER_BACKUP_FSTAB": "",
             "EDFINDER_BACKUP_SETTINGS": " ".join(str(path) for path in self.settings_paths),
+            "EDFINDER_BACKUP_SECRETS_DIR": str(self.secrets_dir),
             "EDFINDER_BACKUP_SPARE_GB": "0",
             "EDFINDER_DB_CONTAINER": CONTAINER_NAME,
             "EDFINDER_DB_USER": self.settings["user"],
@@ -334,7 +345,7 @@ def test_a_full_backup_makes_room_only_when_that_is_enough(kit, capsys, monkeypa
 # -- the small backup -----------------------------------------------------------
 
 
-def test_a_small_backup_holds_what_users_have_written_and_the_settings(kit, capsys):
+def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit, capsys):
     code, said = kit.run("small", capsys)
     assert code == 0, said
     (name,) = kit.names("small")
@@ -357,8 +368,16 @@ def test_a_small_backup_holds_what_users_have_written_and_the_settings(kit, caps
         for item in ([path] if path.is_file() else sorted(path.iterdir())):
             wanted[str(item).lstrip("/")] = item.read_bytes()
     assert held == wanted and len(held) == 3
-    # ...and nothing in them is ever shown.
-    assert kit.secret not in said and kit.secret.encode() in held[str(kit.settings_paths[0] / "api.env").lstrip("/")]
+    # Passwords and keys are not in the backup at all, nor shown. Only the
+    # names of what the secrets folder holds are noted.
+    for secret in (kit.secret, kit.password):
+        assert secret not in said
+        for item in folder.iterdir():
+            assert secret.encode() not in item.read_bytes(), item.name
+    assert about["not_copied"] == {
+        "folder": str(kit.secrets_dir), "found": True,
+        "files": ["api.env", "postgres-password", "report/backup-small.url"],
+        "setting_names": {"api.env": ["OWNER_TOKEN", "CORS_ORIGINS"]}}
 
     # The rows come back. The roles are the four real rows the migrations put there.
     live = kit.galaxy.connection
@@ -371,6 +390,61 @@ def test_a_small_backup_holds_what_users_have_written_and_the_settings(kit, caps
                            "--data-only", "--exit-on-error", stdin=handle)
     assert done.returncode == 0, done.stderr.decode()[-500:]
     assert live.execute("SELECT * FROM v3_identity.role ORDER BY 1").fetchall() == roles
+
+
+def test_the_default_settings_to_copy_hold_no_password_or_key():
+    """The nightly backup once copied the whole of /etc/edfinder onto a drive
+    that is not locked. What it copies by default must stay outside every
+    folder where passwords and keys are kept."""
+    for item in tool.DEFAULTS["EDFINDER_BACKUP_SETTINGS"].split():
+        for folder in (tool.DEFAULTS["EDFINDER_BACKUP_SECRETS_DIR"], *tool.ALWAYS_SECRET):
+            assert not tool.inside(Path(item), Path(folder)), "%s is inside %s" % (item, folder)
+    assert tool.DEFAULTS["EDFINDER_BACKUP_SECRETS_DIR"] == "/etc/edfinder"
+    assert "/etc/edfinder-keys" in tool.ALWAYS_SECRET
+
+
+@pytest.mark.parametrize("named", [
+    "{secrets}", "{secrets}/api.env", "{secrets}/report/backup-small.url",
+    "{secrets}/../{secrets_name}/api.env", "/etc/edfinder-keys", "/etc/edfinder-keys/frontier_token.key",
+])
+def test_the_backup_refuses_to_copy_a_folder_of_passwords_or_keys(kit, capsys, monkeypatch, named):
+    path = named.format(secrets=kit.secrets_dir, secrets_name=kit.secrets_dir.name)
+    monkeypatch.setenv("EDFINDER_BACKUP_SETTINGS", "%s %s" % (kit.settings_paths[1], path))
+    for command in ("small", "check"):
+        code, said = kit.run(command, capsys)
+        assert code == 1 and "is where passwords and keys are kept" in said, said
+        assert kit.secret not in said and kit.password not in said
+    assert kit.names("small") == []
+
+
+def test_a_folder_that_only_starts_with_the_same_letters_is_not_a_secrets_folder(kit, capsys, monkeypatch):
+    neighbour = kit.secrets_dir.parent / (kit.secrets_dir.name + "-extra")
+    neighbour.mkdir()
+    (neighbour / "network.conf").write_text("NETWORK=edfinder\n")
+    monkeypatch.setenv("EDFINDER_BACKUP_SETTINGS", str(neighbour))
+    code, said = kit.run("small", capsys)
+    assert code == 0, said
+
+
+def test_the_check_says_what_is_never_copied(kit, capsys):
+    code, said = kit.run("check", capsys)
+    assert "Never copied (passwords and keys): /etc/edfinder-keys, %s" % kit.secrets_dir in said, said
+    assert kit.secret not in said and kit.password not in said
+
+
+def test_a_small_backup_with_no_secrets_folder_still_works(kit, capsys, monkeypatch):
+    monkeypatch.setenv("EDFINDER_BACKUP_SECRETS_DIR", "")
+    code, said = kit.run("small", capsys)
+    assert code == 0, said
+    (name,) = kit.names("small")
+    about = json.loads((kit.directory / "small" / name / "about.json").read_text())
+    assert about["not_copied"] == {}
+    monkeypatch.setenv("EDFINDER_BACKUP_SECRETS_DIR", str(kit.secrets_dir.parent / "not-there"))
+    kit.stamps("20261201T000000Z")
+    code, said = kit.run("small", capsys)
+    assert code == 0, said
+    about = json.loads((kit.directory / "small" / "edfinder-small-20261201T000000Z" / "about.json").read_text())
+    assert about["not_copied"] == {"folder": str(kit.secrets_dir.parent / "not-there"), "found": False}
 
 
 def test_a_small_backup_fails_when_a_settings_file_or_a_schema_is_missing(kit, capsys, monkeypatch):
