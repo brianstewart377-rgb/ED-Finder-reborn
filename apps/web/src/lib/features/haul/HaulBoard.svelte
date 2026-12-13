@@ -7,7 +7,7 @@
   // fortnight start unticked, and the member ticks what counts.
   import { onDestroy, onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
-  import { Check, ShoppingCart } from '@lucide/svelte';
+  import { Check, ShoppingCart, Split } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
@@ -21,7 +21,11 @@
     carrierNote,
     countedIds,
     groupTick,
+    carrierColumns,
+    carrierLabel,
     isCovered,
+    isSplit,
+    onCarrier,
     isOthers,
     isStale,
     loadChoices,
@@ -99,6 +103,15 @@
     chosenBuild ? chosenBuild.needs : (answer?.together ?? null),
   );
   const carrierColumn = $derived(table ? showsCarrier(table) : false);
+  // Two or more carriers: a column each, headed by the commander's name.
+  const splitCarriers = $derived(carrierColumns(answer?.carriers));
+  const carrierSpan = $derived(
+    carrierColumn ? Math.max(1, splitCarriers.length) : 0,
+  );
+  // One empty cell for each carrier column, for the rows with no figures.
+  const carrierSlots = $derived(
+    Array.from({ length: carrierSpan }, (_, slot) => slot),
+  );
   const holdColumn = $derived(table ? showsHold(table) : false);
   // Until the carrier or the hold is known, still to buy is still needed:
   // one column says it.
@@ -536,7 +549,22 @@
                     <tr>
                       <th scope="col">Good</th>
                       <th scope="col">Still needed</th>
-                      {#if carrierColumn}<th scope="col">On your carrier</th
+                      {#if carrierColumn && splitCarriers.length > 0}
+                        {#each splitCarriers as one, index (one.carrier_id)}
+                          <th
+                            scope="col"
+                            class="haul-carrier-head"
+                            data-testid="haul-carrier-head"
+                            >{carrierLabel(
+                              one,
+                              index,
+                            )}{#if one.commander_name && one.callsign}<span
+                                class="haul-carrier-sub">{one.callsign}</span
+                              >{/if}</th
+                          >
+                        {/each}
+                      {:else if carrierColumn}<th scope="col"
+                          >On your carrier</th
                         >{/if}
                       {#if holdColumn}<th scope="col">In your hold</th>{/if}
                       {#if buyColumn}<th scope="col">Still to buy</th>{/if}
@@ -544,9 +572,18 @@
                   </thead>
                   <tbody>
                     {#each table.goods as good (good.symbol)}
-                      <tr class:haul-row-covered={isCovered(good)}>
+                      <tr
+                        class:haul-row-covered={isCovered(good) &&
+                          !isSplit(good, splitCarriers)}
+                        class:haul-row-split={isSplit(good, splitCarriers)}
+                      >
                         <th scope="row"
-                          >{good.name ?? good.symbol}{#if isCovered(good)}<span
+                          >{good.name ??
+                            good.symbol}{#if isSplit(good, splitCarriers)}<span
+                              class="haul-mark haul-mark-split"
+                              data-testid="haul-split-mark"
+                              ><Split size={14} aria-hidden="true" />Split</span
+                            >{:else if isCovered(good)}<span
                               class="haul-mark haul-mark-covered"
                               ><Check
                                 size={14}
@@ -555,7 +592,14 @@
                             >{/if}</th
                         >
                         <td>{tonnes(good.left)}</td>
-                        {#if carrierColumn}<td>{tonnes(good.carrier ?? 0)}</td
+                        {#if carrierColumn && splitCarriers.length > 0}
+                          {#each splitCarriers as one (one.carrier_id)}
+                            <td data-testid="haul-carrier-cell"
+                              >{tonnes(onCarrier(good, one))}</td
+                            >
+                          {/each}
+                        {:else if carrierColumn}<td
+                            >{tonnes(good.carrier ?? 0)}</td
                           >{/if}
                         {#if holdColumn}<td>{tonnes(good.hold ?? 0)}</td>{/if}
                         {#if buyColumn}<td>{tonnes(good.to_buy)}</td>{/if}
@@ -576,7 +620,7 @@
                           ></th
                         >
                         <td>{tonnes(0)}</td>
-                        {#if carrierColumn}<td></td>{/if}
+                        {#each carrierSlots as slot (slot)}<td></td>{/each}
                         {#if holdColumn}<td></td>{/if}
                         {#if buyColumn}<td></td>{/if}
                       </tr>
@@ -588,7 +632,7 @@
                       <td data-testid="haul-left-total"
                         >{tonnes(table.left_t)}</td
                       >
-                      {#if carrierColumn}<td></td>{/if}
+                      {#each carrierSlots as slot (slot)}<td></td>{/each}
                       {#if holdColumn}<td></td>{/if}
                       {#if buyColumn}<td data-testid="haul-buy-total"
                           >{tonnes(table.to_buy_t)}</td
@@ -599,10 +643,15 @@
               </div>
               {#if table.goods.some(isCovered) || (table.delivered?.length ?? 0) > 0}
                 <p class="state-copy haul-legend" data-testid="haul-legend">
-                  {#if table.goods.some(isCovered)}<span
+                  {#if table.goods.some((good) => isCovered(good) && !isSplit(good, splitCarriers))}<span
                       class="haul-mark haul-mark-covered">Covered</span
                     >
                     your carrier and hold already hold all that is left.{/if}
+                  {#if table.goods.some( (good) => isSplit(good, splitCarriers) )}<span
+                      class="haul-mark haul-mark-split">Split</span
+                    >
+                    no one carrier holds all of it, but your carriers and hold together
+                    do.{/if}
                   {#if (table.delivered?.length ?? 0) > 0}<span
                       class="haul-mark haul-mark-delivered">Delivered</span
                     >
@@ -877,6 +926,23 @@
   .haul-mark-delivered {
     color: var(--text-muted);
     background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+  }
+  .haul-mark-split {
+    color: var(--warn, var(--text-muted));
+    background: color-mix(
+      in srgb,
+      var(--warn, var(--text-muted)) 14%,
+      transparent
+    );
+  }
+  .haul-row-split th[scope='row'] {
+    box-shadow: inset 3px 0 0 var(--warn, var(--text-muted));
+  }
+  .haul-carrier-sub {
+    display: block;
+    font-weight: 400;
+    font-size: 0.8em;
+    color: var(--text-muted);
   }
   .haul-row-covered th[scope='row'] {
     box-shadow: inset 3px 0 0 var(--ok);

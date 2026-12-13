@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { HaulBuild } from '$lib/api/client';
+import type { HaulBuild, HaulCarrier, HaulGood } from '$lib/api/client';
 import {
   ageText,
   asOf,
   buildNames,
+  carrierColumns,
+  carrierLabel,
   carrierNote,
   isCovered,
   typedFigures,
@@ -12,6 +14,7 @@ import {
   credits,
   fromArrival,
   isOthers,
+  isSplit,
   isStale,
   lightYears,
   groupTick,
@@ -22,6 +25,7 @@ import {
   orderedStations,
   padText,
   needsChanged,
+  onCarrier,
   rememberOptions,
   rememberSearch,
   rememberedOptions,
@@ -582,5 +586,77 @@ describe('what the page says about the plugin', () => {
     expect(pluginLine(ago(60), now).text).toContain('1 hour ago');
     expect(pluginLine(ago(5 * 60), now).text).toContain('5 hours ago');
     expect(pluginLine(ago(2 * 24 * 60), now).text).toContain('2 days ago');
+  });
+});
+
+describe("one column for each of the member's carriers", () => {
+  const one: HaulCarrier = {
+    carrier_id: '3700000011',
+    callsign: 'ABC-011',
+    commander_name: 'Test Commander One',
+    counted_t: 340,
+    capacity_t: 25_000,
+  };
+  const two: HaulCarrier = {
+    carrier_id: '3700000012',
+    callsign: 'ABC-012',
+    counted_t: 200,
+  };
+  const good = (
+    left: number,
+    by_carrier: Record<string, number>,
+  ): HaulGood => ({
+    symbol: 'steel',
+    required: left,
+    provided: 0,
+    left,
+    carrier: Object.values(by_carrier).reduce((a, b) => a + b, 0),
+    hold: null,
+    to_buy: Math.max(
+      0,
+      left - Object.values(by_carrier).reduce((a, b) => a + b, 0),
+    ),
+    by_carrier,
+  });
+
+  it('gives each carrier a column only when there are two or more', () => {
+    expect(carrierColumns(undefined)).toEqual([]);
+    expect(carrierColumns([])).toEqual([]);
+    expect(carrierColumns([one])).toEqual([]);
+    expect(carrierColumns([one, two])).toEqual([one, two]);
+  });
+
+  it('heads a column with the commander, else the call sign, else its place', () => {
+    expect(carrierLabel(one, 0)).toBe('Test Commander One');
+    expect(carrierLabel(two, 1)).toBe('ABC-012');
+    expect(carrierLabel({ ...two, callsign: null }, 1)).toBe('Carrier 2');
+  });
+
+  it('reads what one carrier holds of a good, nothing when it is not listed', () => {
+    const steel = good(500, { '3700000011': 300 });
+    expect(onCarrier(steel, one)).toBe(300);
+    expect(onCarrier(steel, two)).toBe(0);
+    expect(onCarrier({ ...steel, by_carrier: undefined }, one)).toBe(0);
+  });
+
+  it('calls a good split only when both carriers are needed to cover it', () => {
+    const both = [one, two];
+    // Neither alone has 500, together they do.
+    expect(
+      isSplit(good(500, { '3700000011': 300, '3700000012': 200 }), both),
+    ).toBe(true);
+    // One carrier has all of it: covered, not split.
+    expect(
+      isSplit(good(500, { '3700000011': 600, '3700000012': 0 }), both),
+    ).toBe(false);
+    expect(
+      isSplit(good(500, { '3700000011': 500, '3700000012': 80 }), both),
+    ).toBe(false);
+    // Not covered at all: not split.
+    expect(
+      isSplit(good(500, { '3700000011': 300, '3700000012': 100 }), both),
+    ).toBe(false);
+    // With one carrier there is nothing to split.
+    expect(isSplit(good(500, { '3700000011': 500 }), [one])).toBe(false);
   });
 });

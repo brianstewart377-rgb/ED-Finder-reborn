@@ -355,6 +355,16 @@ What was decided on 28 November:
   until they do. Rows already there fill as the next status line arrives. The
   page does not show either figure yet: one column per carrier and the "fill
   this carrier" view come next, each as its own change.
+- **One column for each carrier (13 December).** With two or more carriers
+  counted, the goods table has a column for each, headed by the commander's
+  name (the carrier's call sign until the plugin has sent a status line that
+  names the owner), and each good says how much of it each carrier holds.
+  A good that is covered, but only by both carriers together, is tagged
+  amber "Split" so nobody expects one stop to be enough; a good one carrier
+  holds all of stays green "Covered". The figures are the same ones as
+  before, only split up, and the stop-by-stop totals do not change. With one
+  carrier the page looks as it did. No table change: the answer gains a list
+  of carriers and, on each good, what each holds.
 - **Where to buy from the top of the page (13 December).** A shopping-cart
   "Where to buy" button sits in the bar at the top of the Haul page, always
   there. With a build chosen it opens the panel for that build, as before;
@@ -367,9 +377,9 @@ What was decided on 28 November:
 - **Agreed on 13 December, not built yet.** A hold size per commander: the
   ship table holds one row per account today, so the trips use whichever ship
   was seen last; a second small table change, with its SQL read first, and the
-  page will show trips for both commanders side by side. Then one column per
-  carrier and the "fill this carrier" view (which can now say when a site
-  needs more than fits, from the room figure above).
+  page will show trips for both commanders side by side. Then the "fill this
+  carrier" view (which can now say when a site needs more than fits, from the
+  room figure above).
 - **When the plugin last spoke, and the page keeping itself up to date (13
   December).** A line under the page's title says when the plugin last reached
   the site ("within the last 5 minutes", "12 minutes ago"), amber from 30
