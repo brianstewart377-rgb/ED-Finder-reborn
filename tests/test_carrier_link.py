@@ -684,6 +684,9 @@ def test_the_status_says_when_the_button_is_not_offered(database, frontier, lock
     with_key, old, without_key = through_the_routes(database, scenario)
     assert with_key["available"] is True and with_key["recently_signed_in"] is True
     assert old["available"] is True and old["recently_signed_in"] is False
+    # The answer says when the sign-in stops counting, so the page can stop offering the button then.
+    assert 0 < with_key["recent_seconds_left"] <= settings.auth_recent_auth_ttl_seconds
+    assert old["recent_seconds_left"] == 0
     # Without a working lock key the button goes, and what was agreed can still be seen (and removed).
     assert without_key["available"] is False and len(without_key["links"]) == 1
 
@@ -700,8 +703,10 @@ def test_the_status_stands_down_when_the_table_is_missing(database, frontier):
     finally:
         database.execute("ALTER TABLE v3_private.haul_frontier_link_hidden RENAME TO haul_frontier_link")
     assert seen.status_code == 200
-    assert seen.json() == {"available": False, "recently_signed_in": True,
-                           "consent_version": lock.CONSENT_VERSION, "links": []}
+    answer = seen.json()
+    assert answer.pop("recent_seconds_left") > 0
+    assert answer == {"available": False, "recently_signed_in": True,
+                      "consent_version": lock.CONSENT_VERSION, "links": []}
 
 
 # -- removing -------------------------------------------------------------------------

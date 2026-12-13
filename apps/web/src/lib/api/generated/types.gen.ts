@@ -699,6 +699,10 @@ export type CarrierLinkAnswer = {
      */
     recently_signed_in: boolean;
     /**
+     * Recent Seconds Left
+     */
+    recent_seconds_left: number;
+    /**
      * Consent Version
      */
     consent_version: number;

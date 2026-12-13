@@ -48,6 +48,28 @@ export function statusLine(link: CarrierLink, nowMs: number): string {
   return 'Waiting for the first list from Frontier.';
 }
 
+/** The short form of `statusLine`, for the folded box's one line. */
+export function shortStatus(link: CarrierLink, nowMs: number): string {
+  if (link.state === 'sign_in_needed') return 'sign in with Frontier again';
+  if (link.state === 'no_carrier') return 'no fleet carrier';
+  if (link.last_problem === 'frontier_down') return 'Frontier not answering';
+  if (link.last_problem === 'list_unreadable') return 'list unreadable';
+  if (link.last_problem === 'carrier_unknown') {
+    return 'open Carrier Management in the game';
+  }
+  if (link.last_read_at) return `list ${ago(link.last_read_at, nowMs)}`;
+  return 'waiting for the first list';
+}
+
+/** Whether the member has to do something about this link, so that the box
+ * opens by itself. A passing problem (Frontier down, a list that would not
+ * read) is told in the one line but does not open the box. */
+export function needsYou(link: CarrierLink): boolean {
+  return (
+    link.state === 'sign_in_needed' || link.last_problem === 'carrier_unknown'
+  );
+}
+
 export interface ReturnedNote {
   kind: 'done' | 'problem';
   text: string;

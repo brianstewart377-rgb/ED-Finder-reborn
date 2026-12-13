@@ -279,10 +279,6 @@
     </section>
     <PluginKeysPanel />
   {:else}
-    <details class="haul-setup" data-testid="haul-setup">
-      <summary>The EDMC plugin: download it, and your keys</summary>
-      <PluginKeysPanel />
-    </details>
     <CarrierLinkBox />
     {#if answer.claims_known === false}
       <p class="state-copy" data-testid="haul-claims-unknown">
@@ -596,6 +592,10 @@
         {/if}
       </div>
     {/if}
+    <details class="haul-setup" data-testid="haul-setup">
+      <summary>The EDMC plugin: download it, and your keys</summary>
+      <PluginKeysPanel />
+    </details>
   {/if}
 {/if}
 
@@ -608,7 +608,7 @@
     margin-bottom: 1rem;
   }
   .haul-setup {
-    margin-bottom: 1rem;
+    margin-block: 1.5rem 1rem;
   }
   .haul-setup summary {
     cursor: pointer;
