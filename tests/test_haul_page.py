@@ -165,6 +165,12 @@ def test_each_build_shows_what_the_game_says_is_left_newest_first(database):
                    for good in build["needs"]["goods"])
         assert build["needs"]["left_t"] == sum(left.values()) == build["needs"]["to_buy_t"]
         assert build["needs"]["trips"] == math.ceil(sum(left.values()) / 257)
+        # A good the game says is all delivered is listed apart, by name, and never counted.
+        done = sorted(good["Name"][1:-len("_name;")].lower() for good in depot["ResourcesRequired"]
+                      if 0 < good["RequiredAmount"] <= good["ProvidedAmount"])
+        assert sorted(good["symbol"] for good in build["needs"]["delivered"]) == done
+        assert [good["name"] or good["symbol"] for good in build["needs"]["delivered"]] == sorted(
+            good["name"] or good["symbol"] for good in build["needs"]["delivered"])
 
 
 def test_all_builds_together_adds_up_what_each_has_left(database):
@@ -245,7 +251,7 @@ def test_a_build_the_game_marks_complete_drops_off(database):
     before, after = session(database, scenario)
     assert len(before["builds"]) == 1 and after["builds"] == []
     # No Loadout was sent, so there is no hold size to count trips by.
-    assert after["together"] == {"goods": [], "left_t": 0, "to_buy_t": 0, "trips": None}
+    assert after["together"] == {"goods": [], "left_t": 0, "to_buy_t": 0, "trips": None, "delivered": []}
 
 
 def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(database):
@@ -536,6 +542,21 @@ def test_a_failed_build_is_failed_whatever_else_the_game_says():
 
 
 # -- the sums on their own ------------------------------------------------------------
+
+
+def test_a_good_the_site_has_all_of_is_listed_as_delivered_and_never_counted():
+    needs = [
+        {"symbol": "steel", "required": 100, "provided": 100},
+        {"symbol": "aluminium", "required": 50, "provided": 20},
+        {"symbol": "copper", "required": 30, "provided": 45},
+        {"symbol": "unused", "required": 0, "provided": 0},
+    ]
+    made = builds.table(needs, {"steel": "Steel", "copper": "Copper"}, {"aluminium": 10}, {}, 100)
+    assert [good.symbol for good in made.goods] == ["aluminium"]
+    assert [(good.symbol, good.name, good.required, good.left, good.to_buy) for good in made.delivered] == [
+        ("copper", "Copper", 30, 0, 0), ("steel", "Steel", 100, 0, 0)]
+    assert all(good.carrier is None and good.hold is None for good in made.delivered)
+    assert (made.left_t, made.to_buy_t) == (30, 20)
 
 
 def test_trips_round_up_and_need_a_hold_size():

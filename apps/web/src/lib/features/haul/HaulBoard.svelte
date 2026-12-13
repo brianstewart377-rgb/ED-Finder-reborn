@@ -7,6 +7,7 @@
   // fortnight start unticked, and the member ticks what counts.
   import { onDestroy } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
+  import { Check } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
@@ -20,6 +21,7 @@
     carrierNote,
     countedIds,
     groupTick,
+    isCovered,
     isOthers,
     isStale,
     loadChoices,
@@ -483,13 +485,41 @@
                   </thead>
                   <tbody>
                     {#each table.goods as good (good.symbol)}
-                      <tr>
-                        <th scope="row">{good.name ?? good.symbol}</th>
+                      <tr class:haul-row-covered={isCovered(good)}>
+                        <th scope="row"
+                          >{good.name ?? good.symbol}{#if isCovered(good)}<span
+                              class="haul-mark haul-mark-covered"
+                              ><Check
+                                size={14}
+                                aria-hidden="true"
+                              />Covered</span
+                            >{/if}</th
+                        >
                         <td>{tonnes(good.left)}</td>
                         {#if carrierColumn}<td>{tonnes(good.carrier ?? 0)}</td
                           >{/if}
                         {#if holdColumn}<td>{tonnes(good.hold ?? 0)}</td>{/if}
                         {#if buyColumn}<td>{tonnes(good.to_buy)}</td>{/if}
+                      </tr>
+                    {/each}
+                    {#each table.delivered ?? [] as good (good.symbol)}
+                      <tr
+                        class="haul-row-delivered"
+                        data-testid="haul-delivered-row"
+                      >
+                        <th scope="row"
+                          >{good.name ?? good.symbol}<span
+                            class="haul-mark haul-mark-delivered"
+                            ><Check
+                              size={14}
+                              aria-hidden="true"
+                            />Delivered</span
+                          ></th
+                        >
+                        <td>{tonnes(0)}</td>
+                        {#if carrierColumn}<td></td>{/if}
+                        {#if holdColumn}<td></td>{/if}
+                        {#if buyColumn}<td></td>{/if}
                       </tr>
                     {/each}
                   </tbody>
@@ -508,6 +538,18 @@
                   </tfoot>
                 </table>
               </div>
+              {#if table.goods.some(isCovered) || (table.delivered?.length ?? 0) > 0}
+                <p class="state-copy haul-legend" data-testid="haul-legend">
+                  {#if table.goods.some(isCovered)}<span
+                      class="haul-mark haul-mark-covered">Covered</span
+                    >
+                    your carrier and hold already hold all that is left.{/if}
+                  {#if (table.delivered?.length ?? 0) > 0}<span
+                      class="haul-mark haul-mark-delivered">Delivered</span
+                    >
+                    the site has all of it, so the row is struck through.{/if}
+                </p>
+              {/if}
               <p class="state-copy" data-testid="haul-trips">
                 {#if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
                   About {tripsText(table.trips)} at your hold of {tonnes(
@@ -735,6 +777,36 @@
     color: var(--text-dim);
     font-size: 0.8rem;
     text-transform: uppercase;
+  }
+  .haul-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline: 0.5rem 0;
+    padding: 0.05rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .haul-legend .haul-mark {
+    margin-inline: 0 0.25rem;
+  }
+  .haul-mark-covered {
+    color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+  }
+  .haul-mark-delivered {
+    color: var(--text-muted);
+    background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+  }
+  .haul-row-covered th[scope='row'] {
+    box-shadow: inset 3px 0 0 var(--ok);
+  }
+  .haul-row-delivered th,
+  .haul-row-delivered td {
+    color: var(--text-muted);
+    text-decoration: line-through;
   }
   .haul-table tfoot th,
   .haul-table tfoot td {
