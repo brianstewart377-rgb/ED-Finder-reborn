@@ -42,6 +42,7 @@ from edfinder_api.config import settings, log, limiter
 from edfinder_api.rate_limits import default_rate_limit, rate_limit_exceeded_handler
 from edfinder_api.request_logging import redact_request_target
 from edfinder_api.deps import connect_cache_when_it_is_back, connect_redis
+from edfinder_api.haul import carrier_runner
 from edfinder_api.state import (
     get_redis_singleton,
     metrics as _metrics,
@@ -78,6 +79,7 @@ from edfinder_api.share_router import router as share_router
 # Startup / shutdown
 # ---------------------------------------------------------------------------
 _cache_reconnect_task: Optional[asyncio.Task] = None
+_carrier_reader_task: Optional[asyncio.Task] = None
 
 
 async def init_connection(conn: asyncpg.Connection) -> None:
@@ -114,7 +116,7 @@ async def init_connection(conn: asyncpg.Connection) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global _cache_reconnect_task
+    global _cache_reconnect_task, _carrier_reader_task
     log.info(f"ED Finder API backend v{settings.app_version} starting ...")
 
     async def _create_pool(
@@ -191,12 +193,27 @@ async def lifespan(app: FastAPI):
         _cache_reconnect_task = asyncio.create_task(connect_cache_when_it_is_back())
         log.info("Trying the cache again in the background")
 
+    # The loop that asks Frontier for the carriers of members who agreed. It
+    # lives as long as this process, and runs only in the live site (the
+    # deploy tool says which this is): a test copy of a new build shares the
+    # database and must not read anyone's carrier.
+    if settings.carrier_reader_enabled:
+        _carrier_reader_task = asyncio.create_task(carrier_runner.run_forever(pool))
+        log.info("Carrier reader started")
+
     log.info("PostgreSQL pool ready ✓")
     app.state.pool  = pool
     app.state.readonly_pool = readonly_pool
     app.state.redis = redis
     yield
 
+    if _carrier_reader_task:
+        _carrier_reader_task.cancel()
+        try:
+            await _carrier_reader_task
+        except (asyncio.CancelledError, Exception):  # noqa: S110 - it was just cancelled; shutting down
+            pass
+        _carrier_reader_task = None
     if _cache_reconnect_task:
         _cache_reconnect_task.cancel()
         try:

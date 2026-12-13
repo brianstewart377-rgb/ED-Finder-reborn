@@ -36,6 +36,12 @@ export function statusLine(link: CarrierLink, nowMs: number): string {
   if (link.last_problem === 'frontier_down') {
     return 'Frontier is not answering. ED-Finder will try again later.';
   }
+  if (link.last_problem === 'list_unreadable') {
+    return 'Frontier’s list could not be read. ED-Finder will try again later.';
+  }
+  if (link.last_problem === 'carrier_unknown') {
+    return 'Frontier’s list came, but ED-Finder has not seen your carrier in the game yet. Open Carrier Management in the game once.';
+  }
   if (link.last_read_at) {
     return `Last list ${ago(link.last_read_at, nowMs)}.`;
   }

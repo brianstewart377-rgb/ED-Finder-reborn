@@ -30,7 +30,7 @@ from edfinder_api.auth import (
 )
 from edfinder_api.config import limiter, settings, trusted_client_address
 from edfinder_api.deps import get_pool, secrets_equal
-from edfinder_api.haul import frontier_link as carrier_keys
+from edfinder_api.haul import carrier_runner, frontier_link as carrier_keys
 from edfinder_api.journal.commanders import (
     associate_verified_commander,
     fid_from_customer_id,
@@ -1167,4 +1167,6 @@ async def unlink_identity(
                 account_id=user.account_id,
                 metadata={'provider': str(identity['provider'])},
             )
+    # Any access key held in memory for this member's commanders goes too.
+    carrier_runner.forget_account(user.account_id)
     return _session_response(user)

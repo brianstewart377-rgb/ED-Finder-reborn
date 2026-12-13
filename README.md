@@ -93,6 +93,11 @@ sudo install -d -m 700 -o root -g root /etc/edfinder-keys
 start anything while it is missing or open to other users. The backup never
 copies it.
 
+Only the live site is shown that folder and asks Frontier for members'
+carriers (`CARRIER_READER_ENABLED`, set by the tool). The test copy of a new
+build, which runs against the same database, is shown an empty folder
+(`no-keys` under the tool's state folder) and does not ask.
+
 Before a release goes live the tool also runs three real Find searches against
 it. On a machine whose database has no Finder data yet, put
 `EDFINDER_FIND_CHECK=0` in `deploy.conf`.

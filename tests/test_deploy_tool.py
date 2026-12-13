@@ -148,6 +148,43 @@ def test_only_the_api_is_shown_the_keys_folder_and_only_to_read_as_a_folder():
     assert "volumes" not in services["web"]
 
 
+def test_only_the_live_site_is_shown_the_real_keys_folder_and_asks_frontier_for_carriers():
+    value = settings()
+    live = tool.compose_env(value, value.project, "api-image", "web-image", value.live_bind, "unless-stopped")
+    assert live["EDFINDER_KEYS_DIR"] == "/etc/edfinder-keys" and live["EDFINDER_CARRIER_READER"] == "true"
+    # The test copy of a new build shares the live database: it is shown an empty folder and does not ask.
+    for other in (value.trial_project, "something-else", "edfinder-v2", ""):
+        env = tool.compose_env(value, other, "api-image", "web-image", value.trial_bind, "no")
+        assert env["EDFINDER_KEYS_DIR"] == str(value.empty_keys_dir), other
+        assert env["EDFINDER_CARRIER_READER"] == "false", other
+    assert value.empty_keys_dir == value.state_dir / "no-keys"
+    assert value.empty_keys_dir != value.keys_dir
+
+
+def test_the_empty_keys_folder_is_made_for_the_test_copy_only_and_stays_closed_and_empty(tmp_path, monkeypatch):
+    monkeypatch.setattr(tool, "run", lambda *args, **kwargs: None)
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    keys.chmod(0o700)
+    (keys / "frontier_token.key").write_text("secret\n")
+    value = settings(EDFINDER_KEYS_DIR=str(keys), EDFINDER_STATE_DIR=str(tmp_path / "state"))
+    tool.compose_up(value, value.project, release("a"), value.live_bind, "unless-stopped")
+    assert not value.empty_keys_dir.exists(), "the live site is not shown it"
+    tool.compose_up(value, value.trial_project, release("a"), value.trial_bind, "no")
+    assert value.empty_keys_dir.is_dir() and list(value.empty_keys_dir.iterdir()) == []
+    assert (value.empty_keys_dir.stat().st_mode & 0o777) == 0o700
+    # Again changes nothing, and the real folder is never touched.
+    tool.compose_up(value, value.trial_project, release("a"), value.trial_bind, "no")
+    assert list(value.empty_keys_dir.iterdir()) == [] and [p.name for p in keys.iterdir()] == ["frontier_token.key"]
+
+
+def test_only_the_apis_container_is_told_whether_to_ask_frontier_for_carriers():
+    services = yaml.safe_load((ROOT / "deploy" / "compose.yml").read_text(encoding="utf-8"))["services"]
+    assert services["api"]["environment"] == {
+        "CARRIER_READER_ENABLED": "${EDFINDER_CARRIER_READER:?set by edfinder_deploy.py}"}
+    assert "CARRIER_READER_ENABLED" not in services["web"].get("environment", {})
+
+
 @pytest.mark.parametrize("environ", [
     {"EDFINDER_LIVE_BIND": "58080"}, {"EDFINDER_LIVE_BIND": "127.0.0.1:x"},
     {"EDFINDER_LIVE_BIND": "127.0.0.1:0"}, {"EDFINDER_TRIAL_BIND": "127.0.0.1:58080"},

@@ -286,6 +286,9 @@ def test_the_api_is_shown_the_keys_folder_read_only_and_a_key_made_later_needs_n
     api = site.project + "-api"
     (site.keys_dir / "made-later.key").write_text("made after the start\n")
     assert docker("exec", api, "cat", "/run/edfinder-keys/made-later.key") == "made after the start"
+    # The live site is the one that asks Frontier for members' carriers (the test copy is told "false"
+    # and shown an empty folder; tests/test_deploy_tool.py checks what it is given).
+    assert docker("exec", api, "sh", "-c", "echo $CARRIER_READER_ENABLED") == "true"
     refused = subprocess.run(["docker", "exec", api, "touch", "/run/edfinder-keys/not-allowed"],
                              capture_output=True, text=True)
     assert refused.returncode != 0 and "Read-only" in refused.stderr, refused.stderr
