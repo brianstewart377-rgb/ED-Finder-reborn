@@ -393,6 +393,13 @@ What was decided on 28 November:
   combination and stops at half a million steps, saying so if it does. Known
   gap: a carrier with nothing aboard has no stock rows, so Haul does not list
   it and the panel cannot open for it.
+- **The goods table on a phone (14 December).** At 640 px wide or less the
+  table's six columns did not fit, and "Still to buy" was the one pushed off
+  the side. There each good is now a card: its name, then "Still needed" and
+  "Still to buy" (in bold) side by side, then only the carriers and the hold
+  that have some of it. The carriers' headings stay at the top as small
+  boxes, with each one's room. Wider screens keep the table as it was. Only
+  the page's styles and the cells' names changed: no table or API change.
 - **Where to buy from the top of the page (13 December).** A shopping-cart
   "Where to buy" button sits in the bar at the top of the Haul page, always
   there. With a build chosen it opens the panel for that build, as before;
