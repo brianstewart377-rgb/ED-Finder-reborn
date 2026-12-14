@@ -465,10 +465,12 @@ same toolbar, shown only when there are some; choosing a step from it or from
 Cargo closes the panel and shows the step. (14 December) On a wide screen the
 system and the build order no longer sit in boxes with a scroll bar of their
 own; the page scrolls as one, and only the summary, which stays beside it,
-scrolls inside itself when it is taller than the window. Still to do, from a
-look at Raven's own screens: a slimmer title and one toolbar, a card for the
-selected site, the build order as a slide-out, and a card for a body with
-"Add a build here". Nothing is copied from Raven's code; ideas only.
+scrolls inside itself when it is taller than the window. Also on 14 December,
+"Choose another system" sits on the same line as the system's id, and the
+title area takes less height. Still to do, from a look at Raven's own
+screens: one toolbar, a card for the selected site, the build order as a
+slide-out, and a card for a body with "Add a build here". Nothing is copied
+from Raven's code; ideas only.
 
 | Step | What | State |
 |---|---|---|
