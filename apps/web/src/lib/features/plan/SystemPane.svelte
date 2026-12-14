@@ -67,6 +67,11 @@
   const id = $props.id();
   const pickerId = `${id}-facility-picker`;
   let pickerTrigger = $state<HTMLButtonElement>();
+  /** The small "+" in each body's row. A body has two ways to add a build:
+   * that "+" and the "Add a build here" button under its builds. Both anchor
+   * the choices to the "+", so they open in the same place and focus comes
+   * back to the same button, which is always there. */
+  let plusButtons = $state<Record<string, HTMLButtonElement | null>>({});
   let pickerPanel = $state<HTMLDivElement>();
   let pickerLayer = $state(30);
   let pickerComponent = $state<{ dismissPreview: () => boolean }>();
@@ -227,13 +232,24 @@
     }
   }
 
+  /** Whether a click landed on one of the two buttons that open the choices
+   * for a body: the "+" in its row, or "Add a build here" under its builds.
+   * Each opens and closes the choices itself, so neither is "outside". */
+  function isOpenerOf(ref: string, target: Node): boolean {
+    return (
+      target instanceof Element &&
+      target.closest('[data-add-build]')?.getAttribute('data-add-build') === ref
+    );
+  }
+
   function outsideClick(event: MouseEvent) {
     if (
       picker &&
       isTopmostPopout(pickerPanel) &&
       event.target instanceof Node &&
       !pickerPanel?.contains(event.target) &&
-      !pickerTrigger?.contains(event.target)
+      !pickerTrigger?.contains(event.target) &&
+      !isOpenerOf(picker, event.target)
     )
       closePicker();
   }
@@ -501,6 +517,8 @@
           <button
             type="button"
             class="add-build"
+            data-add-build={location.body_ref}
+            bind:this={plusButtons[location.body_ref]}
             aria-label={`Add a build on ${location.name}`}
             aria-haspopup="dialog"
             aria-expanded={picker === location.body_ref}
@@ -514,6 +532,23 @@
           model.sites.filter((site) => site.body_ref === location.body_ref),
           `on ${shortBodyName(location.name, systemName)}`,
         )}
+        {#if selectedBody === location.body_ref}
+          <button
+            type="button"
+            class="add-build-here"
+            data-add-build={location.body_ref}
+            aria-label={`Add a build here, on ${location.name}`}
+            aria-haspopup="dialog"
+            aria-expanded={picker === location.body_ref}
+            aria-controls={picker === location.body_ref ? pickerId : undefined}
+            disabled={model.sites.length >= MAX_SITES}
+            onclick={(event) =>
+              togglePicker(
+                location,
+                plusButtons[location.body_ref] ?? event.currentTarget,
+              )}><span aria-hidden="true">+</span> Add a build here</button
+          >
+        {/if}
       </li>
     {/each}
   </ul>
@@ -703,6 +738,25 @@
     padding: 0;
     font-size: 1rem;
     line-height: 1;
+  }
+  /* Under the selected body's builds: the same choices as the "+" in its row,
+     in words, so a first-time visitor does not have to guess what "+" does. */
+  :global(.plan-workspace) .add-build-here {
+    display: flex;
+    width: calc(100% - 0.3rem);
+    margin: 0.3rem 0 0.35rem 0.3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px dashed var(--neon);
+    background: transparent;
+    font-size: 0.78rem;
+    font-weight: 650;
+  }
+  :global(.plan-workspace) .add-build-here:hover:not(:disabled),
+  :global(.plan-workspace) .add-build-here[aria-expanded='true'] {
+    background: var(--neon-soft);
   }
   @media (max-width: 600px) {
     .plan-body {

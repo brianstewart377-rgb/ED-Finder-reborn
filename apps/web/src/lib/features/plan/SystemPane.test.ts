@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SystemPane from './SystemPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
@@ -734,5 +735,172 @@ describe('System pane facility popup', () => {
     expect(editor).toBeVisible();
     expect(screen.getByLabelText('Orbital slot total')).toHaveTextContent('3');
     tab.remove();
+  });
+});
+
+describe('System pane "Add a build here" button', () => {
+  function renderSelected(
+    fixture: ReturnType<typeof compactPlanFixture>,
+    selectedBody: string | null,
+    onadd = vi.fn(),
+  ) {
+    return render(SystemPane, {
+      ...fixture,
+      selectedBody,
+      stale: false,
+      onselectbody: vi.fn(),
+      onselectsite: vi.fn(),
+      onslot: vi.fn(),
+      onadd,
+    });
+  }
+  const here = /^Add a build here/;
+
+  it('is in words under the selected body only, and names that body', () => {
+    const fixture = compactPlanFixture(3, 0);
+    const second = fixture.bodies.bodies[1];
+    const { container } = renderSelected(fixture, '2');
+    const buttons = screen.getAllByRole('button', { name: here });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName(
+      `Add a build here, on ${second.name}`,
+    );
+    expect(buttons[0]).toHaveTextContent('+ Add a build here');
+    expect(buttons[0]).toBeVisible();
+    const row = container.querySelector('[data-plan-body="2"]')!;
+    expect(row.contains(buttons[0])).toBe(true);
+    // It comes after the row that holds the name and the small "+".
+    const heading = row.querySelector('.compact-body-row')!;
+    expect(
+      heading.compareDocumentPosition(buttons[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(heading.contains(buttons[0])).toBe(false);
+    for (const other of ['1', '3', 'belt:1', 'belt:2'])
+      expect(
+        container.querySelector(`[data-plan-body="${other}"] .add-build-here`),
+      ).toBeNull();
+  });
+
+  it('is not shown while no body is selected, and the small + stays on every body', () => {
+    const fixture = compactPlanFixture(3, 0);
+    const { container } = renderSelected(fixture, null);
+    expect(screen.queryByRole('button', { name: here })).toBeNull();
+    const rows = container.querySelectorAll('[data-plan-body]');
+    expect(rows.length).toBeGreaterThan(3);
+    expect(
+      screen.getAllByRole('button', { name: /^Add a build on / }),
+    ).toHaveLength(rows.length);
+  });
+
+  it('follows the selection from one body to the next', async () => {
+    const fixture = compactPlanFixture(3, 0);
+    const { container, rerender } = renderSelected(fixture, '2');
+    expect(
+      container.querySelectorAll('[data-plan-body="2"] .add-build-here'),
+    ).toHaveLength(1);
+    await rerender({ selectedBody: '3' });
+    expect(container.querySelectorAll('.add-build-here')).toHaveLength(1);
+    expect(
+      container.querySelector('[data-plan-body="3"] .add-build-here'),
+    ).not.toBeNull();
+  });
+
+  it('opens the same choices as the small + for that body, and a second press closes them', async () => {
+    const fixture = compactPlanFixture(3, 0);
+    const second = fixture.bodies.bodies[1];
+    renderSelected(fixture, '2');
+    const here_ = screen.getByRole('button', { name: here });
+    const plus = screen.getByRole('button', {
+      name: `Add a build on ${second.name}`,
+    });
+    expect(here_).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(here_).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(here_);
+    expect(
+      screen.getByRole('dialog', { name: `Add a facility on ${second.name}` }),
+    ).toBeVisible();
+    expect(here_).toHaveAttribute('aria-expanded', 'true');
+    expect(here_).toHaveAttribute(
+      'aria-controls',
+      screen.getByRole('dialog').id,
+    );
+    expect(plus).toHaveAttribute('aria-expanded', 'true');
+    await fireEvent.click(here_);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(here_).toHaveAttribute('aria-expanded', 'false');
+    expect(plus).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('stays open when its own button is pressed, though a real click lets the page redraw before the window sees it', async () => {
+    // A scripted click runs every listener before the page redraws; a click
+    // from a person lets it redraw between one listener and the next, and the
+    // window's "click outside closes the choices" then sees the open choices.
+    // Redraw by hand after the page's own handler to do the same here.
+    const fixture = compactPlanFixture(3, 0);
+    renderSelected(fixture, '2');
+    const redraw = () => flushSync();
+    document.body.addEventListener('click', redraw);
+    try {
+      await fireEvent.click(screen.getByRole('button', { name: here }));
+    } finally {
+      document.body.removeEventListener('click', redraw);
+    }
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
+
+  it('adds the chosen build to its body', async () => {
+    const fixture = compactPlanFixture(3, 0);
+    const onadd = vi.fn();
+    renderSelected(fixture, '2', onadd);
+    await fireEvent.click(screen.getByRole('button', { name: here }));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Primary Outpost' }),
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
+    expect(onadd).toHaveBeenCalledExactlyOnceWith(fixture.facilities[0], '2');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('gives focus back to the small + when the choices close, which is there even if the selection has moved on', async () => {
+    const fixture = compactPlanFixture(3, 0);
+    const second = fixture.bodies.bodies[1];
+    const { rerender } = renderSelected(fixture, '2');
+    const plus = screen.getByRole('button', {
+      name: `Add a build on ${second.name}`,
+    });
+    const here_ = screen.getByRole('button', { name: here });
+    here_.focus();
+    await fireEvent.click(here_);
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Orbital' })).toHaveFocus(),
+    );
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(plus).toHaveFocus();
+    // The same when another body is picked while the choices are open: the
+    // button under the old body is gone, the "+" is not.
+    await fireEvent.click(screen.getByRole('button', { name: here }));
+    await rerender({ selectedBody: '3' });
+    expect(here_.isConnected).toBe(false);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(plus).toHaveFocus();
+  });
+
+  it('is greyed out at the 300-build limit, like the small +, which says why', () => {
+    const fixture = compactPlanFixture(2, 300);
+    renderSelected(fixture, '2');
+    expect(screen.getByRole('button', { name: here })).toBeDisabled();
+    expect(
+      screen.getByRole('button', {
+        name: `Add a build on ${fixture.bodies.bodies[1].name}`,
+      }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(
+        '300-site limit reached. Remove a site before adding another.',
+      ),
+    ).toBeVisible();
   });
 });
