@@ -550,6 +550,40 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
   });
 
+  it('says no build is ticked when none is, not that nothing more is needed', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockImplementation(async (_, counted) =>
+      counted && counted.length === 0
+        ? {
+            ...answer,
+            together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
+          }
+        : answer,
+    );
+    render(HaulBoard);
+    for (const build of answer.builds) {
+      await showSystemOf(build);
+      await fireEvent.click(
+        await screen.findByTestId(`haul-count-${build.market_id}`),
+      );
+    }
+    const line = await screen.findByTestId('haul-nothing-to-add');
+    expect(line).toHaveTextContent('No build is ticked');
+    expect(line).not.toHaveTextContent('Nothing more is needed');
+  });
+
+  it('still says nothing more is needed when the builds counted need nothing', async () => {
+    const answer = answerFor(257);
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
+    });
+    render(HaulBoard);
+    expect(await screen.findByTestId('haul-nothing-to-add')).toHaveTextContent(
+      'Nothing more is needed.',
+    );
+  });
+
   // The two real lists, both in one system: one read lately, one a while ago.
   function oneSystemRecentAndOld(): HaulAnswer {
     const answer = oneRecentOneOld();

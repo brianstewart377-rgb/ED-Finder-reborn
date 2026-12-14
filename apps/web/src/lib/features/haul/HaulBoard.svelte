@@ -541,7 +541,14 @@
               {/if}
             </p>
             {#if table.goods.length === 0}
-              <p class="state-copy">Nothing more is needed.</p>
+              <p class="state-copy" data-testid="haul-nothing-to-add">
+                {#if !chosenBuild && counted.length === 0}
+                  No build is ticked. Tick the builds on the left to add them
+                  up.
+                {:else}
+                  Nothing more is needed.
+                {/if}
+              </p>
             {:else}
               <div class="haul-table-scroll">
                 <table class="haul-table" data-testid="haul-table">
