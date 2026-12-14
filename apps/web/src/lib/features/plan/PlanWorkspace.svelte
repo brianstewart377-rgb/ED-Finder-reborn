@@ -163,8 +163,9 @@
       importOpen = false;
   }
   /** Which of the side panels is open: one at a time. */
-  type PanelName = 'economies' | 'cargo' | 'propose';
+  type PanelName = 'sites' | 'economies' | 'cargo' | 'propose';
   const PANELS: { name: PanelName; id: string; label: string }[] = [
+    { name: 'sites', id: 'plan-panel-sites', label: 'Your sites' },
     { name: 'economies', id: 'plan-panel-economies', label: 'Port economies' },
     { name: 'cargo', id: 'plan-panel-cargo', label: 'Cargo to haul' },
     { name: 'propose', id: 'plan-panel-propose', label: 'Propose builds' },
@@ -191,6 +192,21 @@
       document
         .getElementById(`plan-tool-${opener}`)
         ?.focus({ preventScroll: true });
+  }
+  /** How many of the member's real sites in this system Haul knows of. */
+  let siteCount = $state(0);
+  const toolbarPanels = $derived(
+    PANELS.filter((item) => item.name !== 'sites' || siteCount > 0),
+  );
+  $effect(() => {
+    // The sites panel goes with the sites (the member signed out, say).
+    if (panel === 'sites' && siteCount === 0) panel = null;
+  });
+  /** A step is shown in the build order, so the panel that named it gets out of the way. */
+  function goToStep(id: string): void {
+    panel = null;
+    panelOpener = null;
+    void jumpToStep(id);
   }
   let reviewOpen = $state(false);
   let reviewTrigger = $state<HTMLButtonElement>();
@@ -818,15 +834,6 @@
         </p>
       </section>
     {/if}
-    <PlanHaulSites
-      {systemId}
-      {model}
-      onstatus={(id, status) =>
-        change((current) => updateSite(current, id, { status }))}
-      onstep={jumpToStep}
-      facilityName={(id) =>
-        facilities.find((facility) => facility.id === id)?.name ?? id}
-    />
     <div class="plan-toolbar">
       <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
         {#each PLAN_TABS as tab (tab.id)}
@@ -854,14 +861,17 @@
         {/each}
       </div>
       <div class="plan-tools" role="group" aria-label="Side panels">
-        {#each PANELS as item (item.name)}
+        {#each toolbarPanels as item (item.name)}
           <button
             type="button"
             id={`plan-tool-${item.name}`}
             class="plan-tool"
             aria-expanded={panel === item.name}
             aria-controls={item.id}
-            onclick={() => togglePanel(item.name)}>{item.label}</button
+            onclick={() => togglePanel(item.name)}
+            >{item.label}{item.name === 'sites'
+              ? ` (${siteCount})`
+              : ''}</button
           >
         {/each}
       </div>
@@ -922,6 +932,23 @@
       />
     </div>
     <PlanSidePanel
+      id="plan-panel-sites"
+      label="Your sites"
+      open={panel === 'sites'}
+      onclose={closePanel}
+    >
+      <PlanHaulSites
+        {systemId}
+        {model}
+        bind:count={siteCount}
+        onstatus={(id, status) =>
+          change((current) => updateSite(current, id, { status }))}
+        onstep={goToStep}
+        facilityName={(id) =>
+          facilities.find((facility) => facility.id === id)?.name ?? id}
+      />
+    </PlanSidePanel>
+    <PlanSidePanel
       id="plan-panel-economies"
       label="Port economies"
       open={panel === 'economies'}
@@ -959,13 +986,7 @@
       open={panel === 'cargo'}
       onclose={closePanel}
     >
-      <PlanCargo
-        {model}
-        {facilities}
-        {evaluation}
-        {stale}
-        onstep={jumpToStep}
-      />
+      <PlanCargo {model} {facilities} {evaluation} {stale} onstep={goToStep} />
       {#if !evaluation?.cargo}
         <p class="plan-pane plan-muted" data-testid="plan-cargo-wait">
           The cargo for this plan is counted when the plan has been checked. Add

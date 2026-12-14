@@ -34,6 +34,7 @@
     onstatus,
     onstep,
     facilityName = (id: string) => id,
+    count = $bindable(0),
   }: {
     systemId: Id64;
     model: PlannerModel;
@@ -41,7 +42,10 @@
     onstep: (siteId: string) => void;
     /** A facility's name in the planner's catalogue, for the step list. */
     facilityName?: (facilityId: string) => string;
+    /** How many of the member's sites are here, for the page's toolbar. */
+    count?: number;
   } = $props();
+  const id = $props.id();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let follow = $state(followsTheGame(storage));
@@ -79,6 +83,9 @@
   const here = $derived(
     $auth.authenticated && all.data ? sitesIn(all.data.sites, systemId) : [],
   );
+  $effect(() => {
+    count = here.length;
+  });
   const rows = $derived(
     here.map((site) => {
       const index = planStep(site, model.sites, joined);
@@ -109,8 +116,14 @@
 </script>
 
 {#if here.length > 0}
-  <details class="plan-pane plan-haul-sites" open data-testid="plan-haul-sites">
-    <summary>Your construction sites here, from Haul ({here.length})</summary>
+  <section
+    class="plan-pane plan-haul-sites"
+    aria-labelledby={`${id}-title`}
+    data-testid="plan-haul-sites"
+  >
+    <h2 id={`${id}-title`}>
+      Your construction sites here, from Haul ({here.length})
+    </h2>
     <ul>
       {#each rows as row (row.site.market_id)}
         <li data-testid={`plan-haul-site-${row.site.market_id}`}>
@@ -199,5 +212,5 @@
       say it is. The plan only moves forwards: planned, being built, finished.
       <a href={resolve('/haul')}>Open Haul</a> for what each still needs.
     </p>
-  </details>
+  </section>
 {/if}
