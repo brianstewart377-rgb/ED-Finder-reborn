@@ -65,6 +65,10 @@
 
   let answer = $state<HaulAnswer | null>(null);
   let loading = $state(false);
+  // True from a tick (or showing other sites) until the site has added the
+  // builds up again, so a table that is still the old one is not read as the
+  // new total.
+  let adding = $state(false);
   let notReady = $state(false);
   let problem = $state<string | null>(null);
   let chosen = $state<number | 'all'>('all');
@@ -196,7 +200,11 @@
       if (cause instanceof ApiError && cause.status === 503) notReady = true;
       else problem = explain(cause);
     } finally {
-      if (mine === generation && !quiet) loading = false;
+      if (mine === generation) {
+        // The newest question has been answered, whatever it was.
+        adding = false;
+        if (!quiet) loading = false;
+      }
     }
   }
 
@@ -240,6 +248,7 @@
     };
     saveChoices(storage, choices);
     const mine = ++generation;
+    adding = true;
     try {
       const next = await getHaul(undefined, countedIds(shown, choices, now));
       if (mine !== generation) return;
@@ -248,6 +257,8 @@
     } catch (cause) {
       if (mine !== generation) return;
       problem = explain(cause);
+    } finally {
+      if (mine === generation) adding = false;
     }
   }
 
@@ -275,6 +286,7 @@
     )
       chosen = 'all';
     const mine = ++generation;
+    adding = true;
     try {
       const next = await getHaul(undefined, countedIds(shown, choices, now));
       if (mine !== generation) return;
@@ -283,6 +295,8 @@
     } catch (cause) {
       if (mine !== generation) return;
       problem = explain(cause);
+    } finally {
+      if (mine === generation) adding = false;
     }
   }
 
@@ -569,6 +583,8 @@
                 {#if !chosenBuild && counted.length === 0}
                   No build is ticked. Tick the builds on the left to add them
                   up.
+                {:else if adding && !chosenBuild}
+                  Adding up…
                 {:else}
                   Nothing more is needed.
                 {/if}

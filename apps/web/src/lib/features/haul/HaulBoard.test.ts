@@ -572,6 +572,51 @@ describe('the Haul page', () => {
     expect(line).not.toHaveTextContent('Nothing more is needed');
   });
 
+  it('says it is adding up, not that nothing more is needed, while a first tick is being counted', async () => {
+    const answer = answerFor(257);
+    const nothing: HaulAnswer = {
+      ...answer,
+      together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
+    };
+    let finish: (counted: HaulAnswer) => void = () => {};
+    let holdBack = false;
+    vi.mocked(api.getHaul).mockImplementation((_, counted) => {
+      if (counted && counted.length === 0) return Promise.resolve(nothing);
+      if (holdBack && counted && counted.length > 0)
+        return new Promise<HaulAnswer>((resolve) => {
+          finish = resolve;
+        });
+      return Promise.resolve(answer);
+    });
+    render(HaulBoard);
+    for (const build of answer.builds) {
+      await showSystemOf(build);
+      await fireEvent.click(
+        await screen.findByTestId(`haul-count-${build.market_id}`),
+      );
+    }
+    expect(await screen.findByTestId('haul-nothing-to-add')).toHaveTextContent(
+      'No build is ticked',
+    );
+
+    // Tick one again (the last one unticked is still the one on screen). The
+    // site has not added it up yet: the table on screen is still the empty
+    // one, and must not be read as "nothing is needed".
+    holdBack = true;
+    const last = answer.builds[answer.builds.length - 1];
+    await fireEvent.click(
+      await screen.findByTestId(`haul-count-${last.market_id}`),
+    );
+    const line = await screen.findByTestId('haul-nothing-to-add');
+    expect(line).toHaveTextContent('Adding up');
+    expect(line).not.toHaveTextContent('Nothing more is needed');
+
+    // Its answer comes, and the table is there.
+    finish(answer);
+    expect(await screen.findByTestId('haul-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('haul-nothing-to-add')).toBeNull();
+  });
+
   it('still says nothing more is needed when the builds counted need nothing', async () => {
     const answer = answerFor(257);
     vi.mocked(api.getHaul).mockResolvedValue({
