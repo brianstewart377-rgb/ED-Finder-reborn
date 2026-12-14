@@ -40,6 +40,7 @@ import pytest
 
 from tests.test_plugin_events import (  # noqa: F401  (events_database is a fixture)
     MINE, THEIRS, events_database, limiter, send, the_site, through_the_address)
+from edfinder_api.cpe.cargo import good_names  # noqa: E402
 from edfinder_api.haul import carrier  # noqa: E402
 
 SAMPLES = Path(__file__).resolve().parent / "fixtures" / "haul" / "carrier-journal-samples.jsonl"
@@ -416,6 +417,88 @@ def test_what_a_list_holds_is_checked_by_the_helper():
     # names that are nothing the game writes are left out, not refused.
     assert shown.callsign == "AAA-000"
     assert shown.goods == {"steel": 120, "titanium": 5, "liquidoxygen": 7, "ancientkey": 0}
+
+
+def test_a_list_that_names_goods_as_the_game_shows_them_gives_their_symbols():
+    names = good_names()
+    shown = carrier.snapshot_of({"event": "CapiFleetCarrier", "Callsign": "AAA-000",
+                                 "Cargo": [{"Name": name, "Count": 1} for name in names.values()]})
+    # Each of the 55 construction goods, named as the sheet shows it, is its own symbol.
+    assert shown.goods == {symbol: 1 for symbol in names}
+    # Five are shown under a name that is not their symbol: a list that names them so
+    # must not make a good no build asks for.
+    five = {"Agri-Medicines": "agriculturalmedicines", "H.E. Suits": "hazardousenvironmentsuits",
+            "Microbial Furnaces": "heliostaticfurnaces", "Muon Imager": "mutomimager",
+            "Land Enrichment Systems": "terrainenrichmentsystems"}
+    assert {name: symbol for symbol, name in names.items() if name in five} == {
+        name: symbol for name, symbol in five.items()}
+    # Either name is the same good, and so is the game's own spelling of the symbol.
+    both = carrier.snapshot_of({"event": "CapiFleetCarrier", "Callsign": "AAA-000", "Cargo": [
+        {"Name": "H.E. Suits", "Count": 10}, {"Name": "hazardousenvironmentsuits", "Count": 5},
+        {"Name": "$mutomimager_name;", "Count": 20}, {"Name": "Muon Imager", "Count": 4},
+        {"Name": "Ancient Key", "Count": 3}]})
+    assert both.goods == {"hazardousenvironmentsuits": 15, "mutomimager": 24, "ancientkey": 3}
+
+
+def test_a_list_naming_a_good_by_its_shown_name_sets_that_goods_figure(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    (receipt,) = run(database, [stats, the_games_list(
+        "2026-11-08T12:00:00Z", {"H.E. Suits": 40, "Agri-Medicines": 7, "Liquid oxygen": 3})])
+    assert receipt["kept"] == 2 and receipt["refused"] == 0
+    assert stock(database) == {
+        "hazardousenvironmentsuits": (40, "frontier", False),
+        "agriculturalmedicines": (7, "frontier", False),
+        "liquidoxygen": (3, "frontier", False),
+    }
+
+
+def test_an_older_transfer_of_a_good_the_games_list_leaves_out_adds_nothing(database):
+    """The list holds every good aboard, so a good it does not name is at nothing from the
+    list's time on. A transfer from before it (sent again by "Send past journals") is in that
+    nothing already, even for a good that has no figure yet to hold it back."""
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    before = [docked_at_a_carrier(CARRIER, "2026-11-08T10:59:00Z"),
+              transfer("2026-11-08T11:00:00Z", "liquidoxygen", 300),
+              transfer("2026-11-08T11:01:00Z", "polymers", 80, "toship")]
+    after = [docked_at_a_carrier(CARRIER, "2026-11-08T12:59:00Z"),
+             transfer("2026-11-08T13:00:00Z", "liquidoxygen", 40)]
+    run(database, [stats, the_games_list("2026-11-08T12:00:00Z", {"steel": 1200})])
+    assert stock(database) == {"steel": (1200, "frontier", False)}
+    (old,) = run(database, before)
+    assert (old["kept"], old["repeated"]) == (0, 2)
+    assert stock(database) == {"steel": (1200, "frontier", False)}
+    # One after the list is added, and the old ones sent again still change nothing.
+    (new,) = run(database, after)
+    assert new["kept"] == 1
+    (again,) = run(database, before)
+    assert again["kept"] == 0
+    assert stock(database) == {"steel": (1200, "frontier", False), "liquidoxygen": (40, "transfers", False)}
+
+
+def test_an_older_transfer_in_the_same_batch_as_a_newer_list_adds_nothing(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    (receipt,) = run(database, [
+        stats, docked_at_a_carrier(CARRIER, "2026-11-08T10:59:00Z"),
+        transfer("2026-11-08T11:00:00Z", "liquidoxygen", 300),
+        the_games_list("2026-11-08T12:00:00Z", {"steel": 5})])
+    assert receipt["refused"] == 0
+    assert stock(database) == {"steel": (5, "frontier", False)}
+
+
+def test_a_typed_figure_is_not_a_list_of_everything_aboard(database):
+    """A typed figure is for the goods typed only: an older transfer of another good still adds up."""
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    old = [docked_at_a_carrier(CARRIER, "2026-11-08T10:59:00Z"), transfer("2026-11-08T11:00:00Z", "liquidoxygen", 300)]
+
+    async def scenario(client, pool, key):
+        await send(client, key, [stats])
+        async with pool.acquire() as conn:
+            await carrier.set_typed(conn, MINE, CARRIER, [("steel", 100)],
+                                    datetime(2026, 11, 8, 12, 0, tzinfo=timezone.utc))
+        await send(client, key, old)
+
+    through_the_address(database, scenario)
+    assert stock(database) == {"steel": (100, "typed", False), "liquidoxygen": (300, "transfers", False)}
 
 
 # -- whose carrier it is, and how much it can hold (migration 039) ---------------------------

@@ -46,7 +46,10 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cache
 from typing import Any, Mapping, Optional, Sequence
+
+from edfinder_api.cpe.cargo import good_names
 
 from .readings import MAX_TONNES, Refused, _market_id, _whole, is_docking, symbol_of
 
@@ -129,15 +132,57 @@ class Snapshot:
     goods: Mapping[str, int]
 
 
+def _squeezed(name: str) -> str:
+    """A name in lower case with everything but letters, digits and
+    underscores taken out: 'Liquid oxygen' gives 'liquidoxygen'."""
+    return re.sub(r"[^a-z0-9_]", "", name.lower())
+
+
+@cache
+def _shown_as() -> Mapping[str, str]:
+    """Each construction good's symbol, by its shown name squeezed. For 50 of
+    the 55 goods the squeezed name is the symbol; for five it is not
+    ('Agri-Medicines' is ``agriculturalmedicines``, 'H.E. Suits' is
+    ``hazardousenvironmentsuits``, 'Microbial Furnaces' is
+    ``heliostaticfurnaces``, 'Muon Imager' is ``mutomimager``, 'Land Enrichment
+    Systems' is ``terrainenrichmentsystems``), and a list that names those by
+    the shown name would otherwise get a good no build asks for, and set the
+    one that is asked for to nothing."""
+    return {_squeezed(shown): symbol for symbol, shown in good_names().items()}
+
+
+def _symbol_of_stack(name: Any) -> Optional[str]:
+    """The symbol of the good a stack names, or None when the name is not one
+    the game writes (the carrier's list also holds goods that are not for
+    construction, and those are left out)."""
+    if not isinstance(name, str):
+        return None
+    known = _shown_as().get(_squeezed(name))
+    if known is not None:
+        return known
+    try:
+        return symbol_of(name)
+    except Refused:
+        pass
+    # A name with spaces or stops in it is the good's symbol with those taken out.
+    try:
+        return symbol_of(_squeezed(name))
+    except Refused:
+        return None
+
+
 def snapshot_of(event: Mapping[str, Any]) -> Snapshot:
     """The call sign and the goods from a ``CapiFleetCarrier`` line.
 
     The plugin sends each stack as the game lists it (``Name``, ``Count``); the
     same good may come in several stacks, which are added together. A good's
-    name may be the symbol ('liquidoxygen') or have '$' and '_name;' round it;
-    one that is not a name the game writes is left out, since the carrier's
-    list also holds goods that are not for construction. A carrier cannot hold
-    more than its space, so a list that adds up to more is refused."""
+    name may be the symbol ('liquidoxygen'), have '$' and '_name;' round it, or
+    be the name the game shows ('Liquid oxygen', 'H.E. Suits': five of the
+    construction goods are shown under a name that is not their symbol, see
+    ``_shown_as``); one that is not a name the game writes is left out, since
+    the carrier's list also holds goods that are not for construction. A
+    carrier cannot hold more than its space, so a list that adds up to more is
+    refused."""
     callsign = event.get("Callsign")
     if not isinstance(callsign, str) or not _CALLSIGN.fullmatch(callsign):
         raise Refused("the carrier's call sign is missing")
@@ -149,18 +194,9 @@ def snapshot_of(event: Mapping[str, Any]) -> Snapshot:
         if not isinstance(stack, Mapping):
             raise Refused("a stack of goods is not an object")
         count = _whole(stack.get("Count"), MAX_TONNES, "a stack's amount")
-        try:
-            symbol = symbol_of(stack.get("Name"))
-        except Refused:
-            # A name with spaces or stops in it ("Liquid oxygen") is the good's
-            # symbol with those taken out; anything else is not for construction.
-            name = stack.get("Name")
-            try:
-                symbol = symbol_of(re.sub(r"[^a-z0-9_]", "", name.lower())) if isinstance(name, str) else None
-            except Refused:
-                symbol = None
-            if symbol is None:
-                continue
+        symbol = _symbol_of_stack(stack.get("Name"))
+        if symbol is None:
+            continue
         goods[symbol] = goods.get(symbol, 0) + count
     if len(goods) > MAX_CAPI_GOODS:
         raise Refused("the carrier's list names too many goods")
@@ -264,14 +300,24 @@ async def tag_owner(conn: Any, account_id: uuid.UUID, carrier_id: int, journal_f
 async def apply_move(conn: Any, account_id: uuid.UUID, carrier_id: int, symbol: str,
                      change: int, moment: datetime) -> bool:
     """Add a transfer to the carrier's figure for the good, unless that figure
-    already has a transfer, or a figure from the game, as new or newer."""
+    already has a transfer, or a figure from the game, as new or newer.
+
+    A good the carrier has no figure for yet gets one only when the game's
+    list of the carrier is not newer than the transfer. The list holds every
+    good aboard, so a good it does not name is at nothing from the list's
+    time on, and an older transfer of it (sent again with "Send past
+    journals") is in that nothing already: without this it would add stock
+    the carrier does not have."""
     if change == 0:
         return False
     return bool(await conn.fetchval(
         """
         INSERT INTO v3_private.haul_carrier_stock AS stock
                (owner_account_id, carrier_id, symbol, tonnes, source, source_at, changed_at, does_not_add_up)
-        VALUES ($1, $2, $3, least(greatest($4::integer, 0), $6::integer), 'transfers', $5, NULL, $4::integer < 0)
+        SELECT $1, $2, $3, least(greatest($4::integer, 0), $6::integer), 'transfers', $5, NULL, $4::integer < 0
+         WHERE NOT EXISTS (SELECT 1 FROM v3_private.haul_carrier_stock AS listed
+                            WHERE listed.owner_account_id = $1 AND listed.carrier_id = $2
+                              AND listed.source = 'frontier' AND listed.source_at >= $5)
         ON CONFLICT (owner_account_id, carrier_id, symbol) DO UPDATE
            SET tonnes = least(greatest(stock.tonnes + $4::integer, 0), $6::integer),
                changed_at = $5,
