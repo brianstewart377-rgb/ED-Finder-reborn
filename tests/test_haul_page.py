@@ -376,6 +376,44 @@ def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_co
     assert [c["carrier_id"] for c in other["carriers"]] == [str(theirs)]
 
 
+def test_a_good_with_only_added_up_transfers_is_left_out_unless_the_games_list_was_read_for_its_carrier(database):
+    """A typed figure starts its own good and no other, so on a carrier the member only typed
+    for, a good whose figure is just added-up transfers (a sum that wanders) is not counted.
+    The game's list gives every good a starting figure, so on a carrier it was read for the
+    transfers that come after it count."""
+    first, _ = depot_lists()
+    left = left_of(first)
+    steel, titanium, *_ = sorted(left, key=lambda symbol: (-left[symbol], symbol))
+    typed_only, listed = 3700000021, 3700000022
+    for number in (typed_only, listed):
+        database.execute(
+            "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign) VALUES (%s, %s, %s)",
+            (MINE, number, "ABC-%03d" % (number % 1000)))
+    rows = [(typed_only, steel, 1200, "typed"), (typed_only, titanium, 500, "transfers"),
+            (listed, steel, 300, "frontier"), (listed, titanium, 40, "transfers")]
+    for number, symbol, tonnes, source in rows:
+        database.execute(
+            "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, "
+            "source_at) VALUES (%s, %s, %s, %s, %s, now())", (MINE, number, symbol, tonnes, source))
+    site = the_site()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        return (await haul(client)).json()
+
+    answer = session(database, scenario)
+    # Titanium's 500 t on the typed carrier is not counted; the listed carrier's 40 t is.
+    assert [(c["carrier_id"], c["counted_t"]) for c in answer["carriers"]] == [
+        (str(typed_only), 1200), (str(listed), 340)]
+    for table in (answer["together"], answer["builds"][0]["needs"]):
+        goods = {good["symbol"]: good for good in table["goods"]}
+        assert goods[steel]["by_carrier"] == {str(typed_only): 1200, str(listed): 300}
+        assert goods[titanium]["by_carrier"] == {str(typed_only): 0, str(listed): 40}
+        assert goods[titanium]["carrier"] == 40
+    assert answer["carrier_counted_t"] == 1540
+
+
 def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(database):
     """The journal never lists a carrier's cargo good by good, only its total
     and each transfer, so the page can say how much of the total the added-up

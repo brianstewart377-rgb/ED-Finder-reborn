@@ -282,12 +282,18 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     # Only a carrier with a starting figure counts: one from the game's own list or typed by the member.
     # A carrier whose figures are only added-up transfers has none, and those sums wander (a line
     # the journal never showed moves a good for good), so they are not taken off what is to buy.
+    # Within a counted carrier the same goes for a good: the game's list gives every good a starting
+    # figure (what it leaves out is set to nothing), but a typed figure starts its own good only, so a
+    # good with nothing but added-up transfers on a carrier with no list read is left out until a
+    # figure is typed for it or the list is read.
     based = ("SELECT carrier_id FROM v3_private.haul_carrier_stock "
              " WHERE owner_account_id = $1 AND source <> 'transfers' GROUP BY carrier_id")
+    counts = ("(source <> 'transfers' OR carrier_id IN (SELECT carrier_id FROM v3_private.haul_carrier_stock "
+              " WHERE owner_account_id = $1 AND source = 'frontier'))")
     stock = await conn.fetch(
         "SELECT symbol, sum(tonnes)::bigint AS tonnes, min(source_at) AS source_at "
         "  FROM v3_private.haul_carrier_stock WHERE owner_account_id = $1 "
-        "   AND carrier_id IN (" + based + ") GROUP BY symbol",
+        "   AND carrier_id IN (" + based + ") AND " + counts + " GROUP BY symbol",
         account_id)
     carrier = {row["symbol"]: int(row["tonnes"]) for row in stock} if stock else None
     carrier_at = min(row["source_at"] for row in stock) if stock else None
@@ -297,7 +303,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         " WHERE owner_account_id = $1 AND total_cargo_t IS NOT NULL", account_id)
     total_t = sum(int(row["total_cargo_t"]) for row in totals) if totals else None
     total_at = max(row["total_seen_at"] for row in totals) if totals else None
-    per_carrier, shares = await _carriers(conn, account_id, based)
+    per_carrier, shares = await _carriers(conn, account_id, based, counts)
 
     plugin_seen_at = await conn.fetchval(
         "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
@@ -327,15 +333,18 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                 carriers=shares)
 
 
-async def _carriers(conn: Any, account_id: uuid.UUID, based: str) -> tuple[dict[int, dict[str, int]], list[CarrierShare]]:
-    """Each counted carrier's own stock, and a line about each. The owner and
-    the room come from columns that migration 039 adds: until it is applied
-    they are None and the page labels a carrier by its call sign."""
+async def _carriers(conn: Any, account_id: uuid.UUID, based: str,
+                    counts: str) -> tuple[dict[int, dict[str, int]], list[CarrierShare]]:
+    """Each counted carrier's own stock, and a line about each. ``based`` and
+    ``counts`` are the two pieces of SQL ``load`` uses to pick the carriers and
+    the figures that count (both take the account as $1). The owner and the room
+    come from columns that migration 039 adds: until it is applied they are None
+    and the page labels a carrier by its call sign."""
     from . import carrier as carrier_rows  # carrier.py is the writer of these rows
 
     rows = await conn.fetch(
         "SELECT carrier_id, symbol, tonnes FROM v3_private.haul_carrier_stock "
-        " WHERE owner_account_id = $1 AND carrier_id IN (" + based + ")", account_id)
+        " WHERE owner_account_id = $1 AND carrier_id IN (" + based + ") AND " + counts, account_id)
     per_carrier: dict[int, dict[str, int]] = {}
     for row in rows:
         per_carrier.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
