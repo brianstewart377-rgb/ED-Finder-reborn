@@ -312,6 +312,9 @@ describe('economy explanations', () => {
     seedPrimary();
     render(PlanWorkspaceTestHost);
     await advance(300);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Port economies' }),
+    );
     const section = screen.getByRole('region', { name: 'Port economies' });
     const segment = within(section).getAllByRole('button', {
       name: /Extraction/,
@@ -1921,24 +1924,62 @@ describe('planner workspace evaluation and browser state', () => {
     expect(buildOrderTab()).not.toHaveTextContent('blocked');
   });
 
-  it('offers to have Plan propose builds, between the port economies and the cargo', async () => {
+  it('opens the proposal, the economies and the cargo as side panels from the toolbar, one at a time', async () => {
     seedPrimary();
     render(PlanWorkspaceTestHost);
     await advance(250);
+    const economiesButton = screen.getByRole('button', {
+      name: 'Port economies',
+    });
+    const proposeButton = screen.getByRole('button', {
+      name: 'Propose builds',
+    });
+    // Nothing is in the way until a panel is asked for.
+    for (const button of [economiesButton, proposeButton])
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByTestId('plan-panel-propose')).not.toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Have Plan propose builds' }),
+    ).toBeNull();
+    await fireEvent.click(proposeButton);
     const pane = screen.getByTestId('plan-propose');
     expect(
       within(pane).getByRole('heading', { name: 'Have Plan propose builds' }),
-    ).toBeInTheDocument();
-    const economies = screen.getByRole('heading', { name: 'Port economies' });
-    expect(
-      economies.compareDocumentPosition(pane) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    ).toBeVisible();
+    expect(proposeButton).toHaveAttribute('aria-expanded', 'true');
+    // Focus moves into the panel, and Escape closes it and gives focus back.
+    expect(screen.getByTestId('plan-panel-propose-close')).toHaveFocus();
+    await fireEvent.keyDown(screen.getByTestId('plan-panel-propose-close'), {
+      key: 'Escape',
+    });
+    expect(screen.getByTestId('plan-panel-propose')).not.toBeVisible();
+    expect(proposeButton).toHaveFocus();
+    // One panel at a time.
+    await fireEvent.click(proposeButton);
+    await fireEvent.click(economiesButton);
+    expect(screen.getByTestId('plan-panel-economies')).toBeVisible();
+    expect(screen.getByTestId('plan-panel-propose')).not.toBeVisible();
+    expect(proposeButton).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(economiesButton);
+    expect(screen.getByTestId('plan-panel-economies')).not.toBeVisible();
     // Nothing is asked of the route until the member presses the button.
     expect(proposeV3Plan).not.toHaveBeenCalled();
   });
 
-  it("shows the plan's cargo below the port economies once the plan is checked", async () => {
+  it('keeps what a panel holds when it is closed, so a worked-out proposal is not lost', async () => {
+    seedPrimary();
+    render(PlanWorkspaceTestHost);
+    await advance(250);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Propose builds' }),
+    );
+    const pane = screen.getByTestId('plan-propose');
+    await fireEvent.click(screen.getByTestId('plan-panel-propose-close'));
+    expect(screen.getByTestId('plan-panel-propose')).not.toBeVisible();
+    expect(screen.getByTestId('plan-propose')).toBe(pane);
+  });
+
+  it("shows the plan's cargo in its panel once the plan is checked, and says why not before", async () => {
     seedPrimary();
     // The check's answer for a plan whose first port is still planned: the
     // figures are a real first port's (a Scientific outpost), under this
@@ -1961,18 +2002,27 @@ describe('planner workspace evaluation and browser state', () => {
     // Nothing to show before the check has answered.
     expect(screen.queryByTestId('plan-cargo')).toBeNull();
     await advance(250);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Cargo to haul' }),
+    );
     const pane = screen.getByTestId('plan-cargo');
     expect(
       within(pane).getByRole('heading', { name: 'Cargo to haul' }),
-    ).toBeInTheDocument();
+    ).toBeVisible();
     expect(within(pane).getByTestId('plan-cargo-first-port')).toHaveTextContent(
       `Primary port: ${(21_835).toLocaleString()} t.`,
     );
-    const economies = screen.getByRole('heading', { name: 'Port economies' });
-    expect(
-      economies.compareDocumentPosition(pane) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.queryByTestId('plan-cargo-wait')).toBeNull();
+  });
+
+  it('tells a member who opens Cargo before the plan is checked that the cargo is counted after the check', async () => {
+    render(PlanWorkspaceTestHost);
+    await advance(250);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Cargo to haul' }),
+    );
+    expect(screen.getByTestId('plan-cargo-wait')).toBeVisible();
+    expect(screen.queryByTestId('plan-cargo')).toBeNull();
   });
 
   it('keeps the last evaluation greyed when the plan is abandoned', async () => {

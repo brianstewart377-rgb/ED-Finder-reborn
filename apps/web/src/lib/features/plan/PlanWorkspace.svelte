@@ -46,6 +46,7 @@
     type PlannerSite,
   } from './model';
   import PlanCargo from './PlanCargo.svelte';
+  import PlanSidePanel from './PlanSidePanel.svelte';
   import PlanPropose from './PlanPropose.svelte';
   import { takeProposal } from './propose';
   import PlanHaulSites from './PlanHaulSites.svelte';
@@ -160,6 +161,36 @@
   function importOutside(event: MouseEvent): void {
     if (importOpen && importMenu && !importMenu.contains(event.target as Node))
       importOpen = false;
+  }
+  /** Which of the side panels is open: one at a time. */
+  type PanelName = 'economies' | 'cargo' | 'propose';
+  const PANELS: { name: PanelName; id: string; label: string }[] = [
+    { name: 'economies', id: 'plan-panel-economies', label: 'Port economies' },
+    { name: 'cargo', id: 'plan-panel-cargo', label: 'Cargo to haul' },
+    { name: 'propose', id: 'plan-panel-propose', label: 'Propose builds' },
+  ];
+  let panel = $state<PanelName | null>(null);
+  /** The panel button that opened a panel, so Close can give focus back. */
+  let panelOpener: PanelName | null = null;
+
+  async function togglePanel(name: PanelName): Promise<void> {
+    if (panel === name) return closePanel();
+    panel = name;
+    panelOpener = name;
+    await tick();
+    document
+      .querySelector<HTMLElement>(`[data-testid="plan-panel-${name}-close"]`)
+      ?.focus({ preventScroll: true });
+  }
+
+  function closePanel(): void {
+    const opener = panelOpener;
+    panel = null;
+    panelOpener = null;
+    if (opener)
+      document
+        .getElementById(`plan-tool-${opener}`)
+        ?.focus({ preventScroll: true });
   }
   let reviewOpen = $state(false);
   let reviewTrigger = $state<HTMLButtonElement>();
@@ -796,30 +827,44 @@
       facilityName={(id) =>
         facilities.find((facility) => facility.id === id)?.name ?? id}
     />
-    <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
-      {#each PLAN_TABS as tab (tab.id)}
-        <button
-          type="button"
-          role="tab"
-          id={`plan-tab-${tab.id}`}
-          aria-label={tab.label}
-          aria-selected={activeTab === tab.id}
-          aria-controls={`plan-${tab.id}`}
-          tabindex={activeTab === tab.id ? 0 : -1}
-          onclick={() => selectTab(tab.id, true)}
-          onkeydown={(event) => tabKeydown(event, tab.id)}
-        >
-          {tab.label}
-          {#if tab.id === 'build-order'}
-            <span>({model.sites.length})</span>
-            {#if evaluation && !stale && model.sites.length > 0 && evaluation.summary.BLOCKED > 0}
-              <span class="build-order-blocked"
-                >· {evaluation.summary.BLOCKED} blocked</span
-              >
+    <div class="plan-toolbar">
+      <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
+        {#each PLAN_TABS as tab (tab.id)}
+          <button
+            type="button"
+            role="tab"
+            id={`plan-tab-${tab.id}`}
+            aria-label={tab.label}
+            aria-selected={activeTab === tab.id}
+            aria-controls={`plan-${tab.id}`}
+            tabindex={activeTab === tab.id ? 0 : -1}
+            onclick={() => selectTab(tab.id, true)}
+            onkeydown={(event) => tabKeydown(event, tab.id)}
+          >
+            {tab.label}
+            {#if tab.id === 'build-order'}
+              <span>({model.sites.length})</span>
+              {#if evaluation && !stale && model.sites.length > 0 && evaluation.summary.BLOCKED > 0}
+                <span class="build-order-blocked"
+                  >· {evaluation.summary.BLOCKED} blocked</span
+                >
+              {/if}
             {/if}
-          {/if}
-        </button>
-      {/each}
+          </button>
+        {/each}
+      </div>
+      <div class="plan-tools" role="group" aria-label="Side panels">
+        {#each PANELS as item (item.name)}
+          <button
+            type="button"
+            id={`plan-tool-${item.name}`}
+            class="plan-tool"
+            aria-expanded={panel === item.name}
+            aria-controls={item.id}
+            onclick={() => togglePanel(item.name)}>{item.label}</button
+          >
+        {/each}
+      </div>
     </div>
     <div class="plan-columns">
       <SystemPane
@@ -876,25 +921,58 @@
         onwhy={showWhy}
       />
     </div>
-    <EconomyBars
-      {model}
-      {facilities}
-      bodies={bodies.data}
-      {evaluation}
-      {stale}
-      onwhy={showEconomyWhy}
-    />
-    <PlanPropose
-      {model}
-      bodies={bodies.data}
-      {facilities}
-      {locations}
-      {systemName}
-      {request}
-      ontake={(setAside, stop) =>
-        change((current) => takeProposal(current, setAside, stop))}
-    />
-    <PlanCargo {model} {facilities} {evaluation} {stale} onstep={jumpToStep} />
+    <PlanSidePanel
+      id="plan-panel-economies"
+      label="Port economies"
+      open={panel === 'economies'}
+      onclose={closePanel}
+    >
+      <EconomyBars
+        {model}
+        {facilities}
+        bodies={bodies.data}
+        {evaluation}
+        {stale}
+        onwhy={showEconomyWhy}
+      />
+    </PlanSidePanel>
+    <PlanSidePanel
+      id="plan-panel-propose"
+      label="Propose builds"
+      open={panel === 'propose'}
+      onclose={closePanel}
+    >
+      <PlanPropose
+        {model}
+        bodies={bodies.data}
+        {facilities}
+        {locations}
+        {systemName}
+        {request}
+        ontake={(setAside, stop) =>
+          change((current) => takeProposal(current, setAside, stop))}
+      />
+    </PlanSidePanel>
+    <PlanSidePanel
+      id="plan-panel-cargo"
+      label="Cargo to haul"
+      open={panel === 'cargo'}
+      onclose={closePanel}
+    >
+      <PlanCargo
+        {model}
+        {facilities}
+        {evaluation}
+        {stale}
+        onstep={jumpToStep}
+      />
+      {#if !evaluation?.cargo}
+        <p class="plan-pane plan-muted" data-testid="plan-cargo-wait">
+          The cargo for this plan is counted when the plan has been checked. Add
+          a facility to a body, and it appears here.
+        </p>
+      {/if}
+    </PlanSidePanel>
   {/if}
   <ReviewExport
     open={reviewOpen}
