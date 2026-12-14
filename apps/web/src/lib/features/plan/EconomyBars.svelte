@@ -181,7 +181,7 @@
         {#each noteLines as line (`${line.who}|${line.message}`)}
           <li>
             {#if line.who}<strong>{`${line.who}: `}</strong>{/if}{line.message}
-            {#if line.count > 1}<span class="muted">({line.count} ports)</span
+            {#if line.count > 1}<span class="muted">({line.count} sites)</span
               >{/if}
           </li>
         {/each}
