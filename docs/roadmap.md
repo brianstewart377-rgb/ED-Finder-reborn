@@ -461,8 +461,8 @@ What was decided on 28 November:
   panel's background (4.45 to 1, where 4.5 to 1 is the rule), and the two
   headings "Fewest stops" and "Stations" were one level too deep once "Still to
   buy" was folded away, so a screen reader jumped from the panel's heading over
-  a level. Both are fixed; Plan, and the Explore, Find, Inspect and Plan
-  journeys, had no faults. Looks and wording are otherwise unchanged. No table
+  a level. Both are fixed; the Plan page, and the Explore, Find, Inspect and
+  Plan journeys, had no faults. Looks and wording are otherwise unchanged. No table
   change.
 - **Plugin 0.4.2: four ways it could lose events (14 December, found by reading
   the plugin against the owner's real journals).** (1) A journal file the game
