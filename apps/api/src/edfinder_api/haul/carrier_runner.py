@@ -114,6 +114,10 @@ PAUSED = 'paused'
 SKIPPED = 'skipped'
 GONE = 'gone'
 
+# Which of the two questions to Frontier a stop came from (what the log says).
+KEY_STEP = 'asking for a new access key'
+LIST_STEP = 'asking for the carrier list'
+
 # The words the screens know (lock key problems are this file's, not Frontier's).
 KEY_REFUSED = 'key_refused'
 KEY_UNREADABLE = 'key_unreadable'
@@ -132,12 +136,15 @@ _OUR_LOCK_CODES = frozenset({'no_lock_key', 'lock_key_unreadable', 'lock_key_mal
 
 class Stop(Exception):
     """Why a read stopped. ``word`` is a short word of this file's own and
-    ``status`` an HTTP status number: never anything Frontier wrote."""
+    ``status`` an HTTP status number: never anything Frontier wrote. ``step``
+    says which of the two questions to Frontier it came from (``KEY_STEP`` or
+    ``LIST_STEP``), set by ``_ask``, so the log can tell them apart."""
 
     def __init__(self, word: str, status: Optional[int] = None) -> None:
         super().__init__(word)
         self.word = word
         self.status = status
+        self.step: Optional[str] = None
 
 
 class KeyRefused(Stop):
@@ -439,7 +446,8 @@ class CarrierReader:
             await self._put_back(row)
             return PAUSED
         except FrontierDown as stop:
-            log.warning('Carrier reader: Frontier gave no usable answer (%s, status %s)', stop.word, stop.status)
+            log.warning('Carrier reader: Frontier gave no usable answer (%s, status %s, %s)',
+                        stop.word, stop.status, stop.step or 'step not known')
             await self._down(row, FRONTIER_DOWN)
             return DOWN
         self._all_well('ours', 'asking Frontier again')
@@ -456,7 +464,11 @@ class CarrierReader:
         fresh = False
         for _ in range(2):
             if access is None:
-                refreshed = await self.frontier.refresh(refresh_key)
+                try:
+                    refreshed = await self.frontier.refresh(refresh_key)
+                except Stop as stop:
+                    stop.step = KEY_STEP
+                    raise
                 access, fresh = refreshed.access_key, True
                 self.keys.put(account_id, fid, access, refreshed.seconds)
                 if refreshed.new_refresh_key and refreshed.new_refresh_key != refresh_key:
@@ -468,7 +480,12 @@ class CarrierReader:
                 access = None
                 if fresh:
                     break
-        raise FrontierDown('access_refused', 401)
+            except Stop as stop:
+                stop.step = LIST_STEP
+                raise
+        down = FrontierDown('access_refused', 401)
+        down.step = LIST_STEP
+        raise down
 
     async def _save_new_key(self, row: asyncpg.Record, new_key: str) -> None:
         """Save the key Frontier just handed over, in a step a shutdown cannot
