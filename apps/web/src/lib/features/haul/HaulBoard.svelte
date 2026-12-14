@@ -213,12 +213,23 @@
   // when the member comes back to it, so what the plugin has just sent shows
   // without pressing Refresh. Not while they are typing in a box.
   const AGAIN_EVERY_MS = 30_000;
+  // The boxes a member types into. A tick box or a drop-down keeps the focus
+  // once it has been clicked, but nothing is being typed in it: counting those
+  // would stop the page asking again until the member clicked somewhere else.
+  const TEXT_BOXES = new Set([
+    'text',
+    'search',
+    'number',
+    'email',
+    'url',
+    'tel',
+    'password',
+  ]);
   function typing(): boolean {
     const active = document.activeElement;
     return (
-      active instanceof HTMLInputElement ||
       active instanceof HTMLTextAreaElement ||
-      active instanceof HTMLSelectElement
+      (active instanceof HTMLInputElement && TEXT_BOXES.has(active.type))
     );
   }
   function askAgain(): void {

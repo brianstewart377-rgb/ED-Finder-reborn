@@ -1237,6 +1237,46 @@ describe('the Haul page', () => {
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
       box.remove();
     });
+
+    it('keeps asking again after a tick or a system pick, though that box keeps the focus', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const answer = answerFor(257);
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      const build = answer.builds[answer.builds.length - 1];
+      await showSystemOf(build);
+
+      // A click on a tick box leaves the focus on it.
+      const tick = await screen.findByTestId(`haul-count-${build.market_id}`);
+      tick.focus();
+      expect(document.activeElement).toBe(tick);
+      let asked = vi.mocked(api.getHaul).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(asked);
+
+      // So does a click on the system drop-down.
+      const select = screen.getByTestId('haul-system-select');
+      select.focus();
+      expect(document.activeElement).toBe(select);
+      asked = vi.mocked(api.getHaul).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBeGreaterThan(asked);
+    });
+
+    it('still waits while a figure is being typed into a number box', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const box = document.createElement('input');
+      box.type = 'number';
+      document.body.appendChild(box);
+      box.focus();
+      const asked = vi.mocked(api.getHaul).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(65_000);
+      expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
+      box.remove();
+    });
   });
 
   describe('one column for each carrier', () => {
