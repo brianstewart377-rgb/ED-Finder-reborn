@@ -710,6 +710,61 @@ describe('the Haul page', () => {
     ).toBe(`site-${answer.builds[0].market_id}`);
   });
 
+  // Two systems the game has named, so each has a number and a plan.
+  function twoKnownSystems(): HaulAnswer {
+    const answer = oneRecentOneOld();
+    answer.builds[0] = {
+      ...answer.builds[0],
+      system_id64: '10477373803',
+      system_name: 'Sol',
+    };
+    answer.builds[1] = {
+      ...answer.builds[1],
+      system_id64: '148100877195',
+      system_name: 'Col 285 Sector BW-U c3-5',
+    };
+    return answer;
+  }
+
+  it('opens on the system named in the address, before the one looked at last time, and on the newest when it is not here', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue(twoKnownSystems());
+    localStorage.setItem('edfinder.haul.system', '10477373803');
+    render(HaulBoard, { system: '148100877195' });
+    await screen.findByTestId('haul-table');
+    expect(
+      (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
+    ).toBe('148100877195');
+    cleanup();
+    render(HaulBoard, { system: '999' });
+    await screen.findByTestId('haul-table');
+    expect(
+      (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
+    ).toBe('10477373803');
+  });
+
+  it('links to the plan of the system being shown, when the game has named the system', async () => {
+    const answer = twoKnownSystems();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.getByTestId('haul-open-plan')).toHaveAttribute(
+      'href',
+      '/plan?system=10477373803',
+    );
+    await showSystemOf(answer.builds[1]);
+    expect(screen.getByTestId('haul-open-plan')).toHaveAttribute(
+      'href',
+      '/plan?system=148100877195',
+    );
+    cleanup();
+    localStorage.clear();
+    // A site whose system the game has not named has no number, so no plan.
+    vi.mocked(api.getHaul).mockResolvedValue(oneRecentOneOld());
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.queryByTestId('haul-open-plan')).toBeNull();
+  });
+
   it('goes back to all builds when another system is chosen', async () => {
     const answer = oneRecentOneOld();
     vi.mocked(api.getHaul).mockResolvedValue(answer);

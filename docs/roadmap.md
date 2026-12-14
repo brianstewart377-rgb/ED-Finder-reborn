@@ -389,6 +389,14 @@ What was decided on 28 November:
   done. It now says no build is ticked and to tick the builds on the left;
   builds that are counted and need nothing still say "Nothing more is
   needed." No table change.
+- **Plan and Haul link to each other (14 December).** Plan's "Your sites"
+  panel opens Haul on that system (`/haul?system=<number>`), where it used to
+  open Haul on whichever system was looked at last; Haul opens on the system
+  named in the address, before the one remembered, and falls back to the
+  newest when that system has no builds of the member's. Beside the system
+  picker Haul now has "Open the plan for this system", for any system the game
+  has named (a site grouped by name only has no number, so no plan to open).
+  No API or table change.
 - **Agreed on 13 December, not built yet.** A hold size per commander: the
   ship table holds one row per account today, so the trips use whichever ship
   was seen last; a second small table change, with its SQL read first, and the

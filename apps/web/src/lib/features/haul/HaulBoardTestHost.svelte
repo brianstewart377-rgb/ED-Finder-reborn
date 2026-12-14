@@ -4,9 +4,10 @@
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import HaulBoard from './HaulBoard.svelte';
 
+  let { system = null }: { system?: string | null } = $props();
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 </script>
 
-<QueryClientProvider {client}><HaulBoard /></QueryClientProvider>
+<QueryClientProvider {client}><HaulBoard {system} /></QueryClientProvider>
