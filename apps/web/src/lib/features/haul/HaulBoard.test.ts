@@ -11,7 +11,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
-import type { HaulAnswer, HaulGood, HaulTable } from '$lib/api/client';
+import type {
+  HaulAnswer,
+  HaulCarrier,
+  HaulGood,
+  HaulTable,
+} from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { tripsText } from './haul';
@@ -1493,6 +1498,413 @@ describe('the Haul page', () => {
       render(HaulBoard);
       const table = await screen.findByTestId('haul-table');
       expect(within(table).getByText('On your carrier')).toBeInTheDocument();
+    });
+  });
+
+  describe('filling a carrier', () => {
+    const IDS = ['3700000011', '3700000012'];
+    const SYSTEM = 'Col 285 Sector BW-U c3-5';
+    const carrierOf = (
+      slot: number,
+      over: Partial<HaulCarrier> = {},
+    ): HaulCarrier => ({
+      carrier_id: IDS[slot],
+      callsign: `ABC-01${slot + 1}`,
+      commander_name: slot === 0 ? 'Test Commander One' : 'Test Commander Two',
+      counted_t: 100,
+      capacity_t: 25_000,
+      ...over,
+    });
+
+    // The two real depots as two named sites, in one system unless `apart`,
+    // with what each carrier already holds of each good (nothing, unless
+    // `stock` says: carrier number, then good).
+    function fillable(
+      carriers: HaulCarrier[],
+      {
+        stock = {},
+        apart = false,
+      }: {
+        stock?: Record<string, Record<string, number>>;
+        apart?: boolean;
+      } = {},
+    ): HaulAnswer {
+      const base = answerFor(257);
+      const names = ['Test Site A', 'Test Site B'];
+      const split = (goods: HaulGood[]): HaulGood[] =>
+        goods.map((good) => ({
+          ...good,
+          by_carrier: Object.fromEntries(
+            carriers.map((one) => [
+              one.carrier_id,
+              stock[one.carrier_id]?.[good.symbol] ?? 0,
+            ]),
+          ),
+        }));
+      return {
+        ...base,
+        carriers,
+        carrier_at: ago(1 / 24),
+        builds: base.builds.map((build, slot) => ({
+          ...build,
+          system_name: apart && slot === 0 ? 'Test System Two' : SYSTEM,
+          site_name: names[slot],
+          needs: { ...build.needs, goods: split(build.needs.goods) },
+        })),
+      };
+    }
+    // The real depots: one needs 16,201 t over 13 goods, the other 2,117 t
+    // over 3, and they share two goods.
+    const sizes = (answer: HaulAnswer) => {
+      const [small, big] = [...answer.builds].sort(
+        (a, b) => a.needs.left_t - b.needs.left_t,
+      );
+      return { small, big };
+    };
+    const open = async (): Promise<HTMLElement> => {
+      await screen.findByTestId('haul-table');
+      await fireEvent.click(screen.getByTestId('haul-fit-open'));
+      return screen.findByTestId('haul-fit-panel');
+    };
+
+    it('has a button beside Where to buy that opens a panel for the sites one load could finish', async () => {
+      const { small } = sizes(fillable([carrierOf(0)]));
+      const room = small.needs.left_t + 10;
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([carrierOf(0, { counted_t: 340, capacity_t: 340 + room })]),
+      );
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      const button = screen.getByTestId('haul-fit-open');
+      expect(button.closest('.haul-bar')).toBe(
+        screen.getByTestId('haul-where-open').closest('.haul-bar'),
+      );
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(button).toHaveTextContent('Fill a carrier');
+      expect(button).toBeEnabled();
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+
+      await fireEvent.click(button);
+      const panel = await screen.findByTestId('haul-fit-panel');
+      expect(panel.tagName).toBe('ASIDE');
+      expect(panel).toHaveAccessibleName('Fill a carrier');
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(within(panel).getByTestId('haul-fit-room')).toHaveTextContent(
+        `${room.toLocaleString()} t of room on Test Commander One. It can hold ${(340 + room).toLocaleString()} t and Haul counts 340 t aboard, as of `,
+      );
+      // The smaller site is the one that fits; the other needs far more.
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        `Load ${small.needs.left_t.toLocaleString()} t to finish 1 of the 2 sites. That leaves 10 t of room.`,
+      );
+      const inLoad = within(panel).getByTestId('haul-fit-in');
+      expect(within(inLoad).getAllByRole('listitem')).toHaveLength(1);
+      expect(
+        within(inLoad).getByTestId(`haul-fit-site-${small.market_id}`),
+      ).toHaveTextContent(`needs ${small.needs.left_t.toLocaleString()} t`);
+      expect(
+        within(within(panel).getByTestId('haul-fit-out')).getByTestId(
+          `haul-fit-site-${sizes(fillable([carrierOf(0)])).big.market_id}`,
+        ),
+      ).toHaveTextContent(/Does not fit: 16,201 t to load, and the room is /);
+    });
+
+    it('lists what to load, good by good, with a total, and nothing already aboard twice', async () => {
+      const { small } = sizes(fillable([carrierOf(0)]));
+      const room = small.needs.left_t + 10;
+      const aboard = small.needs.goods[0];
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([carrierOf(0, { counted_t: 340, capacity_t: 340 + room })], {
+          stock: { [IDS[0]]: { [aboard.symbol]: 100 } },
+        }),
+      );
+      render(HaulBoard);
+      const panel = await open();
+      const table = within(panel).getByTestId('haul-fit-load');
+      const rows = within(table)
+        .getAllByRole('row')
+        .slice(1, -1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .map((cell) => cell.textContent),
+        );
+      // Most to load first; the good with 100 t aboard is 100 t less to load.
+      expect(rows.map((cells) => cells.at(-1))).toEqual(
+        [...small.needs.goods]
+          .map((good) => good.left - (good === aboard ? 100 : 0))
+          .sort((a, b) => b - a)
+          .map((left) => `${left.toLocaleString()} t`),
+      );
+      expect(screen.getByTestId('haul-fit-load-total')).toHaveTextContent(
+        `${(small.needs.left_t - 100).toLocaleString()} t`,
+      );
+      // What the sites need, and what is already aboard, are shown beside it.
+      const row = within(table).getByRole('row', {
+        name: new RegExp(`^${aboard.name}`),
+      });
+      expect(row).toHaveTextContent(
+        `${aboard.left.toLocaleString()} t100 t${(aboard.left - 100).toLocaleString()} t`,
+      );
+    });
+
+    it('says when what is already aboard covers a site, with nothing to load', async () => {
+      const probe = fillable([carrierOf(0)]);
+      const { small, big } = sizes(probe);
+      const held = Object.fromEntries(
+        small.needs.goods.map((good) => [good.symbol, good.left]),
+      );
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([carrierOf(0, { counted_t: 5000, capacity_t: 5000 })], {
+          stock: { [IDS[0]]: held },
+        }),
+      );
+      render(HaulBoard);
+      const panel = await open();
+      expect(within(panel).getByTestId('haul-fit-room')).toHaveTextContent(
+        '0 t of room on Test Commander One.',
+      );
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'Nothing to load: what is already aboard covers 1 of the 2 sites.',
+      );
+      expect(
+        within(panel).getByTestId(`haul-fit-site-${small.market_id}`),
+      ).toHaveTextContent('Already aboard');
+      expect(within(panel).queryByTestId('haul-fit-load')).toBeNull();
+      // The big one still needs more than there is room for.
+      expect(
+        within(panel).getByTestId(`haul-fit-site-${big.market_id}`),
+      ).toHaveTextContent('Does not fit');
+    });
+
+    it('finishes both sites when there is room for both, and says the room is used up', async () => {
+      const { small, big } = sizes(fillable([carrierOf(0)]));
+      const both = small.needs.left_t + big.needs.left_t;
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([carrierOf(0, { counted_t: 0, capacity_t: both })]),
+      );
+      render(HaulBoard);
+      const panel = await open();
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        `Load ${both.toLocaleString()} t to finish all 2 sites. That leaves 0 t of room.`,
+      );
+      expect(within(panel).queryByTestId('haul-fit-out')).toBeNull();
+      expect(screen.getByTestId('haul-fit-load-total')).toHaveTextContent(
+        `${both.toLocaleString()} t`,
+      );
+    });
+
+    it('says when no whole site fits, and which is the smallest', async () => {
+      const { small } = sizes(fillable([carrierOf(0)]));
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([carrierOf(0, { counted_t: 340, capacity_t: 340 + 1000 })]),
+      );
+      render(HaulBoard);
+      const panel = await open();
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        `No whole site fits in 1,000 t. The smallest, Test Site ${small.site_name?.slice(-1)}, needs ${small.needs.left_t.toLocaleString()} t loaded.`,
+      );
+      expect(within(panel).queryByTestId('haul-fit-in')).toBeNull();
+      expect(within(panel).queryByTestId('haul-fit-load')).toBeNull();
+    });
+
+    it('asks which carrier when there are two, opens on the first whose room is known, and switches', async () => {
+      const { small, big } = sizes(fillable([carrierOf(0)]));
+      const both = small.needs.left_t + big.needs.left_t;
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([
+          carrierOf(0, { capacity_t: null }),
+          carrierOf(1, { counted_t: 0, capacity_t: both }),
+        ]),
+      );
+      render(HaulBoard);
+      const panel = await open();
+      const one = within(panel).getByTestId(`haul-fit-carrier-${IDS[0]}`);
+      const two = within(panel).getByTestId(`haul-fit-carrier-${IDS[1]}`);
+      expect(one).toHaveTextContent('Test Commander One');
+      expect(one).toHaveTextContent('room not known');
+      expect(two).toHaveTextContent('Test Commander Two');
+      expect(two).toHaveTextContent(`${both.toLocaleString()} t free`);
+      expect(two).toHaveAttribute('aria-pressed', 'true');
+      expect(one).toHaveAttribute('aria-pressed', 'false');
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'to finish all 2 sites',
+      );
+
+      await fireEvent.click(one);
+      expect(one).toHaveAttribute('aria-pressed', 'true');
+      expect(within(panel).getByTestId('haul-fit-no-room')).toHaveTextContent(
+        'Haul does not know how much Test Commander One can hold yet.',
+      );
+      expect(within(panel).queryByTestId('haul-fit-result')).toBeNull();
+
+      await fireEvent.click(two);
+      expect(within(panel).queryByTestId('haul-fit-no-room')).toBeNull();
+      expect(within(panel).getByTestId('haul-fit-result')).toBeTruthy();
+    });
+
+    it('works out each carrier on its own stock', async () => {
+      const { small } = sizes(fillable([carrierOf(0)]));
+      const held = Object.fromEntries(
+        small.needs.goods.map((good) => [good.symbol, good.left]),
+      );
+      // Both carriers have 100 t of room; only the second holds the small
+      // site's goods, so only the second can finish a site.
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable(
+          [
+            carrierOf(0, { counted_t: 4900, capacity_t: 5000 }),
+            carrierOf(1, { counted_t: 4900, capacity_t: 5000 }),
+          ],
+          { stock: { [IDS[1]]: held } },
+        ),
+      );
+      render(HaulBoard);
+      const panel = await open();
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'No whole site fits in 100 t.',
+      );
+      await fireEvent.click(
+        within(panel).getByTestId(`haul-fit-carrier-${IDS[1]}`),
+      );
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'Nothing to load: what is already aboard covers 1 of the 2 sites.',
+      );
+    });
+
+    it('says so when the site has no carrier, or does not know what the carrier can hold', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(fillable([]));
+      const first = render(HaulBoard);
+      const panel = await open();
+      expect(
+        within(panel).getByTestId('haul-fit-no-carrier'),
+      ).toHaveTextContent(
+        'Haul has no list of goods for any carrier of yours yet',
+      );
+      expect(within(panel).queryByTestId('haul-fit-room')).toBeNull();
+      first.unmount();
+      cleanup();
+
+      vi.mocked(api.getHaul).mockResolvedValue(
+        fillable([carrierOf(0, { capacity_t: null })]),
+      );
+      render(HaulBoard);
+      const again = await open();
+      expect(within(again).getByTestId('haul-fit-no-room')).toHaveTextContent(
+        'Haul does not know how much Test Commander One can hold yet.',
+      );
+      expect(
+        within(again).queryByTestId('haul-fit-carrier-' + IDS[0]),
+      ).toBeNull();
+    });
+
+    it('offers only the builds being counted in the system being looked at', async () => {
+      const answer = fillable([carrierOf(0)], { apart: true });
+      const [other, here] = answer.builds;
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      await showSystemOf(here);
+      const panel = await open();
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'to finish the site.',
+      );
+      expect(
+        within(panel).getByTestId(`haul-fit-site-${here.market_id}`),
+      ).toBeTruthy();
+      expect(
+        within(panel).queryByTestId(`haul-fit-site-${other.market_id}`),
+      ).toBeNull();
+      // Looking at the other system, the panel follows.
+      await showSystemOf(other);
+      expect(
+        within(panel).getByTestId(`haul-fit-site-${other.market_id}`),
+      ).toBeTruthy();
+      expect(
+        within(panel).queryByTestId(`haul-fit-site-${here.market_id}`),
+      ).toBeNull();
+    });
+
+    it('follows the ticks: a build that is not counted is not offered', async () => {
+      const answer = fillable([carrierOf(0, { capacity_t: 100_000 })]);
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      const panel = await open();
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'to finish all 2 sites',
+      );
+      const { small } = sizes(answer);
+      await fireEvent.click(
+        screen.getByTestId(`haul-count-${small.market_id}`),
+      );
+      await waitFor(() =>
+        expect(
+          within(panel).queryByTestId(`haul-fit-site-${small.market_id}`),
+        ).toBeNull(),
+      );
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'to finish the site.',
+      );
+      // Nothing counted in the system at all: it says to tick some.
+      const { big } = sizes(answer);
+      await fireEvent.click(screen.getByTestId(`haul-count-${big.market_id}`));
+      await waitFor(() =>
+        expect(
+          within(panel).getByTestId('haul-fit-no-sites'),
+        ).toHaveTextContent('Tick the builds you are working on, on the left.'),
+      );
+    });
+
+    it('leaves out a finished build', async () => {
+      const answer = fillable([carrierOf(0, { capacity_t: 100_000 })]);
+      const { small } = sizes(answer);
+      answer.builds = answer.builds.map((build) =>
+        build === small
+          ? {
+              ...build,
+              needs: {
+                ...build.needs,
+                goods: build.needs.goods.map((good) => ({ ...good, left: 0 })),
+                left_t: 0,
+              },
+            }
+          : build,
+      );
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      const panel = await open();
+      expect(
+        within(panel).queryByTestId(`haul-fit-site-${small.market_id}`),
+      ).toBeNull();
+      expect(within(panel).getByTestId('haul-fit-result')).toHaveTextContent(
+        'to finish the site.',
+      );
+    });
+
+    it('closes with its button or Escape, and shares the place of Where to buy', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(fillable([carrierOf(0)]));
+      render(HaulBoard);
+      await open();
+      await fireEvent.click(screen.getByTestId('haul-fit-close'));
+      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+      expect(screen.getByTestId('haul-fit-open')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+
+      await fireEvent.click(screen.getByTestId('haul-fit-open'));
+      await screen.findByTestId('haul-fit-panel');
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+
+      // One panel at a time: each button shuts the other's panel.
+      await fireEvent.click(screen.getByTestId('haul-fit-open'));
+      await screen.findByTestId('haul-fit-panel');
+      await fireEvent.click(screen.getByTestId('haul-where-open'));
+      await screen.findByTestId('haul-where-panel');
+      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+      await fireEvent.click(screen.getByTestId('haul-fit-open'));
+      await screen.findByTestId('haul-fit-panel');
+      expect(screen.queryByTestId('haul-where-panel')).toBeNull();
     });
   });
 
