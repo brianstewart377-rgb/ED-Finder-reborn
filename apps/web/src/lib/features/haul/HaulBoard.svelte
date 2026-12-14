@@ -340,8 +340,8 @@
           <span class="haul-own-hold" data-testid="haul-own-hold"
             >{commanderName(one)}, {tonnes(one.hold_size_t)}, {asOf(
               one.hold_size_at,
-            )}{index < ownHolds.length - 1 ? ';' : '.'}</span
-          >{' '}
+            )}{index < ownHolds.length - 1 ? '; ' : '.'}</span
+          >
         {/each}
       {:else if answer.hold_size_t}
         Trips are counted at a hold of {tonnes(answer.hold_size_t)}, your newest
@@ -713,8 +713,11 @@
                         class="haul-own-trips"
                         data-testid="haul-own-trips"
                         >About {tripsText(count)} for {commanderName(one)}, at a
-                        hold of {tonnes(one.hold_size_t)}.</span
-                      >{/if}{' '}
+                        hold of {tonnes(one.hold_size_t)}.{index <
+                        ownHolds.length - 1
+                          ? ' '
+                          : ''}</span
+                      >{/if}
                   {/each}
                 {:else if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
                   About {tripsText(table.trips)} at your hold of {tonnes(
