@@ -14,6 +14,7 @@ import * as api from '$lib/api/client';
 import type { HaulAnswer, HaulGood, HaulTable } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import HaulBoard from './HaulBoardTestHost.svelte';
+import { tripsText } from './haul';
 
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
@@ -230,6 +231,113 @@ describe('the Haul page', () => {
     );
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       'Enable Fleetcarrier CAPI Queries',
+    );
+  });
+
+  it("counts trips at each commander's own hold when two have one, and says whose each is", async () => {
+    const answer: HaulAnswer = {
+      ...answerFor(784),
+      commanders: [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 257,
+          hold_size_at: '2026-06-04T18:54:51Z',
+        },
+        {
+          commander_name: 'Test Commander Two',
+          hold_size_t: 784,
+          hold_size_at: '2026-06-06T10:00:00Z',
+        },
+      ],
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const left = answer.together.left_t;
+    const holds = screen.getAllByTestId('haul-own-hold');
+    expect(holds).toHaveLength(2);
+    expect(holds[0]).toHaveTextContent(/^Test Commander One, 257 t, as of /);
+    expect(holds[1]).toHaveTextContent(/^Test Commander Two, 784 t, as of /);
+    const said = screen
+      .getAllByTestId('haul-own-trips')
+      .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
+    expect(said).toEqual([
+      `Carried by Test Commander One alone: about ${tripsText(Math.ceil(left / 257))} (hold 257 t).`,
+      `Carried by Test Commander Two alone: about ${tripsText(Math.ceil(left / 784))} (hold 784 t).`,
+    ]);
+    // The account's one figure is not said as well.
+    expect(screen.getByTestId('haul-hold')).not.toHaveTextContent(
+      'your newest ship',
+    );
+    expect(screen.getByTestId('haul-trips')).not.toHaveTextContent(
+      'at your hold of',
+    );
+    // Side by side they still read as sentences for a screen reader or a copy:
+    // a space, not nothing, between one commander's and the next.
+    expect(screen.getByTestId('haul-hold').textContent).toMatch(
+      /;\s+Test Commander Two, 784 t/,
+    );
+    expect(screen.getByTestId('haul-trips').textContent).toMatch(
+      /\(hold 257 t\)\.\s+Carried by Test Commander Two alone/,
+    );
+  });
+
+  it('does not count trips at a commander whose only ship seen has a small hold, and says so', async () => {
+    const answer: HaulAnswer = {
+      ...answerFor(784),
+      commanders: [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 257,
+          hold_size_at: '2026-06-04T18:54:51Z',
+        },
+        {
+          commander_name: 'Test Commander Two',
+          hold_size_t: 6,
+          hold_size_at: '2026-06-06T10:00:00Z',
+        },
+      ],
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const left = answer.together.left_t;
+    const holds = screen.getAllByTestId('haul-own-hold');
+    expect(holds[0]).toHaveTextContent(/^Test Commander One, 257 t, as of /);
+    expect(holds[1]).toHaveTextContent(
+      /^Test Commander Two, only a 6 t ship seen so far, as of /,
+    );
+    const said = screen
+      .getAllByTestId('haul-own-trips')
+      .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
+    expect(said).toEqual([
+      `Carried by Test Commander One alone: about ${tripsText(Math.ceil(left / 257))} (hold 257 t).`,
+      'Test Commander Two: no trips counted yet, as only a 6 t ship has been seen. Press Send past journals in the plugin, or fly a ship with a hold of 100 t or more.',
+    ]);
+    // Never a figure counted at six tonnes.
+    expect(screen.getByTestId('haul-trips')).not.toHaveTextContent(
+      tripsText(Math.ceil(left / 6)),
+    );
+  });
+
+  it('keeps saying one hold size when only one commander has a hold of their own', async () => {
+    const answer: HaulAnswer = {
+      ...answerFor(257),
+      commanders: [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 257,
+          hold_size_at: '2026-06-04T18:54:51Z',
+        },
+      ],
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.queryAllByTestId('haul-own-hold')).toHaveLength(0);
+    expect(screen.queryAllByTestId('haul-own-trips')).toHaveLength(0);
+    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
+      `About ${answer.together.trips} trips at your hold of 257 t.`,
     );
   });
 

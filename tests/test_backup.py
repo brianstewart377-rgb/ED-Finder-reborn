@@ -248,15 +248,16 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 116
-    assert "DONE:" in said and "116 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 117
+    assert "DONE:" in said and "117 tables" in said
 
     # Bring it back into an empty database, and count.
     live = row_counts(kit.galaxy.conninfo)
     # 106 until migration 030 added the two tables of station sightings, 108
     # until 031 added the two of Find's facts for each system, 112 until 034
-    # added the nine of Haul, 121 until 036 dropped Ratings V4's seven.
-    assert len(live) == 116
+    # added the nine of Haul, 121 until 036 dropped Ratings V4's seven, 116
+    # until 040 added the one that holds each commander's hold size.
+    assert len(live) == 117
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -354,9 +355,10 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     assert sorted(item.name for item in folder.iterdir()) == ["about.json", "settings.tar.gz", "users.dump"]
     about = json.loads((folder / "about.json").read_text())
     # The tables of the two schemas: 26 until migration 034 added the plugin
-    # keys and Haul's four private tables, and 037 added the claimed systems.
-    assert about["tables"] == 33 and about["schemas"] == ["v3_identity", "v3_private"]
-    assert "33 tables" in said
+    # keys and Haul's four private tables, 037 added the claimed systems and
+    # 040 added each commander's hold size.
+    assert about["tables"] == 34 and about["schemas"] == ["v3_identity", "v3_private"]
+    assert "34 tables" in said
 
     # The settings come back byte for byte, in a file only its owner can read.
     assert stat.S_IMODE((folder / "settings.tar.gz").stat().st_mode) == 0o600
@@ -655,7 +657,7 @@ def test_the_list_of_drives_is_read_for_the_backup_folder_only(tmp_path):
 def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
-    assert "The small backup: 33 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "The small backup: 34 tables (v3_identity, v3_private)." in said and "READY." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)
     assert code == 0 and said.count("none yet") == 2

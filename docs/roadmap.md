@@ -360,8 +360,9 @@ What was decided on 28 November:
   Viper's 6 t, written after the hauler's Loadout, turned a build's trips into
   hundreds. A Loadout of a ship with under 100 t of hold no longer replaces a
   size of 100 t or more; the newest hauler's still does. Two haulers on one
-  account still take turns: a hold size for each commander needs a new column
-  and waits for the owner's say-so. No table change.
+  account still take turns in that one row; the next item gives each
+  commander a row of their own, and waits for the owner's say-so. No table
+  change here.
 - **One column for each carrier (13 December).** With two or more carriers
   counted, the goods table has a column for each, headed by the commander's
   name (the carrier's call sign until the plugin has sent a status line that
@@ -397,12 +398,30 @@ What was decided on 28 November:
   picker Haul now has "Open the plan for this system", for any system the game
   has named (a site grouped by name only has no number, so no plan to open).
   No API or table change.
-- **Agreed on 13 December, not built yet.** A hold size per commander: the
-  ship table holds one row per account today, so the trips use whichever ship
-  was seen last; a second small table change, with its SQL read first, and the
-  page will show trips for both commanders side by side. Then the "fill this
-  carrier" view (which can now say when a site needs more than fits, from the
-  room figure above).
+- **A hold size per commander (agreed on 13 December, written on 14
+  December; the table waits for the owner to read its SQL).** The ship table
+  holds one row per account, so trips were counted at whichever ship was seen
+  last, whoever flew it. Migration 040 adds one small table,
+  `v3_private.haul_commander_ship`, with one row for each commander: their
+  newest hold size and its time. The plugin already sends every batch as one
+  commander, so nothing changes there. The account's own row is still
+  written, by the same rule as the commanders' rows (below), and Plan still
+  reads it. The build asks first whether the new table exists, so it can go
+  live before or after the migration is applied. The
+  Haul answer lists each commander that has a hold of their own, in the order
+  of their names, and when two or more do, the page counts trips at each
+  one's hold side by side ("Carried by A alone: about 72 trips (hold 257 t)")
+  and says whose each is; with one, it reads as it did. A commander whose only
+  ship seen so far has under 100 t is not counted in trips: the page says so
+  and points to "Send past journals", rather than print thousands of trips at a
+  small ship's few tonnes.
+  The commanders' rows start empty, so one rule now serves them and the
+  account's row: a hauler's size (100 t or more) is kept before a smaller
+  ship's whatever their times, and of two of a kind the newer Loadout wins, so
+  "Send past journals" corrects a row that a small ship set first. Plan's
+  trips still use the account's one hold. Then the "fill this carrier" view
+  (which can now say when a site needs more than fits, from the room figure
+  above).
 - **When the plugin last spoke, and the page keeping itself up to date (13
   December).** A line under the page's title says when the plugin last reached
   the site ("within the last 5 minutes", "12 minutes ago"), amber from 30

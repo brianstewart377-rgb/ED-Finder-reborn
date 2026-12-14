@@ -31,6 +31,7 @@ from tests.test_reach import pi  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "sql" / "v3" / "migrations" / "034_v3_haul_tables.sql"
 CLAIM_MIGRATION = ROOT / "sql" / "v3" / "migrations" / "037_v3_haul_system_claim.sql"
+COMMANDER_SHIP_MIGRATION = ROOT / "sql" / "v3" / "migrations" / "040_v3_haul_commander_ship.sql"
 
 TABLES = {
     ("v3_vocab", "commodity"),
@@ -45,9 +46,10 @@ TABLES = {
 }
 
 
-# The tables later migrations added (037 and 038); the nine above are 034's.
+# The tables later migrations added (037, 038 and 040); the nine above are 034's.
 CLAIM_TABLE = ("v3_private", "haul_system_claim")
-LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link")}
+COMMANDER_SHIP_TABLE = ("v3_private", "haul_commander_ship")
+LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link"), COMMANDER_SHIP_TABLE}
 
 
 def code_of(text: str) -> str:
@@ -218,3 +220,63 @@ def test_migration_037_makes_an_empty_private_table_and_can_run_again(pi):
     assert pi.one(count) == (0,)
     # In a schema the nightly small backup takes (checked once, above).
     assert CLAIM_TABLE[0] == "v3_private"
+
+
+# -- migration 040: a hold size for each commander -------------------------------------------
+
+
+def test_migration_040_only_creates_the_commander_ship_table():
+    text = COMMANDER_SHIP_MIGRATION.read_text(encoding="utf-8")
+    assert text.lstrip().startswith("--")
+    assert "\nBEGIN;\n" in text and text.rstrip().endswith("COMMIT;")
+    assert "SET LOCAL lock_timeout = '5s';" in text
+    assert b"\r\n" not in COMMANDER_SHIP_MIGRATION.read_bytes()
+    statements = [" ".join(part.split()) for part in code_of(text).split(";") if part.strip()]
+    allowed = ("BEGIN", "COMMIT", "SET LOCAL lock_timeout", "CREATE TABLE IF NOT EXISTS ", "COMMENT ON TABLE ")
+    for statement in statements:
+        assert statement.startswith(allowed), statement
+    for word in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "DROP", "ALTER", "COPY", "SELECT"):
+        assert not re.search(r"\b%s\b" % word, code_of(text)), word
+    assert re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)\.(\w+)", text) == [COMMANDER_SHIP_TABLE]
+
+
+def test_migration_040_makes_an_empty_private_table_and_can_run_again(pi):
+    count = "SELECT count(*) FROM v3_private.haul_commander_ship"
+    assert pi.one(count) == (0,)
+    finder_seed.apply_migration(pi.connection, 40)
+    assert pi.one(count) == (0,)
+    # In a schema the nightly small backup takes: it takes v3_identity and v3_private whole.
+    assert pi.one(
+        "SELECT table_schema FROM information_schema.tables WHERE table_name = 'haul_commander_ship'"
+    ) == ("v3_private",)
+
+
+def test_a_commanders_hold_size_comes_with_its_time_and_there_is_one_row_for_each_commander(pi):
+    connection = pi.connection
+    account = uuid.uuid4()
+    connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
+    insert = ("INSERT INTO v3_private.haul_commander_ship (owner_account_id, journal_fid, hold_size_t, hold_size_at) "
+              "VALUES (%s, %s, %s, %s)")
+    connection.execute(insert, (account, "F1000011", 257, "2026-06-04T18:54:51Z"))
+    # A second commander of the same member has a row of their own.
+    connection.execute(insert, (account, "F1000013", 784, "2026-06-06T10:00:00Z"))
+    # But not a second row for the same commander.
+    with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
+        connection.execute(insert, (account, "F1000011", 120, "2026-06-07T10:00:00Z"))
+    # A hold size is a whole number of tonnes from 1 to 100000, and has its time.
+    for size in (0, -5, 100001):
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(insert, (account, "F1000014", size, "2026-06-04T18:54:51Z"))
+    with pytest.raises(psycopg.errors.NotNullViolation), connection.transaction():
+        connection.execute(insert, (account, "F1000014", 257, None))
+    # A commander is the journal's FID: an F and digits, nothing else.
+    for fid in ("1000011", "f1000011", "F", "NotAnFid", "F1000011 ", "F" + "1" * 21):
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(insert, (account, fid, 257, "2026-06-04T18:54:51Z"))
+    # The ends are in: one tonne, a hundred thousand tonnes, and an FID of twenty digits.
+    connection.execute(insert, (account, "F1000015", 1, "2026-06-04T18:54:51Z"))
+    connection.execute(insert, (account, "F1000016", 100000, "2026-06-04T18:54:51Z"))
+    connection.execute(insert, (account, "F" + "1" * 20, 257, "2026-06-04T18:54:51Z"))
+    # Only an account that exists can have one.
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
+        connection.execute(insert, (uuid.uuid4(), "F1000011", 257, "2026-06-04T18:54:51Z"))

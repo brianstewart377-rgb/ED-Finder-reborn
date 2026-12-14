@@ -25,6 +25,7 @@ import copy
 import json
 import math
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,7 +45,8 @@ from edfinder_api.routers import plugin_events as events_route  # noqa: E402
 from spansh_delta import commodities  # noqa: E402
 from tests.test_journal_upload import the_apis_own_pool  # noqa: E402
 from tests.test_plugin_events import (  # noqa: E402,F401
-    ADDRESS, MINE, MY_FID, THEIRS, depot_lists, docked_at, events_database, loadouts, on_the_site, the_site)
+    ADDRESS, MIGRATION_040, MINE, MY_FID, SECOND_FID, THEIR_FID, THEIRS, depot_lists, docked_at, events_database,
+    link_another_commander, loadouts, on_the_site, the_site, two_commanders)
 
 HAUL = "/api/v1/haul"
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,8 +56,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def database(events_database, monkeypatch):
     """No readings, ship, carrier or keys yet; the commodity list filled as
     the nightly work fills it; "who is asking" read from a header."""
-    for table in ("v3_private.haul_site_reading", "v3_private.haul_ship", "v3_private.haul_carrier_stock",
-                  "v3_private.haul_carrier", "v3_identity.plugin_key"):
+    for table in ("v3_private.haul_site_reading", "v3_private.haul_ship", "v3_private.haul_commander_ship",
+                  "v3_private.haul_carrier_stock", "v3_private.haul_carrier", "v3_identity.plugin_key"):
         events_database.execute("DELETE FROM %s" % table)
     commodities.keep(events_database)
     limiter.reset()
@@ -385,6 +387,91 @@ def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_co
     assert [c["carrier_id"] for c in other["carriers"]] == [str(theirs)]
 
 
+def test_the_answer_lists_each_commanders_own_hold_size_by_name_and_signing_in_again_does_not_move_it(
+        two_commanders):
+    """Each commander of the member that has a hold size of their own is listed with their name, in the
+    order of the names; a commander no longer linked, and another member's commander, are not. The order
+    stays when a commander signs in with Frontier again, which dates their link afresh."""
+    database = two_commanders
+    rows = [(MINE, SECOND_FID, 784, "2026-06-06T10:00:00Z"), (MINE, MY_FID, 257, "2026-06-04T18:54:51Z"),
+            (MINE, "F1000099", 120, "2026-06-05T10:00:00Z"), (THEIRS, THEIR_FID, 400, "2026-06-05T10:00:00Z")]
+    for row in rows:
+        database.execute(
+            "INSERT INTO v3_private.haul_commander_ship (owner_account_id, journal_fid, hold_size_t, hold_size_at) "
+            "VALUES (%s, %s, %s, %s)", row)
+    database.execute(
+        "INSERT INTO v3_private.haul_ship (owner_account_id, hold_size_t, hold_size_at) VALUES (%s, 784, now())",
+        (MINE,))
+
+    async def scenario(client, key):
+        return (await haul(client)).json(), (await haul(client, "theirs")).json()
+
+    def named(answer):
+        return [(c["commander_name"], c["hold_size_t"], datetime.fromisoformat(c["hold_size_at"]))
+                for c in answer["commanders"]]
+
+    mine, other = session(database, scenario)
+    # "Test Commander Two" comes before "Verified commander F1000011": neither the order they were
+    # linked in (the other way round) nor the order of their numbers (the other way round).
+    assert named(mine) == [
+        ("Test Commander Two", 784, datetime(2026, 6, 6, 10, 0, tzinfo=timezone.utc)),
+        ("Verified commander F1000011", 257, datetime(2026, 6, 4, 18, 54, 51, tzinfo=timezone.utc))]
+    # The account's own figure is what it was: the page's old wording still has it.
+    assert mine["hold_size_t"] == 784
+    assert [c["hold_size_t"] for c in other["commanders"]] == [400]
+
+    # The first commander signs in with Frontier again: their link is dated afresh, the order stays.
+    asyncio.run(link_another_commander(database, MY_FID, None))
+    again, _ = session(database, scenario)
+    assert named(again) == named(mine)
+
+
+def test_a_commanders_row_under_another_account_is_never_shown_for_the_same_commander(two_commanders):
+    """A commander moved from one member to another leaves their row under the first. The second
+    member's page shows only the rows under their own account, whatever the FID."""
+    database = two_commanders
+    rows = [(MINE, MY_FID, 257, "2026-06-04T18:54:51Z"), (MINE, SECOND_FID, 400, "2026-06-05T10:00:00Z"),
+            (THEIRS, MY_FID, 784, "2026-06-06T10:00:00Z")]
+    for row in rows:
+        database.execute(
+            "INSERT INTO v3_private.haul_commander_ship (owner_account_id, journal_fid, hold_size_t, hold_size_at) "
+            "VALUES (%s, %s, %s, %s)", row)
+
+    async def scenario(client, key):
+        return (await haul(client)).json()
+
+    assert sorted(c["hold_size_t"] for c in session(database, scenario)["commanders"]) == [257, 400]
+
+
+def test_the_answer_has_no_commanders_until_one_has_a_hold_size_of_their_own(database):
+    database.execute(
+        "INSERT INTO v3_private.haul_ship (owner_account_id, hold_size_t, hold_size_at) VALUES (%s, 257, now())",
+        (MINE,))
+
+    async def scenario(client, key):
+        return (await haul(client)).json()
+
+    answer = session(database, scenario)
+    assert answer["commanders"] == [] and answer["hold_size_t"] == 257
+
+
+def test_a_build_from_before_migration_040_still_answers_and_has_no_commanders(database, monkeypatch):
+    database.execute("DROP TABLE v3_private.haul_commander_ship")
+    monkeypatch.setattr(readings, "_COMMANDER_SHIP", False)
+    database.execute(
+        "INSERT INTO v3_private.haul_ship (owner_account_id, hold_size_t, hold_size_at) VALUES (%s, 257, now())",
+        (MINE,))
+    try:
+        async def scenario(client, key):
+            answer = await haul(client)
+            return answer.status_code, answer.json()
+
+        status, body = session(database, scenario)
+    finally:
+        database.execute(MIGRATION_040.read_text(encoding="utf-8"))
+    assert status == 200 and body["commanders"] == [] and body["hold_size_t"] == 257
+
+
 def test_a_good_with_only_added_up_transfers_is_left_out_unless_the_games_list_was_read_for_its_carrier(database):
     """A typed figure starts its own good and no other, so on a carrier the member only typed
     for, a good whose figure is just added-up transfers (a sum that wanders) is not counted.
@@ -689,6 +776,16 @@ def test_trips_round_up_and_need_a_hold_size():
     assert builds.trips(0, 257) == 0
     assert builds.trips(257, 257) == 1 and builds.trips(258, 257) == 2
     assert builds.trips(500, None) is None and builds.trips(500, 0) is None
+
+
+def test_the_page_and_the_site_take_the_same_hold_size_to_be_a_haulers():
+    """The page says a commander has no hauler seen yet when their size is under the one the site
+    keeps haulers apart by. They are two numbers in two languages, so this keeps them the same."""
+    page = (Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "lib" / "features"
+            / "haul" / "haul.ts").read_text(encoding="utf-8")
+    found = re.search(r"^export const HAULER_HOLD_T = ([0-9_]+);", page, re.MULTILINE)
+    assert found, "apps/web/src/lib/features/haul/haul.ts must export HAULER_HOLD_T"
+    assert int(found.group(1).replace("_", "")) == readings.HAULER_HOLD_T
 
 
 def test_a_good_never_counts_more_delivered_than_needed_when_added_up():

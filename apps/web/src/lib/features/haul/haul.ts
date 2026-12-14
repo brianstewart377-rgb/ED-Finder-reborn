@@ -5,6 +5,7 @@ import type {
   CarrierFigure,
   HaulBuild,
   HaulCarrier,
+  HaulCommanderHold,
   HaulGood,
   HaulTable,
 } from '$lib/api/client';
@@ -215,6 +216,39 @@ export function carrierColumns(
   carriers: readonly HaulCarrier[] | null | undefined,
 ): HaulCarrier[] {
   return carriers && carriers.length >= 2 ? [...carriers] : [];
+}
+
+/** The commanders to count trips for, one each: two or more that have a hold
+ * size of their own, as the site lists them. With one (or none) the page
+ * counts trips at the one hold size it has. */
+export function commanderHolds(
+  commanders: readonly HaulCommanderHold[] | null | undefined,
+): HaulCommanderHold[] {
+  return commanders && commanders.length >= 2 ? [...commanders] : [];
+}
+
+/** Who a hold size is for: the commander's name, or "A commander" when the
+ * site does not have it. */
+export function commanderName(one: HaulCommanderHold): string {
+  return one.commander_name?.trim() || 'A commander';
+}
+
+/** Trips at a hold size, counted as the site counts them: the tonnes still to
+ * deliver over the hold, rounded up. Null when there is no hold to count by. */
+export function tripsAtHold(leftTonnes: number, hold: number): number | null {
+  return hold > 0 ? Math.ceil(leftTonnes / hold) : null;
+}
+
+/** A ship with at least this much hold is a hauler. The site keeps a
+ * commander's newest hauler before any smaller ship, and a smaller ship's size
+ * only while it has seen no hauler of theirs (HAULER_HOLD_T in
+ * haul/readings.py; a test in tests/test_haul_page.py keeps the two the same). */
+export const HAULER_HOLD_T = 100;
+
+/** Whether a hold size is a hauler's: trips are counted at a hauler, never at
+ * a small ship's few tonnes. */
+export function isHauler(hold: number): boolean {
+  return hold >= HAULER_HOLD_T;
 }
 
 /** What a column is headed with: the commander's name, else the carrier's
