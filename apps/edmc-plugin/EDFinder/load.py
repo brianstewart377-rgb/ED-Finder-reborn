@@ -45,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.3"
+VERSION = "0.4.4"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -520,6 +520,22 @@ class Followed:
         self.from_start = offset == 0
 
 
+def measure(path: Path) -> tuple[int, float]:
+    """How long a journal file is and when it was last written to, asked of
+    the open file and not of its name. While the game holds a journal open,
+    Windows can go on answering a question about the name with the length the
+    file had some time ago, so new lines would be seen late or not at all;
+    asked of the open file it answers with what is there now. (EDMC reads the
+    journal through an open file too.) Raises OSError when the file cannot be
+    measured either way."""
+    try:
+        with path.open("rb") as handle:
+            found = os.fstat(handle.fileno())
+    except OSError:
+        found = path.stat()
+    return found.st_size, found.st_mtime
+
+
 class Follower:
     """Follows every journal file the game is writing, as the game writes it.
 
@@ -528,7 +544,8 @@ class Follower:
     Files already there when the plugin starts are read from their start if
     written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone until the
     game writes to them. A file not written to for that long is looked at only
-    every ``FOLLOW_IDLE_EVERY_SECONDS``, and read again the moment it grows."""
+    every ``FOLLOW_IDLE_EVERY_SECONDS``, and read again the moment it grows.
+    A file's length is asked of the open file (``measure``)."""
 
     def __init__(self, folder: Callable[[], Optional[Path]], sender: Sender,
                  clock: Callable[[], float] = time.time):
@@ -552,10 +569,9 @@ class Follower:
             if followed is not None and followed.done and now - followed.looked_at < FOLLOW_IDLE_EVERY_SECONDS:
                 continue
             try:
-                found = path.stat()
+                size, changed_at = measure(path)
             except OSError:
                 continue
-            size, changed_at = found.st_size, found.st_mtime
             if followed is None:
                 old = changed_at < self.started - FOLLOW_RECENT_SECONDS
                 followed = Followed(self.sender, size if old else 0, changed_at)
@@ -584,8 +600,13 @@ class Follower:
                 followed.reader = Reader(self.sender)
                 followed.from_start = True
             if size > followed.offset:
+                # A file already read up to here has grown since the last look,
+                # whatever time the file itself gives: Windows can be as late with
+                # a file's time as with its length. (A file read from its start
+                # may have been written long ago, so there the file's time stands.)
+                grew = followed.offset > 0
                 queued += self._read_new(path, followed)
-                followed.changed_at = changed_at
+                followed.changed_at = max(changed_at, now) if grew else changed_at
             elif now - followed.changed_at > FOLLOW_RECENT_SECONDS:
                 followed.done = True
                 followed.looked_at = now
