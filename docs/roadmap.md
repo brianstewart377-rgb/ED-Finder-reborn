@@ -397,11 +397,15 @@ What was decided on 28 November:
   is aboard is counted once for sites that need the same goods. It is all
   worked out in the browser from the answer the page already has: no new
   question to the site, no table or API change. The search tries every
-  combination and stops at half a million steps, saying so if it does. A
-  carrier with nothing aboard had no figure kept for any good, so Haul did
-  not list it and the panel could not open for it. Since later that day a
-  carrier whose own status line says it holds no cargo, and that has no
-  figure kept at all, is listed as holding nothing (no table change). One
+  combination and stops at half a million steps, saying so if it does. Under
+  the load is "Where to buy this load" (the same evening): it opens Where to
+  buy for the sites of the load alone, not for every build being counted.
+  That list takes off what all the member's carriers and the hold already
+  have, as the site counts it, so with two carriers it can be less than the
+  load. A carrier with nothing aboard had no figure kept for any good, so
+  Haul did not list it and the panel could not open for it. Since later that
+  day a carrier whose own status line says it holds no cargo, and that has
+  no figure kept at all, is listed as holding nothing (no table change). One
   with added-up transfers alone is still left out, as what is on it is not
   known.
 - **The goods table on a phone (14 December).** At 640 px wide or less the

@@ -49,6 +49,7 @@ import {
   tripsAtHold,
   STALE_AFTER_DAYS,
   systemGroups,
+  togetherTable,
   tonnes,
   tripsText,
 } from './haul';
@@ -230,6 +231,47 @@ describe('which builds count', () => {
       2, 3,
     ]);
     expect(countedIds([], { '2': true }, today)).toEqual([]);
+  });
+
+  it('adds up what some builds still need as the site does: what is left at each, with the carrier and hold taken off once', () => {
+    const good = (
+      symbol: string,
+      left: number,
+      carrier: number | null,
+      hold: number | null,
+    ) => ({
+      symbol,
+      name: symbol.toUpperCase(),
+      required: left + 10,
+      provided: 10,
+      left,
+      carrier,
+      hold,
+      to_buy: Math.max(0, left - (carrier ?? 0) - (hold ?? 0)),
+    });
+    const build = (goods: ReturnType<typeof good>[]) =>
+      ({ needs: { goods, left_t: 0, to_buy_t: 0, trips: null } }) as HaulBuild;
+    const table = togetherTable([
+      build([good('steel', 100, 150, 20), good('water', 30, null, null)]),
+      build([good('steel', 200, 150, 20), good('zinc', 5, 0, 0)]),
+    ]);
+    // Biggest first. Steel: 300 left, less 150 aboard and 20 in the hold,
+    // each counted once, not once for every build.
+    expect(
+      table.goods.map((one) => [one.symbol, one.left, one.to_buy]),
+    ).toEqual([
+      ['steel', 300, 130],
+      ['water', 30, 30],
+      ['zinc', 5, 5],
+    ]);
+    expect(table.goods[0].required).toBe(320);
+    expect(table.goods[0].provided).toBe(20);
+    expect([table.left_t, table.to_buy_t, table.trips]).toEqual([
+      335,
+      165,
+      null,
+    ]);
+    expect(togetherTable([]).goods).toEqual([]);
   });
 
   it('keeps the ticks on this browser, and an empty set when they cannot be read', () => {

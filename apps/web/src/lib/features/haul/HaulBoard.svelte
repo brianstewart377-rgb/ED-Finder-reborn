@@ -47,6 +47,7 @@
     siteType,
     STALE_AFTER_DAYS,
     systemGroups,
+    togetherTable,
     tonnes,
     tripsAtHold,
     tripsText,
@@ -88,6 +89,10 @@
   // Whether the Where to buy panel is open: for the build being looked at, or
   // for the builds being counted when none is chosen.
   let whereOpen = $state(false);
+  // The sites of a carrier load, by market number, when Where to buy was
+  // opened from Fill a carrier for them; null when it is about what is being
+  // looked at.
+  let loadMarkets = $state<number[] | null>(null);
   // Whether the Fill a carrier panel is open. It is about the system being
   // looked at, so it stays open as builds are ticked or another is chosen.
   let fitOpen = $state(false);
@@ -162,6 +167,15 @@
     active
       ? active.builds.filter((build) => counted.includes(build.market_id))
       : [],
+  );
+  // The load's sites that are still listed, and what they need together.
+  const loadBuilds = $derived(
+    loadMarkets
+      ? builds.filter((build) => loadMarkets?.includes(build.market_id))
+      : [],
+  );
+  const loadTable = $derived(
+    loadBuilds.length > 0 ? togetherTable(loadBuilds) : null,
   );
   const whereTitle = $derived(
     chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
@@ -298,6 +312,7 @@
   $effect(() => {
     void chosen;
     whereOpen = false;
+    loadMarkets = null;
   });
 
   /** Shows one system's builds, and remembers which. */
@@ -381,6 +396,7 @@
           disabled={!somethingToBuy}
           onclick={() => {
             fitOpen = false;
+            loadMarkets = null;
             whereOpen = true;
           }}
           data-testid="haul-where-open"
@@ -807,7 +823,44 @@
           {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
             <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
           {/if}
-          {#if whereOpen && somethingToBuy}
+          {#if whereOpen && loadTable}
+            <!-- Opened from Fill a carrier: the sites of the load alone. -->
+            <WhereToBuyPanel
+              title={loadBuilds.length === 1
+                ? `A carrier load: ${buildTitle(loadBuilds[0])}`
+                : `A carrier load: ${loadBuilds.length} sites`}
+              onclose={() => {
+                whereOpen = false;
+                loadMarkets = null;
+              }}
+            >
+              {#if loadTable.to_buy_t === 0}
+                <p class="state-copy" data-testid="haul-where-load-nothing">
+                  Nothing to buy for this load: your carriers and your hold
+                  already have what {loadBuilds.length === 1
+                    ? 'this site still needs'
+                    : 'these sites still need'}.
+                </p>
+              {:else}
+                <p class="state-copy" data-testid="haul-where-load-note">
+                  For {loadBuilds.length === 1
+                    ? 'the site'
+                    : `the ${loadBuilds.length} sites`} in the load: {loadBuilds
+                    .map((build) => buildNames(build).site)
+                    .join(', ')}. What all your carriers and your hold already
+                  have is taken off.
+                </p>
+                {#key loadBuilds.map((build) => build.market_id).join(',')}
+                  <WhereToBuy
+                    marketId={null}
+                    needs={loadTable}
+                    counted={loadBuilds.map((build) => build.market_id)}
+                    memory="load"
+                  />
+                {/key}
+              {/if}
+            </WhereToBuyPanel>
+          {:else if whereOpen && somethingToBuy}
             <WhereToBuyPanel
               title={chosenBuild
                 ? buildTitle(chosenBuild)
@@ -843,6 +896,11 @@
           carriers={answer.carriers ?? []}
           carrierAt={answer.carrier_at}
           systemName={active?.name ?? 'this system'}
+          onwhere={(markets) => {
+            fitOpen = false;
+            loadMarkets = markets;
+            whereOpen = true;
+          }}
         />
       </HaulSidePanel>
     {/if}

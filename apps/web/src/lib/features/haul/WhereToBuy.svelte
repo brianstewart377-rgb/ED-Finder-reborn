@@ -38,25 +38,29 @@
     rememberedOptions,
     rememberedSearch,
     tonnes,
+    type SearchMemory,
     type SearchOptions,
     type StationOrder,
   } from './haul';
 
   // `marketId` is empty for the builds the member has ticked together, which
-  // are then `counted`, by market number.
+  // are then `counted`, by market number. `memory` names the search this
+  // browser keeps: the build's own, the ticked builds', or a carrier load's.
   let {
     marketId,
     needs,
     counted = [],
+    memory,
   }: {
     marketId: number | null;
     needs: HaulTable;
     counted?: readonly number[];
+    memory?: SearchMemory;
   } = $props();
 
   const together = $derived(marketId === null);
   const kept = untrack(() =>
-    rememberedSearch<HaulSellersAnswer>(marketId ?? 'together'),
+    rememberedSearch<HaulSellersAnswer>(memory ?? marketId ?? 'together'),
   );
   let options = $state<SearchOptions>(rememberedOptions());
   let near = $state<AutocompleteSystem | null>(null);
@@ -130,7 +134,10 @@
       answer = next;
       searchedAt = new Date().toISOString();
       notReady = false;
-      rememberSearch(marketId ?? 'together', { answer: next, searchedAt });
+      rememberSearch(memory ?? marketId ?? 'together', {
+        answer: next,
+        searchedAt,
+      });
       criteriaOpen = false;
     } catch (cause) {
       if (mine !== generation) return;
