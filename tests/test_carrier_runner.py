@@ -567,6 +567,9 @@ def test_frontier_not_giving_a_key_leaves_the_state_and_waits_without_a_word_of_
     assert row["wanted_at"] is not None and 14 < row["minutes_to_next"] <= 15
     assert row["sealed_key"] == before["sealed_key"] and row["last_read_at"] is None
     assert "secret" not in caplog.text
+    # The log says it was the key step, so a 400 can be told from a 400 on the list.
+    assert "no usable answer" in caplog.text and runner.KEY_STEP in caplog.text
+    assert runner.LIST_STEP not in caplog.text
     no_secret_is_in(caplog.text, server, key)
 
 
@@ -583,6 +586,8 @@ def test_frontier_not_giving_the_list_leaves_the_state_and_waits_without_a_word_
     assert "secret" not in caplog.text
     # The new key Frontier handed over before the list failed is saved: it is the member's key now.
     assert lock.unseal(row["sealed_key"], account_id=account, journal_fid=fid) == server.next_key
+    assert "no usable answer" in caplog.text and runner.LIST_STEP in caplog.text
+    assert runner.KEY_STEP not in caplog.text
     no_secret_is_in(caplog.text, server, key)
 
 
@@ -604,10 +609,12 @@ def test_the_waits_are_15_30_60_then_240_minutes_and_stay_at_240(database, membe
     assert row["failures"] == 0 and row["last_problem"] is None and round(row["minutes_to_next"]) == 15
 
 
-def test_a_carrier_address_that_refuses_a_fresh_key_is_frontier_being_down_not_a_refused_key(database, member):
+def test_a_carrier_address_that_refuses_a_fresh_key_is_frontier_being_down_not_a_refused_key(database, member, caplog):
+    caplog.set_level(logging.DEBUG)
     account, fid, key, server = member
     server.fleet = lambda request: httpx.Response(401)
     assert one_pass(database, server) == runner.DOWN
+    assert runner.LIST_STEP in caplog.text
     row = row_of(database, account, fid)
     assert row["state"] == "ready" and row["last_problem"] == "frontier_down"
     assert server.asked("token") == 1 and server.asked("fleet") == 1, "a fresh key is not refreshed again"
