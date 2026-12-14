@@ -411,6 +411,28 @@ def test_a_small_ships_hold_size_is_kept_until_a_hauler_is_seen_and_a_bigger_one
     assert [row[1] for row in ship(database)] == [120]
 
 
+def test_an_event_dated_more_than_a_day_ahead_of_the_sites_clock_is_refused_and_holds_nothing_still(database):
+    """A PC with a wrong clock writes times far ahead; kept, such a line would hold a figure
+    still until then, because only newer lines move it."""
+    _, new = loadouts()
+    now = datetime.now(timezone.utc)
+    stamp = "%Y-%m-%dT%H:%M:%SZ"
+    far = {**new, "timestamp": (now + timedelta(days=30)).strftime(stamp), "CargoCapacity": 999}
+    soon = {**new, "timestamp": (now + timedelta(hours=2)).strftime(stamp), "CargoCapacity": 300}
+
+    async def scenario(client, pool, key):
+        refused = (await send(client, key, [far])).json()
+        kept = (await send(client, key, [soon])).json()
+        return refused, kept
+
+    refused, kept = through_the_address(database, scenario)
+    assert (refused["kept"], refused["refused"]) == (0, 1)
+    assert refused["reasons"] == ["event 0: the event's time is more than a day ahead of the site's clock"]
+    # A time a couple of hours ahead (a PC whose clock runs fast) is still taken.
+    assert (kept["kept"], kept["refused"]) == (1, 0)
+    assert [row[1] for row in ship(database)] == [300]
+
+
 def test_a_loadout_with_a_hold_size_that_is_not_one_is_refused(database):
     _, new = loadouts()
     broken = {**new, "CargoCapacity": -257}
