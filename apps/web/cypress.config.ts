@@ -9,7 +9,9 @@ export default defineConfig({
     // No retries: a flaky journey is quarantined and fixed, never retried
     // until green (CLAUDE.md).
     retries: { runMode: 0, openMode: 0 },
-    // The journeys a visitor makes, on recorded real answers (see the file).
+    // The journeys a visitor makes, on recorded real answers, and a member's
+    // on the Haul page (see the file). One file: a second one stops Cypress
+    // between the two with the Chrome used here.
     specPattern: ['cypress/e2e/journeys.cy.ts'],
     supportFile: 'cypress/support/e2e.ts',
   },

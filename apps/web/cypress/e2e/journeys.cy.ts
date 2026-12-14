@@ -10,6 +10,9 @@
 // journey: a page that starts asking for something new must be given a real
 // answer for it here, not left to fail quietly.
 //
+// The last journeys in this file are a signed-in member's, on the Haul page;
+// what is played back for those is said above them.
+//
 // The galaxy map is not tested here. It needs a real graphics card and is
 // recorded with Playwright on one (CLAUDE.md, "Tests: one job per tool"). Each
 // journey runs as on a device whose graphics cannot draw it, which the site
@@ -606,5 +609,152 @@ describe('What a visitor does', () => {
     cy.contains('.plan-key', 'Orbital slots: used / total.').should(
       'be.visible',
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What a member does on the Haul page, at a desk and on a phone.
+//
+// These are in this file, not one of their own, because a second file of
+// journeys stops Cypress between the two with the Chrome used here ("* is not
+// a valid URL"), before any journey of the second file runs.
+//
+// The answer played back for the page (fixtures/journeys/haul/haul.json) is
+// what the site's own code answered when two real construction sites' lists,
+// as the game wrote them (tests/fixtures), were sent to it for a member with
+// two fleet carriers. The member, the commanders and the carriers are made
+// up: nothing in the repository may say whose a system or a carrier is. One
+// system's name was added from the same journal line, as the site adds it
+// from its galaxy tables.
+//
+// A page's widths cannot be checked by the unit tests, so the phone journey
+// is what keeps "Still to buy" on the screen.
+// ---------------------------------------------------------------------------
+
+// The answer was made on 14 December 2026 at 23:20 UTC, with the sites read
+// a day before. The page works out "read lately" from the clock, so each
+// journey runs with the date held an hour after the answer was made;
+// otherwise the builds would stop being counted a fortnight on.
+const AN_HOUR_AFTER = Date.UTC(2026, 11, 15, 0, 20, 40);
+
+/** A signed-in member with two builds and two carriers opens Haul. */
+function aMemberOpensHaul(): void {
+  // Defined first, so it is asked last: Cypress tries the newest rule first.
+  cy.intercept({ url: '/api/**' }, (request) => {
+    unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+    request.reply({
+      statusCode: 501,
+      body: { detail: 'no journey answers this' },
+    });
+  });
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/haul/session-member.json',
+  });
+  cy.intercept(
+    'GET',
+    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
+    (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    },
+  );
+  // The page asks once for everything, then again for the builds it counts.
+  cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+    fixture: 'journeys/haul/haul.json',
+  }).as('haul');
+  cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+  cy.intercept('GET', '/api/v1/haul/carrier-link', {
+    fixture: 'journeys/haul/carrier-link.json',
+  });
+  // Only the date is held: the page's own timers run as usual.
+  cy.clock(AN_HOUR_AFTER, ['Date']);
+  cy.visit('/haul', { onBeforeLoad: withoutGraphics });
+  cy.wait('@haul');
+  cy.get('[data-testid=haul-table]').should('be.visible');
+}
+
+describe('What a member does on the Haul page', () => {
+  beforeEach(() => {
+    unanswered = [];
+  });
+  afterEach(() => {
+    cy.wrap(null).then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  it('shows a member what their builds still need, with a column for each carrier and its room', () => {
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.get('[data-testid=haul-all]').should('contain.text', '2 of 2 builds');
+    cy.get('[data-testid=haul-carrier-head]').should('have.length', 2);
+    cy.get('[data-testid=haul-carrier-head]')
+      .first()
+      .should('contain.text', 'Test Commander One')
+      .and('contain.text', 't free');
+    // At a desk it is a table: the headings are in one row above the goods.
+    cy.get('[data-testid=haul-table] thead th').then(($heads) => {
+      const tops = [...$heads].map((head) =>
+        Math.round(head.getBoundingClientRect().top),
+      );
+      expect(new Set(tops).size, 'heading rows').to.equal(1);
+      // Good, Still needed, a carrier each, Still to buy. (No ship's hold
+      // is known in this answer, so there is no column for it.)
+      expect($heads.length, 'columns').to.equal(5);
+    });
+  });
+
+  it('keeps every figure on the screen on a phone, with Still to buy in view', () => {
+    cy.viewport(390, 844);
+    aMemberOpensHaul();
+    // Nothing runs off the side: not the page, and not the table inside it.
+    cy.window().then((win) => {
+      const page = win.document.documentElement;
+      expect(page.scrollWidth, 'page width').to.be.at.most(win.innerWidth);
+      const scroll = win.document.querySelector('.haul-table-scroll')!;
+      expect(scroll.scrollWidth, 'table width').to.be.at.most(
+        scroll.clientWidth,
+      );
+    });
+    // Each good is a card, and what is still to buy is on it, named.
+    cy.get('[data-testid=haul-table] tbody tr')
+      .first()
+      .find('td.haul-cell-buy')
+      .should(($cell) => {
+        const cell = $cell[0];
+        expect(cell.checkVisibility(), 'Still to buy is shown').to.equal(true);
+        const box = cell.getBoundingClientRect();
+        expect(box.left, 'left edge').to.be.at.least(0);
+        expect(box.right, 'right edge').to.be.at.most(390);
+        expect(
+          getComputedStyle(cell, '::before').content,
+          'its name',
+        ).to.contain('Still to buy');
+      });
+    // A carrier with none of a good is left off its card.
+    cy.get('[data-testid=haul-table] td.haul-cell-none').each(($cell) => {
+      expect($cell[0].checkVisibility(), 'an empty figure').to.equal(false);
+    });
+  });
+
+  it('works out a load for a carrier and opens Where to buy for that load', () => {
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.get('[data-testid=haul-fit-open]').click();
+    cy.get('[data-testid=haul-fit-panel]').should('be.visible');
+    cy.get('[data-testid=haul-fit-result]').should('contain.text', 'Load');
+    cy.get('[data-testid=haul-fit-where]').click();
+    cy.get('[data-testid=haul-fit-panel]').should('not.exist');
+    cy.get('[data-testid=haul-where-panel]').should('be.visible');
+    cy.get('[data-testid=haul-where-load-note]').should(
+      'contain.text',
+      'in the load',
+    );
+    // Shut it with Escape: the page is as it was.
+    cy.get('body').type('{esc}');
+    cy.get('[data-testid=haul-where-panel]').should('not.exist');
   });
 });

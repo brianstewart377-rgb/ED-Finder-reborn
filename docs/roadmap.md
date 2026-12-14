@@ -415,6 +415,11 @@ What was decided on 28 November:
   that have some of it. The carriers' headings stay at the top as small
   boxes, with each one's room. Wider screens keep the table as it was. Only
   the page's styles and the cells' names changed: no table or API change.
+  A browser journey of the Haul page (at the end of
+  `cypress/e2e/journeys.cy.ts`, the same evening) now keeps it so: at phone width nothing may run off the side and
+  "Still to buy" must be on the screen. It is the first journey of a
+  signed-in member, played back from what the site's own code answered for
+  two real sites' lists and a made-up member with two carriers.
 - **Where to buy from the top of the page (13 December).** A shopping-cart
   "Where to buy" button sits in the bar at the top of the Haul page, always
   there. With a build chosen it opens the panel for that build, as before;
