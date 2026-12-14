@@ -768,7 +768,7 @@
   }
   .haul-layout {
     display: grid;
-    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
     gap: 1.5rem;
     align-items: start;
   }
@@ -891,7 +891,7 @@
   }
   .haul-table th,
   .haul-table td {
-    padding: 0.45rem 0.75rem;
+    padding: 0.45rem 0.6rem;
     border-bottom: 1px solid var(--line);
     text-align: right;
     white-space: nowrap;
@@ -904,6 +904,10 @@
     color: var(--text-dim);
     font-size: 0.8rem;
     text-transform: uppercase;
+    /* A heading may wrap (a commander's name, "Still needed") so that a table
+       with a column for each carrier fits beside the list of builds. */
+    white-space: normal;
+    vertical-align: bottom;
   }
   .haul-mark {
     display: inline-flex;
