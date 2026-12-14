@@ -418,6 +418,13 @@ What was decided on 28 November:
   Suits, Microbial Furnaces, Muon Imager, Land Enrichment Systems), so a list
   that names them so no longer makes a good no build asks for and sets the
   right one to nothing. No table change.
+- **A typed carrier counts only the goods that were typed (14 December).** One
+  typed figure made the whole carrier count, including goods whose only figure
+  was added-up transfers, the sums that wander and are not counted anywhere
+  else. On a carrier with nothing but typed figures, a good with only
+  transfers is now left out until a figure is typed for it or Frontier's list
+  is read for that carrier (the list gives every good a figure). A carrier
+  the list was read for counts as before. No table change.
 - **Plugin 0.4.2: four ways it could lose events (14 December, found by reading
   the plugin against the owner's real journals).** (1) A journal file the game
   had not written to for two hours was never looked at again, so a game left
