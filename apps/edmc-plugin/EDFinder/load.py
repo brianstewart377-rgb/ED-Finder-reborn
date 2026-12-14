@@ -45,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -77,10 +77,20 @@ SEND_EVERY_SECONDS = 5.0
 FOLLOW_EVERY_SECONDS = 2.0
 # Journal files written to this recently when the plugin starts are read from
 # their start (a game started before EDMC); older ones are left to "Send past
-# journals". A file not written to for this long is no longer looked at.
+# journals". A file not written to for this long is looked at only every
+# FOLLOW_IDLE_EVERY_SECONDS: a game left open overnight, or a PC that slept,
+# writes to the same file when it wakes, and that must still be read.
 FOLLOW_RECENT_SECONDS = 2 * 60 * 60
+FOLLOW_IDLE_EVERY_SECONDS = 60.0
 QUEUE_MAX = 20_000
+# The past-journals thread waits while this many events are queued, so that the
+# oldest are not pushed out of the queue before they are sent.
+PAST_JOURNALS_ROOM = QUEUE_MAX // 2
 RETRY_SECONDS = (5, 15, 60, 300)
+# The statuses after which a batch is kept and sent again: the site or the
+# connection to it is not ready (a Cloudflare tunnel with the Pi down answers
+# 530, a busy server 429 or 503), never a refusal of the batch itself.
+RETRY_STATUSES = frozenset({408, 425, 429})
 # What the window says while events wait and none can be sent.
 NO_KEY = "Not sending: paste your key in Settings and press OK"
 KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settings and press OK"
@@ -179,6 +189,10 @@ class Batch:
         self.docked = docked
         self.events: list[dict] = []
         self.last = 0
+        # Whether ``docked`` is that of a journal line. Frontier's list of the
+        # carrier's goods is not one: it is made by EDMC's hook, which cannot say
+        # where the ship is docked.
+        self.placed = False
 
     def body(self) -> dict:
         body = {"fid": self.fid, "plugin_version": VERSION, "events": self.events}
@@ -195,10 +209,17 @@ def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
     size = 0
     for number, fid, event, docked in items:
         weight = len(json.dumps(event, separators=(",", ":"))) + 1
+        from_journal = event.get("event") != CAPI_CARRIER
         if (not out or out[-1].fid != fid or len(out[-1].events) >= BATCH_MAX
                 or (out[-1].events and size + weight > BATCH_BYTES)):
             out.append(Batch(fid, docked))
+            out[-1].placed = from_journal
             size = 0
+        elif from_journal and not out[-1].placed:
+            # The batch began with the carrier's list; where the ship was docked
+            # before its first journal line is what the site needs.
+            out[-1].docked = docked
+            out[-1].placed = True
         out[-1].events.append(event)
         out[-1].last = number
         size += weight
@@ -237,6 +258,9 @@ class Sender:
             if len(self.items) >= QUEUE_MAX:
                 self.items.popleft()
                 self.dropped += 1
+                if self.dropped == 1 or self.dropped % 1000 == 0:
+                    logger.warning("ED-Finder: %d events have been dropped, the oldest first, because "
+                                   "too many were waiting to be sent", self.dropped)
             self.numbered += 1
             self.items.append((self.numbered, fid, event, docked))
             # Something else may have been said since: say it again.
@@ -245,6 +269,13 @@ class Sender:
     def settings_changed(self) -> None:
         self.key_refused = False
         self.wake.set()
+
+    def wait_for_room(self, room: int) -> None:
+        """Wait until at most ``room`` events are queued. For the thread that
+        queues past journals, so that it does not push the oldest events out of
+        a full queue before they are sent."""
+        while len(self.items) > room and not self.stopping.wait(1.0):
+            pass
 
     def start(self) -> None:
         self.thread = threading.Thread(target=self.run, name="ED-Finder sender", daemon=True)
@@ -300,7 +331,7 @@ class Sender:
                 logger.info("ED-Finder: sending failed: %s", failure)
                 self.wait_before_retry()
                 return
-            if status in (429, 500, 502, 503, 504):
+            if status in RETRY_STATUSES or status >= 500:
                 self.failures += 1
                 self.tell("ED-Finder is busy or not ready; will try again")
                 self.wait_before_retry()
@@ -429,6 +460,7 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
     count = 0
     files = journal_files(folder)
     for number, path in enumerate(files, start=1):
+        sender.wait_for_room(PAST_JOURNALS_ROOM)
         reader = Reader(sender)
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -450,7 +482,12 @@ class Followed:
         self.reader = Reader(sender)
         self.offset = offset
         self.changed_at = changed_at
+        # Not written to for a long while: looked at only now and then.
         self.done = False
+        self.looked_at = 0.0
+        # Whether the reader has read the file from its start, and so knows whose
+        # it is and where he is docked.
+        self.from_start = offset == 0
 
 
 class Follower:
@@ -459,7 +496,9 @@ class Follower:
     Each look (``look``) reads the new whole lines of each file written to
     lately; a line the game has not finished writing waits for the next look.
     Files already there when the plugin starts are read from their start if
-    written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone."""
+    written to in the last ``FOLLOW_RECENT_SECONDS``, else left alone until the
+    game writes to them. A file not written to for that long is looked at only
+    every ``FOLLOW_IDLE_EVERY_SECONDS``, and read again the moment it grows."""
 
     def __init__(self, folder: Callable[[], Optional[Path]], sender: Sender,
                  clock: Callable[[], float] = time.time):
@@ -480,28 +519,46 @@ class Follower:
             return 0
         for path in journal_files(folder):
             followed = self.files.get(path.name)
-            if followed is not None and followed.done:
+            if followed is not None and followed.done and now - followed.looked_at < FOLLOW_IDLE_EVERY_SECONDS:
                 continue
             try:
-                size, changed_at = path.stat().st_size, path.stat().st_mtime
+                found = path.stat()
             except OSError:
                 continue
+            size, changed_at = found.st_size, found.st_mtime
             if followed is None:
                 old = changed_at < self.started - FOLLOW_RECENT_SECONDS
                 followed = Followed(self.sender, size if old else 0, changed_at)
                 followed.done = old
+                followed.looked_at = now
                 self.files[path.name] = followed
                 if old:
                     continue
+            if followed.done:
+                followed.looked_at = now
+                if size <= followed.offset:
+                    continue
+                # The game has come back to a file it had left alone for hours (a game
+                # left open overnight, a PC that slept). It is read again from here on.
+                followed.done = False
+                if not followed.from_start:
+                    # This plugin never read the file from its start, so it does not know
+                    # whose it is or where he is docked: read it all (the site takes each
+                    # event once).
+                    followed.offset = 0
+                    followed.reader = Reader(self.sender)
+                    followed.from_start = True
             if size < followed.offset:
                 # The file is shorter than what was read: read it again.
                 followed.offset = 0
                 followed.reader = Reader(self.sender)
+                followed.from_start = True
             if size > followed.offset:
                 queued += self._read_new(path, followed)
                 followed.changed_at = changed_at
             elif now - followed.changed_at > FOLLOW_RECENT_SECONDS:
                 followed.done = True
+                followed.looked_at = now
         if queued:
             self.sender.wake.set()
         return queued

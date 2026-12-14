@@ -399,6 +399,23 @@ What was decided on 28 November:
   the ship is docked (no factions, economies or position), and the site reads
   it as it reads a Docked line. A member needs the new plugin file for this;
   the site's side is safe before it. No table change.
+- **Plugin 0.4.2: four ways it could lose events (14 December, found by reading
+  the plugin against the owner's real journals).** (1) A journal file the game
+  had not written to for two hours was never looked at again, so a game left
+  open overnight, or a PC that slept, sent nothing after it woke. A quiet file
+  is now looked at once a minute and read again when it grows. (2) A batch the
+  site answered with anything outside a short list (a tunnel with the Pi down
+  answers 530) was dropped as refused; every server-side answer, and 408, 425
+  and 429, now keep it for the next try. (3) A batch that began with Frontier's
+  carrier list lost where the ship was docked, so the first transfer after it
+  could be ignored; it now takes the docking from its first journal line. (4)
+  "Send past journals" could push the oldest events out of a full queue; it now
+  waits while the queue is half full, and the log says when events are dropped.
+  Members need the new plugin file; the site's side is unchanged. Found and
+  not done: a carrier is not known to the site until a status line has been
+  sent (opening Carrier Management), so transfers before that are lost; the
+  game's CarrierLocation line, written at the start of most sessions, names the
+  member's carrier and could stand in for it.
 
 | Step | What | State |
 |---|---|---|
