@@ -41,7 +41,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping, Optional, Sequence
 
 DEPOT = "ColonisationConstructionDepot"
@@ -103,6 +103,13 @@ def _market_id(value: Any) -> int:
     return value
 
 
+# How far ahead of the site's own clock an event's time may be. Every figure
+# keeps the time of the newest line it took, and a line is only taken when it
+# is newer, so one line dated far ahead (a PC with a wrong clock) would hold
+# that figure still until that date. A day is far more than any clock drifts.
+MAX_AHEAD = timedelta(days=1)
+
+
 def when(event: Mapping[str, Any]) -> datetime:
     stamp = event.get("timestamp")
     if not isinstance(stamp, str) or len(stamp) > 40:
@@ -113,6 +120,8 @@ def when(event: Mapping[str, Any]) -> datetime:
         raise Refused("the event's time is not a time") from None
     if moment.tzinfo is None:
         raise Refused("the event's time has no time zone")
+    if moment > datetime.now(timezone.utc) + MAX_AHEAD:
+        raise Refused("the event's time is more than a day ahead of the site's clock")
     return moment
 
 

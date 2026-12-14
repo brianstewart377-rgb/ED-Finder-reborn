@@ -402,6 +402,13 @@ What was decided on 28 November:
   view (every two minutes until 14 December), and when the member comes back to the tab, but not while they are
   typing in a box; this check shows no spinner and, if it fails, leaves what
   is on screen alone. No table change.
+- **A time far ahead is refused (14 December).** Every figure keeps the time
+  of the newest line it took, and takes a line only when it is newer, so one
+  line dated far ahead (a PC with a wrong clock) held that figure still until
+  that date: a good's amount, the carrier's status, the hold size. An event
+  dated more than a day ahead of the site's clock is now refused, with the
+  reason in the receipt; a clock a few hours fast is still taken. No table
+  change.
 - **A session that starts docked at the member's carrier (14 December).** The
   game writes no Docked line when it starts with the ship already docked; it
   writes a Location line with Docked true. The plugin did not send it, so
