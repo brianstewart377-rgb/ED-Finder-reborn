@@ -1016,13 +1016,13 @@ describe('the Haul page', () => {
       );
     });
 
-    it('asks the site again by itself every two minutes, without a spinner', async () => {
+    it('asks the site again by itself every half minute, without a spinner', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       const asked = vi.mocked(api.getHaul).mock.calls.length;
-      await vi.advanceTimersByTimeAsync(119_000);
+      await vi.advanceTimersByTimeAsync(29_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
       await vi.advanceTimersByTimeAsync(2_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked + 1);
@@ -1036,7 +1036,7 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       vi.mocked(api.getHaul).mockRejectedValue(new Error('network down'));
-      await vi.advanceTimersByTimeAsync(121_000);
+      await vi.advanceTimersByTimeAsync(31_000);
       expect(screen.getByTestId('haul-table')).toBeInTheDocument();
       expect(screen.queryByTestId('haul-problem')).toBeNull();
     });
@@ -1050,7 +1050,7 @@ describe('the Haul page', () => {
       document.body.appendChild(box);
       box.focus();
       const asked = vi.mocked(api.getHaul).mock.calls.length;
-      await vi.advanceTimersByTimeAsync(130_000);
+      await vi.advanceTimersByTimeAsync(65_000);
       expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
       box.remove();
     });
