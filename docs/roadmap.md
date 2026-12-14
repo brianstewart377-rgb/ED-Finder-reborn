@@ -462,10 +462,13 @@ Escape. One opens at a time, and a panel keeps what is in it when closed, so
 a worked-out proposal is not lost. The member's real sites from Haul (which
 sat in a block above the tabs) are a fourth panel, "Your sites (N)", on the
 same toolbar, shown only when there are some; choosing a step from it or from
-Cargo closes the panel and shows the step. Still to do, from a look at Raven's own
-screens: a slimmer title and one toolbar, a card for the selected site, the
-build order as a slide-out, and a card for a body with "Add a build here".
-Nothing is copied from Raven's code; ideas only.
+Cargo closes the panel and shows the step. (14 December) On a wide screen the
+system and the build order no longer sit in boxes with a scroll bar of their
+own; the page scrolls as one, and only the summary, which stays beside it,
+scrolls inside itself when it is taller than the window. Still to do, from a
+look at Raven's own screens: a slimmer title and one toolbar, a card for the
+selected site, the build order as a slide-out, and a card for a body with
+"Add a build here". Nothing is copied from Raven's code; ideas only.
 
 | Step | What | State |
 |---|---|---|
