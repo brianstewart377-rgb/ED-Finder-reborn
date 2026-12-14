@@ -196,6 +196,24 @@ def test_batches_are_one_commander_and_at_most_500_events_each():
     assert out[2].body()["docked"]["MarketID"] == 7 and "docked" not in out[0].body()
 
 
+def test_a_batch_that_starts_with_the_carriers_list_takes_its_docking_from_the_first_journal_line():
+    """Frontier's list is made by EDMC's hook, which cannot say where the ship
+    is docked: the batch's docking is that before its first journal line."""
+    here = docked_at(3700000007)
+    capi = {"timestamp": "2025-04-11T07:00:00Z", "event": plugin.CAPI_CARRIER, "Callsign": "AAA-000", "Cargo": []}
+    transfer = {"timestamp": "2025-04-11T07:00:02Z", "event": "CargoTransfer", "Transfers": []}
+    (batch,) = plugin.batches([(1, MY_FID, capi, None), (2, MY_FID, transfer, here), (3, MY_FID, transfer, here)])
+    assert batch.docked is here and "docked" in batch.body()
+    # A list alone, or a list before lines of a ship that was not docked, places nothing.
+    (alone,) = plugin.batches([(1, MY_FID, capi, None)])
+    assert alone.docked is None
+    (undocked,) = plugin.batches([(1, MY_FID, capi, None), (2, MY_FID, transfer, None), (3, MY_FID, transfer, here)])
+    assert undocked.docked is None
+    # A batch that starts with a journal line keeps that line's docking.
+    (first,) = plugin.batches([(1, MY_FID, transfer, here), (2, MY_FID, capi, None)])
+    assert first.docked is here
+
+
 # -- what is done with each answer ------------------------------------------------------------
 
 
@@ -221,6 +239,27 @@ def test_a_batch_the_site_could_not_take_now_is_kept_and_sent_again(monkeypatch)
     assert len(out.items) == 1 and "can't be reached" in told[-1]
     out.send_waiting()
     assert not out.items and len(site.posted) == 3
+
+
+def test_every_server_side_or_not_ready_answer_keeps_the_batch_for_the_next_try(monkeypatch):
+    """The site is behind a tunnel: with the machine down or restarting, the
+    answer may be a status that is not in a short list (Cloudflare's 530)."""
+    monkeypatch.setattr(plugin, "RETRY_SECONDS", (0,))
+    for status in (408, 425, 429, 500, 502, 503, 504, 520, 522, 524, 530):
+        site = Site(status, 200)
+        out, told = sender(site)
+        out.add(MY_FID, samples()[0], None)
+        out.send_waiting()
+        assert len(out.items) == 1 and "busy or not ready" in told[-1], status
+        out.send_waiting()
+        assert not out.items, status
+    # A refusal of the batch itself is not retried.
+    for status in (400, 403, 404, 413, 422):
+        site = Site(status)
+        out, _ = sender(site)
+        out.add(MY_FID, samples()[0], None)
+        out.send_waiting()
+        assert not out.items, status
 
 
 def test_a_refused_key_keeps_the_events_until_the_key_is_put_right():
@@ -357,6 +396,31 @@ def test_sending_past_journals_saves_the_key_they_go_with(settings_tab, tmp_path
         time.sleep(0.01)
     assert len(out.items) == 2
     assert plugin._settings()[0] == "edfp_new" and not out.key_refused
+
+
+def test_the_past_journals_thread_waits_while_the_queue_is_too_full():
+    out, _ = sender(Site())
+    for _ in range(5):
+        out.add(MY_FID, samples()[0], None)
+    done = threading.Event()
+
+    def wait():
+        out.wait_for_room(2)
+        done.set()
+
+    threading.Thread(target=wait, daemon=True).start()
+    assert not done.wait(0.3)
+    out.forget(4)
+    assert done.wait(5)
+
+
+def test_a_full_queue_says_in_the_log_when_it_drops_events(monkeypatch, caplog):
+    monkeypatch.setattr(plugin, "QUEUE_MAX", 1)
+    out, _ = sender(Site())
+    with caplog.at_level("WARNING"):
+        out.add(MY_FID, samples()[0], None)
+        out.add(MY_FID, samples()[1], None)
+    assert out.dropped == 1 and "1 events have been dropped" in caplog.text
 
 
 def test_items_dropped_from_a_full_queue_never_remove_unsent_ones(monkeypatch):
@@ -580,6 +644,83 @@ def test_files_from_before_the_plugin_started_and_files_left_alone(tmp_path):
     # A file the game has stopped writing is no longer looked at.
     clock.now = now + plugin.FOLLOW_RECENT_SECONDS + 1
     assert follower.look() == 0 and follower.files[recent.name].done
+
+
+def test_a_file_the_game_comes_back_to_after_hours_of_silence_is_read_again(tmp_path):
+    """A game left open overnight, or a PC that slept, writes to the same file
+    when it wakes: the lines after the silence must still be sent, with the
+    commander and docking the file had before it."""
+    lines = samples()
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID), docked_at(lines[3]["MarketID"]), lines[0])
+    out, _ = sender(Site())
+    clock = Clock(path.stat().st_mtime + 5)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
+    assert follower.look() == 3
+    clock.now += plugin.FOLLOW_RECENT_SECONDS + 1
+    assert follower.look() == 0 and follower.files[path.name].done
+    # Looked at only now and then while it is quiet.
+    write(path, lines[1])
+    assert follower.look() == 0
+    clock.now += plugin.FOLLOW_IDLE_EVERY_SECONDS + 1
+    assert follower.look() == 1
+    assert not follower.files[path.name].done
+    again = out.items[-1]
+    assert (again[1], again[2]["event"], again[3]["MarketID"]) == (MY_FID, lines[1]["event"], lines[3]["MarketID"])
+    # And once more after a second silence.
+    clock.now += plugin.FOLLOW_RECENT_SECONDS + 1
+    assert follower.look() == 0 and follower.files[path.name].done
+    write(path, lines[2])
+    clock.now += plugin.FOLLOW_IDLE_EVERY_SECONDS + 1
+    assert follower.look() == 1
+    assert follower.look() == 0
+
+
+def test_a_file_left_alone_at_the_start_is_read_whole_when_the_game_writes_to_it(tmp_path):
+    """EDMC started after hours of silence in a game still open: the file was
+    left alone, so nothing is known of whose it is until it is read from its start."""
+    lines = samples()
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID), docked_at(lines[3]["MarketID"]), lines[0])
+    now = path.stat().st_mtime + plugin.FOLLOW_RECENT_SECONDS + 600
+    clock = Clock(now)
+    out, _ = sender(Site())
+    follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
+    assert follower.look() == 0 and follower.files[path.name].done and not out.items
+    write(path, lines[1])
+    clock.now += plugin.FOLLOW_IDLE_EVERY_SECONDS + 1
+    # All four lines go (the site takes each event once), each as this commander's, and the
+    # last with the docking the file's own lines gave.
+    assert follower.look() == 4
+    assert [item[2]["event"] for item in out.items][-1] == lines[1]["event"]
+    assert out.items[-1][1] == MY_FID and out.items[-1][3]["MarketID"] == lines[3]["MarketID"]
+
+
+def test_a_quiet_file_is_not_looked_at_every_time(tmp_path, monkeypatch):
+    import pathlib
+
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID))
+    out, _ = sender(Site())
+    clock = Clock(path.stat().st_mtime + plugin.FOLLOW_RECENT_SECONDS + 1)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
+    follower.started = clock.now - 3 * plugin.FOLLOW_RECENT_SECONDS
+    seen = []
+    real_stat = pathlib.Path.stat
+
+    def counting(self, *args, **kwargs):
+        seen.append(self.name)
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "stat", counting)
+    for _ in range(5):
+        follower.look()
+        clock.now += 2
+    # Seen to read it, and once more to learn that it is quiet; not again until a minute has gone.
+    assert seen.count(path.name) == 2
+    clock.now += plugin.FOLLOW_IDLE_EVERY_SECONDS
+    follower.look()
+    assert seen.count(path.name) == 3
 
 
 def test_nothing_is_read_while_edmc_does_not_know_the_journal_folder():
