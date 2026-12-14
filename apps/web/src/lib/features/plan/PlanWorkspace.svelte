@@ -929,6 +929,7 @@
         onstep={jumpToStep}
         onbody={selectBody}
         onwhy={showWhy}
+        {systemName}
       />
     </div>
     <PlanSidePanel
