@@ -365,6 +365,52 @@ def test_a_newer_loadout_replaces_the_hold_size(database):
     assert [row[1] for row in ship(database)] == [257]
 
 
+def test_a_small_ships_loadout_never_replaces_a_haulers_hold_size(database):
+    """Trips are counted at the member's hauler: the Viper's Loadout written after the
+    Lakon's (a real one, with a later time) leaves the 257 t as it is."""
+    old, new = loadouts()
+    viper_again = {**old, "timestamp": "2026-06-05T10:00:00Z"}
+
+    async def scenario(client, pool, key):
+        await send(client, key, [new])
+        return (await send(client, key, [viper_again])).json()
+
+    answer = through_the_address(database, scenario)
+    assert (answer["kept"], answer["repeated"], answer["refused"]) == (0, 1, 0)
+    assert [(row[1], row[2]) for row in ship(database)] == [
+        (257, datetime(2026, 6, 4, 18, 54, 51, tzinfo=timezone.utc))]
+
+
+def test_the_newest_haulers_loadout_in_a_batch_is_kept_when_a_small_ships_comes_after_it(database):
+    old, new = loadouts()
+    viper_again = {**old, "timestamp": "2026-06-05T10:00:00Z"}
+
+    async def scenario(client, pool, key):
+        return (await send(client, key, [new, viper_again])).json()
+
+    answer = through_the_address(database, scenario)
+    assert (answer["kept"], answer["repeated"], answer["refused"]) == (1, 1, 0)
+    assert [row[1] for row in ship(database)] == [257]
+
+
+def test_a_small_ships_hold_size_is_kept_until_a_hauler_is_seen_and_a_bigger_one_replaces_it(database):
+    old, new = loadouts()
+    smaller_hauler = {**new, "timestamp": "2026-06-06T10:00:00Z", "CargoCapacity": 120}
+
+    async def scenario(client, pool, key):
+        await send(client, key, [old])
+        seen = [[row[1] for row in ship(database)]]
+        await send(client, key, [new])
+        seen.append([row[1] for row in ship(database)])
+        # A hauler with less hold than another is still a hauler: the newer one is kept.
+        await send(client, key, [smaller_hauler])
+        return seen
+
+    seen = through_the_address(database, scenario)
+    assert seen == [[6], [257]]
+    assert [row[1] for row in ship(database)] == [120]
+
+
 def test_a_loadout_with_a_hold_size_that_is_not_one_is_refused(database):
     _, new = loadouts()
     broken = {**new, "CargoCapacity": -257}

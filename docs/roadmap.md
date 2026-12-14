@@ -355,6 +355,13 @@ What was decided on 28 November:
   until they do. Rows already there fill as the next status line arrives. The
   page does not show either figure yet: one column per carrier and the "fill
   this carrier" view come next, each as its own change.
+- **Trips stay counted at the hauler (14 December).** The hold size is kept
+  for the whole account, and the newest Loadout of any ship replaced it, so a
+  Viper's 6 t, written after the hauler's Loadout, turned a build's trips into
+  hundreds. A Loadout of a ship with under 100 t of hold no longer replaces a
+  size of 100 t or more; the newest hauler's still does. Two haulers on one
+  account still take turns: a hold size for each commander needs a new column
+  and waits for the owner's say-so. No table change.
 - **One column for each carrier (13 December).** With two or more carriers
   counted, the goods table has a column for each, headed by the commander's
   name (the carrier's call sign until the plugin has sent a status line that
