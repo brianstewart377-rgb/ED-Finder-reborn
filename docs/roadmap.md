@@ -442,6 +442,19 @@ asks it through a route in the API (step S5), which is where the site runs
 today; it also runs from a command line
 (`python -m edfinder_api.layout_solver`).
 
+**Plan's page, made to work more like Raven Colonial's (from 13 December,
+asked for by the owner: popouts are good, cluttered screens are bad).** Done
+in small front-end changes, none of which changes what Plan works out. First:
+Port economies, Cargo to haul and Propose builds no longer sit in a long
+column under the layout. Each is a panel that opens from a button beside the
+two tabs, slides in from the right without darkening the page (the layout
+can still be edited while it is open), and closes with its Close button or
+Escape. One opens at a time, and a panel keeps what is in it when closed, so
+a worked-out proposal is not lost. Still to do, from a look at Raven's own
+screens: a slimmer title and one toolbar, a card for the selected site, the
+build order as a slide-out, and a card for a body with "Add a build here".
+Nothing is copied from Raven's code; ideas only.
+
 | Step | What | State |
 |---|---|---|
 | P0 | Getting a plan into Plan, asked for on 2 December. (a) **Import from Raven** with no file: the member's browser asks Raven Colonial's site for the system once, when the button is pressed; an empty plan shows that button and how to get a file instead. (b) Plan lists the systems the member is building in (from Haul), the plans kept in the browser, and any system by name, and has "Choose another system"; beside a system's plan it shows the member's real construction sites there, how far along each is, and which step of the plan has its name, with a button to move that step on. The game does not say what a site is building, so a site is never added to the plan by itself | Built 2 December |

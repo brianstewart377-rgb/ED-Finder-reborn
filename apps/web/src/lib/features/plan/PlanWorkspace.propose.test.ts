@@ -116,6 +116,9 @@ afterEach(() => {
 it('asks the route with the plan the page keeps, and takes a proposed layout into it', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+  await fireEvent.click(
+    await screen.findByRole('button', { name: 'Propose builds' }),
+  );
   await fireEvent.click(await screen.findByTestId('plan-propose-go'));
   await screen.findByTestId('plan-propose-result');
   // The page sent what the route was really asked with for this plan.
