@@ -417,6 +417,37 @@ describe('the layouts', () => {
     );
   });
 
+  it("counts trips at each commander's own hold when two of them have one", async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...haulAt(1_168),
+      commanders: [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 1_232,
+          hold_size_at: '2026-12-14T10:00:00Z',
+        },
+        {
+          commander_name: 'Test Commander Two',
+          hold_size_t: 1_168,
+          hold_size_at: '2026-12-14T11:00:00Z',
+        },
+      ],
+    });
+    show();
+    await proposed();
+    // 478,086 t: 389 trips at 1,232 t (388.06) and 410 at 1,168 t (409.3).
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('plan-propose-haul')).toHaveTextContent(
+        `About 389 trips at Test Commander One's hold of 1,232 t and 410 trips at Test Commander Two's hold of 1,168 t, or about 20 carrier loads at a carrier's full ${tonnes(25_000)}: ${tonnes(478_086)} of cargo in all.`,
+      ),
+    );
+    // The table's cell has both counts, without the names.
+    const table = screen.getByRole('table', { name: /layouts/i });
+    expect(within(table).getAllByRole('row')[5]).toHaveTextContent(
+      '389 or 410 trips',
+    );
+  });
+
   it('counts no trips until Haul knows the hold, and says so', async () => {
     vi.mocked(api.getHaul).mockResolvedValue(haulAt(null));
     show();

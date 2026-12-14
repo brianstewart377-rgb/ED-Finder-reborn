@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanCargoV1, PlanFacilityV1 } from '$lib/api';
 import real from './__fixtures__/plan-cargo-real.json';
-import { allTonnes, cargoStep, hasCargo, tripsAt } from './cargo';
+import {
+  allTonnes,
+  cargoStep,
+  hasCargo,
+  tripsAt,
+  tripsPhrase,
+  tripsShort,
+} from './cargo';
 import type { PlannerSite } from './model';
 
 // What Plan's own check answered for a real system's plan (the fixture says
@@ -41,6 +48,91 @@ describe("a plan's cargo", () => {
     // Without a hold size there is nothing to count trips at.
     expect(tripsAt(353_544, null)).toBeNull();
     expect(tripsAt(353_544, 0)).toBeNull();
+  });
+
+  describe('trips in words', () => {
+    const at = '2026-12-14T10:00:00Z';
+    const one = (name: string | null, hold: number) => ({
+      commander_name: name,
+      hold_size_t: hold,
+      hold_size_at: at,
+    });
+
+    it('counts at the one hold the account has', () => {
+      const ships = { hold_size_t: 257 };
+      expect(tripsPhrase(353_544, ships)).toBe(
+        '1,376 trips at your hold of 257 t',
+      );
+      expect(tripsShort(353_544, ships)).toBe('1,376 trips');
+      expect(tripsPhrase(100, ships)).toBe('1 trip at your hold of 257 t');
+      // One commander with a hold of their own is still "your hold".
+      expect(
+        tripsPhrase(1_000, {
+          hold_size_t: 500,
+          commanders: [one('Test Commander One', 500)],
+        }),
+      ).toBe('2 trips at your hold of 500 t');
+    });
+
+    it("counts at each commander's own hold when two or more have one", () => {
+      const ships = {
+        // The account's newest ship is the second commander's.
+        hold_size_t: 1_168,
+        commanders: [
+          one('Test Commander One', 1_232),
+          one('Test Commander Two', 1_168),
+        ],
+      };
+      // 14,000 t: 12 trips at 1,232 t (11.4), 12 at 1,168 t (11.99).
+      expect(tripsPhrase(14_000, ships)).toBe(
+        "12 trips at Test Commander One's hold of 1,232 t and 12 trips at Test Commander Two's hold of 1,168 t",
+      );
+      expect(tripsShort(14_000, ships)).toBe('12 trips');
+      // 14,100 t: 12 trips (11.44) and 13 (12.07).
+      expect(tripsPhrase(14_100, ships)).toBe(
+        "12 trips at Test Commander One's hold of 1,232 t and 13 trips at Test Commander Two's hold of 1,168 t",
+      );
+      expect(tripsShort(14_100, ships)).toBe('12 or 13 trips');
+      // Three, one of them not named.
+      expect(
+        tripsPhrase(1_000, {
+          hold_size_t: 500,
+          commanders: [
+            one('Test Commander One', 500),
+            one(null, 250),
+            one('Test Commander Two', 1_000),
+          ],
+        }),
+      ).toBe(
+        "2 trips at Test Commander One's hold of 500 t, 4 trips at A commander's hold of 250 t and 1 trip at Test Commander Two's hold of 1,000 t",
+      );
+    });
+
+    it('leaves out a commander seen only in a small ship, as Haul counts no trips for one', () => {
+      // The account's newest ship is the small one: it is not counted at.
+      const ships = {
+        hold_size_t: 16,
+        commanders: [
+          one('Test Commander One', 1_232),
+          one('Test Commander Two', 16),
+        ],
+      };
+      expect(tripsPhrase(2_464, ships)).toBe('2 trips at your hold of 1,232 t');
+      expect(tripsShort(2_464, ships)).toBe('2 trips');
+    });
+
+    it('counts nothing when there is no hold to count by', () => {
+      for (const ships of [
+        null,
+        undefined,
+        { hold_size_t: null },
+        { hold_size_t: 0 },
+        {},
+      ]) {
+        expect(tripsPhrase(353_544, ships)).toBeNull();
+        expect(tripsShort(353_544, ships)).toBeNull();
+      }
+    });
   });
 
   it("names a site by its place in the plan and what it is, or the member's name for it", () => {

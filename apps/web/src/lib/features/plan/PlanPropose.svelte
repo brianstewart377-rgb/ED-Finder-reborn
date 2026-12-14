@@ -20,8 +20,8 @@
   import { auth } from '$lib/auth/auth';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
-  import { tonnes, tripsText } from '$lib/features/haul/haul';
-  import { HAUL_HOLD_KEY, tripsAt } from './cargo';
+  import { tonnes } from '$lib/features/haul/haul';
+  import { HAUL_HOLD_KEY, tripsPhrase, tripsShort } from './cargo';
   import { locationLabel, type PlannerLocation } from './locations';
   import type { PlannerModel, PlannerSite } from './model';
   import {
@@ -112,9 +112,9 @@
     staleTime: 60_000,
     retry: false,
   }));
-  const hold = $derived(
-    $auth.authenticated ? (haul.data?.hold_size_t ?? null) : null,
-  );
+  // What Haul knows of the member's ships, for counting trips; a guest has
+  // none.
+  const ships = $derived($auth.authenticated ? (haul.data ?? null) : null);
   const hasFacts = $derived(bodies.economy_facts_generation_id != null);
   const places = $derived(
     request ? askBodies(model, facilities, request, switches.keepPlanned) : [],
@@ -215,10 +215,8 @@
     const count = carrierLoads(amount);
     return `${count.toLocaleString('en')} carrier load${count === 1 ? '' : 's'}`;
   }
-  function tripsFor(amount: number): string {
-    const count = tripsAt(amount, hold);
-    return count === null ? '' : tripsText(count);
-  }
+  // Whether there is any hold to count trips by.
+  const counts = $derived(tripsPhrase(1, ships) !== null);
   function stopText(item: PlanProposalV1, number: number): string {
     const end = ends(item);
     return `Stop ${number} of ${stops.length}${end ? `, ${end}` : ''}: ${builds(item.new_sites.length)}`;
@@ -548,7 +546,7 @@
                       )}</td
                     >
                   {/each}
-                  <td>{tripsFor(item.tonnes) || '–'}</td>
+                  <td>{tripsShort(item.tonnes, ships) ?? '–'}</td>
                   <td>{carrierLoads(item.tonnes).toLocaleString('en')}</td>
                   <td>{tonnes(item.tonnes)}</td>
                 </tr>
@@ -559,13 +557,11 @@
         <div class="plan-propose-stop" data-testid="plan-propose-stop">
           <h3>{stopText(stop, stopNumber)}</h3>
           <p data-testid="plan-propose-haul">
-            {#if hold !== null}About {tripsFor(stop.tonnes)} at your hold of {tonnes(
-                hold,
-              )}, or about{:else}About{/if}
+            {#if counts}About {tripsPhrase(stop.tonnes, ships)}, or about{:else}About{/if}
             {loads(stop.tonnes)} at a carrier's full {tonnes(CARRIER_TONNES)}:
             {tonnes(stop.tonnes)} of cargo in all.
-            {#if hold === null && !haul.isLoading}Trips are counted once Haul
-              knows your ship's hold size.{/if}
+            {#if !counts && !haul.isLoading}Trips are counted once Haul knows
+              your ship's hold size.{/if}
           </p>
           <ul
             class="plan-propose-markets"
