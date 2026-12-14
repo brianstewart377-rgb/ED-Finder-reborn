@@ -45,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -57,6 +57,8 @@ SITE_SETTING = "edfinder_plugin_site"
 DEPOT = "ColonisationConstructionDepot"
 KINDS = frozenset({
     DEPOT, "Docked",
+    # Written when a session starts (the game writes no Docked line for a ship that starts docked).
+    "Location",
     "ColonisationContribution", "ColonisationSystemClaim", "ColonisationSystemClaimRelease",
     "ColonisationBeaconDeployed",
     "Loadout", "Cargo", "CargoTransfer", "CarrierStats", "CarrierBuy", "MarketBuy", "MarketSell",
@@ -92,11 +94,18 @@ logger = logging.getLogger("EDMarketConnector.%s" % plugin_name)
 # The game's Commander and LoadGame events also carry credits, loans, ship and
 # game details. Only these keys of them are sent: enough to say whose journal
 # it is.
-SLIM = {"Commander": ("timestamp", "event", "FID"), "LoadGame": ("timestamp", "event", "FID")}
+SLIM = {
+    "Commander": ("timestamp", "event", "FID"),
+    "LoadGame": ("timestamp", "event", "FID"),
+    # A Location line also carries the system's factions, economies and position:
+    # only what says where the ship is docked is sent.
+    "Location": ("timestamp", "event", "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
+}
 
 
 def slim(entry: dict) -> dict:
-    """The entry as it is sent: Commander and LoadGame cut down to who and when."""
+    """The entry as it is sent: Commander and LoadGame cut down to who and when,
+    Location to where the ship is docked."""
     keep = SLIM.get(entry.get("event"))
     if keep is None:
         return entry
@@ -406,6 +415,9 @@ class Reader:
             queued = True
         if kind == "Docked":
             self.docked = entry
+        elif kind == "Location":
+            # The first line of a session that starts at a station says so, in place of a Docked line.
+            self.docked = slim(entry) if entry.get("Docked") is True else None
         elif kind == "Undocked":
             self.docked = None
         return queued

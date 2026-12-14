@@ -13,8 +13,9 @@ added-up one when it arrives (a later step).
 A transfer counts only when the member is docked at their own carrier: the
 last ``Docked`` before it is at a ``FleetCarrier`` whose market number is the
 number of a carrier the member's ``CarrierStats`` has named. A new game
-session (``LoadGame``) forgets where the member was docked, because the game
-does not write a ``Docked`` line when it starts with the ship already docked.
+session (``LoadGame``) forgets where the member was docked. The game does not
+write a ``Docked`` line when it starts with the ship already docked; it writes
+a ``Location`` line with Docked true instead, and that is read the same way.
 Transfers at any other carrier are left alone, and so are transfers made
 before any status line of the member's carrier has reached the site (the
 journal does not say whose a carrier is until then).
@@ -47,7 +48,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Mapping, Optional, Sequence
 
-from .readings import MAX_TONNES, Refused, _market_id, _whole, symbol_of
+from .readings import MAX_TONNES, Refused, _market_id, _whole, is_docking, symbol_of
 
 CARRIER_STATS = "CarrierStats"
 CARGO_TRANSFER = "CargoTransfer"
@@ -169,9 +170,10 @@ def snapshot_of(event: Mapping[str, Any]) -> Snapshot:
 
 
 def carrier_dock(event: Optional[Mapping[str, Any]]) -> Optional[int]:
-    """The market number of the fleet carrier a ``Docked`` event is at, or
-    None when it is at anything else."""
-    if not isinstance(event, Mapping) or event.get("event") != "Docked":
+    """The market number of the fleet carrier a ``Docked`` event (or a
+    ``Location`` written while docked) is at, or None when it is at anything
+    else, or is a ``Location`` with the ship not docked."""
+    if not is_docking(event) or not isinstance(event, Mapping):
         return None
     if event.get("StationType") != FLEET_CARRIER:
         return None
