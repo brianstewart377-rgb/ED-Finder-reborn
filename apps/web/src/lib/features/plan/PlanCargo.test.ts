@@ -177,6 +177,33 @@ describe("what a plan's planned sites take to build", () => {
     expect(api.getHaul).toHaveBeenCalledTimes(1);
   });
 
+  it("counts trips at each commander's own hold when two of them have one", async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...haulAt(1_168),
+      commanders: [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 1_232,
+          hold_size_at: '2026-12-14T10:00:00Z',
+        },
+        {
+          commander_name: 'Test Commander Two',
+          hold_size_t: 1_168,
+          hold_size_at: '2026-12-14T11:00:00Z',
+        },
+      ],
+    });
+    sign(true);
+    show(checked(saved));
+    // 353,544 t: 287 trips at 1,232 t (286.97) and 303 at 1,168 t (302.7).
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('plan-cargo-trips')).toHaveTextContent(
+        "About 287 trips at Test Commander One's hold of 1,232 t and 303 trips at Test Commander Two's hold of 1,168 t.",
+      ),
+    );
+    expect(screen.queryByTestId('plan-cargo-no-hold')).toBeNull();
+  });
+
   it('counts no trips for a member whose hold Haul does not know yet', async () => {
     vi.mocked(api.getHaul).mockResolvedValue(haulAt(null));
     sign(true);

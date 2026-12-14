@@ -11,13 +11,13 @@
     type PlanFacilityV1,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
-  import { tonnes, tripsText } from '$lib/features/haul/haul';
+  import { tonnes } from '$lib/features/haul/haul';
   import {
     HAUL_HOLD_KEY,
     allTonnes,
     cargoStep,
     hasCargo,
-    tripsAt,
+    tripsPhrase,
   } from './cargo';
   import type { PlannerModel } from './model';
 
@@ -43,9 +43,11 @@
     staleTime: 60_000,
     retry: false,
   }));
-  const hold = $derived(
-    $auth.authenticated ? (haul.data?.hold_size_t ?? null) : null,
-  );
+  // What Haul knows of the member's ships, for counting trips; a guest has
+  // none.
+  const ships = $derived($auth.authenticated ? (haul.data ?? null) : null);
+  // Whether there is any hold to count trips by.
+  const counts = $derived(tripsPhrase(1, ships) !== null);
   const cargo = $derived(evaluation?.cargo ?? null);
   const first = $derived(cargo?.first_port ?? null);
   const firstStep = $derived(
@@ -61,10 +63,8 @@
   );
 
   function trips(amount: number): string {
-    const count = tripsAt(amount, hold);
-    return count === null || hold === null
-      ? ''
-      : `About ${tripsText(count)} at your hold of ${tonnes(hold)}.`;
+    const phrase = tripsPhrase(amount, ships);
+    return phrase === null ? '' : `About ${phrase}.`;
   }
 </script>
 
@@ -167,7 +167,7 @@
             {trips(allTonnes(cargo))}
           </p>
         {/if}
-        {#if hold === null && !haul.isLoading}
+        {#if !counts && !haul.isLoading}
           <p class="plan-muted" data-testid="plan-cargo-no-hold">
             Trips are counted once Haul knows your ship's hold size.
           </p>

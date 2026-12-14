@@ -1,6 +1,14 @@
 // A plan's cargo for the Plan page: what the planned sites take to build, as
 // the check sends it (`cargo` in its answer), and the trips that is.
 import type { PlanCargoV1, PlanFacilityV1 } from '$lib/api';
+import type { HaulAnswer } from '$lib/api/client';
+import {
+  commanderHolds,
+  commanderName,
+  isHauler,
+  tonnes,
+  tripsText,
+} from '$lib/features/haul/haul';
 import type { PlannerSite } from './model';
 
 /** The member's Haul answer, which says the hold size of their ship. */
@@ -20,6 +28,63 @@ export function allTonnes(cargo: PlanCargoV1): number {
  * size is not known. */
 export function tripsAt(tonnes: number, hold: number | null): number | null {
   return hold !== null && hold > 0 ? Math.ceil(tonnes / hold) : null;
+}
+
+/** What Haul knows of the member's ships, as far as trips go. */
+export type Ships = Pick<HaulAnswer, 'hold_size_t' | 'commanders'>;
+
+/** The holds to count trips at. When two or more of the member's commanders
+ * have a hauler's hold of their own, one for each, named, as on the Haul
+ * page. Otherwise the one hold there is, unnamed: the only commander with a
+ * hauler's hold, else the account's newest ship. A commander seen only in a
+ * small ship is left out, as Haul counts no trips for one. Empty when there
+ * is no hold to count by. */
+function holdsFor(
+  haul: Ships | null | undefined,
+): { name: string | null; hold: number }[] {
+  if (!haul) return [];
+  const own = commanderHolds(haul.commanders).filter((one) =>
+    isHauler(one.hold_size_t),
+  );
+  if (own.length >= 2)
+    return own.map((one) => ({
+      name: commanderName(one),
+      hold: one.hold_size_t,
+    }));
+  const hold = own.length === 1 ? own[0].hold_size_t : haul.hold_size_t;
+  return hold && hold > 0 ? [{ name: null, hold }] : [];
+}
+
+/** The trips to carry that much, in a sentence's words: "12 trips at your
+ * hold of 784 t", or with two commanders "12 trips at Test Commander One's
+ * hold of 1,232 t and 13 trips at Test Commander Two's hold of 1,168 t".
+ * Null when there is no hold to count by. */
+export function tripsPhrase(
+  amount: number,
+  haul: Ships | null | undefined,
+): string | null {
+  const parts = holdsFor(haul).map(
+    ({ name, hold }) =>
+      `${tripsText(Math.ceil(amount / hold))} at ${name === null ? 'your' : `${name}'s`} hold of ${tonnes(hold)}`,
+  );
+  if (parts.length === 0) return null;
+  if (parts.length === 1) return parts[0];
+  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+/** The same count for a table's cell: "12 trips", or with two commanders
+ * "12 or 13 trips" (one figure when they come to the same). Null when there
+ * is no hold to count by. */
+export function tripsShort(
+  amount: number,
+  haul: Ships | null | undefined,
+): string | null {
+  const counts = [
+    ...new Set(holdsFor(haul).map(({ hold }) => Math.ceil(amount / hold))),
+  ];
+  if (counts.length === 0) return null;
+  if (counts.length === 1) return tripsText(counts[0]);
+  return `${counts.map((count) => count.toLocaleString()).join(' or ')} trips`;
 }
 
 /** A planned site for the page: its place in the plan and what to call it

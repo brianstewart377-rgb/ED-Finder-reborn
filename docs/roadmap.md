@@ -461,7 +461,12 @@ What was decided on 28 November:
   account's row: a hauler's size (100 t or more) is kept before a smaller
   ship's whatever their times, and of two of a kind the newer Loadout wins, so
   "Send past journals" corrects a row that a small ship set first. Plan's
-  trips still use the account's one hold.
+  trips used the account's one hold until later on 14 December: "Cargo to
+  haul" and "Propose builds" now count at each commander's own hold when two
+  or more have a hauler's ("287 trips at A's hold of 1,232 t and 303 trips at
+  B's hold of 1,168 t"; the proposals table says "389 or 410 trips"), and at
+  the one hauler's hold when only one commander has one. They read the same
+  Haul answer as before.
 - **When the plugin last spoke, and the page keeping itself up to date (13
   December).** A line under the page's title says when the plugin last reached
   the site ("within the last 5 minutes", "12 minutes ago"), amber from 30
