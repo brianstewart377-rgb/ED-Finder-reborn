@@ -61,9 +61,12 @@
   const exploreSelection = $derived(page.url.pathname === '/explore');
   // The plan page shows the selected system's plan itself, so a bar offering
   // "Open plan" has nothing to add there and only pushes the plan down. The
-  // list of systems ("?choose") still gets it.
+  // list of systems still gets it: asked for ("?choose"), or shown because the
+  // address names something that is not a system ("?system=junk").
   const planShown = $derived(
-    page.url.pathname === '/plan' && !page.url.searchParams.has('choose'),
+    page.url.pathname === '/plan' &&
+      !page.url.searchParams.has('choose') &&
+      (page.url.searchParams.get('system') === null || detailId !== null),
   );
   const urlSelection = $derived.by((): Id64 | null => {
     if (!exploreSelection) return detailId;
