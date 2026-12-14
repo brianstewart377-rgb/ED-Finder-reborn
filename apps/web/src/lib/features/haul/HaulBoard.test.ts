@@ -572,6 +572,96 @@ describe('the Haul page', () => {
     expect(line).not.toHaveTextContent('Nothing more is needed');
   });
 
+  it('says it is adding up, not that nothing more is needed, while a first tick is being counted', async () => {
+    const answer = answerFor(257);
+    const nothing: HaulAnswer = {
+      ...answer,
+      together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
+    };
+    let finish: (counted: HaulAnswer) => void = () => {};
+    let holdBack = false;
+    vi.mocked(api.getHaul).mockImplementation((_, counted) => {
+      if (counted && counted.length === 0) return Promise.resolve(nothing);
+      if (holdBack && counted && counted.length > 0)
+        return new Promise<HaulAnswer>((resolve) => {
+          finish = resolve;
+        });
+      return Promise.resolve(answer);
+    });
+    render(HaulBoard);
+    for (const build of answer.builds) {
+      await showSystemOf(build);
+      await fireEvent.click(
+        await screen.findByTestId(`haul-count-${build.market_id}`),
+      );
+    }
+    expect(await screen.findByTestId('haul-nothing-to-add')).toHaveTextContent(
+      'No build is ticked',
+    );
+
+    // Tick one again (the last one unticked is still the one on screen). The
+    // site has not added it up yet: the table on screen is still the empty
+    // one, and must not be read as "nothing is needed".
+    holdBack = true;
+    const last = answer.builds[answer.builds.length - 1];
+    await fireEvent.click(
+      await screen.findByTestId(`haul-count-${last.market_id}`),
+    );
+    const line = await screen.findByTestId('haul-nothing-to-add');
+    expect(line).toHaveTextContent('Adding up');
+    expect(line).not.toHaveTextContent('Nothing more is needed');
+
+    // Its answer comes, and the table is there.
+    finish(answer);
+    expect(await screen.findByTestId('haul-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('haul-nothing-to-add')).toBeNull();
+  });
+
+  it('does not leave Refresh stuck when a tick overtakes it', async () => {
+    const answer = answerFor(257);
+    let finishRefresh: (next: HaulAnswer) => void = () => {};
+    let holdRefresh = false;
+    vi.mocked(api.getHaul).mockImplementation((_, counted) => {
+      // Refresh asks for everything; a tick asks for the builds it counts.
+      if (holdRefresh && counted === undefined)
+        return new Promise<HaulAnswer>((resolve) => {
+          finishRefresh = resolve;
+        });
+      return Promise.resolve(answer);
+    });
+    render(HaulBoard);
+    const build = answer.builds[answer.builds.length - 1];
+    await showSystemOf(build);
+
+    // Press Refresh and, before it answers, untick a build.
+    holdRefresh = true;
+    await fireEvent.click(screen.getByTestId('haul-refresh'));
+    expect(screen.getByTestId('haul-refresh')).toHaveTextContent('Refreshing…');
+    await fireEvent.click(
+      await screen.findByTestId(`haul-count-${build.market_id}`),
+    );
+
+    // The tick's answer is the newest one. When it is in, nothing is waiting
+    // any more, and Refresh can be pressed again.
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-refresh').textContent?.trim()).toBe(
+        'Refresh',
+      ),
+    );
+    expect(screen.getByTestId('haul-refresh')).not.toBeDisabled();
+
+    // The overtaken Refresh answers late: it is dropped, and does not go on to
+    // ask again for the builds counted (which it would, were it still taken
+    // for the newest question). A turn of the event loop lets it run to the end.
+    const asked = vi.mocked(api.getHaul).mock.calls.length;
+    finishRefresh(answer);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
+    expect(screen.getByTestId('haul-refresh').textContent?.trim()).toBe(
+      'Refresh',
+    );
+  });
+
   it('still says nothing more is needed when the builds counted need nothing', async () => {
     const answer = answerFor(257);
     vi.mocked(api.getHaul).mockResolvedValue({
