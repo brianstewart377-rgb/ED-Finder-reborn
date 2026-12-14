@@ -321,6 +321,61 @@ def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(dat
     assert answer["together"]["to_buy_t"] == sum(good["to_buy"] for good in together.values())
 
 
+def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_counts(database):
+    """Two carriers: each good says how much of it each holds, a carrier is
+    named by its commander once that is known, a carrier with only added-up
+    transfers is not listed, and nobody else's carrier shows."""
+    first, _ = depot_lists()
+    left = left_of(first)
+    steel, titanium, *_ = sorted(left, key=lambda symbol: (-left[symbol], symbol))
+    one, two, three, theirs = 3700000011, 3700000012, 3700000013, 3700000014
+    for number, fid in ((one, "F1000001"), (two, None), (three, None)):
+        database.execute(
+            "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, journal_fid, "
+            "cargo_capacity_t, cargo_capacity_at) VALUES (%s, %s, %s, %s, %s, %s)",
+            (MINE, number, "ABC-%03d" % (number % 1000), fid, 25000 if fid else None,
+             "2026-12-13T22:00:00Z" if fid else None))
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id) VALUES (%s, %s)", (THEIRS, theirs))
+    rows = [(MINE, one, steel, 300, "frontier"), (MINE, one, titanium, 40, "market"),
+            (MINE, two, steel, 200, "frontier"), (MINE, three, steel, 999, "transfers"),
+            (THEIRS, theirs, steel, 7, "frontier")]
+    for who, number, symbol, tonnes, source in rows:
+        database.execute(
+            "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, "
+            "source_at) VALUES (%s, %s, %s, %s, %s, now())", (who, number, symbol, tonnes, source))
+    # F1000001 is a verified commander of MINE's.
+    commander = uuid.uuid4()
+    database.execute("INSERT INTO v3_identity.commander (commander_id, commander_name) VALUES (%s, 'Test Commander One')",
+                     (commander,))
+    database.execute(
+        "INSERT INTO v3_identity.commander_external_identity (commander_external_identity_id, commander_id, "
+        "provider, issuer, subject, verified_at) VALUES (%s, %s, 'frontier', 'https://auth.frontierstore.net', "
+        "'F1000001', now())", (uuid.uuid4(), commander))
+    database.execute(
+        "INSERT INTO v3_identity.account_commander_access (account_id, commander_id, access_role, granted_at) "
+        "VALUES (%s, %s, 'OWNER', now())", (MINE, commander))
+    site = the_site()
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        return (await haul(client)).json(), (await haul(client, "theirs")).json()
+
+    mine, other = session(database, scenario)
+    assert [(c["carrier_id"], c["commander_name"], c["counted_t"], c["capacity_t"]) for c in mine["carriers"]] == [
+        (str(one), "Test Commander One", 340, 25000), (str(two), None, 200, None)]
+    assert mine["carriers"][1]["callsign"] == "ABC-012"
+    for table in (mine["together"], mine["builds"][0]["needs"]):
+        goods = {good["symbol"]: good for good in table["goods"]}
+        assert goods[steel]["by_carrier"] == {str(one): 300, str(two): 200}
+        assert goods[titanium]["by_carrier"] == {str(one): 40, str(two): 0}
+        # The two carriers' figures add up to the one the page counts, good by good.
+        assert all(sum(good["by_carrier"].values()) == good["carrier"] for good in goods.values())
+    # The other member sees only their own carrier, and none of MINE's.
+    assert [c["carrier_id"] for c in other["carriers"]] == [str(theirs)]
+
+
 def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(database):
     """The journal never lists a carrier's cargo good by good, only its total
     and each transfer, so the page can say how much of the total the added-up

@@ -1487,6 +1487,10 @@ export type HaulAnswer = {
      * Plugin Seen At
      */
     plugin_seen_at?: string | null;
+    /**
+     * Carriers
+     */
+    carriers?: Array<HaulCarrier>;
 };
 
 /**
@@ -1529,6 +1533,32 @@ export type HaulBuild = {
 };
 
 /**
+ * HaulCarrier
+ */
+export type HaulCarrier = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign?: string | null;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+    /**
+     * Counted T
+     */
+    counted_t: number;
+    /**
+     * Capacity T
+     */
+    capacity_t?: number | null;
+};
+
+/**
  * HaulGood
  */
 export type HaulGood = {
@@ -1564,6 +1594,12 @@ export type HaulGood = {
      * To Buy
      */
     to_buy: number;
+    /**
+     * By Carrier
+     */
+    by_carrier?: {
+        [key: string]: number;
+    };
 };
 
 /**

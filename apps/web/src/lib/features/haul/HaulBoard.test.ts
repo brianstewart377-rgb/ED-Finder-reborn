@@ -1056,6 +1056,115 @@ describe('the Haul page', () => {
     });
   });
 
+  describe('one column for each carrier', () => {
+    const IDS = ['3700000011', '3700000012'];
+    function twoCarriers(): HaulAnswer {
+      const base = answerFor(257);
+      const [a, b, c, ...rest] = base.together.goods;
+      const half = Math.ceil(b.left / 2);
+      const goods: HaulGood[] = [
+        // One carrier alone holds all of it: Covered.
+        {
+          ...a,
+          carrier: a.left,
+          hold: 0,
+          to_buy: 0,
+          by_carrier: { [IDS[0]]: a.left, [IDS[1]]: 0 },
+        },
+        // Only the two together hold all of it: Split.
+        {
+          ...b,
+          carrier: b.left,
+          hold: 0,
+          to_buy: 0,
+          by_carrier: { [IDS[0]]: half, [IDS[1]]: b.left - half },
+        },
+        // Not covered.
+        {
+          ...c,
+          carrier: 5,
+          hold: 0,
+          to_buy: c.left - 5,
+          by_carrier: { [IDS[0]]: 5, [IDS[1]]: 0 },
+        },
+        ...rest,
+      ];
+      return {
+        ...base,
+        carriers: [
+          {
+            carrier_id: IDS[0],
+            callsign: 'ABC-011',
+            commander_name: 'Test Commander One',
+            counted_t: 100,
+            capacity_t: 25000,
+          },
+          { carrier_id: IDS[1], callsign: 'ABC-012', counted_t: 50 },
+        ],
+        together: tableOf(goods, 257),
+      };
+    }
+
+    it('shows a column for each carrier, headed by the commander or call sign', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(twoCarriers());
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const heads = within(table).getAllByTestId('haul-carrier-head');
+      expect(heads).toHaveLength(2);
+      expect(heads[0]).toHaveTextContent('Test Commander One');
+      expect(heads[0]).toHaveTextContent('ABC-011');
+      expect(heads[1]).toHaveTextContent('ABC-012');
+      expect(within(table).queryByText('On your carrier')).toBeNull();
+      // One cell for each carrier in each row of goods.
+      const rows = within(table).getAllByRole('row');
+      expect(within(rows[1]).getAllByTestId('haul-carrier-cell')).toHaveLength(
+        2,
+      );
+    });
+
+    it('tags a good only the two carriers together cover as Split, one carrier alone as Covered', async () => {
+      const answer = twoCarriers();
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const [a, b] = answer.together.goods;
+      const rowOf = (name: string | null | undefined) =>
+        within(table).getByRole('row', { name: new RegExp(`^${name}`) });
+      expect(within(rowOf(a.name)).getByText('Covered')).toBeInTheDocument();
+      expect(within(rowOf(a.name)).queryByTestId('haul-split-mark')).toBeNull();
+      expect(
+        within(rowOf(b.name)).getByTestId('haul-split-mark'),
+      ).toHaveTextContent('Split');
+      expect(within(rowOf(b.name)).queryByText('Covered')).toBeNull();
+      expect(screen.getByTestId('haul-legend')).toHaveTextContent('Split');
+    });
+
+    it('keeps the single carrier column when only one carrier is counted', async () => {
+      const answer = twoCarriers();
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        carriers: [answer.carriers![0]],
+      });
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      expect(within(table).getByText('On your carrier')).toBeInTheDocument();
+      expect(within(table).queryAllByTestId('haul-carrier-head')).toHaveLength(
+        0,
+      );
+      expect(within(table).queryByTestId('haul-split-mark')).toBeNull();
+    });
+
+    it('keeps the single carrier column when the site names no carriers (an older answer)', async () => {
+      const answer = twoCarriers();
+      const { carriers: _carriers, ...older } = answer;
+      void _carriers;
+      vi.mocked(api.getHaul).mockResolvedValue(older as HaulAnswer);
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      expect(within(table).getByText('On your carrier')).toBeInTheDocument();
+    });
+  });
+
   describe('typing what is on the carrier', () => {
     const withCarrier = (): HaulAnswer => ({
       ...answerFor(257),

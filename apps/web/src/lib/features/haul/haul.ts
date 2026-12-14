@@ -4,6 +4,7 @@
 import type {
   CarrierFigure,
   HaulBuild,
+  HaulCarrier,
   HaulGood,
   HaulTable,
 } from '$lib/api/client';
@@ -206,6 +207,41 @@ export function pluginLine(
       : `Your plugin reported ${ago}.`,
     quiet,
   };
+}
+
+/** The carriers that get a column each: two or more, as the site lists them.
+ * With one (or none) the page keeps its single "On your carrier" column. */
+export function carrierColumns(
+  carriers: readonly HaulCarrier[] | null | undefined,
+): HaulCarrier[] {
+  return carriers && carriers.length >= 2 ? [...carriers] : [];
+}
+
+/** What a column is headed with: the commander's name, else the carrier's
+ * call sign (the commander is only known once the plugin has sent a status
+ * line since the site learned to note it), else its place in the list. */
+export function carrierLabel(carrier: HaulCarrier, index: number): string {
+  return carrier.commander_name || carrier.callsign || `Carrier ${index + 1}`;
+}
+
+/** How much of a good one carrier holds. */
+export function onCarrier(good: HaulGood, carrier: HaulCarrier): number {
+  return good.by_carrier?.[carrier.carrier_id] ?? 0;
+}
+
+/** A good that is covered, but only by both carriers (and maybe the hold):
+ * no one carrier holds all that is left of it, and more than one holds some.
+ * The page tags it so a member knows it takes a stop at each carrier. */
+export function isSplit(
+  good: HaulGood,
+  carriers: readonly HaulCarrier[],
+): boolean {
+  if (carriers.length < 2 || !isCovered(good)) return false;
+  const held = carriers.map((carrier) => onCarrier(good, carrier));
+  return (
+    held.filter((tonnes) => tonnes > 0).length >= 2 &&
+    Math.max(...held) < good.left
+  );
 }
 
 export function showsHold(table: HaulTable): boolean {

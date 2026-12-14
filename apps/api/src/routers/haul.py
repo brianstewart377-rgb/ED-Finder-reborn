@@ -34,6 +34,7 @@ from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import builds, carrier, sellers
+from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
@@ -54,6 +55,9 @@ class HaulGood(BaseModel):
     carrier: Optional[int] = None
     hold: Optional[int] = None
     to_buy: int
+    # What each counted carrier holds of this good, keyed by the carrier's
+    # number as text. Splits "carrier" up; empty when no carrier is counted.
+    by_carrier: dict[str, int] = Field(default_factory=dict)
 
 
 class HaulTable(BaseModel):
@@ -87,6 +91,21 @@ class HaulBuild(BaseModel):
     mine: bool = True
 
 
+class HaulCarrier(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The carrier's number is text, like a system's, for JavaScript's sake;
+    # "by_carrier" on each good is keyed by it.
+    carrier_id: str
+    callsign: Optional[str] = None
+    # The commander it belongs to, when known.
+    commander_name: Optional[str] = None
+    # What Haul counts aboard, in tonnes.
+    counted_t: int
+    # What the carrier can hold, when known.
+    capacity_t: Optional[int] = None
+
+
 class HaulAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -104,11 +123,14 @@ class HaulAnswer(BaseModel):
     claims_known: bool = False
     # When the member's plugin last reached the site; None if it never has.
     plugin_seen_at: Optional[datetime] = None
+    # The carriers Haul counts, so the page can show one column each.
+    carriers: list[HaulCarrier] = Field(default_factory=list)
 
 
 def _good(good: builds.Good) -> HaulGood:
     return HaulGood(symbol=good.symbol, name=good.name, required=good.required, provided=good.provided,
-                    left=good.left, carrier=good.carrier, hold=good.hold, to_buy=good.to_buy)
+                    left=good.left, carrier=good.carrier, hold=good.hold, to_buy=good.to_buy,
+                    by_carrier={str(number): tonnes for number, tonnes in good.by_carrier.items()})
 
 
 def _table(found: builds.Table) -> HaulTable:
@@ -136,6 +158,8 @@ async def get_haul(
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
         found = await builds.load(conn, user.account_id, galaxy, only)
+        names = {c["journal_fid"]: c["commander_name"]
+                 for c in await verified_commanders(conn, user.account_id)} if found.carriers else {}
     return HaulAnswer(
         hold_size_t=found.hold_size_t, hold_size_at=found.hold_size_at, hold_at=found.hold_at,
         carrier_at=found.carrier_at,
@@ -147,7 +171,11 @@ async def get_haul(
                           progress=build.progress, needs=_table(build.table), mine=build.mine)
                 for build in found.builds],
         together=_table(found.together), claims_known=found.claims_known,
-        plugin_seen_at=found.plugin_seen_at)
+        plugin_seen_at=found.plugin_seen_at,
+        carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
+                              commander_name=names.get(one.journal_fid) if one.journal_fid else None,
+                              counted_t=one.counted_t, capacity_t=one.capacity_t)
+                  for one in found.carriers])
 
 
 class HaulSite(BaseModel):

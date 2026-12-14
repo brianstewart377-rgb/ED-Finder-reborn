@@ -43,6 +43,9 @@ class Good:
     carrier: Optional[int]
     hold: Optional[int]
     to_buy: int
+    # What each carrier Haul counts holds of this good, by carrier number.
+    # Empty until the carriers' figures are known.
+    by_carrier: Mapping[int, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -53,6 +56,21 @@ class Table:
     trips: Optional[int] = None
     # Goods the site has all of: shown struck through, never counted.
     delivered: list[Good] = field(default_factory=list)
+
+
+@dataclass
+class CarrierShare:
+    """One of the member's carriers that Haul counts (it has a starting figure
+    from the game's own list or typed by the member)."""
+    carrier_id: int
+    callsign: Optional[str]
+    # The commander it belongs to, once known (migration 039 and a status line
+    # or list since); None before.
+    journal_fid: Optional[str]
+    # What Haul counts aboard, in tonnes, of every good.
+    counted_t: int
+    # How much it can hold, when known.
+    capacity_t: Optional[int]
 
 
 @dataclass
@@ -106,6 +124,8 @@ class Haul:
     # When the member's plugin last reached the site: the newest use of any of
     # their live keys (noted at most every few minutes), or None if never.
     plugin_seen_at: Optional[datetime] = None
+    # The carriers Haul counts, one entry each, in a steady order.
+    carriers: list[CarrierShare] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -142,11 +162,14 @@ def trips(left_t: int, hold_size_t: Optional[int]) -> Optional[int]:
 
 def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
           carrier: Optional[Mapping[str, int]], hold: Optional[Mapping[str, int]],
-          hold_size_t: Optional[int]) -> Table:
+          hold_size_t: Optional[int],
+          per_carrier: Optional[Mapping[int, Mapping[str, int]]] = None) -> Table:
     """The goods still needed, biggest first. ``needs`` holds each good's
     symbol, required and provided; ``carrier`` and ``hold`` are None when not
     known, so their columns stay empty and nothing is taken off. A good the
-    site has all of goes in ``delivered`` instead, by name, and is not counted."""
+    site has all of goes in ``delivered`` instead, by name, and is not counted.
+    ``per_carrier`` is each counted carrier's own stock (carrier number, then
+    good); it only splits ``carrier`` up and changes no figure."""
     goods = []
     delivered = []
     for need in needs:
@@ -160,7 +183,8 @@ def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
         on_carrier = None if carrier is None else int(carrier.get(symbol, 0))
         in_hold = None if hold is None else int(hold.get(symbol, 0))
         to_buy = max(0, left - (on_carrier or 0) - (in_hold or 0))
-        goods.append(Good(symbol, names.get(symbol), required, provided, left, on_carrier, in_hold, to_buy))
+        split = {} if not per_carrier else {number: int(stock.get(symbol, 0)) for number, stock in per_carrier.items()}
+        goods.append(Good(symbol, names.get(symbol), required, provided, left, on_carrier, in_hold, to_buy, split))
     goods.sort(key=lambda good: (-good.left, good.name or good.symbol))
     delivered.sort(key=lambda good: good.name or good.symbol)
     left_t = sum(good.left for good in goods)
@@ -273,6 +297,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         " WHERE owner_account_id = $1 AND total_cargo_t IS NOT NULL", account_id)
     total_t = sum(int(row["total_cargo_t"]) for row in totals) if totals else None
     total_at = max(row["total_seen_at"] for row in totals) if totals else None
+    per_carrier, shares = await _carriers(conn, account_id, based)
 
     plugin_seen_at = await conn.fetchval(
         "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
@@ -291,14 +316,44 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
-              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t),
+              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t, per_carrier),
               claimed is None or row["system_id64"] is None or row["system_id64"] in claimed)
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones
                                if counted is None or row["market_id"] in counted]),
-                     names, carrier, hold, hold_size_t)
+                     names, carrier, hold, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
-                carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at)
+                carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at,
+                carriers=shares)
+
+
+async def _carriers(conn: Any, account_id: uuid.UUID, based: str) -> tuple[dict[int, dict[str, int]], list[CarrierShare]]:
+    """Each counted carrier's own stock, and a line about each. The owner and
+    the room come from columns that migration 039 adds: until it is applied
+    they are None and the page labels a carrier by its call sign."""
+    from . import carrier as carrier_rows  # carrier.py is the writer of these rows
+
+    rows = await conn.fetch(
+        "SELECT carrier_id, symbol, tonnes FROM v3_private.haul_carrier_stock "
+        " WHERE owner_account_id = $1 AND carrier_id IN (" + based + ")", account_id)
+    per_carrier: dict[int, dict[str, int]] = {}
+    for row in rows:
+        per_carrier.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
+    if not per_carrier:
+        return {}, []
+    extra = ", journal_fid, cargo_capacity_t" if await carrier_rows.has_owner_and_room(conn) else ""
+    info = {int(row["carrier_id"]): row for row in await conn.fetch(
+        "SELECT carrier_id, callsign" + extra + " FROM v3_private.haul_carrier "
+        " WHERE owner_account_id = $1 AND carrier_id = ANY($2::bigint[])", account_id, list(per_carrier))}
+    shares = []
+    for number in sorted(per_carrier):
+        row = info.get(number)
+        shares.append(CarrierShare(
+            number, row["callsign"] if row else None,
+            row["journal_fid"] if row and extra else None,
+            sum(per_carrier[number].values()),
+            row["cargo_capacity_t"] if row and extra else None))
+    return per_carrier, shares
 
 
 def _json(value: Any) -> Any:
