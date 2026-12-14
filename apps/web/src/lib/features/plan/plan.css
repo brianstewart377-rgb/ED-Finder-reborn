@@ -897,15 +897,16 @@
   .plan-columns {
     grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   }
-  .system-pane,
-  .build-order-pane {
-    max-height: calc(100dvh - 22rem);
-    overflow: auto;
-    scrollbar-gutter: stable;
-  }
+  /* The page scrolls as one, as on Raven Colonial: the system and the build
+     order are not boxes with a scroll bar of their own. Only the summary,
+     which stays beside them, scrolls inside itself when it is taller than
+     the window. */
   .summary-pane {
     position: sticky;
     top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    scrollbar-gutter: stable;
   }
 }
 @media (prefers-reduced-motion: reduce) {
