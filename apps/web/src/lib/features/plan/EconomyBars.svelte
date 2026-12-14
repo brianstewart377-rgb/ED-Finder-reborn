@@ -62,18 +62,16 @@
   );
   /** Ports of the same name often carry the same note: said once, with how many. */
   const noteLines = $derived.by(() => {
-    const lines = new Map<
-      string,
-      { who: string; message: string; count: number }
-    >();
+    const lines: { who: string; message: string; count: number }[] = [];
     for (const note of grouped?.listed ?? []) {
       const who = note.site_id ? siteNames[note.site_id] || note.site_id : '';
-      const key = `${who}\u0000${note.message}`;
-      const line = lines.get(key);
+      const line = lines.find(
+        (one) => one.who === who && one.message === note.message,
+      );
       if (line) line.count += 1;
-      else lines.set(key, { who, message: note.message, count: 1 });
+      else lines.push({ who, message: note.message, count: 1 });
     }
-    return [...lines.values()];
+    return lines;
   });
 </script>
 
