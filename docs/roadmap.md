@@ -549,7 +549,9 @@ system and the build order no longer sit in boxes with a scroll bar of their
 own; the page scrolls as one, and only the summary, which stays beside it,
 scrolls inside itself when it is taller than the window. Also on 14 December,
 "Choose another system" sits on the same line as the system's id, and the
-title area takes less height. Also: the economies panel leads with the bars,
+title area takes less height; the bar above the header that says "Selected
+system ... Open plan" is no longer shown on a plan, which is that system's
+plan already (it still shows on the list of plans). Also: the economies panel leads with the bars,
 and the rule notes fold into a closed "Notes on how these figures are worked
 out" below them (the same note for several ports of one name is said once);
 the system map labels a body by its short name, not the system's name again;

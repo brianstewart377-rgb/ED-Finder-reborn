@@ -139,6 +139,18 @@ describe('AppShell selection hydration', () => {
     expect(chip).toHaveTextContent(`Selected system ${selectedId}`);
   });
 
+  it("leaves the bar out on a system's plan, which already shows that system, but not on the list of plans", async () => {
+    mount(`/explore?selected=${selectedId}`);
+    await screen.findByTestId('selected-system-context');
+    restore(`/plan?system=${selectedId}`);
+    await waitFor(() =>
+      expect(screen.queryByTestId('selected-system-context')).toBeNull(),
+    );
+    expect(screen.getByText('Shell content')).toBeInTheDocument();
+    restore('/plan?choose=1');
+    await screen.findByTestId('selected-system-context');
+  });
+
   it('opens explicit detail without creating a passive selection', async () => {
     selectedSystem.set(selectedId);
     mount(`/explore?system=${inspectedId}`);
