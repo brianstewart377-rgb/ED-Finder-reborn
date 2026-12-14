@@ -13,6 +13,7 @@
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
+  import { carrierRoom } from './carrier-fit';
   import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
   import HaulSidePanel from './HaulSidePanel.svelte';
@@ -136,6 +137,10 @@
   const carrierColumn = $derived(table ? showsCarrier(table) : false);
   // Two or more carriers: a column each, headed by the commander's name.
   const splitCarriers = $derived(carrierColumns(answer?.carriers));
+  // With one carrier the column has one heading, and its room goes there.
+  const onlyCarrierRoom = $derived(
+    answer?.carriers?.length === 1 ? carrierRoom(answer.carriers[0]) : null,
+  );
   const carrierSpan = $derived(
     carrierColumn ? Math.max(1, splitCarriers.length) : 0,
   );
@@ -665,6 +670,7 @@
                       <th scope="col">Still needed</th>
                       {#if carrierColumn && splitCarriers.length > 0}
                         {#each splitCarriers as one, index (one.carrier_id)}
+                          {@const room = carrierRoom(one)}
                           <th
                             scope="col"
                             class="haul-carrier-head"
@@ -674,11 +680,19 @@
                               index,
                             )}{#if one.commander_name && one.callsign}<span
                                 class="haul-carrier-sub">{one.callsign}</span
+                              >{/if}{#if room !== null}<span
+                                class="haul-carrier-room"
+                                data-testid="haul-carrier-room"
+                                >{tonnes(room)} free</span
                               >{/if}</th
                           >
                         {/each}
                       {:else if carrierColumn}<th scope="col"
-                          >On your carrier</th
+                          >On your carrier{#if onlyCarrierRoom !== null}<span
+                              class="haul-carrier-room"
+                              data-testid="haul-carrier-room"
+                              >{tonnes(onlyCarrierRoom)} free</span
+                            >{/if}</th
                         >{/if}
                       {#if holdColumn}<th scope="col">In your hold</th>{/if}
                       {#if buyColumn}<th scope="col">Still to buy</th>{/if}
@@ -1124,6 +1138,15 @@
     display: block;
     font-weight: 400;
     font-size: 0.8em;
+    color: var(--text-muted);
+  }
+  /* The room a carrier has left: a figure with a unit, so it keeps its
+     lower-case "t" instead of the heading's capitals. */
+  .haul-carrier-room {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9em;
+    text-transform: none;
     color: var(--text-muted);
   }
   .haul-row-covered th[scope='row'] {

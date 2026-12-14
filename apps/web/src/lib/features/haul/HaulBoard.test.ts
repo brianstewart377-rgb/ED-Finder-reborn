@@ -1458,6 +1458,19 @@ describe('the Haul page', () => {
       );
     });
 
+    it('says how much room each carrier has left under its heading, when Haul knows it', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(twoCarriers());
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const heads = within(table).getAllByTestId('haul-carrier-head');
+      // The first carrier can hold 25,000 t and Haul counts 100 t aboard.
+      expect(
+        within(heads[0]).getByTestId('haul-carrier-room'),
+      ).toHaveTextContent('24,900 t free');
+      // The second has no size yet: nothing is said rather than a guess.
+      expect(within(heads[1]).queryByTestId('haul-carrier-room')).toBeNull();
+    });
+
     it('tags a good only the two carriers together cover as Split, one carrier alone as Covered', async () => {
       const answer = twoCarriers();
       vi.mocked(api.getHaul).mockResolvedValue(answer);
@@ -1488,6 +1501,10 @@ describe('the Haul page', () => {
         0,
       );
       expect(within(table).queryByTestId('haul-split-mark')).toBeNull();
+      // Its room is under the one heading.
+      expect(within(table).getByTestId('haul-carrier-room')).toHaveTextContent(
+        '24,900 t free',
+      );
     });
 
     it('keeps the single carrier column when the site names no carriers (an older answer)', async () => {
