@@ -408,6 +408,14 @@ describe('Raven layout import', () => {
     expect(screen.queryByText('Import notes (1)')).not.toBeInTheDocument();
     expect(buildOrderTab()).toHaveAccessibleName('Build order');
     expect(buildOrderTab()).toHaveTextContent('(3)');
+    // The Summary says which body the build in progress is on, shortened by
+    // the system's name.
+    expect(
+      within(screen.getByRole('complementary', { name: 'Summary' })).getByRole(
+        'button',
+        { name: 'Building: Echo Relay, A' },
+      ),
+    ).toBeInTheDocument();
   });
 
   it('refuses a different system before confirmation and preserves the current plan', async () => {

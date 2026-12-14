@@ -70,6 +70,10 @@
 
   let answer = $state<HaulAnswer | null>(null);
   let loading = $state(false);
+  // True from a tick (or showing other sites) until the site has added the
+  // builds up again, so a table that is still the old one is not read as the
+  // new total.
+  let adding = $state(false);
   let notReady = $state(false);
   let problem = $state<string | null>(null);
   let chosen = $state<number | 'all'>('all');
@@ -204,7 +208,12 @@
       if (cause instanceof ApiError && cause.status === 503) notReady = true;
       else problem = explain(cause);
     } finally {
-      if (mine === generation && !quiet) loading = false;
+      if (mine === generation) {
+        // The newest question has been answered, whatever it was: an older
+        // Refresh it overtook is not coming back to clear its own flag.
+        adding = false;
+        loading = false;
+      }
     }
   }
 
@@ -212,12 +221,23 @@
   // when the member comes back to it, so what the plugin has just sent shows
   // without pressing Refresh. Not while they are typing in a box.
   const AGAIN_EVERY_MS = 30_000;
+  // The boxes a member types into. A tick box or a drop-down keeps the focus
+  // once it has been clicked, but nothing is being typed in it: counting those
+  // would stop the page asking again until the member clicked somewhere else.
+  const TEXT_BOXES = new Set([
+    'text',
+    'search',
+    'number',
+    'email',
+    'url',
+    'tel',
+    'password',
+  ]);
   function typing(): boolean {
     const active = document.activeElement;
     return (
-      active instanceof HTMLInputElement ||
       active instanceof HTMLTextAreaElement ||
-      active instanceof HTMLSelectElement
+      (active instanceof HTMLInputElement && TEXT_BOXES.has(active.type))
     );
   }
   function askAgain(): void {
@@ -248,6 +268,7 @@
     };
     saveChoices(storage, choices);
     const mine = ++generation;
+    adding = true;
     try {
       const next = await getHaul(undefined, countedIds(shown, choices, now));
       if (mine !== generation) return;
@@ -256,6 +277,11 @@
     } catch (cause) {
       if (mine !== generation) return;
       problem = explain(cause);
+    } finally {
+      if (mine === generation) {
+        adding = false;
+        loading = false;
+      }
     }
   }
 
@@ -283,6 +309,7 @@
     )
       chosen = 'all';
     const mine = ++generation;
+    adding = true;
     try {
       const next = await getHaul(undefined, countedIds(shown, choices, now));
       if (mine !== generation) return;
@@ -291,6 +318,11 @@
     } catch (cause) {
       if (mine !== generation) return;
       problem = explain(cause);
+    } finally {
+      if (mine === generation) {
+        adding = false;
+        loading = false;
+      }
     }
   }
 
@@ -589,6 +621,8 @@
                 {#if !chosenBuild && counted.length === 0}
                   No build is ticked. Tick the builds on the left to add them
                   up.
+                {:else if adding && !chosenBuild}
+                  Adding up…
                 {:else}
                   Nothing more is needed.
                 {/if}

@@ -693,7 +693,7 @@
     </nav>
     <div class="plan-title">
       <div>
-        <p class="eyebrow">Colony planner</p>
+        <p class="eyebrow plan-sr-only">Colony planner</p>
         <h1>{systemName}</h1>
         <p class="plan-muted plan-title-line">
           <span>ID64 <code>{systemId}</code> · Kept in this browser</span>
@@ -929,6 +929,7 @@
         onstep={jumpToStep}
         onbody={selectBody}
         onwhy={showWhy}
+        {systemName}
       />
     </div>
     <PlanSidePanel

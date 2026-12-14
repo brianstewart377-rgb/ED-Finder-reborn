@@ -59,6 +59,12 @@
   });
 
   const exploreSelection = $derived(page.url.pathname === '/explore');
+  // The plan page shows the selected system's plan itself, so a bar offering
+  // "Open plan" has nothing to add there and only pushes the plan down. The
+  // list of systems ("?choose") still gets it.
+  const planShown = $derived(
+    page.url.pathname === '/plan' && !page.url.searchParams.has('choose'),
+  );
   const urlSelection = $derived.by((): Id64 | null => {
     if (!exploreSelection) return detailId;
     const values = page.url.searchParams.getAll('selected');
@@ -119,7 +125,7 @@
 </script>
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value}
+{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value && !planShown}
   <aside class="context-chip" data-testid="selected-system-context">
     Selected system <strong
       >{selectedName.data?.name ?? $selectedSystem.value}</strong

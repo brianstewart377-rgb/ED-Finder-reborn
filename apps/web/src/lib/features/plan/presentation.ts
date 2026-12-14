@@ -8,6 +8,23 @@ export const resultLabel: Record<PlanStepV1['result'], string> = {
   IGNORED: 'Ignored',
 };
 
+/**
+ * The plan engine counts every finished site and ignores every demolished
+ * one, and a row of the build order already says Complete or Demolished.
+ * Saying Counted or Ignored as well would be the same thing twice, on most of
+ * the rows. A site that is still being built is counted but is not finished,
+ * so its label is kept.
+ */
+export function restatesStatus(
+  status: string,
+  result: PlanStepV1['result'],
+): boolean {
+  return (
+    (status === 'complete' && result === 'COUNTED') ||
+    (status === 'demolished' && result === 'IGNORED')
+  );
+}
+
 export const reasonLabels: Readonly<Record<string, string>> = {
   INSUFFICIENT_T2:
     'There are not enough Tier 2 construction points for this step.',

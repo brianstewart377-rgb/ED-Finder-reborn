@@ -474,6 +474,15 @@ What was decided on 28 November:
   transfers is now left out until a figure is typed for it or Frontier's list
   is read for that carrier (the list gives every good a figure). A carrier
   the list was read for counts as before. No table change.
+- **"Where to buy": two small accessibility faults fixed (14 December, found by
+  running an accessibility checker in a real browser over Plan and Haul).** The
+  column headings of the stations table were a hair too dim to read on the
+  panel's background (4.45 to 1, where 4.5 to 1 is the rule), and the two
+  headings "Fewest stops" and "Stations" were one level too deep once "Still to
+  buy" was folded away, so a screen reader jumped from the panel's heading over
+  a level. Both are fixed; the Plan page, and the Explore, Find, Inspect and
+  Plan journeys, had no faults. Looks and wording are otherwise unchanged. No table
+  change.
 - **Plugin 0.4.2: four ways it could lose events (14 December, found by reading
   the plugin against the owner's real journals).** (1) A journal file the game
   had not written to for two hours was never looked at again, so a game left
@@ -491,6 +500,18 @@ What was decided on 28 November:
   sent (opening Carrier Management), so transfers before that are lost; the
   game's CarrierLocation line, written at the start of most sessions, names the
   member's carrier and could stand in for it.
+- **Plugin 0.4.3: the window says when the site refused events (14 December,
+  found by a second reading of what was merged that day).** The window said
+  "Sent" whenever the site answered OK, even when the site had refused some or
+  all of the events (a PC whose clock is days fast, an event it cannot read),
+  and a refused event is never sent again, so the loss was silent. The
+  window now adds how many were refused, a running total like the count of
+  events sent ("Sent 12 events · 14:05 · 3 refused, see EDMC's log"), and the
+  log gives the first three reasons the site gave. The count in "Sent" no
+  longer includes refused events. Members need the new
+  plugin file; the site's side is unchanged (its answer already carried the
+  count and the reasons), and an older site, which has no count, is read as
+  "none refused".
 - **The carrier reader tries again, and waits longer for Frontier (14
   December).** A read that stopped part-way (something broke, the pass took
   too long, a deploy restarted the API) was never tried again until the
@@ -568,12 +589,18 @@ system and the build order no longer sit in boxes with a scroll bar of their
 own; the page scrolls as one, and only the summary, which stays beside it,
 scrolls inside itself when it is taller than the window. Also on 14 December,
 "Choose another system" sits on the same line as the system's id, and the
-title area takes less height. Also: the economies panel leads with the bars,
+title area takes less height; the bar above the header that says "Selected
+system ... Open plan" is no longer shown on a plan, which is that system's
+plan already (it still shows on the list of plans). Also: the economies panel leads with the bars,
 and the rule notes fold into a closed "Notes on how these figures are worked
 out" below them (the same note for several ports of one name is said once);
 the system map labels a body by its short name, not the system's name again;
 and a row of the build order shows what a build costs or earns only when that
-is something. Still to do, from a look at Raven's own
+is something. On a wide screen the top of the page is two short lines: the
+system's name with its id and "Choose another system" beside it, and the page's
+own label ("Colony planner") is left to screen readers, as the menu already
+says which page this is. On a phone those wrap, but the top still takes about a
+fifth less height than before. Still to do, from a look at Raven's own
 screens: one toolbar, a card for the selected site, the build order as a
 slide-out, and a card for a body with "Add a build here". Nothing is copied
 from Raven's code; ideas only.

@@ -157,6 +157,10 @@ describe('choosing a system', () => {
     expect(
       screen.getByRole('link', { name: 'Choose another system' }),
     ).toHaveAttribute('href', '/plan?choose=1');
+    // The page's label is kept for screen readers only: the menu and the
+    // breadcrumb already say which page this is, and the system's name is the
+    // heading, so the label does not take a line of its own.
+    expect(screen.getByText('Colony planner')).toHaveClass('plan-sr-only');
     first.unmount();
     renderPage('?choose=1');
     expect(

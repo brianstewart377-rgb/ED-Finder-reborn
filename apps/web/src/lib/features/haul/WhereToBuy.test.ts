@@ -509,9 +509,16 @@ describe('where to buy', () => {
         `Still to buy: ${toBuy.length} goods, ${total.toLocaleString()} t`,
       ),
     ).toBeTruthy();
-    // The goods are still there to be read once it is opened.
-    for (const want of toBuy)
-      expect(folded).toHaveTextContent(want.name ?? want.symbol);
+    // The goods are in it, out of sight until it is opened with its summary.
+    const names = toBuy.map((want) => want.name ?? want.symbol);
+    for (const name of names)
+      expect(within(folded).getByText(name)).not.toBeVisible();
+    await fireEvent.click(
+      within(folded).getByText(/^Still to buy: \d+ goods?, /),
+    );
+    expect(folded.open).toBe(true);
+    for (const name of names)
+      expect(within(folded).getByText(name)).toBeVisible();
   });
 
   it('can list the nearest first, and back to the most goods', async () => {
@@ -596,6 +603,23 @@ describe('where to buy', () => {
         answer.not_covered[0].name ?? answer.not_covered[0].symbol,
       );
     else expect(screen.queryByTestId('haul-not-covered')).toBeNull();
+  });
+
+  it('names the answers one level under the panel’s own heading, skipping none', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    // Once there is an answer "Still to buy" is folded away, so the answers are
+    // the first headings seen under the panel's own. A screen reader that jumps
+    // by heading level must not meet a level-four heading straight after a
+    // level-two one.
+    expect(answer.stops.length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('heading', { name: 'Fewest stops', level: 3 }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Stations', level: 3 }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 4 })).toBeNull();
   });
 
   it('sends the options picked, and remembers them and the answer next time', async () => {
