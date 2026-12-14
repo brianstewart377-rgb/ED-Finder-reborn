@@ -455,6 +455,15 @@ What was decided on 28 November:
   transfers is now left out until a figure is typed for it or Frontier's list
   is read for that carrier (the list gives every good a figure). A carrier
   the list was read for counts as before. No table change.
+- **"Where to buy": two small accessibility faults fixed (14 December, found by
+  running an accessibility checker in a real browser over Plan and Haul).** The
+  column headings of the stations table were a hair too dim to read on the
+  panel's background (4.45 to 1, where 4.5 to 1 is the rule), and the two
+  headings "Fewest stops" and "Stations" were one level too deep once "Still to
+  buy" was folded away, so a screen reader jumped from the panel's heading over
+  a level. Both are fixed; Plan, and the Explore, Find, Inspect and Plan
+  journeys, had no faults. Looks and wording are otherwise unchanged. No table
+  change.
 - **Plugin 0.4.2: four ways it could lose events (14 December, found by reading
   the plugin against the owner's real journals).** (1) A journal file the game
   had not written to for two hours was never looked at again, so a game left

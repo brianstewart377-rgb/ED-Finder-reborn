@@ -362,7 +362,7 @@
           pad, fewer limits, or showing old markets.
         </p>
       {:else}
-        <h4>Fewest stops</h4>
+        <h3 class="result-heading">Fewest stops</h3>
         <p class="state-copy">
           These stations, nearest first, cover the most of what is still to buy.
         </p>
@@ -400,7 +400,7 @@
 
       {#if stations.length > 0}
         <div class="stations-head">
-          <h4>Stations</h4>
+          <h3 class="result-heading">Stations</h3>
           <div role="group" aria-label="Order the stations">
             <button
               type="button"
@@ -585,12 +585,15 @@
 </section>
 
 <style>
-  .where-to-buy h3,
-  .where-to-buy h4 {
+  .where-to-buy h3 {
     margin: 0 0 0.4rem;
   }
-  .where-to-buy h4 {
+  /* The answers (the fewest stops, the stations) are headings at the same
+     level as "Still to buy", straight under the panel's own heading, so no
+     level is skipped; they keep the size they had as level-four headings. */
+  .where-to-buy .result-heading {
     margin-top: 1.25rem;
+    font-size: 1rem;
   }
   .buying {
     margin-bottom: 1rem;
@@ -697,7 +700,7 @@
     gap: 0.5rem 1.25rem;
     margin-top: 1rem;
   }
-  .stations-head h4 {
+  .stations-head .result-heading {
     margin: 0;
   }
   .stations-head [role='group'] {
@@ -720,7 +723,7 @@
     vertical-align: top;
   }
   .haul-stations thead th {
-    color: var(--text-dim);
+    color: var(--text-muted);
     font-size: 0.8rem;
     text-transform: uppercase;
   }
@@ -774,7 +777,7 @@
     vertical-align: top;
   }
   .haul-sellers thead th {
-    color: var(--text-dim);
+    color: var(--text-muted);
     font-size: 0.8rem;
     text-transform: uppercase;
   }
