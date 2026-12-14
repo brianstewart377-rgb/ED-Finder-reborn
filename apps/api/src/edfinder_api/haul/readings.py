@@ -19,10 +19,15 @@ The hold size comes from the newest ``Loadout`` of a ship with a cargo hold
 hold (a fighter, or a combat ship with none fitted) leaves it as it is, so
 trips are still counted at the member's hauler. So does a ship whose hold is
 under ``HAULER_HOLD_T`` while the size kept is a hauler's: trips are never
-counted at a Viper's 6 t because its ``Loadout`` was the last one written. An
-older ``Loadout`` never replaces a newer one, so "send past journals" can send
-old ones safely. (The size is kept for the whole account. A size for each
-commander needs a column the tables do not have yet.)
+counted at a Viper's 6 t because its ``Loadout`` was the last one written. A
+hauler's size is kept before a smaller ship's whatever their times (so "send
+past journals" corrects a size that a small ship set first), and between two
+of the same kind the newer ``Loadout`` is kept and an older one never replaces
+it, so "send past journals" can send old ones safely. The size is kept for the
+whole account, and, once migration 040 has made the table for it, for each
+commander too (the plugin sends every batch as one commander, by the journal's
+FID), by the same rules, so that two commanders who fly different ships each
+have a size of their own.
 
 The member's own fleet carrier is kept from ``CarrierStats`` and
 ``CargoTransfer`` (haul/carrier.py, step 7), and from the game's own list of the
@@ -389,7 +394,12 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
         outcome.repeated += len(loadouts) - 1
         haulers = [loadout for loadout in loadouts if loadout[1] >= HAULER_HOLD_T]
         moment, size = (haulers or loadouts)[-1]
-        if await _keep_hold_size(conn, account_id, size, moment):
+        # The batch is one commander's, so the size is theirs as well as the account's.
+        kept = await _keep_hold_size(conn, account_id, size, moment)
+        if journal_fid is not None and await has_commander_ship(conn):
+            if await _keep_commander_hold_size(conn, account_id, journal_fid, size, moment):
+                kept = True
+        if kept:
             outcome.kept += 1
         else:
             outcome.repeated += 1
@@ -398,19 +408,58 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
 
 
 async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:
-    """Keep the hold size unless the member's ship row has one from a
-    Loadout as new or newer, or has a hauler's and this is a smaller ship's."""
+    """Keep the hold size when the member's ship row has none; or this is a
+    hauler's and the row's is a smaller ship's, whatever their times; or both
+    are haulers' or both are smaller ships' and this Loadout is the newer. A
+    smaller ship's never replaces a hauler's."""
     return bool(await conn.fetchval(
         """
         INSERT INTO v3_private.haul_ship AS ship (owner_account_id, hold_size_t, hold_size_at)
         VALUES ($1, $2, $3)
         ON CONFLICT (owner_account_id) DO UPDATE
            SET hold_size_t = excluded.hold_size_t, hold_size_at = excluded.hold_size_at
-         WHERE (ship.hold_size_at IS NULL OR ship.hold_size_at < excluded.hold_size_at)
-           AND NOT (ship.hold_size_t >= $4::integer AND excluded.hold_size_t < $4::integer)
+         WHERE ship.hold_size_at IS NULL
+            OR (excluded.hold_size_t >= $4::integer AND ship.hold_size_t < $4::integer)
+            OR ((excluded.hold_size_t >= $4::integer) = (ship.hold_size_t >= $4::integer)
+                AND ship.hold_size_at < excluded.hold_size_at)
         RETURNING true
         """,
         account_id, size, moment, HAULER_HOLD_T))
+
+
+_COMMANDER_SHIP = False
+
+
+async def has_commander_ship(conn: Any) -> bool:
+    """Whether migration 040 has made the table of each commander's hold size.
+    Asked before anything is written to it or read from it, so a build that is
+    live before the migration is applied keeps working as it did. Once yes,
+    always yes."""
+    global _COMMANDER_SHIP
+    if not _COMMANDER_SHIP:
+        _COMMANDER_SHIP = bool(await conn.fetchval(
+            "SELECT to_regclass('v3_private.haul_commander_ship') IS NOT NULL"))
+    return _COMMANDER_SHIP
+
+
+async def _keep_commander_hold_size(conn: Any, account_id: uuid.UUID, journal_fid: str,
+                                    size: int, moment: datetime) -> bool:
+    """The same rule as ``_keep_hold_size``, for one commander's own row (which
+    starts empty, so a smaller ship can be the first one it sees: a hauler's
+    Loadout then replaces it however old it is)."""
+    return bool(await conn.fetchval(
+        """
+        INSERT INTO v3_private.haul_commander_ship AS ship
+               (owner_account_id, journal_fid, hold_size_t, hold_size_at)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (owner_account_id, journal_fid) DO UPDATE
+           SET hold_size_t = excluded.hold_size_t, hold_size_at = excluded.hold_size_at
+         WHERE (excluded.hold_size_t >= $5::integer AND ship.hold_size_t < $5::integer)
+            OR ((excluded.hold_size_t >= $5::integer) = (ship.hold_size_t >= $5::integer)
+                AND ship.hold_size_at < excluded.hold_size_at)
+        RETURNING true
+        """,
+        account_id, journal_fid, size, moment, HAULER_HOLD_T))
 
 
 async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site]) -> bool:

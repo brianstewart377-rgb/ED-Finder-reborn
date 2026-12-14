@@ -112,6 +112,17 @@ class HaulCarrier(BaseModel):
     capacity_t: Optional[int] = None
 
 
+class HaulCommanderHold(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The commander's name, when it is known.
+    commander_name: Optional[str] = None
+    # The hold size of the commander's newest ship with a cargo hold, in
+    # tonnes, and when that ship was seen.
+    hold_size_t: int
+    hold_size_at: datetime
+
+
 class HaulAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -131,6 +142,10 @@ class HaulAnswer(BaseModel):
     plugin_seen_at: Optional[datetime] = None
     # The carriers Haul counts, so the page can show one column each.
     carriers: list[HaulCarrier] = Field(default_factory=list)
+    # Each of the member's commanders that has a hold size of their own, in
+    # the order of their names (the same each time, whoever signed in last), so
+    # the page can count trips at each.
+    commanders: list[HaulCommanderHold] = Field(default_factory=list)
 
 
 def _good(good: builds.Good) -> HaulGood:
@@ -164,8 +179,9 @@ async def get_haul(
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
         found = await builds.load(conn, user.account_id, galaxy, only)
-        names = {c["journal_fid"]: c["commander_name"]
-                 for c in await verified_commanders(conn, user.account_id)} if found.carriers else {}
+        linked = await verified_commanders(conn, user.account_id) if found.carriers or found.commanders else []
+    names = {c["journal_fid"]: c["commander_name"] for c in linked}
+    holds = {one.journal_fid: one for one in found.commanders}
     return HaulAnswer(
         hold_size_t=found.hold_size_t, hold_size_at=found.hold_size_at, hold_at=found.hold_at,
         carrier_at=found.carrier_at,
@@ -181,7 +197,12 @@ async def get_haul(
         carriers=[HaulCarrier(carrier_id=str(one.carrier_id), callsign=one.callsign,
                               commander_name=names.get(one.journal_fid) if one.journal_fid else None,
                               counted_t=one.counted_t, capacity_t=one.capacity_t)
-                  for one in found.carriers])
+                  for one in found.carriers],
+        commanders=[HaulCommanderHold(commander_name=c["commander_name"],
+                                      hold_size_t=holds[c["journal_fid"]].hold_size_t,
+                                      hold_size_at=holds[c["journal_fid"]].hold_size_at)
+                    for c in sorted(linked, key=lambda c: ((c["commander_name"] or "").casefold(), c["journal_fid"]))
+                    if c["journal_fid"] in holds])
 
 
 class HaulSite(BaseModel):

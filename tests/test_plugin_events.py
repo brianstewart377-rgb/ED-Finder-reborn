@@ -123,10 +123,42 @@ async def link_the_commanders(connection):
         await pool.close()
 
 
+# A second commander on MINE's account, as an account with two commanders has.
+SECOND_FID = "F1000013"
+
+
+async def link_another_commander(connection, fid, name):
+    pool = await the_apis_own_pool(connection)
+    try:
+        async with pool.acquire() as conn, conn.transaction():
+            await associate_verified_commander(
+                conn, account_id=MINE, issuer=ISSUER, fid=fid, verified_at=datetime.now(timezone.utc),
+                commander_name=name)
+    finally:
+        await pool.close()
+
+
+@pytest.fixture
+def two_commanders(database):
+    """The ``database`` fixture, and MINE's account with a second commander linked
+    (named "Test Commander Two") until the test is over."""
+    asyncio.run(link_another_commander(database, SECOND_FID, "Test Commander Two"))
+    try:
+        yield database
+    finally:
+        database.execute(
+            "DELETE FROM v3_identity.account_commander_access WHERE account_id = %s AND commander_id IN "
+            "(SELECT commander_id FROM v3_identity.commander_external_identity WHERE subject = %s)",
+            (MINE, SECOND_FID))
+        database.execute("DELETE FROM v3_identity.commander_external_identity WHERE subject = %s", (SECOND_FID,))
+        database.execute("DELETE FROM v3_identity.commander WHERE commander_name = 'Test Commander Two'")
+
+
 @pytest.fixture
 def database(events_database):
     events_database.execute("DELETE FROM v3_private.haul_site_reading")
     events_database.execute("DELETE FROM v3_private.haul_ship")
+    events_database.execute("DELETE FROM v3_private.haul_commander_ship")
     events_database.execute("DELETE FROM v3_identity.plugin_key")
     limiter.reset()
     return events_database
@@ -409,6 +441,154 @@ def test_a_small_ships_hold_size_is_kept_until_a_hauler_is_seen_and_a_bigger_one
     seen = through_the_address(database, scenario)
     assert seen == [[6], [257]]
     assert [row[1] for row in ship(database)] == [120]
+
+
+MIGRATION_040 = Path(__file__).resolve().parents[1] / "sql" / "v3" / "migrations" / "040_v3_haul_commander_ship.sql"
+
+
+def commander_holds(database) -> dict:
+    """Each commander's own hold size and its time, by FID, for MINE."""
+    return {fid: (size, at) for fid, size, at in database.execute(
+        "SELECT journal_fid, hold_size_t, hold_size_at FROM v3_private.haul_commander_ship "
+        "WHERE owner_account_id = %s", (MINE,)).fetchall()}
+
+
+def test_each_commander_keeps_a_hold_size_of_their_own_and_the_accounts_is_still_the_newest(two_commanders):
+    database = two_commanders
+    old, new = loadouts()
+    big = {**new, "timestamp": "2026-06-06T10:00:00Z", "CargoCapacity": 784}
+
+    async def scenario(client, pool, key):
+        first = (await send(client, key, [new])).json()
+        second = (await send(client, key, [big], fid=SECOND_FID)).json()
+        return first, second
+
+    first, second = through_the_address(database, scenario)
+    assert (first["kept"], first["refused"], second["kept"], second["refused"]) == (1, 0, 1, 0)
+    assert commander_holds(database) == {
+        MY_FID: (257, datetime(2026, 6, 4, 18, 54, 51, tzinfo=timezone.utc)),
+        SECOND_FID: (784, datetime(2026, 6, 6, 10, 0, tzinfo=timezone.utc))}
+    # The account's one row is what it was before: the newest hauler's, whoever flew it.
+    assert [(row[0], row[1]) for row in ship(database)] == [(MINE, 784)]
+
+
+def test_a_commanders_own_hold_size_follows_the_accounts_rules_and_never_touches_the_other_commanders(two_commanders):
+    database = two_commanders
+    old, new = loadouts()
+    viper_again = {**old, "timestamp": "2026-06-05T10:00:00Z"}
+    bigger = {**new, "timestamp": "2026-06-07T10:00:00Z", "CargoCapacity": 400}
+
+    async def scenario(client, pool, key):
+        seen = []
+        await send(client, key, [new])
+        seen.append(commander_holds(database)[MY_FID][0])
+        # An older Loadout, sent again by "send past journals", replaces nothing.
+        await send(client, key, [old])
+        seen.append(commander_holds(database)[MY_FID][0])
+        # A small ship's Loadout, written later, does not replace a hauler's size.
+        await send(client, key, [viper_again])
+        seen.append(commander_holds(database)[MY_FID][0])
+        # The other commander flying a Viper leaves the first commander's size alone.
+        await send(client, key, [viper_again], fid=SECOND_FID)
+        seen.append((commander_holds(database)[MY_FID][0], commander_holds(database)[SECOND_FID][0]))
+        # A newer hauler's Loadout replaces it, and only for the commander it is from.
+        await send(client, key, [bigger])
+        seen.append((commander_holds(database)[MY_FID][0], commander_holds(database)[SECOND_FID][0]))
+        return seen
+
+    assert through_the_address(database, scenario) == [257, 257, 257, (257, 6), (400, 6)]
+
+
+def test_a_batch_from_a_commander_that_is_not_linked_keeps_no_hold_size_for_it(two_commanders):
+    database = two_commanders
+    old, new = loadouts()
+
+    async def scenario(client, pool, key):
+        return await send(client, key, [new], fid="F1000099")
+
+    answer = through_the_address(database, scenario)
+    assert answer.status_code == 403
+    assert commander_holds(database) == {} and ship(database) == []
+
+
+def test_a_haulers_loadout_replaces_a_smaller_ships_size_whatever_its_age(two_commanders):
+    """A commander's own row starts empty, so the first Loadout it sees after migration 040
+    can be a small ship's. The hauler's Loadout from the older journals, which "send past
+    journals" sends afterwards, still replaces it, in the commander's row and the account's."""
+    database = two_commanders
+    old, new = loadouts()
+    small_now = {**old, "timestamp": "2026-06-05T10:00:00Z"}
+    hauler_before = {**new, "timestamp": "2026-06-01T10:00:00Z", "CargoCapacity": 784}
+
+    async def scenario(client, pool, key):
+        live = (await send(client, key, [small_now], fid=SECOND_FID)).json()
+        seen = (commander_holds(database)[SECOND_FID][0], [row[1] for row in ship(database)])
+        past = (await send(client, key, [hauler_before], fid=SECOND_FID)).json()
+        return live, seen, past
+
+    live, seen, past = through_the_address(database, scenario)
+    assert seen == (6, [6])
+    assert (live["kept"], past["kept"], past["repeated"]) == (1, 1, 0)
+    assert commander_holds(database)[SECOND_FID] == (784, datetime(2026, 6, 1, 10, 0, tzinfo=timezone.utc))
+    assert [(row[1], row[2]) for row in ship(database)] == [
+        (784, datetime(2026, 6, 1, 10, 0, tzinfo=timezone.utc))]
+
+
+def test_an_older_haulers_loadout_never_replaces_a_newer_haulers_size(two_commanders):
+    database = two_commanders
+    old, new = loadouts()
+    older_big = {**new, "timestamp": "2026-05-01T10:00:00Z", "CargoCapacity": 784}
+
+    async def scenario(client, pool, key):
+        await send(client, key, [new], fid=SECOND_FID)
+        return (await send(client, key, [older_big], fid=SECOND_FID)).json()
+
+    answer = through_the_address(database, scenario)
+    assert (answer["kept"], answer["repeated"]) == (0, 1)
+    assert commander_holds(database)[SECOND_FID][0] == 257
+    assert [row[1] for row in ship(database)] == [257]
+
+
+def test_a_batch_that_changes_only_the_commanders_row_still_counts_as_kept(two_commanders):
+    """The second commander's hauler is older than the account's newest one, so the account's
+    row is left as it is; the second commander's own row is new, and that is something kept."""
+    database = two_commanders
+    old, new = loadouts()
+    bigger_later = {**new, "timestamp": "2026-06-06T10:00:00Z", "CargoCapacity": 784}
+
+    async def scenario(client, pool, key):
+        await send(client, key, [bigger_later])
+        return (await send(client, key, [new], fid=SECOND_FID)).json()
+
+    answer = through_the_address(database, scenario)
+    assert (answer["kept"], answer["repeated"]) == (1, 0)
+    assert [row[1] for row in ship(database)] == [784]
+    assert commander_holds(database)[SECOND_FID][0] == 257
+
+
+def test_a_build_from_before_migration_040_keeps_working_and_uses_the_table_once_it_is_made(
+        database, monkeypatch):
+    database.execute("DROP TABLE v3_private.haul_commander_ship")
+    monkeypatch.setattr(readings, "_COMMANDER_SHIP", False)
+    old, new = loadouts()
+    later = {**new, "timestamp": "2026-06-07T10:00:00Z"}
+    try:
+        async def scenario(client, pool, key):
+            return (await send(client, key, [new])).json()
+
+        answer = through_the_address(database, scenario)
+        assert (answer["kept"], answer["refused"]) == (1, 0)
+        assert [row[1] for row in ship(database)] == [257]
+    finally:
+        database.execute(MIGRATION_040.read_text(encoding="utf-8"))
+    assert commander_holds(database) == {}
+
+    # The same build, with no restart, writes the commander's row once the table is there.
+    async def after(client, pool, key):
+        return (await send(client, key, [later])).json()
+
+    assert through_the_address(database, after)["kept"] == 1
+    assert commander_holds(database)[MY_FID] == (257, datetime(2026, 6, 7, 10, 0, tzinfo=timezone.utc))
 
 
 def test_an_event_dated_more_than_a_day_ahead_of_the_sites_clock_is_refused_and_holds_nothing_still(database):

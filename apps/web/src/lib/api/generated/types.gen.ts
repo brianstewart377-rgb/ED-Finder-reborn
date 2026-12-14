@@ -1491,6 +1491,10 @@ export type HaulAnswer = {
      * Carriers
      */
     carriers?: Array<HaulCarrier>;
+    /**
+     * Commanders
+     */
+    commanders?: Array<HaulCommanderHold>;
 };
 
 /**
@@ -1556,6 +1560,24 @@ export type HaulCarrier = {
      * Capacity T
      */
     capacity_t?: number | null;
+};
+
+/**
+ * HaulCommanderHold
+ */
+export type HaulCommanderHold = {
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+    /**
+     * Hold Size T
+     */
+    hold_size_t: number;
+    /**
+     * Hold Size At
+     */
+    hold_size_at: string;
 };
 
 /**

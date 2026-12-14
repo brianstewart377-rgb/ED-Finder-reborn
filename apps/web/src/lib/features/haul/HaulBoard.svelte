@@ -24,6 +24,8 @@
     groupTick,
     carrierColumns,
     carrierLabel,
+    commanderHolds,
+    commanderName,
     isCovered,
     isSplit,
     onCarrier,
@@ -42,6 +44,7 @@
     STALE_AFTER_DAYS,
     systemGroups,
     tonnes,
+    tripsAtHold,
     tripsText,
     visibleBuilds,
     type CountChoices,
@@ -129,6 +132,9 @@
   const carrierSlots = $derived(
     Array.from({ length: carrierSpan }, (_, slot) => slot),
   );
+  // Two or more commanders with a hold size of their own: trips are counted
+  // at each one's hold instead of at the one the account has.
+  const ownHolds = $derived(commanderHolds(answer?.commanders));
   const holdColumn = $derived(table ? showsHold(table) : false);
   // Until the carrier or the hold is known, still to buy is still needed:
   // one column says it.
@@ -327,7 +333,17 @@
 {:else}
   <div class="haul-bar">
     <p class="state-copy" data-testid="haul-hold">
-      {#if answer.hold_size_t}
+      {#if ownHolds.length > 0}
+        Trips are counted at each commander's own hold, from their newest ship
+        with a cargo hold:
+        {#each ownHolds as one, index (index)}
+          <span class="haul-own-hold" data-testid="haul-own-hold"
+            >{commanderName(one)}, {tonnes(one.hold_size_t)}, {asOf(
+              one.hold_size_at,
+            )}{index < ownHolds.length - 1 ? ';' : '.'}</span
+          >{' '}
+        {/each}
+      {:else if answer.hold_size_t}
         Trips are counted at a hold of {tonnes(answer.hold_size_t)}, your newest
         ship with a cargo hold, {asOf(answer.hold_size_at)}.
       {:else}
@@ -690,7 +706,17 @@
                 </p>
               {/if}
               <p class="state-copy" data-testid="haul-trips">
-                {#if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
+                {#if ownHolds.length > 0}
+                  {#each ownHolds as one, index (index)}
+                    {@const count = tripsAtHold(table.left_t, one.hold_size_t)}
+                    {#if count !== null}<span
+                        class="haul-own-trips"
+                        data-testid="haul-own-trips"
+                        >About {tripsText(count)} for {commanderName(one)}, at a
+                        hold of {tonnes(one.hold_size_t)}.</span
+                      >{/if}{' '}
+                  {/each}
+                {:else if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
                   About {tripsText(table.trips)} at your hold of {tonnes(
                     answer.hold_size_t,
                   )}.
@@ -757,6 +783,13 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
+  }
+  /* One commander's hold, or one commander's trips: side by side when there
+     is room, and one under the other when there is not. */
+  .haul-own-hold,
+  .haul-own-trips {
+    display: inline-block;
+    margin-right: 0.75rem;
   }
   .haul-setup {
     margin-block: 1.5rem 1rem;

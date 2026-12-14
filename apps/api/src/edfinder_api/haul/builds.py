@@ -17,7 +17,8 @@ typed, never from the journal's transfers alone (haul/carrier.py).
 Trips are the tonnes still to deliver divided by the hold size of the
 member's newest ship with a cargo hold, rounded up: every tonne left has to
 be carried to the site in a ship's hold, from wherever it is bought or
-stored.
+stored. Each commander of the account that has a hold size of their own
+(migration 040) is listed with it, so the page can count trips at each.
 
 All SQL is parameterised. Nothing is worked out ahead: the lists are a few
 hundred rows per member.
@@ -104,6 +105,15 @@ class Site:
     left_t: int
 
 
+@dataclass(frozen=True)
+class CommanderHold:
+    """One commander's own hold size, from their newest Loadout of a ship with
+    a cargo hold (migration 040)."""
+    journal_fid: str
+    hold_size_t: int
+    hold_size_at: datetime
+
+
 @dataclass
 class Haul:
     hold_size_t: Optional[int]
@@ -126,6 +136,9 @@ class Haul:
     plugin_seen_at: Optional[datetime] = None
     # The carriers Haul counts, one entry each, in a steady order.
     carriers: list[CarrierShare] = field(default_factory=list)
+    # Each commander's own hold size, for the commanders that have one; empty
+    # until migration 040 is applied and a Loadout has been seen.
+    commanders: list[CommanderHold] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -330,7 +343,20 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                      names, carrier, hold, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
                 carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at,
-                carriers=shares)
+                carriers=shares, commanders=await _commander_holds(conn, account_id))
+
+
+async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHold]:
+    """Each commander's own hold size, in a steady order. None until migration
+    040 has made the table for them."""
+    from . import readings  # readings.py is the writer of these rows
+
+    if not await readings.has_commander_ship(conn):
+        return []
+    return [CommanderHold(row["journal_fid"], int(row["hold_size_t"]), row["hold_size_at"])
+            for row in await conn.fetch(
+                "SELECT journal_fid, hold_size_t, hold_size_at FROM v3_private.haul_commander_ship "
+                " WHERE owner_account_id = $1 ORDER BY journal_fid", account_id)]
 
 
 async def _carriers(conn: Any, account_id: uuid.UUID, based: str,

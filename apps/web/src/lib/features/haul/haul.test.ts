@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { HaulBuild, HaulCarrier, HaulGood } from '$lib/api/client';
+import type {
+  HaulBuild,
+  HaulCarrier,
+  HaulCommanderHold,
+  HaulGood,
+} from '$lib/api/client';
 import {
   ageText,
   asOf,
@@ -7,6 +12,8 @@ import {
   carrierColumns,
   carrierLabel,
   carrierNote,
+  commanderHolds,
+  commanderName,
   isCovered,
   typedFigures,
   countedIds,
@@ -38,6 +45,7 @@ import {
   showsCarrier,
   showsHold,
   siteType,
+  tripsAtHold,
   STALE_AFTER_DAYS,
   systemGroups,
   tonnes,
@@ -658,5 +666,49 @@ describe("one column for each of the member's carriers", () => {
     ).toBe(false);
     // With one carrier there is nothing to split.
     expect(isSplit(good(500, { '3700000011': 500 }), [one])).toBe(false);
+  });
+});
+
+describe("trips at each of the member's commanders' own holds", () => {
+  const one: HaulCommanderHold = {
+    commander_name: 'Test Commander One',
+    hold_size_t: 257,
+    hold_size_at: '2026-06-04T18:54:51Z',
+  };
+  const two: HaulCommanderHold = {
+    commander_name: 'Test Commander Two',
+    hold_size_t: 784,
+    hold_size_at: '2026-06-06T10:00:00Z',
+  };
+
+  it('counts trips for each only when two or more have a hold of their own', () => {
+    expect(commanderHolds(undefined)).toEqual([]);
+    expect(commanderHolds(null)).toEqual([]);
+    expect(commanderHolds([])).toEqual([]);
+    // One commander: the page keeps its single hold size.
+    expect(commanderHolds([one])).toEqual([]);
+    expect(commanderHolds([one, two])).toEqual([one, two]);
+  });
+
+  it('names a commander, or says so when the site has no name', () => {
+    expect(commanderName(one)).toBe('Test Commander One');
+    expect(commanderName({ ...one, commander_name: '  Padded Name ' })).toBe(
+      'Padded Name',
+    );
+    for (const missing of [null, undefined, '', '   ']) {
+      expect(commanderName({ ...one, commander_name: missing })).toBe(
+        'A commander',
+      );
+    }
+  });
+
+  it('rounds trips up, as the site does, and has none without a hold', () => {
+    expect(tripsAtHold(257, 257)).toBe(1);
+    expect(tripsAtHold(258, 257)).toBe(2);
+    expect(tripsAtHold(18318, 257)).toBe(72);
+    expect(tripsAtHold(18318, 784)).toBe(24);
+    expect(tripsAtHold(0, 257)).toBe(0);
+    expect(tripsAtHold(100, 0)).toBeNull();
+    expect(tripsAtHold(100, -5)).toBeNull();
   });
 });
