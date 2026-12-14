@@ -495,6 +495,25 @@ describe('where to buy', () => {
     expect(within(criteria).getByText('Change criteria')).toBeTruthy();
   });
 
+  it('shrinks what is still to buy to one line once there is an answer, and it can be opened', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    // Before a search it is written out, as a list of goods.
+    expect(screen.getByTestId('haul-buying').tagName).toBe('DIV');
+    await findStations();
+    const folded = screen.getByTestId('haul-buying') as HTMLDetailsElement;
+    expect(folded.tagName).toBe('DETAILS');
+    expect(folded.open).toBe(false);
+    const total = toBuy.reduce((sum, want) => sum + want.tonnes, 0);
+    expect(
+      within(folded).getByText(
+        `Still to buy: ${toBuy.length} goods, ${total.toLocaleString()} t`,
+      ),
+    ).toBeTruthy();
+    // The goods are still there to be read once it is opened.
+    for (const want of toBuy)
+      expect(folded).toHaveTextContent(want.name ?? want.symbol);
+  });
+
   it('can list the nearest first, and back to the most goods', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();

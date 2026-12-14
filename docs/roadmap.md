@@ -380,7 +380,10 @@ What was decided on 28 November:
   go into each build. It is greyed out when nothing is left to buy.
   `GET /api/v1/haul/sellers?counted=` runs the same lookup over the counted
   builds, measured from the system of the newest-read one with a known system
-  unless another is named; no table changes.
+  unless another is named; no table changes. Once a search has been made, the
+  list of what is still to buy (a chip for each good) folds into one line,
+  "Still to buy: 11 goods, 6,990 t", that can be opened, so the stations are
+  the first thing the panel shows (14 December).
 - **"No build is ticked" (14 December).** With every build unticked the goods
   table said "Nothing more is needed.", which reads as if the builds were
   done. It now says no build is ticked and to tick the builds on the left;

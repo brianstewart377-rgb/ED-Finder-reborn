@@ -85,6 +85,7 @@
   let criteriaOpen = $state(untrack(() => kept === null));
   // What is still to buy, named, at the top of the panel.
   const buying = $derived(needs.goods.filter((good) => good.to_buy > 0));
+  const buyingT = $derived(buying.reduce((sum, good) => sum + good.to_buy, 0));
   const stations = $derived(
     answer !== null && Array.isArray(answer.stations)
       ? orderedStations(answer.stations, order)
@@ -178,18 +179,33 @@
   aria-label="Where to buy"
   data-testid="haul-where"
 >
+  {#snippet chipList()}
+    <ul class="chips">
+      {#each buying as good (good.symbol)}
+        <li class="chip">
+          <span>{good.name ?? good.symbol}</span>
+          <strong>{tonnes(good.to_buy)}</strong>
+        </li>
+      {/each}
+    </ul>
+  {/snippet}
   {#if buying.length > 0}
-    <div class="buying" data-testid="haul-buying">
-      <h3>Still to buy</h3>
-      <ul class="chips">
-        {#each buying as good (good.symbol)}
-          <li class="chip">
-            <span>{good.name ?? good.symbol}</span>
-            <strong>{tonnes(good.to_buy)}</strong>
-          </li>
-        {/each}
-      </ul>
-    </div>
+    {#if answer === null}
+      <div class="buying" data-testid="haul-buying">
+        <h3>Still to buy</h3>
+        {@render chipList()}
+      </div>
+    {:else}
+      <!-- Once there is an answer, each station says what to take from it:
+           the list shrinks to one line so the stations are the first thing seen. -->
+      <details class="buying" data-testid="haul-buying">
+        <summary
+          >Still to buy: {buying.length}
+          {buying.length === 1 ? 'good' : 'goods'}, {tonnes(buyingT)}</summary
+        >
+        {@render chipList()}
+      </details>
+    {/if}
   {/if}
   <details
     class="where-criteria"
@@ -578,6 +594,12 @@
   }
   .buying {
     margin-bottom: 1rem;
+  }
+  .buying summary {
+    cursor: pointer;
+  }
+  .buying[open] summary {
+    margin-bottom: 0.4rem;
   }
   .chips {
     display: flex;
