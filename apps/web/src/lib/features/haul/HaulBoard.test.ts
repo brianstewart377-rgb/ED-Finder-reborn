@@ -873,7 +873,7 @@ describe('the Haul page', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['System not known yet', 'Col 285 Sector BW-U c3-5']);
+    ).toEqual(['System not known yet (1 counted)', 'Col 285 Sector BW-U c3-5']);
     // It opens on the system docked at most recently.
     expect(select.value).toBe(`site-${two.builds[0].market_id}`);
     expect(screen.getAllByTestId(/^haul-system-(?!select)/)).toHaveLength(1);
@@ -995,6 +995,45 @@ describe('the Haul page', () => {
     expect(screen.queryByTestId('haul-where-panel')).toBeNull();
     expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
       'Where to buy for the builds you are counting',
+    );
+  });
+
+  it('says in the system drop-down how many builds each system has in the total, as they are ticked', async () => {
+    localStorage.clear();
+    // The first build was read lately, so it counts; the second is old.
+    const two = oneRecentOneOld();
+    vi.mocked(api.getHaul).mockResolvedValue(two);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const names = () =>
+      within(screen.getByTestId('haul-system-select'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+    expect(names()).toEqual([
+      'System not known yet (1 counted)',
+      'Col 285 Sector BW-U c3-5',
+    ]);
+    // Tick the old one, in the other system: its system says so too.
+    await showSystemOf(two.builds[1]);
+    await fireEvent.click(
+      screen.getByTestId(`haul-count-${two.builds[1].market_id}`),
+    );
+    await waitFor(() =>
+      expect(names()).toEqual([
+        'System not known yet (1 counted)',
+        'Col 285 Sector BW-U c3-5 (1 counted)',
+      ]),
+    );
+    // Untick the first: its system loses the note.
+    await showSystemOf(two.builds[0]);
+    await fireEvent.click(
+      screen.getByTestId(`haul-count-${two.builds[0].market_id}`),
+    );
+    await waitFor(() =>
+      expect(names()).toEqual([
+        'System not known yet',
+        'Col 285 Sector BW-U c3-5 (1 counted)',
+      ]),
     );
   });
 

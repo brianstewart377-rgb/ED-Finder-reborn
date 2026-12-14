@@ -462,8 +462,13 @@
               data-testid="haul-system-select"
             >
               {#each groups as group (group.key)}
+                {@const on = group.builds.filter((build) =>
+                  counted.includes(build.market_id),
+                ).length}
+                <!-- Says which systems have builds in the total, so nobody
+                     has to open each one to find a tick. -->
                 <option value={group.key} selected={group.key === active?.key}
-                  >{group.name}</option
+                  >{group.name}{on > 0 ? ` (${on} counted)` : ''}</option
                 >
               {/each}
             </select>
