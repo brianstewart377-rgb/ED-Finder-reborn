@@ -1923,6 +1923,71 @@ describe('the Haul page', () => {
       await screen.findByTestId('haul-fit-panel');
       expect(screen.queryByTestId('haul-where-panel')).toBeNull();
     });
+
+    describe('keyboard focus in the side panels', () => {
+      // A real click puts focus on the button first; the test's click does
+      // not, so the tests do.
+      const press = async (testid: string): Promise<void> => {
+        const button = screen.getByTestId(testid);
+        button.focus();
+        await fireEvent.click(button);
+      };
+
+      it('goes into a panel when it opens, and back to the button that opened it when it shuts', async () => {
+        vi.mocked(api.getHaul).mockResolvedValue(fillable([carrierOf(0)]));
+        render(HaulBoard);
+        await screen.findByTestId('haul-table');
+        for (const [opener, panel, close] of [
+          ['haul-fit-open', 'haul-fit-panel', 'haul-fit-close'],
+          ['haul-where-open', 'haul-where-panel', 'haul-where-close'],
+        ]) {
+          // Shut with its button.
+          await press(opener);
+          await screen.findByTestId(panel);
+          expect(screen.getByTestId(close)).toHaveFocus();
+          await fireEvent.click(screen.getByTestId(close));
+          expect(screen.queryByTestId(panel)).toBeNull();
+          expect(screen.getByTestId(opener)).toHaveFocus();
+          // Shut with Escape.
+          await press(opener);
+          await screen.findByTestId(panel);
+          await fireEvent.keyDown(window, { key: 'Escape' });
+          expect(screen.queryByTestId(panel)).toBeNull();
+          expect(screen.getByTestId(opener)).toHaveFocus();
+        }
+      });
+
+      it('goes to the new panel, not back to the old button, when one panel replaces the other', async () => {
+        vi.mocked(api.getHaul).mockResolvedValue(fillable([carrierOf(0)]));
+        render(HaulBoard);
+        await screen.findByTestId('haul-table');
+        await press('haul-where-open');
+        await screen.findByTestId('haul-where-panel');
+        await press('haul-fit-open');
+        await screen.findByTestId('haul-fit-panel');
+        expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+        expect(screen.getByTestId('haul-fit-close')).toHaveFocus();
+        // And Escape goes back to the button that opened this one.
+        await fireEvent.keyDown(window, { key: 'Escape' });
+        expect(screen.getByTestId('haul-fit-open')).toHaveFocus();
+      });
+
+      it('stays where the person moved it when a panel shuts because another build was chosen', async () => {
+        const answer = fillable([carrierOf(0)]);
+        vi.mocked(api.getHaul).mockResolvedValue(answer);
+        render(HaulBoard);
+        await screen.findByTestId('haul-table');
+        await press('haul-where-open');
+        await screen.findByTestId('haul-where-panel');
+        const build = screen.getByTestId(
+          `haul-build-${answer.builds[0].market_id}`,
+        );
+        build.focus();
+        await fireEvent.click(build);
+        expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+        expect(build).toHaveFocus();
+      });
+    });
   });
 
   describe('typing what is on the carrier', () => {
