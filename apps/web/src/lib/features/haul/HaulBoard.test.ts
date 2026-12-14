@@ -998,101 +998,41 @@ describe('the Haul page', () => {
     );
   });
 
-  // The first build is in a system the member claimed, the second is not.
-  function oneMineOneNot(claimsKnown = true): HaulAnswer {
+  // Builds in systems the member has not claimed are left out by the site
+  // itself, so the page lists what it is sent and has nothing to hide.
+  it('lists every build it is sent, with no box for builds in other systems', async () => {
     const answer = answerFor(257);
-    answer.claims_known = claimsKnown;
-    answer.builds[0] = { ...answer.builds[0], mine: true };
-    answer.builds[1] = { ...answer.builds[1], mine: false };
-    return answer;
-  }
-
-  it('hides sites in systems the member has not claimed, counts only their own, and shows the rest when asked', async () => {
-    const answer = oneMineOneNot();
-    const [mineId, notMineId] = answer.builds.map((build) => build.market_id);
+    answer.claims_known = true;
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
-    await screen.findByTestId(`haul-build-${mineId}`);
-    expect(screen.queryByTestId(`haul-build-${notMineId}`)).toBeNull();
-    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 1 build');
-    expect(screen.getByTestId('haul-others')).toHaveTextContent(
-      '1 build is in a system you have not claimed: show it',
-    );
-    expect(screen.queryByTestId('haul-claims-unknown')).toBeNull();
-    // The total was asked for again, adding up their own build alone.
-    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(api.getHaul).mock.calls[1][1]).toEqual([mineId]);
-
-    // Showing it lists it, unticked, and the sum is not changed by it.
-    await fireEvent.click(screen.getByTestId('haul-show-others'));
-    await showSystemOf(answer.builds[1]);
-    expect(await screen.findByTestId(`haul-build-${notMineId}`)).toBeTruthy();
-    expect(screen.getByTestId(`haul-count-${notMineId}`)).not.toBeChecked();
-    await showSystemOf(answer.builds[0]);
-    expect(screen.getByTestId(`haul-count-${mineId}`)).toBeChecked();
-    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 2 builds');
-    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(3));
-    expect(vi.mocked(api.getHaul).mock.calls[2][1]).toEqual([mineId]);
-
-    // Ticking it counts it.
-    await showSystemOf(answer.builds[1]);
-    await fireEvent.click(screen.getByTestId(`haul-count-${notMineId}`));
-    await waitFor(() =>
-      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([
-        mineId,
-        notMineId,
-      ]),
-    );
+    await screen.findByTestId('haul-table');
+    expect(
+      within(screen.getByTestId('haul-system-select')).getAllByRole('option'),
+    ).toHaveLength(2);
     expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds');
-
-    // Hiding them again takes it out of the sum, even though it stays ticked.
-    await fireEvent.click(screen.getByTestId('haul-show-others'));
-    await waitFor(() =>
-      expect(screen.queryByTestId('haul-system-select')).toBeNull(),
-    );
-    expect(screen.queryByTestId(`haul-build-${notMineId}`)).toBeNull();
-    await waitFor(() =>
-      expect(vi.mocked(api.getHaul).mock.calls.at(-1)?.[1]).toEqual([mineId]),
-    );
-    expect(screen.getByTestId('haul-all')).toHaveTextContent('1 of 1 build');
+    expect(screen.queryByTestId('haul-others')).toBeNull();
+    expect(screen.queryByTestId('haul-show-others')).toBeNull();
+    expect(screen.queryByText(/not claimed/)).toBeNull();
+    expect(screen.queryByTestId('haul-claims-unknown')).toBeNull();
   });
 
-  it('goes back to all builds when the build being looked at is hidden again', async () => {
-    const answer = oneMineOneNot();
-    const notMineId = answer.builds[1].market_id;
-    vi.mocked(api.getHaul).mockResolvedValue(answer);
+  it('says none of the member’s systems has a build when the site knows their claims and sends none', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({
+      hold_size_t: null,
+      hold_size_at: null,
+      hold_at: null,
+      carrier_at: null,
+      builds: [],
+      together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
+      claims_known: true,
+    });
     render(HaulBoard);
-    await fireEvent.click(await screen.findByTestId('haul-show-others'));
-    await showSystemOf(answer.builds[1]);
-    await fireEvent.click(await screen.findByTestId(`haul-build-${notMineId}`));
-    expect(screen.getByTestId(`haul-build-${notMineId}`)).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    const empty = await screen.findByTestId('haul-empty');
+    expect(empty).toHaveTextContent('No builds in your systems');
+    expect(screen.getByTestId('haul-empty-claimed')).toHaveTextContent(
+      "Sites in other commanders' systems are not.",
     );
-    await fireEvent.click(screen.getByTestId('haul-show-others'));
-    await waitFor(() =>
-      expect(screen.getByTestId('haul-all')).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      ),
-    );
-    expect(screen.queryByTestId(`haul-build-${notMineId}`)).toBeNull();
-  });
-
-  it('says so when every site is in a system the member has not claimed', async () => {
-    const answer = oneMineOneNot();
-    answer.builds[0] = { ...answer.builds[0], mine: false };
-    vi.mocked(api.getHaul).mockResolvedValue(answer);
-    render(HaulBoard);
-    expect(await screen.findByTestId('haul-all-hidden')).toBeTruthy();
-    expect(screen.queryByTestId('haul-table')).toBeNull();
-    expect(screen.getByTestId('haul-others')).toHaveTextContent(
-      '2 builds are in systems you have not claimed: show them',
-    );
-    await fireEvent.click(screen.getByTestId('haul-show-others'));
-    expect(await screen.findByTestId('haul-table')).toBeTruthy();
-    expect(screen.queryByTestId('haul-all-hidden')).toBeNull();
-    expect(screen.getByTestId('haul-all')).toHaveTextContent('0 of 2 builds');
+    expect(empty).not.toHaveTextContent('No builds yet');
   });
 
   it('lists every site and says what to do while no claim is known', async () => {
@@ -1107,17 +1047,6 @@ describe('the Haul page', () => {
     expect(
       within(screen.getByTestId('haul-system-select')).getAllByRole('option'),
     ).toHaveLength(2);
-    expect(screen.queryByTestId('haul-others')).toBeNull();
-  });
-
-  it('has no switch for other systems when every site is the member’s own', async () => {
-    const answer = answerFor(257);
-    answer.claims_known = true;
-    vi.mocked(api.getHaul).mockResolvedValue(answer);
-    render(HaulBoard);
-    await screen.findByTestId('haul-table');
-    expect(screen.queryByTestId('haul-others')).toBeNull();
-    expect(screen.queryByTestId('haul-claims-unknown')).toBeNull();
   });
 
   it('says how much of the carrier Haul has, when it is less than the total', async () => {
@@ -2173,7 +2102,10 @@ describe('the Haul page', () => {
       together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
     });
     render(HaulBoard);
-    await screen.findByTestId('haul-empty');
+    expect(await screen.findByTestId('haul-empty')).toHaveTextContent(
+      'No builds yet',
+    );
+    expect(screen.queryByTestId('haul-empty-claimed')).toBeNull();
     // The plugin is right there to download, with its keys.
     expect(await screen.findByTestId('plugin-download')).toHaveAttribute(
       'href',

@@ -1530,10 +1530,6 @@ export type HaulBuild = {
      */
     progress: number;
     needs: HaulTable;
-    /**
-     * Mine
-     */
-    mine?: boolean;
 };
 
 /**

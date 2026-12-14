@@ -312,12 +312,19 @@ What was decided on 28 November:
   writes `ColonisationSystemClaim` when a commander claims a system; Haul keeps
   the system and the time in `v3_private.haul_system_claim`, one row per
   member and system (a release line is not kept, so a system given up stays
-  listed). A build in any other system is hidden behind "N builds are in
-  systems you have not claimed: show them"; shown, it starts unticked. Until a
-  member has any claim kept, or until `037` is applied, every site is listed
-  as before and the page says to press **Send past journals** once. A site
-  whose system is not known yet is never hidden. The member's commanders all
-  feed one account, so a system claimed by either counts for both. Joining a site to a plan step from the Plan page ("Docked? Build
+  listed). A build in any other system was at first hidden behind "N builds
+  are in systems you have not claimed: show them". On 14 December the owner
+  asked for such builds not to be there at all (a member who helps a friend
+  build does not want the friend's sites in their own list), and chose no
+  link to bring them back: once any claim of the member's is known, the site
+  leaves a build in another system, and one whose system is not known, out of
+  its answer and out of the total, and the page has no box for them. A site
+  named later, by a docking there, is listed from then. If a claim's line
+  never reached the site, that system's builds are missing until **Send past
+  journals** sends it. Until a member has any claim kept, or until `037` is
+  applied, every site is listed as before and the page says to press **Send
+  past journals** once. The member's commanders all feed one account, so a
+  system claimed by either counts for both. Joining a site to a plan step from the Plan page ("Docked? Build
   it", as Raven Colonial does) is the next change.
   The same evening the page stopped stacking the systems: a drop-down chooses
   the system, and only that system's builds are listed (its heading tick-box

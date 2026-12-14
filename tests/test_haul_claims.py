@@ -83,8 +83,9 @@ def answer_for(connection, events):
     return response.json()
 
 
-def mine_of(answer) -> dict[int, bool]:
-    return {build["market_id"]: build["mine"] for build in answer["builds"]}
+def listed(answer) -> set[int]:
+    """The market ids of the builds the answer lists."""
+    return {build["market_id"] for build in answer["builds"]}
 
 
 # -- keeping the claims ---------------------------------------------------------------------
@@ -152,37 +153,62 @@ def test_a_line_with_no_system_at_all_is_refused(claimed):
 # -- which builds are the member's ----------------------------------------------------------
 
 
-def test_with_no_claim_kept_every_build_is_the_members_and_the_page_says_no_claim_is_known(claimed):
+def test_with_no_claim_kept_every_build_is_listed_and_the_page_is_told_no_claim_is_known(claimed):
     events, ship, site = two_builds()
     answer = answer_for(claimed, [events])
     assert answer["claims_known"] is False
-    assert mine_of(answer) == {ship: True, site: True}
+    assert listed(answer) == {ship, site}
 
 
-def test_a_build_in_a_claimed_system_is_theirs_and_one_in_another_system_is_not(claimed):
+def test_only_a_build_in_a_claimed_system_is_listed_and_added_up(claimed):
+    """A member who helps a friend build does not want the friend's site in
+    their own list: it is left out of the answer and out of the total."""
     events, ship, site = two_builds()
     answer = answer_for(claimed, [events, [claim_at("2026-11-14T01:51:22Z")]])
     assert answer["claims_known"] is True
-    assert mine_of(answer) == {ship: True, site: False}
-    # Both are still listed; the page is the one that hides.
-    assert len(answer["builds"]) == 2
+    assert listed(answer) == {ship}
+    (build,) = answer["builds"]
+    assert "mine" not in build
+    # With nothing ticked, the total is that one build's, not both.
+    assert answer["together"]["left_t"] == build["needs"]["left_t"] > 0
 
 
 def test_a_claim_sent_before_the_dockings_counts_the_same(claimed):
     events, ship, site = two_builds()
     answer = answer_for(claimed, [[claim_at("2026-11-14T01:51:22Z")], events])
-    assert mine_of(answer) == {ship: True, site: False}
+    assert listed(answer) == {ship}
 
 
-def test_a_build_whose_system_is_not_known_yet_is_never_marked_as_someone_elses(claimed):
+def test_asking_to_count_a_build_in_another_system_adds_nothing(claimed):
+    """A browser may still hold a tick for a build that is no longer listed."""
+    events, ship, site = two_builds()
+
+    async def scenario(client, key):
+        for batch in ([claim_at("2026-11-14T01:51:22Z")], events):
+            await send(client, key, batch)
+        return ((await haul(client)).json(),
+                (await client.get("/api/v1/haul", params={"counted": "%d,%d" % (ship, site)},
+                                  headers={"X-Test-Account": "mine"})).json())
+    plain, asked = session(claimed, scenario)
+    assert listed(asked) == {ship}
+    assert asked["together"] == plain["together"]
+
+
+def test_a_build_whose_system_is_not_known_is_left_out_once_a_claim_is_known(claimed):
     ship = {"id": SHIP["MarketID"]}
     # A depot list with no Docked line before it: its system is not known.
-    events = [on_the_site(depot_lists()[1], ship, "2026-11-20T10:01:00Z"),
-              claim_at("2026-11-14T01:51:22Z", SystemAddress=the_site()["system_id64"] + 1, StarSystem="Elsewhere")]
-    answer = answer_for(claimed, [events])
-    assert answer["claims_known"] is True
+    lone = [on_the_site(depot_lists()[1], ship, "2026-11-20T10:01:00Z")]
+    # With no claim known it is listed like any other...
+    answer = answer_for(claimed, [lone])
+    assert answer["claims_known"] is False
     (build,) = answer["builds"]
-    assert build["system_id64"] is None and build["mine"] is True
+    assert build["system_id64"] is None
+    # ...and once a claim is known it is not, because it cannot be placed.
+    answer = answer_for(claimed, [[claim_at("2026-11-14T01:51:22Z", SystemAddress=the_site()["system_id64"] + 1,
+                                            StarSystem="Elsewhere")]])
+    assert answer["claims_known"] is True
+    assert answer["builds"] == []
+    assert answer["together"]["left_t"] == 0
 
 
 def test_another_members_claims_change_nothing_for_the_member(claimed):
@@ -192,7 +218,7 @@ def test_another_members_claims_change_nothing_for_the_member(claimed):
     events, ship, site = two_builds()
     answer = answer_for(claimed, [events])
     assert answer["claims_known"] is False
-    assert mine_of(answer) == {ship: True, site: True}
+    assert listed(answer) == {ship, site}
 
 
 # -- before the migration ---------------------------------------------------------------------
@@ -211,5 +237,5 @@ def test_until_the_table_exists_claims_are_left_and_nothing_is_hidden(claimed, m
     receipt, response = session(claimed, scenario)
     assert (receipt["kept"], receipt["left_for_later"]) == (0, 1)
     assert rows(claimed) == []
-    assert mine_of(response.json()) == {ship: True, site: True}
+    assert listed(response.json()) == {ship, site}
     assert response.json()["claims_known"] is False
