@@ -17,8 +17,12 @@ fills in the name of the member's earlier readings of that site that lack it.
 The hold size comes from the newest ``Loadout`` of a ship with a cargo hold
 (its ``CargoCapacity``), for the Haul page's trips (step 4). A ship with no
 hold (a fighter, or a combat ship with none fitted) leaves it as it is, so
-trips are still counted at the member's hauler. An older ``Loadout`` never
-replaces a newer one, so "send past journals" can send old ones safely.
+trips are still counted at the member's hauler. So does a ship whose hold is
+under ``HAULER_HOLD_T`` while the size kept is a hauler's: trips are never
+counted at a Viper's 6 t because its ``Loadout`` was the last one written. An
+older ``Loadout`` never replaces a newer one, so "send past journals" can send
+old ones safely. (The size is kept for the whole account. A size for each
+commander needs a column the tables do not have yet.)
 
 The member's own fleet carrier is kept from ``CarrierStats`` and
 ``CargoTransfer`` (haul/carrier.py, step 7), and from the game's own list of the
@@ -60,6 +64,9 @@ KINDS = frozenset({
 
 MAX_GOODS = 200
 MAX_HOLD = 100_000
+# A ship with at least this much hold is a hauler; one with less is not what
+# trips are counted at once a hauler has been seen.
+HAULER_HOLD_T = 100
 MAX_TONNES = 10_000_000
 MAX_CREDITS = 1_000_000_000
 BIGINT_MAX = 2 ** 63 - 1
@@ -368,9 +375,11 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
         else:
             outcome.repeated += 1
     if loadouts:
-        # Only the newest matters; the ones before it in the batch are spent.
+        # Only the newest matters, the newest hauler's if the batch has one; the
+        # others in the batch are spent.
         outcome.repeated += len(loadouts) - 1
-        moment, size = loadouts[-1]
+        haulers = [loadout for loadout in loadouts if loadout[1] >= HAULER_HOLD_T]
+        moment, size = (haulers or loadouts)[-1]
         if await _keep_hold_size(conn, account_id, size, moment):
             outcome.kept += 1
         else:
@@ -381,17 +390,18 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
 
 async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:
     """Keep the hold size unless the member's ship row has one from a
-    Loadout as new or newer."""
+    Loadout as new or newer, or has a hauler's and this is a smaller ship's."""
     return bool(await conn.fetchval(
         """
         INSERT INTO v3_private.haul_ship AS ship (owner_account_id, hold_size_t, hold_size_at)
         VALUES ($1, $2, $3)
         ON CONFLICT (owner_account_id) DO UPDATE
            SET hold_size_t = excluded.hold_size_t, hold_size_at = excluded.hold_size_at
-         WHERE ship.hold_size_at IS NULL OR ship.hold_size_at < excluded.hold_size_at
+         WHERE (ship.hold_size_at IS NULL OR ship.hold_size_at < excluded.hold_size_at)
+           AND NOT (ship.hold_size_t >= $4::integer AND excluded.hold_size_t < $4::integer)
         RETURNING true
         """,
-        account_id, size, moment))
+        account_id, size, moment, HAULER_HOLD_T))
 
 
 async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site]) -> bool:
