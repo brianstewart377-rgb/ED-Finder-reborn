@@ -2,7 +2,9 @@
   // The slide-out the Haul page's panels share (Where to buy, Fill a carrier).
   // It slides in from the right of the page, as Raven Colonial's do, rather
   // than sitting at the bottom of it. It does not cover the list of builds on
-  // the left, and Escape or the close button shuts it.
+  // the left, and Escape or the close button shuts it. Opening it moves focus
+  // to its close button; shutting it gives focus back to the button that
+  // opened it, so someone using the keyboard is where they were.
   import { onMount, type Snippet } from 'svelte';
 
   let {
@@ -29,7 +31,23 @@
 
   let closeButton = $state<HTMLButtonElement | null>(null);
 
-  onMount(() => closeButton?.focus());
+  onMount(() => {
+    // Whatever has focus as the panel opens is the button that opened it.
+    const opener =
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement !== document.body
+        ? document.activeElement
+        : null;
+    closeButton?.focus();
+    return () => {
+      // By now the panel is off the page, so a button that was focused in it
+      // has left focus nowhere. Only then give focus back: if it has moved on
+      // (another panel took it, or a build was chosen), leave it be.
+      const now = document.activeElement;
+      const nowhere = now === null || now === document.body;
+      if (nowhere && opener?.isConnected) opener.focus();
+    };
+  });
 
   function keydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
