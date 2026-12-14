@@ -49,6 +49,63 @@ it('keeps initial evaluation guidance readable before any result exists', () => 
   expect(guidance.closest('.stale')).toBeNull();
 });
 
+it('says which body each build in progress is on, so two of a kind can be told apart', () => {
+  const fixture = compactPlanFixture(4, 8);
+  // Two builds in progress, of the same kind and without a name of their own.
+  for (const site of fixture.model.sites) site.name = '';
+  render(SummaryPane, {
+    model: fixture.model,
+    bodies: fixture.bodies,
+    facilities: fixture.facilities,
+    locations: resolvePlanLocations(fixture.bodies),
+    evaluation: fixture.evaluation,
+    view: 'now',
+    error: '',
+    pending: false,
+    stale: false,
+    onstep: vi.fn(),
+    onbody: vi.fn(),
+    onwhy: vi.fn(),
+    systemName: fixture.systemName,
+  });
+  const first = screen.getByRole('button', {
+    name: 'Building: Research Installation, A',
+  });
+  const second = screen.getByRole('button', {
+    name: 'Building: Research Installation, A 2',
+  });
+  expect(within(first).getByText('A')).toBeVisible();
+  expect(within(second).getByText('A 2')).toBeVisible();
+});
+
+it('says Unplaced for a build in progress that has no body yet', () => {
+  const fixture = compactPlanFixture(2, 4);
+  const building = fixture.model.sites.find(
+    (site) => site.status === 'building',
+  )!;
+  building.body_ref = null;
+  render(SummaryPane, {
+    model: fixture.model,
+    bodies: fixture.bodies,
+    facilities: fixture.facilities,
+    locations: resolvePlanLocations(fixture.bodies),
+    evaluation: fixture.evaluation,
+    view: 'now',
+    error: '',
+    pending: false,
+    stale: false,
+    onstep: vi.fn(),
+    onbody: vi.fn(),
+    onwhy: vi.fn(),
+    systemName: fixture.systemName,
+  });
+  expect(
+    within(screen.getByRole('button', { name: /^Building: / })).getByText(
+      'Unplaced',
+    ),
+  ).toBeVisible();
+});
+
 it('keeps the API Tier 2 and Tier 3 balances separate in Now and After the plan', async () => {
   const fixture = compactPlanFixture(2, 4);
   fixture.evaluation.now = { t2: -3, t3: 9 };

@@ -5,7 +5,7 @@
     PlanFacilityV1,
   } from '$lib/api';
   import { locationSlots, type PlannerModel } from './model';
-  import type { PlannerLocation } from './locations';
+  import { locationLabel, type PlannerLocation } from './locations';
   import PlanIcon from './PlanIcon.svelte';
   let {
     model,
@@ -24,6 +24,7 @@
     onstep,
     onbody,
     onwhy,
+    systemName = '',
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -42,6 +43,8 @@
     onstep: (id: string) => void;
     onbody: (id: string) => void;
     onwhy: (id: string) => void;
+    /** Lets a body's name be shortened ("A 5" for "<system> A 5"). */
+    systemName?: string;
   } = $props();
   const totals = $derived(evaluation?.[view]);
   const firstBlocked = $derived(
@@ -76,6 +79,13 @@
       facilities.find((facility) => facility.id === site?.facility_id)?.name ||
       id
     );
+  }
+  /** The body a site goes on, so two builds of one kind can be told apart. */
+  function where(id: string): string {
+    const site = model.sites.find((site) => site.site_id === id);
+    return site
+      ? locationLabel(site.body_ref, locations, bodies, systemName)
+      : '';
   }
 </script>
 
@@ -190,9 +200,12 @@
             disabled={!evaluation?.steps.some(
               (step) => step.site_id === site.site_id,
             )}
-            aria-label={`Building: ${name(site.site_id)}`}
+            aria-label={`Building: ${name(site.site_id)}, ${where(site.site_id)}`}
             onclick={() => onwhy(site.site_id)}
-            ><PlanIcon kind="building" /> {name(site.site_id)}</button
+            ><PlanIcon kind="building" />
+            {name(site.site_id)}<small class="plan-muted"
+              >{where(site.site_id)}</small
+            ></button
           >
         </li>{/each}
     </ul>{:else}<p class="plan-muted">No builds in progress.</p>{/if}
