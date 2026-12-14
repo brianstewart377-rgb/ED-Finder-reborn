@@ -989,8 +989,13 @@
       <PlanCargo {model} {facilities} {evaluation} {stale} onstep={goToStep} />
       {#if !evaluation?.cargo}
         <p class="plan-pane plan-muted" data-testid="plan-cargo-wait">
-          The cargo for this plan is counted when the plan has been checked. Add
-          a facility to a body, and it appears here.
+          {#if model.sites.length > 0}
+            The cargo is counted once Plan has checked the plan. If the check
+            failed, the Summary says so and has a Try again button.
+          {:else}
+            The cargo for this plan is counted when the plan has been checked.
+            Add a facility to a body, and it appears here.
+          {/if}
         </p>
       {/if}
     </PlanSidePanel>
