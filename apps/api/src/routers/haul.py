@@ -41,6 +41,12 @@ router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
 
 NOT_READY = "Haul is not ready on this site yet."
 
+# The market ids of a "counted" list: numbers separated by commas, each of at most
+# 18 digits so that it is a market id that exists (they have ten) and fits any
+# number the code turns it into. (A string of over 4,300 digits cannot be turned
+# into a number at all: Python refuses, and that was an error page, not a 422.)
+COUNTED_PATTERN = r"^([0-9]{1,18}(,[0-9]{1,18})*)?$"
+
 
 class HaulGood(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -144,7 +150,7 @@ def _table(found: builds.Table) -> HaulTable:
 async def get_haul(
     request: Request,
     counted: Optional[str] = Query(
-        None, max_length=8000, pattern=r"^([0-9]+(,[0-9]+)*)?$",
+        None, max_length=8000, pattern=COUNTED_PATTERN,
         description="Market ids of the builds that 'together' adds up, comma separated. "
                     "Absent: all of them. Empty: none."),
     pool: asyncpg.Pool = Depends(get_pool),
@@ -439,7 +445,7 @@ async def get_sellers(
 async def get_sellers_together(
     request: Request,
     counted: Optional[str] = Query(
-        None, max_length=8000, pattern=r"^([0-9]+(,[0-9]+)*)?$",
+        None, max_length=8000, pattern=COUNTED_PATTERN,
         description="Market ids of the builds to buy for together, comma separated, as the Haul page's total "
                     "adds them up. Absent: all of them. Empty: none."),
     ask: SellersAsk = Depends(sellers_ask),

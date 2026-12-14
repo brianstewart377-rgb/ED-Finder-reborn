@@ -569,9 +569,9 @@ def test_the_search_for_counted_builds_is_the_members_own_and_needs_a_sign_in(ma
     assert answer["position_known"] is False
     _, _, _, nobody = ask_together(who=None, single=False)
     assert [response.status_code for response in session(markets, nobody)] == [401]
-    _, _, _, odd = ask_together(each=[{"counted": "abc"}, {"counted": "1,,2"}, {"reach": 100}, {"pad": "XL"}],
-                                single=False)
-    assert [response.status_code for response in session(markets, odd)] == [422] * 4
+    _, _, _, odd = ask_together(each=[{"counted": "abc"}, {"counted": "1,,2"}, {"counted": "9" * 5000},
+                                      {"reach": 100}, {"pad": "XL"}], single=False)
+    assert [response.status_code for response in session(markets, odd)] == [422] * 5
 
 
 def test_the_search_for_counted_builds_answers_503_until_the_tables_exist(markets, monkeypatch):
