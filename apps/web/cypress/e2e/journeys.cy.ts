@@ -592,6 +592,16 @@ describe('What a visitor does', () => {
     });
     // Every body of the system, with its slot counts and marks.
     cy.get('[data-plan-body]').should('have.length', 5);
+    // The body picked offers "Add a build here", which opens the same choices
+    // as the small + in its row.
+    cy.contains('button', 'Add a build here').should('not.exist');
+    cy.get('[data-plan-body]').first().find('.body-name').click();
+    cy.contains('button', 'Add a build here').click();
+    cy.get('.facility-picker-dialog')
+      .should('be.visible')
+      .and('contain', 'Add a facility on');
+    cy.contains('.facility-picker-dialog button', 'Close picker').click();
+    cy.get('.facility-picker-dialog').should('not.exist');
     cy.contains('summary', 'What the marks mean').click();
     cy.contains('.plan-key', 'Orbital slots: used / total.').should(
       'be.visible',

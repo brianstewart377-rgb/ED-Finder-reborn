@@ -603,10 +603,11 @@ says which page this is. On a phone those wrap, but the top still takes about a
 fifth less height than before. (14 December) The header's buttons are down to
 two: "Review & export", and a "More" menu that holds Export DRAFT plan, the
 three imports and Abandon plan (each group set apart by a line; Abandon in red
-when it can be used). Nothing it does has changed. Still to do, from a look at
-Raven's own screens: one toolbar, a card for the selected site, the build order
-as a slide-out, and a card for a body with "Add a build here". Nothing is
-copied from Raven's code; ideas only.
+when it can be used). Nothing it does has changed. The selected body has an
+"Add a build here" button under its builds, which opens the same choices as the
+small + in its row (the + stays on every body). Still to do, from a look at
+Raven's own screens: one toolbar, a card for the selected site, and the build
+order as a slide-out. Nothing is copied from Raven's code; ideas only.
 
 | Step | What | State |
 |---|---|---|
