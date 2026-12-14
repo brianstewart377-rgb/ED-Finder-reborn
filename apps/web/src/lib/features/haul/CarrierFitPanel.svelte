@@ -18,16 +18,19 @@
   // `builds` are the sites in the system being looked at that the member is
   // counting; a carrier is in one system, so the sites of other systems are
   // not offered. `carrierAt` is when the site last read the carriers.
+  // `onwhere` opens Where to buy for the sites of the load, by market number.
   let {
     builds,
     carriers,
     carrierAt = null,
     systemName,
+    onwhere,
   }: {
     builds: readonly HaulBuild[];
     carriers: readonly HaulCarrier[];
     carrierAt?: string | null;
     systemName: string;
+    onwhere?: (markets: number[]) => void;
   } = $props();
 
   // The carrier asked about: the one the member picked, else the first whose
@@ -89,10 +92,9 @@
 <section class="fit" aria-label="Fill a carrier" data-testid="haul-fit">
   {#if carriers.length === 0}
     <p class="state-copy" data-testid="haul-fit-no-carrier">
-      Haul has no list of goods for any carrier of yours yet, so it cannot say
-      what would fit. (A carrier with nothing aboard does not appear either.)
-      Open Carrier Management in the game while EDMC is running, and a carrier
-      with goods on it will appear here.
+      Haul has not read any carrier of yours yet, so it cannot say what would
+      fit. Open Carrier Management in the game while EDMC is running, and your
+      carrier will appear here.
     </p>
   {:else if carrier}
     {#if carriers.length > 1}
@@ -208,6 +210,19 @@
               </tfoot>
             </table>
           </div>
+          {#if onwhere && fit.loadT > 0}
+            <p>
+              <button
+                type="button"
+                class="secondary-button"
+                onclick={() =>
+                  onwhere(inLoad.map((row) => row.build.market_id))}
+                data-testid="haul-fit-where"
+              >
+                Where to buy this load
+              </button>
+            </p>
+          {/if}
         {/if}
         {#if leftOut.length > 0}
           <h3>Left out</h3>

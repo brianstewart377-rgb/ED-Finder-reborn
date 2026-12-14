@@ -652,7 +652,7 @@ function foundAll<Answer>(): Record<string, FoundSearch<Answer>> {
 }
 
 export function rememberedSearch<Answer>(
-  marketId: number | 'together',
+  marketId: SearchMemory,
 ): FoundSearch<Answer> | null {
   const found = foundAll<Answer>()[String(marketId)];
   if (!found || typeof found.searchedAt !== 'string' || !found.answer)
@@ -663,7 +663,7 @@ export function rememberedSearch<Answer>(
 /** Keeps a build's last search, and only the newest searches of
  * FOUND_KEEP builds. */
 export function rememberSearch<Answer>(
-  marketId: number | 'together',
+  marketId: SearchMemory,
   found: FoundSearch<Answer>,
 ): void {
   const all = { ...foundAll<Answer>(), [String(marketId)]: found };
@@ -675,6 +675,45 @@ export function rememberSearch<Answer>(
   } catch {
     // Full or refused: the search is simply not kept.
   }
+}
+
+/** What a kept search was for: one build (its market number), the builds
+ * being counted together, or the sites of a carrier load. */
+export type SearchMemory = number | 'together' | 'load';
+
+/** What some builds still need, added up good by good as the site adds up
+ * the builds being counted: what is left of a good is the sum of what is
+ * left at each build, and what the carriers and the hold already have of it
+ * is taken off once. Used for the sites of a carrier load, which the page
+ * picks itself. */
+export function togetherTable(builds: readonly HaulBuild[]): HaulTable {
+  const goods = new Map<string, HaulGood>();
+  for (const build of builds) {
+    for (const good of build.needs.goods) {
+      const sum = goods.get(good.symbol);
+      if (!sum) {
+        goods.set(good.symbol, { ...good });
+        continue;
+      }
+      sum.required += good.required;
+      sum.provided += good.provided;
+      sum.left += good.left;
+    }
+  }
+  const list = [...goods.values()].map((good) => ({
+    ...good,
+    to_buy: Math.max(0, good.left - (good.carrier ?? 0) - (good.hold ?? 0)),
+  }));
+  list.sort(
+    (a, b) =>
+      b.left - a.left || (a.name ?? a.symbol).localeCompare(b.name ?? b.symbol),
+  );
+  return {
+    goods: list,
+    left_t: list.reduce((sum, good) => sum + good.left, 0),
+    to_buy_t: list.reduce((sum, good) => sum + good.to_buy, 0),
+    trips: null,
+  };
 }
 
 /** Whether what a build still needs has changed since a search: a good
