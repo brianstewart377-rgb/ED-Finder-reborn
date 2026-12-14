@@ -450,7 +450,10 @@ column under the layout. Each is a panel that opens from a button beside the
 two tabs, slides in from the right without darkening the page (the layout
 can still be edited while it is open), and closes with its Close button or
 Escape. One opens at a time, and a panel keeps what is in it when closed, so
-a worked-out proposal is not lost. Still to do, from a look at Raven's own
+a worked-out proposal is not lost. The member's real sites from Haul (which
+sat in a block above the tabs) are a fourth panel, "Your sites (N)", on the
+same toolbar, shown only when there are some; choosing a step from it or from
+Cargo closes the panel and shows the step. Still to do, from a look at Raven's own
 screens: a slimmer title and one toolbar, a card for the selected site, the
 build order as a slide-out, and a card for a body with "Add a build here".
 Nothing is copied from Raven's code; ideas only.
