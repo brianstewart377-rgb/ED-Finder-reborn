@@ -650,9 +650,13 @@ describe('the Haul page', () => {
     );
     expect(screen.getByTestId('haul-refresh')).not.toBeDisabled();
 
-    // The overtaken Refresh answers late and changes nothing.
+    // The overtaken Refresh answers late: it is dropped, and does not go on to
+    // ask again for the builds counted (which it would, were it still taken
+    // for the newest question). A turn of the event loop lets it run to the end.
+    const asked = vi.mocked(api.getHaul).mock.calls.length;
     finishRefresh(answer);
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(vi.mocked(api.getHaul).mock.calls.length).toBe(asked);
     expect(screen.getByTestId('haul-refresh').textContent?.trim()).toBe(
       'Refresh',
     );
