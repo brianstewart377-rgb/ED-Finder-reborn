@@ -833,8 +833,6 @@ def test_a_file_left_alone_at_the_start_is_read_whole_when_the_game_writes_to_it
 
 
 def test_a_quiet_file_is_not_looked_at_every_time(tmp_path, monkeypatch):
-    import pathlib
-
     path = tmp_path / "Journal.2025-04-11T070000.01.log"
     write(path, commander(MY_FID))
     out, _ = sender(Site())
@@ -842,13 +840,13 @@ def test_a_quiet_file_is_not_looked_at_every_time(tmp_path, monkeypatch):
     follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
     follower.started = clock.now - 3 * plugin.FOLLOW_RECENT_SECONDS
     seen = []
-    real_stat = pathlib.Path.stat
+    real_measure = plugin.measure
 
-    def counting(self, *args, **kwargs):
-        seen.append(self.name)
-        return real_stat(self, *args, **kwargs)
+    def counting(measured):
+        seen.append(measured.name)
+        return real_measure(measured)
 
-    monkeypatch.setattr(pathlib.Path, "stat", counting)
+    monkeypatch.setattr(plugin, "measure", counting)
     for _ in range(5):
         follower.look()
         clock.now += 2
@@ -857,6 +855,91 @@ def test_a_quiet_file_is_not_looked_at_every_time(tmp_path, monkeypatch):
     clock.now += plugin.FOLLOW_IDLE_EVERY_SECONDS
     follower.look()
     assert seen.count(path.name) == 3
+
+
+def test_new_lines_are_read_while_windows_still_gives_the_files_old_length(tmp_path, monkeypatch):
+    """While the game holds a journal open, Windows can go on answering a
+    question about the file's name with the length and time it had earlier.
+    A finished build's last list was sent 14 minutes late that way (14 December
+    2026). The plugin asks the open file, which says what is there now."""
+    import pathlib
+
+    lines = samples()
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID), docked_at(lines[3]["MarketID"]))
+    out, _ = sender(Site())
+    clock = Clock(path.stat().st_mtime + 5)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
+    assert follower.look() == 2
+
+    # From here on, asking by name gives what the file was like now.
+    stale = path.stat()
+    real_stat = pathlib.Path.stat
+    monkeypatch.setattr(pathlib.Path, "stat",
+                        lambda self, *args, **kwargs: stale if self == path else real_stat(self, *args, **kwargs))
+    write(path, lines[3])
+    assert path.stat().st_size == stale.st_size  # the name still gives the old length
+    assert follower.look() == 1
+    assert out.items[-1][2]["event"] == plugin.DEPOT
+    # And again, for as long as the name's answer stays old.
+    write(path, lines[1])
+    assert follower.look() == 1
+    assert follower.look() == 0
+
+
+def test_a_file_that_keeps_growing_is_followed_closely_whatever_time_it_gives(tmp_path, monkeypatch):
+    """A long session whose file gives an old time for its last change (Windows
+    can be late with that too) is still looked at every time while it grows,
+    not once a minute like a file the game has left."""
+    lines = samples()
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID))
+    started = path.stat().st_mtime
+    real_measure = plugin.measure
+    # The file's length is right, but its time stays where it was at the start.
+    monkeypatch.setattr(plugin, "measure", lambda measured: (real_measure(measured)[0], started))
+    out, _ = sender(Site())
+    clock = Clock(started + 5)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=clock)
+    assert follower.look() == 1
+    # Three hours in, still being written to.
+    clock.now = started + 3 * 60 * 60
+    write(path, lines[0])
+    assert follower.look() == 1
+    clock.now += plugin.FOLLOW_EVERY_SECONDS
+    assert follower.look() == 0 and not follower.files[path.name].done
+    write(path, lines[1])
+    clock.now += plugin.FOLLOW_EVERY_SECONDS
+    assert follower.look() == 1
+
+
+def test_a_file_that_cannot_be_opened_is_measured_by_its_name(tmp_path, monkeypatch):
+    """If the file cannot be opened to be measured, the name's answer is
+    better than none; a file that cannot be measured at all is skipped."""
+    import pathlib
+
+    path = tmp_path / "Journal.2025-04-11T070000.01.log"
+    write(path, commander(MY_FID))
+    size = path.stat().st_size
+    real_open = pathlib.Path.open
+
+    def refusing(self, *args, **kwargs):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(pathlib.Path, "open", refusing)
+    assert plugin.measure(path)[0] == size
+    monkeypatch.setattr(pathlib.Path, "open", real_open)
+    with pytest.raises(OSError):
+        plugin.measure(tmp_path / "Journal.2025-04-12T070000.01.log")
+    # The follower carries on past a file it cannot measure.
+    out, _ = sender(Site())
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(path.stat().st_mtime + 5))
+
+    def failing(measured):
+        raise OSError("gone")
+
+    monkeypatch.setattr(plugin, "measure", failing)
+    assert follower.look() == 0 and not out.items
 
 
 def test_nothing_is_read_while_edmc_does_not_know_the_journal_folder():

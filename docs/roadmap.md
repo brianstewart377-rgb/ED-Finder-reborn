@@ -537,6 +537,19 @@ What was decided on 28 November:
   plugin file; the site's side is unchanged (its answer already carried the
   count and the reasons), and an older site, which has no count, is read as
   "none refused".
+- **Plugin 0.4.4: new journal lines are seen as the game writes them (14
+  December).** A build's last delivery was made at 17:32 and its finished list
+  reached the site at 17:47, only because past journals were sent again then.
+  The site had refused nothing and EDMC's log held no error: the plugin had
+  not noticed the new lines. It told whether a journal had grown by asking
+  Windows about the file by its name, and for a file the game still holds
+  open Windows can go on giving the length it had earlier. The plugin now
+  opens the file and asks that, as EDMC's own reader does, which gives what
+  is there now. A file seen to grow also counts as written to just now
+  whatever time it gives, so a long session is not dropped to a look once a
+  minute. The cause is the likeliest one, not a proven one: it could not be
+  tried on Windows here. Members need the new plugin file; the site's side
+  is unchanged.
 - **The carrier reader tries again, and waits longer for Frontier (14
   December).** A read that stopped part-way (something broke, the pass took
   too long, a deploy restarted the API) was never tried again until the
