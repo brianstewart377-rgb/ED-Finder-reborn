@@ -74,6 +74,73 @@ function optionValues(container: HTMLElement) {
 
 afterEach(cleanup);
 
+describe('build order rows', () => {
+  function renderWithSteps(
+    change: (fixture: ReturnType<typeof compactPlanFixture>) => void,
+  ) {
+    const fixture = compactPlanFixture(2, 2);
+    change(fixture);
+    return render(BuildOrder, {
+      model: fixture.model,
+      facilities: fixture.facilities,
+      locations: resolvePlanLocations(fixture.bodies),
+      bodies: fixture.bodies,
+      systemName: fixture.systemName,
+      evaluation: fixture.evaluation,
+      stale: false,
+      selectedBody: null,
+      selectedSite: null,
+      filter: 'All',
+      onfilter: vi.fn(),
+      onwhy: vi.fn(),
+      onmove: vi.fn(),
+      onupdate: vi.fn(),
+      onremove: vi.fn(),
+    });
+  }
+
+  it('writes what a build costs and earns only when it is not nothing', () => {
+    const { container } = renderWithSteps((fixture) => {
+      Object.assign(fixture.evaluation.steps[0], {
+        cost_t2: 0,
+        cost_t3: 0,
+        reward_t2: 1,
+        reward_t3: 0,
+      });
+      Object.assign(fixture.evaluation.steps[1], {
+        cost_t2: 3,
+        cost_t3: 0,
+        reward_t2: 0,
+        reward_t3: 0,
+      });
+    });
+    const [first, second] = [
+      ...container.querySelectorAll<HTMLElement>('[data-plan-site]'),
+    ];
+    expect(first).not.toHaveTextContent('Cost');
+    expect(first).toHaveTextContent('Earns 1 T2 / 0 T3');
+    expect(second).toHaveTextContent('Cost 3 T2 / 0 T3');
+    expect(second).not.toHaveTextContent('Earns');
+    // The running balance is there on every row.
+    expect(first).toHaveTextContent(/After: \d+ T2 \/ \d+ T3/);
+    expect(second).toHaveTextContent(/After: \d+ T2 \/ \d+ T3/);
+  });
+
+  it('does not say the facility twice when the title is the facility', () => {
+    const { container } = renderWithSteps((fixture) => {
+      const site = fixture.model.sites[0];
+      site.name = '';
+    });
+    const description = container.querySelector('.step-description')!;
+    expect(description.textContent).not.toContain('Primary Outpost');
+    expect(description.textContent).toMatch(/^\s*orbital · /);
+    // The tooltip still has all of it.
+    expect(description.getAttribute('title')).toMatch(
+      /^Primary Outpost · orbital · /,
+    );
+  });
+});
+
 describe('build order facility editing', () => {
   it('keeps a completed outpost shown on the belt it was built on, though a belt now takes only an asteroid base', async () => {
     const fixture = facilityFixture();

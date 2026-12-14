@@ -85,6 +85,18 @@
   function locationName(bodyRef: string | null): string {
     return locationLabel(bodyRef, locations, bodies, systemName);
   }
+  /** Under the title: the facility (unless the title already says it), where it goes, and on what. */
+  function described(site: PlannerSite): string {
+    const facilityName =
+      facilityById.get(site.facility_id)?.name ?? site.facility_id;
+    return [
+      facilityName === name(site) ? null : facilityName,
+      site.slot_kind,
+      locationName(site.body_ref),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   function moveOptions(site: PlannerSite): PlannerLocation[] {
     const facility = facilityById.get(site.facility_id);
     return locations.filter(
@@ -166,9 +178,7 @@
             class="step-description plan-muted"
             title={`${facility?.name ?? site.facility_id} · ${site.slot_kind} · ${locationName(site.body_ref)}`}
           >
-            {facility?.name ?? site.facility_id} · {site.slot_kind} · {locationName(
-              site.body_ref,
-            )}
+            {described(site)}
           </span>
           {#if step}<span
               class="plan-chip evaluation-value"
@@ -186,12 +196,14 @@
             >
             {#if step}
               <div class="step-budget" class:stale>
-                <span class="plan-chip"
-                  >Cost {step.cost_t2} T2 / {step.cost_t3} T3</span
-                >
-                <span class="plan-chip"
-                  >Earns {step.reward_t2} T2 / {step.reward_t3} T3</span
-                >
+                {#if step.cost_t2 > 0 || step.cost_t3 > 0}<span
+                    class="plan-chip"
+                    >Cost {step.cost_t2} T2 / {step.cost_t3} T3</span
+                  >{/if}
+                {#if step.reward_t2 > 0 || step.reward_t3 > 0}<span
+                    class="plan-chip"
+                    >Earns {step.reward_t2} T2 / {step.reward_t3} T3</span
+                  >{/if}
                 {#if step.counted_port_number !== null}<span class="plan-chip"
                     >port #{step.counted_port_number}</span
                   >{/if}
