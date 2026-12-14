@@ -353,8 +353,8 @@ What was decided on 28 November:
   room left is that minus what Haul counts aboard. A build that is live before
   the migration is applied checks the columns exist and writes nothing to them
   until they do. Rows already there fill as the next status line arrives. The
-  room left is shown in the "Fill a carrier" panel (14 December, below); the
-  column headings do not show it yet.
+  room left is shown under each carrier's heading in the goods table and in
+  the "Fill a carrier" panel (14 December, below).
 - **Trips stay counted at the hauler (14 December).** The hold size is kept
   for the whole account, and the newest Loadout of any ship replaced it, so a
   Viper's 6 t, written after the hauler's Loadout, turned a build's trips into
@@ -371,8 +371,11 @@ What was decided on 28 November:
   amber "Split" so nobody expects one stop to be enough; a good one carrier
   holds all of stays green "Covered". The figures are the same ones as
   before, only split up, and the stop-by-stop totals do not change. With one
-  carrier the page looks as it did. No table change: the answer gains a list
-  of carriers and, on each good, what each holds.
+  carrier the page looks as it did. Under each heading is the room that
+  carrier has left ("24,900 t free"), once the plugin has told Haul how much
+  it can hold; until then nothing is said rather than a guess. With one
+  carrier the same line sits under "On your carrier". No table change: the
+  answer gains a list of carriers and, on each good, what each holds.
 - **Fill a carrier (14 December).** A "Fill a carrier" button beside "Where to
   buy" opens a slide-out (the one Where to buy uses) that says which whole
   sites one load of a carrier could finish. For the builds ticked on the left
