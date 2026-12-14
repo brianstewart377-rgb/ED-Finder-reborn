@@ -1,13 +1,17 @@
 <script lang="ts">
+  import { shortBodyName } from './locations';
   import type { SchematicItem } from './schematic';
 
   let {
     items,
     selectedRef = null,
+    systemName = '',
   }: {
     items: SchematicItem[];
     /** The drawn item the selected body belongs to, if any. */
     selectedRef?: string | null;
+    /** Left off the front of each body's name on screen, as the body list does. */
+    systemName?: string;
   } = $props();
 
   function moonNote(count: number): string {
@@ -78,7 +82,9 @@
               style={`--disc-size: ${discSize(item)}px`}
             ></span>
           </span>
-          <span class="schematic-name" title={item.name}>{item.name}</span>
+          <span class="schematic-name" title={item.name}
+            >{shortBodyName(item.name, systemName)}</span
+          >
           {#if item.moons}<span class="schematic-note"
               >{moonNote(item.moons)}</span
             >{/if}

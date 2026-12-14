@@ -21,6 +21,8 @@
   };
   let { siteId, view, now, after, scale, siteNames, onwhy }: Props = $props();
   const id = $props.id();
+  /** A thinner segment cannot hold its percentage; the legend below has it. */
+  const MIN_LABELLED_SHARE = 0.08;
   let focused = $state<string | null>(null);
   let hovered = $state<string | null>(null);
   let dismissed = $state(false);
@@ -88,9 +90,10 @@
             }
           }}
           onclick={() => why(economy.name)}
-          ><span class="segment-label" aria-hidden="true"
-            >{economyPercent(economy.strength)}</span
-          ></button
+          >{#if economy.strength / scale >= MIN_LABELLED_SHARE}<span
+              class="segment-label"
+              aria-hidden="true">{economyPercent(economy.strength)}</span
+            >{/if}</button
         >
       {/each}
     </div>

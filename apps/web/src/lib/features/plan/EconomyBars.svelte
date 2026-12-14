@@ -55,6 +55,24 @@
   const currentEvaluation = $derived(
     evaluation?.system_id64 === model.system_id64 ? evaluation : null,
   );
+  const grouped = $derived(
+    currentEvaluation
+      ? groupEconomyNotes(currentEvaluation.economies.notes)
+      : null,
+  );
+  /** Ports of the same name often carry the same note: said once, with how many. */
+  const noteLines = $derived.by(() => {
+    const lines: { who: string; message: string; count: number }[] = [];
+    for (const note of grouped?.listed ?? []) {
+      const who = note.site_id ? siteNames[note.site_id] || note.site_id : '';
+      const line = lines.find(
+        (one) => one.who === who && one.message === note.message,
+      );
+      if (line) line.count += 1;
+      else lines.push({ who, message: note.message, count: 1 });
+    }
+    return lines;
+  });
 </script>
 
 <section
@@ -69,19 +87,7 @@
       plan now.
     </p>
   {/if}
-  {#if currentEvaluation}
-    {@const grouped = groupEconomyNotes(currentEvaluation.economies.notes)}
-    {#if grouped.listed.length > 0}
-      <ul class="economy-notes" aria-label="Economy notes">
-        {#each grouped.listed as note, index (index)}
-          <li>
-            {#if note.site_id}<strong
-                >{`${siteNames[note.site_id] || note.site_id}: `}</strong
-              >{/if}{note.message}
-          </li>
-        {/each}
-      </ul>
-    {/if}
+  {#if currentEvaluation && grouped}
     {#if grouped.unknown.length > 0}
       <details class="economy-unknowns" data-economy-unknowns>
         <summary>
@@ -166,6 +172,22 @@
       {/each}
     </div>
   {/if}
+  {#if grouped && noteLines.length > 0}
+    <details class="economy-notes-box" data-economy-notes>
+      <summary>
+        Notes on how these figures are worked out ({grouped.listed.length})
+      </summary>
+      <ul class="economy-notes" aria-label="Economy notes">
+        {#each noteLines as line (`${line.who}|${line.message}`)}
+          <li>
+            {#if line.who}<strong>{`${line.who}: `}</strong>{/if}{line.message}
+            {#if line.count > 1}<span class="muted">({line.count} ports)</span
+              >{/if}
+          </li>
+        {/each}
+      </ul>
+    </details>
+  {/if}
 </section>
 
 <style>
@@ -214,12 +236,19 @@
     font-size: 0.85rem;
     line-height: 1.6;
   }
-  .economy-unknowns {
+  .economy-unknowns,
+  .economy-notes-box {
     margin: 0.5rem 0;
     font-size: 0.85rem;
     line-height: 1.6;
   }
-  .economy-unknowns summary {
+  .economy-notes-box {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+  .economy-unknowns summary,
+  .economy-notes-box summary {
     cursor: pointer;
   }
   .economy-unknowns ul {

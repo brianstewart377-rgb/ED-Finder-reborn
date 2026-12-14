@@ -517,7 +517,12 @@ system and the build order no longer sit in boxes with a scroll bar of their
 own; the page scrolls as one, and only the summary, which stays beside it,
 scrolls inside itself when it is taller than the window. Also on 14 December,
 "Choose another system" sits on the same line as the system's id, and the
-title area takes less height. Still to do, from a look at Raven's own
+title area takes less height. Also: the economies panel leads with the bars,
+and the rule notes fold into a closed "Notes on how these figures are worked
+out" below them (the same note for several ports of one name is said once);
+the system map labels a body by its short name, not the system's name again;
+and a row of the build order shows what a build costs or earns only when that
+is something. Still to do, from a look at Raven's own
 screens: one toolbar, a card for the selected site, the build order as a
 slide-out, and a card for a body with "Add a build here". Nothing is copied
 from Raven's code; ideas only.
