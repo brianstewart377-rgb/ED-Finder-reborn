@@ -570,6 +570,18 @@ What was decided on 28 November:
   minute. The cause is the likeliest one, not a proven one: it could not be
   tried on Windows here. Members need the new plugin file; the site's side
   is unchanged.
+- **Plugin 0.4.5: the key only goes to an https address, and a busy site is
+  left alone for as long as it asks (14 December).** The key goes with every
+  batch, so over plain http anybody on the way could read it and send events
+  as the member. The plugin now sends, and tests the connection, only to an
+  address that starts with `https://` (or to one on the same PC, as a
+  developer runs); otherwise it keeps the events and the window says to put
+  the address right. When the site answers "busy" with a `Retry-After` in
+  seconds, the plugin waits at least that long, and never more than 15
+  minutes, before trying again; its own wait still grows with each failure
+  in a row. Redirects are left as they were: EDMC's web library already
+  takes the key off a request it sends on to another host. The site's side
+  is unchanged.
 - **The carrier reader tries again, and waits longer for Frontier (14
   December).** A read that stopped part-way (something broke, the pass took
   too long, a deploy restarted the API) was never tried again until the

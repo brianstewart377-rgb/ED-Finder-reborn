@@ -45,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.4"
+VERSION = "0.4.5"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -91,8 +91,14 @@ RETRY_SECONDS = (5, 15, 60, 300)
 # connection to it is not ready (a Cloudflare tunnel with the Pi down answers
 # 530, a busy server 429 or 503), never a refusal of the batch itself.
 RETRY_STATUSES = frozenset({408, 425, 429})
+# When the site says how long to wait before trying again (a Retry-After
+# header, in seconds), it is waited at least that long, but never longer than
+# this: a mistaken or hostile figure must not stop the sending for a day.
+RETRY_AFTER_MAX_SECONDS = 15 * 60
 # What the window says while events wait and none can be sent.
 NO_KEY = "Not sending: paste your key in Settings and press OK"
+NOT_HTTPS = ("Not sending: ED-Finder's address must start with https://. "
+             "Check it in Settings and press OK")
 KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settings and press OK"
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
 JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
@@ -316,10 +322,10 @@ class Sender:
             waiting = list(self.items)
         if not waiting:
             return
-        if not key or self.key_refused:
-            # Kept until the key is put right, and said, so the window never
-            # looks as if all is well while nothing goes.
-            reason = KEY_REFUSED if key else NO_KEY
+        if not key or self.key_refused or not safe_address(site):
+            # Kept until the key (or the address) is put right, and said, so
+            # the window never looks as if all is well while nothing goes.
+            reason = NO_KEY if not key else KEY_REFUSED if self.key_refused else NOT_HTTPS
             if reason != self.held:
                 self.held = reason
                 self.tell(reason)
@@ -338,7 +344,9 @@ class Sender:
             if status in RETRY_STATUSES or status >= 500:
                 self.failures += 1
                 self.tell("ED-Finder is busy or not ready; will try again")
-                self.wait_before_retry()
+                # With such a status the second part is not a receipt but the
+                # seconds the site asked to be left alone for, if it said.
+                self.wait_before_retry(receipt if isinstance(receipt, int) else None)
                 return
             self.failures = 0
             if status == 401:
@@ -389,8 +397,13 @@ class Sender:
             while self.items and self.items[0][0] <= last:
                 self.items.popleft()
 
-    def wait_before_retry(self) -> None:
+    def wait_before_retry(self, asked: Optional[int] = None) -> None:
+        """Wait before the next try: longer after each failure in a row, and
+        at least as long as the site asked for (``asked``, in seconds), up to
+        RETRY_AFTER_MAX_SECONDS."""
         delay = RETRY_SECONDS[min(self.failures, len(RETRY_SECONDS)) - 1]
+        if asked is not None:
+            delay = max(delay, min(asked, RETRY_AFTER_MAX_SECONDS))
         self.stopping.wait(delay)
 
 
@@ -536,6 +549,35 @@ def measure(path: Path) -> tuple[int, float]:
     return found.st_size, found.st_mtime
 
 
+def safe_address(site: str) -> bool:
+    """Whether the key may be sent to this address. The key goes with every
+    batch, so the address must be an https one: over plain http anybody on the
+    way could read the key and send events as the member. A site on this same
+    PC (localhost), as a developer runs one, is let through."""
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(site.strip())
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return False
+    if not host:
+        return False
+    if parts.scheme.lower() == "https":
+        return True
+    local = host in ("localhost", "127.0.0.1", "::1") or host.endswith(".localhost")
+    return parts.scheme.lower() == "http" and local
+
+
+def asked_to_wait(value: Any) -> Optional[int]:
+    """The seconds a Retry-After header asks for, when it is a whole number
+    of seconds (its other form, a date, is not read); else None."""
+    text = str(value).strip() if value is not None else ""
+    if not text.isdigit() or len(text) > 9:
+        return None
+    return int(text)
+
+
 class Follower:
     """Follows every journal file the game is writing, as the game writes it.
 
@@ -670,7 +712,9 @@ def _settings() -> tuple[str, str]:
 
 def _post(url: str, body: dict, key: str) -> Any:
     """The HTTP status; for a 200 whose body is a JSON object, ``(200, that
-    object)``, the site's receipt, which says how many events it refused."""
+    object)``, the site's receipt, which says how many events it refused; for
+    another status that came with a Retry-After header in seconds, ``(status,
+    those seconds)``."""
     global _session
     if _session is None:
         import timeout_session  # EDMC's: requests with a time limit and EDMC's user agent
@@ -678,7 +722,8 @@ def _post(url: str, body: dict, key: str) -> Any:
     answer = _session.post(url, json=body, headers={"Authorization": "Bearer %s" % key})
     status = int(answer.status_code)
     if status != 200:
-        return status
+        asked = asked_to_wait(getattr(answer, "headers", {}).get("Retry-After"))
+        return status if asked is None else (status, asked)
     try:
         receipt = answer.json()
     except Exception:  # noqa: BLE001 - not JSON: the status alone is what we know
@@ -827,6 +872,9 @@ def _test_connection(cmdr: str) -> None:
         return
     if not fid:
         _say_in_prefs("Start the game first, so the plugin knows your commander.")
+        return
+    if not safe_address(site):
+        _say_in_prefs("The address must start with https://, so the key is not sent in the open.")
         return
     _say_in_prefs("Testing…")
 

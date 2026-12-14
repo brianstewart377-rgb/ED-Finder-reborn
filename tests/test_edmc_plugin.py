@@ -234,8 +234,8 @@ AHEAD = "event 0: the event's time is more than a day ahead of the site's clock"
 class Answer:
     """What EDMC's web session gives back: a status and a JSON body (or an error from ``json()``)."""
 
-    def __init__(self, status, body):
-        self.status_code, self.body = status, body
+    def __init__(self, status, body, headers=None):
+        self.status_code, self.body, self.headers = status, body, headers or {}
 
     def json(self):
         if isinstance(self.body, Exception):
@@ -372,6 +372,81 @@ def test_every_server_side_or_not_ready_answer_keeps_the_batch_for_the_next_try(
         out.add(MY_FID, samples()[0], None)
         out.send_waiting()
         assert not out.items, status
+
+
+def test_the_site_is_left_alone_for_as_long_as_it_asks_up_to_a_limit(monkeypatch):
+    """A busy site may say how long to wait (Retry-After). The plugin's own
+    wait grows with each failure in a row; the longer of the two is waited,
+    and never more than the limit."""
+    waited = []
+    for asked, expected in ((120, 120), (2, 5), (None, 5), (10 ** 6, plugin.RETRY_AFTER_MAX_SECONDS)):
+        site = Site(503 if asked is None else (503, asked), 200)
+        out, told = sender(site)
+        monkeypatch.setattr(out.stopping, "wait", waited.append)
+        out.add(MY_FID, samples()[0], None)
+        out.send_waiting()
+        assert len(out.items) == 1 and "busy or not ready" in told[-1]
+        assert waited[-1] == expected, asked
+        out.send_waiting()
+        assert not out.items
+
+
+def test_the_wait_the_site_asks_for_is_read_from_its_answer():
+    original = plugin._session
+    try:
+        plugin._session = Session(
+            Answer(503, {}, {"Retry-After": "120"}), Answer(429, {}, {"Retry-After": " 7 "}),
+            Answer(503, {}, {"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}), Answer(503, {}, {"Retry-After": "-5"}),
+            Answer(503, {}), Answer(200, {"refused": 0}, {"Retry-After": "120"}))
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == (503, 120)
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == (429, 7)
+        # A date, or anything that is not a whole number of seconds, is not read.
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 503
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 503
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 503
+        # A 200 keeps its receipt whatever else it says.
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == (200, {"refused": 0})
+    finally:
+        plugin._session = original
+
+
+def test_the_key_is_only_sent_to_an_https_address_or_one_on_this_pc():
+    for good in ("https://ed-finder.app", "https://ed-finder.test/", " HTTPS://Example.test:8443/x ",
+                 "http://localhost:8000", "http://127.0.0.1:8000/", "http://[::1]:8000", "http://site.localhost"):
+        assert plugin.safe_address(good), good
+    for bad in ("http://ed-finder.app", "http://example.test", "ed-finder.app", "ftp://ed-finder.app", "",
+                "https://", "http://localhost.example.test", "http://127.0.0.1.example.test", "//ed-finder.app",
+                "http://[not an address"):
+        assert not plugin.safe_address(bad), bad
+
+
+def test_nothing_is_sent_to_an_address_that_is_not_https_and_the_window_says_so():
+    site = Site()
+    told = []
+    address = ["http://ed-finder.test/"]
+    out = plugin.Sender(site.post, lambda: ("edfp_key", address[0]), told.append)
+    out.add(MY_FID, samples()[0], None)
+    out.send_waiting()
+    out.send_waiting()
+    # Kept, nothing posted, and said once.
+    assert len(out.items) == 1 and not site.posted
+    assert told == [plugin.NOT_HTTPS] and "https://" in told[0]
+    # Put right in Settings, it goes.
+    address[0] = "https://ed-finder.test/"
+    out.settings_changed()
+    out.send_waiting()
+    assert not out.items and len(site.posted) == 1 and told[-1].startswith("Sent 1 event")
+
+
+def test_testing_the_connection_refuses_an_address_that_is_not_https(settings_tab, monkeypatch):
+    config, out = settings_tab
+    said = []
+    monkeypatch.setitem(plugin._ui, "site_var", Box("http://ed-finder.test"))
+    monkeypatch.setattr(plugin, "_say_in_prefs", said.append)
+    monkeypatch.setattr(plugin, "_post", lambda *args: pytest.fail("the key was sent"))
+    monkeypatch.setitem(plugin._last_fid, "fid", MY_FID)
+    plugin._test_connection("Test Pilot")
+    assert said == ["The address must start with https://, so the key is not sent in the open."]
 
 
 def test_a_refused_key_keeps_the_events_until_the_key_is_put_right():
