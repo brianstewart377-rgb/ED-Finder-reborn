@@ -510,6 +510,53 @@ def test_a_good_with_only_added_up_transfers_is_left_out_unless_the_games_list_w
     assert answer["carrier_counted_t"] == 1540
 
 
+def test_a_carrier_its_own_status_line_says_is_empty_is_listed_as_holding_nothing(database):
+    """A carrier with no figure kept for any good was not listed at all, so
+    nothing could be planned for a new or emptied-out one. Its own status line
+    saying it holds no cargo is enough to list it, with nothing aboard."""
+    first, _ = depot_lists()
+    site = the_site()
+    empty, unseen, loaded, transfers_only, theirs = 3700000021, 3700000022, 3700000023, 3700000024, 3700000025
+    seen = "2026-12-13T22:00:00Z"
+    for who, number, total in ((MINE, empty, 0), (MINE, unseen, None), (MINE, loaded, 500),
+                               (MINE, transfers_only, 0), (THEIRS, theirs, 0)):
+        database.execute(
+            "INSERT INTO v3_private.haul_carrier (owner_account_id, carrier_id, callsign, total_cargo_t, "
+            "total_seen_at, cargo_capacity_t, cargo_capacity_at) VALUES (%s, %s, %s, %s, %s, 1200, %s)",
+            (who, number, "ABC-%03d" % (number % 1000), total, None if total is None else seen, seen))
+    left = left_of(first)
+    steel = max(left, key=lambda symbol: (left[symbol], symbol))
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, "
+        "source_at) VALUES (%s, %s, %s, 999, 'transfers', now())", (MINE, transfers_only, steel))
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z")])
+        return (await haul(client)).json()
+
+    answer = session(database, scenario)
+    # Only the one the game says is empty: not one never seen, one with cargo
+    # nobody has listed, one with added-up transfers alone, or another member's.
+    assert [(c["carrier_id"], c["callsign"], c["counted_t"], c["capacity_t"]) for c in answer["carriers"]] == [
+        (str(empty), "ABC-021", 0, 1200)]
+    assert answer["carrier_counted_t"] == 0 and answer["carrier_at"].startswith("2026-12-13T22:00:00")
+    for table in (answer["together"], answer["builds"][0]["needs"]):
+        assert table["goods"] and table["to_buy_t"] == table["left_t"]
+        for good in table["goods"]:
+            assert (good["carrier"], good["by_carrier"], good["to_buy"]) == (0, {str(empty): 0}, good["left"])
+
+    # Beside a carrier that has figures, it is listed too and changes no figure.
+    database.execute(
+        "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, "
+        "source_at) VALUES (%s, %s, %s, 7, 'frontier', '2026-12-14T09:00:00Z')", (MINE, loaded, steel))
+    answer = session(database, scenario)
+    assert [(c["carrier_id"], c["counted_t"]) for c in answer["carriers"]] == [(str(empty), 0), (str(loaded), 7)]
+    assert answer["carrier_counted_t"] == 7 and answer["carrier_at"].startswith("2026-12-14T09:00:00")
+    goods = {good["symbol"]: good for good in answer["together"]["goods"]}
+    assert goods[steel]["carrier"] == 7 and goods[steel]["by_carrier"] == {str(empty): 0, str(loaded): 7}
+
+
 def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(database):
     """The journal never lists a carrier's cargo good by good, only its total
     and each transfer, so the page can say how much of the total the added-up
