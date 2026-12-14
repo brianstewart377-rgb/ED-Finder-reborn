@@ -228,6 +228,96 @@ def test_sent_events_leave_the_queue_and_the_key_goes_with_them():
     assert len(body["events"]) == 5 and not out.items and told[-1].startswith("Sent 5 events")
 
 
+AHEAD = "event 0: the event's time is more than a day ahead of the site's clock"
+
+
+def receipt(refused: int, reasons: list) -> dict:
+    """The site's answer to a batch, as ``routers/plugin_events.py`` makes it."""
+    return {"received": 3, "kept": 3 - refused, "repeated": 0, "left_for_later": 0,
+            "refused": refused, "reasons": reasons}
+
+
+def test_events_the_site_refused_are_said_in_the_window_and_written_to_the_log(caplog):
+    """A refused event is never sent again, so a window that said only "Sent"
+    (a PC whose clock is days fast: every event refused) would hide the loss."""
+    site = Site((200, receipt(3, [AHEAD, AHEAD.replace("event 0", "event 1"), AHEAD.replace("event 0", "event 2"),
+                                  "event 3: one more reason, a fourth, left out"])))
+    out, told = sender(site)
+    for line in samples()[:3]:
+        out.add(MY_FID, line, None)
+    with caplog.at_level("WARNING"):
+        out.send_waiting()
+    assert not out.items, "refused events are not sent again"
+    assert out.sent == 0, "none of them counts as sent"
+    assert told[-1].startswith("Sent 0 events") and told[-1].endswith("· 3 refused, see EDMC's log")
+    assert "the site refused 3 of 3 events" in caplog.text
+    assert "more than a day ahead of the site's clock" in caplog.text
+    assert "a fourth" not in caplog.text, "the first three reasons are enough for the log"
+
+
+def test_only_the_events_the_site_kept_are_counted_as_sent():
+    site = Site((200, receipt(1, ["event 1: a good's name is not one the game writes"])))
+    out, told = sender(site)
+    for line in samples()[:3]:
+        out.add(MY_FID, line, None)
+    out.send_waiting()
+    assert out.sent == 2 and told[-1].startswith("Sent 2 events") and "· 1 refused" in told[-1]
+
+
+def test_a_receipt_without_a_usable_count_is_a_plain_sent(caplog):
+    """An older site's answer has no count; a wrong one must never stop the sending."""
+    for answer in (200, (200, {}), (200, None), (200, []), (200, "ok"),
+                   (200, {"refused": 0}), (200, {"refused": "many"}), (200, {"refused": True}),
+                   (200, {"refused": -3}), (200, {"refused": 1.5})):
+        site = Site(answer)
+        out, told = sender(site)
+        out.add(MY_FID, samples()[0], None)
+        with caplog.at_level("WARNING"):
+            out.send_waiting()
+        assert not out.items and out.sent == 1, answer
+        assert told[-1].startswith("Sent 1 events") and "refused" not in told[-1], answer
+    assert "refused" not in caplog.text
+
+
+def test_a_count_larger_than_the_batch_is_held_to_the_batch():
+    site = Site((200, receipt(99, [])))
+    out, told = sender(site)
+    out.add(MY_FID, samples()[0], None)
+    out.send_waiting()
+    assert out.sent == 0 and told[-1].endswith("· 1 refused, see EDMC's log")
+
+
+def test_the_receipt_is_read_from_a_200_that_has_a_json_object_and_from_no_other():
+    class Answer:
+        def __init__(self, status, body):
+            self.status_code, self.body = status, body
+
+        def json(self):
+            if isinstance(self.body, Exception):
+                raise self.body
+            return self.body
+
+    class Session:
+        def __init__(self, *answers):
+            self.answers = list(answers)
+
+        def post(self, url, json=None, headers=None):
+            return self.answers.pop(0)
+
+    original = plugin._session
+    try:
+        plugin._session = Session(
+            Answer(200, {"refused": 2}), Answer(200, ValueError("not JSON")), Answer(200, ["a", "list"]),
+            Answer(429, {"refused": 2}), Answer(401, {"detail": "no"}))
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == (200, {"refused": 2})
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 200
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 200
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 429
+        assert plugin._post("https://ed-finder.test/x", {}, "edfp_key") == 401
+    finally:
+        plugin._session = original
+
+
 def test_a_batch_the_site_could_not_take_now_is_kept_and_sent_again(monkeypatch):
     monkeypatch.setattr(plugin, "RETRY_SECONDS", (0,))
     site = Site(503, ConnectionError("no network"), 200)

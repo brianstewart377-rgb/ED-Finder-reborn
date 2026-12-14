@@ -45,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -230,11 +230,13 @@ class Sender:
     """Sends queued events to ED-Finder on its own thread.
 
     ``post(url, body, key)`` returns the HTTP status (and raises on a network
-    failure); ``tell(text)`` reports a status line to the window. Both are
-    given in, so the sending can be tested without EDMC or the network.
+    failure); for a 200 it may return ``(200, receipt)`` instead, the receipt
+    being the site's JSON answer, which says how many events it refused.
+    ``tell(text)`` reports a status line to the window. Both are given in, so
+    the sending can be tested without EDMC or the network.
     """
 
-    def __init__(self, post: Callable[[str, dict, str], int], settings: Callable[[], tuple[str, str]],
+    def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
                  tell: Callable[[str], None]):
         self.post = post
         self.settings = settings
@@ -324,13 +326,14 @@ class Sender:
         self.held = None
         for batch in batches(waiting):
             try:
-                status = self.post(site.rstrip("/") + ADDRESS, batch.body(), key)
+                answer = self.post(site.rstrip("/") + ADDRESS, batch.body(), key)
             except Exception as failure:  # noqa: BLE001 - any network failure means "try later"
                 self.failures += 1
                 self.tell("ED-Finder can't be reached; will try again")
                 logger.info("ED-Finder: sending failed: %s", failure)
                 self.wait_before_retry()
                 return
+            status, receipt = answer if isinstance(answer, tuple) else (answer, None)
             if status in RETRY_STATUSES or status >= 500:
                 self.failures += 1
                 self.tell("ED-Finder is busy or not ready; will try again")
@@ -344,14 +347,36 @@ class Sender:
                 return
             self.forget(batch.last)
             if status == 200:
-                self.sent += len(batch.events)
-                self.tell("Sent %s events · %s" % ("{:,}".format(self.sent), time.strftime("%H:%M")))
+                refused = self.refused_in(batch, receipt)
+                self.sent += len(batch.events) - refused
+                text = "Sent %s events · %s" % ("{:,}".format(self.sent), time.strftime("%H:%M"))
+                if refused:
+                    text += " · %d refused, see EDMC's log" % refused
+                self.tell(text)
             elif status == 403:
                 self.tell("This commander is not linked to your ED-Finder account")
             elif status == 413:
                 self.tell("ED-Finder found some events too big to take (413)")
             else:
                 self.tell("ED-Finder refused some events (%d)" % status)
+
+    def refused_in(self, batch: Batch, receipt: Any) -> int:
+        """How many of the batch's events the site refused, from its receipt
+        (0 when the answer has no such count, as with an older site). The
+        reasons it gave go to EDMC's log: a refused event is never sent again,
+        so without this a PC whose clock is days fast, or an event the site
+        cannot read, would lose events behind a window that says "Sent"."""
+        if not isinstance(receipt, dict):
+            return 0
+        refused = receipt.get("refused")
+        if not isinstance(refused, int) or isinstance(refused, bool) or refused <= 0:
+            return 0
+        refused = min(refused, len(batch.events))
+        reasons = receipt.get("reasons")
+        said = "; ".join(str(one)[:160] for one in reasons[:3]) if isinstance(reasons, list) else ""
+        logger.warning("ED-Finder: the site refused %d of %d events: %s",
+                       refused, len(batch.events), said or "no reason given")
+        return refused
 
     def forget(self, last: int) -> None:
         """Take sent items off the queue: everything up to item ``last``."""
@@ -617,13 +642,22 @@ def _settings() -> tuple[str, str]:
     return key, site
 
 
-def _post(url: str, body: dict, key: str) -> int:
+def _post(url: str, body: dict, key: str) -> Any:
+    """The HTTP status; for a 200 whose body is a JSON object, ``(200, that
+    object)``, the site's receipt, which says how many events it refused."""
     global _session
     if _session is None:
         import timeout_session  # EDMC's: requests with a time limit and EDMC's user agent
         _session = timeout_session.new_session()
     answer = _session.post(url, json=body, headers={"Authorization": "Bearer %s" % key})
-    return int(answer.status_code)
+    status = int(answer.status_code)
+    if status != 200:
+        return status
+    try:
+        receipt = answer.json()
+    except Exception:  # noqa: BLE001 - not JSON: the status alone is what we know
+        return status
+    return (status, receipt) if isinstance(receipt, dict) else status
 
 
 def _tell(text: str) -> None:
