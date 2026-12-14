@@ -2025,6 +2025,19 @@ describe('planner workspace evaluation and browser state', () => {
     expect(screen.queryByTestId('plan-cargo')).toBeNull();
   });
 
+  it('does not tell a member whose plan has builds to add a facility while the check is still to come', async () => {
+    vi.mocked(evaluateV3Plan).mockReturnValue(new Promise(() => {}));
+    seedPrimary();
+    render(PlanWorkspaceTestHost);
+    await advance(250);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Cargo to haul' }),
+    );
+    const note = screen.getByTestId('plan-cargo-wait');
+    expect(note).toHaveTextContent('Try again');
+    expect(note).not.toHaveTextContent('Add a facility');
+  });
+
   it('keeps the last evaluation greyed when the plan is abandoned', async () => {
     seedPrimary();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
