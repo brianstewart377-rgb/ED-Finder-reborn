@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import HaulBoard from '$lib/features/haul/HaulBoard.svelte';
 </script>
@@ -13,5 +14,5 @@
     </div>
     <p>What your construction sites still need.</p>
   </div>
-  <HaulBoard />
+  <HaulBoard system={page.url.searchParams.get('system')} />
 </main>

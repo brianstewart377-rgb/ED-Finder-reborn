@@ -5,7 +5,8 @@
   // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import { resolve } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
   import { Check, ShoppingCart, Split } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
@@ -54,6 +55,14 @@
     return build.site_name ?? build.system_name ?? 'A construction site';
   }
 
+  let {
+    system = null,
+  }: {
+    /** The system number from the address (?system=), when there is one: the
+     * system the page opens on instead of the one chosen last time. */
+    system?: string | null;
+  } = $props();
+
   let answer = $state<HaulAnswer | null>(null);
   let loading = $state(false);
   let notReady = $state(false);
@@ -73,7 +82,10 @@
   let whereOpen = $state(false);
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
-  let systemKey = $state<string | null>(loadSystemKey(storage));
+  // A system named in the address (Plan's "Open Haul" link) comes first.
+  let systemKey = $state<string | null>(
+    untrack(() => system) || loadSystemKey(storage),
+  );
 
   const builds = $derived(answer?.builds ?? []);
   const others = $derived(builds.filter(isOthers));
@@ -82,6 +94,11 @@
   const groups = $derived(systemGroups(shown));
   const active = $derived(
     groups.find((group) => group.key === systemKey) ?? newestGroup(groups),
+  );
+  // The system's number, for the link to its plan: a site whose system the
+  // game has not told us is grouped by name, and has no plan to open.
+  const planKey = $derived(
+    active && /^[0-9]{1,20}$/.test(active.key) ? active.key : null,
   );
   const note = $derived(
     answer
@@ -416,6 +433,13 @@
                 {/each}
               </select>
             </label>
+          {/if}
+          {#if planKey}
+            <a
+              class="haul-plan-link"
+              href={resolve(`/plan?system=${planKey}`)}
+              data-testid="haul-open-plan">Open the plan for this system</a
+            >
           {/if}
           <ul>
             <li>
@@ -772,6 +796,19 @@
     background: var(--panel);
     color: var(--text);
     font: inherit;
+  }
+  /* The navigation's own link colour is dim grey; this one has to read as a link. */
+  .haul-plan-link {
+    display: block;
+    margin: 0.2rem 0 0.9rem;
+    color: var(--neon);
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .haul-plan-link:hover,
+  .haul-plan-link:focus-visible {
+    color: var(--neon-hi);
   }
   .haul-layout {
     display: grid;

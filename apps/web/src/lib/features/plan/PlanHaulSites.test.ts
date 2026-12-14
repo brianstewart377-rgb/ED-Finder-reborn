@@ -111,7 +111,10 @@ describe("a system's real construction sites, beside its plan", () => {
       within(panel).getAllByText('Not in the plan under this name'),
     ).toHaveLength(2);
     expect(screen.queryByTestId(`plan-haul-site-${SHIP_MARKET}`)).toBeNull();
-    expect(within(panel).getByRole('link', { name: 'Open Haul' })).toBeTruthy();
+    // The link opens Haul on this system, not on whichever was shown last.
+    expect(
+      within(panel).getByRole('link', { name: 'Open Haul' }),
+    ).toHaveAttribute('href', `/haul?system=${TWO_SITE_SYSTEM}`);
   });
 
   it('says which step of the plan a site is, and offers to move the plan on', async () => {
