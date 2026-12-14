@@ -340,26 +340,12 @@ export function isStale(
 }
 
 /** What the member has ticked or unticked, by market id. A build with no entry
- * counts unless it is stale or is in a system the member has not claimed. */
+ * counts unless it is stale. */
 export type CountChoices = Record<string, boolean>;
 
-/** Whether a build is in a system the member has not claimed (the server
- * says so only when it knows their claims; a build it cannot place is theirs). */
-export function isOthers(build: HaulBuild): boolean {
-  return build.mine === false;
-}
-
-/** The builds the page lists: all of them, or only the member's own. */
-export function visibleBuilds(
-  builds: readonly HaulBuild[],
-  showOthers: boolean,
-): HaulBuild[] {
-  return showOthers ? [...builds] : builds.filter((build) => !isOthers(build));
-}
-
 /** The market ids of the builds that count: the member's own tick where there
- * is one, otherwise every build that is not stale and not in a system the
- * member has not claimed. */
+ * is one, otherwise every build that is not stale. (The site lists only the
+ * builds in systems the member has claimed, once it knows any claim.) */
 export function countedIds(
   builds: readonly HaulBuild[],
   choices: CountChoices,
@@ -368,8 +354,7 @@ export function countedIds(
   return builds
     .filter(
       (build) =>
-        choices[String(build.market_id)] ??
-        (!isOthers(build) && !isStale(build.read_at, now)),
+        choices[String(build.market_id)] ?? !isStale(build.read_at, now),
     )
     .map((build) => build.market_id);
 }

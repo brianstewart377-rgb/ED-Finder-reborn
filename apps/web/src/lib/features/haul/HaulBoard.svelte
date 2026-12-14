@@ -34,7 +34,6 @@
     isHauler,
     isSplit,
     onCarrier,
-    isOthers,
     isStale,
     loadChoices,
     loadSystemKey,
@@ -51,7 +50,6 @@
     tonnes,
     tripsAtHold,
     tripsText,
-    visibleBuilds,
     type CountChoices,
   } from './haul';
   import type { HaulBuild } from '$lib/api/client';
@@ -87,8 +85,6 @@
   let choices = $state<CountChoices>(loadChoices(storage));
   // When the builds were read from the site, for "not read for a fortnight".
   let now = $state(new Date());
-  // Sites in systems the member has not claimed are hidden until asked for.
-  let showOthers = $state(false);
   // Whether the Where to buy panel is open: for the build being looked at, or
   // for the builds being counted when none is chosen.
   let whereOpen = $state(false);
@@ -102,9 +98,10 @@
     untrack(() => system) || loadSystemKey(storage),
   );
 
+  // Once any of the member's claims is known, the site lists only the builds
+  // in systems they have claimed, so everything here is theirs to list.
   const builds = $derived(answer?.builds ?? []);
-  const others = $derived(builds.filter(isOthers));
-  const shown = $derived(visibleBuilds(builds, showOthers));
+  const shown = $derived(builds);
   const counted = $derived(countedIds(shown, choices, now));
   const groups = $derived(systemGroups(shown));
   const active = $derived(
@@ -201,11 +198,7 @@
       const when = new Date();
       // Every open build is listed, but the total adds up only those that
       // count: ask again when that is fewer than all of them.
-      const wanted = countedIds(
-        visibleBuilds(next.builds, showOthers),
-        choices,
-        when,
-      );
+      const wanted = countedIds(next.builds, choices, when);
       if (wanted.length !== next.builds.length) {
         next = await getHaul(undefined, wanted);
         if (mine !== generation) return;
@@ -215,9 +208,7 @@
       notReady = false;
       if (
         chosen !== 'all' &&
-        !visibleBuilds(next.builds, showOthers).some(
-          (build) => build.market_id === chosen,
-        )
+        !next.builds.some((build) => build.market_id === chosen)
       )
         chosen = 'all';
     } catch (cause) {
@@ -314,33 +305,6 @@
     systemKey = key;
     saveSystemKey(storage, key);
     chosen = 'all';
-  }
-
-  /** Shows or hides the sites in systems the member has not claimed, and adds
-   * up again, because hidden sites are not counted. */
-  async function showThem(on: boolean): Promise<void> {
-    showOthers = on;
-    if (
-      chosen !== 'all' &&
-      !visibleBuilds(builds, on).some((build) => build.market_id === chosen)
-    )
-      chosen = 'all';
-    const mine = ++generation;
-    adding = true;
-    try {
-      const next = await getHaul(undefined, countedIds(shown, choices, now));
-      if (mine !== generation) return;
-      answer = next;
-      problem = null;
-    } catch (cause) {
-      if (mine !== generation) return;
-      problem = explain(cause);
-    } finally {
-      if (mine === generation) {
-        adding = false;
-        loading = false;
-      }
-    }
   }
 
   $effect(() => {
@@ -460,12 +424,22 @@
   </p>
   {#if builds.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
-      <h2>No builds yet</h2>
-      <p class="state-copy">
-        Haul lists the construction sites you dock at while ED-Finder's plugin
-        for EDMC is running. Set it up below, then dock at a site, or press Send
-        past journals in the plugin's settings.
-      </p>
+      {#if answer?.claims_known}
+        <h2>No builds in your systems</h2>
+        <p class="state-copy" data-testid="haul-empty-claimed">
+          Haul lists the construction sites in the systems you have claimed, and
+          it has read none there that is still being built. Dock at one of your
+          sites while ED-Finder's plugin for EDMC is running and it will be
+          listed. Sites in other commanders' systems are not.
+        </p>
+      {:else}
+        <h2>No builds yet</h2>
+        <p class="state-copy">
+          Haul lists the construction sites you dock at while ED-Finder's plugin
+          for EDMC is running. Set it up below, then dock at a site, or press
+          Send past journals in the plugin's settings.
+        </p>
+      {/if}
     </section>
     <PluginKeysPanel />
   {:else}
@@ -478,412 +452,375 @@
         systems you claimed.
       </p>
     {/if}
-    {#if others.length > 0}
-      <label class="haul-others" data-testid="haul-others">
-        <input
-          type="checkbox"
-          checked={showOthers}
-          onchange={(event) => void showThem(event.currentTarget.checked)}
-          data-testid="haul-show-others"
-        />
-        <span
-          >{others.length === 1
-            ? '1 build is in a system you have not claimed'
-            : `${others.length} builds are in systems you have not claimed`}:
-          show {others.length === 1 ? 'it' : 'them'}</span
-        >
-      </label>
-    {/if}
-    {#if shown.length === 0}
-      <section class="identity-panel" data-testid="haul-all-hidden">
-        <h2>No builds in your systems</h2>
-        <p class="state-copy">
-          Every site Haul has read is in a system you have not claimed. Tick the
-          box above to see them.
-        </p>
-      </section>
-    {:else}
-      <div class="haul-layout">
-        <nav class="haul-builds" aria-label="Your builds">
-          {#if groups.length > 1}
-            <label class="haul-system-pick">
-              <span>System</span>
-              <select
-                onchange={(event) => pickSystem(event.currentTarget.value)}
-                data-testid="haul-system-select"
-              >
-                {#each groups as group (group.key)}
-                  <option value={group.key} selected={group.key === active?.key}
-                    >{group.name}</option
-                  >
-                {/each}
-              </select>
-            </label>
-          {/if}
-          {#if planKey}
-            <a
-              class="haul-plan-link"
-              href={resolve(`/plan?system=${planKey}`)}
-              data-testid="haul-open-plan">Open the plan for this system</a
+    <div class="haul-layout">
+      <nav class="haul-builds" aria-label="Your builds">
+        {#if groups.length > 1}
+          <label class="haul-system-pick">
+            <span>System</span>
+            <select
+              onchange={(event) => pickSystem(event.currentTarget.value)}
+              data-testid="haul-system-select"
             >
-          {/if}
-          <ul>
-            <li>
-              <button
-                type="button"
-                class="haul-build"
-                aria-pressed={chosen === 'all'}
-                onclick={() => (chosen = 'all')}
-                data-testid="haul-all"
-              >
-                <strong>Builds you are counting</strong>
-                <span
-                  >{counted.length} of {shown.length === 1
-                    ? '1 build'
-                    : `${shown.length} builds`}
-                  · {tonnes(answer.together.left_t)} still needed</span
+              {#each groups as group (group.key)}
+                <option value={group.key} selected={group.key === active?.key}
+                  >{group.name}</option
                 >
-              </button>
-            </li>
-            {#each active ? [active] : [] as group (group.key)}
-              {@const tick = groupTick(group, counted)}
-              {@const on = group.builds.filter((build) =>
-                counted.includes(build.market_id),
-              ).length}
-              <li class="haul-system" data-testid={`haul-system-${group.key}`}>
-                <label class="haul-system-count">
-                  <span>
-                    <strong>{group.name}</strong>
-                    <small
-                      >{on} of {group.builds.length === 1
-                        ? '1 build'
-                        : `${group.builds.length} builds`} counted</small
-                    >
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={tick === 'all'}
-                    indeterminate={tick === 'some'}
-                    onchange={(event) =>
-                      void count(
-                        group.builds.map((build) => build.market_id),
-                        event.currentTarget.checked,
-                      )}
-                    data-testid={`haul-count-system-${group.key}`}
-                  />
-                  <span class="sr-only"
-                    >Count all {group.builds.length === 1
+              {/each}
+            </select>
+          </label>
+        {/if}
+        {#if planKey}
+          <a
+            class="haul-plan-link"
+            href={resolve(`/plan?system=${planKey}`)}
+            data-testid="haul-open-plan">Open the plan for this system</a
+          >
+        {/if}
+        <ul>
+          <li>
+            <button
+              type="button"
+              class="haul-build"
+              aria-pressed={chosen === 'all'}
+              onclick={() => (chosen = 'all')}
+              data-testid="haul-all"
+            >
+              <strong>Builds you are counting</strong>
+              <span
+                >{counted.length} of {shown.length === 1
+                  ? '1 build'
+                  : `${shown.length} builds`}
+                · {tonnes(answer.together.left_t)} still needed</span
+              >
+            </button>
+          </li>
+          {#each active ? [active] : [] as group (group.key)}
+            {@const tick = groupTick(group, counted)}
+            {@const on = group.builds.filter((build) =>
+              counted.includes(build.market_id),
+            ).length}
+            <li class="haul-system" data-testid={`haul-system-${group.key}`}>
+              <label class="haul-system-count">
+                <span>
+                  <strong>{group.name}</strong>
+                  <small
+                    >{on} of {group.builds.length === 1
                       ? '1 build'
-                      : `${group.builds.length} builds`} in {group.name} in the total</span
+                      : `${group.builds.length} builds`} counted</small
                   >
-                </label>
-                <ul class="haul-system-builds">
-                  {#each group.builds as build (build.market_id)}
-                    {@const names = buildNames(build)}
-                    <li class="haul-row">
-                      <label class="haul-count">
-                        <input
-                          type="checkbox"
-                          checked={counted.includes(build.market_id)}
-                          onchange={(event) =>
-                            void count(
-                              [build.market_id],
-                              event.currentTarget.checked,
-                            )}
-                          data-testid={`haul-count-${build.market_id}`}
-                        />
-                        <span class="sr-only"
-                          >Count {names.site} in the total</span
-                        >
-                      </label>
-                      <button
-                        type="button"
-                        class="haul-build"
-                        aria-pressed={chosen === build.market_id}
-                        onclick={() => (chosen = build.market_id)}
-                        data-testid={`haul-build-${build.market_id}`}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={tick === 'all'}
+                  indeterminate={tick === 'some'}
+                  onchange={(event) =>
+                    void count(
+                      group.builds.map((build) => build.market_id),
+                      event.currentTarget.checked,
+                    )}
+                  data-testid={`haul-count-system-${group.key}`}
+                />
+                <span class="sr-only"
+                  >Count all {group.builds.length === 1
+                    ? '1 build'
+                    : `${group.builds.length} builds`} in {group.name} in the total</span
+                >
+              </label>
+              <ul class="haul-system-builds">
+                {#each group.builds as build (build.market_id)}
+                  {@const names = buildNames(build)}
+                  <li class="haul-row">
+                    <label class="haul-count">
+                      <input
+                        type="checkbox"
+                        checked={counted.includes(build.market_id)}
+                        onchange={(event) =>
+                          void count(
+                            [build.market_id],
+                            event.currentTarget.checked,
+                          )}
+                        data-testid={`haul-count-${build.market_id}`}
+                      />
+                      <span class="sr-only"
+                        >Count {names.site} in the total</span
                       >
-                        <strong>{names.site}</strong>
-                        {#if siteType(build.site_type)}<span
-                            >{siteType(build.site_type)}</span
-                          >{/if}
-                        <span class="haul-progress">
-                          <meter
-                            min="0"
-                            max="100"
-                            value={percentDone(build.progress)}
-                            aria-label={`${names.site}: share done`}
-                          ></meter>
-                          {percentDone(build.progress)}% done · {tonnes(
-                            build.needs.left_t,
-                          )} still needed
-                        </span>
-                        <small>{asOf(build.read_at)}</small>
-                        {#if isStale(build.read_at, now)}
-                          <small class="haul-stale" data-testid="haul-stale"
-                            >Not read for over {STALE_AFTER_DAYS} days: it may be
-                            finished.</small
-                          >
-                        {/if}
-                      </button>
-                    </li>
-                  {/each}
-                </ul>
-              </li>
-            {/each}
-          </ul>
-        </nav>
-        {#if table}
-          <section class="haul-needs" aria-labelledby="haul-needs-heading">
-            <h2 id="haul-needs-heading">
-              {chosenBuild
-                ? buildTitle(chosenBuild)
-                : 'Builds you are counting'}
-            </h2>
-            <p class="state-copy">
-              {#if chosenBuild}
-                The game's own list from your last docking there, {asOf(
-                  chosenBuild.read_at,
-                )}.
+                    </label>
+                    <button
+                      type="button"
+                      class="haul-build"
+                      aria-pressed={chosen === build.market_id}
+                      onclick={() => (chosen = build.market_id)}
+                      data-testid={`haul-build-${build.market_id}`}
+                    >
+                      <strong>{names.site}</strong>
+                      {#if siteType(build.site_type)}<span
+                          >{siteType(build.site_type)}</span
+                        >{/if}
+                      <span class="haul-progress">
+                        <meter
+                          min="0"
+                          max="100"
+                          value={percentDone(build.progress)}
+                          aria-label={`${names.site}: share done`}
+                        ></meter>
+                        {percentDone(build.progress)}% done · {tonnes(
+                          build.needs.left_t,
+                        )} still needed
+                      </span>
+                      <small>{asOf(build.read_at)}</small>
+                      {#if isStale(build.read_at, now)}
+                        <small class="haul-stale" data-testid="haul-stale"
+                          >Not read for over {STALE_AFTER_DAYS} days: it may be finished.</small
+                        >
+                      {/if}
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </li>
+          {/each}
+        </ul>
+      </nav>
+      {#if table}
+        <section class="haul-needs" aria-labelledby="haul-needs-heading">
+          <h2 id="haul-needs-heading">
+            {chosenBuild ? buildTitle(chosenBuild) : 'Builds you are counting'}
+          </h2>
+          <p class="state-copy">
+            {#if chosenBuild}
+              The game's own list from your last docking there, {asOf(
+                chosenBuild.read_at,
+              )}.
+            {:else}
+              The builds you have ticked on the left, added up. What is on your
+              carrier and in your hold is counted once.
+            {/if}
+          </p>
+          {#if table.goods.length === 0}
+            <p class="state-copy" data-testid="haul-nothing-to-add">
+              {#if !chosenBuild && counted.length === 0}
+                No build is ticked. Tick the builds on the left to add them up.
+              {:else if adding && !chosenBuild}
+                Adding up…
               {:else}
-                The builds you have ticked on the left, added up. What is on
-                your carrier and in your hold is counted once.
+                Nothing more is needed.
               {/if}
             </p>
-            {#if table.goods.length === 0}
-              <p class="state-copy" data-testid="haul-nothing-to-add">
-                {#if !chosenBuild && counted.length === 0}
-                  No build is ticked. Tick the builds on the left to add them
-                  up.
-                {:else if adding && !chosenBuild}
-                  Adding up…
-                {:else}
-                  Nothing more is needed.
-                {/if}
-              </p>
-            {:else}
-              <div class="haul-table-scroll">
-                <table class="haul-table" data-testid="haul-table">
-                  <thead>
-                    <tr>
-                      <th scope="col" class="haul-head-plain">Good</th>
-                      <th scope="col" class="haul-head-plain">Still needed</th>
-                      {#if carrierColumn && splitCarriers.length > 0}
-                        {#each splitCarriers as one, index (one.carrier_id)}
-                          {@const room = carrierRoom(one)}
-                          <th
-                            scope="col"
-                            class="haul-carrier-head"
-                            data-testid="haul-carrier-head"
-                            >{carrierLabel(
-                              one,
-                              index,
-                            )}{#if one.commander_name && one.callsign}<span
-                                class="haul-carrier-sub">{one.callsign}</span
-                              >{/if}{#if room !== null}<span
-                                class="haul-carrier-room"
-                                data-testid="haul-carrier-room"
-                                >{tonnes(room)} free</span
-                              >{/if}</th
-                          >
-                        {/each}
-                      {:else if carrierColumn}<th
+          {:else}
+            <div class="haul-table-scroll">
+              <table class="haul-table" data-testid="haul-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="haul-head-plain">Good</th>
+                    <th scope="col" class="haul-head-plain">Still needed</th>
+                    {#if carrierColumn && splitCarriers.length > 0}
+                      {#each splitCarriers as one, index (one.carrier_id)}
+                        {@const room = carrierRoom(one)}
+                        <th
                           scope="col"
-                          class:haul-head-plain={onlyCarrierRoom === null}
-                          class:haul-carrier-head={onlyCarrierRoom !== null}
-                          >On your carrier{#if onlyCarrierRoom !== null}<span
+                          class="haul-carrier-head"
+                          data-testid="haul-carrier-head"
+                          >{carrierLabel(
+                            one,
+                            index,
+                          )}{#if one.commander_name && one.callsign}<span
+                              class="haul-carrier-sub">{one.callsign}</span
+                            >{/if}{#if room !== null}<span
                               class="haul-carrier-room"
                               data-testid="haul-carrier-room"
-                              >{tonnes(onlyCarrierRoom)} free</span
+                              >{tonnes(room)} free</span
                             >{/if}</th
+                        >
+                      {/each}
+                    {:else if carrierColumn}<th
+                        scope="col"
+                        class:haul-head-plain={onlyCarrierRoom === null}
+                        class:haul-carrier-head={onlyCarrierRoom !== null}
+                        >On your carrier{#if onlyCarrierRoom !== null}<span
+                            class="haul-carrier-room"
+                            data-testid="haul-carrier-room"
+                            >{tonnes(onlyCarrierRoom)} free</span
+                          >{/if}</th
+                      >{/if}
+                    {#if holdColumn}<th scope="col" class="haul-head-plain"
+                        >In your hold</th
+                      >{/if}
+                    {#if buyColumn}<th scope="col" class="haul-head-plain"
+                        >Still to buy</th
+                      >{/if}
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each table.goods as good (good.symbol)}
+                    <tr
+                      class:haul-row-covered={isCovered(good) &&
+                        !isSplit(good, splitCarriers)}
+                      class:haul-row-split={isSplit(good, splitCarriers)}
+                    >
+                      <th scope="row"
+                        >{good.name ??
+                          good.symbol}{#if isSplit(good, splitCarriers)}<span
+                            class="haul-mark haul-mark-split"
+                            data-testid="haul-split-mark"
+                            ><Split size={14} aria-hidden="true" />Split</span
+                          >{:else if isCovered(good)}<span
+                            class="haul-mark haul-mark-covered"
+                            ><Check size={14} aria-hidden="true" />Covered</span
+                          >{/if}</th
+                      >
+                      <td class="haul-cell-needed" data-label="Still needed"
+                        >{tonnes(good.left)}</td
+                      >
+                      {#if carrierColumn && splitCarriers.length > 0}
+                        {#each splitCarriers as one, index (one.carrier_id)}
+                          <td
+                            class="haul-cell-carrier"
+                            class:haul-cell-none={onCarrier(good, one) === 0}
+                            data-label={carrierLabel(one, index)}
+                            data-testid="haul-carrier-cell"
+                            >{tonnes(onCarrier(good, one))}</td
+                          >
+                        {/each}
+                      {:else if carrierColumn}<td
+                          class="haul-cell-carrier"
+                          class:haul-cell-none={(good.carrier ?? 0) === 0}
+                          data-label="On your carrier"
+                          >{tonnes(good.carrier ?? 0)}</td
                         >{/if}
-                      {#if holdColumn}<th scope="col" class="haul-head-plain"
-                          >In your hold</th
+                      {#if holdColumn}<td
+                          class="haul-cell-hold"
+                          class:haul-cell-none={(good.hold ?? 0) === 0}
+                          data-label="In your hold">{tonnes(good.hold ?? 0)}</td
                         >{/if}
-                      {#if buyColumn}<th scope="col" class="haul-head-plain"
-                          >Still to buy</th
+                      {#if buyColumn}<td
+                          class="haul-cell-buy"
+                          data-label="Still to buy">{tonnes(good.to_buy)}</td
                         >{/if}
                     </tr>
-                  </thead>
-                  <tbody>
-                    {#each table.goods as good (good.symbol)}
-                      <tr
-                        class:haul-row-covered={isCovered(good) &&
-                          !isSplit(good, splitCarriers)}
-                        class:haul-row-split={isSplit(good, splitCarriers)}
+                  {/each}
+                  {#each table.delivered ?? [] as good (good.symbol)}
+                    <tr
+                      class="haul-row-delivered"
+                      data-testid="haul-delivered-row"
+                    >
+                      <th scope="row"
+                        >{good.name ?? good.symbol}<span
+                          class="haul-mark haul-mark-delivered"
+                          ><Check size={14} aria-hidden="true" />Delivered</span
+                        ></th
                       >
-                        <th scope="row"
-                          >{good.name ??
-                            good.symbol}{#if isSplit(good, splitCarriers)}<span
-                              class="haul-mark haul-mark-split"
-                              data-testid="haul-split-mark"
-                              ><Split size={14} aria-hidden="true" />Split</span
-                            >{:else if isCovered(good)}<span
-                              class="haul-mark haul-mark-covered"
-                              ><Check
-                                size={14}
-                                aria-hidden="true"
-                              />Covered</span
-                            >{/if}</th
-                        >
-                        <td class="haul-cell-needed" data-label="Still needed"
-                          >{tonnes(good.left)}</td
-                        >
-                        {#if carrierColumn && splitCarriers.length > 0}
-                          {#each splitCarriers as one, index (one.carrier_id)}
-                            <td
-                              class="haul-cell-carrier"
-                              class:haul-cell-none={onCarrier(good, one) === 0}
-                              data-label={carrierLabel(one, index)}
-                              data-testid="haul-carrier-cell"
-                              >{tonnes(onCarrier(good, one))}</td
-                            >
-                          {/each}
-                        {:else if carrierColumn}<td
-                            class="haul-cell-carrier"
-                            class:haul-cell-none={(good.carrier ?? 0) === 0}
-                            data-label="On your carrier"
-                            >{tonnes(good.carrier ?? 0)}</td
-                          >{/if}
-                        {#if holdColumn}<td
-                            class="haul-cell-hold"
-                            class:haul-cell-none={(good.hold ?? 0) === 0}
-                            data-label="In your hold"
-                            >{tonnes(good.hold ?? 0)}</td
-                          >{/if}
-                        {#if buyColumn}<td
-                            class="haul-cell-buy"
-                            data-label="Still to buy">{tonnes(good.to_buy)}</td
-                          >{/if}
-                      </tr>
-                    {/each}
-                    {#each table.delivered ?? [] as good (good.symbol)}
-                      <tr
-                        class="haul-row-delivered"
-                        data-testid="haul-delivered-row"
-                      >
-                        <th scope="row"
-                          >{good.name ?? good.symbol}<span
-                            class="haul-mark haul-mark-delivered"
-                            ><Check
-                              size={14}
-                              aria-hidden="true"
-                            />Delivered</span
-                          ></th
-                        >
-                        <td class="haul-cell-needed" data-label="Still needed"
-                          >{tonnes(0)}</td
-                        >
-                        {#each carrierSlots as slot (slot)}<td></td>{/each}
-                        {#if holdColumn}<td></td>{/if}
-                        {#if buyColumn}<td></td>{/if}
-                      </tr>
-                    {/each}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <th scope="row">Total</th>
-                      <td
-                        class="haul-cell-needed"
-                        data-label="Still needed"
-                        data-testid="haul-left-total">{tonnes(table.left_t)}</td
+                      <td class="haul-cell-needed" data-label="Still needed"
+                        >{tonnes(0)}</td
                       >
                       {#each carrierSlots as slot (slot)}<td></td>{/each}
                       {#if holdColumn}<td></td>{/if}
-                      {#if buyColumn}<td
-                          class="haul-cell-buy"
-                          data-label="Still to buy"
-                          data-testid="haul-buy-total"
-                          >{tonnes(table.to_buy_t)}</td
-                        >{/if}
+                      {#if buyColumn}<td></td>{/if}
                     </tr>
-                  </tfoot>
-                </table>
-              </div>
-              {#if table.goods.some(isCovered) || (table.delivered?.length ?? 0) > 0}
-                <p class="state-copy haul-legend" data-testid="haul-legend">
-                  {#if table.goods.some((good) => isCovered(good) && !isSplit(good, splitCarriers))}<span
-                      class="haul-mark haul-mark-covered">Covered</span
-                    >
-                    your carrier and hold already hold all that is left.{/if}
-                  {#if table.goods.some( (good) => isSplit(good, splitCarriers) )}<span
-                      class="haul-mark haul-mark-split">Split</span
-                    >
-                    no one carrier holds all of it, but your carriers and hold together
-                    do.{/if}
-                  {#if (table.delivered?.length ?? 0) > 0}<span
-                      class="haul-mark haul-mark-delivered">Delivered</span
-                    >
-                    the site has all of it, so the row is struck through.{/if}
-                </p>
-              {/if}
-              <p class="state-copy" data-testid="haul-trips">
-                {#if ownHolds.length > 0}
-                  {#each ownHolds as one, index (index)}
-                    {@const count = tripsAtHold(table.left_t, one.hold_size_t)}
-                    {#if !isHauler(one.hold_size_t)}<span
-                        class="haul-own-trips"
-                        data-testid="haul-own-trips"
-                        >{commanderName(one)}: no trips counted yet, as only a {tonnes(
-                          one.hold_size_t,
-                        )} ship has been seen. Press Send past journals in the plugin,
-                        or fly a ship with a hold of {tonnes(HAULER_HOLD_T)} or more.{index <
-                        ownHolds.length - 1
-                          ? ' '
-                          : ''}</span
-                      >{:else if count !== null}<span
-                        class="haul-own-trips"
-                        data-testid="haul-own-trips"
-                        >Carried by {commanderName(one)} alone: about {tripsText(
-                          count,
-                        )} (hold {tonnes(one.hold_size_t)}).{index <
-                        ownHolds.length - 1
-                          ? ' '
-                          : ''}</span
-                      >{/if}
                   {/each}
-                {:else if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
-                  About {tripsText(table.trips)} at your hold of {tonnes(
-                    answer.hold_size_t,
-                  )}.
-                {:else}
-                  Trips are counted once Haul knows your ship's hold size.
-                {/if}
-                {#if !carrierColumn && !holdColumn}
-                  Your carrier and your hold are not taken off yet. Your carrier
-                  appears once Haul has its list of goods: in EDMC's Settings,
-                  on the Configuration tab, switch on "Enable Fleetcarrier CAPI
-                  Queries", then open Carrier Management in the game. Or type
-                  what its cargo screen shows, below.
-                {/if}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total</th>
+                    <td
+                      class="haul-cell-needed"
+                      data-label="Still needed"
+                      data-testid="haul-left-total">{tonnes(table.left_t)}</td
+                    >
+                    {#each carrierSlots as slot (slot)}<td></td>{/each}
+                    {#if holdColumn}<td></td>{/if}
+                    {#if buyColumn}<td
+                        class="haul-cell-buy"
+                        data-label="Still to buy"
+                        data-testid="haul-buy-total"
+                        >{tonnes(table.to_buy_t)}</td
+                      >{/if}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            {#if table.goods.some(isCovered) || (table.delivered?.length ?? 0) > 0}
+              <p class="state-copy haul-legend" data-testid="haul-legend">
+                {#if table.goods.some((good) => isCovered(good) && !isSplit(good, splitCarriers))}<span
+                    class="haul-mark haul-mark-covered">Covered</span
+                  >
+                  your carrier and hold already hold all that is left.{/if}
+                {#if table.goods.some( (good) => isSplit(good, splitCarriers) )}<span
+                    class="haul-mark haul-mark-split">Split</span
+                  >
+                  no one carrier holds all of it, but your carriers and hold together
+                  do.{/if}
+                {#if (table.delivered?.length ?? 0) > 0}<span
+                    class="haul-mark haul-mark-delivered">Delivered</span
+                  >
+                  the site has all of it, so the row is struck through.{/if}
               </p>
             {/if}
-            {#if note}
-              <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
-            {/if}
-            {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
-              <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
-            {/if}
-            {#if whereOpen && somethingToBuy}
-              <WhereToBuyPanel
-                title={chosenBuild
-                  ? buildTitle(chosenBuild)
-                  : 'Builds you are counting'}
-                onclose={() => (whereOpen = false)}
-              >
-                {#key chosenBuild ? chosenBuild.market_id : 'together'}
-                  <WhereToBuy
-                    marketId={chosenBuild ? chosenBuild.market_id : null}
-                    needs={table}
-                    {counted}
-                  />
-                {/key}
-              </WhereToBuyPanel>
-            {/if}
-          </section>
-        {/if}
-      </div>
-    {/if}
+            <p class="state-copy" data-testid="haul-trips">
+              {#if ownHolds.length > 0}
+                {#each ownHolds as one, index (index)}
+                  {@const count = tripsAtHold(table.left_t, one.hold_size_t)}
+                  {#if !isHauler(one.hold_size_t)}<span
+                      class="haul-own-trips"
+                      data-testid="haul-own-trips"
+                      >{commanderName(one)}: no trips counted yet, as only a {tonnes(
+                        one.hold_size_t,
+                      )} ship has been seen. Press Send past journals in the plugin,
+                      or fly a ship with a hold of {tonnes(HAULER_HOLD_T)} or more.{index <
+                      ownHolds.length - 1
+                        ? ' '
+                        : ''}</span
+                    >{:else if count !== null}<span
+                      class="haul-own-trips"
+                      data-testid="haul-own-trips"
+                      >Carried by {commanderName(one)} alone: about {tripsText(
+                        count,
+                      )} (hold {tonnes(one.hold_size_t)}).{index <
+                      ownHolds.length - 1
+                        ? ' '
+                        : ''}</span
+                    >{/if}
+                {/each}
+              {:else if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
+                About {tripsText(table.trips)} at your hold of {tonnes(
+                  answer.hold_size_t,
+                )}.
+              {:else}
+                Trips are counted once Haul knows your ship's hold size.
+              {/if}
+              {#if !carrierColumn && !holdColumn}
+                Your carrier and your hold are not taken off yet. Your carrier
+                appears once Haul has its list of goods: in EDMC's Settings, on
+                the Configuration tab, switch on "Enable Fleetcarrier CAPI
+                Queries", then open Carrier Management in the game. Or type what
+                its cargo screen shows, below.
+              {/if}
+            </p>
+          {/if}
+          {#if note}
+            <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
+          {/if}
+          {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
+            <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
+          {/if}
+          {#if whereOpen && somethingToBuy}
+            <WhereToBuyPanel
+              title={chosenBuild
+                ? buildTitle(chosenBuild)
+                : 'Builds you are counting'}
+              onclose={() => (whereOpen = false)}
+            >
+              {#key chosenBuild ? chosenBuild.market_id : 'together'}
+                <WhereToBuy
+                  marketId={chosenBuild ? chosenBuild.market_id : null}
+                  needs={table}
+                  {counted}
+                />
+              {/key}
+            </WhereToBuyPanel>
+          {/if}
+        </section>
+      {/if}
+    </div>
     {#if fitOpen}
       <HaulSidePanel
         heading="Fill a carrier"
@@ -944,18 +881,6 @@
     cursor: pointer;
     color: var(--accent);
     margin-bottom: 0.5rem;
-  }
-  .haul-others {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    cursor: pointer;
-  }
-  .haul-others input {
-    width: 1.1rem;
-    height: 1.1rem;
-    cursor: pointer;
   }
   .haul-system-pick {
     display: grid;

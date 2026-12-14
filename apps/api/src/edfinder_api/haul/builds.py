@@ -84,9 +84,6 @@ class Build:
     site_type: Optional[str]
     progress: float
     table: Table
-    # In a system the member has claimed, or nothing is known of their claims,
-    # or the build's system is not known yet.
-    mine: bool = True
 
 
 @dataclass
@@ -128,8 +125,9 @@ class Haul:
     carrier_total_t: Optional[int] = None
     carrier_total_at: Optional[datetime] = None
     carrier_counted_t: Optional[int] = None
-    # Whether any system the member has claimed is known. When not, every
-    # build is listed as theirs and the page says why.
+    # Whether any system the member has claimed is known. When it is, only the
+    # builds in those systems are listed. When not, every build is listed and
+    # the page says why.
     claims_known: bool = False
     # When the member's plugin last reached the site: the newest use of any of
     # their live keys (noted at most every few minutes), or None if never.
@@ -282,6 +280,18 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
 
+    # Any commander can dock at any site, and a member who helps a friend build
+    # does not want the friend's sites in their own list. So once any of the
+    # member's claims is known, only the builds in systems they have claimed are
+    # listed: one in another system, or one whose system is not known, is left
+    # out of the answer altogether (the owner's decision, 14 December 2026). A
+    # site named later, by a docking there, comes into the list then.
+    from . import claims  # claims.py takes its helpers from readings.py
+
+    claimed = await claims.claimed(conn, account_id)
+    if claimed is not None:
+        open_ones = [row for row in open_ones if row["system_id64"] in claimed]
+
     ship = await conn.fetchrow(
         "SELECT hold_size_t, hold_size_at, hold, hold_at FROM v3_private.haul_ship WHERE owner_account_id = $1",
         account_id)
@@ -329,14 +339,10 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
 
     system_names = await _system_names(conn, galaxy_schema, open_ones)
 
-    from . import claims  # claims.py takes its helpers from readings.py
-
-    claimed = await claims.claimed(conn, account_id)
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
-              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t, per_carrier),
-              claimed is None or row["system_id64"] is None or row["system_id64"] in claimed)
+              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t, per_carrier))
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones
                                if counted is None or row["market_id"] in counted]),
