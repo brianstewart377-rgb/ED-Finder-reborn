@@ -381,6 +381,11 @@ What was decided on 28 November:
   `GET /api/v1/haul/sellers?counted=` runs the same lookup over the counted
   builds, measured from the system of the newest-read one with a known system
   unless another is named; no table changes.
+- **"No build is ticked" (14 December).** With every build unticked the goods
+  table said "Nothing more is needed.", which reads as if the builds were
+  done. It now says no build is ticked and to tick the builds on the left;
+  builds that are counted and need nothing still say "Nothing more is
+  needed." No table change.
 - **Agreed on 13 December, not built yet.** A hold size per commander: the
   ship table holds one row per account today, so the trips use whichever ship
   was seen last; a second small table change, with its SQL read first, and the
