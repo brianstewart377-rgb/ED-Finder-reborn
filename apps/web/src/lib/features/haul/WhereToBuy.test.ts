@@ -509,9 +509,16 @@ describe('where to buy', () => {
         `Still to buy: ${toBuy.length} goods, ${total.toLocaleString()} t`,
       ),
     ).toBeTruthy();
-    // The goods are still there to be read once it is opened.
-    for (const want of toBuy)
-      expect(folded).toHaveTextContent(want.name ?? want.symbol);
+    // The goods are in it, out of sight until it is opened with its summary.
+    const names = toBuy.map((want) => want.name ?? want.symbol);
+    for (const name of names)
+      expect(within(folded).getByText(name)).not.toBeVisible();
+    await fireEvent.click(
+      within(folded).getByText(/^Still to buy: \d+ goods?, /),
+    );
+    expect(folded.open).toBe(true);
+    for (const name of names)
+      expect(within(folded).getByText(name)).toBeVisible();
   });
 
   it('can list the nearest first, and back to the most goods', async () => {

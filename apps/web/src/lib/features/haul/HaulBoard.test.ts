@@ -735,6 +735,10 @@ describe('the Haul page', () => {
       (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
     ).toBe('148100877195');
     cleanup();
+    // A system the address names that is not here is not taken for the one
+    // looked at last time: with that one remembered as the older system, the
+    // page still opens on the newest.
+    localStorage.setItem('edfinder.haul.system', '148100877195');
     render(HaulBoard, { system: '999' });
     await screen.findByTestId('haul-table');
     expect(

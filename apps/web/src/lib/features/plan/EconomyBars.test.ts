@@ -243,7 +243,10 @@ describe('port economy bars', () => {
         message: 'One weak link per own economy.',
       },
     ];
-    // Two of the three ports have the same name: the note is said once for them.
+    // Two of the three sites have the same name: the note is said once for
+    // them. It counts "sites", not "ports": a note can belong to a site that
+    // is not a port (an unplaced facility has the same words as an unplaced
+    // port).
     data.model.sites[2].name = 'Hub A';
     data.model.sites[3].name = 'Hub A';
     const { container } = render(EconomyBars, data);
@@ -265,8 +268,9 @@ describe('port economy bars', () => {
     const lines = within(folded).getAllByRole('listitem');
     expect(lines).toHaveLength(3);
     expect(lines[0]).toHaveTextContent(`Colony site 1: ${said}`);
-    expect(lines[0]).not.toHaveTextContent('ports');
-    expect(lines[1]).toHaveTextContent(`Hub A: ${said} (2 ports)`);
+    expect(lines[0]).not.toHaveTextContent(/\(\d+ (sites|ports)\)/);
+    expect(lines[1]).toHaveTextContent(`Hub A: ${said} (2 sites)`);
+    expect(lines[1]).not.toHaveTextContent('ports');
   });
 
   it('writes a percentage inside a bar segment only where the segment can hold it', () => {
