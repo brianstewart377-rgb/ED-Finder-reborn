@@ -129,6 +129,39 @@ def test_only_kinds_the_site_takes_and_only_once_the_commander_is_known():
     assert out.items[-1][3] is None
 
 
+def located(docked: bool, market_id: int = 3700000007) -> dict:
+    """The game's Location line, with the fields it really writes that the plugin must not send."""
+    line = {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": docked, "Taxi": False,
+            "Multicrew": False, "StarSystem": "Test System", "SystemAddress": 10477373803,
+            "StarPos": [1.0, 2.0, 3.0], "SystemEconomy": "$economy_None;", "Population": 0,
+            "Factions": [{"Name": "Test Faction"}], "Body": "Test A 1", "BodyID": 3, "BodyType": "Planet"}
+    if docked:
+        line.update({"StationName": "AAA-000", "StationType": "FleetCarrier", "MarketID": market_id,
+                     "StationServices": ["dock"], "StationEconomies": [], "DistFromStarLS": 12.5})
+    return line
+
+
+def test_a_location_line_is_sent_cut_down_and_says_where_the_ship_is_docked():
+    out, _ = sender(Site())
+    reader = plugin.Reader(out)
+    reader.line(json.dumps(commander(MY_FID)))
+    reader.line(json.dumps(located(True)))
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:01:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0}))
+    items = list(out.items)
+    sent = items[1][2]
+    assert sent == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": True,
+                    "StationName": "AAA-000", "StationType": "FleetCarrier", "SystemAddress": 10477373803,
+                    "MarketID": 3700000007}
+    # What follows goes with that docking, and carries nothing else of the Location line.
+    assert items[2][3] == sent
+    # Brought back in space: no longer docked.
+    reader.line(json.dumps(located(False)))
+    reader.line(json.dumps({"timestamp": "2025-04-11T07:02:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0}))
+    assert list(out.items)[-1][3] is None
+    assert list(out.items)[-2][2] == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": False,
+                                            "SystemAddress": 10477373803}
+
+
 def test_the_games_beta_journals_are_never_read(tmp_path):
     (tmp_path / "JournalBeta.2025-04-11T070000.01.log").write_text(json.dumps(commander(MY_FID)) + "\n")
     (tmp_path / "Journal.2025-04-11T070000.01.log").write_text(json.dumps(commander(MY_FID)) + "\n")

@@ -42,9 +42,13 @@ from typing import Any, Mapping, Optional, Sequence
 
 DEPOT = "ColonisationConstructionDepot"
 DOCKED = "Docked"
+# Written when the game starts (or the commander is brought back) at a place:
+# with Docked true when the ship is at a station. The game writes no Docked
+# line for a session that starts docked, so this is where that is known.
+LOCATION = "Location"
 LOADOUT = "Loadout"
 KINDS = frozenset({
-    DEPOT, DOCKED,
+    DEPOT, DOCKED, LOCATION,
     "ColonisationContribution", "ColonisationSystemClaim", "ColonisationSystemClaimRelease",
     "ColonisationBeaconDeployed",
     "Loadout", "Cargo", "CargoTransfer", "CarrierStats", "CarrierBuy", "MarketBuy", "MarketSell",
@@ -113,9 +117,19 @@ class Site:
     kind: Optional[str]
 
 
+def is_docking(event: Optional[Mapping[str, Any]]) -> bool:
+    """Whether the line puts the ship at a station: a ``Docked`` line, or a
+    ``Location`` line written with Docked true."""
+    if not isinstance(event, Mapping):
+        return False
+    kind = event.get("event")
+    return kind == DOCKED or (kind == LOCATION and event.get("Docked") is True)
+
+
 def site_of(event: Optional[Mapping[str, Any]]) -> Optional[Site]:
-    """The station a ``Docked`` event names, or None when it is not one."""
-    if not isinstance(event, Mapping) or event.get("event") != DOCKED:
+    """The station a ``Docked`` event (or a ``Location`` written while docked)
+    names, or None when it is not one."""
+    if not is_docking(event):
         return None
     try:
         market = _market_id(event.get("MarketID"))
@@ -312,7 +326,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             else:
                 loadouts.append((moment, size))
             continue
-        if kind == DOCKED:
+        if kind in (DOCKED, LOCATION):
             at_carrier = carrier.carrier_dock(event)
             docked = site_of(event)
             if docked is not None:

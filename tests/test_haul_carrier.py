@@ -59,6 +59,17 @@ def docked_at_a_carrier(market_id: int, at: str) -> dict:
             "StarSystem": site["system_name"], "SystemAddress": site["system_id64"], "MarketID": market_id}
 
 
+def located_at_a_carrier(market_id: int, at: str, docked: bool = True) -> dict:
+    """The line the game writes first when a session starts at a carrier (it writes no Docked line then),
+    cut down as the plugin sends it, with the game's own field names."""
+    site = the_site()
+    line = {"timestamp": at, "event": "Location", "Docked": docked}
+    if docked:
+        line.update({"StationName": "AAA-000", "StationType": "FleetCarrier",
+                     "SystemAddress": site["system_id64"], "MarketID": market_id})
+    return line
+
+
 def transfer(at: str, good: str, count: int, direction: str = "tocarrier") -> dict:
     return {"timestamp": at, "event": "CargoTransfer",
             "Transfers": [{"Type": good, "Count": count, "Direction": direction}]}
@@ -168,9 +179,39 @@ def test_a_new_game_session_forgets_where_the_member_was_docked(database):
     session = {"timestamp": "2026-11-08T09:30:00Z", "event": "LoadGame"}
     (receipt,) = run(database, [stats, docked_at_a_carrier(CARRIER, "2026-11-08T09:10:00Z"), session,
                                 transfer("2026-11-08T09:35:00Z", "steel", 50)])
-    # The game starts docked without writing a Docked line, so the transfer
+    # Nothing in the new session says where the ship is, so the transfer
     # cannot be placed.
     assert receipt["left_for_later"] == 2 and stock(database) == {}
+
+
+def test_a_session_that_starts_docked_at_the_carrier_is_placed_by_its_location_line(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    session = {"timestamp": "2026-11-08T09:30:00Z", "event": "LoadGame"}
+    (receipt,) = run(database, [stats, session, located_at_a_carrier(CARRIER, "2026-11-08T09:30:05Z"),
+                                transfer("2026-11-08T09:35:00Z", "steel", 50)])
+    # Only the LoadGame line itself is left for later.
+    assert receipt["kept"] == 2 and receipt["left_for_later"] == 1
+    assert stock(database) == {"steel": (50, "transfers", False)}
+
+
+def test_a_location_line_at_another_carrier_or_in_space_places_nothing(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    session = {"timestamp": "2026-11-08T09:30:00Z", "event": "LoadGame"}
+    (elsewhere,) = run(database, [stats, session, located_at_a_carrier(ANOTHER, "2026-11-08T09:30:05Z"),
+                                  transfer("2026-11-08T09:35:00Z", "steel", 50)])
+    assert elsewhere["left_for_later"] == 2 and stock(database) == {}
+    # Brought back in space after having been docked: no longer at the carrier.
+    (in_space,) = run(database, [stats, docked_at_a_carrier(CARRIER, "2026-11-08T09:10:00Z"),
+                                 located_at_a_carrier(CARRIER, "2026-11-08T09:30:05Z", docked=False),
+                                 transfer("2026-11-08T09:35:00Z", "steel", 50)])
+    assert in_space["left_for_later"] == 2 and stock(database) == {}
+
+
+def test_the_plugins_last_location_line_places_the_first_transfer_of_a_batch(database):
+    stats = [line for line in lines() if line["event"] == "CarrierStats"][0]
+    where = located_at_a_carrier(CARRIER, "2026-11-08T09:30:05Z")
+    (receipt,) = run(database, [stats, transfer("2026-11-08T09:35:00Z", "steel", 50)], docked=where)
+    assert receipt["kept"] == 2 and stock(database) == {"steel": (50, "transfers", False)}
 
 
 def test_the_plugins_last_docked_line_places_the_first_transfer_of_a_batch(database):

@@ -390,6 +390,15 @@ What was decided on 28 November:
   view, and when the member comes back to the tab, but not while they are
   typing in a box; this check shows no spinner and, if it fails, leaves what
   is on screen alone. No table change.
+- **A session that starts docked at the member's carrier (14 December).** The
+  game writes no Docked line when it starts with the ship already docked; it
+  writes a Location line with Docked true. The plugin did not send it, so
+  every cargo transfer in such a session was left for later and the carrier's
+  figures did not move until the member docked again or Frontier's list was
+  next read. The plugin (0.4.1) now sends the Location line cut down to where
+  the ship is docked (no factions, economies or position), and the site reads
+  it as it reads a Docked line. A member needs the new plugin file for this;
+  the site's side is safe before it. No table change.
 
 | Step | What | State |
 |---|---|---|
