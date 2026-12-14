@@ -14,7 +14,9 @@ import {
   carrierNote,
   commanderHolds,
   commanderName,
+  HAULER_HOLD_T,
   isCovered,
+  isHauler,
   typedFigures,
   countedIds,
   coverText,
@@ -700,6 +702,16 @@ describe("trips at each of the member's commanders' own holds", () => {
         'A commander',
       );
     }
+  });
+
+  it('takes a hold of 100 t or more as a hauler, as the site does', () => {
+    expect(HAULER_HOLD_T).toBe(100);
+    expect(isHauler(99)).toBe(false);
+    expect(isHauler(100)).toBe(true);
+    // A Viper's 6 t, and a ship with no hold at all.
+    expect(isHauler(6)).toBe(false);
+    expect(isHauler(0)).toBe(false);
+    expect(isHauler(784)).toBe(true);
   });
 
   it('rounds trips up, as the site does, and has none without a hold', () => {

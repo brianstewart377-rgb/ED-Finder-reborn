@@ -239,6 +239,18 @@ export function tripsAtHold(leftTonnes: number, hold: number): number | null {
   return hold > 0 ? Math.ceil(leftTonnes / hold) : null;
 }
 
+/** A ship with at least this much hold is a hauler. The site keeps a
+ * commander's newest hauler before any smaller ship, and a smaller ship's size
+ * only while it has seen no hauler of theirs (HAULER_HOLD_T in
+ * haul/readings.py; a test in tests/test_haul_page.py keeps the two the same). */
+export const HAULER_HOLD_T = 100;
+
+/** Whether a hold size is a hauler's: trips are counted at a hauler, never at
+ * a small ship's few tonnes. */
+export function isHauler(hold: number): boolean {
+  return hold >= HAULER_HOLD_T;
+}
+
 /** What a column is headed with: the commander's name, else the carrier's
  * call sign (the commander is only known once the plugin has sent a status
  * line since the site learned to note it), else its place in the list. */

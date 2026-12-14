@@ -25,6 +25,7 @@ import copy
 import json
 import math
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -775,6 +776,16 @@ def test_trips_round_up_and_need_a_hold_size():
     assert builds.trips(0, 257) == 0
     assert builds.trips(257, 257) == 1 and builds.trips(258, 257) == 2
     assert builds.trips(500, None) is None and builds.trips(500, 0) is None
+
+
+def test_the_page_and_the_site_take_the_same_hold_size_to_be_a_haulers():
+    """The page says a commander has no hauler seen yet when their size is under the one the site
+    keeps haulers apart by. They are two numbers in two languages, so this keeps them the same."""
+    page = (Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "lib" / "features"
+            / "haul" / "haul.ts").read_text(encoding="utf-8")
+    found = re.search(r"^export const HAULER_HOLD_T = ([0-9_]+);", page, re.MULTILINE)
+    assert found, "apps/web/src/lib/features/haul/haul.ts must export HAULER_HOLD_T"
+    assert int(found.group(1).replace("_", "")) == readings.HAULER_HOLD_T
 
 
 def test_a_good_never_counts_more_delivered_than_needed_when_added_up():

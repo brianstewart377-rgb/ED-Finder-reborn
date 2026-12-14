@@ -26,7 +26,9 @@
     carrierLabel,
     commanderHolds,
     commanderName,
+    HAULER_HOLD_T,
     isCovered,
+    isHauler,
     isSplit,
     onCarrier,
     isOthers,
@@ -334,11 +336,13 @@
   <div class="haul-bar">
     <p class="state-copy" data-testid="haul-hold">
       {#if ownHolds.length > 0}
-        Trips are counted at each commander's own hold, from their newest ship
-        with a cargo hold:
+        Trips are counted at each commander's own hold, from the newest ship
+        they flew with a hold of {tonnes(HAULER_HOLD_T)} or more:
         {#each ownHolds as one, index (index)}
           <span class="haul-own-hold" data-testid="haul-own-hold"
-            >{commanderName(one)}, {tonnes(one.hold_size_t)}, {asOf(
+            >{commanderName(one)}, {isHauler(one.hold_size_t)
+              ? tonnes(one.hold_size_t)
+              : `only a ${tonnes(one.hold_size_t)} ship seen so far`}, {asOf(
               one.hold_size_at,
             )}{index < ownHolds.length - 1 ? '; ' : '.'}</span
           >
@@ -709,11 +713,22 @@
                 {#if ownHolds.length > 0}
                   {#each ownHolds as one, index (index)}
                     {@const count = tripsAtHold(table.left_t, one.hold_size_t)}
-                    {#if count !== null}<span
+                    {#if !isHauler(one.hold_size_t)}<span
                         class="haul-own-trips"
                         data-testid="haul-own-trips"
-                        >About {tripsText(count)} for {commanderName(one)}, at a
-                        hold of {tonnes(one.hold_size_t)}.{index <
+                        >{commanderName(one)}: no trips counted yet, as only a {tonnes(
+                          one.hold_size_t,
+                        )} ship has been seen. Press Send past journals in the plugin,
+                        or fly a ship with a hold of {tonnes(HAULER_HOLD_T)} or more.{index <
+                        ownHolds.length - 1
+                          ? ' '
+                          : ''}</span
+                      >{:else if count !== null}<span
+                        class="haul-own-trips"
+                        data-testid="haul-own-trips"
+                        >Carried by {commanderName(one)} alone: about {tripsText(
+                          count,
+                        )} (hold {tonnes(one.hold_size_t)}).{index <
                         ownHolds.length - 1
                           ? ' '
                           : ''}</span

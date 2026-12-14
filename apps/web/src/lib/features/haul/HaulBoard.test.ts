@@ -262,8 +262,8 @@ describe('the Haul page', () => {
       .getAllByTestId('haul-own-trips')
       .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
     expect(said).toEqual([
-      `About ${tripsText(Math.ceil(left / 257))} for Test Commander One, at a hold of 257 t.`,
-      `About ${tripsText(Math.ceil(left / 784))} for Test Commander Two, at a hold of 784 t.`,
+      `Carried by Test Commander One alone: about ${tripsText(Math.ceil(left / 257))} (hold 257 t).`,
+      `Carried by Test Commander Two alone: about ${tripsText(Math.ceil(left / 784))} (hold 784 t).`,
     ]);
     // The account's one figure is not said as well.
     expect(screen.getByTestId('haul-hold')).not.toHaveTextContent(
@@ -278,7 +278,45 @@ describe('the Haul page', () => {
       /;\s+Test Commander Two, 784 t/,
     );
     expect(screen.getByTestId('haul-trips').textContent).toMatch(
-      /257 t\.\s+About \S+ trips? for Test Commander Two/,
+      /\(hold 257 t\)\.\s+Carried by Test Commander Two alone/,
+    );
+  });
+
+  it('does not count trips at a commander whose only ship seen has a small hold, and says so', async () => {
+    const answer: HaulAnswer = {
+      ...answerFor(784),
+      commanders: [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 257,
+          hold_size_at: '2026-06-04T18:54:51Z',
+        },
+        {
+          commander_name: 'Test Commander Two',
+          hold_size_t: 6,
+          hold_size_at: '2026-06-06T10:00:00Z',
+        },
+      ],
+    };
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    const left = answer.together.left_t;
+    const holds = screen.getAllByTestId('haul-own-hold');
+    expect(holds[0]).toHaveTextContent(/^Test Commander One, 257 t, as of /);
+    expect(holds[1]).toHaveTextContent(
+      /^Test Commander Two, only a 6 t ship seen so far, as of /,
+    );
+    const said = screen
+      .getAllByTestId('haul-own-trips')
+      .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
+    expect(said).toEqual([
+      `Carried by Test Commander One alone: about ${tripsText(Math.ceil(left / 257))} (hold 257 t).`,
+      'Test Commander Two: no trips counted yet, as only a 6 t ship has been seen. Press Send past journals in the plugin, or fly a ship with a hold of 100 t or more.',
+    ]);
+    // Never a figure counted at six tonnes.
+    expect(screen.getByTestId('haul-trips')).not.toHaveTextContent(
+      tripsText(Math.ceil(left / 6)),
     );
   });
 
