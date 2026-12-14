@@ -695,12 +695,12 @@
       <div>
         <p class="eyebrow">Colony planner</p>
         <h1>{systemName}</h1>
-        <p class="plan-muted">
-          ID64 <code>{systemId}</code> · Kept in this browser
+        <p class="plan-muted plan-title-line">
+          <span>ID64 <code>{systemId}</code> · Kept in this browser</span>
+          <a class="plan-change-system" href={resolve('/plan?choose=1')}
+            >Choose another system</a
+          >
         </p>
-        <a class="plan-change-system" href={resolve('/plan?choose=1')}
-          >Choose another system</a
-        >
       </div>
       <div class="plan-header-actions">
         <button
