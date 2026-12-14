@@ -20,7 +20,7 @@
     type PlannerSite,
   } from './model';
   import PlanIcon from './PlanIcon.svelte';
-  import { resultLabel } from './presentation';
+  import { restatesStatus, resultLabel } from './presentation';
 
   let {
     model,
@@ -180,13 +180,13 @@
           >
             {described(site)}
           </span>
-          {#if step}<span
+          {#if !step}<span class="step-awaiting plan-muted"
+              >Awaiting evaluation</span
+            >{:else if !restatesStatus(site.status, step.result)}<span
               class="plan-chip evaluation-value"
               class:stale
               data-result={step.result}
               ><PlanIcon kind={step.result} /> {resultLabel[step.result]}</span
-            >{:else}<span class="step-awaiting plan-muted"
-              >Awaiting evaluation</span
             >{/if}
         </div>
         <div class="step-detail-row">
