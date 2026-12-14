@@ -598,6 +598,23 @@ describe('where to buy', () => {
     else expect(screen.queryByTestId('haul-not-covered')).toBeNull();
   });
 
+  it('names the answers one level under the panel’s own heading, skipping none', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    // Once there is an answer "Still to buy" is folded away, so the answers are
+    // the first headings seen under the panel's own. A screen reader that jumps
+    // by heading level must not meet a level-four heading straight after a
+    // level-two one.
+    expect(answer.stops.length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('heading', { name: 'Fewest stops', level: 3 }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Stations', level: 3 }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 4 })).toBeNull();
+  });
+
   it('sends the options picked, and remembers them and the answer next time', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await fireEvent.click(screen.getByTestId('haul-pad-M'));
