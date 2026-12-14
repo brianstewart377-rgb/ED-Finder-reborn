@@ -34,7 +34,8 @@
 }
 .plan-header nav {
   color: var(--text-muted);
-  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
 }
 .build-order-blocked {
   color: var(--accent);
@@ -44,16 +45,27 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+/* The system's name with its id and the way to another system on the same
+   line, not stacked under it: the plan starts higher on the screen. The
+   "Colony planner" label stays for screen readers; the menu and the
+   breadcrumb already say which page this is. */
+.plan-title > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+  min-width: 0;
 }
 .plan-title h1 {
   font-family: var(--font-hud, inherit);
-  margin: 0.15rem 0;
-  font-size: clamp(1.6rem, 3vw, 2.5rem);
+  margin: 0;
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
 }
 .plan-title p {
-  margin: 0.3rem 0;
+  margin: 0.15rem 0;
 }
 /* On wide screens the title and the actions share one row, as in the concept;
    the buttons are a little more compact so seven of them fit beside the name.
