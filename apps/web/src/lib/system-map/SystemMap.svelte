@@ -1015,7 +1015,7 @@
   }
 
   .sm :global(.sm-caption) {
-    fill: var(--text-dim, #6f84a0);
+    fill: var(--text-dim, #7b90ac);
     font-size: 7.5px;
     pointer-events: none;
   }

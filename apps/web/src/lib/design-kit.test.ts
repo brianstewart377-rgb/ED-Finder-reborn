@@ -64,7 +64,7 @@ const tokens = {
     '0 0 0 1px rgba(61,165,255,.18), 0 0 24px rgba(61,165,255,.10)',
   '--text': '#e8eef7',
   '--text-muted': '#9fb0c7',
-  '--text-dim': '#6f84a0',
+  '--text-dim': '#7b90ac',
   '--accent': '#ff7a14',
   '--accent-hi': '#ff9a3c',
   '--accent-text': '#1a0d02',
@@ -205,6 +205,33 @@ describe('shared design kit', () => {
     ['--muted', '--text-muted'],
   ])('keeps the %s alias connected to %s', (alias, token) => {
     expect(normalize(rootDeclarations.get(alias) ?? '')).toBe(`var(${token})`);
+  });
+
+  // Small text needs 4.5 to 1 against what is behind it (WCAG AA). The dim
+  // text is the faintest the pages use, so it is the one to hold to that, on
+  // every surface it can sit on. The figures come from app.css itself.
+  it.each([
+    '--bg-void',
+    '--bg-deep',
+    '--panel',
+    '--panel-raised',
+    '--panel-sunken',
+  ])('keeps the dim text readable on %s', (surface) => {
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((at) => {
+        const part = parseInt(hex.slice(at, at + 2), 16) / 255;
+        return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const text = resolveToken('--text-dim').trim();
+    const behind = resolveToken(surface).trim();
+    expect(text).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(behind).toMatch(/^#[0-9a-f]{6}$/i);
+    const [light, dark] = [luminance(text), luminance(behind)].sort(
+      (a, b) => b - a,
+    );
+    expect((light + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps the existing metal surface connected to shared tokens', () => {
