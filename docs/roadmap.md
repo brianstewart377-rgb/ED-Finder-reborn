@@ -600,10 +600,13 @@ is something. On a wide screen the top of the page is two short lines: the
 system's name with its id and "Choose another system" beside it, and the page's
 own label ("Colony planner") is left to screen readers, as the menu already
 says which page this is. On a phone those wrap, but the top still takes about a
-fifth less height than before. Still to do, from a look at Raven's own
-screens: one toolbar, a card for the selected site, the build order as a
-slide-out, and a card for a body with "Add a build here". Nothing is copied
-from Raven's code; ideas only.
+fifth less height than before. (14 December) The header's buttons are down to
+two: "Review & export", and a "More" menu that holds Export DRAFT plan, the
+three imports and Abandon plan (each group set apart by a line; Abandon in red
+when it can be used). Nothing it does has changed. Still to do, from a look at
+Raven's own screens: one toolbar, a card for the selected site, the build order
+as a slide-out, and a card for a body with "Add a build here". Nothing is
+copied from Raven's code; ideas only.
 
 | Step | What | State |
 |---|---|---|

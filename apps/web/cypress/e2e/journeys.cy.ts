@@ -556,8 +556,29 @@ describe('What a visitor does', () => {
     // The header holds what can be done with the plan.
     cy.get('.plan-header-actions').within(() => {
       cy.contains('button', 'Review & export');
-      cy.contains('summary', 'Import');
+      cy.contains('summary', 'More');
       cy.contains('button', 'Now').should('not.exist');
+    });
+    // The More menu starts shut, opens on a click and shuts on a second one.
+    // Cypress counts the choices of a shut <details> as visible, because the
+    // browser still gives them a size, so the browser itself is asked.
+    const shown = (isShown: boolean) => ($el: JQuery) => {
+      expect($el[0].checkVisibility()).to.equal(isShown);
+    };
+    cy.get('.plan-more').within(() => {
+      cy.contains('button', 'Export DRAFT plan').should(shown(false));
+      cy.contains('button', 'Abandon plan').should(shown(false));
+      cy.contains('summary', 'More').click();
+      for (const name of [
+        'Export DRAFT plan',
+        'Import from Raven',
+        'Import a Raven file',
+        'Import plan',
+        'Abandon plan',
+      ])
+        cy.contains('button', name).should(shown(true));
+      cy.contains('summary', 'More').click();
+      cy.contains('button', 'Abandon plan').should(shown(false));
     });
     // An empty plan says how to bring one from Raven Colonial.
     cy.get('[data-testid=plan-start]').within(() => {

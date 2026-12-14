@@ -917,7 +917,7 @@ describe('planner actions', () => {
           );
           const original = structuredClone(initial);
           expect(() => removeSite(initial, 'primary')).toThrow(
-            "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan to start this system again.",
+            "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan, in the More menu at the top, to start this system again.",
           );
           expect(initial).toEqual(original);
         }

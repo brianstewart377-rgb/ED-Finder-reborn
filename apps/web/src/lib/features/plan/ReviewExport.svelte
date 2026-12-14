@@ -556,7 +556,7 @@
       </li>
       <li>
         It is saved as <code>colony-plan-DRAFT-{model.system_id64}.json</code>
-        and can be brought back with Import plan.
+        and can be brought back with Import plan, in the More menu at the top.
       </li>
     </ul>
   </div>
