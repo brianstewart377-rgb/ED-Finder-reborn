@@ -617,6 +617,47 @@ describe('the Haul page', () => {
     expect(screen.queryByTestId('haul-nothing-to-add')).toBeNull();
   });
 
+  it('does not leave Refresh stuck when a tick overtakes it', async () => {
+    const answer = answerFor(257);
+    let finishRefresh: (next: HaulAnswer) => void = () => {};
+    let holdRefresh = false;
+    vi.mocked(api.getHaul).mockImplementation((_, counted) => {
+      // Refresh asks for everything; a tick asks for the builds it counts.
+      if (holdRefresh && counted === undefined)
+        return new Promise<HaulAnswer>((resolve) => {
+          finishRefresh = resolve;
+        });
+      return Promise.resolve(answer);
+    });
+    render(HaulBoard);
+    const build = answer.builds[answer.builds.length - 1];
+    await showSystemOf(build);
+
+    // Press Refresh and, before it answers, untick a build.
+    holdRefresh = true;
+    await fireEvent.click(screen.getByTestId('haul-refresh'));
+    expect(screen.getByTestId('haul-refresh')).toHaveTextContent('Refreshing…');
+    await fireEvent.click(
+      await screen.findByTestId(`haul-count-${build.market_id}`),
+    );
+
+    // The tick's answer is the newest one. When it is in, nothing is waiting
+    // any more, and Refresh can be pressed again.
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-refresh').textContent?.trim()).toBe(
+        'Refresh',
+      ),
+    );
+    expect(screen.getByTestId('haul-refresh')).not.toBeDisabled();
+
+    // The overtaken Refresh answers late and changes nothing.
+    finishRefresh(answer);
+    await Promise.resolve();
+    expect(screen.getByTestId('haul-refresh').textContent?.trim()).toBe(
+      'Refresh',
+    );
+  });
+
   it('still says nothing more is needed when the builds counted need nothing', async () => {
     const answer = answerFor(257);
     vi.mocked(api.getHaul).mockResolvedValue({

@@ -201,9 +201,10 @@
       else problem = explain(cause);
     } finally {
       if (mine === generation) {
-        // The newest question has been answered, whatever it was.
+        // The newest question has been answered, whatever it was: an older
+        // Refresh it overtook is not coming back to clear its own flag.
         adding = false;
-        if (!quiet) loading = false;
+        loading = false;
       }
     }
   }
@@ -258,7 +259,10 @@
       if (mine !== generation) return;
       problem = explain(cause);
     } finally {
-      if (mine === generation) adding = false;
+      if (mine === generation) {
+        adding = false;
+        loading = false;
+      }
     }
   }
 
@@ -296,7 +300,10 @@
       if (mine !== generation) return;
       problem = explain(cause);
     } finally {
-      if (mine === generation) adding = false;
+      if (mine === generation) {
+        adding = false;
+        loading = false;
+      }
     }
   }
 
