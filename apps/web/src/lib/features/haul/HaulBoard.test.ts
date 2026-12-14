@@ -1471,6 +1471,71 @@ describe('the Haul page', () => {
       expect(within(heads[1]).queryByTestId('haul-carrier-room')).toBeNull();
     });
 
+    // On a phone each good is a card, and each figure sits under its column's
+    // name. The name comes from the cell itself, and a carrier or a hold with
+    // none of the good is marked so the card can leave it out. (Widths are
+    // not something this kind of test can see; the names and marks are.)
+    it('names every figure of a good for the phone layout, and marks a carrier or hold that has none of it', async () => {
+      const answer = twoCarriers();
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const [a, b] = answer.together.goods;
+      const cellsOf = (name: string | null | undefined) =>
+        within(table)
+          .getByRole('row', { name: new RegExp(`^${name}`) })
+          .querySelectorAll('td');
+      const labels = (cells: NodeListOf<Element>) =>
+        [...cells].map((cell) => cell.getAttribute('data-label'));
+      const none = (cells: NodeListOf<Element>) =>
+        [...cells].map((cell) => cell.classList.contains('haul-cell-none'));
+
+      // One carrier holds all of the first good; the other and the hold none.
+      expect(labels(cellsOf(a.name))).toEqual([
+        'Still needed',
+        'Test Commander One',
+        'ABC-012',
+        'In your hold',
+        'Still to buy',
+      ]);
+      expect(none(cellsOf(a.name))).toEqual([false, false, true, true, false]);
+      // Both carriers hold some of the second.
+      expect(none(cellsOf(b.name))).toEqual([false, false, false, true, false]);
+      // The total names its two figures too.
+      expect(screen.getByTestId('haul-left-total')).toHaveAttribute(
+        'data-label',
+        'Still needed',
+      );
+      expect(screen.getByTestId('haul-buy-total')).toHaveAttribute(
+        'data-label',
+        'Still to buy',
+      );
+    });
+
+    it('names the one carrier column "On your carrier" for the phone layout', async () => {
+      const answer = twoCarriers();
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answer,
+        carriers: [answer.carriers![0]],
+      });
+      render(HaulBoard);
+      const table = await screen.findByTestId('haul-table');
+      const [a, , c] = answer.together.goods;
+      const rowOf = (name: string | null | undefined) =>
+        within(table).getByRole('row', { name: new RegExp(`^${name}`) });
+      const carrierCell = (name: string | null | undefined) =>
+        rowOf(name).querySelector('td.haul-cell-carrier');
+      expect(carrierCell(a.name)).toHaveAttribute(
+        'data-label',
+        'On your carrier',
+      );
+      // 5 t of the third good is aboard: not marked as none.
+      expect(carrierCell(c.name)).not.toHaveClass('haul-cell-none');
+      expect(rowOf(c.name).querySelector('td.haul-cell-hold')).toHaveClass(
+        'haul-cell-none',
+      );
+    });
+
     it('tags a good only the two carriers together cover as Split, one carrier alone as Covered', async () => {
       const answer = twoCarriers();
       vi.mocked(api.getHaul).mockResolvedValue(answer);

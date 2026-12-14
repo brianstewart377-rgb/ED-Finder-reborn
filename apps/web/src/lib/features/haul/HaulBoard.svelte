@@ -666,8 +666,8 @@
                 <table class="haul-table" data-testid="haul-table">
                   <thead>
                     <tr>
-                      <th scope="col">Good</th>
-                      <th scope="col">Still needed</th>
+                      <th scope="col" class="haul-head-plain">Good</th>
+                      <th scope="col" class="haul-head-plain">Still needed</th>
                       {#if carrierColumn && splitCarriers.length > 0}
                         {#each splitCarriers as one, index (one.carrier_id)}
                           {@const room = carrierRoom(one)}
@@ -687,15 +687,22 @@
                               >{/if}</th
                           >
                         {/each}
-                      {:else if carrierColumn}<th scope="col"
+                      {:else if carrierColumn}<th
+                          scope="col"
+                          class:haul-head-plain={onlyCarrierRoom === null}
+                          class:haul-carrier-head={onlyCarrierRoom !== null}
                           >On your carrier{#if onlyCarrierRoom !== null}<span
                               class="haul-carrier-room"
                               data-testid="haul-carrier-room"
                               >{tonnes(onlyCarrierRoom)} free</span
                             >{/if}</th
                         >{/if}
-                      {#if holdColumn}<th scope="col">In your hold</th>{/if}
-                      {#if buyColumn}<th scope="col">Still to buy</th>{/if}
+                      {#if holdColumn}<th scope="col" class="haul-head-plain"
+                          >In your hold</th
+                        >{/if}
+                      {#if buyColumn}<th scope="col" class="haul-head-plain"
+                          >Still to buy</th
+                        >{/if}
                     </tr>
                   </thead>
                   <tbody>
@@ -719,18 +726,35 @@
                               />Covered</span
                             >{/if}</th
                         >
-                        <td>{tonnes(good.left)}</td>
+                        <td class="haul-cell-needed" data-label="Still needed"
+                          >{tonnes(good.left)}</td
+                        >
                         {#if carrierColumn && splitCarriers.length > 0}
-                          {#each splitCarriers as one (one.carrier_id)}
-                            <td data-testid="haul-carrier-cell"
+                          {#each splitCarriers as one, index (one.carrier_id)}
+                            <td
+                              class="haul-cell-carrier"
+                              class:haul-cell-none={onCarrier(good, one) === 0}
+                              data-label={carrierLabel(one, index)}
+                              data-testid="haul-carrier-cell"
                               >{tonnes(onCarrier(good, one))}</td
                             >
                           {/each}
                         {:else if carrierColumn}<td
+                            class="haul-cell-carrier"
+                            class:haul-cell-none={(good.carrier ?? 0) === 0}
+                            data-label="On your carrier"
                             >{tonnes(good.carrier ?? 0)}</td
                           >{/if}
-                        {#if holdColumn}<td>{tonnes(good.hold ?? 0)}</td>{/if}
-                        {#if buyColumn}<td>{tonnes(good.to_buy)}</td>{/if}
+                        {#if holdColumn}<td
+                            class="haul-cell-hold"
+                            class:haul-cell-none={(good.hold ?? 0) === 0}
+                            data-label="In your hold"
+                            >{tonnes(good.hold ?? 0)}</td
+                          >{/if}
+                        {#if buyColumn}<td
+                            class="haul-cell-buy"
+                            data-label="Still to buy">{tonnes(good.to_buy)}</td
+                          >{/if}
                       </tr>
                     {/each}
                     {#each table.delivered ?? [] as good (good.symbol)}
@@ -747,7 +771,9 @@
                             />Delivered</span
                           ></th
                         >
-                        <td>{tonnes(0)}</td>
+                        <td class="haul-cell-needed" data-label="Still needed"
+                          >{tonnes(0)}</td
+                        >
                         {#each carrierSlots as slot (slot)}<td></td>{/each}
                         {#if holdColumn}<td></td>{/if}
                         {#if buyColumn}<td></td>{/if}
@@ -757,12 +783,17 @@
                   <tfoot>
                     <tr>
                       <th scope="row">Total</th>
-                      <td data-testid="haul-left-total"
-                        >{tonnes(table.left_t)}</td
+                      <td
+                        class="haul-cell-needed"
+                        data-label="Still needed"
+                        data-testid="haul-left-total">{tonnes(table.left_t)}</td
                       >
                       {#each carrierSlots as slot (slot)}<td></td>{/each}
                       {#if holdColumn}<td></td>{/if}
-                      {#if buyColumn}<td data-testid="haul-buy-total"
+                      {#if buyColumn}<td
+                          class="haul-cell-buy"
+                          data-label="Still to buy"
+                          data-testid="haul-buy-total"
                           >{tonnes(table.to_buy_t)}</td
                         >{/if}
                     </tr>
@@ -1161,6 +1192,106 @@
   .haul-table tfoot td {
     font-weight: 700;
     border-bottom: none;
+  }
+  /* On a phone six columns do not fit, and "Still to buy" was the one pushed
+     off the side. So each good becomes a card: its name, then its figures
+     three to a line, each under its column's name (the cell's data-label),
+     with "Still to buy" second instead of last. A carrier or a hold with
+     none of the good is left out of its card, so most cards are two lines.
+     The table's own headings are put away, except the carriers', which say
+     whose each is and its room. */
+  @media (max-width: 640px) {
+    .haul-table,
+    .haul-table thead,
+    .haul-table tbody,
+    .haul-table tfoot {
+      display: block;
+    }
+    .haul-table thead tr {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      padding-bottom: 0.5rem;
+    }
+    .haul-table thead th.haul-head-plain {
+      display: none;
+    }
+    .haul-table thead th {
+      flex: 1 1 8rem;
+      padding: 0.4rem 0.6rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      text-align: left;
+    }
+    .haul-table tbody tr,
+    .haul-table tfoot tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.3rem 0.6rem;
+      padding: 0.6rem 0 0.6rem 0.6rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .haul-table tfoot tr {
+      border-bottom: none;
+    }
+    .haul-table tbody th,
+    .haul-table tbody td,
+    .haul-table tfoot th,
+    .haul-table tfoot td {
+      padding: 0;
+      border-bottom: none;
+      text-align: left;
+      white-space: normal;
+    }
+    .haul-table th[scope='row'] {
+      grid-column: 1 / -1;
+    }
+    .haul-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--text-dim);
+      font-size: 0.72rem;
+      font-weight: 400;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+    /* The name on top and the figure at the foot, so figures line up when
+       one name takes two lines. */
+    .haul-table tbody td,
+    .haul-table tfoot td {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .haul-table td:empty,
+    .haul-table td.haul-cell-none,
+    .haul-table .haul-row-delivered td {
+      display: none;
+    }
+    .haul-cell-needed {
+      order: 1;
+    }
+    .haul-cell-buy {
+      order: 2;
+      font-weight: 700;
+    }
+    .haul-cell-hold {
+      order: 3;
+    }
+    .haul-cell-carrier {
+      order: 4;
+    }
+    /* The mark down the side belongs to the whole card now. */
+    .haul-row-covered th[scope='row'],
+    .haul-row-split th[scope='row'] {
+      box-shadow: none;
+    }
+    .haul-table tr.haul-row-covered {
+      box-shadow: inset 3px 0 0 var(--ok);
+    }
+    .haul-table tr.haul-row-split {
+      box-shadow: inset 3px 0 0 var(--warn, var(--text-muted));
+    }
   }
   @media (max-width: 760px) {
     .haul-table th,
