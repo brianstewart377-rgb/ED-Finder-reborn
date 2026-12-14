@@ -797,10 +797,18 @@
     color: var(--text);
     font: inherit;
   }
+  /* The navigation's own link colour is dim grey; this one has to read as a link. */
   .haul-plan-link {
     display: block;
-    margin-bottom: 0.6rem;
-    font-size: 0.85rem;
+    margin: 0.2rem 0 0.9rem;
+    color: var(--neon);
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .haul-plan-link:hover,
+  .haul-plan-link:focus-visible {
+    color: var(--neon-hi);
   }
   .haul-layout {
     display: grid;
