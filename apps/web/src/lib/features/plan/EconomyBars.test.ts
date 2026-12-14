@@ -229,6 +229,73 @@ describe('port economy bars', () => {
     ).not.toHaveTextContent('Volcanism');
   });
 
+  it('puts the rule notes in a folded section below the bars, one line for a repeated note', () => {
+    const data = fixture();
+    const said = 'Converted-port strong links use its tier; not measured.';
+    data.evaluation.economies.notes = [
+      { code: 'NOTE', site_id: 'site-1', body_ref: '1', message: said },
+      { code: 'NOTE', site_id: 'site-3', body_ref: '1', message: said },
+      { code: 'NOTE', site_id: 'site-4', body_ref: '1', message: said },
+      {
+        code: 'NOTE',
+        site_id: 'site-1',
+        body_ref: '1',
+        message: 'One weak link per own economy.',
+      },
+    ];
+    // Two of the three ports have the same name: the note is said once for them.
+    data.model.sites[2].name = 'Hub A';
+    data.model.sites[3].name = 'Hub A';
+    const { container } = render(EconomyBars, data);
+    const folded = container.querySelector(
+      'details[data-economy-notes]',
+    ) as HTMLDetailsElement;
+    expect(folded.open).toBe(false);
+    expect(folded.querySelector('summary')).toHaveTextContent(
+      'Notes on how these figures are worked out (4)',
+    );
+    // Below the last port's bars, not above the first.
+    const lastPort = [...container.querySelectorAll('[data-economy-port]')].at(
+      -1,
+    )!;
+    expect(
+      lastPort.compareDocumentPosition(folded) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const lines = within(folded).getAllByRole('listitem');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toHaveTextContent(`Colony site 1: ${said}`);
+    expect(lines[0]).not.toHaveTextContent('ports');
+    expect(lines[1]).toHaveTextContent(`Hub A: ${said} (2 ports)`);
+  });
+
+  it('writes a percentage inside a bar segment only where the segment can hold it', () => {
+    const data = fixture();
+    data.evaluation.economies.now = [
+      snapshot('site-1', [
+        economy('Industrial', 1.4),
+        economy('HighTech', 0.2),
+        economy('Military', 0.1),
+        economy('Refinery', 0.05),
+      ]),
+    ];
+    data.evaluation.economies.after_plan = [snapshot('site-1', [])];
+    const { container } = render(EconomyBars, data);
+    const now = container.querySelector('[data-economy-view="now"]')!;
+    const written = (name: string) =>
+      now.querySelector(`[data-economy-name="${name}"] .segment-label`);
+    expect(written('Industrial')).toHaveTextContent('140%');
+    expect(written('HighTech')).toHaveTextContent('20%');
+    expect(written('Military')).toBeNull();
+    expect(written('Refinery')).toBeNull();
+    // The legend still says every one of them.
+    expect(
+      within(
+        now.querySelector('[aria-label="Now economy legend"]') as HTMLElement,
+      ).getAllByRole('listitem'),
+    ).toHaveLength(4);
+  });
+
   it('shows no folded section when there are no "not known" notes', () => {
     const { container } = render(EconomyBars, fixture());
     expect(container.querySelector('[data-economy-unknowns]')).toBeNull();

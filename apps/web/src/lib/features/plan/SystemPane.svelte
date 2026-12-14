@@ -433,7 +433,11 @@
     </p>
   </details>
   {#if schematic.length}
-    <SystemSchematic items={schematic} selectedRef={schematicSelected} />
+    <SystemSchematic
+      items={schematic}
+      selectedRef={schematicSelected}
+      {systemName}
+    />
   {/if}
   <ul class="plan-body-tree">
     {#each tree as location (location.body_ref)}

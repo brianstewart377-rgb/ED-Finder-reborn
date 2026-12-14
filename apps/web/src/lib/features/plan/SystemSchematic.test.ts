@@ -45,6 +45,31 @@ describe('SystemSchematic', () => {
     expect(picture).toHaveAttribute('tabindex', '0');
   });
 
+  it('leaves the system name off each body on screen, as the body list does, and keeps the full name for the tooltip and the spoken summary', () => {
+    const { container } = render(SystemSchematic, {
+      items,
+      systemName: 'Tavgi',
+    });
+    const names = [
+      ...container.querySelectorAll<HTMLElement>('.schematic-name'),
+    ];
+    expect(names.map((el) => el.textContent)).toEqual([
+      'Tavgi',
+      '1',
+      '2',
+      'A Belt',
+    ]);
+    expect(names.map((el) => el.title)).toEqual([
+      'Tavgi',
+      'Tavgi 1',
+      'Tavgi 2',
+      'Tavgi A Belt',
+    ]);
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      /Tavgi, Tavgi 1 \(\+2 moons\), Tavgi 2, Tavgi A Belt\./,
+    );
+  });
+
   it('draws every body in order with a marker only where builds are planned', () => {
     const { container } = render(SystemSchematic, {
       items,
