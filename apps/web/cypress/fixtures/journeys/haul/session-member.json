@@ -1,0 +1,10 @@
+{
+  "authenticated": true,
+  "user": {
+    "account_id": "00000000-0000-4000-8000-000000000001",
+    "commander_name": "Test Commander One",
+    "commander_names": ["Test Commander One", "Test Commander Two"],
+    "is_owner": false
+  },
+  "owner_claim_available": false
+}

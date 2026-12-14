@@ -1,0 +1,792 @@
+{
+  "hold_size_t": null,
+  "hold_size_at": null,
+  "hold_at": null,
+  "carrier_at": "2026-12-14T21:20:40Z",
+  "builds": [
+    {
+      "market_id": 3954301442,
+      "read_at": "2026-12-14T00:21:40Z",
+      "system_id64": "7780836610810",
+      "system_name": "Wregoe ZN-X c28-28",
+      "site_name": "Confessor Prospect",
+      "site_type": "SpaceConstructionDepot",
+      "progress": 0.241348996758461,
+      "needs": {
+        "goods": [
+          {
+            "symbol": "cmmcomposite",
+            "name": "CMM Composite",
+            "required": 4368,
+            "provided": 0,
+            "left": 4368,
+            "carrier": 500,
+            "hold": null,
+            "to_buy": 3868,
+            "by_carrier": {
+              "3700000011": 300,
+              "3700000012": 200
+            }
+          },
+          {
+            "symbol": "steel",
+            "name": "Steel",
+            "required": 6590,
+            "provided": 2288,
+            "left": 4302,
+            "carrier": 40,
+            "hold": null,
+            "to_buy": 4262,
+            "by_carrier": {
+              "3700000011": 40,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "required": 5390,
+            "provided": 1240,
+            "left": 4150,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 4150,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "liquidoxygen",
+            "name": "Liquid oxygen",
+            "required": 1711,
+            "provided": 8,
+            "left": 1703,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 1703,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "polymers",
+            "name": "Polymers",
+            "required": 515,
+            "provided": 0,
+            "left": 515,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 515,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "aluminium",
+            "name": "Aluminium",
+            "required": 502,
+            "provided": 0,
+            "left": 502,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 502,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "copper",
+            "name": "Copper",
+            "required": 234,
+            "provided": 0,
+            "left": 234,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 234,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "superconductors",
+            "name": "Superconductors",
+            "required": 107,
+            "provided": 0,
+            "left": 107,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 107,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "foodcartridges",
+            "name": "Food Cartridges",
+            "required": 91,
+            "provided": 0,
+            "left": 91,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 91,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "insulatingmembrane",
+            "name": "Insulating Membrane",
+            "required": 350,
+            "provided": 263,
+            "left": 87,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 87,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "semiconductors",
+            "name": "Semiconductors",
+            "required": 71,
+            "provided": 0,
+            "left": 71,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 71,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "fruitandvegetables",
+            "name": "Fruit and Vegetables",
+            "required": 51,
+            "provided": 0,
+            "left": 51,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 51,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "powergenerators",
+            "name": "Power Generators",
+            "required": 20,
+            "provided": 0,
+            "left": 20,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 20,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          }
+        ],
+        "left_t": 16201,
+        "to_buy_t": 15661,
+        "trips": null,
+        "delivered": [
+          {
+            "symbol": "ceramiccomposites",
+            "name": "Ceramic Composites",
+            "required": 513,
+            "provided": 513,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "computercomponents",
+            "name": "Computer Components",
+            "required": 63,
+            "provided": 63,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "medicaldiagnosticequipment",
+            "name": "Medical Diagnostic Equipment",
+            "required": 13,
+            "provided": 13,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "name": "Non-Lethal Weapons",
+            "required": 12,
+            "provided": 12,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "water",
+            "name": "Water",
+            "required": 717,
+            "provided": 717,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "waterpurifiers",
+            "name": "Water Purifiers",
+            "required": 37,
+            "provided": 37,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          }
+        ]
+      }
+    },
+    {
+      "market_id": 3963439106,
+      "read_at": "2026-12-13T23:21:40Z",
+      "system_id64": "1458040738922",
+      "system_name": "Bleae Thua ED-D c12-5",
+      "site_name": "Judson Depot",
+      "site_type": "ColonisationShip",
+      "progress": 0.9023839831352234,
+      "needs": {
+        "goods": [
+          {
+            "symbol": "titanium",
+            "name": "Titanium",
+            "required": 5492,
+            "provided": 3785,
+            "left": 1707,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 1707,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "ceramiccomposites",
+            "name": "Ceramic Composites",
+            "required": 546,
+            "provided": 330,
+            "left": 216,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 216,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          },
+          {
+            "symbol": "insulatingmembrane",
+            "name": "Insulating Membrane",
+            "required": 346,
+            "provided": 152,
+            "left": 194,
+            "carrier": 0,
+            "hold": null,
+            "to_buy": 194,
+            "by_carrier": {
+              "3700000011": 0,
+              "3700000012": 0
+            }
+          }
+        ],
+        "left_t": 2117,
+        "to_buy_t": 2117,
+        "trips": null,
+        "delivered": [
+          {
+            "symbol": "aluminium",
+            "name": "Aluminium",
+            "required": 483,
+            "provided": 483,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "cmmcomposite",
+            "name": "CMM Composite",
+            "required": 4439,
+            "provided": 4439,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "computercomponents",
+            "name": "Computer Components",
+            "required": 62,
+            "provided": 62,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "copper",
+            "name": "Copper",
+            "required": 248,
+            "provided": 248,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "foodcartridges",
+            "name": "Food Cartridges",
+            "required": 93,
+            "provided": 93,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "fruitandvegetables",
+            "name": "Fruit and Vegetables",
+            "required": 48,
+            "provided": 48,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "liquidoxygen",
+            "name": "Liquid oxygen",
+            "required": 1848,
+            "provided": 1848,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "medicaldiagnosticequipment",
+            "name": "Medical Diagnostic Equipment",
+            "required": 13,
+            "provided": 13,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "nonlethalweapons",
+            "name": "Non-Lethal Weapons",
+            "required": 12,
+            "provided": 12,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "polymers",
+            "name": "Polymers",
+            "required": 500,
+            "provided": 500,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "powergenerators",
+            "name": "Power Generators",
+            "required": 20,
+            "provided": 20,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "semiconductors",
+            "name": "Semiconductors",
+            "required": 66,
+            "provided": 66,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "steel",
+            "name": "Steel",
+            "required": 6605,
+            "provided": 6605,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "superconductors",
+            "name": "Superconductors",
+            "required": 115,
+            "provided": 115,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "water",
+            "name": "Water",
+            "required": 715,
+            "provided": 715,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          },
+          {
+            "symbol": "waterpurifiers",
+            "name": "Water Purifiers",
+            "required": 36,
+            "provided": 36,
+            "left": 0,
+            "carrier": null,
+            "hold": null,
+            "to_buy": 0,
+            "by_carrier": {}
+          }
+        ]
+      }
+    }
+  ],
+  "together": {
+    "goods": [
+      {
+        "symbol": "titanium",
+        "name": "Titanium",
+        "required": 10882,
+        "provided": 5025,
+        "left": 5857,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 5857,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "cmmcomposite",
+        "name": "CMM Composite",
+        "required": 8807,
+        "provided": 4439,
+        "left": 4368,
+        "carrier": 500,
+        "hold": null,
+        "to_buy": 3868,
+        "by_carrier": {
+          "3700000011": 300,
+          "3700000012": 200
+        }
+      },
+      {
+        "symbol": "steel",
+        "name": "Steel",
+        "required": 13195,
+        "provided": 8893,
+        "left": 4302,
+        "carrier": 40,
+        "hold": null,
+        "to_buy": 4262,
+        "by_carrier": {
+          "3700000011": 40,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "liquidoxygen",
+        "name": "Liquid oxygen",
+        "required": 3559,
+        "provided": 1856,
+        "left": 1703,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 1703,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "polymers",
+        "name": "Polymers",
+        "required": 1015,
+        "provided": 500,
+        "left": 515,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 515,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "aluminium",
+        "name": "Aluminium",
+        "required": 985,
+        "provided": 483,
+        "left": 502,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 502,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "insulatingmembrane",
+        "name": "Insulating Membrane",
+        "required": 696,
+        "provided": 415,
+        "left": 281,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 281,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "copper",
+        "name": "Copper",
+        "required": 482,
+        "provided": 248,
+        "left": 234,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 234,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "ceramiccomposites",
+        "name": "Ceramic Composites",
+        "required": 1059,
+        "provided": 843,
+        "left": 216,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 216,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "superconductors",
+        "name": "Superconductors",
+        "required": 222,
+        "provided": 115,
+        "left": 107,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 107,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "foodcartridges",
+        "name": "Food Cartridges",
+        "required": 184,
+        "provided": 93,
+        "left": 91,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 91,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "semiconductors",
+        "name": "Semiconductors",
+        "required": 137,
+        "provided": 66,
+        "left": 71,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 71,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "fruitandvegetables",
+        "name": "Fruit and Vegetables",
+        "required": 99,
+        "provided": 48,
+        "left": 51,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 51,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      },
+      {
+        "symbol": "powergenerators",
+        "name": "Power Generators",
+        "required": 40,
+        "provided": 20,
+        "left": 20,
+        "carrier": 0,
+        "hold": null,
+        "to_buy": 20,
+        "by_carrier": {
+          "3700000011": 0,
+          "3700000012": 0
+        }
+      }
+    ],
+    "left_t": 18318,
+    "to_buy_t": 17778,
+    "trips": null,
+    "delivered": [
+      {
+        "symbol": "computercomponents",
+        "name": "Computer Components",
+        "required": 125,
+        "provided": 125,
+        "left": 0,
+        "carrier": null,
+        "hold": null,
+        "to_buy": 0,
+        "by_carrier": {}
+      },
+      {
+        "symbol": "medicaldiagnosticequipment",
+        "name": "Medical Diagnostic Equipment",
+        "required": 26,
+        "provided": 26,
+        "left": 0,
+        "carrier": null,
+        "hold": null,
+        "to_buy": 0,
+        "by_carrier": {}
+      },
+      {
+        "symbol": "nonlethalweapons",
+        "name": "Non-Lethal Weapons",
+        "required": 24,
+        "provided": 24,
+        "left": 0,
+        "carrier": null,
+        "hold": null,
+        "to_buy": 0,
+        "by_carrier": {}
+      },
+      {
+        "symbol": "water",
+        "name": "Water",
+        "required": 1432,
+        "provided": 1432,
+        "left": 0,
+        "carrier": null,
+        "hold": null,
+        "to_buy": 0,
+        "by_carrier": {}
+      },
+      {
+        "symbol": "waterpurifiers",
+        "name": "Water Purifiers",
+        "required": 73,
+        "provided": 73,
+        "left": 0,
+        "carrier": null,
+        "hold": null,
+        "to_buy": 0,
+        "by_carrier": {}
+      }
+    ]
+  },
+  "carrier_total_t": null,
+  "carrier_total_at": null,
+  "carrier_counted_t": 540,
+  "claims_known": false,
+  "plugin_seen_at": "2026-12-14T23:20:40.358143Z",
+  "carriers": [
+    {
+      "carrier_id": "3700000011",
+      "callsign": "ABC-011",
+      "commander_name": "Test Commander One",
+      "counted_t": 340,
+      "capacity_t": 25000
+    },
+    {
+      "carrier_id": "3700000012",
+      "callsign": "ABC-012",
+      "commander_name": "Test Commander Two",
+      "counted_t": 200,
+      "capacity_t": 1200
+    }
+  ],
+  "commanders": []
+}
