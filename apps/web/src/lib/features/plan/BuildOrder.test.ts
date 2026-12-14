@@ -77,8 +77,9 @@ afterEach(cleanup);
 describe('build order rows', () => {
   function renderWithSteps(
     change: (fixture: ReturnType<typeof compactPlanFixture>) => void,
+    siteCount = 2,
   ) {
-    const fixture = compactPlanFixture(2, 2);
+    const fixture = compactPlanFixture(2, siteCount);
     change(fixture);
     return render(BuildOrder, {
       model: fixture.model,
@@ -124,6 +125,37 @@ describe('build order rows', () => {
     // The running balance is there on every row.
     expect(first).toHaveTextContent(/After: \d+ T2 \/ \d+ T3/);
     expect(second).toHaveTextContent(/After: \d+ T2 \/ \d+ T3/);
+  });
+
+  it('leaves off a result label that only repeats what the row already says', () => {
+    const { container } = renderWithSteps((fixture) => {
+      // The fixture's statuses go complete, building, planned, demolished.
+      // The engine counts a finished site, counts one being built, checks a
+      // planned one, and ignores a demolished one.
+      const results = ['COUNTED', 'COUNTED', 'BLOCKED', 'IGNORED'] as const;
+      fixture.evaluation.steps.forEach((step, index) => {
+        step.result = results[index];
+      });
+    }, 4);
+    const [complete, building, planned, demolished] = [
+      ...container.querySelectorAll<HTMLElement>('[data-plan-site]'),
+    ];
+    // The row says Complete, so "Counted" is not said again.
+    expect(complete.querySelector('.step-state')).toHaveTextContent('complete');
+    expect(complete.querySelector('.evaluation-value')).toBeNull();
+    // Still being built is counted but not finished, so that is kept.
+    expect(building.querySelector('.evaluation-value')).toHaveTextContent(
+      'Counted',
+    );
+    // Whether a planned build can go ahead is the point of the label.
+    expect(planned.querySelector('.evaluation-value')).toHaveTextContent(
+      'Blocked',
+    );
+    // The row says Demolished, so "Ignored" is not said again.
+    expect(demolished.querySelector('.step-state')).toHaveTextContent(
+      'demolished',
+    );
+    expect(demolished.querySelector('.evaluation-value')).toBeNull();
   });
 
   it('does not say the facility twice when the title is the facility', () => {
