@@ -326,7 +326,11 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         " WHERE owner_account_id = $1 AND total_cargo_t IS NOT NULL", account_id)
     total_t = sum(int(row["total_cargo_t"]) for row in totals) if totals else None
     total_at = max(row["total_seen_at"] for row in totals) if totals else None
-    per_carrier, shares = await _carriers(conn, account_id, based, counts)
+    per_carrier, shares, empty_at = await _carriers(conn, account_id, based, counts)
+    if carrier is None and empty_at is not None:
+        # No figure is kept for any good, but a carrier is known to be empty:
+        # what is on the carrier is known, and it is nothing.
+        carrier, carrier_at, counted_t = {}, empty_at, 0
 
     plugin_seen_at = await conn.fetchval(
         "SELECT max(last_used_at) FROM v3_identity.plugin_key WHERE account_id = $1 AND revoked_at IS NULL",
@@ -365,13 +369,20 @@ async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHo
                 " WHERE owner_account_id = $1 ORDER BY journal_fid", account_id)]
 
 
-async def _carriers(conn: Any, account_id: uuid.UUID, based: str,
-                    counts: str) -> tuple[dict[int, dict[str, int]], list[CarrierShare]]:
-    """Each counted carrier's own stock, and a line about each. ``based`` and
-    ``counts`` are the two pieces of SQL ``load`` uses to pick the carriers and
-    the figures that count (both take the account as $1). The owner and the room
-    come from columns that migration 039 adds: until it is applied they are None
-    and the page labels a carrier by its call sign."""
+async def _carriers(conn: Any, account_id: uuid.UUID, based: str, counts: str,
+                    ) -> tuple[dict[int, dict[str, int]], list[CarrierShare], Optional[datetime]]:
+    """Each counted carrier's own stock, a line about each, and when the newest
+    carrier known to be empty was seen so (None when there is none). ``based``
+    and ``counts`` are the two pieces of SQL ``load`` uses to pick the carriers
+    and the figures that count (both take the account as $1). The owner and the
+    room come from columns that migration 039 adds: until it is applied they
+    are None and the page labels a carrier by its call sign.
+
+    A carrier with no figure kept for any good, whose own status line says it
+    holds no cargo at all, is counted too, as holding nothing: without that a
+    new or emptied-out carrier is not listed, and nothing can be planned for
+    it. One with figures from added-up transfers alone is still left out, as
+    before, since what is on it is not known."""
     from . import carrier as carrier_rows  # carrier.py is the writer of these rows
 
     rows = await conn.fetch(
@@ -380,8 +391,17 @@ async def _carriers(conn: Any, account_id: uuid.UUID, based: str,
     per_carrier: dict[int, dict[str, int]] = {}
     for row in rows:
         per_carrier.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
+    empty = await conn.fetch(
+        "SELECT carrier_id, total_seen_at FROM v3_private.haul_carrier AS carrier "
+        " WHERE owner_account_id = $1 AND total_cargo_t = 0 "
+        "   AND NOT EXISTS (SELECT 1 FROM v3_private.haul_carrier_stock AS stock "
+        "                    WHERE stock.owner_account_id = carrier.owner_account_id "
+        "                      AND stock.carrier_id = carrier.carrier_id)", account_id)
+    for row in empty:
+        per_carrier.setdefault(int(row["carrier_id"]), {})
+    empty_at = max((row["total_seen_at"] for row in empty), default=None)
     if not per_carrier:
-        return {}, []
+        return {}, [], None
     extra = ", journal_fid, cargo_capacity_t" if await carrier_rows.has_owner_and_room(conn) else ""
     info = {int(row["carrier_id"]): row for row in await conn.fetch(
         "SELECT carrier_id, callsign" + extra + " FROM v3_private.haul_carrier "
@@ -394,7 +414,7 @@ async def _carriers(conn: Any, account_id: uuid.UUID, based: str,
             row["journal_fid"] if row and extra else None,
             sum(per_carrier[number].values()),
             row["cargo_capacity_t"] if row and extra else None))
-    return per_carrier, shares
+    return per_carrier, shares, empty_at
 
 
 def _json(value: Any) -> Any:

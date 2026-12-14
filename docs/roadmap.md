@@ -397,9 +397,13 @@ What was decided on 28 November:
   is aboard is counted once for sites that need the same goods. It is all
   worked out in the browser from the answer the page already has: no new
   question to the site, no table or API change. The search tries every
-  combination and stops at half a million steps, saying so if it does. Known
-  gap: a carrier with nothing aboard has no stock rows, so Haul does not list
-  it and the panel cannot open for it.
+  combination and stops at half a million steps, saying so if it does. A
+  carrier with nothing aboard had no figure kept for any good, so Haul did
+  not list it and the panel could not open for it. Since later that day a
+  carrier whose own status line says it holds no cargo, and that has no
+  figure kept at all, is listed as holding nothing (no table change). One
+  with added-up transfers alone is still left out, as what is on it is not
+  known.
 - **The goods table on a phone (14 December).** At 640 px wide or less the
   table's six columns did not fit, and "Still to buy" was the one pushed off
   the side. There each good is now a card: its name, then "Still needed" and
