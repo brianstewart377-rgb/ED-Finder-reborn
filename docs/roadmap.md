@@ -416,6 +416,15 @@ What was decided on 28 November:
   sent (opening Carrier Management), so transfers before that are lost; the
   game's CarrierLocation line, written at the start of most sessions, names the
   member's carrier and could stand in for it.
+- **The carrier reader tries again, and waits longer for Frontier (14
+  December).** A read that stopped part-way (something broke, the pass took
+  too long, a deploy restarted the API) was never tried again until the
+  plugin next reported carrier activity, although the code said it would be
+  after 15 minutes. It is now marked wanted again and read once its 15
+  minutes are over. Frontier's carrier list is also given 60 seconds to come,
+  the wait EDMC uses, instead of 12: a slow list counted as no answer, and
+  each no answer made the next wait longer (15, 30, 60, then 240 minutes). No
+  table change.
 
 | Step | What | State |
 |---|---|---|

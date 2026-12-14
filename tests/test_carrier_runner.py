@@ -721,6 +721,67 @@ def test_a_lock_that_fails_after_a_row_is_taken_puts_the_row_back(database, memb
     assert server.calls == []
 
 
+def test_a_read_that_breaks_part_way_is_wanted_again_and_read_once_its_15_minutes_are_over(
+        database, member, monkeypatch, caplog):
+    caplog.set_level(logging.DEBUG)
+    account, fid, key, server = member
+    held = runner.AccessKeys()
+    kept = carrier.set_frontier
+
+    async def breaks(*args, **more):
+        raise RuntimeError("secret-detail-rk-abc")
+    monkeypatch.setattr(carrier, "set_frontier", breaks)
+    with pytest.raises(RuntimeError):
+        one_pass(database, server, keys=held)
+    row = row_of(database, account, fid)
+    # Taken (15 minutes ahead) and asked, nothing kept, and wanted again: not forgotten.
+    assert row["state"] == "ready" and row["wanted_at"] is not None and row["last_read_at"] is None
+    assert 14 < row["minutes_to_next"] <= 15
+    assert stock_of(database, account) == {}
+    # Not before its 15 minutes are over; then it is read and kept.
+    monkeypatch.setattr(carrier, "set_frontier", kept)
+    assert one_pass(database, server, keys=held) is None
+    due_now(database, account, fid)
+    assert one_pass(database, server, keys=held) == runner.KEPT
+    assert stock_of(database, account) == {"steel": 120, "titanium": 40}
+    assert "secret" not in caplog.text
+
+
+def test_a_read_cut_off_while_waiting_for_frontier_is_wanted_again(database, member):
+    account, fid, key, server = member
+
+    async def scenario(reader, pool):
+        asked = asyncio.Event()
+
+        async def never_comes(request):
+            asked.set()
+            await asyncio.sleep(60)
+        server.fleet = never_comes
+        reading_task = asyncio.ensure_future(reader.read_one())
+        await asked.wait()
+        reading_task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await reading_task
+    reading(database, server, scenario)
+    row = row_of(database, account, fid)
+    assert row["state"] == "ready" and row["wanted_at"] is not None and 14 < row["minutes_to_next"] <= 15
+
+
+def test_a_broken_read_never_turns_a_row_back_on_that_is_no_longer_ready(database, member, monkeypatch):
+    account, fid, key, server = member
+
+    async def breaks(self, row, refresh_key):
+        # Before Frontier is asked, while no lock is held on the row.
+        database.execute("UPDATE v3_private.haul_frontier_link SET state = 'sign_in_needed' WHERE account_id = %s",
+                         (account,))
+        raise RuntimeError("broken")
+    monkeypatch.setattr(runner.CarrierReader, "_ask", breaks)
+    with pytest.raises(RuntimeError):
+        one_pass(database, server)
+    row = row_of(database, account, fid)
+    assert row["state"] == "sign_in_needed" and row["wanted_at"] is None
+
+
 # -- what the list says ----------------------------------------------------------------
 
 
@@ -982,6 +1043,29 @@ def test_the_carrier_address_gets_the_access_key_and_none_of_the_clients_setting
 
 def test_a_204_from_the_carrier_address_means_no_carrier():
     assert ask_frontier(lambda request: httpx.Response(204), lambda frontier: frontier.carrier("at-x")) is None
+
+
+def test_the_carrier_list_is_given_a_minute_to_come_and_a_new_key_twelve_seconds(client_settings, monkeypatch):
+    waits = []
+    real = httpx.AsyncClient
+
+    def spy(*args, **more):
+        waits.append(more.get("timeout"))
+        return real(*args, **more)
+    monkeypatch.setattr(httpx, "AsyncClient", spy)
+
+    def handler(request):
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "at-x"})
+        return httpx.Response(200, json={"name": {"callsign": CALLSIGN}})
+
+    async def both(frontier):
+        await frontier.refresh("rk-x")
+        return await frontier.carrier("at-x")
+    ask_frontier(handler, both)
+    assert waits == [12.0, 60.0]
+    # A read whose first key had expired asks twice for each, and still fits in the pass.
+    assert runner.PASS_SECONDS >= 2 * (runner.ASK_SECONDS + runner.LIST_SECONDS)
 
 
 # -- the loop --------------------------------------------------------------------------

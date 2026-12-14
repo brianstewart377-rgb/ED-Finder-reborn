@@ -16,7 +16,10 @@ trigger (``frontier_link.mark_wanted``, called from the plugin events route)
 when the member's EDMC plugin reports carrier activity. Taking a row pushes
 ``next_try_at`` 15 minutes ahead and clears ``wanted_at`` in a step that is
 committed before Frontier is asked anything, so no second reader can take the
-same row and a commander is read at most once in 15 minutes.
+same row and a commander is read at most once in 15 minutes. A read that stops
+part-way (something breaks here, the pass takes too long, the API shuts down)
+marks the row wanted again, so it is read once its 15 minutes are over; without
+that, only the plugin's next carrier activity would have brought it back.
 
 Before asking, the account must be active, the commander's access not revoked
 and the Frontier sign-in not disabled (``verified_commanders`` and the
@@ -90,8 +93,9 @@ log = logging.getLogger('ed_finder')
 LOOP_SECONDS = 60
 FIRST_PASS_SECONDS = 20
 # A read that takes longer than this is given up (the row has been taken, so
-# it is tried again after its 15 minutes).
-PASS_SECONDS = 120
+# it is tried again after its 15 minutes). The longest a read can honestly take
+# is two rounds of asking for a key and for the list (see ``_ask``).
+PASS_SECONDS = 180
 CLAIM_MINUTES = 15
 PAUSE_SECONDS = 15 * 60
 # A held access key with less than this left is not used.
@@ -99,6 +103,9 @@ KEEP_SECONDS = 10 * 60
 ACCESS_CAP_SECONDS = 4 * 60 * 60
 ACCESS_DEFAULT_SECONDS = 60 * 60
 ASK_SECONDS = 12.0
+# Frontier's carrier list is slow to come: EDMC waits a minute for it, so the
+# site does too (12 seconds gave up on lists that were on their way).
+LIST_SECONDS = 60.0
 MAX_ANSWER_BYTES = 4_000_000
 SAVE_TRIES = 3
 SAVE_WAIT_SECONDS = 1.0
@@ -252,10 +259,10 @@ class Frontier:
     def __init__(self, transport: Optional[httpx.AsyncBaseTransport] = None) -> None:
         self._transport = transport
 
-    def _client(self) -> httpx.AsyncClient:
+    def _client(self, seconds: float = ASK_SECONDS) -> httpx.AsyncClient:
         return httpx.AsyncClient(
             headers={'Accept': 'application/json', 'User-Agent': settings.frontier_user_agent},
-            timeout=ASK_SECONDS, transport=self._transport, follow_redirects=False)
+            timeout=seconds, transport=self._transport, follow_redirects=False)
 
     async def refresh(self, refresh_key: str) -> Refreshed:
         if not settings.frontier_client_id or not settings.frontier_client_secret:
@@ -308,7 +315,7 @@ class Frontier:
         says there is none (204)."""
         url = f"{settings.frontier_capi_base_url.rstrip('/')}/fleetcarrier"
         try:
-            async with self._client() as client:
+            async with self._client(LIST_SECONDS) as client:
                 status, body = await _get_limited(client, url, {'Authorization': f'Bearer {access_key}'})
         except httpx.HTTPError:
             raise FrontierDown('no_answer') from None
@@ -420,6 +427,17 @@ class CarrierReader:
             row = await _claim(conn)
             if row is None:
                 return None
+        try:
+            return await self._read(row)
+        except BaseException:
+            # Not one of the endings below, each of which has put the row where it
+            # belongs: the read broke, took too long or was cut by a shutdown.
+            await self._wanted_again(row)
+            raise
+
+    async def _read(self, row: asyncpg.Record) -> str:
+        """Read the commander whose row was just taken."""
+        async with self.pool.acquire() as conn:
             if not await _may_read(conn, row):
                 return SKIPPED
         account_id, fid = row['account_id'], row['journal_fid']
@@ -566,6 +584,32 @@ class CarrierReader:
         return KEPT
 
     # -- bookkeeping: each change names its account and commander
+
+    async def _wanted_again(self, row: asyncpg.Record) -> None:
+        """The read stopped part-way: the row is wanted again and keeps the 15
+        minutes the taking gave it. Done in a step a cancellation cannot cut
+        short (a shutdown waits for it a few seconds), and it never raises: if
+        the database is not there either, the row stays as the taking left it
+        and the plugin's next carrier activity marks it wanted."""
+        marking = asyncio.ensure_future(self._mark_wanted(row))
+        try:
+            await asyncio.shield(marking)
+        except asyncio.CancelledError:
+            await asyncio.wait({marking}, timeout=10)
+            raise
+        except Exception as error:
+            log.warning('Carrier reader: a read that stopped could not be marked wanted again (%s)',
+                        type(error).__name__)
+
+    async def _mark_wanted(self, row: asyncpg.Record) -> None:
+        async with self.pool.acquire() as conn:
+            # Only a row still waiting for its sign-in to be used, and not one the
+            # plugin has marked meanwhile.
+            await conn.execute(
+                """UPDATE v3_private.haul_frontier_link
+                      SET wanted_at = now(), updated_at = now()
+                    WHERE account_id = $1 AND journal_fid = $2 AND state = 'ready' AND wanted_at IS NULL""",
+                row['account_id'], row['journal_fid'])
 
     async def _put_back(self, row: asyncpg.Record) -> None:
         """Nothing was asked: the row is due again."""
