@@ -535,7 +535,7 @@ export function removeSite(model: PlannerModel, siteId: string): PlannerModel {
   const index = siteIndex(model, siteId);
   if (index === 0 && primaryPortLocks(model.sites[index]).remove)
     throw new Error(
-      "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan to start this system again.",
+      "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan, in the More menu at the top, to start this system again.",
     );
   return {
     ...model,

@@ -208,6 +208,19 @@ async function advance(ms: number) {
   await tick();
 }
 
+/** Opens the header's More menu, as a member does before choosing from it. */
+async function openMore(): Promise<HTMLDetailsElement> {
+  const menu = document.querySelector<HTMLDetailsElement>('.plan-more')!;
+  if (!menu.open) {
+    await fireEvent.click(menu.querySelector('summary')!);
+    await advance(0);
+  }
+  // A closed <details> hides its choices in a browser, but not in jsdom, so a
+  // menu that never opened would still be found: say it opened.
+  expect(menu.open).toBe(true);
+  return menu;
+}
+
 async function editOrbitalSlots() {
   await fireEvent.click(
     screen.getByRole('button', { name: /Orbital slots on Test System A:/ }),
@@ -359,8 +372,8 @@ describe('Raven layout import', () => {
     render(PlanWorkspaceTestHost);
     const input = screen.getByLabelText('Import Raven Colonial layout file');
     const click = vi.spyOn(input, 'click');
-    const menu = document.querySelector<HTMLElement>('.plan-import')!;
-    await fireEvent.click(within(menu).getByText('Import'));
+    const menu = document.querySelector<HTMLElement>('.plan-more')!;
+    await fireEvent.click(within(menu).getByText('More'));
     await fireEvent.click(
       within(menu).getByRole('button', { name: 'Import a Raven file' }),
     );
@@ -592,12 +605,12 @@ describe('Raven layout import', () => {
     ]);
   });
 
-  it('Import from Raven is in the Import menu too, and changes nothing when the answer is declined', async () => {
+  it('Import from Raven is in the More menu too, and changes nothing when the answer is declined', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const fetcher = ravenSite(200, ravenAnswer);
     render(PlanWorkspaceTestHost);
-    const menu = document.querySelector<HTMLDetailsElement>('.plan-import')!;
-    await fireEvent.click(within(menu).getByText('Import'));
+    const menu = document.querySelector<HTMLDetailsElement>('.plan-more')!;
+    await fireEvent.click(within(menu).getByText('More'));
     await advance(0);
     expect(menu.open).toBe(true);
     await fireEvent.click(
@@ -1118,23 +1131,42 @@ describe('Review and DRAFT export', () => {
     return screen.getByRole('dialog', { name: 'Review & export' });
   }
 
-  it('keeps the imports inside one Import menu that starts closed and closes after a choice, Escape or an outside click', async () => {
+  it('keeps export, the imports and abandoning the plan inside one More menu that starts closed and closes after a choice, Escape or an outside click', async () => {
     seedReviewPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const menu = document.querySelector<HTMLDetailsElement>('.plan-import');
+    const menu = document.querySelector<HTMLDetailsElement>('.plan-more');
     const summary = menu?.querySelector('summary') as HTMLElement;
     expect(menu).not.toBeNull();
     expect(menu?.open).toBe(false);
-    expect(summary).toHaveTextContent('Import');
+    expect(summary).toHaveTextContent('More');
     expect(
       [...(menu?.querySelectorAll('button') ?? [])].map((b) => b.textContent),
-    ).toEqual(['Import from Raven', 'Import a Raven file', 'Import plan']);
+    ).toEqual([
+      'Export DRAFT plan',
+      'Import from Raven',
+      'Import a Raven file',
+      'Import plan',
+      'Abandon plan',
+    ]);
+    // The header itself holds two things: Review & export, and this menu.
+    const actions = document.querySelector('.plan-header-actions')!;
+    expect(
+      [
+        ...actions.querySelectorAll(
+          ':scope > button, :scope > details > summary',
+        ),
+      ].map((el) => el.textContent),
+    ).toEqual(['Review & export', 'More']);
 
+    // Closed, its choices are not shown; open, they are.
+    const abandon = screen.getByRole('button', { name: 'Abandon plan' });
+    expect(abandon).not.toBeVisible();
     const open = async () => {
       await fireEvent.click(summary);
       await advance(0);
       expect(menu?.open).toBe(true);
+      expect(abandon).toBeVisible();
     };
     const planInput = screen.getByLabelText('Import plan file');
     const pick = vi.spyOn(planInput, 'click').mockImplementation(() => {});
@@ -1149,12 +1181,101 @@ describe('Review and DRAFT export', () => {
     await fireEvent.keyDown(summary, { key: 'Escape' });
     await advance(0);
     expect(menu?.open).toBe(false);
+    expect(abandon).not.toBeVisible();
+
+    // Escape pressed on a choice inside the menu shuts it too, and the focus
+    // goes back to the button that opened it.
+    await open();
+    const exportButton = screen.getByRole('button', {
+      name: 'Export DRAFT plan',
+    });
+    exportButton.focus();
+    await fireEvent.keyDown(exportButton, { key: 'Escape' });
+    await advance(0);
+    expect(menu?.open).toBe(false);
     expect(summary).toHaveFocus();
 
     await open();
     await fireEvent.click(document.body);
     await advance(0);
     expect(menu?.open).toBe(false);
+  });
+
+  it('puts focus back on More after any choice made from inside the menu, and the menu shuts', async () => {
+    seedReviewPlan();
+    // Nothing is abandoned, no file is picked, nothing is downloaded and Raven
+    // has no plan: only what the menu does with itself is looked at.
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL = vi.fn(() => 'blob:plan-draft');
+        static revokeObjectURL = vi.fn();
+      },
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ status: 404, ok: false, text: async () => '' })),
+    );
+    render(PlanWorkspaceTestHost);
+    await advance(300);
+    for (const label of [
+      'Import plan file',
+      'Import Raven Colonial layout file',
+    ])
+      vi.spyOn(screen.getByLabelText(label), 'click').mockImplementation(
+        () => {},
+      );
+    const summary = document.querySelector<HTMLElement>('.plan-more summary')!;
+    for (const name of [
+      'Import from Raven',
+      'Import a Raven file',
+      'Import plan',
+      'Export DRAFT plan',
+      'Abandon plan',
+    ]) {
+      const menu = await openMore();
+      const item = within(menu).getByRole('button', { name });
+      item.focus();
+      await fireEvent.click(item);
+      await advance(0);
+      expect(menu.open, `${name} shuts the menu`).toBe(false);
+      expect(summary, `${name} leaves focus on More`).toHaveFocus();
+    }
+  });
+
+  it('does not move focus when the empty plan’s own import button opens the file picker', async () => {
+    render(PlanWorkspaceTestHost);
+    const button = screen.getByTestId('plan-start-raven-file');
+    vi.spyOn(
+      screen.getByLabelText('Import Raven Colonial layout file'),
+      'click',
+    ).mockImplementation(() => {});
+    button.focus();
+    await fireEvent.click(button);
+    await advance(0);
+    expect(button).toHaveFocus();
+  });
+
+  it('lets Escape through while More is closed, and keeps it for itself while open', async () => {
+    seedReviewPlan();
+    render(PlanWorkspaceTestHost);
+    await advance(300);
+    const summary = document.querySelector<HTMLElement>('.plan-more summary')!;
+    const seen = vi.fn();
+    window.addEventListener('keydown', seen);
+    try {
+      summary.focus();
+      await fireEvent.keyDown(summary, { key: 'Escape' });
+      expect(seen).toHaveBeenCalledOnce();
+      await openMore();
+      seen.mockClear();
+      await fireEvent.keyDown(summary, { key: 'Escape' });
+      expect(seen).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', seen);
+    }
   });
 
   it('marks Review & export as the one primary header action', async () => {
@@ -1525,11 +1646,19 @@ describe('Review and DRAFT export', () => {
       );
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       render(PlanWorkspaceTestHost);
+      if (source !== 'Review') await openMore();
       const scope = source === 'Review' ? within(await openReview()) : screen;
       const action = scope.getByRole('button', { name: 'Export DRAFT plan' });
       expect(action).toHaveTextContent('Export DRAFT plan');
       expect(action).toHaveAttribute('aria-label', 'Export DRAFT plan');
       await fireEvent.click(action);
+      // A choice from the menu shuts it.
+      if (source !== 'Review') {
+        await advance(0);
+        expect(
+          document.querySelector<HTMLDetailsElement>('.plan-more')!.open,
+        ).toBe(false);
+      }
       expect(downloads).toEqual(['colony-plan-DRAFT-42.json']);
       expect(createObjectURL).toHaveBeenCalledOnce();
       const blob = createObjectURL.mock.calls[0][0];
@@ -1539,6 +1668,7 @@ describe('Review and DRAFT export', () => {
       const exported = await blob.text();
       expect(JSON.parse(exported)).toEqual(preP5bExport);
       expect(importPlan(exported, '42')).toEqual(original);
+      await openMore();
       await fireEvent.click(
         screen.getByRole('button', { name: 'Abandon plan' }),
       );
@@ -1924,6 +2054,7 @@ describe('planner workspace evaluation and browser state', () => {
     await advance(250);
     expect(buildOrderTab()).toHaveAccessibleName('Build order');
     expect(buildOrderTab()).toHaveTextContent('1 blocked');
+    await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
     await advance(1000);
     // The greyed last evaluation stays in the Summary, but the header must not
@@ -2053,6 +2184,7 @@ describe('planner workspace evaluation and browser state', () => {
     await advance(250);
     expect(evaluateV3Plan).toHaveBeenCalledOnce();
     vi.mocked(evaluateV3Plan).mockClear();
+    await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
     await advance(1000);
     expect(evaluateV3Plan).not.toHaveBeenCalled();
@@ -2091,6 +2223,7 @@ describe('planner workspace evaluation and browser state', () => {
       const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
       render(PlanWorkspaceTestHost);
       await openBuildOrder();
+      await openMore();
       const abandon = screen.getByRole('button', { name: 'Abandon plan' });
       expect(abandon).toBeEnabled();
       await fireEvent.click(abandon);
@@ -2127,6 +2260,7 @@ describe('planner workspace evaluation and browser state', () => {
     const stored = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(PlanWorkspaceTestHost);
+    await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
     expect(confirm).toHaveBeenCalledExactlyOnceWith(
       'Abandon this plan? All 1 sites for Test System will be removed, as if the claim were cancelled. Slot counts are kept.',
@@ -2140,6 +2274,7 @@ describe('planner workspace evaluation and browser state', () => {
     const record = seedPrimary({ status: 'complete' });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(PlanWorkspaceTestHost);
+    await openMore();
     const abandon = screen.getByRole('button', { name: 'Abandon plan' });
     expect(abandon).toBeDisabled();
     expect(abandon).toHaveAttribute(
@@ -2154,6 +2289,7 @@ describe('planner workspace evaluation and browser state', () => {
   it('disables abandonment when the plan has no sites', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(PlanWorkspaceTestHost);
+    await openMore();
     const abandon = screen.getByRole('button', { name: 'Abandon plan' });
     expect(abandon).toBeDisabled();
     await fireEvent.click(abandon);
@@ -2168,6 +2304,7 @@ describe('planner workspace evaluation and browser state', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(PlanWorkspaceTestHost);
     await advance(250);
+    await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
     expect(vi.mocked(evaluateV3Plan).mock.calls[0][1]?.aborted).toBe(true);
     pendingEvaluation.resolve(evaluated(17, 2));

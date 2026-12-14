@@ -141,26 +141,37 @@
   let filter = $state('All');
   let fileInput = $state<HTMLInputElement>();
   let ravenFileInput = $state<HTMLInputElement>();
-  let importOpen = $state(false);
-  let importMenu = $state<HTMLDetailsElement>();
+  // The header's "More" menu: export, the imports and abandoning the plan.
+  let moreOpen = $state(false);
+  let moreMenu = $state<HTMLDetailsElement>();
 
-  /** A file picker opens from the menu, which then closes behind it. */
+  /** A file picker opens from the menu (or from the empty plan's own button),
+   * and the menu closes behind it. */
   function chooseImport(input: HTMLInputElement | undefined): void {
-    importOpen = false;
+    closeMore();
     input?.click();
   }
 
-  function importKeydown(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || !importOpen) return;
-    // Only the menu closes; an open tool keeps its own Escape.
-    event.stopPropagation();
-    importOpen = false;
-    importMenu?.querySelector('summary')?.focus();
+  /** Shuts the menu. When focus was inside it (on a choice that is about to
+   * go, or on its button) focus goes back to the button, so a keyboard user is
+   * not left on nothing; focus anywhere else, such as the empty plan's own
+   * buttons, is left where it is. */
+  function closeMore(): void {
+    const hadFocus = !!moreMenu?.contains(document.activeElement);
+    moreOpen = false;
+    if (hadFocus) moreMenu?.querySelector('summary')?.focus();
   }
 
-  function importOutside(event: MouseEvent): void {
-    if (importOpen && importMenu && !importMenu.contains(event.target as Node))
-      importOpen = false;
+  function moreKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !moreOpen) return;
+    // Only the menu closes: the page's other Escape handlers do not also act.
+    event.stopPropagation();
+    closeMore();
+  }
+
+  function moreOutside(event: MouseEvent): void {
+    if (moreOpen && moreMenu && !moreMenu.contains(event.target as Node))
+      moreOpen = false;
   }
   /** Which of the side panels is open: one at a time. */
   type PanelName = 'sites' | 'economies' | 'cargo' | 'propose';
@@ -526,6 +537,17 @@
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  /** "Export DRAFT plan" from the More menu: the menu closes first. */
+  function exportFromMenu(): void {
+    closeMore();
+    download();
+  }
+  /** "Abandon plan" from the More menu: the menu closes as the question is
+   * answered (the page cannot redraw while the browser's question is up). */
+  async function abandonFromMenu(): Promise<void> {
+    closeMore();
+    await abandon();
+  }
   async function upload(event: Event): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
@@ -591,7 +613,7 @@
   }
   /** Import from Raven: asks Raven Colonial for this system, with no file. */
   async function fetchRaven(): Promise<void> {
-    importOpen = false;
+    closeMore();
     if (ravenBusy) return;
     ravenBusy = true;
     actionError = '';
@@ -681,7 +703,7 @@
   }
 </script>
 
-<svelte:window onclick={importOutside} />
+<svelte:window onclick={moreOutside} />
 
 <main class="plan-workspace product-page">
   <header class="plan-header">
@@ -711,43 +733,56 @@
           aria-expanded={reviewOpen}
           aria-controls={reviewOpen ? 'plan-review-export' : undefined}
           onclick={() => (reviewOpen = !reviewOpen)}>Review &amp; export</button
-        ><button type="button" aria-label="Export DRAFT plan" onclick={download}
-          >Export DRAFT plan</button
         >
-        <details
-          class="plan-import"
-          bind:open={importOpen}
-          bind:this={importMenu}
-        >
-          <summary onkeydown={importKeydown}>Import</summary>
-          <div class="plan-import-panel">
-            <button
-              type="button"
-              onkeydown={importKeydown}
-              disabled={ravenBusy}
-              onclick={fetchRaven}>Import from Raven</button
-            >
-            <button
-              type="button"
-              onkeydown={importKeydown}
-              onclick={() => chooseImport(ravenFileInput)}
-              >Import a Raven file</button
-            >
-            <button
-              type="button"
-              onkeydown={importKeydown}
-              onclick={() => chooseImport(fileInput)}>Import plan</button
-            >
+        <details class="plan-more" bind:open={moreOpen} bind:this={moreMenu}>
+          <summary
+            onkeydown={moreKeydown}
+            aria-label="More plan actions"
+            title="Export, import or abandon the plan">More</summary
+          >
+          <div class="plan-more-panel">
+            <div class="plan-more-group">
+              <button
+                type="button"
+                aria-label="Export DRAFT plan"
+                onkeydown={moreKeydown}
+                onclick={exportFromMenu}>Export DRAFT plan</button
+              >
+            </div>
+            <div class="plan-more-group">
+              <button
+                type="button"
+                onkeydown={moreKeydown}
+                disabled={ravenBusy}
+                onclick={fetchRaven}>Import from Raven</button
+              >
+              <button
+                type="button"
+                onkeydown={moreKeydown}
+                onclick={() => chooseImport(ravenFileInput)}
+                >Import a Raven file</button
+              >
+              <button
+                type="button"
+                onkeydown={moreKeydown}
+                onclick={() => chooseImport(fileInput)}>Import plan</button
+              >
+            </div>
+            <div class="plan-more-group">
+              <button
+                type="button"
+                class="plan-more-danger"
+                onkeydown={moreKeydown}
+                disabled={!model.sites.length || primaryProtected}
+                title={primaryProtected
+                  ? 'A finished Primary Port can never be removed.'
+                  : undefined}
+                onclick={abandonFromMenu}>Abandon plan</button
+              >
+            </div>
           </div>
         </details>
-        <button
-          type="button"
-          disabled={!model.sites.length || primaryProtected}
-          title={primaryProtected
-            ? 'A finished Primary Port can never be removed.'
-            : undefined}
-          onclick={abandon}>Abandon plan</button
-        ><input
+        <input
           bind:this={fileInput}
           type="file"
           accept="application/json,.json"
