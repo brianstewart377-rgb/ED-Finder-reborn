@@ -399,6 +399,18 @@ What was decided on 28 November:
   the ship is docked (no factions, economies or position), and the site reads
   it as it reads a Docked line. A member needs the new plugin file for this;
   the site's side is safe before it. No table change.
+- **Old transfers no longer add stock the game's list left out (14 December).**
+  Frontier's list holds every good aboard, so a good it does not name is at
+  nothing from the list's time on. A transfer from before the list that
+  arrived afterwards (the plugin's "Send past journals" sends the old ones
+  again) still added stock for such a good, because the good had no figure yet
+  to hold it back: the page showed tonnes the carrier did not have. A good
+  with no figure now gets one only from a transfer made after the carrier's
+  newest list. The list's goods are also matched by the name the game shows
+  when that is not the symbol (five construction goods: Agri-Medicines, H.E.
+  Suits, Microbial Furnaces, Muon Imager, Land Enrichment Systems), so a list
+  that names them so no longer makes a good no build asks for and sets the
+  right one to nothing. No table change.
 - **Plugin 0.4.2: four ways it could lose events (14 December, found by reading
   the plugin against the owner's real journals).** (1) A journal file the game
   had not written to for two hours was never looked at again, so a game left
