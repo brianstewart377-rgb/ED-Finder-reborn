@@ -418,6 +418,13 @@ What was decided on 28 November:
   the ship is docked (no factions, economies or position), and the site reads
   it as it reads a Docked line. A member needs the new plugin file for this;
   the site's side is safe before it. No table change.
+- **A very long number in a "counted" list is refused (14 December, found by a
+  read-through of the new code).** The list of build numbers the Haul page and
+  "Where to buy" send (`counted=`) took numbers of any length up to 8,000
+  characters; a number of over 4,300 digits could not be turned into a number
+  and the site answered with an error page. Each number may now be at most 18
+  digits (real ones have ten); a longer one is refused with a 422. No table
+  change.
 - **Old transfers no longer add stock the game's list left out (14 December).**
   Frontier's list holds every good aboard, so a good it does not name is at
   nothing from the list's time on. A transfer from before the list that

@@ -259,6 +259,15 @@ def test_the_counted_list_must_be_ids_separated_by_commas(database):
     assert session(database, scenario) == [422] * 5
 
 
+def test_a_counted_list_with_a_number_too_long_to_be_an_id_is_refused_not_an_error_page(database):
+    # 5,000 digits used to get past the pattern and break turning it into a number (an error page).
+    async def scenario(client, key):
+        return [(await client.get(HAUL, params={"counted": counted}, headers={"X-Test-Account": "mine"})).status_code
+                for counted in ("9" * 5000, "1," + "9" * 19, "9" * 19)]
+
+    assert session(database, scenario) == [422] * 3
+
+
 def test_a_build_the_game_marks_complete_drops_off(database):
     site = the_site()
     first, _ = depot_lists()
