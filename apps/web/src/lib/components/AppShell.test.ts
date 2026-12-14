@@ -149,6 +149,27 @@ describe('AppShell selection hydration', () => {
     expect(screen.getByText('Shell content')).toBeInTheDocument();
     restore('/plan?choose=1');
     await screen.findByTestId('selected-system-context');
+    // With no system in the address the plan shown is the selected system's.
+    restore('/plan');
+    await waitFor(() =>
+      expect(screen.queryByTestId('selected-system-context')).toBeNull(),
+    );
+  });
+
+  it('keeps the bar when the plan page lists the systems because the address names no real system', async () => {
+    mount(`/explore?selected=${selectedId}`);
+    await screen.findByTestId('selected-system-context');
+    for (const junk of ['junk', '', '-5', '99999999999999999999999']) {
+      // A real plan in between, so each junk address is a fresh change.
+      restore(`/plan?system=${selectedId}`);
+      await waitFor(() =>
+        expect(screen.queryByTestId('selected-system-context')).toBeNull(),
+      );
+      restore(`/plan?system=${junk}`);
+      expect(
+        await screen.findByTestId('selected-system-context'),
+      ).toHaveTextContent('Open plan');
+    }
   });
 
   it('opens explicit detail without creating a passive selection', async () => {
