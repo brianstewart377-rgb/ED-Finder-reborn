@@ -249,6 +249,7 @@ class Sender:
         self.key_refused = False
         self.dropped = 0
         self.sent = 0
+        self.refused = 0
         self.failures = 0
         # Why nothing is being sent, as last said in the window.
         self.held: Optional[str] = None
@@ -349,9 +350,13 @@ class Sender:
             if status == 200:
                 refused = self.refused_in(batch, receipt)
                 self.sent += len(batch.events) - refused
+                self.refused += refused
                 text = "Sent %s events · %s" % ("{:,}".format(self.sent), time.strftime("%H:%M"))
-                if refused:
-                    text += " · %d refused, see EDMC's log" % refused
+                if self.refused:
+                    # A running total, like the count sent: the window keeps only the last
+                    # line, and "send past journals" is many batches, so a note about one
+                    # batch would be gone as soon as the next batch was answered.
+                    text += " · %d refused, see EDMC's log" % self.refused
                 self.tell(text)
             elif status == 403:
                 self.tell("This commander is not linked to your ED-Finder account")
@@ -806,11 +811,14 @@ def _test_connection(cmdr: str) -> None:
 
     def run() -> None:
         try:
-            status = _post(site.rstrip("/") + ADDRESS, {"fid": fid, "plugin_version": VERSION, "events": []}, key)
+            answer = _post(site.rstrip("/") + ADDRESS, {"fid": fid, "plugin_version": VERSION, "events": []}, key)
         except Exception as failure:  # noqa: BLE001
             logger.info("ED-Finder: test failed: %s", failure)
             _tell("ED-Finder can't be reached")
             return
+        # A 200 whose body is a JSON object (the receipt, which an empty batch also gets)
+        # comes as (200, receipt): only the status matters here.
+        status = answer[0] if isinstance(answer, tuple) else answer
         _tell({200: "Connected to ED-Finder", 401: "ED-Finder did not accept the key",
                403: "This commander is not linked to your ED-Finder account",
                503: "ED-Finder is not ready for the plugin yet"}.get(status, "ED-Finder answered %d" % status))

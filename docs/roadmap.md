@@ -477,9 +477,10 @@ What was decided on 28 November:
   "Sent" whenever the site answered OK, even when the site had refused some or
   all of the events (a PC whose clock is days fast, an event it cannot read),
   and a refused event is never sent again, so the loss was silent. The
-  window now adds how many were refused ("Sent 12 events · 14:05 · 3 refused,
-  see EDMC's log") and the log gives the first three reasons the site gave. The
-  count in "Sent" no longer includes refused events. Members need the new
+  window now adds how many were refused, a running total like the count of
+  events sent ("Sent 12 events · 14:05 · 3 refused, see EDMC's log"), and the
+  log gives the first three reasons the site gave. The count in "Sent" no
+  longer includes refused events. Members need the new
   plugin file; the site's side is unchanged (its answer already carried the
   count and the reasons), and an older site, which has no count, is read as
   "none refused".
