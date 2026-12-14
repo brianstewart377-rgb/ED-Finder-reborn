@@ -353,8 +353,8 @@ What was decided on 28 November:
   room left is that minus what Haul counts aboard. A build that is live before
   the migration is applied checks the columns exist and writes nothing to them
   until they do. Rows already there fill as the next status line arrives. The
-  page does not show either figure yet: one column per carrier and the "fill
-  this carrier" view come next, each as its own change.
+  room left is shown in the "Fill a carrier" panel (14 December, below); the
+  column headings do not show it yet.
 - **Trips stay counted at the hauler (14 December).** The hold size is kept
   for the whole account, and the newest Loadout of any ship replaced it, so a
   Viper's 6 t, written after the hauler's Loadout, turned a build's trips into
@@ -373,6 +373,23 @@ What was decided on 28 November:
   before, only split up, and the stop-by-stop totals do not change. With one
   carrier the page looks as it did. No table change: the answer gains a list
   of carriers and, on each good, what each holds.
+- **Fill a carrier (14 December).** A "Fill a carrier" button beside "Where to
+  buy" opens a slide-out (the one Where to buy uses) that says which whole
+  sites one load of a carrier could finish. For the builds ticked on the left
+  in the system being looked at, it takes the carrier's room (what it can hold
+  less what Haul counts aboard) and what is already aboard, and picks the
+  sites that finish together: the most sites, then the least to load. It shows
+  the sites in the load, the tonnes to load and the room left over, the goods
+  to load added up (what the sites need, what is already aboard, what to
+  load), and the sites left out, each with why: too big for the room, or fits
+  alone but not together with the others. With two carriers it asks which. A
+  site counts only when every good it still needs is on the carrier, and what
+  is aboard is counted once for sites that need the same goods. It is all
+  worked out in the browser from the answer the page already has: no new
+  question to the site, no table or API change. The search tries every
+  combination and stops at half a million steps, saying so if it does. Known
+  gap: a carrier with nothing aboard has no stock rows, so Haul does not list
+  it and the panel cannot open for it.
 - **Where to buy from the top of the page (13 December).** A shopping-cart
   "Where to buy" button sits in the bar at the top of the Haul page, always
   there. With a build chosen it opens the panel for that build, as before;
@@ -419,9 +436,7 @@ What was decided on 28 November:
   account's row: a hauler's size (100 t or more) is kept before a smaller
   ship's whatever their times, and of two of a kind the newer Loadout wins, so
   "Send past journals" corrects a row that a small ship set first. Plan's
-  trips still use the account's one hold. Then the "fill this carrier" view
-  (which can now say when a site needs more than fits, from the room figure
-  above).
+  trips still use the account's one hold.
 - **When the plugin last spoke, and the page keeping itself up to date (13
   December).** A line under the page's title says when the plugin last reached
   the site ("within the last 5 minutes", "12 minutes ago"), amber from 30

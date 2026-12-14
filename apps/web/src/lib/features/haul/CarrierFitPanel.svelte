@@ -1,0 +1,374 @@
+<script lang="ts">
+  // Fill a carrier: which whole construction sites one load of a carrier could
+  // finish. A site is finished when every good it still needs is aboard, so
+  // the page takes the room the carrier has left and what it already holds,
+  // and picks the sites it could finish together: the most sites, then the
+  // least to load. Nothing is asked of the site; every figure is already on
+  // the page.
+  import type { HaulBuild, HaulCarrier } from '$lib/api/client';
+  import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
+  import {
+    carrierRoom,
+    carrierStock,
+    fitCarrier,
+    fitSites,
+    isUnfinished,
+  } from './carrier-fit';
+
+  // `builds` are the sites in the system being looked at that the member is
+  // counting; a carrier is in one system, so the sites of other systems are
+  // not offered. `carrierAt` is when the site last read the carriers.
+  let {
+    builds,
+    carriers,
+    carrierAt = null,
+    systemName,
+  }: {
+    builds: readonly HaulBuild[];
+    carriers: readonly HaulCarrier[];
+    carrierAt?: string | null;
+    systemName: string;
+  } = $props();
+
+  // The carrier asked about: the one the member picked, else the first whose
+  // room is known, else the first.
+  let picked = $state<string | null>(null);
+  const carrier = $derived(
+    carriers.find((one) => one.carrier_id === picked) ??
+      carriers.find((one) => carrierRoom(one) !== null) ??
+      carriers[0] ??
+      null,
+  );
+  const name = $derived(
+    carrier ? carrierLabel(carrier, carriers.indexOf(carrier)) : '',
+  );
+  const capacity = $derived(carrier?.capacity_t ?? null);
+  const room = $derived(carrier ? carrierRoom(carrier) : null);
+  const open = $derived(builds.filter(isUnfinished));
+  const fit = $derived(
+    carrier && room !== null && open.length > 0
+      ? fitCarrier(fitSites(open), carrierStock(open, carrier), room)
+      : null,
+  );
+  const rows = $derived(
+    fit ? fit.sites.map((site, index) => ({ site, build: open[index] })) : [],
+  );
+  const inLoad = $derived(rows.filter((row) => row.site.state === 'in'));
+  const leftOut = $derived(rows.filter((row) => row.site.state !== 'in'));
+  // The goods are named as the game's list names them.
+  const goodNames = $derived(
+    new Map(
+      open.flatMap((build) =>
+        build.needs.goods.map((good): [string, string] => [
+          good.symbol,
+          good.name ?? good.symbol,
+        ]),
+      ),
+    ),
+  );
+  // The least a site would need loaded, for when none fits.
+  const smallest = $derived(
+    rows.length > 0
+      ? rows.reduce((best, row) =>
+          row.site.loadT < best.site.loadT ? row : best,
+        )
+      : null,
+  );
+
+  /** "the site", "all 3 sites" or "2 of the 3 sites". */
+  function sitesText(count: number, of: number): string {
+    if (count === of) return of === 1 ? 'the site' : `all ${of} sites`;
+    return `${count} of the ${of} sites`;
+  }
+
+  function siteName(build: HaulBuild): string {
+    return buildNames(build).site;
+  }
+</script>
+
+<section class="fit" aria-label="Fill a carrier" data-testid="haul-fit">
+  {#if carriers.length === 0}
+    <p class="state-copy" data-testid="haul-fit-no-carrier">
+      Haul has no list of goods for any carrier of yours yet, so it cannot say
+      what would fit. (A carrier with nothing aboard does not appear either.)
+      Open Carrier Management in the game while EDMC is running, and a carrier
+      with goods on it will appear here.
+    </p>
+  {:else if carrier}
+    {#if carriers.length > 1}
+      <fieldset class="fit-carriers">
+        <legend>Which carrier</legend>
+        {#each carriers as one, slot (one.carrier_id)}
+          {@const free = carrierRoom(one)}
+          <button
+            type="button"
+            class="secondary-button"
+            aria-pressed={one.carrier_id === carrier.carrier_id}
+            onclick={() => (picked = one.carrier_id)}
+            data-testid={`haul-fit-carrier-${one.carrier_id}`}
+          >
+            {carrierLabel(one, slot)}
+            <small
+              >{free === null
+                ? 'room not known'
+                : `${tonnes(free)} free`}</small
+            >
+          </button>
+        {/each}
+      </fieldset>
+    {/if}
+    {#if room === null || capacity === null}
+      <p class="state-copy" data-testid="haul-fit-no-room">
+        Haul does not know how much {name} can hold yet. It learns that when you open
+        Carrier Management in the game while EDMC is running.
+      </p>
+    {:else}
+      <p class="fit-room" data-testid="haul-fit-room">
+        <strong>{tonnes(room)}</strong> of room on {name}. It can hold {tonnes(
+          capacity,
+        )} and Haul counts {tonnes(carrier.counted_t)} aboard{#if carrierAt},
+          {asOf(carrierAt)}{/if}.
+      </p>
+      {#if open.length === 0}
+        <p class="state-copy" data-testid="haul-fit-no-sites">
+          No build in {systemName} that you are counting still needs anything. Tick
+          the builds you are working on, on the left.
+        </p>
+      {:else if fit}
+        <p class="fit-result" role="status" data-testid="haul-fit-result">
+          {#if inLoad.length === 0}
+            No whole site fits in {tonnes(room)}.
+            {#if smallest}The smallest, {siteName(smallest.build)}, needs {tonnes(
+                smallest.site.loadT,
+              )} loaded.{/if}
+          {:else if fit.loadT === 0}
+            Nothing to load: what is already aboard covers {sitesText(
+              inLoad.length,
+              open.length,
+            )}.
+          {:else}
+            Load <strong>{tonnes(fit.loadT)}</strong> to finish
+            {sitesText(inLoad.length, open.length)}. That leaves {tonnes(
+              fit.spareT,
+            )} of room.
+          {/if}
+        </p>
+        {#if !fit.exact}
+          <p class="state-copy" data-testid="haul-fit-inexact">
+            There are too many ways to choose to look at them all, so this is a
+            good load, not proved the best.
+          </p>
+        {/if}
+        {#if inLoad.length > 0}
+          <h3>In the load</h3>
+          <ul class="fit-sites fit-in" data-testid="haul-fit-in">
+            {#each inLoad as row (row.site.id)}
+              <li data-testid={`haul-fit-site-${row.site.id}`}>
+                <strong>{siteName(row.build)}</strong>
+                {#if siteType(row.build.site_type)}<span class="fit-meta"
+                    >{siteType(row.build.site_type)}</span
+                  >{/if}
+                <span class="fit-meta">needs {tonnes(row.site.leftT)}</span>
+                {#if row.site.loadT === 0}<span class="fit-mark"
+                    >Already aboard</span
+                  >{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if fit.load.length > 0}
+          <h3>What to load</h3>
+          <div class="fit-scroll">
+            <table class="fit-load" data-testid="haul-fit-load">
+              <thead>
+                <tr>
+                  <th scope="col">Good</th>
+                  <th scope="col">The sites need</th>
+                  <th scope="col">Already aboard</th>
+                  <th scope="col">To load</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each fit.load as line (line.symbol)}
+                  <tr data-testid={`haul-fit-good-${line.symbol}`}>
+                    <th scope="row"
+                      >{goodNames.get(line.symbol) ?? line.symbol}</th
+                    >
+                    <td>{tonnes(line.needed)}</td>
+                    <td>{tonnes(line.aboard)}</td>
+                    <td><strong>{tonnes(line.tonnes)}</strong></td>
+                  </tr>
+                {/each}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="3">Total to load</th>
+                  <td data-testid="haul-fit-load-total">{tonnes(fit.loadT)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        {/if}
+        {#if leftOut.length > 0}
+          <h3>Left out</h3>
+          <ul class="fit-sites fit-out" data-testid="haul-fit-out">
+            {#each leftOut as row (row.site.id)}
+              <li data-testid={`haul-fit-site-${row.site.id}`}>
+                <strong>{siteName(row.build)}</strong>
+                {#if siteType(row.build.site_type)}<span class="fit-meta"
+                    >{siteType(row.build.site_type)}</span
+                  >{/if}
+                <span class="fit-meta">needs {tonnes(row.site.leftT)}</span>
+                <span class="fit-why">
+                  {#if row.site.state === 'too-big'}
+                    Does not fit: {tonnes(row.site.loadT)} to load, and the room is
+                    {tonnes(room)}.
+                  {:else}
+                    Fits on its own ({tonnes(row.site.loadT)} to load), but not together
+                    with the sites above.
+                  {/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <details class="fit-how" data-testid="haul-fit-how">
+          <summary>How this is worked out</summary>
+          <p class="state-copy">
+            A site fits when the carrier can hold everything it still needs.
+            What is already aboard is counted once, so sites that need the same
+            goods share it. Haul picks the sites that finish together: the most
+            of them, then the least to load. Only the sites in {systemName} that you
+            are counting are looked at.
+          </p>
+        </details>
+      {/if}
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .fit {
+    display: grid;
+    gap: 0.9rem;
+    align-content: start;
+  }
+  .fit h3 {
+    margin: 0.4rem 0 0;
+    font-size: 1rem;
+  }
+  .fit p {
+    margin: 0;
+  }
+  .fit-carriers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .fit-carriers legend {
+    margin-bottom: 0.35rem;
+    padding: 0;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+  .fit-carriers button {
+    display: grid;
+    gap: 0.1rem;
+    text-align: left;
+  }
+  .fit-carriers small {
+    color: var(--text-muted);
+  }
+  .fit-room {
+    color: var(--text-muted);
+  }
+  .fit-room strong {
+    color: var(--text);
+  }
+  .fit-result {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--ok);
+    border-radius: var(--radius-sm);
+    background: var(--panel-raised);
+    font-size: 1.05rem;
+  }
+  .fit-sites {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .fit-sites li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  .fit-in li {
+    border-left: 3px solid var(--ok);
+  }
+  .fit-out li {
+    border-left: 3px solid var(--warn, var(--text-muted));
+  }
+  .fit-meta,
+  .fit-why {
+    color: var(--text-muted);
+  }
+  .fit-why {
+    flex-basis: 100%;
+  }
+  .fit-mark {
+    padding: 0.05rem 0.5rem;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    color: var(--ok);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .fit-scroll {
+    overflow-x: auto;
+  }
+  .fit-load {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .fit-load th,
+  .fit-load td {
+    padding: 0.45rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .fit-load th[scope='row'],
+  .fit-load thead th:first-child {
+    text-align: left;
+  }
+  .fit-load thead th {
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    white-space: normal;
+    vertical-align: bottom;
+  }
+  .fit-load tfoot th,
+  .fit-load tfoot td {
+    border-bottom: none;
+    font-weight: 700;
+  }
+  .fit-how summary {
+    cursor: pointer;
+    color: var(--accent);
+  }
+  .fit-how p {
+    margin-top: 0.5rem;
+  }
+</style>

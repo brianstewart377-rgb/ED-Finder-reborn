@@ -8,12 +8,14 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
-  import { Check, ShoppingCart, Split } from '@lucide/svelte';
+  import { Check, PackageCheck, ShoppingCart, Split } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import CarrierFitPanel from './CarrierFitPanel.svelte';
   import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
+  import HaulSidePanel from './HaulSidePanel.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import WhereToBuyPanel from './WhereToBuyPanel.svelte';
   import {
@@ -89,6 +91,9 @@
   // Whether the Where to buy panel is open: for the build being looked at, or
   // for the builds being counted when none is chosen.
   let whereOpen = $state(false);
+  // Whether the Fill a carrier panel is open. It is about the system being
+  // looked at, so it stays open as builds are ticked or another is chosen.
+  let fitOpen = $state(false);
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   // A system named in the address (Plan's "Open Haul" link) comes first.
@@ -148,6 +153,13 @@
   // Whether anything is left to buy of what is being looked at.
   const somethingToBuy = $derived(
     table ? table.goods.some((good) => good.to_buy > 0) : false,
+  );
+  // The builds Fill a carrier offers: the ones being counted in the system
+  // being looked at, because a carrier is in one system.
+  const fitBuilds = $derived(
+    active
+      ? active.builds.filter((build) => counted.includes(build.market_id))
+      : [],
   );
   const whereTitle = $derived(
     chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
@@ -391,18 +403,35 @@
       {#if builds.length > 0}
         <button
           type="button"
-          class="primary-button haul-where-button"
+          class="primary-button haul-bar-button"
           aria-expanded={whereOpen}
           aria-label={`Where to buy for ${whereTitle}`}
           title={somethingToBuy
             ? `Where to buy what ${chosenBuild ? 'this build' : 'the builds you are counting'} still need${chosenBuild ? 's' : ''}`
             : 'Nothing is left to buy'}
           disabled={!somethingToBuy}
-          onclick={() => (whereOpen = true)}
+          onclick={() => {
+            fitOpen = false;
+            whereOpen = true;
+          }}
           data-testid="haul-where-open"
         >
           <ShoppingCart size={18} aria-hidden="true" />
           Where to buy
+        </button>
+        <button
+          type="button"
+          class="secondary-button haul-bar-button"
+          aria-expanded={fitOpen}
+          title="Which whole sites one load of a carrier could finish"
+          onclick={() => {
+            whereOpen = false;
+            fitOpen = true;
+          }}
+          data-testid="haul-fit-open"
+        >
+          <PackageCheck size={18} aria-hidden="true" />
+          Fill a carrier
         </button>
       {/if}
       <button
@@ -810,6 +839,26 @@
         {/if}
       </div>
     {/if}
+    {#if fitOpen}
+      <HaulSidePanel
+        heading="Fill a carrier"
+        subtitle={active
+          ? `${active.name}: the builds you are counting`
+          : 'The builds you are counting'}
+        label="Fill a carrier"
+        closeLabel="Close fill a carrier"
+        testid="haul-fit-panel"
+        closeTestid="haul-fit-close"
+        onclose={() => (fitOpen = false)}
+      >
+        <CarrierFitPanel
+          builds={fitBuilds}
+          carriers={answer.carriers ?? []}
+          carrierAt={answer.carrier_at}
+          systemName={active?.name ?? 'this system'}
+        />
+      </HaulSidePanel>
+    {/if}
     <details class="haul-setup" data-testid="haul-setup">
       <summary>The EDMC plugin: download it, and your keys</summary>
       <PluginKeysPanel />
@@ -831,7 +880,7 @@
     gap: 0.5rem;
     flex-wrap: wrap;
   }
-  .haul-where-button {
+  .haul-bar-button {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
