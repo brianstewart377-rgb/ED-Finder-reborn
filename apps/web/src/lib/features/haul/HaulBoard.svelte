@@ -183,10 +183,10 @@
     }
   }
 
-  // While the page is open and in view it asks again every two minutes, and
+  // While the page is open and in view it asks again every half minute, and
   // when the member comes back to it, so what the plugin has just sent shows
   // without pressing Refresh. Not while they are typing in a box.
-  const AGAIN_EVERY_MS = 120_000;
+  const AGAIN_EVERY_MS = 30_000;
   function typing(): boolean {
     const active = document.activeElement;
     return (

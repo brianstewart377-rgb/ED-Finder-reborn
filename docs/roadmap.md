@@ -386,8 +386,8 @@ What was decided on 28 November:
   minutes, and says plainly that Haul only learns what happens while the game
   and EDMC are running. It is the newest use of any live plugin key of the
   member's (the site notes a key's use at most every five minutes). The page
-  also asks the site again by itself every two minutes while it is open and in
-  view, and when the member comes back to the tab, but not while they are
+  also asks the site again by itself every half minute while it is open and in
+  view (every two minutes until 14 December), and when the member comes back to the tab, but not while they are
   typing in a box; this check shows no spinner and, if it fails, leaves what
   is on screen alone. No table change.
 - **A session that starts docked at the member's carrier (14 December).** The
