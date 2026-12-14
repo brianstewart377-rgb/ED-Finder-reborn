@@ -554,7 +554,10 @@ and the rule notes fold into a closed "Notes on how these figures are worked
 out" below them (the same note for several ports of one name is said once);
 the system map labels a body by its short name, not the system's name again;
 and a row of the build order shows what a build costs or earns only when that
-is something. Still to do, from a look at Raven's own
+is something. The top of the page is two short lines: the system's name with
+its id and "Choose another system" beside it, and the page's own label
+("Colony planner") is left to screen readers, as the menu already says which
+page this is. Still to do, from a look at Raven's own
 screens: one toolbar, a card for the selected site, the build order as a
 slide-out, and a card for a body with "Add a build here". Nothing is copied
 from Raven's code; ideas only.
