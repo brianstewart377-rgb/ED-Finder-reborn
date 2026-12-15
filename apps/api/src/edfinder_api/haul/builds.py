@@ -382,7 +382,14 @@ async def _carriers(conn: Any, account_id: uuid.UUID, based: str, counts: str,
     holds no cargo at all, is counted too, as holding nothing: without that a
     new or emptied-out carrier is not listed, and nothing can be planned for
     it. One with figures from added-up transfers alone is still left out, as
-    before, since what is on it is not known."""
+    before, since what is on it is not known.
+
+    That holds only for a carrier whose status line gave a fleet carrier's call
+    sign. A squadron's carrier writes the same status line, with a call sign of
+    another shape (which the row does not keep) and with room no fleet carrier
+    has: it is not the member's to fill, the site reads nothing of what is on
+    it, and listed as empty it was a second column under the commander's name
+    with no call sign and nothing in it."""
     from . import carrier as carrier_rows  # carrier.py is the writer of these rows
 
     rows = await conn.fetch(
@@ -393,7 +400,7 @@ async def _carriers(conn: Any, account_id: uuid.UUID, based: str, counts: str,
         per_carrier.setdefault(int(row["carrier_id"]), {})[row["symbol"]] = int(row["tonnes"])
     empty = await conn.fetch(
         "SELECT carrier_id, total_seen_at FROM v3_private.haul_carrier AS carrier "
-        " WHERE owner_account_id = $1 AND total_cargo_t = 0 "
+        " WHERE owner_account_id = $1 AND total_cargo_t = 0 AND callsign IS NOT NULL "
         "   AND NOT EXISTS (SELECT 1 FROM v3_private.haul_carrier_stock AS stock "
         "                    WHERE stock.owner_account_id = carrier.owner_account_id "
         "                      AND stock.carrier_id = carrier.carrier_id)", account_id)
