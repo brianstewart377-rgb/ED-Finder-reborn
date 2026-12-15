@@ -557,6 +557,40 @@ def test_a_carrier_its_own_status_line_says_is_empty_is_listed_as_holding_nothin
     assert goods[steel]["carrier"] == 7 and goods[steel]["by_carrier"] == {str(empty): 0, str(loaded): 7}
 
 
+def test_a_squadrons_carrier_with_nothing_aboard_is_not_listed_as_a_carrier_of_the_members(database):
+    """A squadron's carrier writes the same status line as a member's own
+    (tests/fixtures/haul/squadron-carrier-status.jsonl is the game's), and one
+    that says it holds no cargo was listed as an empty carrier of the
+    commander's: a second column under their name, with no call sign and
+    nothing in it. Its call sign is not a fleet carrier's, and that keeps it
+    out. The member's own empty carrier, from the same kind of line, stays."""
+    first, _ = depot_lists()
+    site = the_site()
+    squadron = json.loads((ROOT / "tests" / "fixtures" / "haul" / "squadron-carrier-status.jsonl")
+                          .read_text(encoding="utf-8"))
+    assert (squadron["CarrierType"], squadron["SpaceUsage"]["Cargo"]) == ("SquadronCarrier", 0)
+    own = dict(squadron, CarrierID=3700000021, CarrierType="FleetCarrier", Callsign="ABC-021",
+               SpaceUsage=dict(squadron["SpaceUsage"], TotalCapacity=25000, FreeSpace=1200))
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z"), squadron])
+        alone = (await haul(client)).json()
+        await send(client, key, [own])
+        return alone, (await haul(client)).json()
+
+    alone, beside = session(database, scenario)
+    # The line was taken in (its total is the game's), and nothing is listed for it.
+    assert database.execute(
+        "SELECT callsign, total_cargo_t FROM v3_private.haul_carrier WHERE carrier_id = %s",
+        (squadron["CarrierID"],)).fetchall() == [(None, 0)]
+    assert alone["carriers"] == [] and alone["carrier_counted_t"] is None and alone["carrier_at"] is None
+    for good in alone["together"]["goods"]:
+        assert good["carrier"] is None and good["by_carrier"] in (None, {})
+    assert [(c["carrier_id"], c["callsign"], c["counted_t"]) for c in beside["carriers"]] == [
+        ("3700000021", "ABC-021", 0)]
+
+
 def test_the_carriers_own_total_is_given_beside_what_the_journal_accounts_for(database):
     """The journal never lists a carrier's cargo good by good, only its total
     and each transfer, so the page can say how much of the total the added-up

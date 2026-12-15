@@ -407,7 +407,13 @@ What was decided on 28 November:
   day a carrier whose own status line says it holds no cargo, and that has
   no figure kept at all, is listed as holding nothing (no table change). One
   with added-up transfers alone is still left out, as what is on it is not
-  known.
+  known. The next day that was narrowed to a carrier whose status line gave a
+  fleet carrier's call sign: a squadron's carrier writes the same line, and an
+  empty one had shown as a second column under the commander's name. A
+  squadron's carrier is not listed at all yet. Listing one (for a member who
+  uses it as their carrier) is its own piece of work: the carrier table keeps
+  only a fleet carrier's call sign, Haul takes 25,000 t as the most a carrier
+  can hold, and how the game writes goods put on one has not been seen.
 - **The goods table on a phone (14 December).** At 640 px wide or less the
   table's six columns did not fit, and "Still to buy" was the one pushed off
   the side. There each good is now a card: its name, then "Still needed" and

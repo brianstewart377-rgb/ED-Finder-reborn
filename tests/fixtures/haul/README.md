@@ -48,3 +48,11 @@ unchanged). In time order the transfers put 1,232 t of steel and two lots of
 cartridges off it. The carrier's own total (`SpaceUsage.Cargo`) is 18,777 t,
 far more than these lines account for: the journal never lists a carrier's
 cargo good by good. `tests/test_haul_carrier.py` sends them.
+
+`squadron-carrier-status.jsonl`: one `CarrierStats` line the game wrote in
+November 2026 for a squadron's carrier (`CarrierType` is `SquadronCarrier`),
+with the carrier's number, call sign and name replaced with made-up ones and
+its money, crew and pack sections removed, as above. The made-up call sign has
+the real one's shape (four characters, no dash), and the `SpaceUsage` block is
+unchanged: no cargo, and far more room than a fleet carrier has.
+`tests/test_haul_page.py` sends it.
