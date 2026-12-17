@@ -668,6 +668,133 @@ def test_past_journals_go_with_their_own_files_commander_and_docking(tmp_path):
     assert told[-1] == "Past journals queued: 8 events from 3 files"
 
 
+# -- what is in the hold ------------------------------------------------------------------------
+
+HOLD_LINES = ROOT / "tests" / "fixtures" / "haul" / "hold-journal-samples.jsonl"
+HOLD_FILE = ROOT / "tests" / "fixtures" / "haul" / "hold-cargo-file.json"
+
+
+def hold_lines() -> list[dict]:
+    """The game's own Cargo lines: one with the goods listed, one with only the
+    count, one for an empty hold (tests/fixtures/haul/README.md)."""
+    return [json.loads(line) for line in HOLD_LINES.read_text(encoding="utf-8").splitlines()]
+
+
+def the_games_cargo_file(folder: Path) -> None:
+    (folder / plugin.CARGO_FILE).write_text(HOLD_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+
+
+def never_waits(_seconds: float) -> None:
+    raise AssertionError("waited for a file that could never be this line's")
+
+
+def test_a_cargo_line_with_only_a_count_gets_the_list_from_the_games_file_of_the_same_moment(tmp_path):
+    _, count_only, _ = hold_lines()
+    the_games_cargo_file(tmp_path)
+    # Only what the site reads of each good: its name and how much.
+    assert plugin.hold_list(tmp_path, count_only, sleep=never_waits) == [{"Name": "cmmcomposite", "Count": 1232}]
+    assert plugin.hold_list(tmp_path, count_only, live=True, sleep=never_waits) == [
+        {"Name": "cmmcomposite", "Count": 1232}]
+
+
+def test_no_list_is_made_up_for_a_line_the_games_file_is_not_of(tmp_path):
+    _, count_only, _ = hold_lines()
+    the_games_cargo_file(tmp_path)
+    # An older line (every one but the newest, in past journals): the file is of a later moment.
+    older = dict(count_only, timestamp="2026-11-26T10:22:31Z")
+    assert plugin.hold_list(tmp_path, older, live=True, sleep=never_waits) is None
+    # The same moment and another count: two lines in one second, and the file is the other's.
+    assert plugin.hold_list(tmp_path, dict(count_only, Count=500), sleep=never_waits) is None
+    # An older file with the same count (a full hold of something else, before): not this line's.
+    (tmp_path / plugin.CARGO_FILE).write_text(json.dumps(
+        {**json.loads(HOLD_FILE.read_text()), "timestamp": "2026-12-03T20:20:00Z"}))
+    assert plugin.hold_list(tmp_path, count_only, sleep=never_waits) is None
+    the_games_cargo_file(tmp_path)
+    # A file for the SRV, one with no list, one that is not the game's, a line with no time.
+    for change in ({"Vessel": "SRV"}, {"Inventory": None}):
+        (tmp_path / plugin.CARGO_FILE).write_text(json.dumps({**json.loads(HOLD_FILE.read_text()), **change}))
+        assert plugin.hold_list(tmp_path, count_only, sleep=never_waits) is None
+    for text in ("[]", '{"timestamp": 5}'):
+        (tmp_path / plugin.CARGO_FILE).write_text(text)
+        assert plugin.hold_list(tmp_path, count_only, live=True, sleep=never_waits) is None
+    the_games_cargo_file(tmp_path)
+    assert plugin.hold_list(tmp_path, {"event": "Cargo", "Vessel": "Ship", "Count": 1232}, sleep=never_waits) is None
+
+
+def test_a_line_the_game_has_just_written_waits_a_moment_for_the_file_beside_it(tmp_path):
+    """The follower can read the journal's line before the game has written
+    Cargo.json: the file is then missing, half written, or still the one
+    before. A line read as the game writes it looks again; an old one does not."""
+    _, count_only, _ = hold_lines()
+    waits = []
+
+    def the_game_catches_up(seconds: float) -> None:
+        waits.append(seconds)
+        if len(waits) == 1:
+            (tmp_path / plugin.CARGO_FILE).write_text('{"timestamp": "2026-12-03T20:3')  # half written
+        if len(waits) == 2:
+            the_games_cargo_file(tmp_path)
+
+    # Still the file of the hold before.
+    (tmp_path / plugin.CARGO_FILE).write_text(json.dumps(
+        {"timestamp": "2026-12-03T20:20:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0, "Inventory": []}))
+    assert plugin.hold_list(tmp_path, count_only, sleep=never_waits) is None
+    assert plugin.hold_list(tmp_path, count_only, live=True, sleep=the_game_catches_up) == [
+        {"Name": "cmmcomposite", "Count": 1232}]
+    assert waits == [plugin.CARGO_FILE_WAIT_SECONDS] * 2
+
+    # It gives up after a few looks, and says nothing rather than something old.
+    (tmp_path / plugin.CARGO_FILE).unlink()
+    waits.clear()
+    assert plugin.hold_list(tmp_path, count_only, live=True, sleep=waits.append) is None
+    assert len(waits) == plugin.CARGO_FILE_TRIES - 1
+    assert plugin.CARGO_FILE_TRIES * plugin.CARGO_FILE_WAIT_SECONDS <= 1.0
+
+
+def test_the_reader_sends_the_hold_with_its_goods_and_changes_no_other_line(tmp_path):
+    listed, count_only, empty = hold_lines()
+    the_games_cargo_file(tmp_path)
+    out, _ = sender(Site())
+    reader = plugin.Reader(out, tmp_path)
+    srv = dict(count_only, Vessel="SRV")
+    for line in (commander(MY_FID), listed, count_only, empty, srv):
+        reader.line(json.dumps(line))
+    sent = [item[2] for item in out.items][1:]
+    assert sent == [listed, dict(count_only, Inventory=[{"Name": "cmmcomposite", "Count": 1232}]), empty, srv]
+
+    # With no folder to look in (as before 0.4.6), the line goes as the game wrote it.
+    out, _ = sender(Site())
+    reader = plugin.Reader(out)
+    reader.line(json.dumps(commander(MY_FID)))
+    reader.line(json.dumps(count_only))
+    assert out.items[-1][2] == count_only
+
+
+def test_past_journals_and_followed_files_both_look_beside_the_journals(tmp_path, monkeypatch):
+    _, count_only, _ = hold_lines()
+    the_games_cargo_file(tmp_path)
+    journal = tmp_path / "Journal.2026-12-03T200000.01.log"
+    write(journal, commander(MY_FID, "2026-12-03T20:00:00Z"), dict(count_only, timestamp="2026-12-03T20:10:00Z"),
+          count_only)
+    with_list = dict(count_only, Inventory=[{"Name": "cmmcomposite", "Count": 1232}])
+
+    out, told = sender(Site())
+    assert plugin.queue_past_journals(tmp_path, out, told.append) == 3
+    # The older line has no list to be had; the newest has the file's.
+    assert [item[2] for item in out.items][1:] == [dict(count_only, timestamp="2026-12-03T20:10:00Z"), with_list]
+
+    asked = []
+    real = plugin.hold_list
+    monkeypatch.setattr(plugin, "hold_list", lambda folder, line, live=False: asked.append(live) or real(
+        folder, line, live, sleep=never_waits))
+    out, _ = sender(Site())
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(journal.stat().st_mtime + 5))
+    assert follower.look() == 3
+    assert [item[2] for item in out.items][2] == with_list
+    # A followed file is read as the game writes it, so its lines may wait for the file.
+    assert asked == [True, True]
+
+
 # -- what EDMC's window shows -----------------------------------------------------------------
 
 

@@ -56,3 +56,12 @@ its money, crew and pack sections removed, as above. The made-up call sign has
 the real one's shape (four characters, no dash), and the `SpaceUsage` block is
 unchanged: no cargo, and far more room than a fleet carrier has.
 `tests/test_haul_page.py` sends it.
+
+`hold-journal-samples.jsonl`: three `Cargo` lines the game wrote for a ship
+in November and December 2026, copied unchanged (they name nothing but goods
+and tonnes): one that lists the goods in the hold, as the first of a session
+does; one that gives only the count, as every later one does; and one for an
+empty hold. `hold-cargo-file.json` is the game's `Cargo.json` file of the same
+moment as the second line (on one line here; the game writes it over several):
+the list that line leaves out. `tests/test_haul_hold.py` sends the lines and
+`tests/test_edmc_plugin.py` has the plugin put the two together.
