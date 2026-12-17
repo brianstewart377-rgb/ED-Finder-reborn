@@ -537,6 +537,48 @@ def test_a_status_line_without_free_space_keeps_what_the_row_had(database):
     assert after[:3] == before[:3], "but no capacity is made up from a line that gave no free space"
 
 
+def test_sending_the_same_journals_again_fills_in_room_a_row_kept_before_migration_039_lacks(database):
+    """A row whose total was kept before migration 039 has no room and no
+    owner. Its newest status line is not newer than that total, so sending the
+    journals again changed nothing: the heading said no "t free" until the game
+    wrote another status line."""
+    from tests.test_plugin_events import MY_FID
+    run(database, the_morning())
+    full = the_carrier_row(database)
+    database.execute(
+        "UPDATE v3_private.haul_carrier SET journal_fid = NULL, cargo_capacity_t = NULL, "
+        "cargo_capacity_at = NULL WHERE carrier_id = %s", (CARRIER,))
+    assert the_carrier_row(database)[:3] == (None, None, None)
+    run(database, the_morning())
+    assert the_carrier_row(database) == full and full[:2] == (MY_FID, 1703 + 18777)
+
+
+def test_the_room_is_from_the_newest_line_that_gives_it_whatever_order_the_lines_come_in(database):
+    status = [line for line in lines() if line["event"] == "CarrierStats"][-1]
+    run(database, the_morning())
+    newest = the_carrier_row(database)
+
+    def a_line(at: str, free: int, cargo: int) -> dict:
+        line = copy.deepcopy(status)
+        line["timestamp"] = at
+        line["SpaceUsage"].update(FreeSpace=free, Cargo=cargo)
+        return line
+
+    # An older line, sent later (past journals), changes neither the total nor the room.
+    run(database, [a_line("2026-11-01T10:00:00Z", 5000, 1000)])
+    assert the_carrier_row(database) == newest
+    # A newer line with no free space moves the total on and keeps the room and its date...
+    blind = a_line("2026-11-09T10:00:00Z", 0, 200)
+    del blind["SpaceUsage"]["FreeSpace"]
+    run(database, [blind])
+    assert the_carrier_row(database) == (*newest[:3], 200)
+    # ...so a line between the two, newer than the room but older than the total, gives its room.
+    run(database, [a_line("2026-11-08T23:00:00Z", 9000, 3000)])
+    owner, capacity, seen, total = the_carrier_row(database)
+    assert (owner, capacity, total) == (newest[0], 12000, 200)
+    assert seen == datetime(2026, 11, 8, 23, 0, tzinfo=timezone.utc)
+
+
 def test_a_free_space_no_carrier_could_have_gives_no_capacity():
     base = {"event": "CarrierStats", "CarrierID": CARRIER, "Callsign": "AAA-000"}
     usage = {"Cargo": 20000, "FreeSpace": 5001}

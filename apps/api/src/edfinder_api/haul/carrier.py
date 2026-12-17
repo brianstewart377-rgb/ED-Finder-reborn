@@ -248,9 +248,16 @@ async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: dat
     """Keep the carrier's call sign and total unless the row has them from a
     status line as new or newer. With migration 039 applied it also keeps the
     owner (the commander whose line it is) and what the carrier can hold; a
-    line that does not say keeps what the row already has."""
+    line that does not say keeps what the row already has.
+
+    What the carrier can hold is kept from the newest line that gives it, which
+    need not be newer than the total: a row whose total was kept before
+    migration 039 had no room at all until the game wrote another status line,
+    however often the same journals were sent again. So a line that is not
+    newer than the total still fills in the room, and the owner, where the row
+    has none or an older one."""
     if await has_owner_and_room(conn):
-        return bool(await conn.fetchval(
+        kept = bool(await conn.fetchval(
             """
             INSERT INTO v3_private.haul_carrier AS carrier
                    (owner_account_id, carrier_id, callsign, total_cargo_t, total_seen_at,
@@ -270,6 +277,26 @@ async def keep_stats(conn: Any, account_id: uuid.UUID, stats: Stats, moment: dat
             """,
             account_id, stats.carrier_id, stats.callsign, stats.cargo_t, moment,
             journal_fid, stats.capacity_t))
+        if not kept:
+            await conn.execute(
+                """
+                UPDATE v3_private.haul_carrier
+                   SET cargo_capacity_t = CASE WHEN $3::integer IS NOT NULL
+                                                    AND (cargo_capacity_at IS NULL
+                                                         OR cargo_capacity_at < $4::timestamptz)
+                                               THEN $3::integer ELSE cargo_capacity_t END,
+                       cargo_capacity_at = CASE WHEN $3::integer IS NOT NULL
+                                                     AND (cargo_capacity_at IS NULL
+                                                          OR cargo_capacity_at < $4::timestamptz)
+                                                THEN $4::timestamptz ELSE cargo_capacity_at END,
+                       journal_fid = coalesce(journal_fid, $5)
+                 WHERE owner_account_id = $1 AND carrier_id = $2
+                   AND (($3::integer IS NOT NULL
+                         AND (cargo_capacity_at IS NULL OR cargo_capacity_at < $4::timestamptz))
+                        OR (journal_fid IS NULL AND $5::text IS NOT NULL))
+                """,
+                account_id, stats.carrier_id, stats.capacity_t, moment, journal_fid)
+        return kept
     return bool(await conn.fetchval(
         """
         INSERT INTO v3_private.haul_carrier AS carrier

@@ -361,7 +361,12 @@ What was decided on 28 November:
   the migration is applied checks the columns exist and writes nothing to them
   until they do. Rows already there fill as the next status line arrives. The
   room left is shown under each carrier's heading in the goods table and in
-  the "Fill a carrier" panel (14 December, below).
+  the "Fill a carrier" panel (14 December, below). "The next status line"
+  meant one newer than the row's total, so a carrier whose owner had not
+  opened Carrier Management since the migration showed no room, however often
+  its journals were sent again. Since 17 December the room is kept from the
+  newest line that gives it, newer than the total or not, so sending past
+  journals fills it.
 - **Trips stay counted at the hauler (14 December).** The hold size is kept
   for the whole account, and the newest Loadout of any ship replaced it, so a
   Viper's 6 t, written after the hauler's Loadout, turned a build's trips into
