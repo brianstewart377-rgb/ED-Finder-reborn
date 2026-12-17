@@ -740,6 +740,49 @@ describe('What a member does on the Haul page', () => {
     });
   });
 
+  it('lets the list of builds and the goods table each be scrolled without losing the other', () => {
+    // A window too short for the list of builds: it must scroll on its own.
+    cy.viewport(1280, 700);
+    aMemberOpensHaul();
+    cy.get('[data-testid=haul-table]').should('be.visible');
+    const list = () => cy.get('nav.haul-builds');
+    // All of the list is in the window, and there is more of it than fits.
+    list().should(($list) => {
+      const box = $list[0].getBoundingClientRect();
+      expect(box.bottom, 'foot of the list').to.be.at.most(700);
+      expect($list[0].scrollHeight, 'what the list holds').to.be.greaterThan(
+        $list[0].clientHeight,
+      );
+    });
+    // Scrolling the list brings its last build into view; the page stays.
+    list().scrollTo('bottom', { ensureScrollable: true });
+    cy.get('nav.haul-builds .haul-row')
+      .last()
+      .should(($row) => {
+        const box = $row[0].getBoundingClientRect();
+        expect(box.top, 'top of the last build').to.be.at.least(0);
+        expect(box.bottom, 'foot of the last build').to.be.at.most(700);
+      });
+    cy.window().its('scrollY').should('equal', 0);
+    // Scrolling the page moves the goods table up by as much; the list keeps
+    // its place, still all in the window.
+    cy.get('[data-testid=haul-table] thead').then(($head) => {
+      const before = $head[0].getBoundingClientRect().top;
+      cy.scrollTo(0, 400);
+      cy.get('[data-testid=haul-table] thead').should(($moved) => {
+        expect(
+          before - $moved[0].getBoundingClientRect().top,
+          'how far the headings moved',
+        ).to.be.closeTo(400, 2);
+      });
+    });
+    list().should(($list) => {
+      const box = $list[0].getBoundingClientRect();
+      expect(box.top, 'top of the list').to.be.within(0, 30);
+      expect(box.bottom, 'foot of the list').to.be.at.most(700);
+    });
+  });
+
   it('works out a load for a carrier and opens Where to buy for that load', () => {
     cy.viewport(1280, 800);
     aMemberOpensHaul();

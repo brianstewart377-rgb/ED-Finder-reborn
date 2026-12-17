@@ -426,6 +426,15 @@ What was decided on 28 November:
   "Still to buy" must be on the screen. It is the first journey of a
   signed-in member, played back from what the site's own code answered for
   two real sites' lists and a made-up member with two carriers.
+- **The list of builds keeps its place (17 December).** At a desk the list of
+  builds and the goods table could only be scrolled together, so the builds
+  at the foot of a long list and the goods at the foot of a long table were
+  never on the screen at once. Now the table scrolls with the page, and the
+  list stays beside it and scrolls on its own when it is longer than the part
+  of the window it is in. That height depends on how far the page has
+  scrolled, so the page sets it (`haul/pane-height.ts`). A browser journey in
+  `cypress/e2e/journeys.cy.ts` scrolls each and checks the other stays. On a
+  phone (one column) nothing changes.
 - **Where to buy from the top of the page (13 December).** A shopping-cart
   "Where to buy" button sits in the bar at the top of the Haul page, always
   there. With a build chosen it opens the panel for that build, as before;
