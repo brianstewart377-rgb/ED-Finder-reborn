@@ -38,6 +38,19 @@ commander is linked to your account. From the game's Commander and LoadGame
 events only the time and the Frontier ID are sent, not your credits, ship or
 name. Nothing is sent from the game's beta.
 
+### The goods in your hold
+
+The game lists the goods in your ship's hold in the journal only once a
+session. After that the journal gives the count alone, and the list is in the
+file `Cargo.json`, beside the journals. When that file is of the same moment
+as the journal's line, the plugin puts its goods (each one's name and count)
+into the line it sends, so Haul can take what you are carrying off what is
+still to buy. The plugin reads no other file in the folder but the journals.
+
+With two commanders playing at once on one PC both games write the same
+`Cargo.json`, and Haul keeps one hold for your account: it shows the hold of
+whichever game wrote last.
+
 ### The goods on your fleet carrier
 
 The journal never lists what is on your carrier good by good, so Haul cannot

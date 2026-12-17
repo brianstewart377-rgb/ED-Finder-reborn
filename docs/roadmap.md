@@ -595,6 +595,22 @@ What was decided on 28 November:
   minute. The cause is the likeliest one, not a proven one: it could not be
   tried on Windows here. Members need the new plugin file; the site's side
   is unchanged.
+- **What is in the hold (17 December, plugin 0.4.6).** The Haul page has had
+  an "In your hold" column since step 4, and the ship table has had the
+  columns for it since `034`, but nothing wrote them: the column never
+  showed. The site now keeps the hold from the game's `Cargo` line for the
+  ship. The game lists the goods only in the first such line of a session;
+  later ones give the count alone and the list goes to `Cargo.json` beside
+  the journals, which holds only the newest. Plugin 0.4.6 puts that list into
+  a line when the file is of the same moment and count (a line just written
+  waits up to a second for the file). The site keeps the newest line. A line
+  with a count and no list takes away what an older line gave, so goods that
+  may have been delivered since are never shown as still aboard; with a plugin
+  older than 0.4.6 the column therefore shows only until the hold first
+  changes in a session. No table change. The hold is the account's: with two
+  commanders playing at once it is that of whichever the game wrote for last.
+  A hold for each commander would need a change to the commander's ship table
+  (`040`), which is the owner's to agree.
 - **Plugin 0.4.5: the key only goes to an https address, and a busy site is
   left alone for as long as it asks (14 December).** The key goes with every
   batch, so over plain http anybody on the way could read it and send events

@@ -332,6 +332,35 @@ def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(dat
     assert answer["together"]["to_buy_t"] == sum(good["to_buy"] for good in together.values())
 
 
+def test_what_the_games_cargo_line_says_is_in_the_hold_is_taken_off_what_is_still_to_buy(database):
+    """The whole way: the game's Cargo line, sent as the plugin sends it, is
+    the hold the page counts. A later line that gives only a count takes the
+    hold away again, and the page then says nothing of it."""
+    first, _ = depot_lists()
+    left = left_of(first)
+    biggest = max(left, key=lambda symbol: (left[symbol], symbol))
+    site = the_site()
+    aboard = {"timestamp": "2025-04-11T10:05:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 100,
+              "Inventory": [{"Name": biggest, "Count": 100, "Stolen": 0}]}
+    changed = {"timestamp": "2025-04-11T10:20:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 40}
+
+    async def scenario(client, key):
+        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
+                                 on_the_site(first, site, "2025-04-11T10:00:00Z"), aboard])
+        with_hold = (await haul(client)).json()
+        await send(client, key, [changed])
+        return with_hold, (await haul(client)).json()
+
+    with_hold, without = session(database, scenario)
+    assert with_hold["hold_at"].startswith("2025-04-11T10:05:00")
+    goods = {good["symbol"]: good for good in with_hold["builds"][0]["needs"]["goods"]}
+    assert (goods[biggest]["hold"], goods[biggest]["to_buy"]) == (100, left[biggest] - 100)
+    assert all(good["hold"] == 0 for symbol, good in goods.items() if symbol != biggest)
+    assert without["hold_at"] is None
+    assert all(good["hold"] is None and good["to_buy"] == good["left"]
+               for good in without["builds"][0]["needs"]["goods"])
+
+
 def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_counts(database):
     """Two carriers: each good says how much of it each holds, a carrier is
     named by its commander once that is known, a carrier with only added-up
