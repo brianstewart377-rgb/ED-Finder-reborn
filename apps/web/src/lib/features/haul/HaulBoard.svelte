@@ -17,6 +17,7 @@
   import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
   import HaulSidePanel from './HaulSidePanel.svelte';
+  import { fitToWindow } from './pane-height';
   import WhereToBuy from './WhereToBuy.svelte';
   import WhereToBuyPanel from './WhereToBuyPanel.svelte';
   import {
@@ -468,7 +469,7 @@
         systems you claimed.
       </p>
     {/if}
-    <div class="haul-layout">
+    <div class="haul-layout" {@attach fitToWindow}>
       <nav class="haul-builds" aria-label="Your builds">
         {#if groups.length > 1}
           <label class="haul-system-pick">
@@ -982,6 +983,26 @@
     grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
     gap: 1.5rem;
     align-items: start;
+  }
+  /* At a desk the list of builds keeps its place while the goods table
+     scrolls with the page, and scrolls on its own when it is longer than the
+     part of the window it is in (pane-height.ts sets that height). Before,
+     the two could only be scrolled together: the builds at the foot of a long
+     list and the goods at the foot of a long table were never on the screen
+     at once. The padding is room for a card's focus ring, which a scrolling
+     box would cut off. */
+  @media (min-width: 761px) {
+    .haul-builds {
+      position: sticky;
+      top: 12px;
+      max-height: var(--haul-pane-h, calc(100vh - 24px));
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+      margin: -0.3rem 0 0 -0.3rem;
+      padding: 0.3rem 0.45rem 0.3rem 0.3rem;
+    }
   }
   .haul-builds ul {
     display: grid;
