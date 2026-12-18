@@ -2,7 +2,8 @@
 haul_markets.py). "Haul — design", step 5.
 
 What must hold: each fixed station that sells a construction good is kept,
-with exactly the construction goods it has in stock, at its price and stock;
+in orbit or on a body's surface (Spansh lists those in two places), with
+exactly the construction goods it has in stock, at its price and stock;
 fleet carriers and megaships never are; a second run over the same file
 writes nothing; a newer market replaces that station's goods and an older one
 never does; a station with nothing left in stock is dropped, and one gone
@@ -45,6 +46,14 @@ def construction_ids() -> set[int]:
         return {int(row["commodity_id"]) for row in csv.DictReader(handle) if row["symbol"] in building}
 
 
+def every_station(record: dict) -> list[dict]:
+    """A record's stations, wherever Spansh lists them: the system's own list
+    (the ones it has not placed at a body), then each body's (every port and
+    settlement on a surface is there)."""
+    return list(record.get("stations") or []) + [
+        station for body in record.get("bodies") or [] for station in body.get("stations") or []]
+
+
 def moving(station: dict) -> bool:
     kind = station.get("type") or ""
     return "Carrier" in kind or "Mega ship" in kind
@@ -56,7 +65,7 @@ def expected(records) -> dict[int, dict[int, tuple[int, int]]]:
     wanted = construction_ids()
     found = {}
     for record in records:
-        for station in record.get("stations") or []:
+        for station in every_station(record):
             market = station.get("market")
             if moving(station) or not market:
                 continue
@@ -92,7 +101,7 @@ def a_seller(records) -> tuple[dict, dict]:
     and its record."""
     wanted = construction_ids()
     for record in records:
-        for station in record.get("stations") or []:
+        for station in every_station(record):
             market = station.get("market") or {}
             selling = [good for good in market.get("commodities") or []
                        if good["commodityId"] in wanted and (good.get("supply") or 0) > 0]
@@ -120,12 +129,12 @@ def test_each_fixed_station_selling_a_construction_good_is_kept_with_exactly_tho
     assert (report.whole_file, report.stations_written, report.stations_removed) == (True, len(want), 0)
     assert report.construction_goods == 55
     # No carrier or megaship, though the records have many.
-    movers = {station["id"] for record in records for station in record.get("stations") or []
+    movers = {station["id"] for record in records for station in every_station(record)
               if moving(station)}
     assert len(movers) > 50 and not movers & set(stations(pi))
     # Each station's own facts, from its record.
     by_id = {station["id"]: (record, station) for record in records
-             for station in record.get("stations") or []}
+             for station in every_station(record)}
     for market_id, (system_id64, name, pad, updated, _) in stations(pi).items():
         record, station = by_id[market_id]
         pads = station.get("landingPads") or {}
@@ -183,10 +192,51 @@ def test_a_station_with_nothing_left_is_dropped_and_one_gone_from_the_file_is_re
     gone = next(market_id for market_id in expected(records) if market_id != station["id"])
     for each in records:
         each["stations"] = [item for item in each.get("stations") or [] if item["id"] != gone]
+        for body in each.get("bodies") or []:
+            if body.get("stations"):
+                body["stations"] = [item for item in body["stations"] if item["id"] != gone]
     report = run(pi, records)
     assert (report.stations_dropped, report.stations_removed) == (1, 1)
     assert station["id"] not in stations(pi) and gone not in stations(pi)
     assert held(pi) == expected(records)
+
+
+def test_the_ports_and_settlements_on_a_bodys_surface_are_kept_as_the_ones_in_orbit_are(pi):
+    """Spansh lists a station it has placed at a body in that body's list, not
+    the system's own, and every surface port and settlement is placed. Reading
+    only the system's list kept none of them, so a good only surface ports
+    sell (CMM Composite) was never found by Where to buy."""
+    records = list(pi.records.values())
+    on_bodies = {station["id"]: station for record in records for body in record.get("bodies") or []
+                 for station in body.get("stations") or []}
+    own = {station["id"] for record in records for station in record.get("stations") or []}
+    assert len(on_bodies) > 200 and not set(on_bodies) & own
+    run(pi, records)
+    kept = held(pi)
+    want = expected(records)
+    kept_on_bodies = set(kept) & set(on_bodies)
+    assert kept_on_bodies == set(want) & set(on_bodies) and len(kept_on_bodies) > 150
+    kinds = {on_bodies[market_id]["type"] for market_id in kept_on_bodies}
+    assert {"Planetary Port", "Planetary Outpost", "Settlement"} <= kinds
+    # CMM Composite: nearly every station that sells it is on the ground.
+    with commodities.FILE.open(encoding="utf-8", newline="") as handle:
+        cmm = next(int(row["commodity_id"]) for row in csv.DictReader(handle) if row["symbol"] == "cmmcomposite")
+    selling = {market_id for market_id, goods in kept.items() if cmm in goods}
+    assert len(selling & set(on_bodies)) >= 4 and len(selling - set(on_bodies)) <= 1
+    # Their own facts are read the same way as an orbital station's.
+    for market_id in sorted(selling & set(on_bodies)):
+        pads = on_bodies[market_id].get("landingPads") or {}
+        assert stations(pi)[market_id][2] == ("L" if pads.get("large") else "M" if pads.get("medium") else "S")
+
+
+def test_a_records_stations_are_listed_from_the_system_and_from_each_body_whatever_shape_it_is_in():
+    listed = haul_markets.listed_stations
+    assert list(listed({"stations": [1, 2], "bodies": [{"stations": [3]}, {"name": "no stations"}, {"stations": [4, 5]}]})) \
+        == [1, 2, 3, 4, 5]
+    assert list(listed({})) == [] and list(listed({"stations": None, "bodies": None})) == []
+    # A record that is not shaped as Spansh shapes it gives what it can and never stops the night's run.
+    assert list(listed({"stations": "none", "bodies": ["a body", {"stations": "none"}, {"stations": [6]}]})) == [6]
+    assert list(listed({"stations": [7], "bodies": {"stations": [8]}})) == [7]
 
 
 # -- cut short, and carried on ------------------------------------------------------
