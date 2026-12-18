@@ -1455,10 +1455,6 @@ export type HaulAnswer = {
      */
     hold_size_at?: string | null;
     /**
-     * Hold At
-     */
-    hold_at?: string | null;
-    /**
      * Carrier At
      */
     carrier_at?: string | null;
@@ -1604,10 +1600,6 @@ export type HaulGood = {
      * Carrier
      */
     carrier?: number | null;
-    /**
-     * Hold
-     */
-    hold?: number | null;
     /**
      * To Buy
      */

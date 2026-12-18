@@ -25,13 +25,6 @@ your commander's Frontier ID so the site can check the commander is linked to
 your account, and the last station you docked at, so a construction site can
 be named. Nothing is sent from the game's beta.
 
-One line is added to before it is sent. The game lists the goods in your hold
-in a ``Cargo`` line only once a session; after that the line gives the count
-alone and the list is in the file Cargo.json, beside the journals. When that
-file is of the same moment as the line, its goods (each one's name and count)
-are put into the line, so the Haul page can take what you are carrying off
-what is still to buy. No other file in the folder is read.
-
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
 
@@ -52,7 +45,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.6"
+VERSION = "0.4.7"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -469,59 +462,13 @@ def journal_files(folder: Path) -> list[Path]:
     return sorted(path for path in folder.iterdir() if JOURNAL_FILE.fullmatch(path.name))
 
 
-# The file the game keeps beside the journals with the goods in the ship's
-# hold. The journal's own Cargo line lists them only in the first of a session;
-# after that it gives the count alone, and the list is written here.
-CARGO_FILE = "Cargo.json"
-# A line the game has only just written may be read before the game has
-# written the list beside it: it is looked for this many times, this far apart.
-CARGO_FILE_TRIES = 4
-CARGO_FILE_WAIT_SECONDS = 0.25
-
-
-def hold_list(folder: Path, line: dict, live: bool = False,
-              sleep: Callable[[float], None] = time.sleep) -> Optional[list]:
-    """The goods in the hold for a ``Cargo`` line that gives only a count: the
-    list in the game's Cargo.json, when that file is of the same moment and the
-    same count as the line. None when it is not: the file holds only the newest
-    list, so for an older line there is none to be had, and nothing is made up.
-    A line being followed as the game writes it (``live``) waits a moment for a
-    file that is still the one before."""
-    moment, count = line.get("timestamp"), line.get("Count")
-    if not isinstance(moment, str):
-        return None
-    for attempt in range(CARGO_FILE_TRIES if live else 1):
-        if attempt:
-            sleep(CARGO_FILE_WAIT_SECONDS)
-        try:
-            found = json.loads((folder / CARGO_FILE).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            # Not there, or the game is part-way through writing it.
-            continue
-        if not isinstance(found, dict) or not isinstance(found.get("timestamp"), str):
-            return None
-        if found["timestamp"] > moment:
-            # Of a later moment: it will never be this line's.
-            return None
-        listed = found.get("Inventory")
-        if (found["timestamp"] == moment and found.get("Vessel") == "Ship"
-                and found.get("Count") == count and isinstance(listed, list)):
-            return [{"Name": item["Name"], "Count": item["Count"]} for item in listed
-                    if isinstance(item, dict) and "Name" in item and "Count" in item]
-    return None
-
-
 class Reader:
     """Reads one journal file's lines in order, knowing whose file it is (its
     Commander or LoadGame line) and where that commander last docked, and
-    queues the events ED-Finder takes. With the journals' ``folder`` it puts
-    the hold's goods into a Cargo line that lacks them (``hold_list``);
-    ``live`` is for a file being followed as the game writes it."""
+    queues the events ED-Finder takes."""
 
-    def __init__(self, sender: Sender, folder: Optional[Path] = None, live: bool = False):
+    def __init__(self, sender: Sender):
         self.sender = sender
-        self.folder = folder
-        self.live = live
         self.fid: Optional[str] = None
         self.docked: Optional[dict] = None
 
@@ -538,11 +485,6 @@ class Reader:
             self.fid = entry["FID"]
         queued = False
         if kind in KINDS and self.fid and FID.fullmatch(self.fid):
-            if (kind == "Cargo" and self.folder is not None and entry.get("Vessel") == "Ship"
-                    and "Inventory" not in entry and entry.get("Count") != 0):
-                listed = hold_list(self.folder, entry, self.live)
-                if listed is not None:
-                    entry = dict(entry, Inventory=listed)
             self.sender.add(self.fid, slim(entry), self.docked)
             queued = True
         if kind == "Docked":
@@ -562,7 +504,7 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
     files = journal_files(folder)
     for number, path in enumerate(files, start=1):
         sender.wait_for_room(PAST_JOURNALS_ROOM)
-        reader = Reader(sender, folder)
+        reader = Reader(sender)
         try:
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except OSError as failure:
@@ -579,9 +521,8 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
 class Followed:
     """How far one journal file has been read."""
 
-    def __init__(self, sender: Sender, offset: int, changed_at: float, folder: Optional[Path] = None):
-        self.folder = folder
-        self.reader = Reader(sender, folder, live=True)
+    def __init__(self, sender: Sender, offset: int, changed_at: float):
+        self.reader = Reader(sender)
         self.offset = offset
         self.changed_at = changed_at
         # Not written to for a long while: looked at only now and then.
@@ -675,7 +616,7 @@ class Follower:
                 continue
             if followed is None:
                 old = changed_at < self.started - FOLLOW_RECENT_SECONDS
-                followed = Followed(self.sender, size if old else 0, changed_at, folder)
+                followed = Followed(self.sender, size if old else 0, changed_at)
                 followed.done = old
                 followed.looked_at = now
                 self.files[path.name] = followed
@@ -693,12 +634,12 @@ class Follower:
                     # whose it is or where he is docked: read it all (the site takes each
                     # event once).
                     followed.offset = 0
-                    followed.reader = Reader(self.sender, folder, live=True)
+                    followed.reader = Reader(self.sender)
                     followed.from_start = True
             if size < followed.offset:
                 # The file is shorter than what was read: read it again.
                 followed.offset = 0
-                followed.reader = Reader(self.sender, folder, live=True)
+                followed.reader = Reader(self.sender)
                 followed.from_start = True
             if size > followed.offset:
                 # A file already read up to here has grown since the last look,

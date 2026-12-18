@@ -123,7 +123,7 @@ export const getHaulSellers = async (
   ).data;
 
 /** Where to buy what the builds in `counted` (market ids, the ticked ones)
- * still need together, with the carrier and the hold counted once. An empty
+ * still need together, with the carriers counted once. An empty
  * list counts none. */
 export const getHaulSellersTogether = async (
   counted: readonly number[],

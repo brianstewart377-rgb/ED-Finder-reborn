@@ -230,7 +230,6 @@ describe('the figures the page gives the calculation', () => {
     provided: 0,
     left,
     carrier: null,
-    hold: null,
     to_buy: left,
     by_carrier,
   });

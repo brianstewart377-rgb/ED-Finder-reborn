@@ -29,18 +29,6 @@ commander too (the plugin sends every batch as one commander, by the journal's
 FID), by the same rules, so that two commanders who fly different ships each
 have a size of their own.
 
-What is in the hold comes from the game's ``Cargo`` line for the ship (not the
-SRV). The game writes one whenever the hold changes, but lists the goods in it
-only in the first of a session; after that the line gives the count alone and
-the list goes to the file ``Cargo.json``, which holds only the newest. The
-plugin puts that list into the line when the two have the same time. So a line
-says one of three things: the goods in the hold; that the hold is empty (a
-count of nothing); or that the hold has changed to something the line does not
-say. The newest line is kept, and the third kind takes away what was kept
-before it: a hold that may have been sold or delivered since is not shown as
-still aboard. The hold is the account's (the table has one row for a member),
-so with two commanders it is that of whichever the game last wrote for.
-
 The member's own fleet carrier is kept from ``CarrierStats`` and
 ``CargoTransfer`` (haul/carrier.py, step 7), and from the game's own list of the
 goods on it, which the plugin sends as ``CapiFleetCarrier``.
@@ -68,9 +56,6 @@ DOCKED = "Docked"
 # line for a session that starts docked, so this is where that is known.
 LOCATION = "Location"
 LOADOUT = "Loadout"
-# The game's line for what a vessel holds; ``Vessel`` says which.
-CARGO = "Cargo"
-SHIP = "Ship"
 KINDS = frozenset({
     DEPOT, DOCKED, LOCATION,
     "ColonisationContribution", "ColonisationSystemClaim", "ColonisationSystemClaimRelease",
@@ -230,36 +215,6 @@ def hold_size_of(event: Mapping[str, Any]) -> Optional[int]:
     return _whole(event.get("CargoCapacity"), MAX_HOLD, "CargoCapacity") or None
 
 
-# A hold of goods the line does not list: see ``hold_of``.
-NOT_SAID = None
-
-
-def hold_of(event: Mapping[str, Any]) -> Optional[tuple[Optional[list[dict]]]]:
-    """What a ``Cargo`` line says is in the ship's hold, in a one-item tuple:
-    each good's symbol and tonnes (an empty list for an empty hold), or
-    ``NOT_SAID`` when the line gives a count above nothing and no list.
-    None for a line about another vessel (the SRV), which says nothing of the
-    hold."""
-    if event.get("Vessel") != SHIP:
-        return None
-    listed = event.get("Inventory")
-    if listed is None:
-        count = _whole(event.get("Count"), MAX_HOLD, "the hold's count")
-        return ([],) if count == 0 else (NOT_SAID,)
-    if not isinstance(listed, list) or len(listed) > MAX_GOODS:
-        raise Refused("the hold's list is not a list of goods")
-    totals: dict[str, int] = {}
-    for item in listed:
-        if not isinstance(item, Mapping):
-            raise Refused("a good in the hold is not a good")
-        symbol = symbol_of(item.get("Name"))
-        # The game lists a good twice when part of it is mission cargo or stolen.
-        totals[symbol] = totals.get(symbol, 0) + _whole(item.get("Count"), MAX_HOLD, "a good's count")
-    if sum(totals.values()) > MAX_HOLD:
-        raise Refused("the hold's list is more than a hold")
-    return ([{"symbol": symbol, "tonnes": totals[symbol]} for symbol in sorted(totals) if totals[symbol] > 0],)
-
-
 @dataclass
 class Outcome:
     received: int = 0
@@ -321,7 +276,6 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     callsigns = {found.callsign: carrier_id for carrier_id, (_, found) in stats.items() if found.callsign}
     transfer_keys: list[list[tuple[datetime, int, str]]] = []
     loadouts: list[tuple[datetime, int]] = []
-    holds: list[tuple[datetime, Optional[list[dict]]]] = []
     claims_table: Optional[bool] = None
     for moment, position, event in timed:
         kind = event["event"]
@@ -379,19 +333,6 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
                 moves[key] = moves.get(key, 0) + change
                 keys.append(key)
             transfer_keys.append(keys)
-            continue
-        if kind == CARGO:
-            try:
-                said = hold_of(event)
-            except Refused as refused:
-                outcome.refused += 1
-                outcome.reasons.append("event %d: %s" % (position, refused))
-                continue
-            if said is None:
-                # The SRV's: nothing of the ship's hold.
-                outcome.left_for_later += 1
-            else:
-                holds.append((moment, said[0]))
             continue
         if kind == LOADOUT:
             try:
@@ -462,40 +403,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.kept += 1
         else:
             outcome.repeated += 1
-    if holds:
-        # In time order: only the newest says what the hold is now.
-        outcome.repeated += len(holds) - 1
-        moment, goods = holds[-1]
-        if await _keep_hold(conn, account_id, goods, moment):
-            outcome.kept += 1
-        else:
-            outcome.repeated += 1
     outcome.reasons = outcome.reasons[:20]
     return outcome
-
-
-async def _keep_hold(conn: Any, account_id: uuid.UUID, goods: Optional[list[dict]], moment: datetime) -> bool:
-    """Keep what is in the hold, unless the row has it from a line as new or
-    newer. ``NOT_SAID`` (the hold changed to something the line does not list)
-    takes away what an older line gave: the table has no way to say "changed,
-    to what is not known", so the row then says nothing of the hold, and an
-    older list sent after it would be kept until a newer line came. "Send past
-    journals" sends a journal's lines in order, so it ends at the newest."""
-    if goods is NOT_SAID:
-        return bool(await conn.fetchval(
-            "UPDATE v3_private.haul_ship SET hold = NULL, hold_at = NULL "
-            "WHERE owner_account_id = $1 AND hold_at < $2 RETURNING true",
-            account_id, moment))
-    return bool(await conn.fetchval(
-        """
-        INSERT INTO v3_private.haul_ship AS ship (owner_account_id, hold, hold_at)
-        VALUES ($1, $2::jsonb, $3)
-        ON CONFLICT (owner_account_id) DO UPDATE
-           SET hold = excluded.hold, hold_at = excluded.hold_at
-         WHERE ship.hold_at IS NULL OR ship.hold_at < excluded.hold_at
-        RETURNING true
-        """,
-        account_id, goods, moment))
 
 
 async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:

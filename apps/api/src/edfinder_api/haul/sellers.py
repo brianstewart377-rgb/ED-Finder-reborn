@@ -405,7 +405,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
 
     With no ``market_id``: what the builds in ``counted`` (market ids; all of
     the member's open builds when None) still need together, as the Haul page's
-    total has it, with the carrier and the hold counted once. Distances are
+    total has it, with the carriers counted once. Distances are
     measured from the system of the newest-read of those builds that has a
     known system, unless ``near_id64`` names another."""
     if radius_ly not in RADII:

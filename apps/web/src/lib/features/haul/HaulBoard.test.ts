@@ -78,7 +78,6 @@ function goodsOf(depot: Depot): HaulGood[] {
         provided: good.ProvidedAmount,
         left,
         carrier: null,
-        hold: null,
         to_buy: left,
       };
     })
@@ -126,7 +125,6 @@ function answerFor(hold: number | null): HaulAnswer {
   return {
     hold_size_t: hold,
     hold_size_at: hold ? '2026-06-04T18:54:51Z' : null,
-    hold_at: null,
     carrier_at: null,
     builds: [
       {
@@ -226,13 +224,12 @@ describe('the Haul page', () => {
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       `About ${answer.together.trips} trips at your hold of 257 t.`,
     );
-    // The carrier and the hold are not known yet: no columns for them, and
-    // still to buy would only repeat still needed.
+    // The carrier is not known yet: no column for it, and still to buy would
+    // only repeat still needed.
     expect(within(table).queryByText('On your carrier')).toBeNull();
-    expect(within(table).queryByText('In your hold')).toBeNull();
     expect(within(table).queryByText('Still to buy')).toBeNull();
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
-      'at your hold of 257 t. Your carrier and your hold are not taken off yet',
+      'at your hold of 257 t. Your carrier is not taken off yet',
     );
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       'Enable Fleetcarrier CAPI Queries',
@@ -535,13 +532,12 @@ describe('the Haul page', () => {
     expect(names).toEqual(build.needs.goods.map((good) => good.name));
   });
 
-  it('shows the carrier’s and the hold’s columns once they are known', async () => {
+  it('shows the carrier’s column once it is known, and none for the hold', async () => {
     const answer = answerFor(257);
     const first = answer.builds[1].needs.goods[0];
     answer.builds[1].needs.goods[0] = {
       ...first,
       carrier: Math.floor(first.left / 2),
-      hold: 0,
       to_buy: first.left - Math.floor(first.left / 2),
     };
     vi.mocked(api.getHaul).mockResolvedValue(answer);
@@ -552,7 +548,9 @@ describe('the Haul page', () => {
     );
     const table = screen.getByTestId('haul-table');
     expect(within(table).getByText('On your carrier')).toBeTruthy();
-    expect(within(table).getByText('In your hold')).toBeTruthy();
+    // What is in the ship is not shown or counted: the owner had the column
+    // taken out.
+    expect(within(table).queryByText('In your hold')).toBeNull();
     expect(within(table).getByText('Still to buy')).toBeTruthy();
     const changed = answer.builds[1].needs.goods[0];
     const cells = within(within(table).getAllByRole('row')[1]).getAllByRole(
@@ -561,7 +559,6 @@ describe('the Haul page', () => {
     expect(cells.map((cell) => cell.textContent)).toEqual([
       `${changed.left.toLocaleString()} t`,
       `${(changed.carrier ?? 0).toLocaleString()} t`,
-      '0 t',
       `${changed.to_buy.toLocaleString()} t`,
     ]);
   });
@@ -1059,7 +1056,6 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue({
       hold_size_t: null,
       hold_size_at: null,
-      hold_at: null,
       carrier_at: null,
       builds: [],
       together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },
@@ -1169,17 +1165,16 @@ describe('the Haul page', () => {
       provided: 100,
       left: 0,
       carrier: null,
-      hold: null,
       to_buy: 0,
     });
 
-    it('marks a good the carrier and hold already cover, and only then', async () => {
+    it('marks a good the carrier already covers, and only then', async () => {
       const base = answerFor(257);
       const [first, second, ...rest] = base.together.goods;
       const goods: HaulGood[] = [
-        { ...first, carrier: first.left, hold: 0, to_buy: 0 },
-        { ...second, carrier: 0, hold: 0, to_buy: second.left },
-        ...rest.map((good) => ({ ...good, carrier: 0, hold: 0 })),
+        { ...first, carrier: first.left, to_buy: 0 },
+        { ...second, carrier: 0, to_buy: second.left },
+        ...rest.map((good) => ({ ...good, carrier: 0 })),
       ];
       vi.mocked(api.getHaul).mockResolvedValue({
         ...base,
@@ -1371,7 +1366,6 @@ describe('the Haul page', () => {
         {
           ...a,
           carrier: a.left,
-          hold: 0,
           to_buy: 0,
           by_carrier: { [IDS[0]]: a.left, [IDS[1]]: 0 },
         },
@@ -1379,7 +1373,6 @@ describe('the Haul page', () => {
         {
           ...b,
           carrier: b.left,
-          hold: 0,
           to_buy: 0,
           by_carrier: { [IDS[0]]: half, [IDS[1]]: b.left - half },
         },
@@ -1387,7 +1380,6 @@ describe('the Haul page', () => {
         {
           ...c,
           carrier: 5,
-          hold: 0,
           to_buy: c.left - 5,
           by_carrier: { [IDS[0]]: 5, [IDS[1]]: 0 },
         },
@@ -1440,10 +1432,10 @@ describe('the Haul page', () => {
     });
 
     // On a phone each good is a card, and each figure sits under its column's
-    // name. The name comes from the cell itself, and a carrier or a hold with
-    // none of the good is marked so the card can leave it out. (Widths are
+    // name. The name comes from the cell itself, and a carrier with none of
+    // the good is marked so the card can leave it out. (Widths are
     // not something this kind of test can see; the names and marks are.)
-    it('names every figure of a good for the phone layout, and marks a carrier or hold that has none of it', async () => {
+    it('names every figure of a good for the phone layout, and marks a carrier that has none of it', async () => {
       const answer = twoCarriers();
       vi.mocked(api.getHaul).mockResolvedValue(answer);
       render(HaulBoard);
@@ -1458,17 +1450,16 @@ describe('the Haul page', () => {
       const none = (cells: NodeListOf<Element>) =>
         [...cells].map((cell) => cell.classList.contains('haul-cell-none'));
 
-      // One carrier holds all of the first good; the other and the hold none.
+      // One carrier holds all of the first good; the other none.
       expect(labels(cellsOf(a.name))).toEqual([
         'Still needed',
         'Test Commander One',
         'ABC-012',
-        'In your hold',
         'Still to buy',
       ]);
-      expect(none(cellsOf(a.name))).toEqual([false, false, true, true, false]);
+      expect(none(cellsOf(a.name))).toEqual([false, false, true, false]);
       // Both carriers hold some of the second.
-      expect(none(cellsOf(b.name))).toEqual([false, false, false, true, false]);
+      expect(none(cellsOf(b.name))).toEqual([false, false, false, false]);
       // The total names its two figures too.
       expect(screen.getByTestId('haul-left-total')).toHaveAttribute(
         'data-label',
@@ -1499,9 +1490,7 @@ describe('the Haul page', () => {
       );
       // 5 t of the third good is aboard: not marked as none.
       expect(carrierCell(c.name)).not.toHaveClass('haul-cell-none');
-      expect(rowOf(c.name).querySelector('td.haul-cell-hold')).toHaveClass(
-        'haul-cell-none',
-      );
+      expect(rowOf(c.name).querySelector('td.haul-cell-hold')).toBeNull();
     });
 
     it('tags a good only the two carriers together cover as Split, one carrier alone as Covered', async () => {
@@ -2234,7 +2223,6 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue({
       hold_size_t: null,
       hold_size_at: null,
-      hold_at: null,
       carrier_at: null,
       builds: [],
       together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },

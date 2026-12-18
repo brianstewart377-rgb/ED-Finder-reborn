@@ -243,7 +243,6 @@ const needs: HaulTable = {
     provided: 0,
     left: want.tonnes,
     carrier: null,
-    hold: null,
     to_buy: want.tonnes,
   })),
   left_t: toBuy.reduce((sum, want) => sum + want.tonnes, 0),

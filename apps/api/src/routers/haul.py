@@ -3,8 +3,8 @@
 ``GET /api/v1/haul`` (step 4):
 
 A signed-in member's unfinished builds, each with what it still needs, what
-is already on their carrier and in their hold, and so what is still to buy;
-and all of them added up. Only the member's own readings are read: a build
+is already on their carriers, and so what is still to buy; and all of them
+added up. Only the member's own readings are read: a build
 is private until a later step lets a member share one.
 
 ``GET /api/v1/haul/sites``: every construction site the member has a reading
@@ -57,9 +57,8 @@ class HaulGood(BaseModel):
     required: int
     provided: int
     left: int
-    # Empty until the carrier's and the hold's figures are known (step 7).
+    # Empty until a carrier's figures are known (step 7).
     carrier: Optional[int] = None
-    hold: Optional[int] = None
     to_buy: int
     # What each counted carrier holds of this good, keyed by the carrier's
     # number as text. Splits "carrier" up; empty when no carrier is counted.
@@ -125,7 +124,6 @@ class HaulAnswer(BaseModel):
 
     hold_size_t: Optional[int] = None
     hold_size_at: Optional[datetime] = None
-    hold_at: Optional[datetime] = None
     carrier_at: Optional[datetime] = None
     builds: list[HaulBuild]
     together: HaulTable
@@ -147,7 +145,7 @@ class HaulAnswer(BaseModel):
 
 def _good(good: builds.Good) -> HaulGood:
     return HaulGood(symbol=good.symbol, name=good.name, required=good.required, provided=good.provided,
-                    left=good.left, carrier=good.carrier, hold=good.hold, to_buy=good.to_buy,
+                    left=good.left, carrier=good.carrier, to_buy=good.to_buy,
                     by_carrier={str(number): tonnes for number, tonnes in good.by_carrier.items()})
 
 
@@ -180,7 +178,7 @@ async def get_haul(
     names = {c["journal_fid"]: c["commander_name"] for c in linked}
     holds = {one.journal_fid: one for one in found.commanders}
     return HaulAnswer(
-        hold_size_t=found.hold_size_t, hold_size_at=found.hold_size_at, hold_at=found.hold_at,
+        hold_size_t=found.hold_size_t, hold_size_at=found.hold_size_at,
         carrier_at=found.carrier_at,
         carrier_total_t=found.carrier_total_t, carrier_total_at=found.carrier_total_at,
         carrier_counted_t=found.carrier_counted_t,
