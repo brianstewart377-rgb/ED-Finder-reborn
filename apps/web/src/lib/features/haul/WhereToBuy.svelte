@@ -152,6 +152,9 @@
     generation += 1;
   });
 
+  // The furthest the site looks for a good that nothing in reach sells.
+  const FURTHEST_LY = 500;
+
   function place(station: HaulOffer): string {
     return [
       lightYears(station.distance_ly),
@@ -393,16 +396,63 @@
             </li>
           {/each}
         </ol>
-        {#if answer.not_covered.length > 0}
+        {#if answer.not_covered.length > 0 && !answer.elsewhere?.length}
+          <!-- An answer kept on this browser from before each good said
+               where the rest of it can be had. -->
           <p class="state-copy" data-testid="haul-not-covered">
             Not covered by these stops:
             {answer.not_covered
               .map(
                 (good) => `${good.name ?? good.symbol} ${tonnes(good.tonnes)}`,
               )
-              .join(', ')}.
+              .join(', ')}. Press Find stations again to see where they can be
+            had.
           </p>
         {/if}
+      {/if}
+      {#if answer.elsewhere?.length}
+        <!-- No good is left with nothing said about it: each one the stops
+             do not cover says where the rest of it can be had, in reach or
+             further out, or that nowhere within 500 ly sells it. -->
+        <h3 class="result-heading">
+          {answer.stops.length === 0 ? 'Further out' : 'Not at these stops'}
+        </h3>
+        <ul class="haul-elsewhere" data-testid="haul-elsewhere">
+          {#each answer.elsewhere as one (one.symbol)}
+            <li data-testid={`haul-elsewhere-${one.symbol}`}>
+              <div class="elsewhere-head">
+                <strong>{one.name ?? one.symbol}</strong>
+                <span>{tonnes(one.tonnes)}</span>
+                {#if one.sellers.length === 0}
+                  <span class="none"
+                    >No station within {FURTHEST_LY} ly sells it, with the pad and
+                    limits you chose.</span
+                  >
+                {:else if (one.within_ly ?? 0) > answer.radius_ly}
+                  <span class="none"
+                    >None within {answer.radius_ly} ly. The nearest:</span
+                  >
+                {/if}
+              </div>
+              {#if one.sellers.length > 0}
+                <ul class="chips">
+                  {#each one.sellers as seller (seller.station.market_id)}
+                    <li class="chip" class:short={!seller.enough}>
+                      <span
+                        >{stationTitle(seller.station)} · {place(
+                          seller.station,
+                        )}</span
+                      >
+                      <strong>{tonnes(seller.supply)} in stock</strong>
+                      {#if seller.station.old}<small>may be out of date</small
+                        >{/if}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </li>
+          {/each}
+        </ul>
       {/if}
 
       {#if stations.length > 0}
@@ -682,7 +732,18 @@
     margin: 0;
     padding-left: 1.4rem;
   }
-  .stop-head {
+  .haul-elsewhere {
+    display: grid;
+    gap: 0.6rem;
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+  }
+  .haul-elsewhere .none {
+    color: var(--text-dim);
+  }
+  .stop-head,
+  .elsewhere-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -691,6 +752,7 @@
   }
   .stop-head span,
   .stop-head small,
+  .elsewhere-head span,
   .haul-sellers small,
   .haul-stations small {
     color: var(--text-muted);

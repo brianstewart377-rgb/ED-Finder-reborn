@@ -386,6 +386,124 @@ def test_the_stops_cover_what_they_can_and_say_what_is_left(markets):
     assert {good["symbol"]: good["tonnes"] for good in answer["not_covered"]} == left
 
 
+def test_each_good_the_stops_leave_out_says_which_other_stations_in_reach_have_it(monkeypatch):
+    """Picking by tonnes leaves out the goods a build needs little of. With
+    one stop only, the real markets leave several goods that other stations
+    in reach sell: each must name them, best first, and never a stop."""
+    monkeypatch.setattr(sellers, "STOPS", 1)
+    offers = offers_near(busiest(), 150)
+    to_buy = to_buy_of(depot_lists()[0])
+    stops, not_covered = sellers.fewest_stops(offers, to_buy, {}, NOW)
+    found = sellers.elsewhere_in_reach(not_covered, offers, stops, 150, False, NOW)
+    used = {stop.offer.market_id for stop in stops}
+    assert len(used) == 1 and len(not_covered) >= 3
+    assert [(one.symbol, one.tonnes) for one in found] == [(good.symbol, good.tonnes) for good in not_covered]
+    for one in found:
+        others = [offer for offer in offers if offer.symbol == one.symbol and offer.market_id not in used]
+        want = sellers.ranked(others, one.tonnes, False)[:sellers.PER_ELSEWHERE]
+        assert [seller.offer.market_id for seller in one.sellers] == [offer.market_id for offer in want]
+        assert one.within_ly == (150 if want else None)
+        assert all(seller.enough == (seller.offer.supply >= one.tonnes) for seller in one.sellers)
+    assert sum(1 for one in found if one.sellers) >= 2
+
+
+def test_a_stop_that_had_too_little_of_a_good_is_not_named_again_as_somewhere_else_to_get_it(monkeypatch):
+    """A stop is left with none of a good it could not cover. The real case:
+    far more of one good than its biggest seller has, where that seller is
+    also among the three nearest, so it would be named again if stops were
+    not left out."""
+    monkeypatch.setattr(sellers, "STOPS", 1)
+    offers = offers_near(busiest(), 150)
+    for symbol in sorted({offer.symbol for offer in offers}):
+        selling = [offer for offer in offers if offer.symbol == symbol]
+        most = max(selling, key=lambda offer: (offer.supply, -offer.distance_ly, -offer.market_id))
+        wanted = most.supply * 1000
+        if len(selling) < 3 or most.market_id not in [
+                offer.market_id for offer in sellers.ranked(selling, wanted, False)[:sellers.PER_ELSEWHERE]]:
+            continue
+        stops, not_covered = sellers.fewest_stops(offers, {symbol: wanted}, {}, NOW)
+        if [stop.offer.market_id for stop in stops] != [most.market_id]:
+            continue
+        (one,) = sellers.elsewhere_in_reach(not_covered, offers, stops, 150, False, NOW)
+        assert one.tonnes == wanted - most.supply
+        named = [seller.offer.market_id for seller in one.sellers]
+        assert most.market_id not in named and len(named) >= 2
+        assert named == [offer.market_id for offer in sellers.ranked(
+            [offer for offer in selling if offer.market_id != most.market_id], one.tonnes, False)
+            [:sellers.PER_ELSEWHERE]]
+        return
+    raise AssertionError("no good's biggest seller is among its three nearest")
+
+
+def test_a_good_with_nowhere_in_reach_takes_only_stations_beyond_the_reach_already_searched():
+    offers = offers_near(busiest(), 150)
+    symbol = max({offer.symbol for offer in offers}, key=lambda each: sum(
+        1 for offer in offers if offer.symbol == each and offer.distance_ly > 50))
+    beyond = [offer for offer in offers if offer.symbol == symbol and offer.distance_ly > 50]
+    assert beyond and any(offer.symbol == symbol and offer.distance_ly <= 50 for offer in offers)
+    one = sellers.Elsewhere(symbol, None, 10, None)
+    sellers.further_afield(one, offers, 50, 150, False, NOW)
+    assert one.within_ly == 150 and all(seller.offer.distance_ly > 50 for seller in one.sellers)
+    assert [seller.offer.market_id for seller in one.sellers] == [
+        offer.market_id for offer in sellers.ranked(beyond, 10, False)[:sellers.PER_ELSEWHERE]]
+    # Nothing beyond: it is left as it was, with nowhere.
+    none = sellers.Elsewhere(symbol, None, 10, None)
+    sellers.further_afield(none, [offer for offer in offers if offer.distance_ly <= 50], 50, 150, False, NOW)
+    assert (none.within_ly, none.sellers) == (None, [])
+
+
+def test_every_good_the_stops_leave_out_is_accounted_for_in_reach_further_out_or_nowhere(markets, monkeypatch):
+    """The whole way, at the address: no good is left with nothing said. For
+    each one the stops do not cover, the other stations in reach that have
+    it; else the nearest within 150 ly, then 500 ly, with the same pad; else
+    that none within 500 ly sells it."""
+    home = position(record_of(SITE_SYSTEM))
+    kinds = set()
+
+    def check(answer, reach, pad, surface):
+        assert [(one["symbol"], one["tonnes"]) for one in answer["elsewhere"]] == [
+            (good["symbol"], good["tonnes"]) for good in answer["not_covered"]]
+        stops = {stop["station"]["market_id"] for stop in answer["stops"]}
+        for one in answer["elsewhere"]:
+            want_within, want = None, []
+            for within in (reach, 150, 500):
+                if within < reach or (within == reach and want_within is not None):
+                    continue
+                offers = offers_near(home, within, pad, surface=surface)
+                want = plain_rest_for(offers, one, stops, None if within == reach else reach)
+                if want:
+                    want_within = within
+                    break
+            assert (one["within_ly"], [seller["station"]["market_id"] for seller in one["sellers"]]) == (
+                want_within, want)
+            assert all(seller["enough"] == (seller["supply"] >= one["tonnes"]) for seller in one["sellers"])
+            if one["within_ly"] not in (None, reach):
+                assert all(seller["station"]["distance_ly"] > reach for seller in one["sellers"])
+            kinds.add("nowhere" if want_within is None else "in reach" if want_within == reach else "further")
+
+    asked = [({"pad": "M"}, (50, "M", True)), ({"pad": "M", "reach": "150"}, (150, "M", True)),
+             ({"pad": "L", "surface": "hide"}, (50, "L", False))]
+    site, first, scenario = ask(each=[options for options, _ in asked])
+    for found, (_, how) in zip(session(markets, scenario), asked, strict=True):
+        check(answered(found), *how)
+    assert {"further", "nowhere"} <= kinds
+    # With five stops the real markets leave nothing that another station in
+    # reach sells. With one stop they do: the goods a build needs little of.
+    monkeypatch.setattr(sellers, "STOPS", 1)
+    site, first, scenario = ask(each=[{"pad": "M", "reach": "150"}])
+    one_stop = answered(session(markets, scenario)[0])
+    assert len(one_stop["stops"]) == 1
+    check(one_stop, 150, "M", True)
+    # The real markets must show each kind, or the test proves less than it says.
+    assert kinds == {"in reach", "further", "nowhere"}, kinds
+
+
+def plain_rest_for(offers, one, stops, beyond):
+    others = [offer for offer in offers if offer.symbol == one["symbol"] and offer.market_id not in stops
+              and (beyond is None or offer.distance_ly > beyond)]
+    return [offer.market_id for offer in sellers.ranked(others, one["tonnes"], False)[:sellers.PER_ELSEWHERE]]
+
+
 def test_the_stations_are_ranked_by_matches_then_tonnes_then_nearest(markets):
     # Within 150 ly of Sol there are many stations, so that the order is tested.
     wide = {"near": str(SOL), "reach": 150}

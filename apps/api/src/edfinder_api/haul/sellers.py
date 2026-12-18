@@ -33,6 +33,14 @@ For one of a member's builds, and each good still to buy there:
   Yokeshi/Elit-Dangerous-colony-sourcing (MIT; see THIRD_PARTY_NOTICES.md),
   which picks by the number of goods a station covers; Haul picks by tonnes,
   as its design says. A good answer, not a perfect one.
+* **Every good is accounted for.** Picking by tonnes leaves out the goods a
+  build needs little of: five stops go to the steel and the titanium, and the
+  19 t of something sold at one small port is "not covered". So for each good
+  the stops leave uncovered, the answer says where the rest of it can be had
+  (``Elsewhere``): the best stations in the searched reach that are not
+  already a stop; or, when there is none, the nearest within 150 ly, and then
+  within 500 ly, with the same pad and narrowing; or that no station within
+  500 ly sells it. No good is left with nothing said about it.
 
 Everything comes from the Pi's own tables: the markets the nightly work keeps
 from Spansh's stations file (``v3_state.haul_market_station`` and
@@ -65,6 +73,11 @@ RADII = (50, 150)
 PADS = {"S": ("S", "M", "L"), "M": ("M", "L"), "L": ("L",)}
 PER_GOOD = 5
 STOPS = 5
+# How far the site looks for a good the stops leave uncovered and no other
+# station in the searched reach sells, in light years, one step at a time.
+FURTHER = (150, 500)
+# Stations listed for such a good.
+PER_ELSEWHERE = 3
 # Offers per good the database hands over.
 OFFERS_PER_GOOD = 50
 # Stations the database hands over for the stations view.
@@ -132,6 +145,20 @@ class Stop:
     @property
     def tonnes(self) -> int:
         return sum(good.tonnes for good in self.goods)
+
+
+@dataclass
+class Elsewhere:
+    """Where the rest of a good can be had, when the stops do not cover it."""
+    symbol: str
+    name: Optional[str]
+    # Tonnes of it the stops leave uncovered.
+    tonnes: int
+    # The reach its sellers were found in: the one searched, or a wider one
+    # from FURTHER. None when no station within the widest sells it.
+    within_ly: Optional[int]
+    # Up to PER_ELSEWHERE, the best first; ``enough`` is for the tonnes left.
+    sellers: list[Seller] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -204,6 +231,9 @@ class Sellers:
     # Up to STATION_ROWS stations, the ones with the most matches first.
     stations: list[Station] = field(default_factory=list)
     system_names: dict[int, str] = field(default_factory=dict)
+    # One for each good in ``not_covered``, in the same order: where the rest
+    # of it can be had.
+    elsewhere: list[Elsewhere] = field(default_factory=list)
 
 
 class NoSuchBuild(LookupError):
@@ -280,6 +310,37 @@ def fewest_stops(offers: Sequence[Offer], to_buy: Mapping[str, int],
     left = [StopGood(symbol, names.get(symbol), tonnes, True) for symbol, tonnes in remaining.items()]
     left.sort(key=lambda good: (-good.tonnes, good.name or good.symbol))
     return stops, left
+
+
+def elsewhere_in_reach(not_covered: Sequence[StopGood], offers: Sequence[Offer], stops: Sequence[Stop],
+                       radius_ly: int, cheapest_first: bool, now: datetime) -> list[Elsewhere]:
+    """For each good the stops leave uncovered, the best stations in the
+    searched reach that still have some: any that is not a stop, since a stop
+    is left with none of a good it did not cover. ``sellers`` is empty, and
+    ``within_ly`` None, for a good no such station sells; ``further_afield``
+    fills those in."""
+    used = {stop.offer.market_id for stop in stops}
+    found = []
+    for good in not_covered:
+        others = [offer for offer in offers if offer.symbol == good.symbol and offer.market_id not in used]
+        best = ranked(others, good.tonnes, cheapest_first)[:PER_ELSEWHERE]
+        found.append(Elsewhere(
+            good.symbol, good.name, good.tonnes, radius_ly if best else None,
+            [Seller(offer, offer.supply >= good.tonnes, is_old(offer.market_updated_at, now)) for offer in best]))
+    return found
+
+
+def further_afield(one: Elsewhere, offers: Sequence[Offer], searched_ly: int, within_ly: int,
+                   cheapest_first: bool, now: datetime) -> None:
+    """Fill in a good no station in the searched reach had left, from the
+    offers of a wider reach: only stations beyond the reach already searched
+    (the ones inside it are stops with none left)."""
+    beyond = [offer for offer in offers if offer.symbol == one.symbol and offer.distance_ly > searched_ly]
+    best = ranked(beyond, one.tonnes, cheapest_first)[:PER_ELSEWHERE]
+    if best:
+        one.within_ly = within_ly
+        one.sellers = [Seller(offer, offer.supply >= one.tonnes, is_old(offer.market_updated_at, now))
+                       for offer in best]
 
 
 # The reach: the goods wanted, the point searched from, and the inhabited
@@ -455,11 +516,7 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
         rows = await conn.fetch(OFFERS_SQL, *asked, OFFERS_PER_GOOD, *narrowed)
         stations = stations_of(await conn.fetch(STATIONS_SQL, *asked, STATION_ROWS, *narrowed),
                                names, now, cheapest_first)
-        offers = [Offer(int(row["market_id"]), row["station_name"], row["station_type"], int(row["system_id64"]),
-                        float(row["ly"]), None if row["distance_to_arrival_ls"] is None
-                        else float(row["distance_to_arrival_ls"]), row["largest_pad"], row["market_updated_at"],
-                        row["symbol"], int(row["buy_price"]), int(row["supply"]))
-                  for row in rows]
+        offers = _offers(rows)
 
     by_good: dict[str, list[Offer]] = {}
     for offer in offers:
@@ -474,13 +531,41 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
                                   for offer in best]))
     stops, not_covered = fewest_stops(offers, to_buy, names, now) if position is not None else ([], [])
 
+    # Where the rest of each good the stops leave uncovered can be had: in the
+    # searched reach if any other station has some, else further out, a step
+    # at a time and only for the goods still with nowhere.
+    elsewhere = elsewhere_in_reach(not_covered, offers, stops, radius_ly, cheapest_first, now)
+    if position is not None:
+        for wider in FURTHER:
+            nowhere = [one for one in elsewhere if not one.sellers]
+            if not nowhere:
+                break
+            if wider <= radius_ly:
+                continue
+            # The same narrowing, for these goods and what is left of each. A
+            # few more than are listed, as the best may be stops inside the reach.
+            rows = await conn.fetch(
+                OFFERS_SQL, asked[0], asked[1], asked[2], [one.symbol for one in nowhere],
+                [one.tonnes for one in nowhere], float(wider), *asked[6:], PER_ELSEWHERE + STOPS, *narrowed)
+            for one in nowhere:
+                further_afield(one, _offers(rows), radius_ly, wider, cheapest_first, now)
+
     system_names: dict[int, str] = {}
     shown = sorted({seller.offer.system_id64 for good in goods for seller in good.sellers}
                    | {stop.offer.system_id64 for stop in stops}
-                   | {station.offer.system_id64 for station in stations})
+                   | {station.offer.system_id64 for station in stations}
+                   | {seller.offer.system_id64 for one in elsewhere for seller in one.sellers})
     if galaxy_schema and shown:
         system_names = {int(row["id64"]): row["name"] for row in await conn.fetch(
             f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", shown)}
     return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
-                   position is not None, goods, stops, not_covered, stations, system_names)
+                   position is not None, goods, stops, not_covered, stations, system_names, elsewhere)
+
+
+def _offers(rows: Sequence[Mapping[str, Any]]) -> list[Offer]:
+    return [Offer(int(row["market_id"]), row["station_name"], row["station_type"], int(row["system_id64"]),
+                  float(row["ly"]), None if row["distance_to_arrival_ls"] is None
+                  else float(row["distance_to_arrival_ls"]), row["largest_pad"], row["market_updated_at"],
+                  row["symbol"], int(row["buy_price"]), int(row["supply"]))
+            for row in rows]
