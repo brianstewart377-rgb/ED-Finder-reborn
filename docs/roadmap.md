@@ -595,6 +595,19 @@ What was decided on 28 November:
   minute. The cause is the likeliest one, not a proven one: it could not be
   tried on Windows here. Members need the new plugin file; the site's side
   is unchanged.
+- **Where to buy accounts for every good (18 December).** The fewest stops
+  are picked by tonnes, five at most, so the goods a build needs little of
+  were the ones left out, and all the page said was "Not covered by these
+  stops" with their names. Now each good the stops do not cover says where
+  the rest of it can be had: the best three other stations in the reach
+  searched; or, when there is none, the nearest three within 150 ly and then
+  within 500 ly, with the same pad and narrowing (only the goods still with
+  nowhere are looked for further out); or that no station within 500 ly sells
+  it. The page lists them under "Not at these stops". An answer kept on a
+  browser from before says to press Find stations again. Beyond 500 ly
+  nothing is looked for: a search of the whole galaxy for every good a far
+  outpost lacks is too much for the Pi at one press, and "search near another
+  system" is there for that.
 - **Surface ports were never in the markets (found 18 December).** Where to
   buy never found a seller of CMM Composite, however near one was. Spansh's
   records list a system's stations in two places: the ones it has placed at a

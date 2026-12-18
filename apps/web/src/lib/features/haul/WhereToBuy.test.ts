@@ -604,6 +604,119 @@ describe('where to buy', () => {
     else expect(screen.queryByTestId('haul-not-covered')).toBeNull();
   });
 
+  it('says where the rest of each good the stops miss can be had: in reach, further out, or nowhere', async () => {
+    // Three goods the stops leave uncovered, with real stations from the
+    // answer: one sold in reach by stations that are not stops, one sold only
+    // beyond the reach searched, and one nowhere within 500 ly.
+    const sold = answer.goods.filter((good) => good.sellers.length > 0);
+    expect(sold.length).toBeGreaterThanOrEqual(3);
+    const [near, far, nowhere] = sold;
+    const elsewhere = [
+      {
+        symbol: near.symbol,
+        name: near.name,
+        tonnes: 19,
+        within_ly: 50,
+        sellers: near.sellers
+          .slice(0, 2)
+          .map((seller, index) => ({ ...seller, enough: index === 0 })),
+      },
+      {
+        symbol: far.symbol,
+        name: far.name,
+        tonnes: 45539,
+        within_ly: 150,
+        sellers: [far.sellers[0]],
+      },
+      {
+        symbol: nowhere.symbol,
+        name: nowhere.name,
+        tonnes: 81,
+        within_ly: null,
+        sellers: [],
+      },
+    ];
+    vi.mocked(api.getHaulSellers).mockResolvedValue({
+      ...answer,
+      radius_ly: 50,
+      not_covered: elsewhere.map((one) => ({
+        symbol: one.symbol,
+        name: one.name,
+        tonnes: one.tonnes,
+        short: true,
+      })),
+      elsewhere,
+    });
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    expect(
+      screen.getByRole('heading', { name: 'Not at these stops' }),
+    ).toBeTruthy();
+    // The one-line "not covered" gives way to the list.
+    expect(screen.queryByTestId('haul-not-covered')).toBeNull();
+    const rows = within(screen.getByTestId('haul-elsewhere'));
+    expect(
+      rows
+        .getAllByTestId(/^haul-elsewhere-/u)
+        .map((row) => row.querySelector('strong')?.textContent),
+    ).toEqual(elsewhere.map((one) => one.name ?? one.symbol));
+
+    const inReach = screen.getByTestId(`haul-elsewhere-${near.symbol}`);
+    expect(inReach).toHaveTextContent('19 t');
+    expect(inReach).not.toHaveTextContent('None within');
+    for (const seller of elsewhere[0].sellers) {
+      expect(inReach).toHaveTextContent(seller.station.station_name);
+      expect(inReach).toHaveTextContent(
+        `${seller.supply.toLocaleString()} t in stock`,
+      );
+    }
+    // The station with too little for all of it is marked, the other is not.
+    const chips = [...inReach.querySelectorAll('.chip')];
+    expect(chips.map((chip) => chip.classList.contains('short'))).toEqual([
+      false,
+      true,
+    ]);
+
+    const beyond = screen.getByTestId(`haul-elsewhere-${far.symbol}`);
+    expect(beyond).toHaveTextContent('45,539 t');
+    expect(beyond).toHaveTextContent('None within 50 ly. The nearest:');
+    expect(beyond).toHaveTextContent(far.sellers[0].station.station_name);
+
+    const none = screen.getByTestId(`haul-elsewhere-${nowhere.symbol}`);
+    expect(none).toHaveTextContent('81 t');
+    expect(none).toHaveTextContent('No station within 500 ly sells it');
+    expect(none.querySelector('.chip')).toBeNull();
+  });
+
+  it('still says where each good can be had when no station in reach sells anything', async () => {
+    const [first] = answer.goods.filter((good) => good.sellers.length > 0);
+    vi.mocked(api.getHaulSellers).mockResolvedValue({
+      ...answer,
+      radius_ly: 50,
+      stops: [],
+      stations: [],
+      not_covered: [
+        { symbol: first.symbol, name: first.name, tonnes: 300, short: true },
+      ],
+      elsewhere: [
+        {
+          symbol: first.symbol,
+          name: first.name,
+          tonnes: 300,
+          within_ly: 500,
+          sellers: [first.sellers[0]],
+        },
+      ],
+    });
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    expect(screen.getByTestId('haul-stops-none')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Further out' })).toBeTruthy();
+    expect(
+      screen.getByTestId(`haul-elsewhere-${first.symbol}`),
+    ).toHaveTextContent(first.sellers[0].station.station_name);
+  });
+
   it('names the answers one level under the panel’s own heading, skipping none', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();

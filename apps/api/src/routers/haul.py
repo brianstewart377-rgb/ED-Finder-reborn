@@ -299,6 +299,21 @@ class HaulStop(BaseModel):
     goods: list[HaulStopGood]
 
 
+class HaulElsewhere(BaseModel):
+    """Where the rest of a good can be had, when the stops do not cover it."""
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    name: Optional[str] = None
+    # Tonnes of it the stops leave uncovered.
+    tonnes: int
+    # The reach its sellers were found in, in light years: the one searched, or a wider one (150, then
+    # 500). Empty when no station within 500 ly sells it.
+    within_ly: Optional[int] = None
+    # Up to three, the best first; "enough" is for the tonnes left.
+    sellers: list[HaulSeller]
+
+
 class HaulStationGood(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -356,6 +371,8 @@ class HaulSellersAnswer(BaseModel):
     stops: list[HaulStop]
     # Tonnes still to buy that the stops do not cover.
     not_covered: list[HaulStopGood]
+    # One for each good in not_covered, in the same order: where the rest of it can be had.
+    elsewhere: list[HaulElsewhere] = []
     # Up to 60 stations: the ones with the most matches first (or the cheapest of those, when asked).
     stations: list[HaulStation]
 
@@ -438,6 +455,12 @@ async def sellers_answer(request: Request, pool: asyncpg.Pool, ask: SellersAsk, 
                for stop in found.stops],
         not_covered=[HaulStopGood(symbol=good.symbol, name=good.name, tonnes=good.tonnes, short=good.short)
                      for good in found.not_covered],
+        elsewhere=[HaulElsewhere(symbol=one.symbol, name=one.name, tonnes=one.tonnes, within_ly=one.within_ly,
+                                 sellers=[HaulSeller(station=_offer(seller.offer, seller.old, names),
+                                                     price=seller.offer.price, supply=seller.offer.supply,
+                                                     enough=seller.enough)
+                                          for seller in one.sellers])
+                   for one in found.elsewhere],
         stations=[HaulStation(station=_offer(station.offer, station.old, names), matches=station.matches,
                               partial=station.partial, covered_t=station.covered_t,
                               goods=[HaulStationGood(symbol=good.symbol, name=good.name, price=good.price,

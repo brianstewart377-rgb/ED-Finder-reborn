@@ -1573,6 +1573,34 @@ export type HaulCommanderHold = {
 };
 
 /**
+ * HaulElsewhere
+ *
+ * Where the rest of a good can be had, when the stops do not cover it.
+ */
+export type HaulElsewhere = {
+    /**
+     * Symbol
+     */
+    symbol: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Tonnes
+     */
+    tonnes: number;
+    /**
+     * Within Ly
+     */
+    within_ly?: number | null;
+    /**
+     * Sellers
+     */
+    sellers: Array<HaulSeller>;
+};
+
+/**
  * HaulGood
  */
 export type HaulGood = {
@@ -1767,6 +1795,10 @@ export type HaulSellersAnswer = {
      * Not Covered
      */
     not_covered: Array<HaulStopGood>;
+    /**
+     * Elsewhere
+     */
+    elsewhere?: Array<HaulElsewhere>;
     /**
      * Stations
      */
