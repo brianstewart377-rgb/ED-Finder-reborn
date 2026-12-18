@@ -11,6 +11,13 @@ It reads the file once, system by system, and for each fixed station with a
 market (fleet carriers and megaships move, so they are left out) compares the
 market's own update time with the one Haul holds:
 
+A system's stations are in two places in Spansh's records: the ones Spansh
+has not placed at a body are in the system's own list, and the ones it has
+are in that body's list. Every port and settlement on a surface is in a
+body's list. Until 18 December 2026 only the system's own list was read, so
+no surface port was kept, and the goods only they sell (CMM Composite is one)
+were never found by Where to buy. Both are read now.
+
 * the same, or older: nothing is written;
 * newer, or a station Haul does not hold yet: the station's row is written,
   and its construction goods replaced by the ones it has in stock, with price
@@ -109,12 +116,25 @@ class Station:
     goods: tuple[tuple[int, int, int], ...]
 
 
+def listed_stations(system: Mapping[str, Any]) -> Iterator[Any]:
+    """Every station of a system's record: its own list, then each body's."""
+    own = system.get("stations")
+    if isinstance(own, list):
+        yield from own
+    bodies = system.get("bodies")
+    for body in bodies if isinstance(bodies, list) else []:
+        at_body = body.get("stations") if isinstance(body, Mapping) else None
+        if isinstance(at_body, list):
+            yield from at_body
+
+
 def stations_of(system: Mapping[str, Any], construction: frozenset[int]) -> Iterator[Station]:
-    """The fixed stations with a market in one system of the file."""
+    """The fixed stations with a market in one system of the file, in orbit
+    and on the ground."""
     system_id64 = system.get("id64")
     if isinstance(system_id64, bool) or not isinstance(system_id64, int) or system_id64 <= 0:
         return
-    for station in system.get("stations") or []:
+    for station in listed_stations(system):
         if not isinstance(station, Mapping) or moves(station.get("type")):
             continue
         market = station.get("market")

@@ -595,6 +595,19 @@ What was decided on 28 November:
   minute. The cause is the likeliest one, not a proven one: it could not be
   tried on Windows here. Members need the new plugin file; the site's side
   is unchanged.
+- **Surface ports were never in the markets (found 18 December).** Where to
+  buy never found a seller of CMM Composite, however near one was. Spansh's
+  records list a system's stations in two places: the ones it has placed at a
+  body in that body's list, and the rest in the system's own. Every port and
+  settlement on a surface is in a body's list, and the nightly market work
+  read only the system's own (the galaxy update itself has always read both).
+  So no surface port was kept, and nor was any good only they sell. Both
+  lists are read now (`haul_markets.listed_stations`). No table change. The
+  nightly run writes the stations it did not have in its usual batches within
+  its 40 minutes, so the surface ports arrive over the first night or few
+  after the build goes live. There are several times as many stations to keep
+  (most of the new ones are settlements, with small stocks); how long Where
+  to buy takes with them is to be looked at on the Pi once they are in.
 - **What is in the hold: built, and taken out the next day (17 and 18
   December, plugins 0.4.6 and 0.4.7).** The Haul page had code for an "In
   your hold" column from step 4, and the ship table has columns for it
