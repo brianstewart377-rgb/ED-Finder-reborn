@@ -6,13 +6,18 @@ of a good is simply needed minus delivered (the first rule of Haul; deliveries
 are never added up). A build whose newest reading says it is complete or
 failed is no longer listed.
 
-Beside each good, what is already on the member's own carrier and in the
-ship's hold, and so what is still to buy. Those figures are counted toward
-each build on its own, and once in "all builds together", where every
-build's needs are added up first. Until the carrier and the hold are known
-(step 7) their columns are empty and nothing is taken off. The carrier is
-known from the game's own list of what is on it, or from what the member
-typed, never from the journal's transfers alone (haul/carrier.py).
+Beside each good, what is already on the member's own carriers, and so what
+is still to buy. Those figures are counted toward each build on its own, and
+once in "all builds together", where every build's needs are added up first.
+Until a carrier is known (step 7) its column is empty and nothing is taken
+off. A carrier is known from the game's own list of what is on it, or from
+what the member typed, never from the journal's transfers alone
+(haul/carrier.py).
+
+What is in the ship's hold is not counted. The ship table has columns for it
+(migration 034), and for one day in December 2026 the page had a column for
+it; the owner had it taken out, as nobody reads Haul between filling a ship
+and emptying it. Anything in those columns is left alone and not read.
 
 Trips are the tonnes still to deliver divided by the hold size of the
 member's newest ship with a cargo hold, rounded up: every tonne left has to
@@ -42,7 +47,6 @@ class Good:
     provided: int
     left: int
     carrier: Optional[int]
-    hold: Optional[int]
     to_buy: int
     # What each carrier Haul counts holds of this good, by carrier number.
     # Empty until the carriers' figures are known.
@@ -115,7 +119,6 @@ class CommanderHold:
 class Haul:
     hold_size_t: Optional[int]
     hold_size_at: Optional[datetime]
-    hold_at: Optional[datetime]
     carrier_at: Optional[datetime]
     builds: list[Build]
     together: Table
@@ -172,12 +175,12 @@ def trips(left_t: int, hold_size_t: Optional[int]) -> Optional[int]:
 
 
 def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
-          carrier: Optional[Mapping[str, int]], hold: Optional[Mapping[str, int]],
+          carrier: Optional[Mapping[str, int]],
           hold_size_t: Optional[int],
           per_carrier: Optional[Mapping[int, Mapping[str, int]]] = None) -> Table:
     """The goods still needed, biggest first. ``needs`` holds each good's
-    symbol, required and provided; ``carrier`` and ``hold`` are None when not
-    known, so their columns stay empty and nothing is taken off. A good the
+    symbol, required and provided; ``carrier`` is None when not known, so its
+    column stays empty and nothing is taken off. A good the
     site has all of goes in ``delivered`` instead, by name, and is not counted.
     ``per_carrier`` is each counted carrier's own stock (carrier number, then
     good); it only splits ``carrier`` up and changes no figure."""
@@ -188,14 +191,13 @@ def table(needs: Sequence[Mapping[str, Any]], names: Mapping[str, str],
         left = max(0, required - provided)
         if left == 0:
             if required > 0:
-                delivered.append(Good(need["symbol"], names.get(need["symbol"]), required, provided, 0, None, None, 0))
+                delivered.append(Good(need["symbol"], names.get(need["symbol"]), required, provided, 0, None, 0))
             continue
         symbol = need["symbol"]
         on_carrier = None if carrier is None else int(carrier.get(symbol, 0))
-        in_hold = None if hold is None else int(hold.get(symbol, 0))
-        to_buy = max(0, left - (on_carrier or 0) - (in_hold or 0))
+        to_buy = max(0, left - (on_carrier or 0))
         split = {} if not per_carrier else {number: int(stock.get(symbol, 0)) for number, stock in per_carrier.items()}
-        goods.append(Good(symbol, names.get(symbol), required, provided, left, on_carrier, in_hold, to_buy, split))
+        goods.append(Good(symbol, names.get(symbol), required, provided, left, on_carrier, to_buy, split))
     goods.sort(key=lambda good: (-good.left, good.name or good.symbol))
     delivered.sort(key=lambda good: good.name or good.symbol)
     left_t = sum(good.left for good in goods)
@@ -293,14 +295,9 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         open_ones = [row for row in open_ones if row["system_id64"] in claimed]
 
     ship = await conn.fetchrow(
-        "SELECT hold_size_t, hold_size_at, hold, hold_at FROM v3_private.haul_ship WHERE owner_account_id = $1",
+        "SELECT hold_size_t, hold_size_at FROM v3_private.haul_ship WHERE owner_account_id = $1",
         account_id)
     hold_size_t = ship["hold_size_t"] if ship else None
-    hold = None
-    if ship and ship["hold"] is not None:
-        hold = {}
-        for item in _json(ship["hold"]):
-            hold[item["symbol"]] = hold.get(item["symbol"], 0) + int(item["tonnes"])
 
     # Only a carrier with a starting figure counts: one from the game's own list or typed by the member.
     # A carrier whose figures are only added-up transfers has none, and those sums wander (a line
@@ -346,12 +343,12 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
-              table(needs_of[row["market_id"]], names, carrier, hold, hold_size_t, per_carrier))
+              table(needs_of[row["market_id"]], names, carrier, hold_size_t, per_carrier))
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones
                                if counted is None or row["market_id"] in counted]),
-                     names, carrier, hold, hold_size_t, per_carrier)
-    return Haul(hold_size_t, ship["hold_size_at"] if ship else None, ship["hold_at"] if ship else None,
+                     names, carrier, hold_size_t, per_carrier)
+    return Haul(hold_size_t, ship["hold_size_at"] if ship else None,
                 carrier_at, builds, together, total_t, total_at, counted_t, claimed is not None, plugin_seen_at,
                 carriers=shares, commanders=await _commander_holds(conn, account_id))
 

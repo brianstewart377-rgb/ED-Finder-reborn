@@ -44,7 +44,6 @@ import {
   saveChoices,
   saveSystemKey,
   showsCarrier,
-  showsHold,
   siteType,
   tripsAtHold,
   STALE_AFTER_DAYS,
@@ -92,7 +91,7 @@ describe('the Haul page’s words and numbers', () => {
     expect(tripsText(42)).toBe('42 trips');
   });
 
-  it('shows the carrier’s and the hold’s columns only once they are known', () => {
+  it('shows the carrier’s column only once it is known', () => {
     const unknown = {
       goods: [
         {
@@ -102,7 +101,6 @@ describe('the Haul page’s words and numbers', () => {
           provided: 0,
           left: 1,
           carrier: null,
-          hold: null,
           to_buy: 1,
         },
       ],
@@ -111,13 +109,11 @@ describe('the Haul page’s words and numbers', () => {
       trips: null,
     };
     expect(showsCarrier(unknown)).toBe(false);
-    expect(showsHold(unknown)).toBe(false);
     const known = {
       ...unknown,
-      goods: [{ ...unknown.goods[0], carrier: 0, hold: 0 }],
+      goods: [{ ...unknown.goods[0], carrier: 0 }],
     };
     expect(showsCarrier(known)).toBe(true);
-    expect(showsHold(known)).toBe(true);
   });
 
   it('says so when a site or its system is not named yet', () => {
@@ -233,34 +229,28 @@ describe('which builds count', () => {
     expect(countedIds([], { '2': true }, today)).toEqual([]);
   });
 
-  it('adds up what some builds still need as the site does: what is left at each, with the carrier and hold taken off once', () => {
-    const good = (
-      symbol: string,
-      left: number,
-      carrier: number | null,
-      hold: number | null,
-    ) => ({
+  it('adds up what some builds still need as the site does: what is left at each, with the carrier taken off once', () => {
+    const good = (symbol: string, left: number, carrier: number | null) => ({
       symbol,
       name: symbol.toUpperCase(),
       required: left + 10,
       provided: 10,
       left,
       carrier,
-      hold,
-      to_buy: Math.max(0, left - (carrier ?? 0) - (hold ?? 0)),
+      to_buy: Math.max(0, left - (carrier ?? 0)),
     });
     const build = (goods: ReturnType<typeof good>[]) =>
       ({ needs: { goods, left_t: 0, to_buy_t: 0, trips: null } }) as HaulBuild;
     const table = togetherTable([
-      build([good('steel', 100, 150, 20), good('water', 30, null, null)]),
-      build([good('steel', 200, 150, 20), good('zinc', 5, 0, 0)]),
+      build([good('steel', 100, 150), good('water', 30, null)]),
+      build([good('steel', 200, 150), good('zinc', 5, 0)]),
     ]);
-    // Biggest first. Steel: 300 left, less 150 aboard and 20 in the hold,
-    // each counted once, not once for every build.
+    // Biggest first. Steel: 300 left, less the 150 aboard the carrier, counted
+    // once, not once for every build.
     expect(
       table.goods.map((one) => [one.symbol, one.left, one.to_buy]),
     ).toEqual([
-      ['steel', 300, 130],
+      ['steel', 300, 150],
       ['water', 30, 30],
       ['zinc', 5, 5],
     ]);
@@ -268,7 +258,7 @@ describe('which builds count', () => {
     expect(table.goods[0].provided).toBe(20);
     expect([table.left_t, table.to_buy_t, table.trips]).toEqual([
       335,
-      165,
+      185,
       null,
     ]);
     expect(togetherTable([]).goods).toEqual([]);
@@ -355,7 +345,7 @@ describe('what the page says about the carrier’s total', () => {
   });
 });
 
-describe('goods the carrier and hold cover', () => {
+describe('goods the carrier covers', () => {
   const good = (over: Record<string, unknown>) => ({
     symbol: 'steel',
     name: 'Steel',
@@ -363,30 +353,26 @@ describe('goods the carrier and hold cover', () => {
     provided: 20,
     left: 80,
     carrier: null,
-    hold: null,
     to_buy: 80,
     ...over,
   });
 
   it('is covered when something is known and nothing is left to buy', () => {
-    expect(isCovered(good({ carrier: 80, hold: 0, to_buy: 0 }))).toBe(true);
-    expect(isCovered(good({ carrier: 50, hold: 30, to_buy: 0 }))).toBe(true);
-    expect(isCovered(good({ carrier: null, hold: 80, to_buy: 0 }))).toBe(true);
+    expect(isCovered(good({ carrier: 80, to_buy: 0 }))).toBe(true);
+    expect(isCovered(good({ carrier: 95, to_buy: 0 }))).toBe(true);
   });
 
   it('is not covered while any of it is still to buy', () => {
-    expect(isCovered(good({ carrier: 79, hold: 0, to_buy: 1 }))).toBe(false);
+    expect(isCovered(good({ carrier: 79, to_buy: 1 }))).toBe(false);
   });
 
-  it('is not covered when neither the carrier nor the hold is known', () => {
+  it('is not covered when the carrier is not known', () => {
     expect(isCovered(good({}))).toBe(false);
     expect(isCovered(good({ to_buy: 0 }))).toBe(false);
   });
 
   it('is not covered when nothing is left, since that good is delivered', () => {
-    expect(isCovered(good({ left: 0, carrier: 10, hold: 0, to_buy: 0 }))).toBe(
-      false,
-    );
+    expect(isCovered(good({ left: 0, carrier: 10, to_buy: 0 }))).toBe(false);
   });
 });
 
@@ -398,7 +384,6 @@ describe('what the member types for their carrier', () => {
     provided: 0,
     left: 100,
     carrier,
-    hold: null,
     to_buy: 100,
   });
   const goods = [good('steel', null, 'Steel'), good('titanium', 300)];
@@ -639,7 +624,6 @@ describe("one column for each of the member's carriers", () => {
     provided: 0,
     left,
     carrier: Object.values(by_carrier).reduce((a, b) => a + b, 0),
-    hold: null,
     to_buy: Math.max(
       0,
       left - Object.values(by_carrier).reduce((a, b) => a + b, 0),

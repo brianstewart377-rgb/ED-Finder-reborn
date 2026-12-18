@@ -149,7 +149,9 @@ def two_builds(database):
 
 def test_each_build_shows_what_the_game_says_is_left_newest_first(database):
     site, first, second, answer = two_builds(database)
-    assert answer["hold_size_t"] == 257 and answer["carrier_at"] is None and answer["hold_at"] is None
+    assert answer["hold_size_t"] == 257 and answer["carrier_at"] is None
+    # What is in the hold is not part of the answer (it was, until December 2026).
+    assert "hold_at" not in answer
     older, newer = answer["builds"][1], answer["builds"][0]
     # Newest reading first: EDDI's other depot, with no docking seen, so unnamed.
     assert newer["market_id"] == second["MarketID"] and newer["site_name"] is None
@@ -162,8 +164,8 @@ def test_each_build_shows_what_the_game_says_is_left_newest_first(database):
         assert [good["left"] for good in build["needs"]["goods"]] == sorted(left.values(), reverse=True)
         # Names are the game's own, from the commodity list.
         assert all(good["name"] == names_of(depot)[good["symbol"]] for good in build["needs"]["goods"])
-        # Nothing known of the carrier or the hold: nothing taken off.
-        assert all(good["carrier"] is None and good["hold"] is None and good["to_buy"] == good["left"]
+        # Nothing known of the carrier: nothing taken off.
+        assert all(good["carrier"] is None and "hold" not in good and good["to_buy"] == good["left"]
                    for good in build["needs"]["goods"])
         assert build["needs"]["left_t"] == sum(left.values()) == build["needs"]["to_buy_t"]
         assert build["needs"]["trips"] == math.ceil(sum(left.values()) / 257)
@@ -289,7 +291,10 @@ def test_a_build_the_game_marks_complete_drops_off(database):
     assert after["together"] == {"goods": [], "left_t": 0, "to_buy_t": 0, "trips": None, "delivered": []}
 
 
-def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(database):
+def test_the_carrier_is_taken_off_once_and_never_below_nothing_and_the_hold_is_not_counted(database):
+    """What is in the hold is not counted or shown: the owner had that taken
+    out. A ship row may still say what a hold held (the columns are there, and
+    one build wrote them); it is left alone and not read."""
     first, second = depot_lists()
     left = left_of(first)
     biggest, *_, smallest = sorted(left, key=lambda symbol: (-left[symbol], symbol))
@@ -301,10 +306,10 @@ def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(dat
         "INSERT INTO v3_private.haul_carrier_stock (owner_account_id, carrier_id, symbol, tonnes, source, source_at) "
         "VALUES (%s, %s, %s, %s, 'market', now()), (%s, %s, %s, %s, 'market', now())",
         (MINE, carrier_id, biggest, left[biggest] // 2, MINE, carrier_id, smallest, left[smallest] + 5))
-    # In the hold: the smallest need again.
+    # In the hold, by a row from when that was kept: some of the biggest need.
     database.execute(
         "INSERT INTO v3_private.haul_ship (owner_account_id, hold, hold_at) VALUES (%s, %s, now())",
-        (MINE, '[{"symbol": "%s", "tonnes": %d}]' % (smallest, left[smallest])))
+        (MINE, '[{"symbol": "%s", "tonnes": 10}]' % biggest))
 
     site = the_site()
 
@@ -315,50 +320,23 @@ def test_the_carrier_and_the_hold_are_taken_off_once_and_never_below_nothing(dat
         return (await haul(client)).json()
 
     answer = session(database, scenario)
-    assert answer["carrier_at"] is not None and answer["hold_at"] is not None and answer["hold_size_t"] is None
+    assert answer["carrier_at"] is not None and "hold_at" not in answer and answer["hold_size_t"] is None
     build = next(build for build in answer["builds"] if build["market_id"] == site["id"])
     goods = {good["symbol"]: good for good in build["needs"]["goods"]}
-    assert (goods[biggest]["carrier"], goods[biggest]["hold"], goods[biggest]["to_buy"]) == (
-        left[biggest] // 2, 0, left[biggest] - left[biggest] // 2)
+    # Only the carrier is taken off: not the 10 t in the hold.
+    assert left[biggest] // 2 >= 10
+    assert (goods[biggest]["carrier"], goods[biggest]["to_buy"]) == (
+        left[biggest] // 2, left[biggest] - left[biggest] // 2)
     assert goods[smallest]["to_buy"] == 0
     others = [good for symbol, good in goods.items() if symbol not in (biggest, smallest)]
-    assert all(good["carrier"] == 0 and good["hold"] == 0 and good["to_buy"] == good["left"] for good in others)
+    assert all(good["carrier"] == 0 and "hold" not in good and good["to_buy"] == good["left"] for good in others)
     # No hold size yet: no trips.
     assert build["needs"]["trips"] is None
-    # Together, the carrier and the hold count once, against the summed need.
+    # Together, the carrier counts once, against the summed need.
     together = {good["symbol"]: good for good in answer["together"]["goods"]}
     assert together[biggest]["to_buy"] == max(
         0, together[biggest]["left"] - left[biggest] // 2)
     assert answer["together"]["to_buy_t"] == sum(good["to_buy"] for good in together.values())
-
-
-def test_what_the_games_cargo_line_says_is_in_the_hold_is_taken_off_what_is_still_to_buy(database):
-    """The whole way: the game's Cargo line, sent as the plugin sends it, is
-    the hold the page counts. A later line that gives only a count takes the
-    hold away again, and the page then says nothing of it."""
-    first, _ = depot_lists()
-    left = left_of(first)
-    biggest = max(left, key=lambda symbol: (left[symbol], symbol))
-    site = the_site()
-    aboard = {"timestamp": "2025-04-11T10:05:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 100,
-              "Inventory": [{"Name": biggest, "Count": 100, "Stolen": 0}]}
-    changed = {"timestamp": "2025-04-11T10:20:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 40}
-
-    async def scenario(client, key):
-        await send(client, key, [docked_at(site, "2025-04-11T09:59:00Z"),
-                                 on_the_site(first, site, "2025-04-11T10:00:00Z"), aboard])
-        with_hold = (await haul(client)).json()
-        await send(client, key, [changed])
-        return with_hold, (await haul(client)).json()
-
-    with_hold, without = session(database, scenario)
-    assert with_hold["hold_at"].startswith("2025-04-11T10:05:00")
-    goods = {good["symbol"]: good for good in with_hold["builds"][0]["needs"]["goods"]}
-    assert (goods[biggest]["hold"], goods[biggest]["to_buy"]) == (100, left[biggest] - 100)
-    assert all(good["hold"] == 0 for symbol, good in goods.items() if symbol != biggest)
-    assert without["hold_at"] is None
-    assert all(good["hold"] is None and good["to_buy"] == good["left"]
-               for good in without["builds"][0]["needs"]["goods"])
 
 
 def test_each_carrier_has_its_own_figures_and_they_add_up_to_the_one_the_page_counts(database):
@@ -874,11 +852,11 @@ def test_a_good_the_site_has_all_of_is_listed_as_delivered_and_never_counted():
         {"symbol": "copper", "required": 30, "provided": 45},
         {"symbol": "unused", "required": 0, "provided": 0},
     ]
-    made = builds.table(needs, {"steel": "Steel", "copper": "Copper"}, {"aluminium": 10}, {}, 100)
+    made = builds.table(needs, {"steel": "Steel", "copper": "Copper"}, {"aluminium": 10}, 100)
     assert [good.symbol for good in made.goods] == ["aluminium"]
     assert [(good.symbol, good.name, good.required, good.left, good.to_buy) for good in made.delivered] == [
         ("copper", "Copper", 30, 0, 0), ("steel", "Steel", 100, 0, 0)]
-    assert all(good.carrier is None and good.hold is None for good in made.delivered)
+    assert all(good.carrier is None for good in made.delivered)
     assert (made.left_t, made.to_buy_t) == (30, 20)
 
 
@@ -902,5 +880,5 @@ def test_a_good_never_counts_more_delivered_than_needed_when_added_up():
     first, second = depot_lists()
     one, two = readings.reading_of(first).needs, readings.reading_of(second).needs
     over = [dict(need, provided=need["required"] + 100) for need in one]
-    together = builds.table(builds.added_up([over, two]), {}, None, None, None)
+    together = builds.table(builds.added_up([over, two]), {}, None, None)
     assert {good.symbol: good.left for good in together.goods} == left_of(second)

@@ -44,7 +44,6 @@
     saveChoices,
     saveSystemKey,
     showsCarrier,
-    showsHold,
     siteType,
     STALE_AFTER_DAYS,
     systemGroups,
@@ -154,10 +153,9 @@
   // Two or more commanders with a hold size of their own: trips are counted
   // at each one's hold instead of at the one the account has.
   const ownHolds = $derived(commanderHolds(answer?.commanders));
-  const holdColumn = $derived(table ? showsHold(table) : false);
-  // Until the carrier or the hold is known, still to buy is still needed:
-  // one column says it.
-  const buyColumn = $derived(carrierColumn || holdColumn);
+  // Until a carrier is known, still to buy is still needed: one column says
+  // it.
+  const buyColumn = $derived(carrierColumn);
   // Whether anything is left to buy of what is being looked at.
   const somethingToBuy = $derived(
     table ? table.goods.some((good) => good.to_buy > 0) : false,
@@ -615,7 +613,7 @@
               )}.
             {:else}
               The builds you have ticked on the left, added up. What is on your
-              carrier and in your hold is counted once.
+              carrier is counted once.
             {/if}
           </p>
           {#if table.goods.length === 0}
@@ -664,9 +662,6 @@
                             >{tonnes(onlyCarrierRoom)} free</span
                           >{/if}</th
                       >{/if}
-                    {#if holdColumn}<th scope="col" class="haul-head-plain"
-                        >In your hold</th
-                      >{/if}
                     {#if buyColumn}<th scope="col" class="haul-head-plain"
                         >Still to buy</th
                       >{/if}
@@ -709,11 +704,6 @@
                           data-label="On your carrier"
                           >{tonnes(good.carrier ?? 0)}</td
                         >{/if}
-                      {#if holdColumn}<td
-                          class="haul-cell-hold"
-                          class:haul-cell-none={(good.hold ?? 0) === 0}
-                          data-label="In your hold">{tonnes(good.hold ?? 0)}</td
-                        >{/if}
                       {#if buyColumn}<td
                           class="haul-cell-buy"
                           data-label="Still to buy">{tonnes(good.to_buy)}</td
@@ -735,7 +725,6 @@
                         >{tonnes(0)}</td
                       >
                       {#each carrierSlots as slot (slot)}<td></td>{/each}
-                      {#if holdColumn}<td></td>{/if}
                       {#if buyColumn}<td></td>{/if}
                     </tr>
                   {/each}
@@ -749,7 +738,6 @@
                       data-testid="haul-left-total">{tonnes(table.left_t)}</td
                     >
                     {#each carrierSlots as slot (slot)}<td></td>{/each}
-                    {#if holdColumn}<td></td>{/if}
                     {#if buyColumn}<td
                         class="haul-cell-buy"
                         data-label="Still to buy"
@@ -765,12 +753,11 @@
                 {#if table.goods.some((good) => isCovered(good) && !isSplit(good, splitCarriers))}<span
                     class="haul-mark haul-mark-covered">Covered</span
                   >
-                  your carrier and hold already hold all that is left.{/if}
+                  your carrier already holds all that is left.{/if}
                 {#if table.goods.some( (good) => isSplit(good, splitCarriers) )}<span
                     class="haul-mark haul-mark-split">Split</span
                   >
-                  no one carrier holds all of it, but your carriers and hold together
-                  do.{/if}
+                  no one carrier holds all of it, but your carriers together do.{/if}
                 {#if (table.delivered?.length ?? 0) > 0}<span
                     class="haul-mark haul-mark-delivered">Delivered</span
                   >
@@ -809,12 +796,12 @@
               {:else}
                 Trips are counted once Haul knows your ship's hold size.
               {/if}
-              {#if !carrierColumn && !holdColumn}
-                Your carrier and your hold are not taken off yet. Your carrier
-                appears once Haul has its list of goods: in EDMC's Settings, on
-                the Configuration tab, switch on "Enable Fleetcarrier CAPI
-                Queries", then open Carrier Management in the game. Or type what
-                its cargo screen shows, below.
+              {#if !carrierColumn}
+                Your carrier is not taken off yet. It appears once Haul has its
+                list of goods: in EDMC's Settings, on the Configuration tab,
+                switch on "Enable Fleetcarrier CAPI Queries", then open Carrier
+                Management in the game. Or type what its cargo screen shows,
+                below.
               {/if}
             </p>
           {/if}
@@ -837,8 +824,8 @@
             >
               {#if loadTable.to_buy_t === 0}
                 <p class="state-copy" data-testid="haul-where-load-nothing">
-                  Nothing to buy for this load: your carriers and your hold
-                  already have what {loadBuilds.length === 1
+                  Nothing to buy for this load: your carriers already have what {loadBuilds.length ===
+                  1
                     ? 'this site still needs'
                     : 'these sites still need'}.
                 </p>
@@ -848,8 +835,8 @@
                     ? 'the site'
                     : `the ${loadBuilds.length} sites`} in the load: {loadBuilds
                     .map((build) => buildNames(build).site)
-                    .join(', ')}. What all your carriers and your hold already
-                  have is taken off.
+                    .join(', ')}. What all your carriers already have is taken
+                  off.
                 </p>
                 {#key loadBuilds.map((build) => build.market_id).join(',')}
                   <WhereToBuy
@@ -1283,9 +1270,6 @@
     .haul-cell-buy {
       order: 2;
       font-weight: 700;
-    }
-    .haul-cell-hold {
-      order: 3;
     }
     .haul-cell-carrier {
       order: 4;

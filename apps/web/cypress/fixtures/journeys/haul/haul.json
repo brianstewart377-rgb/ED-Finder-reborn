@@ -1,7 +1,6 @@
 {
   "hold_size_t": null,
   "hold_size_at": null,
-  "hold_at": null,
   "carrier_at": "2026-12-14T21:20:40Z",
   "builds": [
     {
@@ -21,7 +20,6 @@
             "provided": 0,
             "left": 4368,
             "carrier": 500,
-            "hold": null,
             "to_buy": 3868,
             "by_carrier": {
               "3700000011": 300,
@@ -35,7 +33,6 @@
             "provided": 2288,
             "left": 4302,
             "carrier": 40,
-            "hold": null,
             "to_buy": 4262,
             "by_carrier": {
               "3700000011": 40,
@@ -49,7 +46,6 @@
             "provided": 1240,
             "left": 4150,
             "carrier": 0,
-            "hold": null,
             "to_buy": 4150,
             "by_carrier": {
               "3700000011": 0,
@@ -63,7 +59,6 @@
             "provided": 8,
             "left": 1703,
             "carrier": 0,
-            "hold": null,
             "to_buy": 1703,
             "by_carrier": {
               "3700000011": 0,
@@ -77,7 +72,6 @@
             "provided": 0,
             "left": 515,
             "carrier": 0,
-            "hold": null,
             "to_buy": 515,
             "by_carrier": {
               "3700000011": 0,
@@ -91,7 +85,6 @@
             "provided": 0,
             "left": 502,
             "carrier": 0,
-            "hold": null,
             "to_buy": 502,
             "by_carrier": {
               "3700000011": 0,
@@ -105,7 +98,6 @@
             "provided": 0,
             "left": 234,
             "carrier": 0,
-            "hold": null,
             "to_buy": 234,
             "by_carrier": {
               "3700000011": 0,
@@ -119,7 +111,6 @@
             "provided": 0,
             "left": 107,
             "carrier": 0,
-            "hold": null,
             "to_buy": 107,
             "by_carrier": {
               "3700000011": 0,
@@ -133,7 +124,6 @@
             "provided": 0,
             "left": 91,
             "carrier": 0,
-            "hold": null,
             "to_buy": 91,
             "by_carrier": {
               "3700000011": 0,
@@ -147,7 +137,6 @@
             "provided": 263,
             "left": 87,
             "carrier": 0,
-            "hold": null,
             "to_buy": 87,
             "by_carrier": {
               "3700000011": 0,
@@ -161,7 +150,6 @@
             "provided": 0,
             "left": 71,
             "carrier": 0,
-            "hold": null,
             "to_buy": 71,
             "by_carrier": {
               "3700000011": 0,
@@ -175,7 +163,6 @@
             "provided": 0,
             "left": 51,
             "carrier": 0,
-            "hold": null,
             "to_buy": 51,
             "by_carrier": {
               "3700000011": 0,
@@ -189,7 +176,6 @@
             "provided": 0,
             "left": 20,
             "carrier": 0,
-            "hold": null,
             "to_buy": 20,
             "by_carrier": {
               "3700000011": 0,
@@ -208,7 +194,6 @@
             "provided": 513,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -219,7 +204,6 @@
             "provided": 63,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -230,7 +214,6 @@
             "provided": 13,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -241,7 +224,6 @@
             "provided": 12,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -252,7 +234,6 @@
             "provided": 717,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -263,7 +244,6 @@
             "provided": 37,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           }
@@ -287,7 +267,6 @@
             "provided": 3785,
             "left": 1707,
             "carrier": 0,
-            "hold": null,
             "to_buy": 1707,
             "by_carrier": {
               "3700000011": 0,
@@ -301,7 +280,6 @@
             "provided": 330,
             "left": 216,
             "carrier": 0,
-            "hold": null,
             "to_buy": 216,
             "by_carrier": {
               "3700000011": 0,
@@ -315,7 +293,6 @@
             "provided": 152,
             "left": 194,
             "carrier": 0,
-            "hold": null,
             "to_buy": 194,
             "by_carrier": {
               "3700000011": 0,
@@ -334,7 +311,6 @@
             "provided": 483,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -345,7 +321,6 @@
             "provided": 4439,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -356,7 +331,6 @@
             "provided": 62,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -367,7 +341,6 @@
             "provided": 248,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -378,7 +351,6 @@
             "provided": 93,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -389,7 +361,6 @@
             "provided": 48,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -400,7 +371,6 @@
             "provided": 1848,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -411,7 +381,6 @@
             "provided": 13,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -422,7 +391,6 @@
             "provided": 12,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -433,7 +401,6 @@
             "provided": 500,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -444,7 +411,6 @@
             "provided": 20,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -455,7 +421,6 @@
             "provided": 66,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -466,7 +431,6 @@
             "provided": 6605,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -477,7 +441,6 @@
             "provided": 115,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -488,7 +451,6 @@
             "provided": 715,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           },
@@ -499,7 +461,6 @@
             "provided": 36,
             "left": 0,
             "carrier": null,
-            "hold": null,
             "to_buy": 0,
             "by_carrier": {}
           }
@@ -516,7 +477,6 @@
         "provided": 5025,
         "left": 5857,
         "carrier": 0,
-        "hold": null,
         "to_buy": 5857,
         "by_carrier": {
           "3700000011": 0,
@@ -530,7 +490,6 @@
         "provided": 4439,
         "left": 4368,
         "carrier": 500,
-        "hold": null,
         "to_buy": 3868,
         "by_carrier": {
           "3700000011": 300,
@@ -544,7 +503,6 @@
         "provided": 8893,
         "left": 4302,
         "carrier": 40,
-        "hold": null,
         "to_buy": 4262,
         "by_carrier": {
           "3700000011": 40,
@@ -558,7 +516,6 @@
         "provided": 1856,
         "left": 1703,
         "carrier": 0,
-        "hold": null,
         "to_buy": 1703,
         "by_carrier": {
           "3700000011": 0,
@@ -572,7 +529,6 @@
         "provided": 500,
         "left": 515,
         "carrier": 0,
-        "hold": null,
         "to_buy": 515,
         "by_carrier": {
           "3700000011": 0,
@@ -586,7 +542,6 @@
         "provided": 483,
         "left": 502,
         "carrier": 0,
-        "hold": null,
         "to_buy": 502,
         "by_carrier": {
           "3700000011": 0,
@@ -600,7 +555,6 @@
         "provided": 415,
         "left": 281,
         "carrier": 0,
-        "hold": null,
         "to_buy": 281,
         "by_carrier": {
           "3700000011": 0,
@@ -614,7 +568,6 @@
         "provided": 248,
         "left": 234,
         "carrier": 0,
-        "hold": null,
         "to_buy": 234,
         "by_carrier": {
           "3700000011": 0,
@@ -628,7 +581,6 @@
         "provided": 843,
         "left": 216,
         "carrier": 0,
-        "hold": null,
         "to_buy": 216,
         "by_carrier": {
           "3700000011": 0,
@@ -642,7 +594,6 @@
         "provided": 115,
         "left": 107,
         "carrier": 0,
-        "hold": null,
         "to_buy": 107,
         "by_carrier": {
           "3700000011": 0,
@@ -656,7 +607,6 @@
         "provided": 93,
         "left": 91,
         "carrier": 0,
-        "hold": null,
         "to_buy": 91,
         "by_carrier": {
           "3700000011": 0,
@@ -670,7 +620,6 @@
         "provided": 66,
         "left": 71,
         "carrier": 0,
-        "hold": null,
         "to_buy": 71,
         "by_carrier": {
           "3700000011": 0,
@@ -684,7 +633,6 @@
         "provided": 48,
         "left": 51,
         "carrier": 0,
-        "hold": null,
         "to_buy": 51,
         "by_carrier": {
           "3700000011": 0,
@@ -698,7 +646,6 @@
         "provided": 20,
         "left": 20,
         "carrier": 0,
-        "hold": null,
         "to_buy": 20,
         "by_carrier": {
           "3700000011": 0,
@@ -717,7 +664,6 @@
         "provided": 125,
         "left": 0,
         "carrier": null,
-        "hold": null,
         "to_buy": 0,
         "by_carrier": {}
       },
@@ -728,7 +674,6 @@
         "provided": 26,
         "left": 0,
         "carrier": null,
-        "hold": null,
         "to_buy": 0,
         "by_carrier": {}
       },
@@ -739,7 +684,6 @@
         "provided": 24,
         "left": 0,
         "carrier": null,
-        "hold": null,
         "to_buy": 0,
         "by_carrier": {}
       },
@@ -750,7 +694,6 @@
         "provided": 1432,
         "left": 0,
         "carrier": null,
-        "hold": null,
         "to_buy": 0,
         "by_carrier": {}
       },
@@ -761,7 +704,6 @@
         "provided": 73,
         "left": 0,
         "carrier": null,
-        "hold": null,
         "to_buy": 0,
         "by_carrier": {}
       }

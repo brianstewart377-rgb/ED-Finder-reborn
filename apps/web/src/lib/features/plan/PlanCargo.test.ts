@@ -73,7 +73,6 @@ function haulAt(hold: number | null): HaulAnswer {
   return {
     hold_size_t: hold,
     hold_size_at: hold ? '2026-06-04T18:54:51Z' : null,
-    hold_at: null,
     carrier_at: null,
     builds: [],
     together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },

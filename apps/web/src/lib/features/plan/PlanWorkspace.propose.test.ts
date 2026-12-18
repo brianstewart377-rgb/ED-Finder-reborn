@@ -87,7 +87,6 @@ beforeEach(() => {
   vi.mocked(getHaul).mockResolvedValue({
     hold_size_t: 784,
     hold_size_at: '2026-12-01T10:00:00Z',
-    hold_at: null,
     carrier_at: null,
     builds: [],
     together: { goods: [], left_t: 0, to_buy_t: 0, trips: null },

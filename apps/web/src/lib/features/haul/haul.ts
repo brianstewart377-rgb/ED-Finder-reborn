@@ -93,8 +93,8 @@ export function asOf(
   return `as of ${when}, ${clock}`;
 }
 
-/** Whether the carrier's or the hold's column has anything to show: until
- * their figures are known, every good's is empty. */
+/** Whether the carrier's column has anything to show: until its figures are
+ * known, every good's is empty. */
 export function showsCarrier(table: HaulTable): boolean {
   return table.goods.some(
     (good) => good.carrier !== null && good.carrier !== undefined,
@@ -160,13 +160,11 @@ export function typedFigures(
   return { figures, unreadable };
 }
 
-/** Whether the carrier and the hold already hold all that is left of a good.
+/** Whether the member's carriers already hold all that is left of a good.
  * Never true before their figures are known, and never for a good with
  * nothing left (that one is delivered). */
 export function isCovered(good: HaulGood): boolean {
-  const known =
-    (good.carrier !== null && good.carrier !== undefined) ||
-    (good.hold !== null && good.hold !== undefined);
+  const known = good.carrier !== null && good.carrier !== undefined;
   return known && good.left > 0 && good.to_buy === 0;
 }
 
@@ -263,7 +261,7 @@ export function onCarrier(good: HaulGood, carrier: HaulCarrier): number {
   return good.by_carrier?.[carrier.carrier_id] ?? 0;
 }
 
-/** A good that is covered, but only by both carriers (and maybe the hold):
+/** A good that is covered, but only by both carriers:
  * no one carrier holds all that is left of it, and more than one holds some.
  * The page tags it so a member knows it takes a stop at each carrier. */
 export function isSplit(
@@ -275,12 +273,6 @@ export function isSplit(
   return (
     held.filter((tonnes) => tonnes > 0).length >= 2 &&
     Math.max(...held) < good.left
-  );
-}
-
-export function showsHold(table: HaulTable): boolean {
-  return table.goods.some(
-    (good) => good.hold !== null && good.hold !== undefined,
   );
 }
 
@@ -683,8 +675,8 @@ export type SearchMemory = number | 'together' | 'load';
 
 /** What some builds still need, added up good by good as the site adds up
  * the builds being counted: what is left of a good is the sum of what is
- * left at each build, and what the carriers and the hold already have of it
- * is taken off once. Used for the sites of a carrier load, which the page
+ * left at each build, and what the carriers already have of it is taken off
+ * once. Used for the sites of a carrier load, which the page
  * picks itself. */
 export function togetherTable(builds: readonly HaulBuild[]): HaulTable {
   const goods = new Map<string, HaulGood>();
@@ -702,7 +694,7 @@ export function togetherTable(builds: readonly HaulBuild[]): HaulTable {
   }
   const list = [...goods.values()].map((good) => ({
     ...good,
-    to_buy: Math.max(0, good.left - (good.carrier ?? 0) - (good.hold ?? 0)),
+    to_buy: Math.max(0, good.left - (good.carrier ?? 0)),
   }));
   list.sort(
     (a, b) =>
