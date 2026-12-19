@@ -800,4 +800,73 @@ describe('What a member does on the Haul page', () => {
     cy.get('body').type('{esc}');
     cy.get('[data-testid=haul-where-panel]').should('not.exist');
   });
+
+  it('removes a build that was demolished in the game, in two presses', () => {
+    // The game writes nothing when a site is demolished, so the member takes
+    // it off the list. The smaller of the two builds is the one to go.
+    const GOING = 3963439106;
+    const STAYING = 3954301442;
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const staying = answer.builds.find(
+        (build: { market_id: number }) => build.market_id === STAYING,
+      );
+      const going = answer.builds.find(
+        (build: { market_id: number }) => build.market_id === GOING,
+      );
+      let removed = false;
+      // Once it is removed, the site answers with the other build alone.
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, (request) =>
+        request.reply(
+          removed
+            ? { ...answer, builds: [staying], together: staying.needs }
+            : answer,
+        ),
+      );
+      cy.intercept('DELETE', `/api/v1/haul/builds/${GOING}`, (request) => {
+        removed = true;
+        request.reply({
+          market_id: GOING,
+          removed_at: new Date(AN_HOUR_AFTER).toISOString(),
+        });
+      }).as('removed');
+      // Nothing to remove while the builds are added up together.
+      cy.get('[data-testid=haul-remove]').should('not.exist');
+      cy.get('[data-testid=haul-system-select]').select(going.system_id64);
+      cy.get(`[data-testid=haul-build-${GOING}]`).click();
+      // First press: open it. Until then the button that removes is not
+      // shown. The browser itself is asked: Cypress's own "visible" does not
+      // know that a shut <details> hides what is in it.
+      const shown = ($button: JQuery<HTMLElement>): boolean =>
+        $button[0].checkVisibility();
+      cy.get('[data-testid=haul-remove]').should('not.have.attr', 'open');
+      cy.get('[data-testid=haul-remove-yes]').should(($button) => {
+        expect(shown($button), 'the button shows while it is shut').to.equal(
+          false,
+        );
+      });
+      cy.get('[data-testid=haul-remove] summary').click();
+      // It says what it does before it does it.
+      cy.get('[data-testid=haul-remove]')
+        .contains('if you dock at the site again it comes back by itself')
+        .should('be.visible');
+      // Second press: it goes, and the page is on what is left.
+      cy.get('[data-testid=haul-remove-yes]')
+        .should(($button) => {
+          expect(shown($button), 'the button shows once it is open').to.equal(
+            true,
+          );
+        })
+        .click();
+      cy.wait('@removed');
+      cy.get(`[data-testid=haul-build-${GOING}]`).should('not.exist');
+      cy.get(`[data-testid=haul-build-${STAYING}]`).should('be.visible');
+      cy.get('[data-testid=haul-remove]').should('not.exist');
+      cy.get('[data-testid=haul-left-total]').should(
+        'contain.text',
+        `${staying.needs.left_t.toLocaleString('en-GB')} t`,
+      );
+    });
+  });
 });

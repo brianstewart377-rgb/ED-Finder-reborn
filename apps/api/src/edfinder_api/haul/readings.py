@@ -232,7 +232,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     transaction. The events need not be in order; they are taken by time.
     ``journal_fid`` is the commander the plugin sent the batch as: the owner of
     any carrier the batch's status lines and carrier lists are about."""
-    from . import carrier, claims  # these take their helpers from this module
+    from . import carrier, claims, removed  # these take their helpers from this module
 
     outcome = Outcome(received=len(events))
     timed = []
@@ -249,6 +249,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     timed.sort(key=lambda item: (item[0], item[1]))
 
     docked = site_of(docked_before)
+    # When the member removed each build from their list; read at the batch's first list.
+    gone: Optional[dict[int, datetime]] = None
     at_carrier = carrier.carrier_dock(docked_before)
     # The member's carriers: those named before, and any a status line in this
     # batch names, wherever in the batch it comes.
@@ -365,6 +367,12 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.reasons.append("event %d: %s" % (position, refused))
             continue
         site = docked if docked is not None and docked.market_id == reading.market_id else None
+        if gone is None:
+            gone = await removed.removed(conn, account_id)
+        if reading.market_id in gone and reading.read_at > gone[reading.market_id]:
+            # The member removed this build from their list, and has docked at it since.
+            await removed.put_back(conn, account_id, reading.market_id, reading.read_at)
+            del gone[reading.market_id]
         if await _keep(conn, account_id, reading, site):
             outcome.kept += 1
         else:

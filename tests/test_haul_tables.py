@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "sql" / "v3" / "migrations" / "034_v3_haul_tables.sql"
 CLAIM_MIGRATION = ROOT / "sql" / "v3" / "migrations" / "037_v3_haul_system_claim.sql"
 COMMANDER_SHIP_MIGRATION = ROOT / "sql" / "v3" / "migrations" / "040_v3_haul_commander_ship.sql"
+BUILD_REMOVED_MIGRATION = ROOT / "sql" / "v3" / "migrations" / "041_v3_haul_build_removed.sql"
 
 TABLES = {
     ("v3_vocab", "commodity"),
@@ -46,10 +47,11 @@ TABLES = {
 }
 
 
-# The tables later migrations added (037, 038 and 040); the nine above are 034's.
+# The tables later migrations added (037, 038, 040 and 041); the nine above are 034's.
 CLAIM_TABLE = ("v3_private", "haul_system_claim")
 COMMANDER_SHIP_TABLE = ("v3_private", "haul_commander_ship")
-LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link"), COMMANDER_SHIP_TABLE}
+BUILD_REMOVED_TABLE = ("v3_private", "haul_build_removed")
+LATER_TABLES = {CLAIM_TABLE, ("v3_private", "haul_frontier_link"), COMMANDER_SHIP_TABLE, BUILD_REMOVED_TABLE}
 
 
 def code_of(text: str) -> str:
@@ -280,3 +282,56 @@ def test_a_commanders_hold_size_comes_with_its_time_and_there_is_one_row_for_eac
     # Only an account that exists can have one.
     with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
         connection.execute(insert, (uuid.uuid4(), "F1000011", 257, "2026-06-04T18:54:51Z"))
+
+
+# -- migration 041: the builds a member has removed from their list ---------------------------
+
+
+def test_migration_041_only_creates_the_removed_builds_table():
+    text = BUILD_REMOVED_MIGRATION.read_text(encoding="utf-8")
+    assert text.lstrip().startswith("--")
+    assert "\nBEGIN;\n" in text and text.rstrip().endswith("COMMIT;")
+    assert "SET LOCAL lock_timeout = '5s';" in text
+    assert b"\r\n" not in BUILD_REMOVED_MIGRATION.read_bytes()
+    statements = [" ".join(part.split()) for part in code_of(text).split(";") if part.strip()]
+    allowed = ("BEGIN", "COMMIT", "SET LOCAL lock_timeout", "CREATE TABLE IF NOT EXISTS ", "COMMENT ON TABLE ")
+    for statement in statements:
+        assert statement.startswith(allowed), statement
+    for word in ("INSERT", "UPDATE", "DELETE", "TRUNCATE", "DROP", "ALTER", "COPY", "SELECT"):
+        assert not re.search(r"\b%s\b" % word, code_of(text)), word
+    assert re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)\.(\w+)", text) == [BUILD_REMOVED_TABLE]
+
+
+def test_migration_041_makes_an_empty_private_table_and_can_run_again(pi):
+    count = "SELECT count(*) FROM v3_private.haul_build_removed"
+    assert pi.one(count) == (0,)
+    finder_seed.apply_migration(pi.connection, 41)
+    assert pi.one(count) == (0,)
+    # In a schema the nightly small backup takes: it takes v3_identity and v3_private whole.
+    assert pi.one(
+        "SELECT table_schema FROM information_schema.tables WHERE table_name = 'haul_build_removed'"
+    ) == ("v3_private",)
+
+
+def test_a_removed_build_is_one_row_for_a_member_and_a_site_and_has_its_time(pi):
+    connection = pi.connection
+    account, other = uuid.uuid4(), uuid.uuid4()
+    for one in (account, other):
+        connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (one,))
+    insert = ("INSERT INTO v3_private.haul_build_removed (owner_account_id, market_id, removed_at) "
+              "VALUES (%s, %s, %s)")
+    connection.execute(insert, (account, 3700000101, "2026-12-10T12:00:00Z"))
+    # Another site of the same member, and the same site for another member, have rows of their own.
+    connection.execute(insert, (account, 3700000102, "2026-12-10T12:00:00Z"))
+    connection.execute(insert, (other, 3700000101, "2026-12-11T12:00:00Z"))
+    # But not a second row for the same member and site.
+    with pytest.raises(psycopg.errors.UniqueViolation), connection.transaction():
+        connection.execute(insert, (account, 3700000101, "2026-12-12T12:00:00Z"))
+    # A market number is above nothing, and a removal has its time and its member.
+    for market in (0, -5):
+        with pytest.raises(psycopg.errors.CheckViolation), connection.transaction():
+            connection.execute(insert, (account, market, "2026-12-10T12:00:00Z"))
+    with pytest.raises(psycopg.errors.NotNullViolation), connection.transaction():
+        connection.execute(insert, (account, 3700000103, None))
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
+        connection.execute(insert, (uuid.uuid4(), 3700000103, "2026-12-10T12:00:00Z"))
