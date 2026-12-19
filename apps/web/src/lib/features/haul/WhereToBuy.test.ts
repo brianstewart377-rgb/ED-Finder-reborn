@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -454,7 +455,9 @@ describe('where to buy', () => {
     // The station's own name still opens and closes its goods.
     const toggle = within(
       screen.getByTestId(`haul-station-${row.station.market_id}`),
-    ).getByRole('button');
+    ).getByRole('button', {
+      name: (name) => name.includes(row.station.station_name),
+    });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -604,6 +607,55 @@ describe('where to buy', () => {
     else expect(screen.queryByTestId('haul-not-covered')).toBeNull();
   });
 
+  it("has a one-press copy beside each station's system: at the stops and in the stations table", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>();
+    writeText.mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    // Each stop: the system it is in, to set as a destination.
+    const stops = within(screen.getByTestId('haul-stops'))
+      .getAllByRole('listitem')
+      .filter((item) => item.querySelector('.stop-head'));
+    expect(answer.stops.length).toBeGreaterThan(0);
+    answer.stops.forEach((stop, index) => {
+      expect(stop.station.system_name).toBeTruthy();
+      expect(
+        within(
+          stops[index].querySelector('.stop-head') as HTMLElement,
+        ).getByTestId('copy-text'),
+      ).toHaveAccessibleName(`Copy ${stop.station.system_name}`);
+    });
+    const [first] = answer.stops;
+    await fireEvent.click(
+      within(stops[0].querySelector('.stop-head') as HTMLElement).getByTestId(
+        'copy-text',
+      ),
+    );
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(first.station.system_name),
+    );
+    // Each row of the stations table has one too, for that row's system.
+    const rows = within(screen.getByTestId('haul-stations'))
+      .getAllByRole('row')
+      .filter((row) => row.querySelector('td'));
+    const withCopy = rows.filter((row) =>
+      within(row).queryByTestId('copy-text'),
+    );
+    expect(withCopy.length).toBeGreaterThan(0);
+    for (const row of withCopy) {
+      const name = within(row)
+        .getByTestId('copy-text')
+        .getAttribute('aria-label')
+        ?.replace(/^Copy /u, '');
+      expect(name).toBeTruthy();
+      expect(row).toHaveTextContent(name as string);
+    }
+  });
+
   it('says where the rest of each good the stops miss can be had: in reach, further out, or nowhere', async () => {
     // Three goods the stops leave uncovered, with real stations from the
     // answer: one sold in reach by stations that are not stops, one sold only
@@ -662,6 +714,10 @@ describe('where to buy', () => {
     ).toEqual(elsewhere.map((one) => one.name ?? one.symbol));
 
     const inReach = screen.getByTestId(`haul-elsewhere-${near.symbol}`);
+    // Somewhere else to get it has its system to copy too.
+    expect(within(inReach).getAllByTestId('copy-text')[0]).toHaveAccessibleName(
+      /^Copy .+/u,
+    );
     expect(inReach).toHaveTextContent('19 t');
     expect(inReach).not.toHaveTextContent('None within');
     for (const seller of elsewhere[0].sellers) {

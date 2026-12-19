@@ -18,6 +18,7 @@
     type HaulSellersAnswer,
     type HaulTable,
   } from '$lib/api/client';
+  import CopyText from '$lib/components/CopyText.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import {
     ARRIVAL_CHOICES,
@@ -381,7 +382,12 @@
             <li class:old={stop.station.old}>
               <div class="stop-head">
                 <strong>{stop.station.station_name}</strong>
-                <span>{stop.station.system_name ?? ''}</span>
+                <span
+                  >{stop.station.system_name ??
+                    ''}{#if stop.station.system_name}<CopyText
+                      text={stop.station.system_name}
+                    />{/if}</span
+                >
                 <span>{place(stop.station)}</span>
                 {#if stop.station.old}<small>may be out of date</small>{/if}
               </div>
@@ -439,9 +445,11 @@
                   {#each one.sellers as seller (seller.station.market_id)}
                     <li class="chip" class:short={!seller.enough}>
                       <span
-                        >{stationTitle(seller.station)} · {place(
+                        >{stationTitle(
                           seller.station,
-                        )}</span
+                        )}{#if seller.station.system_name}<CopyText
+                            text={seller.station.system_name}
+                          />{/if} · {place(seller.station)}</span
                       >
                       <strong>{tonnes(seller.supply)} in stock</strong>
                       {#if seller.station.old}<small>may be out of date</small
@@ -536,7 +544,12 @@
                         >and {row.partial} with some</small
                       >{/if}</td
                   >
-                  <td>{row.station.system_name ?? ''}</td>
+                  <td
+                    >{row.station.system_name ??
+                      ''}{#if row.station.system_name}<CopyText
+                        text={row.station.system_name}
+                      />{/if}</td
+                  >
                   <td>{lightYears(row.station.distance_ly)}</td>
                   <td>{lightSeconds(row.station.distance_to_arrival_ls)}</td>
                   <td

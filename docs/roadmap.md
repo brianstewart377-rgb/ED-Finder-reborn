@@ -608,6 +608,16 @@ What was decided on 28 November:
   nothing is looked for: a search of the whole galaxy for every good a far
   outpost lacks is too much for the Pi at one press, and "search near another
   system" is there for that.
+- **A system's name copies in one press (19 December; the owner's ask).**
+  Beside each system's name in Haul there is a small copy icon: one press
+  puts the name on the clipboard, to paste into the game's galaxy map (a
+  route, or a carrier's destination). It is beside the system heading in the
+  list of builds, in one build's title, and in Where to buy beside the system
+  of every stop, of every station in the table, and of every "not at these
+  stops" seller. The icon turns to a tick for a moment. It only copies: in
+  the list it sits inside the heading that ticks the system's builds, and
+  does not tick it. A name in the middle of a sentence has no icon. The part
+  is `$lib/components/CopyText.svelte`, for the other pages to use.
 - **Removing a build that was demolished (19 December; the table waits for
   the owner to apply it).** Haul lists a site until the game's own list for it
   says it is finished or has failed. The game writes nothing at all when a

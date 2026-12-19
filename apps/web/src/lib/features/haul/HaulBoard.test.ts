@@ -796,6 +796,49 @@ describe('the Haul page', () => {
     return answer;
   }
 
+  it("copies a system's name in one press, from its heading and from a build's title, without ticking anything", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>();
+    writeText.mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    const answer = oneSystemRecentAndOld();
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const box = (await screen.findByTestId(
+      'haul-count-system-148100877195',
+    )) as HTMLInputElement;
+    await waitFor(() => expect(api.getHaul).toHaveBeenCalledTimes(2));
+    const heading = box.closest('label') as HTMLElement;
+    const copy = within(heading).getByTestId('copy-text');
+    expect(copy).toHaveAccessibleName('Copy Col 285 Sector BW-U c3-5');
+    await fireEvent.click(copy);
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Col 285 Sector BW-U c3-5'),
+    );
+    // The box the heading belongs to is as it was, and the site is not asked.
+    expect(box.checked).toBe(false);
+    expect(box.indeterminate).toBe(true);
+    expect(api.getHaul).toHaveBeenCalledTimes(2);
+    // The builds added up have no one system to copy in their title.
+    const title = screen.getByRole('heading', {
+      name: /Builds you are counting/u,
+      level: 2,
+    });
+    expect(within(title).queryByTestId('copy-text')).toBeNull();
+    // One build's title does.
+    await fireEvent.click(
+      screen.getByTestId(`haul-build-${answer.builds[0].market_id}`),
+    );
+    const one = document.getElementById('haul-needs-heading') as HTMLElement;
+    writeText.mockClear();
+    await fireEvent.click(within(one).getByTestId('copy-text'));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith('Col 285 Sector BW-U c3-5'),
+    );
+  });
+
   it('puts the builds of one system under a heading that counts them all at once', async () => {
     const answer = oneSystemRecentAndOld();
     const [recentId, oldId] = answer.builds.map((build) => build.market_id);
