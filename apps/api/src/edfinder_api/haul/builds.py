@@ -254,8 +254,12 @@ def state_of(complete: bool, failed: bool) -> str:
 
 async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> list[Site]:
     """Every construction site the member has a reading of, finished ones
-    too, each at its newest reading, newest first."""
-    readings = await conn.fetch(NEWEST_READINGS_SQL, account_id)
+    too, each at its newest reading, newest first. A site the member removed
+    from their list (haul/removed.py) is left out here too."""
+    from . import removed  # as claims is, below
+
+    readings = removed.still_listed(await conn.fetch(NEWEST_READINGS_SQL, account_id),
+                                    await removed.removed(conn, account_id))
     system_names = await _system_names(conn, galaxy_schema, readings)
     found = []
     for row in readings:
@@ -277,8 +281,15 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     ``counted`` (by market id), or all of them when it is None: a member's
     list keeps sites they docked at months ago, and the game says nothing when
     a site is finished unless they were docked there at the time. An id that is
-    not one of the member's open builds is ignored."""
-    readings = await conn.fetch(NEWEST_READINGS_SQL, account_id)
+    not one of the member's open builds is ignored.
+
+    A build the member removed from their list is left out, until the game
+    writes a newer list for it (haul/removed.py): the game says nothing when a
+    site is demolished."""
+    from . import removed  # as claims is, below
+
+    readings = removed.still_listed(await conn.fetch(NEWEST_READINGS_SQL, account_id),
+                                    await removed.removed(conn, account_id))
     open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
 

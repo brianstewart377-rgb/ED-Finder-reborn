@@ -6,6 +6,7 @@ import type {
   CarrierFiguresSaved,
   HaulAnswer,
   HaulBuild,
+  HaulBuildRemoved,
   HaulCarrier,
   HaulCommanderHold,
   HaulGood,
@@ -22,6 +23,7 @@ import type {
   HaulTable,
 } from './generated';
 import {
+  deleteHaulBuild as deleteHaulBuildCall,
   getHaul as getHaulCall,
   getHaulSellers as getHaulSellersCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
@@ -34,6 +36,7 @@ export type {
   CarrierFiguresSaved,
   HaulAnswer,
   HaulBuild,
+  HaulBuildRemoved,
   HaulCarrier,
   HaulCommanderHold,
   HaulGood,
@@ -153,6 +156,19 @@ export const putCarrierStock = async (
   (
     await putHaulCarrierStockCall({
       body: { goods: [...goods] },
+      throwOnError: true,
+    })
+  ).data;
+
+/** Takes one of the member's builds off their Haul list: for a site they
+ * demolished in the game, which the game never tells Haul. Nothing is
+ * deleted, and the build comes back if they dock there again. */
+export const removeHaulBuild = async (
+  marketId: number,
+): Promise<HaulBuildRemoved> =>
+  (
+    await deleteHaulBuildCall({
+      path: { market_id: marketId },
       throwOnError: true,
     })
   ).data;

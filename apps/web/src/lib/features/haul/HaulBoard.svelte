@@ -18,6 +18,7 @@
   import CarrierStockBox from './CarrierStockBox.svelte';
   import HaulSidePanel from './HaulSidePanel.svelte';
   import { fitToWindow } from './pane-height';
+  import RemoveBuild from './RemoveBuild.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import WhereToBuyPanel from './WhereToBuyPanel.svelte';
   import {
@@ -810,6 +811,16 @@
           {/if}
           {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
             <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
+          {/if}
+          {#if chosenBuild}
+            <!-- Shut again when another build is chosen. -->
+            {#key chosenBuild.market_id}
+              <RemoveBuild
+                marketId={chosenBuild.market_id}
+                title={buildTitle(chosenBuild)}
+                onremoved={() => refresh()}
+              />
+            {/key}
           {/if}
           {#if whereOpen && loadTable}
             <!-- Opened from Fill a carrier: the sites of the load alone. -->

@@ -24,6 +24,7 @@ import { tripsText } from './haul';
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
   putCarrierStock: vi.fn(),
+  removeHaulBuild: vi.fn(),
   getHaulSellers: vi.fn(),
   getHaulSellersTogether: vi.fn(),
   autocompleteSystems: vi.fn(),
@@ -2216,6 +2217,84 @@ describe('the Haul page', () => {
       expect(
         await screen.findByTestId('haul-carrier-type-problem'),
       ).toHaveTextContent('Your carrier has not been seen yet.');
+    });
+  });
+
+  describe('removing a build that was demolished in the game', () => {
+    it('is offered for one build only, not for the builds added up', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-remove')).toBeNull();
+    });
+
+    it('takes two presses, removes that build on the site, and asks the site again', async () => {
+      const answer = answerFor(257);
+      const build = answer.builds[1];
+      const [other] = answer.builds;
+      const without: HaulAnswer = {
+        ...answer,
+        builds: [other],
+        together: other.needs,
+      };
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      vi.mocked(api.removeHaulBuild).mockImplementation(async (marketId) => {
+        vi.mocked(api.getHaul).mockResolvedValue(without);
+        return { market_id: marketId, removed_at: new Date().toISOString() };
+      });
+      render(HaulBoard);
+      await showSystemOf(build);
+      await fireEvent.click(
+        screen.getByTestId(`haul-build-${build.market_id}`),
+      );
+      const box = screen.getByTestId('haul-remove');
+      // Shut until it is opened: the button that removes is not in reach.
+      expect(box).not.toHaveAttribute('open');
+      expect(box).toHaveTextContent('Remove this build from my list');
+      expect(box).toHaveTextContent('demolished in the game');
+      expect(box).toHaveTextContent(
+        'if you dock at the site again it comes back by itself',
+      );
+      expect(api.removeHaulBuild).not.toHaveBeenCalled();
+      await fireEvent.click(within(box).getByTestId('haul-remove-yes'));
+      await waitFor(() =>
+        expect(api.removeHaulBuild).toHaveBeenCalledWith(build.market_id),
+      );
+      // The build is gone from the list, and the page is back on what is left.
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId(`haul-build-${build.market_id}`),
+        ).toBeNull(),
+      );
+      await showSystemOf(other);
+      expect(screen.getByTestId(`haul-build-${other.market_id}`)).toBeTruthy();
+      expect(screen.queryByTestId('haul-remove')).toBeNull();
+      expect(screen.getByTestId('haul-left-total')).toHaveTextContent(
+        `${other.needs.left_t.toLocaleString()} t`,
+      );
+    });
+
+    it('says why when the site will not, and leaves the build listed', async () => {
+      const answer = answerFor(257);
+      const build = answer.builds[1];
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      vi.mocked(api.removeHaulBuild).mockRejectedValue(
+        new ApiError(503, `/api/v1/haul/builds/${build.market_id}`, {
+          detail: 'Removing a build is not set up on the site yet.',
+        }),
+      );
+      render(HaulBoard);
+      await showSystemOf(build);
+      await fireEvent.click(
+        screen.getByTestId(`haul-build-${build.market_id}`),
+      );
+      await fireEvent.click(screen.getByTestId('haul-remove-yes'));
+      expect(
+        await screen.findByTestId('haul-remove-problem'),
+      ).toHaveTextContent('Removing a build is not set up on the site yet.');
+      expect(screen.getByTestId(`haul-build-${build.market_id}`)).toBeTruthy();
+      // The button can be pressed again.
+      expect(screen.getByTestId('haul-remove-yes')).not.toBeDisabled();
     });
   });
 

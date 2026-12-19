@@ -1529,6 +1529,20 @@ export type HaulBuild = {
 };
 
 /**
+ * HaulBuildRemoved
+ */
+export type HaulBuildRemoved = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Removed At
+     */
+    removed_at: string;
+};
+
+/**
  * HaulCarrier
  */
 export type HaulCarrier = {
@@ -5584,6 +5598,36 @@ export type GetHaulSellersTogetherResponses = {
 };
 
 export type GetHaulSellersTogetherResponse = GetHaulSellersTogetherResponses[keyof GetHaulSellersTogetherResponses];
+
+export type DeleteHaulBuildData = {
+    body?: never;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}';
+};
+
+export type DeleteHaulBuildErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteHaulBuildError = DeleteHaulBuildErrors[keyof DeleteHaulBuildErrors];
+
+export type DeleteHaulBuildResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulBuildRemoved;
+};
+
+export type DeleteHaulBuildResponse = DeleteHaulBuildResponses[keyof DeleteHaulBuildResponses];
 
 export type PutHaulCarrierStockData = {
     body: CarrierFigures;

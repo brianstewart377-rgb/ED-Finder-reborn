@@ -18,6 +18,11 @@ this is the starting figure they add to.
 one of those builds still needs, and the fewest stops that cover it, from the
 markets the Pi keeps each night (``edfinder_api.haul.sellers``).
 
+``DELETE /api/v1/haul/builds/{market_id}``: remove one of the member's builds
+from their list, for a site demolished in the game, which the journal never
+says (``edfinder_api.haul.removed``, migration 041). Nothing is deleted, and
+the build comes back if the game writes a newer list for it.
+
 Until migration 034 has been applied the addresses answer 503.
 """
 from __future__ import annotations
@@ -27,13 +32,13 @@ from datetime import datetime, timezone
 from typing import Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, carrier, sellers
+from edfinder_api.haul import builds, carrier, removed, sellers
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -513,6 +518,38 @@ class CarrierFiguresSaved(BaseModel):
 
     saved: int
     at: datetime
+
+
+class HaulBuildRemoved(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    market_id: int
+    # The build stays out of the list unless the game writes a list for it after this.
+    removed_at: datetime
+
+
+@router.delete("/builds/{market_id}", response_model=HaulBuildRemoved, operation_id="deleteHaulBuild")
+@limiter.limit("60/hour")
+async def delete_haul_build(
+    request: Request, market_id: int = Path(gt=0, le=9223372036854775807), pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulBuildRemoved:
+    """Remove one of the member's builds from their Haul list: for a site
+    demolished in the game, which the journal never says. Nothing is deleted.
+    The build comes back if the game writes a newer list for it, that is, if
+    the member docks there again."""
+    require_same_origin(request)
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        if not await removed.ready(conn):
+            raise HTTPException(503, "Removing a build is not set up on the site yet.")
+        when = await removed.remove(conn, user.account_id, market_id, datetime.now(timezone.utc))
+    if when is None:
+        raise HTTPException(404, "That is not one of your builds.")
+    return HaulBuildRemoved(market_id=market_id, removed_at=when)
 
 
 @router.put("/carrier/stock", response_model=CarrierFiguresSaved, operation_id="putHaulCarrierStock")

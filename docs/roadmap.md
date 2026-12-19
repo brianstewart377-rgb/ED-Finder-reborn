@@ -608,6 +608,26 @@ What was decided on 28 November:
   nothing is looked for: a search of the whole galaxy for every good a far
   outpost lacks is too much for the Pi at one press, and "search near another
   system" is there for that.
+- **Removing a build that was demolished (19 December; the table waits for
+  the owner to apply it).** Haul lists a site until the game's own list for it
+  says it is finished or has failed. The game writes nothing at all when a
+  site is demolished, so a site put down by mistake and demolished stayed in
+  the list for good, at its last reading. The owner agreed to one small new
+  table for it, `v3_private.haul_build_removed` (migration 041): one row for
+  each build a member has removed, with the site's market number and when.
+  One build's view now ends with "Remove this build from my list", which opens
+  to say what it does and holds the button that does it: two presses, no
+  browser box. The build then leaves the member's list, the totals, Where to
+  buy and Plan's "Your sites". Nothing is deleted: the readings stay, and
+  "Send past journals" does not bring the build back, because every list it
+  sends was written before the removal. A list the game writes after the
+  removal does bring it back (the member docked there again, so the site
+  stands), even when it says just what the last one said, so a build removed
+  by mistake needs nothing undone. It is each member's own: one member
+  removing a site changes nothing for another. The build asks first whether
+  the table exists, so it can go live before or after the migration is
+  applied; until the table is there the list is as it was and the button says
+  removing is not set up yet.
 - **Surface ports were never in the markets (found 18 December).** Where to
   buy never found a seller of CMM Composite, however near one was. Spansh's
   records list a system's stations in two places: the ones it has placed at a
