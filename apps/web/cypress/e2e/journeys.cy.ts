@@ -869,4 +869,31 @@ describe('What a member does on the Haul page', () => {
       );
     });
   });
+
+  it("copies a system's name in one press, and ticks nothing", () => {
+    // For the galaxy map: to plot a route, or to set a carrier's destination.
+    // The icon sits inside the heading's label, whose box counts the system's
+    // builds: a real browser must not tick that box when the icon is pressed.
+    cy.viewport(1280, 800);
+    aMemberOpensHaul();
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const [build] = answer.builds;
+      cy.get('[data-testid=haul-system-select]').select(build.system_id64);
+      cy.window().then((page) => {
+        cy.stub(page.navigator.clipboard, 'writeText').resolves().as('copied');
+      });
+      const box = `[data-testid=haul-count-system-${build.system_id64}]`;
+      cy.get(box).should('be.checked');
+      cy.get(`[data-testid=haul-system-${build.system_id64}] label`)
+        .find('[data-testid=copy-text]')
+        .should('be.visible')
+        .click();
+      cy.get('@copied').should('have.been.calledOnceWith', build.system_name);
+      // It shows that it worked, and the box is as it was.
+      cy.get(`[data-testid=haul-system-${build.system_id64}] label`)
+        .find('[data-testid=copy-text]')
+        .should('have.attr', 'title', 'Copied');
+      cy.get(box).should('be.checked');
+    });
+  });
 });

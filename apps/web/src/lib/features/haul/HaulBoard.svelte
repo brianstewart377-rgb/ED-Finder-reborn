@@ -11,6 +11,7 @@
   import { Check, PackageCheck, ShoppingCart, Split } from '@lucide/svelte';
   import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import CopyText from '$lib/components/CopyText.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierRoom } from './carrier-fit';
@@ -520,10 +521,15 @@
             {@const on = group.builds.filter((build) =>
               counted.includes(build.market_id),
             ).length}
+            {@const systemName = group.builds[0]?.system_name ?? null}
             <li class="haul-system" data-testid={`haul-system-${group.key}`}>
               <label class="haul-system-count">
                 <span>
-                  <strong>{group.name}</strong>
+                  <!-- One press copies the name for the galaxy map; it does
+                       not tick the box this label belongs to. -->
+                  <strong>{group.name}</strong>{#if systemName}<CopyText
+                      text={systemName}
+                    />{/if}
                   <small
                     >{on} of {group.builds.length === 1
                       ? '1 build'
@@ -613,7 +619,11 @@
       {#if table}
         <section class="haul-needs" aria-labelledby="haul-needs-heading">
           <h2 id="haul-needs-heading">
-            {chosenBuild ? buildTitle(chosenBuild) : 'Builds you are counting'}
+            {chosenBuild
+              ? buildTitle(chosenBuild)
+              : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
+                text={chosenBuild.system_name}
+              />{/if}
           </h2>
           <p class="state-copy">
             {#if chosenBuild}
