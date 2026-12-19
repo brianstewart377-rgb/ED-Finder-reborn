@@ -831,34 +831,34 @@ describe('What a member does on the Haul page', () => {
           removed_at: new Date(AN_HOUR_AFTER).toISOString(),
         });
       }).as('removed');
-      // Nothing to remove while the builds are added up together.
-      cy.get('[data-testid=haul-remove]').should('not.exist');
       cy.get('[data-testid=haul-system-select]').select(going.system_id64);
-      cy.get(`[data-testid=haul-build-${GOING}]`).click();
-      // First press: open it. Until then the button that removes is not
-      // shown. The browser itself is asked: Cypress's own "visible" does not
-      // know that a shut <details> hides what is in it.
-      const shown = ($button: JQuery<HTMLElement>): boolean =>
-        $button[0].checkVisibility();
-      cy.get('[data-testid=haul-remove]').should('not.have.attr', 'open');
-      cy.get('[data-testid=haul-remove-yes]').should(($button) => {
-        expect(shown($button), 'the button shows while it is shut').to.equal(
-          false,
-        );
+      // The bin is on the build's own card, in view without opening the
+      // build or scrolling the page: where the member sees the build.
+      cy.get(`[data-testid=haul-build-${GOING}]`).then(($card) => {
+        const card = $card[0].getBoundingClientRect();
+        cy.get(`[data-testid=haul-remove-${GOING}]`)
+          .should('be.visible')
+          .then(($bin) => {
+            const bin = $bin[0].getBoundingClientRect();
+            expect(bin.top, 'the bin is on the card').to.be.at.least(card.top);
+            expect(bin.bottom, 'the bin is on the card').to.be.at.most(
+              card.bottom,
+            );
+            expect(bin.right, 'the bin is on the card').to.be.at.most(
+              card.right,
+            );
+            expect(bin.bottom, 'the bin is in the window').to.be.at.most(800);
+          });
       });
-      cy.get('[data-testid=haul-remove] summary').click();
-      // It says what it does before it does it.
+      // First press: the bin. It asks, under the card, and removes nothing.
+      cy.get('[data-testid=haul-remove-yes]').should('not.exist');
+      cy.get(`[data-testid=haul-remove-${GOING}]`).click();
       cy.get('[data-testid=haul-remove]')
-        .contains('if you dock at the site again it comes back by itself')
-        .should('be.visible');
+        .should('be.visible')
+        .contains('if you dock at the site again it comes back by itself');
+      cy.get('[data-testid=haul-remove-no]').should('have.focus');
       // Second press: it goes, and the page is on what is left.
-      cy.get('[data-testid=haul-remove-yes]')
-        .should(($button) => {
-          expect(shown($button), 'the button shows once it is open').to.equal(
-            true,
-          );
-        })
-        .click();
+      cy.get('[data-testid=haul-remove-yes]').should('be.visible').click();
       cy.wait('@removed');
       cy.get(`[data-testid=haul-build-${GOING}]`).should('not.exist');
       cy.get(`[data-testid=haul-build-${STAYING}]`).should('be.visible');

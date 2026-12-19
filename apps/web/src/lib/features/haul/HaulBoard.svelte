@@ -595,6 +595,14 @@
                         >
                       {/if}
                     </button>
+                    <!-- For a site demolished in the game: on its own card,
+                         where the member sees it, and not inside the card's
+                         button. -->
+                    <RemoveBuild
+                      marketId={build.market_id}
+                      title={names.site}
+                      onremoved={() => refresh()}
+                    />
                   </li>
                 {/each}
               </ul>
@@ -811,16 +819,6 @@
           {/if}
           {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
             <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
-          {/if}
-          {#if chosenBuild}
-            <!-- Shut again when another build is chosen. -->
-            {#key chosenBuild.market_id}
-              <RemoveBuild
-                marketId={chosenBuild.market_id}
-                title={buildTitle(chosenBuild)}
-                onremoved={() => refresh()}
-              />
-            {/key}
           {/if}
           {#if whereOpen && loadTable}
             <!-- Opened from Fill a carrier: the sites of the load alone. -->

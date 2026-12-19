@@ -615,10 +615,14 @@ What was decided on 28 November:
   the list for good, at its last reading. The owner agreed to one small new
   table for it, `v3_private.haul_build_removed` (migration 041): one row for
   each build a member has removed, with the site's market number and when.
-  One build's view now ends with "Remove this build from my list", which opens
-  to say what it does and holds the button that does it: two presses, no
-  browser box. The build then leaves the member's list, the totals, Where to
-  buy and Plan's "Your sites". Nothing is deleted: the readings stay, and
+  Each build's card has a small bin under its tick box. Pressing it opens a
+  strip under that card which says what will happen and asks "Keep it" or
+  "Yes, remove it": two presses, no browser box. (It was first put under the
+  goods table of a build the member had opened; the owner pointed out the
+  same day that nobody would look for it there, so it moved to the card,
+  where the build is seen.) The build then leaves the member's list, the
+  totals, Where to buy and Plan's "Your sites". Nothing is deleted: the
+  readings stay, and
   "Send past journals" does not bring the build back, because every list it
   sends was written before the removal. A list the game writes after the
   removal does bring it back (the member docked there again, so the site
