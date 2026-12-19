@@ -2221,11 +2221,63 @@ describe('the Haul page', () => {
   });
 
   describe('removing a build that was demolished in the game', () => {
-    it('is offered for one build only, not for the builds added up', async () => {
-      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+    it("has a bin on each build's own card, with no need to open the build first", async () => {
+      const answer = answerFor(257);
+      const build = answer.builds[1];
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
       render(HaulBoard);
-      await screen.findByTestId('haul-table');
+      await showSystemOf(build);
+      const card = screen.getByTestId(`haul-build-${build.market_id}`);
+      const bin = screen.getByTestId(`haul-remove-${build.market_id}`);
+      // Beside the card in its row, not inside the card's own button and not
+      // under the goods table.
+      expect(bin.closest('li')).toBe(card.closest('li'));
+      expect(card.contains(bin)).toBe(false);
+      expect(screen.getByTestId('haul-table').contains(bin)).toBe(false);
+      expect(bin).toHaveAccessibleName(/^Remove .+ from my list$/u);
+      expect(bin).toHaveAttribute('aria-expanded', 'false');
+      // The builds are still added up: pressing the bin does not choose one.
+      expect(card).toHaveAttribute('aria-pressed', 'false');
+      // Nothing asks, and nothing can remove, until the bin is pressed.
       expect(screen.queryByTestId('haul-remove')).toBeNull();
+      expect(screen.queryByTestId('haul-remove-yes')).toBeNull();
+    });
+
+    it('asks under the card first, and "Keep it" or Escape leaves the build alone', async () => {
+      const answer = answerFor(257);
+      const build = answer.builds[1];
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      await showSystemOf(build);
+      const bin = screen.getByTestId(`haul-remove-${build.market_id}`);
+      await fireEvent.click(bin);
+      const strip = await screen.findByTestId('haul-remove');
+      expect(strip.closest('li')).toBe(bin.closest('li'));
+      expect(bin).toHaveAttribute('aria-expanded', 'true');
+      expect(strip).toHaveTextContent('from your list?');
+      expect(strip).toHaveTextContent('demolished in the game');
+      expect(strip).toHaveTextContent(
+        'if you dock at the site again it comes back by itself',
+      );
+      // The safe answer is the one in hand.
+      await waitFor(() =>
+        expect(screen.getByTestId('haul-remove-no')).toHaveFocus(),
+      );
+      await fireEvent.click(screen.getByTestId('haul-remove-no'));
+      await waitFor(() =>
+        expect(screen.queryByTestId('haul-remove')).toBeNull(),
+      );
+      await waitFor(() => expect(bin).toHaveFocus());
+      // Escape shuts it too.
+      await fireEvent.click(bin);
+      await fireEvent.keyDown(await screen.findByTestId('haul-remove-no'), {
+        key: 'Escape',
+      });
+      await waitFor(() =>
+        expect(screen.queryByTestId('haul-remove')).toBeNull(),
+      );
+      expect(api.removeHaulBuild).not.toHaveBeenCalled();
+      expect(screen.getByTestId(`haul-build-${build.market_id}`)).toBeTruthy();
     });
 
     it('takes two presses, removes that build on the site, and asks the site again', async () => {
@@ -2245,22 +2297,14 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await showSystemOf(build);
       await fireEvent.click(
-        screen.getByTestId(`haul-build-${build.market_id}`),
-      );
-      const box = screen.getByTestId('haul-remove');
-      // Shut until it is opened: the button that removes is not in reach.
-      expect(box).not.toHaveAttribute('open');
-      expect(box).toHaveTextContent('Remove this build from my list');
-      expect(box).toHaveTextContent('demolished in the game');
-      expect(box).toHaveTextContent(
-        'if you dock at the site again it comes back by itself',
+        screen.getByTestId(`haul-remove-${build.market_id}`),
       );
       expect(api.removeHaulBuild).not.toHaveBeenCalled();
-      await fireEvent.click(within(box).getByTestId('haul-remove-yes'));
+      await fireEvent.click(await screen.findByTestId('haul-remove-yes'));
       await waitFor(() =>
         expect(api.removeHaulBuild).toHaveBeenCalledWith(build.market_id),
       );
-      // The build is gone from the list, and the page is back on what is left.
+      // The build is gone from the list, and the page is on what is left.
       await waitFor(() =>
         expect(
           screen.queryByTestId(`haul-build-${build.market_id}`),
@@ -2286,9 +2330,9 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await showSystemOf(build);
       await fireEvent.click(
-        screen.getByTestId(`haul-build-${build.market_id}`),
+        screen.getByTestId(`haul-remove-${build.market_id}`),
       );
-      await fireEvent.click(screen.getByTestId('haul-remove-yes'));
+      await fireEvent.click(await screen.findByTestId('haul-remove-yes'));
       expect(
         await screen.findByTestId('haul-remove-problem'),
       ).toHaveTextContent('Removing a build is not set up on the site yet.');
