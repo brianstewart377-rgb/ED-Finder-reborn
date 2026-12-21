@@ -40,6 +40,7 @@ function renderOrder(fixture: Fixture, onupdate = vi.fn()) {
     onfilter: vi.fn(),
     onwhy: vi.fn(),
     onmove: vi.fn(),
+    onmoveto: vi.fn(() => true),
     onupdate,
     onremove: vi.fn(),
   });

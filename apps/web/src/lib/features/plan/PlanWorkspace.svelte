@@ -29,6 +29,7 @@
     addSite,
     insertSiteBefore,
     moveSite,
+    moveSiteTo,
     removeSite,
     updateSite,
     abandonPlan,
@@ -944,6 +945,8 @@
         onwhy={showWhy}
         onmove={(id, direction) =>
           change((current) => moveSite(current, id, direction))}
+        onmoveto={(id, toIndex) =>
+          change((current) => moveSiteTo(current, id, toIndex))}
         onupdate={(id, patch) =>
           change((current) => updateSite(current, id, patch))}
         onremove={(id) => change((current) => removeSite(current, id))}

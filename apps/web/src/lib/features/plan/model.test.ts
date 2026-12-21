@@ -3,12 +3,14 @@ import type { PlanBodiesV1, PlanFacilityV1, PlanSystemBodyV1 } from '$lib/api';
 import { colonyProjectsCodec } from '$lib/persistence/storage';
 import { resolvePlanLocations } from './locations';
 import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
+import realPlan from './__fixtures__/plan-propose-real.json';
 import {
   MAX_IMPORT_BYTES,
   PRIMARY_PORT_PROTECTION,
   abandonPlan,
   addSite,
   canMoveSite,
+  canMoveSiteTo,
   countLocationSlots,
   countUsedSlots,
   locationAliases,
@@ -22,6 +24,8 @@ import {
   insertSiteBefore,
   isProtectedPrimary,
   moveSite,
+  moveSiteTo,
+  plannedPlaces,
   plannerToRecord,
   primaryPortLocks,
   recordToPlanner,
@@ -858,6 +862,107 @@ describe('planner actions', () => {
       expect(canMoveSite(initial, id, direction)).toBe(false);
       expect(() => moveSite(initial, id, direction)).toThrow('planned builds');
     }
+  });
+
+  describe('moving a planned step to any planned place', () => {
+    // A real 50-site plan: built, building, demolished and planned steps mixed.
+    const real: PlannerModel = {
+      system_id64: realPlan.bodies.system_id64,
+      sites: realPlan.sites as PlannerSite[],
+      slots: realPlan.slots,
+    };
+    const ids = (model: PlannerModel) => model.sites.map((s) => s.site_id);
+    const planned = (model: PlannerModel) =>
+      plannedPlaces(model).map((index) => model.sites[index].site_id);
+    const fixed = (model: PlannerModel) =>
+      model.sites.flatMap((s, index) =>
+        s.status === 'planned' && index > 0 ? [] : [[index, s.site_id]],
+      );
+
+    it('lists the places of the planned steps after the Primary Port', () => {
+      const places = plannedPlaces(real);
+      expect(places[0]).toBe(16);
+      expect(places).toHaveLength(24);
+      for (const place of places)
+        expect(real.sites[place].status).toBe('planned');
+      expect(
+        plannedPlaces({
+          ...real,
+          sites: real.sites.map((s) => ({ ...s, status: 'planned' as const })),
+        })[0],
+      ).toBe(1);
+    });
+
+    it('moves a planned step down past built steps, which keep their places', () => {
+      // site-17 is the first planned step; site-26 is the fourth.
+      expect(real.sites[16].site_id).toBe('site-17');
+      expect(real.sites[25].site_id).toBe('site-26');
+      const moved = moveSiteTo(real, 'site-17', 25);
+      expect(moved.sites[25].site_id).toBe('site-17');
+      expect(planned(moved).slice(0, 5)).toEqual([
+        'site-19',
+        'site-24',
+        'site-26',
+        'site-17',
+        'site-28',
+      ]);
+      expect(fixed(moved)).toEqual(fixed(real));
+      expect(planned(moved).slice(5)).toEqual(planned(real).slice(5));
+      expect([...ids(moved)].sort()).toEqual([...ids(real)].sort());
+      // The plan it was given is left as it was.
+      expect(real.sites[16].site_id).toBe('site-17');
+    });
+
+    it('moves a planned step up to the first planned place', () => {
+      const moved = moveSiteTo(real, 'site-50', 16);
+      expect(planned(moved)).toEqual([
+        'site-50',
+        ...planned(real).filter((id) => id !== 'site-50'),
+      ]);
+      expect(fixed(moved)).toEqual(fixed(real));
+    });
+
+    it('gives the same plan back for a move to its own place', () => {
+      expect(canMoveSiteTo(real, 'site-26', 25)).toBe(true);
+      expect(moveSiteTo(real, 'site-26', 25)).toBe(real);
+    });
+
+    it('moves only planned steps, only into planned places, never to or from the Primary Port', () => {
+      const allPlanned: PlannerModel = {
+        ...real,
+        sites: real.sites.map((s) => ({ ...s, status: 'planned' as const })),
+      };
+      for (const [model, id, to] of [
+        [real, 'site-13', 16], // building
+        [real, 'site-35', 16], // complete
+        [real, 'site-07', 16], // demolished
+        [real, 'site-17', 17], // onto a complete step
+        [real, 'site-17', 12], // onto a building step
+        [real, 'site-17', 6], // onto a demolished step
+        [real, 'site-17', 0], // onto the Primary Port
+        [allPlanned, 'site-01', 5], // the Primary Port itself
+        [allPlanned, 'site-05', 0], // above the Primary Port
+        [real, 'site-17', 50], // past the end
+        [real, 'site-17', -1],
+        [real, 'site-17', 25.5],
+        [real, 'not-in-the-plan', 25],
+      ] as const) {
+        expect(canMoveSiteTo(model, id, to)).toBe(false);
+        expect(() => moveSiteTo(model, id, to)).toThrow('planned build');
+      }
+    });
+
+    it('keeps the adjacent moves of the up and down buttons as they were', () => {
+      // site-19 sits under a complete step, so ↑ cannot swap it ...
+      expect(canMoveSite(real, 'site-19', 'up')).toBe(false);
+      // ... while a move to a place can take it past that step.
+      expect(moveSiteTo(real, 'site-19', 16).sites[16].site_id).toBe('site-19');
+      expect(ids(moveSite(real, 'site-37', 'up')).slice(35, 38)).toEqual([
+        'site-37',
+        'site-36',
+        'site-38',
+      ]);
+    });
   });
 
   it('renames, moves, changes status and removes non-protected sites', () => {

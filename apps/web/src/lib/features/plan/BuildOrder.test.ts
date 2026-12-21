@@ -5,10 +5,16 @@ import {
   screen,
   within,
 } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import BuildOrder from './BuildOrder.svelte';
+import BuildOrderTestHost from './BuildOrderTestHost.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
+import realPlan from './__fixtures__/plan-propose-real.json';
+import realEvaluation from './__fixtures__/plan-evaluate-real.json';
 import { resolvePlanLocations } from './locations';
+import type { PlannerModel, PlannerSite } from './model';
 
 function facilityFixture() {
   const fixture = compactPlanFixture(2, 1);
@@ -61,6 +67,7 @@ function renderOrder(fixture = facilityFixture(), onupdate = vi.fn()) {
     onfilter: vi.fn(),
     onwhy: vi.fn(),
     onmove: vi.fn(),
+    onmoveto: vi.fn(() => true),
     onupdate,
     onremove: vi.fn(),
   });
@@ -95,37 +102,11 @@ describe('build order rows', () => {
       onfilter: vi.fn(),
       onwhy: vi.fn(),
       onmove: vi.fn(),
+      onmoveto: vi.fn(() => true),
       onupdate: vi.fn(),
       onremove: vi.fn(),
     });
   }
-
-  it('writes what a build costs and earns only when it is not nothing', () => {
-    const { container } = renderWithSteps((fixture) => {
-      Object.assign(fixture.evaluation.steps[0], {
-        cost_t2: 0,
-        cost_t3: 0,
-        reward_t2: 1,
-        reward_t3: 0,
-      });
-      Object.assign(fixture.evaluation.steps[1], {
-        cost_t2: 3,
-        cost_t3: 0,
-        reward_t2: 0,
-        reward_t3: 0,
-      });
-    });
-    const [first, second] = [
-      ...container.querySelectorAll<HTMLElement>('[data-plan-site]'),
-    ];
-    expect(first).not.toHaveTextContent('Cost');
-    expect(first).toHaveTextContent('Earns 1 T2 / 0 T3');
-    expect(second).toHaveTextContent('Cost 3 T2 / 0 T3');
-    expect(second).not.toHaveTextContent('Earns');
-    // The running balance is there on every row.
-    expect(first).toHaveTextContent(/After: \d+ T2 \/ \d+ T3/);
-    expect(second).toHaveTextContent(/After: \d+ T2 \/ \d+ T3/);
-  });
 
   it('leaves off a result label that only repeats what the row already says', () => {
     const { container } = renderWithSteps((fixture) => {
@@ -403,4 +384,486 @@ describe('build order facility editing', () => {
       expect(fixture.model.sites[0].body_ref).toBe(ref);
     },
   );
+});
+
+// A real 50-site plan of a real system, and the engine's real answer for it
+// (plan-evaluate-real.json says how it was made). Its steps are built,
+// building, demolished and planned, mixed; some planned ones are blocked for
+// want of Tier 2 or Tier 3 points, and two big ports pay a raised price.
+const real: PlannerModel = {
+  system_id64: realPlan.bodies.system_id64,
+  sites: realPlan.sites as PlannerSite[],
+  slots: realPlan.slots,
+};
+const realBodies = realPlan.bodies as PlanBodiesV1;
+const realFacilities = realPlan.facilities as PlanFacilityV1[];
+const evaluation = realEvaluation.answer as unknown as PlanEvaluationV1;
+
+function renderReal(
+  props: Partial<{
+    evaluation: PlanEvaluationV1 | null;
+    filter: string;
+  }> = {},
+) {
+  const onmoveto = vi.fn<(id: string, toIndex: number) => boolean>(() => true);
+  const view = render(BuildOrder, {
+    model: real,
+    facilities: realFacilities,
+    locations: resolvePlanLocations(realBodies),
+    bodies: realBodies,
+    systemName: realPlan.system_name,
+    evaluation,
+    stale: false,
+    selectedBody: null,
+    selectedSite: null,
+    filter: 'All',
+    onfilter: vi.fn(),
+    onwhy: vi.fn(),
+    onmove: vi.fn(),
+    onupdate: vi.fn(),
+    onremove: vi.fn(),
+    ...props,
+    onmoveto,
+  });
+  return { ...view, onmoveto };
+}
+
+function row(id: string): HTMLElement {
+  return document.getElementById(`plan-step-${id}`)!;
+}
+/** What a row shows in its four point columns, as a sighted member reads them. */
+function shownPoints(id: string) {
+  const cell = (selector: string) =>
+    row(id).querySelector(`${selector} > [aria-hidden="true"]`)?.textContent;
+  return [
+    cell('[data-tier="2"]'),
+    cell('[data-tier="3"]'),
+    cell('[data-total="2"]'),
+    cell('[data-total="3"]'),
+  ];
+}
+function tierCell(id: string, tier: 2 | 3): HTMLElement {
+  return row(id).querySelector<HTMLElement>(`[data-tier="${tier}"]`)!;
+}
+function rowOrder(container: HTMLElement): string[] {
+  return [...container.querySelectorAll<HTMLElement>('li[data-plan-site]')].map(
+    (item) => item.dataset.planSite!,
+  );
+}
+function liveRegion(container: HTMLElement): HTMLElement {
+  return container.querySelector<HTMLElement>('[aria-live="polite"]')!;
+}
+
+describe('build order points columns', () => {
+  it('shows what each step costs (−) and earns (+), and the totals after it', () => {
+    renderReal();
+    // The Primary Port is free and earns a Tier 2 point.
+    expect(shownPoints('site-01')).toEqual(['+1', '0', '1', '0']);
+    // A Coriolis costs 3 Tier 2 points and earns a Tier 3 point.
+    expect(shownPoints('site-04')).toEqual(['−3', '+1', '0', '1']);
+    expect(tierCell('site-04', 2)).toHaveTextContent('Costs 3 Tier 2 points.');
+    expect(tierCell('site-04', 3)).toHaveTextContent('Earns 1 Tier 3 point.');
+    // A planned settlement: the engine counts it after every built site.
+    expect(shownPoints('site-17')).toEqual(['−1', '+2', '2', '−7']);
+    const total = row('site-17').querySelector('[data-total="3"]')!;
+    expect(total).toHaveClass('negative');
+    expect(total).toHaveTextContent('Tier 3 total after: −7.');
+    expect(row('site-17').querySelector('[data-total="2"]')).not.toHaveClass(
+      'negative',
+    );
+    // A demolished site is not counted, so it has no figures.
+    expect(shownPoints('site-07')).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(row('site-07')).toHaveTextContent('Not counted.');
+  });
+
+  it('puts a raised big-port price in bold, with which extra big port it is', () => {
+    renderReal();
+    // The Coriolis and the first Dodecahedron are the 1st and 2nd big ports
+    // after the Primary Port, and pay the catalogue's price.
+    for (const id of ['site-04', 'site-20'])
+      for (const tier of [2, 3] as const) {
+        expect(tierCell(id, tier)).not.toHaveClass('raised');
+        expect(tierCell(id, tier)).not.toHaveAttribute('title');
+      }
+    // The Ocellus is the 3rd, and pays 12 Tier 3 points, not 6.
+    expect(shownPoints('site-35')[1]).toBe('−12');
+    expect(tierCell('site-35', 3)).toHaveClass('raised');
+    expect(tierCell('site-35', 3)).toHaveAttribute(
+      'title',
+      'Higher price: this is the 3rd extra big port',
+    );
+    expect(tierCell('site-35', 3)).toHaveTextContent(
+      'Costs 12 Tier 3 points. Higher price: this is the 3rd extra big port.',
+    );
+    expect(tierCell('site-35', 2)).not.toHaveClass('raised');
+    // The two planned Dodecahedrons are blocked, so neither is counted: each
+    // would be the 4th, and the engine prices each at 18.
+    for (const id of ['site-48', 'site-50']) {
+      expect(shownPoints(id)[1]).toBe('−18');
+      expect(tierCell(id, 3)).toHaveClass('raised');
+      expect(tierCell(id, 3).getAttribute('title')).toContain(
+        'Higher price: this would be the 4th extra big port',
+      );
+    }
+  });
+
+  it('shows a step blocked for want of points in the danger colour, with how many it needs', () => {
+    const { container } = renderReal();
+    // site-26 needs 1 Tier 2 point and has none left.
+    expect(tierCell('site-26', 2)).toHaveClass('short');
+    expect(tierCell('site-26', 2)).toHaveAttribute(
+      'title',
+      'Needs +1 Tier 2 point',
+    );
+    expect(tierCell('site-26', 3)).not.toHaveClass('short');
+    expect(row('site-26').querySelector('.step-shortfall')).toHaveTextContent(
+      'Needs +1 Tier 2 point',
+    );
+    // site-48 has 6 Tier 3 points and its raised price is 18.
+    expect(tierCell('site-48', 3)).toHaveClass('short');
+    expect(tierCell('site-48', 3)).toHaveAttribute(
+      'title',
+      'Needs +12 Tier 3 points. Higher price: this would be the 4th extra big port',
+    );
+    expect(row('site-48').querySelector('.step-shortfall')).toHaveTextContent(
+      'Needs +12 Tier 3 points',
+    );
+    // Only the six blocked steps say so; the others are not marked.
+    expect(
+      [...container.querySelectorAll('.step-shortfall')].map(
+        (item) => item.closest('li')!.dataset.planSite,
+      ),
+    ).toEqual([
+      'site-26',
+      'site-28',
+      'site-30',
+      'site-32',
+      'site-48',
+      'site-50',
+    ]);
+    expect(container.querySelectorAll('.step-cell.short')).toHaveLength(6);
+    expect(row('site-17').querySelector('.step-cell.short')).toBeNull();
+  });
+
+  it('ends with the totals after the plan', async () => {
+    const { container, rerender } = renderReal();
+    expect(screen.getByTestId('build-order-total')).toHaveTextContent(
+      /^Total after the plan: T2 5 · T3 6$/,
+    );
+    expect(
+      container.querySelector('[data-testid="build-order-total"] .negative'),
+    ).toBeNull();
+    await rerender({ evaluation: null });
+    expect(screen.queryByTestId('build-order-total')).not.toBeInTheDocument();
+    expect(row('site-17')).toHaveTextContent('Awaiting evaluation');
+    expect(row('site-17').querySelector('.step-points')).toBeNull();
+  });
+});
+
+describe('build order drag and keyboard moves', () => {
+  /** Rows 12 px tall from 60 px down, in the order they are drawn: all inside the window. */
+  function layOutRows() {
+    return vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const rows = this.matches('li[data-plan-site]')
+          ? [...this.parentElement!.children]
+          : [];
+        const top = 60 + rows.indexOf(this) * 12;
+        return {
+          top,
+          bottom: top + 12,
+          height: 12,
+          left: 0,
+          right: 300,
+          width: 300,
+          x: 0,
+          y: top,
+          toJSON: () => ({}),
+        } as DOMRect;
+      });
+  }
+  const middleOf = (index: number) => 60 + index * 12 + 6;
+  const pointer = { pointerId: 7, isPrimary: true, pointerType: 'mouse' };
+  function grip(id: string): HTMLButtonElement {
+    return row(id).querySelector<HTMLButtonElement>('[data-step-grip]')!;
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('gives a handle only to planned steps after the Primary Port', () => {
+    const { container } = renderReal();
+    const handles = [...container.querySelectorAll('[data-step-grip]')];
+    expect(handles).toHaveLength(24);
+    for (const handle of handles) {
+      const id = handle.closest('li')!.dataset.planSite!;
+      expect(real.sites.find((site) => site.site_id === id)!.status).toBe(
+        'planned',
+      );
+      expect(handle.tagName).toBe('BUTTON');
+      expect(handle).toHaveAttribute('aria-describedby', 'plan-order-hint');
+    }
+    expect(grip('site-01')).toBeNull();
+    expect(grip('site-13')).toBeNull(); // building
+    expect(grip('site-35')).toBeNull(); // complete
+    expect(grip('site-17')).toHaveAccessibleName('Reorder Tourism T2 L');
+  });
+
+  it('moves a dragged step as it passes planned rows, past built ones, and saves once on drop', async () => {
+    layOutRows();
+    const { container, onmoveto } = renderReal();
+    const before = rowOrder(container);
+    await fireEvent.pointerDown(grip('site-17'), {
+      ...pointer,
+      button: 0,
+      clientY: middleOf(16),
+    });
+    // Over the complete site-18 below it: nothing moves yet.
+    await fireEvent.pointerMove(grip('site-17'), {
+      ...pointer,
+      clientY: middleOf(17),
+    });
+    expect(rowOrder(container)).toEqual(before);
+    // Past the middle of site-19, the next planned row: they change places,
+    // and site-18 stays where it is.
+    await fireEvent.pointerMove(grip('site-17'), {
+      ...pointer,
+      clientY: middleOf(18) + 1,
+    });
+    let order = rowOrder(container);
+    expect(order.slice(16, 19)).toEqual(['site-19', 'site-18', 'site-17']);
+    expect(row('site-17')).toHaveClass('dragging');
+    expect(row('site-17').querySelector('.step-number')).toHaveTextContent(
+      '19',
+    );
+    // One long move passes site-24 and site-26 together.
+    await fireEvent.pointerMove(grip('site-17'), {
+      ...pointer,
+      clientY: middleOf(25) + 5,
+    });
+    order = rowOrder(container);
+    expect(order[25]).toBe('site-17');
+    expect(order[23]).toBe('site-26');
+    expect(onmoveto).not.toHaveBeenCalled();
+    await fireEvent.pointerUp(grip('site-17'), {
+      ...pointer,
+      clientY: middleOf(25) + 5,
+    });
+    expect(onmoveto).toHaveBeenCalledTimes(1);
+    expect(onmoveto).toHaveBeenCalledWith('site-17', 25);
+    expect(liveRegion(container)).toHaveTextContent(
+      'Moved Tourism T2 L to step 26',
+    );
+    expect(container.querySelector('.dragging')).toBeNull();
+  });
+
+  it('keeps the moved order once the plan is changed, and the handle keeps focus', async () => {
+    layOutRows();
+    const onmoved = vi.fn();
+    const { container } = render(BuildOrderTestHost, {
+      initial: real,
+      facilities: realFacilities,
+      bodies: realBodies,
+      systemName: realPlan.system_name,
+      evaluation,
+      onmoved,
+    });
+    await fireEvent.pointerDown(grip('site-50'), {
+      ...pointer,
+      button: 0,
+      clientY: middleOf(49),
+    });
+    // Dragged above the whole list, it stops at the first planned place:
+    // never above the built steps' places or the Primary Port.
+    await fireEvent.pointerMove(grip('site-50'), { ...pointer, clientY: 50 });
+    await fireEvent.pointerUp(grip('site-50'), { ...pointer, clientY: 50 });
+    expect(onmoved).toHaveBeenCalledTimes(1);
+    expect(onmoved.mock.calls[0].slice(0, 2)).toEqual(['site-50', 16]);
+    expect(rowOrder(container)[16]).toBe('site-50');
+    expect(rowOrder(container)[0]).toBe('site-01');
+    // Keyboard: the handle moves it one planned place at a time.
+    grip('site-50').focus();
+    await fireEvent.keyDown(grip('site-50'), { key: 'ArrowDown' });
+    await tick();
+    expect(rowOrder(container)[18]).toBe('site-50');
+    expect(rowOrder(container)[16]).toBe('site-17');
+    expect(grip('site-50')).toHaveFocus();
+    expect(liveRegion(container)).toHaveTextContent(
+      'Moved Dodecahedron to step 19',
+    );
+  });
+
+  it('puts the step back when a drag is cancelled', async () => {
+    layOutRows();
+    const { container, onmoveto } = renderReal();
+    const before = rowOrder(container);
+    for (const end of ['escape', 'cancel'] as const) {
+      await fireEvent.pointerDown(grip('site-17'), {
+        ...pointer,
+        button: 0,
+        clientY: middleOf(16),
+      });
+      await fireEvent.pointerMove(grip('site-17'), {
+        ...pointer,
+        clientY: middleOf(40),
+      });
+      expect(rowOrder(container)).not.toEqual(before);
+      if (end === 'escape') await fireEvent.keyDown(window, { key: 'Escape' });
+      else await fireEvent.pointerCancel(grip('site-17'), pointer);
+      expect(rowOrder(container)).toEqual(before);
+      await fireEvent.pointerUp(grip('site-17'), pointer);
+    }
+    expect(onmoveto).not.toHaveBeenCalled();
+  });
+
+  it('does not drag on another mouse button, or from a second finger', async () => {
+    layOutRows();
+    const { container, onmoveto } = renderReal();
+    const before = rowOrder(container);
+    for (const start of [
+      { ...pointer, button: 2 },
+      { ...pointer, button: 0, isPrimary: false, pointerType: 'touch' },
+    ]) {
+      await fireEvent.pointerDown(grip('site-17'), {
+        ...start,
+        clientY: middleOf(16),
+      });
+      await fireEvent.pointerMove(grip('site-17'), {
+        ...start,
+        clientY: middleOf(40),
+      });
+      expect(rowOrder(container)).toEqual(before);
+      await fireEvent.pointerUp(grip('site-17'), start);
+    }
+    expect(onmoveto).not.toHaveBeenCalled();
+  });
+
+  it('drags among the rows a filter shows', async () => {
+    layOutRows();
+    const { container, onmoveto } = renderReal({ filter: 'BLOCKED' });
+    expect(rowOrder(container)).toEqual([
+      'site-26',
+      'site-28',
+      'site-30',
+      'site-32',
+      'site-48',
+      'site-50',
+    ]);
+    // Up past the middle of site-48, the row drawn above it.
+    await fireEvent.pointerDown(grip('site-50'), {
+      ...pointer,
+      button: 0,
+      clientY: middleOf(5),
+    });
+    await fireEvent.pointerMove(grip('site-50'), {
+      ...pointer,
+      clientY: middleOf(4) - 1,
+    });
+    expect(rowOrder(container).slice(4)).toEqual(['site-50', 'site-48']);
+    await fireEvent.pointerUp(grip('site-50'), pointer);
+    expect(onmoveto).toHaveBeenCalledExactlyOnceWith('site-50', 47);
+  });
+
+  it('scrolls the page on while a step is held near the top or bottom of the window', async () => {
+    layOutRows();
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => {
+      frames.push(frame);
+      return frames.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    renderReal();
+    await fireEvent.pointerDown(grip('site-17'), {
+      ...pointer,
+      button: 0,
+      clientY: middleOf(16),
+    });
+    frames.shift()!(0);
+    expect(scrollBy).not.toHaveBeenCalled();
+    await fireEvent.pointerMove(grip('site-17'), {
+      ...pointer,
+      clientY: window.innerHeight - 4,
+    });
+    frames.shift()!(0);
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 11);
+    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 8 });
+    frames.shift()!(0);
+    expect(scrollBy).toHaveBeenLastCalledWith(0, -10);
+    await fireEvent.pointerUp(grip('site-17'), pointer);
+    // Once dropped it stops.
+    frames.shift()?.(0);
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+  });
+
+  it('drags with a finger too', async () => {
+    layOutRows();
+    const { onmoveto } = renderReal();
+    const touch = { pointerId: 3, isPrimary: true, pointerType: 'touch' };
+    await fireEvent.pointerDown(grip('site-24'), {
+      ...touch,
+      button: 0,
+      clientY: middleOf(23),
+    });
+    await fireEvent.pointerMove(grip('site-24'), {
+      ...touch,
+      clientY: middleOf(18) - 1,
+    });
+    await fireEvent.pointerUp(grip('site-24'), touch);
+    expect(onmoveto).toHaveBeenCalledWith('site-24', 18);
+  });
+
+  it('moves with the arrow keys, Home and End, and says where it went', async () => {
+    const { container, onmoveto } = renderReal();
+    const cases: [string, string, number, string][] = [
+      ['site-19', 'ArrowUp', 16, 'step 17'],
+      ['site-17', 'ArrowDown', 18, 'step 19'],
+      ['site-50', 'Home', 16, 'step 17'],
+      ['site-17', 'End', 49, 'step 50'],
+    ];
+    for (const [id, key, to, step] of cases) {
+      onmoveto.mockClear();
+      grip(id).focus();
+      await fireEvent.keyDown(grip(id), { key });
+      expect(onmoveto).toHaveBeenCalledExactlyOnceWith(id, to);
+      expect(liveRegion(container)).toHaveTextContent(`to ${step}`);
+    }
+  });
+
+  it('says so when a step is already first or last, and leaves other keys alone', async () => {
+    const { container, onmoveto } = renderReal();
+    for (const [id, key, said] of [
+      ['site-17', 'ArrowUp', 'Tourism T2 L is already the first planned step'],
+      ['site-17', 'Home', 'Tourism T2 L is already the first planned step'],
+      ['site-50', 'ArrowDown', 'Dodecahedron is already the last planned step'],
+      ['site-50', 'End', 'Dodecahedron is already the last planned step'],
+    ]) {
+      await fireEvent.keyDown(grip(id), { key });
+      expect(liveRegion(container)).toHaveTextContent(said);
+    }
+    const other = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      cancelable: true,
+      bubbles: true,
+    });
+    grip('site-17').dispatchEvent(other);
+    expect(other.defaultPrevented).toBe(false);
+    expect(onmoveto).not.toHaveBeenCalled();
+  });
+
+  it('keeps the up and down buttons, which swap only neighbouring planned steps', () => {
+    renderReal();
+    // site-19 sits under a complete site: ↑ cannot swap it, the handle can move it.
+    expect(
+      within(row('site-19')).getByRole('button', {
+        name: 'Move up Tourism T2 L',
+      }),
+    ).toBeDisabled();
+    expect(grip('site-19')).toBeEnabled();
+  });
 });

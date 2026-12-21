@@ -2399,6 +2399,47 @@ describe('planner workspace evaluation and browser state', () => {
     },
   );
 
+  it('moves a planned build to a place with its handle, and saves it once', async () => {
+    const sites: PlannerSite[] = [
+      { ...importedSite('Primary port'), site_id: 'primary' },
+      { ...importedSite('Second build'), site_id: 'second' },
+      { ...importedSite('Third build'), site_id: 'third' },
+      { ...importedSite('Fourth build'), site_id: 'fourth' },
+    ];
+    const record = plannerToRecord({ ...emptyPlan('42'), sites });
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    render(PlanWorkspaceTestHost);
+    await advance(250);
+    await openBuildOrder();
+    const set = vi.spyOn(colonyProjects, 'set');
+    const handle = screen.getByRole('button', { name: 'Reorder Second build' });
+    handle.focus();
+    await fireEvent.keyDown(handle, { key: 'End' });
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(
+      get(colonyProjects).value.state.projects[
+        record.id
+      ].build_plan_placements.map((site) => site.site_id),
+    ).toEqual(['primary', 'third', 'fourth', 'second']);
+    await advance(250);
+    expect(
+      vi
+        .mocked(evaluateV3Plan)
+        .mock.calls.at(-1)?.[0]
+        .sites.map((site) => site.site_id),
+    ).toEqual(['primary', 'third', 'fourth', 'second']);
+    expect(
+      screen.getByRole('button', { name: 'Reorder Second build' }),
+    ).toHaveFocus();
+    expect(screen.getByText('Moved Second build to step 4')).toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
+  });
+
   it('creates one browser project on the first edit and restores it after remount', async () => {
     const first = render(PlanWorkspaceTestHost);
     await advance(250);
