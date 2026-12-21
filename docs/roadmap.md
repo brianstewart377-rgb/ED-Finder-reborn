@@ -843,6 +843,13 @@ Raven's code, catalogue or numbers.
   what the body is; the system drawing is smaller, folds away (remembered),
   and opens a body's card when a body in it is pressed. The page with a
   fifty-site plan is a quarter shorter.
+  After a second look the same evening: the System pane's controls wrap onto
+  the screen on a phone and stay under the command bar while the list
+  scrolls; build names show their state at a glance (planned in grey
+  italics, being built in yellow, demolished struck through, as Raven shows
+  planned sites differently); and bodies are coloured by their type, in the
+  list and the drawing (ordinary stars share one colour, as Plan's bodies
+  answer does not say a star's class).
 - System stats in the Summary (21 December): see step P4 below.
 - The card beside the Summary, and one way to go to a site (21 December, from
   the same look over the page). On a screen 1,400 px or wider an open site
