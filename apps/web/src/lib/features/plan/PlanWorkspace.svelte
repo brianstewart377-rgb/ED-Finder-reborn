@@ -921,6 +921,7 @@
         {evaluation}
         {selectedBody}
         {stale}
+        {view}
         onselectbody={(ref) => (selectedBody = ref)}
         onselectsite={showWhy}
         onslot={(ref, kind, value) =>

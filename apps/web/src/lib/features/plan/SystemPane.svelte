@@ -25,6 +25,16 @@
     type PlannerSite,
   } from './model';
   import { resultLabel } from './presentation';
+  import {
+    economyColour,
+    economyWords,
+    isPlanChartChoice,
+    PLAN_CHART_CHOICES,
+    portChart,
+    strongestEconomies,
+    type ChartSegment,
+  } from './economy-presentation';
+  import { planCharts } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
   import SlotEditor from './SlotEditor.svelte';
   import FacilityPicker from './FacilityPicker.svelte';
@@ -39,6 +49,7 @@
     evaluation,
     selectedBody,
     stale,
+    view = 'after_plan',
     hidden = false,
     onselectbody,
     onselectsite,
@@ -52,6 +63,8 @@
     evaluation: PlanEvaluationV1 | null;
     selectedBody: string | null;
     stale: boolean;
+    /** The Summary's Now / After the plan: the economies follow it. */
+    view?: 'now' | 'after_plan';
     hidden?: boolean;
     onselectbody: (ref: string) => void;
     onselectsite: (id: string) => void;
@@ -63,6 +76,10 @@
     onadd: (facility: PlanFacilityV1, ref: string) => boolean | void;
   } = $props();
   let showNames = $state(true);
+  planCharts.hydrate();
+  const charts = $derived(
+    isPlanChartChoice($planCharts.value) ? $planCharts.value : 'main',
+  );
   let picker = $state<string | null>(null);
   const id = $props.id();
   const pickerId = `${id}-facility-picker`;
@@ -95,6 +112,46 @@
   const steps = $derived(
     new Map(evaluation?.steps.map((step) => [step.site_id, step]) ?? []),
   );
+  /** Each port's economies in the view the Summary shows. */
+  const portEconomies = $derived(
+    new Map(
+      (evaluation?.system_id64 === model.system_id64
+        ? evaluation.economies[view]
+        : []
+      ).map((port) => [port.site_id, port]),
+    ),
+  );
+  const viewWords = $derived(view === 'now' ? 'now' : 'after the plan');
+  /** The colour square on a site's line: a port's strongest economy, or
+   * the economy a facility gives out. None when there is none. */
+  function siteEconomy(
+    site: PlannerSite,
+    facility: PlanFacilityV1 | undefined,
+  ): { name: string; label: string } | null {
+    if (facility?.is_port) {
+      const [first, ...level] = strongestEconomies(
+        portEconomies.get(site.site_id)?.economies ?? [],
+      );
+      if (!first) return null;
+      return {
+        name: first,
+        label: `${economyWords(first)} economy${level.length ? `, level with ${level.map(economyWords).join(' and ')}` : ''}`,
+      };
+    }
+    return facility?.economy
+      ? {
+          name: facility.economy,
+          label: `${economyWords(facility.economy)} economy`,
+        }
+      : null;
+  }
+  function chartLabel(segments: ChartSegment[]): string {
+    return `${charts === 'links' ? 'Market links' : 'Economies'} ${viewWords}: ${segments
+      .map((segment) => segment.title)
+      .join(
+        charts === 'links' ? '; ' : ', ',
+      )}${stale ? '. From before your last change' : ''}`;
+  }
   const unplaced = $derived(
     model.sites.filter(
       (site) =>
@@ -314,12 +371,15 @@
             {@const facilityName = facility?.name ?? site.facility_id}
             {@const name = showNames ? site.name : ''}
             {@const nonCurrent = nonCurrentLocation(bodies, site.body_ref)}
+            {@const economy = siteEconomy(site, facility)}
+            {@const chart = portChart(portEconomies.get(site.site_id), charts)}
             {@const label = [
               `Step ${siteIndex + 1}`,
               ...(siteIndex === 0 ? ['Primary Port'] : []),
               site.status,
               ...(name ? [name] : []),
               facilityName,
+              ...(economy ? [economy.label] : []),
               site.slot_kind,
               ...(site.status === 'planned' && step
                 ? [resultLabel[step.result]]
@@ -347,6 +407,13 @@
                       >★
                     </span>{/if}{siteIndex + 1}</span
                 ><PlanIcon kind={site.status} />
+                {#if economy}<span
+                    class="economy-square"
+                    aria-hidden="true"
+                    title={economy.label}
+                    data-economy={economy.name}
+                    style:--economy-colour={economyColour(economy.name)}
+                  ></span>{/if}
                 <span class="tile-label">
                   <strong class="site-name">{name || facilityName}</strong>
                   {#if name}<span class="site-type" title={facilityName}
@@ -366,6 +433,24 @@
                     kind={step.result}
                   />{/if}
               </button>
+              {#if chart.length}
+                <div
+                  class="economy-chart"
+                  class:stale
+                  role="img"
+                  aria-label={chartLabel(chart)}
+                  data-economy-chart={charts}
+                  data-site-id={site.site_id}
+                >
+                  {#each chart as segment (segment.name)}<span
+                      class="chart-segment"
+                      title={segment.title}
+                      data-economy-name={segment.name}
+                      style:width={`${segment.share * 100}%`}
+                      style:--economy-colour={economyColour(segment.name)}
+                    ></span>{/each}
+                </div>
+              {/if}
             </li>
           {/each}
         </ul>
@@ -385,12 +470,26 @@
 >
   <div class="pane-heading">
     <h2 id="plan-system-title">System</h2>
-    <button
-      type="button"
-      aria-pressed={showNames}
-      onclick={() => (showNames = !showNames)}
-      >{showNames ? 'Names and types' : 'Types only'}</button
-    >
+    <div class="system-view-controls">
+      <button
+        type="button"
+        aria-pressed={showNames}
+        onclick={() => (showNames = !showNames)}
+        >{showNames ? 'Names and types' : 'Types only'}</button
+      >
+      <label class="chart-choice"
+        >Charts:
+        <select
+          value={charts}
+          title="What the thin bar under a port shows"
+          onchange={(event) => planCharts.set(event.currentTarget.value)}
+        >
+          {#each PLAN_CHART_CHOICES as choice (choice.value)}
+            <option value={choice.value}>{choice.label}</option>
+          {/each}
+        </select></label
+      >
+    </div>
   </div>
   <details class="plan-key">
     <summary>What the marks mean</summary>
@@ -441,6 +540,30 @@
       <div>
         <dt>+</dt>
         <dd>Add a build on that body</dd>
+      </div>
+      <div>
+        <dt>
+          <span class="key-square" aria-hidden="true"></span><span
+            class="plan-sr-only">Colour square</span
+          >
+        </dt>
+        <dd>
+          A build's economy: for a port, its strongest economy (Now or After the
+          plan, as the Summary shows); for a facility, the economy it gives out.
+        </dd>
+      </div>
+      <div>
+        <dt>
+          <span class="key-bar" aria-hidden="true"></span><span
+            class="plan-sr-only">Bar under a port</span
+          >
+        </dt>
+        <dd>
+          Its economies side by side, each as wide as its share; or, with
+          Charts: Market links, its strong and weak links for each economy (one
+          strong link as wide as eight weak ones). Rest the pointer on a part
+          for its figures; Port economies has them all.
+        </dd>
       </div>
     </dl>
     <p>
@@ -629,6 +752,65 @@
     border-radius: var(--radius);
     background: var(--panel);
     box-shadow: var(--shadow-panel);
+  }
+  .system-view-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.75rem;
+  }
+  .chart-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  :global(.plan-workspace) .chart-choice select {
+    padding: 0.2rem 0.4rem;
+    font-size: 0.8rem;
+  }
+  /* A build's economy, as on Raven Colonial: a small square in its colour. */
+  .economy-square,
+  .key-square {
+    display: inline-block;
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--bg-void);
+    border-radius: 2px;
+    background: var(--economy-colour, var(--text-muted));
+  }
+  /* Under a port: its economies (or links) side by side, in their colours. */
+  .economy-chart {
+    display: flex;
+    width: calc(100% - 0.6rem);
+    max-width: 240px;
+    height: 12px;
+    margin: 0 0.3rem 3px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--panel-sunken);
+  }
+  .chart-segment {
+    flex: 0 0 auto;
+    min-width: 2px;
+    height: 100%;
+    background: var(--economy-colour);
+    box-shadow: inset -1px 0 var(--bg-void);
+  }
+  .key-bar {
+    display: inline-block;
+    width: 2.5rem;
+    height: 8px;
+    border-radius: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--text) 0 55%,
+      var(--text-muted) 55% 85%,
+      var(--text-dim) 85%
+    );
   }
   .plan-addition {
     position: absolute;

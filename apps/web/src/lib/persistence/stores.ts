@@ -5,6 +5,7 @@ import {
   compareCodec,
   createPersistedStore,
   densityCodec,
+  planChartsCodec,
   expansionPlansCodec,
   fcCodec,
   generateSyncKey,
@@ -124,6 +125,16 @@ export const findGuideSeen = createPersistedStore({
   key: PERSISTENCE_KEYS.findGuideSeen,
   initial: () => '',
   codec: rawStringCodec(),
+  crossTab: CROSS_TAB,
+});
+/**
+ * What the thin bar under each port in Plan's System layout shows. Like the
+ * guide above, it is this browser's own choice: not synced with a profile.
+ */
+export const planCharts = createPersistedStore({
+  key: PERSISTENCE_KEYS.planCharts,
+  initial: () => 'main',
+  codec: planChartsCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({
