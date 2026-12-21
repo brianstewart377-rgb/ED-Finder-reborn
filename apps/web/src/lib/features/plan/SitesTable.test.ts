@@ -9,7 +9,7 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import type { ComponentProps } from 'svelte';
+import { tick, type ComponentProps } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
@@ -25,7 +25,7 @@ import {
   type PlannerModel,
   type PlannerSite,
 } from './model';
-import { facilityOptionLabel } from './facility-names';
+import { facilityName, facilityOptionLabel } from './facility-names';
 import { STATUS_LABELS } from './site-card';
 import SitesTableTestHost from './SitesTableTestHost.svelte';
 
@@ -107,7 +107,9 @@ function siteAt(step: number): PlannerSite {
   return real.sites[step - 1] as PlannerSite;
 }
 function siteName(site: PlannerSite): string {
-  return site.name || facilityById.get(site.facility_id)!.name;
+  return (
+    site.name || facilityName(facilityById.get(site.facility_id)!, facilities)
+  );
 }
 function choose(select: HTMLElement, value: string) {
   return fireEvent.change(select, { target: { value } });
@@ -266,6 +268,104 @@ describe('the sites table', () => {
       expect(within(rowOf(24)).getByText('Orbital')).toHaveClass(
         'plan-sr-only',
       );
+    },
+    HEAVY,
+  );
+
+  it(
+    'calls a facility what the picker calls it: "Military outpost", not "Military"',
+    async () => {
+      show();
+      // Three of the catalogue's facilities are called "Military", and three
+      // "Scientific": the row says which.
+      const name = (step: number) =>
+        rowOf(step).querySelector('[data-plan-tile]');
+      expect(name(3)).toHaveTextContent(/^Military outpost$/);
+      expect(name(2)).toHaveTextContent(/^Scientific outpost$/);
+      expect(name(3)?.closest('th')).toHaveAttribute('scope', 'row');
+      expect(
+        within(rowOf(3)).getByRole('button', { name: /^Remove step 3, / }),
+      ).toHaveAccessibleName('Remove step 3, Military outpost');
+      expect(name(24)).toHaveTextContent(/^Space Bar$/);
+      // A new name starts from the same words.
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Change the name of step 3' }),
+      );
+      expect(
+        screen.getByRole('textbox', { name: 'Name for step 3' }),
+      ).toHaveAttribute('placeholder', 'Military outpost');
+    },
+    HEAVY,
+  );
+
+  it(
+    'on a phone, puts the step, name, facility and status first, and the body, result, points and Remove after',
+    async () => {
+      // What the page asks: is the window wider than a phone?
+      const media = Object.assign(new EventTarget(), {
+        matches: false,
+        media: '(min-width: 641px)',
+      });
+      const matchMedia = vi.fn().mockReturnValue(media);
+      vi.stubGlobal('matchMedia', matchMedia);
+      try {
+        show();
+        expect(matchMedia).toHaveBeenCalledWith('(min-width: 641px)');
+        const headings = () =>
+          within(table())
+            .getAllByRole('columnheader')
+            .map((cell) => cell.textContent!.replace(/[▲▼]/g, '').trim());
+        expect(headings()).toEqual([
+          'Step',
+          'Name',
+          'Facility',
+          'Status',
+          'Body',
+          'Result',
+          'Points',
+          'Remove',
+        ]);
+        // Each row's cells follow the headings.
+        const cells = [...rowOf(26).children];
+        expect(cells[0]).toContainElement(stepButton(26));
+        expect(cells[1]).toHaveAttribute('scope', 'row');
+        expect(cells[1]).toHaveTextContent('Space Bar');
+        expect(within(cells[2] as HTMLElement).getByRole('combobox')).toBe(
+          screen.getByRole('combobox', { name: 'Facility for step 26' }),
+        );
+        expect(within(cells[3] as HTMLElement).getByRole('combobox')).toBe(
+          screen.getByRole('combobox', { name: 'Status for step 26' }),
+        );
+        expect(within(cells[4] as HTMLElement).getByRole('combobox')).toBe(
+          screen.getByRole('combobox', { name: 'Body for step 26' }),
+        );
+        expect(cells[5]).toHaveTextContent('Blocked');
+        expect(
+          within(cells[7] as HTMLElement).getByRole('button', {
+            name: 'Remove step 26, Space Bar',
+          }),
+        ).toBeVisible();
+
+        // Wider again (a phone turned on its side): the desk's order.
+        media.matches = true;
+        media.dispatchEvent(new Event('change'));
+        await tick();
+        expect(headings()).toEqual([
+          'Step',
+          'Body',
+          'Name',
+          'Facility',
+          'Status',
+          'Result',
+          'Points',
+          'Remove',
+        ]);
+        expect(rowOf(26).children[1]).toContainElement(
+          screen.getByRole('combobox', { name: 'Body for step 26' }),
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
     },
     HEAVY,
   );

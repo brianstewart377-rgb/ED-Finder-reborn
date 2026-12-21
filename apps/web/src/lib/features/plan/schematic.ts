@@ -1,4 +1,5 @@
 import type { PlanFacilityV1 } from '$lib/api';
+import { facilityName } from './facility-names';
 import type { PlannerTreeNode } from './locations';
 import type { PlannerSite } from './model';
 
@@ -53,8 +54,12 @@ export function buildSchematic(
   facilities: PlanFacilityV1[],
 ): SchematicItem[] {
   const drawnRef = drawnRefResolver(tree);
+  // "Military outpost", not "Military": the name the picker gives it.
   const facilityNames = new Map(
-    facilities.map((facility) => [facility.id, facility.name]),
+    facilities.map((facility) => [
+      facility.id,
+      facilityName(facility, facilities),
+    ]),
   );
   const items: SchematicItem[] = tree
     .filter((node) => node.depth <= 1)

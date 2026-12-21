@@ -118,14 +118,17 @@ describe('Bodies or Table', () => {
       expect(within(table).getAllByRole('row')).toHaveLength(
         real.sites.length + 1,
       );
-      // The table takes the place of the body list and what goes with it;
-      // the drawing of the system stays.
+      // The table takes the place of the body list and what goes with it,
+      // the drawing of the system too: it would only push the table down.
+      expect(drawn).toHaveLength(tree.filter((at) => at.depth <= 1).length);
       expect(shownBodies()).toEqual([]);
       expect(document.querySelector('.plan-key')).not.toBeVisible();
-      for (const name of [/^Names and types$/, /^Filter bodies/])
-        expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Filter bodies/ })).toBe(
+        null,
+      );
+      expect(screen.queryByRole('checkbox', { name: 'Show names' })).toBeNull();
       expect(screen.queryByRole('combobox', { name: /^Charts:/ })).toBeNull();
-      expect(schematicBodies()).toEqual(drawn);
+      expect(schematicBodies()).toEqual([]);
       cleanup();
 
       render(SystemPane, props());

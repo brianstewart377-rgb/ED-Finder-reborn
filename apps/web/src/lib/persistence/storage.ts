@@ -26,6 +26,7 @@ export const PERSISTENCE_KEYS = {
   planCharts: 'ed-finder:plan-charts:v1',
   planSystemView: 'ed-finder:plan-system-view:v1',
   planHideEmptyBodies: 'ed-finder:plan-hide-empty-bodies:v1',
+  planSchematic: 'ed-finder:plan-schematic:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -48,6 +49,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planCharts,
   PERSISTENCE_KEYS.planSystemView,
   PERSISTENCE_KEYS.planHideEmptyBodies,
+  PERSISTENCE_KEYS.planSchematic,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1122,6 +1124,10 @@ export const planSystemViewCodec = rawStringCodec(
 /** Whether Plan's body tree hides the bodies with no builds on them. */
 export const planHideEmptyBodiesCodec = rawStringCodec(
   (value) => value === 'yes' || value === 'no',
+);
+/** Whether the drawing of the system in Plan's System layout is shown. */
+export const planSchematicCodec = rawStringCodec(
+  (value) => value === 'shown' || value === 'hidden',
 );
 
 function isRecord(value: unknown): value is JsonRecord {

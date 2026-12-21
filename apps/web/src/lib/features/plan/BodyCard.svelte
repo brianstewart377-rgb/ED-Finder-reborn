@@ -22,8 +22,10 @@
   import PlanIcon from './PlanIcon.svelte';
   import { evaluatePlanPreview } from './preview';
   import { STATUS_LABELS } from './site-card';
+  import { facilityName } from './facility-names';
   import SlotEditor from './SlotEditor.svelte';
   import {
+    bodyCardHeading,
     bodyFacts,
     bodyFeatures,
     portStart,
@@ -67,6 +69,7 @@
   const id = $props.id();
   let element = $state<HTMLElement>();
   const name = $derived(shortBodyName(location.name, systemName));
+  const heading = $derived(bodyCardHeading(location, name));
   const facts = $derived(bodyFacts(location, bodies));
   const features = $derived(bodyFeatures(location, bodies));
   const used = $derived(countLocationSlots(model, bodies, location.body_ref));
@@ -120,8 +123,10 @@
   });
 
   function siteName(site: PlannerSite): string {
+    const facility = facilityById.get(site.facility_id);
     return (
-      site.name || facilityById.get(site.facility_id)?.name || site.facility_id
+      site.name ||
+      (facility ? facilityName(facility, facilities) : site.facility_id)
     );
   }
 
@@ -169,7 +174,9 @@
       tabindex="-1"
     >
       <span class="plan-sr-only">Selected body:</span>
-      {name}
+      {heading.name}{heading.kind ? ' ' : ''}{#if heading.kind}<span
+          class="body-card-kind">· {heading.kind}</span
+        >{/if}
     </h2>
     {#if closeButton}<button
         type="button"
@@ -178,6 +185,10 @@
         onclick={onclose}>Close</button
       >{/if}
   </div>
+
+  {#if name !== location.name}<p class="plan-muted body-card-full-name">
+      {location.name}
+    </p>{/if}
 
   <dl class="body-card-facts" data-body-facts>
     {#each facts as fact (fact.label)}
@@ -369,6 +380,15 @@
     min-width: 0;
     overflow-wrap: anywhere;
     text-transform: none;
+  }
+  .body-card-kind {
+    color: var(--text-muted);
+    font-size: 0.85em;
+    font-weight: 400;
+  }
+  .body-card-full-name {
+    margin: -0.45rem 0 0;
+    font-size: 0.78rem;
   }
   .body-card-title:focus-visible {
     outline: 2px solid var(--focus);

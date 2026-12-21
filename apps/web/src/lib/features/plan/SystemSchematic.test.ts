@@ -1,9 +1,27 @@
-import { cleanup, render, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import real from './__fixtures__/plan-propose-real.json';
+import { buildBodyTree, flattenBodyTree } from './locations';
+import type { PlannerSite } from './model';
 import SystemSchematic from './SystemSchematic.svelte';
-import type { SchematicItem } from './schematic';
+import { buildSchematic, type SchematicItem } from './schematic';
 
-afterEach(cleanup);
+const STORED = 'ed-finder:plan-schematic:v1';
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 function item(overrides: Partial<SchematicItem>): SchematicItem {
   return {
@@ -34,15 +52,29 @@ const items: SchematicItem[] = [
 ];
 
 describe('SystemSchematic', () => {
-  it('is one labelled picture that says it is not to scale and lists bodies and builds', () => {
+  it('is one labelled row that says it is not to scale, with a button for each body that names its builds', () => {
     render(SystemSchematic, { items });
-    const picture = screen.getByRole('img');
-    expect(picture).toHaveAccessibleName(
-      'System layout schematic, not to scale: Tavgi, Tavgi 1 (+2 moons), Tavgi 2, Tavgi A Belt. Builds in the plan: Primary Port on Tavgi 1; 2 builds on Tavgi 2.',
+    const drawing = screen.getByRole('toolbar');
+    expect(drawing).toHaveAccessibleName(
+      'System drawing, not to scale: choose a body for its card',
     );
-    expect(screen.getByText(/schematic not to scale/)).toBeVisible();
-    // A long system scrolls sideways, so keyboard users must be able to reach it.
-    expect(picture).toHaveAttribute('tabindex', '0');
+    expect(
+      within(drawing)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Tavgi: no builds',
+      'Tavgi 1, +2 moons: Primary Port',
+      'Tavgi 2: 2 builds',
+      'Tavgi A Belt: no builds',
+    ]);
+    expect(screen.getByText(/not to scale/)).toBeVisible();
+    // A long system scrolls sideways: the keyboard reaches it with one Tab.
+    expect(
+      within(drawing)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('tabindex')),
+    ).toEqual(['0', '-1', '-1', '-1']);
   });
 
   it('leaves the system name off each body on screen, as the body list does, and keeps the full name for the tooltip and the spoken summary', () => {
@@ -59,15 +91,19 @@ describe('SystemSchematic', () => {
       '2',
       'A Belt',
     ]);
-    expect(names.map((el) => el.title)).toEqual([
+    expect(names.map((el) => el.closest('button')!.title)).toEqual([
       'Tavgi',
       'Tavgi 1',
       'Tavgi 2',
       'Tavgi A Belt',
     ]);
-    expect(screen.getByRole('img')).toHaveAccessibleName(
-      /Tavgi, Tavgi 1 \(\+2 moons\), Tavgi 2, Tavgi A Belt\./,
-    );
+    expect(
+      screen
+        .getAllByRole('button', { name: /: / })
+        .map((button) =>
+          button.getAttribute('aria-label')!.replace(/[,:].*$/, ''),
+        ),
+    ).toEqual(['Tavgi', 'Tavgi 1', 'Tavgi 2', 'Tavgi A Belt']);
   });
 
   it('draws every body in order with a marker only where builds are planned', () => {
@@ -104,8 +140,144 @@ describe('SystemSchematic', () => {
     render(SystemSchematic, {
       items: [items[0], item({ body_ref: '1', name: 'Tavgi 1' })],
     });
-    expect(screen.getByRole('img')).toHaveAccessibleName(
-      'System layout schematic, not to scale: Tavgi, Tavgi 1. No builds are planned on these bodies yet.',
+    expect(
+      screen
+        .getAllByRole('button', { name: /: no builds$/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Tavgi: no builds', 'Tavgi 1: no builds']);
+  });
+});
+
+// The drawing of a real system with its real 50-site plan, as System layout
+// draws it (plan-propose-real.json; its `source` says how it was made).
+describe('the drawing of a real system', () => {
+  const tree = flattenBodyTree(
+    buildBodyTree(real.bodies as unknown as PlanBodiesV1),
+  );
+  const drawn = buildSchematic(
+    tree,
+    real.sites as PlannerSite[],
+    real.facilities as PlanFacilityV1[],
+  );
+  const props = (extra: Record<string, unknown> = {}) => ({
+    items: drawn,
+    systemName: real.system_name,
+    onselect: vi.fn(),
+    ...extra,
+  });
+  function toggle() {
+    return screen.getByRole('button', { name: 'System drawing' });
+  }
+  function wideOrPhone(wide: boolean) {
+    const media = Object.assign(new EventTarget(), {
+      matches: wide,
+      media: '(min-width: 641px)',
+    });
+    const matchMedia = vi.fn().mockReturnValue(media);
+    vi.stubGlobal('matchMedia', matchMedia);
+    return matchMedia;
+  }
+
+  it('is shown on a wide screen, folds away when asked, and stays as this browser left it', async () => {
+    wideOrPhone(true);
+    render(SystemSchematic, props());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    const drawing = screen.getByRole('toolbar');
+    expect(toggle()).toHaveAttribute('aria-controls', drawing.id);
+    expect(within(drawing).getAllByRole('button')).toHaveLength(drawn.length);
+
+    await fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByText(/not to scale/)).toBeNull();
+    expect(localStorage.getItem(STORED)).toBe('hidden');
+    cleanup();
+
+    // Opened again later: still folded.
+    render(SystemSchematic, props());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    await fireEvent.click(toggle());
+    expect(screen.getByRole('toolbar')).toBeVisible();
+    expect(localStorage.getItem(STORED)).toBe('shown');
+  });
+
+  it('starts folded on a phone, where it would push the bodies down, until this browser chooses', async () => {
+    const matchMedia = wideOrPhone(false);
+    render(SystemSchematic, props());
+    expect(matchMedia).toHaveBeenCalledWith('(min-width: 641px)');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(localStorage.getItem(STORED)).toBeNull();
+    await fireEvent.click(toggle());
+    expect(screen.getByRole('toolbar')).toBeVisible();
+    cleanup();
+    // Once chosen, the choice holds on a phone too.
+    render(SystemSchematic, props());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says which body was chosen, by a click or from the keyboard, with one Tab stop for the drawing', async () => {
+    const onselect = vi.fn();
+    render(
+      SystemSchematic,
+      props({ onselect, selectedRef: drawn[3].body_ref }),
     );
+    const bodies = within(screen.getByRole('toolbar')).getAllByRole('button');
+    // The Tab stop is on the chosen body, which the drawing marks.
+    expect(bodies.filter((body) => body.tabIndex === 0)).toEqual([bodies[3]]);
+    expect(bodies[3]).toHaveAttribute('aria-current', 'true');
+    expect(bodies.filter((body) => body.hasAttribute('aria-current'))).toEqual([
+      bodies[3],
+    ]);
+
+    await fireEvent.click(bodies[1]);
+    expect(onselect).toHaveBeenLastCalledWith(drawn[1].body_ref);
+
+    bodies[3].focus();
+    await fireEvent.keyDown(bodies[3], { key: 'ArrowRight' });
+    expect(bodies[4]).toHaveFocus();
+    expect(bodies[4]).toHaveAttribute('tabindex', '0');
+    expect(bodies[3]).toHaveAttribute('tabindex', '-1');
+    await fireEvent.keyDown(bodies[4], { key: 'End' });
+    expect(bodies.at(-1)).toHaveFocus();
+    await fireEvent.keyDown(bodies.at(-1)!, { key: 'Home' });
+    expect(bodies[0]).toHaveFocus();
+    await fireEvent.keyDown(bodies[0], { key: 'ArrowLeft' });
+    expect(bodies[0]).toHaveFocus();
+    await fireEvent.keyDown(bodies[0], { key: 'Enter' });
+    expect(bodies[0]).toHaveFocus();
+    expect(onselect).toHaveBeenCalledOnce();
+  });
+
+  it('names a lone build the way the picker does: "Military outpost", not "Military"', () => {
+    // Two of the plan's real sites: the Primary Port (step 1), and the
+    // Military facility on the main star (step 3). The catalogue has three
+    // facilities called "Military".
+    const sites = (real.sites as PlannerSite[]).filter((site) =>
+      ['site-01', 'site-03'].includes(site.site_id),
+    );
+    render(SystemSchematic, {
+      items: buildSchematic(tree, sites, real.facilities as PlanFacilityV1[]),
+      systemName: real.system_name,
+    });
+    expect(
+      screen.getByRole('button', {
+        name: `${real.system_name}: Military outpost`,
+      }),
+    ).toBeVisible();
+  });
+
+  it('has no automated accessibility violations, open and folded', async () => {
+    const { container } = render(SystemSchematic, props());
+    let result = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(result.violations).toEqual([]);
+    await fireEvent.click(toggle());
+    result = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(result.violations).toEqual([]);
   });
 });

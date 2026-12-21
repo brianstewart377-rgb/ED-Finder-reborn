@@ -149,11 +149,17 @@ afterEach(() => {
 });
 
 describe('what the body is', () => {
-  it('names the body, with its full name to hand, and has a Close button', async () => {
+  it('says in its heading what the body is, with its full name to hand, and has a Close button', async () => {
     const { onclose } = show(place('7'));
-    expect(card()).toHaveAccessibleName('Selected body: 7');
-    expect(within(card()).getByRole('heading', { level: 2 })).toHaveAttribute(
-      'title',
+    // Not a bare "7", which reads as a number: a body, and what kind.
+    expect(card()).toHaveAccessibleName('Selected body: Body 7 · Water world');
+    const heading = within(card()).getByRole('heading', { level: 2 });
+    expect(heading).toHaveAttribute('title', `${systemName} 7`);
+    expect(heading).toHaveTextContent(
+      /^Selected body:\s*Body 7 · Water world$/,
+    );
+    // The full name, as the game shows it, just under the heading.
+    expect(heading.parentElement!.nextElementSibling).toHaveTextContent(
       `${systemName} 7`,
     );
     await fireEvent.click(
@@ -226,7 +232,12 @@ describe('what the body is', () => {
 
   it('gives a star no surface lines, and counts its asteroid belts as its rings', () => {
     show(place(''));
-    expect(card()).toHaveAccessibleName(`Selected body: ${systemName}`);
+    // The main star has the system's own name: no "Body" before it, and no
+    // second line repeating it.
+    expect(card()).toHaveAccessibleName(`Selected body: ${systemName} · Star`);
+    expect(
+      within(card()).queryByText(systemName, { selector: 'p' }),
+    ).toBeNull();
     expect(facts()).toEqual({
       Type: 'Star',
       'Distance from arrival': '0 ls',
@@ -239,6 +250,9 @@ describe('what the body is', () => {
 
   it('says what a belt is, and gives it only an orbital slot', () => {
     show(place('A Belt'));
+    expect(card()).toHaveAccessibleName(
+      'Selected body: A Belt · Asteroid belt',
+    );
     expect(facts()).toEqual({
       Type: 'Asteroid belt (metal rich)',
       'Belt reserves': 'Not known',
@@ -346,7 +360,8 @@ describe('its slots and builds', () => {
     expect(buttons.map((button) => button.textContent?.trim())).toEqual([
       'Research Bio T2 L (step 39)',
       'Research Bio T2 L (step 40)',
-      'Scientific (step 46)',
+      // The picker's name: three facilities are called "Scientific".
+      'Scientific outpost (step 46)',
     ]);
     expect(list.querySelectorAll('li')[2]).toHaveTextContent(
       'Orbital · Planned',
@@ -359,7 +374,9 @@ describe('its slots and builds', () => {
     const model = plan();
     show(place('9'), { model });
     const list = within(card()).getByRole('list', { name: /^Builds here/ });
-    expect(list.querySelector('li')).toHaveTextContent('★ Industrial (step 1)');
+    expect(list.querySelector('li')).toHaveTextContent(
+      '★ Industrial outpost (step 1)',
+    );
     expect(list.querySelector('li')).toHaveTextContent(
       'Primary Port · Orbital · Finished',
     );

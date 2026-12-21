@@ -157,14 +157,15 @@ it(
 
     await fireEvent.click(name);
     const opened = bodyCard()!;
-    expect(opened).toHaveAccessibleName('Selected body: 10 b');
-    // Selected, as before: the body's row and "Add a build here" under it.
+    expect(opened).toHaveAccessibleName('Selected body: Body 10 b · Icy body');
+    // Selected, as before. "Add a build here" is on the card, once: the
+    // body list does not add a second one under the body.
     expect(name).toHaveAttribute('aria-pressed', 'true');
     expect(
-      screen.getByRole('button', {
-        name: `Add a build here, on ${real.system_name} 10 b`,
-      }),
-    ).toBeVisible();
+      screen.getAllByRole('button', { name: /^Add a build here/ }),
+    ).toEqual([
+      within(opened).getByRole('button', { name: 'Add a build here' }),
+    ]);
     // On a wide screen it is the first thing in the column beside the
     // layout, above the Summary, and nothing modal opens over the page.
     const aside = document.querySelector('.plan-aside')!;
@@ -179,7 +180,9 @@ it(
     // the card and leaves focus on the name.
     const other = await bodyName(WORLD_7);
     await fireEvent.click(other);
-    expect(bodyCard()).toHaveAccessibleName('Selected body: 7');
+    expect(bodyCard()).toHaveAccessibleName(
+      'Selected body: Body 7 · Water world',
+    );
     expect(other).toHaveAttribute('aria-pressed', 'true');
     expect(name).toHaveAttribute('aria-pressed', 'false');
     await fireEvent.click(other);
@@ -198,7 +201,9 @@ it(
     const name = await bodyName(WORLD_10_B);
     await fireEvent.click(name);
     await fireEvent.click(
-      within(bodyCard()!).getByRole('button', { name: 'Scientific (step 46)' }),
+      within(bodyCard()!).getByRole('button', {
+        name: 'Scientific outpost (step 46)',
+      }),
     );
     expect(bodyCard()).toBeNull();
     expect(siteCard()).toHaveAccessibleName('Selected site: Scientific');
@@ -212,7 +217,9 @@ it(
     // The body's name takes the site card's place, and the tile is let go.
     await fireEvent.click(name);
     expect(siteCard()).toBeNull();
-    expect(bodyCard()).toHaveAccessibleName('Selected body: 10 b');
+    expect(bodyCard()).toHaveAccessibleName(
+      'Selected body: Body 10 b · Icy body',
+    );
     expect(
       document.querySelector('[data-plan-tile="site-46"]'),
     ).toHaveAttribute('aria-pressed', 'false');
@@ -274,7 +281,9 @@ it(
       name: `Add a build on ${real.system_name} 10 b`,
     });
     expect(plus).toHaveAttribute('aria-expanded', 'true');
-    expect(bodyCard()).toHaveAccessibleName('Selected body: 10 b');
+    expect(bodyCard()).toHaveAccessibleName(
+      'Selected body: Body 10 b · Icy body',
+    );
     await fireEvent.click(
       within(picker).getByRole('button', { name: 'Close picker' }),
     );
@@ -290,7 +299,9 @@ it(
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     await fireEvent.click(await bodyName(WORLD_10_B));
     await fireEvent.click(screen.getByRole('tab', { name: /^Build order/ }));
-    expect(bodyCard()).toHaveAccessibleName('Selected body: 10 b');
+    expect(bodyCard()).toHaveAccessibleName(
+      'Selected body: Body 10 b · Icy body',
+    );
     await fireEvent.click(
       within(bodyCard()!).getByRole('button', { name: 'Add a build here' }),
     );

@@ -7,6 +7,7 @@ import {
   densityCodec,
   planChartsCodec,
   planHideEmptyBodiesCodec,
+  planSchematicCodec,
   planSystemViewCodec,
   expansionPlansCodec,
   fcCodec,
@@ -151,6 +152,17 @@ export const planHideEmptyBodies = createPersistedStore({
   key: PERSISTENCE_KEYS.planHideEmptyBodies,
   initial: () => 'no',
   codec: planHideEmptyBodiesCodec,
+  crossTab: CROSS_TAB,
+});
+/**
+ * Whether the drawing of the system above Plan's body list is shown or
+ * folded away. Empty until this browser chooses: the drawing is then shown on
+ * a wide screen and folded on a phone, where it would push the bodies down.
+ */
+export const planSchematic = createPersistedStore({
+  key: PERSISTENCE_KEYS.planSchematic,
+  initial: () => '',
+  codec: planSchematicCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

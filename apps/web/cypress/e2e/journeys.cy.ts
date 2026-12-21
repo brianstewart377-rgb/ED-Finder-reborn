@@ -604,8 +604,8 @@ describe('What a visitor does', () => {
     });
     // Every body of the system, with its slot counts and marks.
     cy.get('[data-plan-body]').should('have.length', 5);
-    // The body picked offers "Add a build here", which opens the same choices
-    // as the small + in its row.
+    // The body picked has "Add a build here" on its card, which opens the
+    // same choices as the small + in its row. The list itself has only the +.
     cy.contains('button', 'Add a build here').should('not.exist');
     cy.get('[data-plan-body]').first().find('.body-name').click();
     // Its card opens beside the layout, with what a port there would start
@@ -1036,11 +1036,14 @@ function aMemberOpensThePlan(
   cy.wait('@sites');
 }
 
-/** Adds a build in orbit of the system's first body, from the picker. */
+/**
+ * Adds a build in orbit of the system's first body, from the picker, opened
+ * with the + in the body's row: the body list's one way to add a build.
+ * ("Add a build here" is on the body's card, which the journey above uses.)
+ */
 function planInOrbit(facilityId: string): void {
   cy.get('[role=tab][aria-controls=plan-system-layout]').click();
-  cy.get('[data-plan-body]').first().find('.body-name').click();
-  cy.contains('button', 'Add a build here').click();
+  cy.get('[data-plan-body]').first().find('.add-build').click();
   cy.get(`[data-facility-id=${facilityId}]`).click();
   cy.get('[data-add-to-plan]').click();
   cy.get('.facility-picker-dialog').should('not.exist');
@@ -1189,6 +1192,39 @@ function theSummary(): Cypress.Chainable<JQuery> {
       'not.contain.text',
       'Showing the results from before your last change.',
     );
+}
+
+/**
+ * Where a body's box of builds is: beside the body's name and its + (on a
+ * desk), or under them (on a phone), as on Raven Colonial.
+ */
+function theBoxOf(ref: string, where: 'beside' | 'under'): void {
+  cy.get(`[data-plan-body="${ref}"]`).should(([row]) => {
+    const name = row.querySelector('.body-name')!.getBoundingClientRect();
+    const plus = row.querySelector('.add-build')!.getBoundingClientRect();
+    const box = row.querySelector('[data-site-box]')!.getBoundingClientRect();
+    expect(box.height, 'height of the box').to.be.greaterThan(0);
+    if (where === 'beside') {
+      expect(plus.left, 'the + after the name').to.be.at.least(name.right);
+      expect(box.left, 'the box after the +').to.be.at.least(plus.right);
+      expect(box.top, 'the box beside the name').to.be.below(name.bottom);
+    } else {
+      expect(box.top, 'the box under the name').to.be.at.least(name.bottom);
+      expect(box.top, 'the box under the +').to.be.at.least(plus.bottom);
+      expect(box.left, 'the box set in under the body').to.be.greaterThan(
+        row.getBoundingClientRect().left,
+      );
+    }
+  });
+}
+
+/** Where the Bodies / Table switch is on the page (not the window). */
+function whereTheSwitchIs(): Cypress.Chainable<{ left: number; top: number }> {
+  return cy.get('[data-system-view-switch]').then(([group]) => {
+    const at = group.getBoundingClientRect();
+    const page = group.ownerDocument.defaultView!;
+    return { left: at.left + page.scrollX, top: at.top + page.scrollY };
+  });
 }
 
 /** Nothing on the page runs off its side. */
@@ -1386,6 +1422,9 @@ describe('What a member does on the Plan page', () => {
       .find('.economy-square')
       .should('have.attr', 'data-economy', 'Tourism')
       .and('have.attr', 'title', 'Tourism economy');
+    // Planet 2's builds are in a box beside its name, with its + and slot
+    // counts between the two.
+    theBoxOf(PLANET_2, 'beside');
     theSummary().within(() => {
       cy.get('.plan-totals').should(($totals) =>
         expect(wordsOf($totals)).to.equal('Tier 2 0 Tier 3 2'),
@@ -1474,10 +1513,14 @@ describe('What a member does on the Plan page', () => {
     theSummary();
 
     // System layout as a table, a row for each build, and back to the bodies.
-    cy.get('[role=group][aria-label="Show the system as"]')
-      .contains('button', 'Table')
-      .click()
-      .should('have.attr', 'aria-pressed', 'true');
+    // The switch stays where it was pressed, in both views.
+    whereTheSwitchIs().then((before) => {
+      cy.get('[role=group][aria-label="Show the system as"]')
+        .contains('button', 'Table')
+        .click()
+        .should('have.attr', 'aria-pressed', 'true');
+      whereTheSwitchIs().should('deep.equal', before);
+    });
     cy.get('[data-plan-body]').should('not.exist');
     cy.get('[data-plan-sites-table] [data-plan-row]').should('have.length', 3);
     cy.get(`[data-plan-row="${ADDED}"]`).within(() => {
@@ -1488,10 +1531,13 @@ describe('What a member does on the Plan page', () => {
         'building',
       );
     });
-    cy.get('[role=group][aria-label="Show the system as"]')
-      .contains('button', 'Bodies')
-      .click()
-      .should('have.attr', 'aria-pressed', 'true');
+    whereTheSwitchIs().then((before) => {
+      cy.get('[role=group][aria-label="Show the system as"]')
+        .contains('button', 'Bodies')
+        .click()
+        .should('have.attr', 'aria-pressed', 'true');
+      whereTheSwitchIs().should('deep.equal', before);
+    });
     cy.get('[data-plan-sites-table]').should('not.exist');
     cy.get('[data-plan-body]').should('have.length', 5);
     cy.get(`[data-plan-body="${PLANET_2}"] [data-plan-tile="${ADDED}"]`).should(
@@ -1567,6 +1613,8 @@ describe('What a member does on the Plan page', () => {
     cy.get('.build-step').should('have.length', 3).first().should('be.visible');
     nothingScrollsSideways();
     cy.get('#plan-tab-system-layout').click();
+    // On a phone each body's box of builds is under the body.
+    theBoxOf(PLANET_2, 'under');
     cy.get(`[data-plan-tile="${ADDED}"]`).should('be.visible').click();
     cy.get('[data-testid=plan-panel-site]')
       .should('be.visible')
