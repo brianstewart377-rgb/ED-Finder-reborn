@@ -1,0 +1,763 @@
+<script lang="ts">
+  // The card for the site chosen in System layout: everything about the site
+  // in one place, and its name, facility, body and status changed where they
+  // are shown. Every change goes through the plan's own rules (updateSite,
+  // removeSite and the Primary Port locks in model.ts); the card adds none.
+  import { tick } from 'svelte';
+  import type {
+    PlanBodiesV1,
+    PlanEvaluationV1,
+    PlanFacilityV1,
+  } from '$lib/api';
+  import { tonnes } from '$lib/features/haul/haul';
+  import EconomyBar from './EconomyBar.svelte';
+  import {
+    economyColour,
+    economyTotal,
+    type EconomyWhySelection,
+  } from './economy-presentation';
+  import {
+    facilityFitsLocation,
+    locationLabel,
+    nonCurrentLocation,
+    shortBodyName,
+    type PlannerLocation,
+  } from './locations';
+  import {
+    facilitySlotKind,
+    primaryPortLocks,
+    PRIMARY_PORT_PROTECTION,
+    type PlannerModel,
+    type PlannerSite,
+  } from './model';
+  import PlanIcon from './PlanIcon.svelte';
+  import {
+    previewReasonLabel,
+    restatesStatus,
+    resultLabel,
+  } from './presentation';
+  import {
+    facilityOptionLabel,
+    marketLinks,
+    siteFeeds,
+    STATUS_LABELS,
+  } from './site-card';
+
+  type Patch = Partial<
+    Pick<
+      PlannerSite,
+      'name' | 'status' | 'body_ref' | 'facility_id' | 'slot_kind'
+    >
+  >;
+  let {
+    site,
+    model,
+    facilities,
+    locations,
+    bodies,
+    systemName,
+    evaluation,
+    stale,
+    view,
+    closeButton = true,
+    onclose,
+    onupdate,
+    onremove,
+    onselectsite,
+    onwhy,
+    oneconomywhy,
+  }: {
+    site: PlannerSite;
+    model: PlannerModel;
+    facilities: PlanFacilityV1[];
+    locations: PlannerLocation[];
+    bodies: PlanBodiesV1;
+    systemName: string;
+    evaluation: PlanEvaluationV1 | null;
+    stale: boolean;
+    /** Now or After the plan, as the Summary shows it. */
+    view: 'now' | 'after_plan';
+    /** Off inside a side panel, which has a Close button of its own. */
+    closeButton?: boolean;
+    onclose: () => void;
+    onupdate: (id: string, patch: Patch) => void;
+    onremove: (id: string) => void;
+    /** Shows another site's card: a site this one is linked with. */
+    onselectsite: (id: string) => void;
+    onwhy: (id: string) => void;
+    oneconomywhy: (selection: EconomyWhySelection) => void;
+  } = $props();
+
+  const id = $props.id();
+  const STATUSES: PlannerSite['status'][] = [
+    'planned',
+    'building',
+    'complete',
+    'demolished',
+  ];
+  let element = $state<HTMLElement>();
+  let editing = $state(false);
+  let draft = $state('');
+  let nameInput = $state<HTMLInputElement>();
+  let nameButton = $state<HTMLButtonElement>();
+
+  const facilityById = $derived(
+    new Map(facilities.map((facility) => [facility.id, facility])),
+  );
+  const index = $derived(
+    model.sites.findIndex((item) => item.site_id === site.site_id),
+  );
+  const facility = $derived(facilityById.get(site.facility_id));
+  const title = $derived(siteName(site));
+  const locks = $derived(index === 0 ? primaryPortLocks(site) : null);
+  const step = $derived(
+    evaluation?.steps.find((item) => item.site_id === site.site_id),
+  );
+  const location = $derived(
+    site.body_ref
+      ? locations.find((item) => item.body_ref === site.body_ref)
+      : undefined,
+  );
+  const nonCurrent = $derived(nonCurrentLocation(bodies, site.body_ref));
+  const facilityOptions = $derived(
+    facilities.filter(
+      (option) =>
+        // The Primary Port must stay a port, and a site keeps to what fits
+        // where it is; move it first to build something else.
+        (index !== 0 || option.is_port) &&
+        (!location || facilityFitsLocation(option, location)),
+    ),
+  );
+  const bodyOptions = $derived(
+    locations.filter(
+      (option) =>
+        option.body_ref === site.body_ref ||
+        !facility ||
+        facilityFitsLocation(facility, option),
+    ),
+  );
+  const ports = $derived(evaluation?.economies[view] ?? []);
+  const portEconomy = $derived(
+    ports.find((port) => port.site_id === site.site_id),
+  );
+  const nowEconomies = $derived(
+    evaluation?.economies.now.find((port) => port.site_id === site.site_id)
+      ?.economies ?? [],
+  );
+  const afterEconomies = $derived(
+    evaluation?.economies.after_plan.find(
+      (port) => port.site_id === site.site_id,
+    )?.economies ?? [],
+  );
+  const links = $derived(marketLinks(portEconomy));
+  const feeds = $derived(siteFeeds(site.site_id, ports));
+  const siteNames = $derived(
+    Object.fromEntries(
+      model.sites.map((item) => [item.site_id, siteName(item)]),
+    ),
+  );
+  const cargoTonnes = $derived.by(() => {
+    const cargo = evaluation?.cargo;
+    if (site.status !== 'planned' || !cargo) return null;
+    if (cargo.first_port?.site_id === site.site_id)
+      return cargo.first_port.tonnes;
+    return (
+      cargo.sites.find((item) => item.site_id === site.site_id)?.tonnes ?? null
+    );
+  });
+  const viewLabel = $derived(view === 'now' ? 'Now' : 'After the plan');
+
+  function siteName(item: PlannerSite): string {
+    return (
+      item.name || facilityById.get(item.facility_id)?.name || item.facility_id
+    );
+  }
+
+  /** "Mining Outpost (step 49)", for a button that shows that site. */
+  function siteLabel(siteId: string): string {
+    const at = model.sites.findIndex((item) => item.site_id === siteId);
+    return at < 0 ? siteId : `${siteName(model.sites[at])} (step ${at + 1})`;
+  }
+
+  function points(t2: number, t3: number): string {
+    return t2 || t3 ? `${t2} T2 / ${t3} T3` : 'Nothing';
+  }
+
+  /** What the card says when the site gives no port anything. */
+  function feedsNothing(): string {
+    if (!facility?.economy) return 'Gives no economy.';
+    if (site.status === 'demolished') return 'Gives nothing: it is demolished.';
+    if (view === 'now' && site.status !== 'complete')
+      return 'Gives nothing now: it is not finished yet.';
+    return 'Feeds no port in this plan.';
+  }
+
+  async function startEditing(): Promise<void> {
+    draft = site.name;
+    editing = true;
+    await tick();
+    nameInput?.focus();
+    nameInput?.select();
+  }
+
+  async function stopEditing(save: boolean): Promise<void> {
+    const name = draft.trim();
+    editing = false;
+    if (save && name !== site.name) onupdate(site.site_id, { name });
+    await tick();
+    nameButton?.focus();
+  }
+
+  function nameKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void stopEditing(true);
+    } else if (event.key === 'Escape') {
+      // Only the name editing stops: the card stays open.
+      event.preventDefault();
+      event.stopPropagation();
+      void stopEditing(false);
+    }
+  }
+
+  function remove(): void {
+    if (
+      !window.confirm(
+        `Remove step ${index + 1}, ${title}, from the plan? It goes from the build order too.`,
+      )
+    )
+      return;
+    onremove(site.site_id);
+  }
+
+  // Escape closes the card only while focus is inside it, so it never takes
+  // the key from a dialog that is open over the plan.
+  function keydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!element?.contains(document.activeElement)) return;
+    event.preventDefault();
+    onclose();
+  }
+</script>
+
+<svelte:window onkeydown={keydown} />
+
+<section
+  bind:this={element}
+  class="plan-pane site-card"
+  aria-labelledby={`${id}-title`}
+  data-plan-site-card={site.site_id}
+>
+  <div class="site-card-head">
+    <p class="site-card-step">
+      Step {index + 1}{#if index === 0}<span class="plan-chip site-card-primary"
+          ><span aria-hidden="true">★</span> Primary Port</span
+        >{/if}
+    </p>
+    {#if closeButton}<button
+        type="button"
+        class="site-card-close"
+        aria-label="Close site card"
+        onclick={onclose}>Close</button
+      >{/if}
+    <h2 id={`${id}-title`} class="site-card-title" tabindex="-1">
+      <span class="plan-sr-only">Selected site:</span>
+      {title}
+    </h2>
+  </div>
+
+  <div class="site-card-fields">
+    <div class="site-card-field">
+      <span class="site-card-label" id={`${id}-name`}>Name</span>
+      {#if editing}
+        <div class="site-card-name-edit">
+          <input
+            bind:this={nameInput}
+            bind:value={draft}
+            maxlength="64"
+            aria-labelledby={`${id}-name`}
+            placeholder={facility?.name ?? site.facility_id}
+            onkeydown={nameKeydown}
+          />
+          <button
+            type="button"
+            aria-label="Save the name"
+            title="Save the name"
+            onclick={() => stopEditing(true)}
+            ><span aria-hidden="true">✓</span></button
+          >
+          <button
+            type="button"
+            aria-label="Cancel"
+            title="Cancel"
+            onclick={() => stopEditing(false)}
+            ><span aria-hidden="true">✕</span></button
+          >
+        </div>
+      {:else}
+        <button
+          bind:this={nameButton}
+          type="button"
+          class="site-card-name"
+          aria-label={`Change the name: ${site.name || 'no name yet'}`}
+          title="Change the name"
+          onclick={startEditing}
+          ><span class:plan-muted={!site.name}
+            >{site.name || 'No name yet'}</span
+          ><span aria-hidden="true" class="site-card-pencil">✎</span></button
+        >
+      {/if}
+    </div>
+    <label class="site-card-field">
+      <span class="site-card-label">Facility</span>
+      <select
+        value={site.facility_id}
+        disabled={locks?.facility ?? false}
+        aria-describedby={locks?.facility ? `${id}-protection` : undefined}
+        onchange={(event) => {
+          const chosen = facilityById.get(event.currentTarget.value);
+          if (chosen)
+            onupdate(site.site_id, {
+              facility_id: chosen.id,
+              slot_kind: facilitySlotKind(chosen),
+            });
+        }}
+      >
+        {#if !facilityOptions.some((option) => option.id === site.facility_id)}<option
+            value={site.facility_id}
+            disabled
+            >{facility
+              ? facilityOptionLabel(facility, facilities)
+              : site.facility_id} — choose one that fits</option
+          >{/if}
+        {#each ['orbital', 'surface'] as kind (kind)}
+          {@const group = facilityOptions.filter(
+            (option) => facilitySlotKind(option) === kind,
+          )}
+          {#if group.length}
+            <optgroup label={kind === 'orbital' ? 'Orbital' : 'Surface'}>
+              {#each group as option (option.id)}<option value={option.id}
+                  >{facilityOptionLabel(option, facilities)}</option
+                >{/each}
+            </optgroup>
+          {/if}
+        {/each}
+      </select>
+    </label>
+    <label class="site-card-field">
+      <span class="site-card-label">Body</span>
+      <select
+        value={site.body_ref ?? ''}
+        disabled={locks?.body ?? false}
+        aria-describedby={locks?.body ? `${id}-protection` : undefined}
+        onchange={(event) =>
+          onupdate(site.site_id, {
+            body_ref: event.currentTarget.value || null,
+          })}
+      >
+        {#if nonCurrent}<option value={site.body_ref} disabled
+            >{locationLabel(site.body_ref, locations, bodies, systemName)} — no longer
+            current</option
+          >{/if}
+        <option value="">Unplaced</option>
+        {#each bodyOptions as option (option.body_ref)}<option
+            value={option.body_ref}
+            >{shortBodyName(option.name, systemName)}</option
+          >{/each}
+      </select>
+    </label>
+    <label class="site-card-field">
+      <span class="site-card-label">Status</span>
+      <select
+        value={site.status}
+        disabled={locks?.status ?? false}
+        aria-describedby={locks?.status ? `${id}-protection` : undefined}
+        onchange={(event) =>
+          onupdate(site.site_id, {
+            status: event.currentTarget.value as PlannerSite['status'],
+          })}
+      >
+        {#each locks?.allowedStatuses ?? STATUSES as status (status)}<option
+            value={status}>{STATUS_LABELS[status]}</option
+          >{/each}
+      </select>
+    </label>
+    {#if locks}<p id={`${id}-protection`} class="plan-muted">
+        {PRIMARY_PORT_PROTECTION}
+      </p>{/if}
+  </div>
+
+  <section class="site-card-part" aria-labelledby={`${id}-points`}>
+    <h3 id={`${id}-points`}>Construction points</h3>
+    {#if !step}
+      <p class="plan-muted">Worked out once Plan has checked the plan.</p>
+    {:else}
+      <div class:stale>
+        <dl class="site-card-points">
+          <div>
+            <dt>Costs</dt>
+            <dd>{points(step.cost_t2, step.cost_t3)}</dd>
+          </div>
+          <div>
+            <dt>Earns</dt>
+            <dd>{points(step.reward_t2, step.reward_t3)}</dd>
+          </div>
+          <div>
+            <dt>After this step</dt>
+            <dd class:negative={step.t2_after < 0 || step.t3_after < 0}>
+              {step.t2_after} T2 / {step.t3_after} T3
+            </dd>
+          </div>
+          {#if step.counted_port_number !== null}
+            <div>
+              <dt>Counted as</dt>
+              <dd>port #{step.counted_port_number}</dd>
+            </div>
+          {/if}
+        </dl>
+        {#if !restatesStatus(site.status, step.result)}<p
+            class="site-card-result"
+            data-result={step.result}
+          >
+            <PlanIcon kind={step.result} />
+            {resultLabel[step.result]}
+          </p>{/if}
+        {#if step.reasons.length}
+          <ul class="site-card-reasons">
+            {#each step.reasons as reason (reason)}<li>
+                {previewReasonLabel(reason)}
+              </li>{/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
+    <button
+      type="button"
+      class="site-card-why"
+      disabled={!step}
+      onclick={() => onwhy(site.site_id)}>Why?</button
+    >
+  </section>
+
+  {#if facility?.is_port}
+    <section class="site-card-part" aria-labelledby={`${id}-economy`}>
+      <h3 id={`${id}-economy`}>Economy · {viewLabel}</h3>
+      {#if bodies.economy_facts_generation_id == null}
+        <p class="plan-muted">
+          This system's economy data is not available yet.
+        </p>
+      {:else if !evaluation}
+        <p class="plan-muted">Worked out once Plan has checked the plan.</p>
+      {:else if !portEconomy}
+        <p class="plan-muted">
+          {view === 'now' && site.status !== 'complete'
+            ? 'No economy now: it is not finished yet.'
+            : 'No economy is worked out for this port.'}
+        </p>
+      {:else}
+        <div class:stale>
+          <EconomyBar
+            siteId={site.site_id}
+            {view}
+            now={nowEconomies}
+            after={afterEconomies}
+            scale={Math.max(
+              1,
+              economyTotal(nowEconomies),
+              economyTotal(afterEconomies),
+            )}
+            {siteNames}
+            onwhy={oneconomywhy}
+          />
+          <h4 id={`${id}-links`}>Market links</h4>
+          {#if links.rows.length}
+            <table
+              class="site-card-links"
+              aria-labelledby={`${id}-links`}
+              data-plan-market-links
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Economy</th>
+                  <th scope="col">Strong</th>
+                  <th scope="col">Weak</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each links.rows as row (row.economy)}
+                  <tr>
+                    <th scope="row"
+                      ><span
+                        class="site-card-swatch"
+                        style:background={economyColour(row.economy)}
+                        aria-hidden="true"
+                      ></span>{row.economy}</th
+                    >
+                    <td>{row.strong || '–'}</td>
+                    <td>{row.weak || '–'}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          {:else}
+            <p class="plan-muted">No market links reach this port.</p>
+          {/if}
+          {#if links.strongFrom.length}
+            <p class="site-card-label" id={`${id}-from`}>Strong links from:</p>
+            <ul class="site-card-sites" aria-labelledby={`${id}-from`}>
+              {#each links.strongFrom as source (source)}<li>
+                  <button type="button" onclick={() => onselectsite(source)}
+                    >{siteLabel(source)}</button
+                  >
+                </li>{/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
+    </section>
+  {/if}
+
+  {#if evaluation && bodies.economy_facts_generation_id != null && (!facility?.is_port || feeds.strong.length > 0)}
+    <section class="site-card-part" aria-labelledby={`${id}-feeds`}>
+      <h3 id={`${id}-feeds`}>
+        {facility?.is_port ? 'What it gives' : `Market links · ${viewLabel}`}
+      </h3>
+      <div class:stale>
+        {#if feeds.strong.length}
+          <p class="site-card-label" id={`${id}-feeds-list`}>Feeds:</p>
+          <ul class="site-card-sites" aria-labelledby={`${id}-feeds-list`}>
+            {#each feeds.strong as feed (feed.portId)}<li>
+                <button type="button" onclick={() => onselectsite(feed.portId)}
+                  >{siteLabel(feed.portId)}</button
+                >
+                <span class="plan-muted"
+                  >strong link: {feed.economies.join(', ')}</span
+                >
+              </li>{/each}
+          </ul>
+        {/if}
+        {#if feeds.weakOnly}
+          <p>
+            Reaches {feeds.weakOnly}
+            {feeds.weakOnly === 1 ? 'port' : 'ports'} by weak links only.
+          </p>
+        {/if}
+        {#if !feeds.strong.length && !feeds.weakOnly}
+          <p class="plan-muted">{feedsNothing()}</p>
+        {/if}
+      </div>
+    </section>
+  {/if}
+
+  {#if cargoTonnes !== null}
+    <section class="site-card-part" aria-labelledby={`${id}-cargo`}>
+      <h3 id={`${id}-cargo`}>Cargo</h3>
+      <p class:stale>About {tonnes(cargoTonnes)} to haul (estimate).</p>
+    </section>
+  {/if}
+
+  {#if !locks}
+    <div class="site-card-foot">
+      <button type="button" class="site-card-remove" onclick={remove}
+        >Remove build</button
+      >
+    </div>
+  {/if}
+</section>
+
+<style>
+  .site-card {
+    display: grid;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+  }
+  /* The step and the Primary Port mark beside Close, the name under them. */
+  .site-card-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+  }
+  .site-card-step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .site-card-title {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .site-card-title:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .site-card-primary {
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .site-card-close {
+    min-height: 2rem;
+  }
+  .site-card-fields {
+    display: grid;
+    gap: 0.45rem;
+  }
+  .site-card-fields p {
+    margin: 0;
+  }
+  .site-card-field {
+    display: grid;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+  .site-card-label {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+  }
+  .site-card-field select {
+    width: 100%;
+  }
+  /* A locked field must not look like one that can be changed. */
+  .site-card-field select:disabled {
+    border-style: dashed;
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+  .site-card-name {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    font-weight: 650;
+  }
+  .site-card-pencil {
+    flex-shrink: 0;
+    color: var(--neon-hi);
+  }
+  .site-card-name-edit {
+    display: flex;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .site-card-name-edit input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .site-card-name-edit button {
+    flex: 0 0 auto;
+    min-width: 2.25rem;
+  }
+  .site-card-part {
+    display: grid;
+    gap: 0.35rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .site-card-part h3,
+  .site-card-part h4,
+  .site-card-part p {
+    margin: 0;
+  }
+  .site-card-part h4 {
+    margin-top: 0.4rem;
+    font-size: 0.85rem;
+  }
+  .site-card-points {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .site-card-points > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .site-card-points dt {
+    color: var(--text-muted);
+  }
+  .site-card-points dd {
+    margin: 0;
+    text-align: right;
+  }
+  .site-card-result {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.35rem;
+    font-weight: 650;
+  }
+  .site-card-result[data-result='BLOCKED'] {
+    color: var(--accent);
+  }
+  .site-card-reasons {
+    margin: 0.2rem 0 0;
+    padding-left: 1.1rem;
+  }
+  .site-card-why {
+    justify-self: start;
+  }
+  .site-card-links {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .site-card-links th,
+  .site-card-links td {
+    padding: 0.2rem 0.35rem;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+  }
+  .site-card-links thead th {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 650;
+  }
+  .site-card-links th:first-child {
+    text-align: left;
+  }
+  .site-card-links tbody th {
+    font-weight: 400;
+  }
+  .site-card-swatch {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    margin-right: 0.35rem;
+    border-radius: 0.15rem;
+  }
+  .site-card-sites {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .site-card-sites li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.5rem;
+  }
+  .site-card-sites button {
+    padding: 0.2rem 0.5rem;
+    text-align: left;
+  }
+  .site-card-foot {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .site-card-remove {
+    color: var(--danger);
+  }
+</style>
