@@ -702,9 +702,8 @@ describe('Review & export on a real plan', () => {
       error: '',
       pending: false,
       stale: false,
-      onstep: vi.fn(),
+      onsite: vi.fn(),
       onbody: vi.fn(),
-      onwhy: vi.fn(),
       systemName: realPlan.system_name,
     });
     const inSummary = [
