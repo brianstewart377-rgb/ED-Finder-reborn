@@ -73,6 +73,8 @@
   import SiteCard from './SiteCard.svelte';
   import BodyCard from './BodyCard.svelte';
   import EconomyBars from './EconomyBars.svelte';
+  import PlanIcon from './PlanIcon.svelte';
+  import { attentionItems } from './attention';
   import { findHome } from '$lib/features/explore/find-home';
   import { PLAN_TABS, type PlanTab } from './tabs';
   import {
@@ -205,6 +207,22 @@
   const balance = $derived(
     model.sites.length && evaluation ? evaluation[view] : null,
   );
+  /** How many lines Needs attention has, for the strip that opens it. */
+  const attentionCount = $derived(
+    bodies.data
+      ? attentionItems({
+          model,
+          bodies: bodies.data,
+          facilities,
+          evaluation,
+          view,
+          systemName,
+        }).length
+      : 0,
+  );
+  const blockedCount = $derived(
+    model.sites.length && evaluation ? evaluation.summary.BLOCKED : 0,
+  );
   let selectedBody = $state<string | null>(null);
   /** For showing a body's row when the Summary or Review points at it. */
   let systemPane = $state<{ showBody: (ref: string) => void }>();
@@ -246,8 +264,10 @@
     if (moreOpen && moreMenu && !moreMenu.contains(event.target as Node))
       moreOpen = false;
   }
-  /** Which of the side panels is open: one at a time. */
-  type PanelName = 'sites' | 'economies' | 'cargo' | 'propose';
+  /** Which of the side panels is open: one at a time. The Summary is one
+   * where there is no room for it beside the plan; the strip at the top opens
+   * it, not the toolbar. */
+  type PanelName = 'sites' | 'economies' | 'cargo' | 'propose' | 'summary';
   const PANELS: { name: PanelName; id: string; label: string }[] = [
     { name: 'sites', id: 'plan-panel-sites', label: 'Your sites' },
     { name: 'economies', id: 'plan-panel-economies', label: 'Port economies' },
@@ -260,14 +280,18 @@
 
   async function togglePanel(name: PanelName): Promise<void> {
     if (panel === name) return closePanel();
+    await openPanel(name);
+    document
+      .querySelector<HTMLElement>(`[data-testid="plan-panel-${name}-close"]`)
+      ?.focus({ preventScroll: true });
+  }
+
+  async function openPanel(name: PanelName): Promise<void> {
     // On a narrow screen the open card is one of the side panels too.
     if (!wide) cardChoice = null;
     panel = name;
     panelOpener = name;
     await tick();
-    document
-      .querySelector<HTMLElement>(`[data-testid="plan-panel-${name}-close"]`)
-      ?.focus({ preventScroll: true });
   }
 
   function closePanel(): void {
@@ -301,16 +325,58 @@
   const cardBody = $derived(
     locations.find((location) => location.body_ref === cardBodyRef),
   );
-  /** At 1100 px and wider the card sits above the Summary, in its column;
-   * narrower, where there is one column, it is a side panel. */
+  const cardOpen = $derived(!!card || !!cardBody);
+  /**
+   * Where the card and the Summary go, by the width of the window:
+   * - 1400 px and wider (`roomy`): the card has a column of its own, beside
+   *   the Summary's, as Raven Colonial puts its pinned site beside the
+   *   system's stats. Neither covers the other.
+   * - 1100 to 1399 px (`wide`): one column beside the plan. The card takes
+   *   it, under a strip with the points, the blocked steps and what needs
+   *   attention; the strip opens the whole Summary as a side panel.
+   * - Narrower: one column. The card is a side panel, and the strip sits at
+   *   the top of the page, so the Summary is not 5,000 px down the page.
+   */
   let wide = $state(true);
+  let roomy = $state(true);
   $effect(() => {
-    const query = window.matchMedia?.('(min-width: 1100px)');
-    if (!query) return;
-    const update = () => (wide = query.matches);
-    update();
-    query.addEventListener?.('change', update);
-    return () => query.removeEventListener?.('change', update);
+    const queries = [
+      [
+        window.matchMedia?.('(min-width: 1100px)'),
+        (on: boolean) => (wide = on),
+      ],
+      [
+        window.matchMedia?.('(min-width: 1400px)'),
+        (on: boolean) => (roomy = on),
+      ],
+    ] as const;
+    const stops = queries.map(([query, set]) => {
+      if (!query) return () => {};
+      const update = () => set(query.matches);
+      update();
+      query.addEventListener?.('change', update);
+      return () => query.removeEventListener?.('change', update);
+    });
+    return () => stops.forEach((stop) => stop());
+  });
+  /** The card has its own column, between the plan and the Summary. */
+  const cardColumn = $derived(wide && roomy && cardOpen);
+  /** The Summary is in the column beside the plan; otherwise it is a side
+   * panel, opened from the strip. */
+  const summaryBeside = $derived(wide && (roomy || !cardOpen));
+  $effect(() => {
+    // The Summary is back beside the plan (the card closed, or the window
+    // grew): its side panel goes, and focus that was in it follows it.
+    if (panel !== 'summary' || !summaryBeside) return;
+    const hadFocus = !!document
+      .getElementById('plan-panel-summary')
+      ?.contains(document.activeElement);
+    panel = null;
+    panelOpener = null;
+    if (hadFocus)
+      void tick().then(() =>
+        document.getElementById('plan-summary-title')?.focus(),
+      );
   });
   $effect(() => {
     // The card goes with its site (removed in Build order, say), or with its
@@ -328,7 +394,9 @@
   async function showCard(id: string): Promise<void> {
     cardChoice = { kind: 'site', id };
     selectedSite = id;
-    if (!wide) {
+    // On a narrow screen the card is a side panel, one at a time. The
+    // Summary's panel makes way at any width: the card opens where it was.
+    if (!wide || panel === 'summary') {
       panel = null;
       panelOpener = null;
     }
@@ -349,7 +417,7 @@
   async function showBodyCard(ref: string): Promise<void> {
     cardChoice = { kind: 'body', ref };
     selectedBody = ref;
-    if (!wide) {
+    if (!wide || panel === 'summary') {
       panel = null;
       panelOpener = null;
     }
@@ -878,6 +946,88 @@
     step?.focus();
     step?.scrollIntoView?.({ block: 'nearest' });
   }
+  /** A tile still on the page (not in a hidden tab, nor filtered away). */
+  function shownTile(id: string): HTMLElement | undefined {
+    return [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].find(
+      (tile) => tile.dataset.planTile === id && !tile.closest('[hidden]'),
+    );
+  }
+
+  /**
+   * Goes to a site from the Summary (a step in Needs attention, or a build in
+   * Building now), the way a tile does: its card opens, and its tile (or, in
+   * Build order, its step) is brought into view where the member already is.
+   * The tab does not change, and Why stays a button on the card.
+   */
+  async function goToSite(id: string): Promise<void> {
+    const site = model.sites.find((item) => item.site_id === id);
+    if (!site) return;
+    await showCard(id);
+    if (!active) return;
+    if (activeTab === 'build-order') {
+      // The step may be filtered out of the list: then the list shows all.
+      if (!document.getElementById(`plan-step-${id}`)) {
+        filter = 'All';
+        await tick();
+        if (!active) return;
+      }
+      document
+        .getElementById(`plan-step-${id}`)
+        ?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    let tile = shownTile(id);
+    if (!tile && site.body_ref) {
+      // Its body is filtered away: the body list shows it again.
+      systemPane?.showBody(site.body_ref);
+      await tick();
+      if (!active) return;
+      tile = shownTile(id);
+    }
+    tile?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /** Goes to a body from Needs attention: its card opens, and in System
+   * layout its row is brought into view (the body list comes back, and a
+   * filter that hides it is lifted). */
+  async function goToBody(ref: string): Promise<void> {
+    await showBodyCard(ref);
+    if (!active || activeTab !== 'system-layout') return;
+    systemPane?.showBody(ref);
+    await tick();
+    if (!active) return;
+    [...document.querySelectorAll<HTMLElement>('[data-plan-body]')]
+      .find((row) => row.dataset.planBody === ref)
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /** "Skip to Summary": to the Summary beside the plan, or, where it is a
+   * side panel, that panel opened. Focus goes to its heading. */
+  async function skipToSummary(event: MouseEvent): Promise<void> {
+    event.preventDefault();
+    if (!summaryBeside && panel !== 'summary') await openPanel('summary');
+    else await tick();
+    if (!active) return;
+    const heading = document.getElementById('plan-summary-title');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /** "Skip to bodies" (or to the build order): to the first body's name, or
+   * the first step, past the tab's own buttons. */
+  async function skipToTask(event: MouseEvent): Promise<void> {
+    event.preventDefault();
+    const pane = document.getElementById(`plan-${activeTab}`);
+    const target =
+      pane?.querySelector<HTMLElement>(
+        activeTab === 'system-layout'
+          ? '[data-plan-body] .body-name, [data-plan-tile]'
+          : '.build-step',
+      ) ?? pane;
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'nearest' });
+  }
+
   function showWhy(id: string): void {
     whyEconomy = null;
     selectedSite = id;
@@ -1200,7 +1350,90 @@
   {/if}
 {/snippet}
 
+{#snippet summary(data: PlanBodiesV1, inPanel: boolean)}
+  <SummaryPane
+    {model}
+    bodies={data}
+    {facilities}
+    {locations}
+    {evaluation}
+    {view}
+    onview={(value) => (view = value)}
+    error={evaluationError}
+    {canRetry}
+    {retrySeconds}
+    onretry={tryAgain}
+    {pending}
+    {stale}
+    onsite={goToSite}
+    onbody={goToBody}
+    {systemName}
+    {inPanel}
+  />
+{/snippet}
+
+{#snippet stripTier(tier: 2 | 3, value: number)}
+  <span
+    class="plan-chip plan-balance-tier"
+    class:short={value < 0}
+    data-plan-strip-balance={tier}
+    >T{tier}
+    {signedPoints(value)}{#if value < 0}<span class="plan-sr-only"
+        >&nbsp;short</span
+      >{/if}</span
+  >
+{/snippet}
+
+<!-- The Summary in short, where it cannot be beside the plan in full: the
+     points for the view it shows, how many steps are blocked and how much
+     needs attention. Pressing it opens the whole Summary. -->
+{#snippet summaryStrip(where: 'page' | 'column')}
+  <button
+    type="button"
+    id="plan-tool-summary"
+    class={`plan-summary-strip ${where}`}
+    aria-expanded={panel === 'summary'}
+    aria-controls="plan-panel-summary"
+    title="Open the Summary: points, system stats, what needs attention and what is being built"
+    data-plan-summary-strip
+    onclick={() => togglePanel('summary')}
+  >
+    <span class="plan-summary-strip-name">Summary</span>
+    {#if balance}<span class="plan-balance" class:stale
+        ><span class="plan-sr-only"
+          >{view === 'now' ? 'Points now:' : 'Points after the plan:'}</span
+        >
+        {@render stripTier(2, balance.t2)}
+        {@render stripTier(3, balance.t3)}<span class="plan-sr-only">,</span
+        ></span
+      >{/if}
+    {#if blockedCount > 0}<span class="plan-summary-strip-blocked" class:stale
+        ><PlanIcon kind="BLOCKED" />{blockedCount} blocked<span
+          class="plan-sr-only">,</span
+        ></span
+      >{/if}
+    <span class="plan-summary-strip-attention"
+      >{attentionCount
+        ? `Needs attention: ${attentionCount}`
+        : 'Nothing needs attention'}<span aria-hidden="true">›</span></span
+    >
+  </button>
+{/snippet}
+
 <main class="plan-workspace product-page">
+  {#if bodies.data}
+    <!-- For the keyboard: past the header and the toolbar, to the plan or to
+         the Summary, which are a long way apart in a big plan. Shown only
+         while they have focus. -->
+    <div class="plan-skip-links">
+      <a href="#plan-{activeTab}" onclick={skipToTask}
+        >{activeTab === 'system-layout'
+          ? 'Skip to bodies'
+          : 'Skip to build order'}</a
+      >
+      <a href="#plan-summary-title" onclick={skipToSummary}>Skip to Summary</a>
+    </div>
+  {/if}
   <header class="plan-header">
     <nav aria-label="Planner breadcrumbs">
       <a href={resolve(findHome())}>Explore</a><span aria-hidden="true">›</span
@@ -1488,6 +1721,7 @@
         </p>
       </section>
     {/if}
+    {#if !wide}{@render summaryStrip('page')}{/if}
     <div class="plan-toolbar">
       <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
         {#each PLAN_TABS as tab (tab.id)}
@@ -1530,7 +1764,7 @@
         {/each}
       </div>
     </div>
-    <div class="plan-columns">
+    <div class="plan-columns" class:with-card={cardColumn}>
       <SystemPane
         hidden={activeTab !== 'system-layout'}
         bodies={bodies.data}
@@ -1588,32 +1822,35 @@
           await haulSites.refetch();
         }}
       />
-      <div class="plan-aside">
-        {#if wide}{@render siteCard(bodies.data, true)}{@render bodyCard(
+      {#if cardColumn}
+        <div class="plan-card-column" data-plan-card-column>
+          {@render siteCard(bodies.data, true)}{@render bodyCard(
             bodies.data,
             true,
-          )}{/if}
-        <SummaryPane
-          {model}
-          bodies={bodies.data}
-          {facilities}
-          {locations}
-          {evaluation}
-          {view}
-          onview={(value) => (view = value)}
-          error={evaluationError}
-          {canRetry}
-          {retrySeconds}
-          onretry={tryAgain}
-          {pending}
-          {stale}
-          onstep={jumpToStep}
-          onbody={selectBody}
-          onwhy={showWhy}
-          {systemName}
-        />
-      </div>
+          )}
+        </div>
+      {/if}
+      {#if wide}
+        <div class="plan-aside">
+          {#if summaryBeside}
+            {@render summary(bodies.data, false)}
+          {:else}
+            {@render summaryStrip('column')}{@render siteCard(
+              bodies.data,
+              true,
+            )}{@render bodyCard(bodies.data, true)}
+          {/if}
+        </div>
+      {/if}
     </div>
+    <PlanSidePanel
+      id="plan-panel-summary"
+      label="Summary"
+      open={panel === 'summary' && !summaryBeside}
+      onclose={closePanel}
+    >
+      {#if !summaryBeside}{@render summary(bodies.data, true)}{/if}
+    </PlanSidePanel>
     <PlanSidePanel
       id="plan-panel-site"
       label="Selected site"

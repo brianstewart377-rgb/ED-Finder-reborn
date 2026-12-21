@@ -1368,9 +1368,22 @@ describe('What a member does on the Plan page', () => {
     // Haul has no construction site of the member's in this system.
     aMemberOpensThePlan(() => [], theChecksOfThisPlan);
     cy.get('[data-plan-tile]').should('have.length', 2);
+    // From the keyboard, the planner starts with links past the header to
+    // the bodies and to the Summary, shown only while they have focus.
+    cy.contains('.plan-skip-links a', 'Skip to Summary')
+      .should(($link) =>
+        expect($link[0].getBoundingClientRect().width).to.be.at.most(1),
+      )
+      .focus()
+      .should(($link) =>
+        expect($link[0].getBoundingClientRect().width).to.be.greaterThan(100),
+      )
+      .click();
+    cy.focused().should('have.id', 'plan-summary-title');
+    // The points on one line, as the title row shows them.
     theSummary().within(() => {
-      cy.get('.plan-totals').should(($totals) =>
-        expect(wordsOf($totals)).to.equal('Tier 2 1 Tier 3 1'),
+      cy.get('[data-summary-points] dd').should(($points) =>
+        expect(wordsOf($points)).to.equal('T2 +1 · T3 +1'),
       );
       cy.get('[data-plan-stat=wealth] .stat-value').should('have.text', '+7');
       cy.get('[data-plan-stat=security] .stat-value').should(
@@ -1426,8 +1439,8 @@ describe('What a member does on the Plan page', () => {
     // counts between the two.
     theBoxOf(PLANET_2, 'beside');
     theSummary().within(() => {
-      cy.get('.plan-totals').should(($totals) =>
-        expect(wordsOf($totals)).to.equal('Tier 2 0 Tier 3 2'),
+      cy.get('[data-summary-points] dd').should(($points) =>
+        expect(wordsOf($points)).to.equal('T2 0 · T3 +2'),
       );
       cy.get('[data-plan-stat=wealth] .stat-value').should('have.text', '+10');
       cy.get('[data-plan-stat=security] .stat-value').should(
@@ -1460,10 +1473,31 @@ describe('What a member does on the Plan page', () => {
         // The member has started building it in the game.
         cy.contains('label', 'Status').find('select').select('Being built');
       });
+    // At this width the card takes the column beside the layout, under a
+    // strip with the plan's points; the strip opens the whole Summary as a
+    // side panel, where the build is listed as being built.
+    cy.get('.plan-aside [data-plan-summary-strip]')
+      .should('be.visible')
+      .within(() => {
+        cy.get('[data-plan-strip-balance=2]').should(($chip) =>
+          expect(wordsOf($chip)).to.equal('T2 0'),
+        );
+        cy.get('[data-plan-strip-balance=3]').should(($chip) =>
+          expect(wordsOf($chip)).to.equal('T3 +2'),
+        );
+      })
+      .click();
+    cy.get('[data-testid=plan-panel-summary]')
+      .should('be.visible')
+      .find('[data-plan-summary]')
+      .should('be.visible');
     theSummary().within(() => {
       cy.contains('h3', 'Building now');
-      cy.contains('button', 'Space Bar');
+      cy.contains('button', 'Space Bar').should('be.visible');
     });
+    cy.get('[data-testid=plan-panel-summary-close]').click();
+    cy.get('[data-testid=plan-panel-summary]').should('not.be.visible');
+    cy.get(`[data-plan-site-card="${ADDED}"]`).should('be.visible');
     // And names it.
     cy.get(`[data-plan-site-card="${ADDED}"]`).within(() => {
       cy.get('.site-card-name').click();
@@ -1600,9 +1634,11 @@ describe('What a member does on the Plan page', () => {
       expect(wordsOf($total)).to.equal('Total after the plan: T2 0 · T3 2'),
     );
 
-    // On a phone: the body's card is a side panel over the page, and nothing
-    // runs off the side of the screen, in Build order or in System layout.
+    // On a phone: the body's card is a side panel over the page, the strip
+    // that opens the Summary is at the top, and nothing runs off the side of
+    // the screen, in Build order or in System layout.
     cy.viewport(390, 844);
+    cy.get('[data-plan-summary-strip]').should('be.visible');
     cy.get('[data-testid=plan-panel-body]')
       .should('be.visible')
       .find(`[data-plan-body-card="${PLANET_1}"]`)

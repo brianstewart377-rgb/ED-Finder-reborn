@@ -10,6 +10,7 @@
   import { locationLabel, type PlannerLocation } from './locations';
   import { attentionItems } from './attention';
   import PlanIcon from './PlanIcon.svelte';
+  import { signedPoints } from './header';
   import {
     STAT_ROWS,
     signedStat,
@@ -31,10 +32,10 @@
     onretry,
     pending,
     stale,
-    onstep,
+    onsite,
     onbody,
-    onwhy,
     systemName = '',
+    inPanel = false,
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -50,11 +51,15 @@
     onretry?: () => void;
     pending: boolean;
     stale: boolean;
-    onstep: (id: string) => void;
+    /** Opens a site's card: from a step in Needs attention or Building now. */
+    onsite: (id: string) => void;
+    /** Opens a body's card: from a body in Needs attention. */
     onbody: (id: string) => void;
-    onwhy: (id: string) => void;
     /** Lets a body's name be shortened ("A 5" for "<system> A 5"). */
     systemName?: string;
+    /** Shown in a side panel, which is already a landmark of its own: then
+     * the Summary is a section of it, not a second one inside it. */
+    inPanel?: boolean;
   } = $props();
   const totals = $derived(evaluation?.[view]);
   // An older API sends no stats; then the block is not shown.
@@ -90,23 +95,39 @@
       id
     );
   }
-  /** The body a site goes on, so two builds of one kind can be told apart. */
+  /** "on A 5", or "not placed" for a build with no body yet: the body is
+   * named as such, so its number is not read as the step's. */
   function where(id: string): string {
     const site = model.sites.find((site) => site.site_id === id);
-    return site
-      ? locationLabel(site.body_ref, locations, bodies, systemName)
-      : '';
+    if (!site) return '';
+    if (site.body_ref === null) return 'not placed';
+    return `on ${locationLabel(site.body_ref, locations, bodies, systemName)}`;
+  }
+  /** A step's number in the build order, from 1. */
+  function stepOf(id: string): number {
+    return model.sites.findIndex((site) => site.site_id === id) + 1;
   }
 </script>
 
-<aside
+{#snippet tierPoints(tier: 2 | 3, value: number)}
+  <span class:negative={value < 0} data-summary-tier={tier}
+    >T{tier}
+    {signedPoints(value)}{#if value < 0}<span class="plan-sr-only"
+        >&nbsp;short</span
+      >{/if}</span
+  >
+{/snippet}
+
+<svelte:element
+  this={inPanel ? 'section' : 'aside'}
   class="plan-pane summary-pane"
   aria-labelledby="plan-summary-title"
   data-plan-summary
   aria-busy={pending}
 >
   <div class="pane-heading">
-    <h2 id="plan-summary-title">Summary</h2>
+    <!-- Focus comes here from "Skip to Summary". -->
+    <h2 id="plan-summary-title" tabindex="-1">Summary</h2>
     {#if onview}
       <div class="plan-view" role="group" aria-label="Points shown">
         <button
@@ -143,21 +164,18 @@
     </p>{/if}
   <div class:stale={stale && !!evaluation}>
     {#if totals && evaluation}
-      <dl class="plan-totals">
-        <div class:negative={totals.t2 < 0}>
-          <dt>Tier 2</dt>
+      <!-- One line for the points, as the title row shows them, so they stay
+           in view in this column when the title has scrolled away; then what
+           the next port of each tier costs. -->
+      <dl class="next-port summary-points">
+        <div data-summary-points>
+          <dt>Points</dt>
           <dd>
-            {totals.t2}{#if totals.t2 < 0}<small>Deficit</small>{/if}
+            {@render tierPoints(2, totals.t2)}
+            <span aria-hidden="true">·</span>
+            {@render tierPoints(3, totals.t3)}
           </dd>
         </div>
-        <div class:negative={totals.t3 < 0}>
-          <dt>Tier 3</dt>
-          <dd>
-            {totals.t3}{#if totals.t3 < 0}<small>Deficit</small>{/if}
-          </dd>
-        </div>
-      </dl>
-      <dl class="next-port">
         <div>
           <dt>Next Tier 2 port cost</dt>
           <dd>{evaluation.next_port_cost.t2} T2</dd>
@@ -203,7 +221,8 @@
             {/each}
           </dl>
           <p class="plan-muted">
-            Each build's figures added up, from DaftMav's sheet. Population and
+            Each build's figures added up, from the facility data sheet
+            (Colonization Construction v3, by DaftMav). Population and the
             system score are not worked out yet.
           </p>
         </div>{/if}
@@ -213,7 +232,7 @@
   </div>
   <h3 id="plan-attention-title">Needs attention</h3>
   <!-- One line for each problem, most serious first, with the steps or
-       bodies it is about: each opens that step or body. -->
+       bodies it is about: each opens that step's or body's card. -->
   <ul
     class="attention-list attention-lines"
     aria-labelledby="plan-attention-title"
@@ -241,8 +260,8 @@
                       class="attention-pill"
                       data-site-id={pill.site_id}
                       aria-describedby={messageId}
-                      onclick={() => onstep(pill.site_id)}
-                      ><!-- Read out as "Step 12: Orbis, 3 short". --><span
+                      onclick={() => onsite(pill.site_id)}
+                      ><!-- Read out as "Step 12: Orbis, needs 3 more". --><span
                         class="plan-sr-only">Step</span
                       > <span class="pill-step">{pill.step}</span><span
                         class="plan-sr-only">:</span
@@ -251,7 +270,7 @@
                       >{#if pill.short !== undefined}<span class="plan-sr-only"
                           >,</span
                         >
-                        <span class="pill-short">{pill.short} short</span
+                        <span class="pill-short">needs {pill.short} more</span
                         >{/if}</button
                     >{:else}<button
                       type="button"
@@ -278,27 +297,39 @@
       <li>No items need attention.</li>
     {/each}
   </ul>
-  <h3>Building now</h3>
-  {#if building.length}<ul class="attention-list">
+  <h3 id="plan-building-title">Building now</h3>
+  <!-- One line each: the step's number and name, then the body it is on,
+       said as such. Each opens the build's card. -->
+  {#if building.length}<ul
+      class="attention-list building-list"
+      aria-labelledby="plan-building-title"
+    >
       {#each building as site (site.site_id)}<li>
           <button
             type="button"
-            disabled={!evaluation?.steps.some(
-              (step) => step.site_id === site.site_id,
-            )}
-            aria-label={`Building: ${name(site.site_id)}, ${where(site.site_id)}`}
-            onclick={() => onwhy(site.site_id)}
-            ><PlanIcon kind="building" />
-            {name(site.site_id)}<small class="plan-muted"
-              >{where(site.site_id)}</small
-            ></button
+            class="building-row"
+            data-site-id={site.site_id}
+            onclick={() => onsite(site.site_id)}
+            ><PlanIcon kind="building" /><span class="plan-sr-only">Step</span>
+            <span class="pill-step">{stepOf(site.site_id)}</span><span
+              class="plan-sr-only">:</span
+            >
+            <span class="building-name">{name(site.site_id)}</span><span
+              class="plan-sr-only">,</span
+            >
+            <span class="building-where">{where(site.site_id)}</span></button
           >
         </li>{/each}
     </ul>{:else}<p class="plan-muted">No builds in progress.</p>{/if}
-  {#if evaluation}<p class="plan-muted rulebook">
-      Rulebook: {evaluation.rulebook_release}
-    </p>{/if}
-</aside>
+  {#if evaluation}<details class="summary-about">
+      <summary>About these figures</summary>
+      <p class="plan-muted">
+        The points and the checks follow ED-Finder's colonisation rules, release <code
+          >{evaluation.rulebook_release}</code
+        >.
+      </p>
+    </details>{/if}
+</svelte:element>
 
 <style>
   /* Needs attention: a warning mark, the problem in words, then a small
@@ -419,5 +450,51 @@
   .plan-stats p {
     margin: 0;
     font-size: 0.75rem;
+  }
+  /* The points on one line, beside their name like the port costs under them. */
+  .summary-points dd {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Building now: one line for each build, its number and name, then its
+     body, so the list stays short. */
+  .building-list li {
+    margin: 0.2rem 0;
+  }
+  .building-row {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.9rem;
+    padding: 0.2rem 0.5rem;
+    line-height: 1.25;
+  }
+  .building-row :global(.plan-icon) {
+    flex-shrink: 0;
+  }
+  .building-name {
+    min-width: 0;
+    font-weight: 600;
+  }
+  .building-where {
+    margin-left: auto;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .building-row .pill-step,
+  .building-where {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Where the figures come from: folded away at the foot of the Summary. */
+  .summary-about {
+    margin-top: 0.75rem;
+    font-size: 0.8rem;
+  }
+  .summary-about summary {
+    width: fit-content;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .summary-about p {
+    margin: 0.3rem 0 0;
   }
 </style>

@@ -435,7 +435,7 @@ describe('Raven layout import', () => {
     expect(
       within(screen.getByRole('complementary', { name: 'Summary' })).getByRole(
         'button',
-        { name: 'Building: Echo Relay, A' },
+        { name: 'Step 2: Echo Relay, on A' },
       ),
     ).toBeInTheDocument();
   });
@@ -870,9 +870,16 @@ describe('Plan task tabs', () => {
       expect(
         screen.getByRole('tabpanel', { name: 'Build order' }),
       ).toBeVisible();
-      expect(
-        screen.getByRole('complementary', { name: 'Summary' }),
-      ).toBeVisible();
+      // Beside the plan on a wide screen; on a narrow one, the strip at the
+      // top opens it.
+      if (wide)
+        expect(
+          screen.getByRole('complementary', { name: 'Summary' }),
+        ).toBeVisible();
+      else
+        expect(
+          document.querySelector('[data-plan-summary-strip]'),
+        ).toBeVisible();
     },
   );
 
@@ -1067,37 +1074,44 @@ describe('Plan task tabs', () => {
     },
   );
 
-  it('opens Build order from a Summary step link and focuses the selected step', async () => {
+  it('opens a step’s card from the Summary, and shows its step in Build order without leaving it', async () => {
     seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
-    render(PlanWorkspaceTestHost);
+    render(PlanWorkspaceTestHost, { activeTab: 'build-order' });
     await advance(250);
     const step = document.getElementById('plan-step-imported-port')!;
     const scrollIntoView = vi.fn();
     Object.defineProperty(step, 'scrollIntoView', { value: scrollIntoView });
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Step 1: Primary port, 3 short' }),
+      screen.getByRole('button', {
+        name: 'Step 1: Primary port, needs 3 more',
+      }),
     );
-    expect(
-      screen.getByRole('tabpanel', { name: 'Build order' }),
-    ).toContainElement(step);
+    await advance(0);
     expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
-    expect(step).toHaveFocus();
+    const card = document.querySelector(
+      '[data-plan-site-card="imported-port"]',
+    )!;
+    expect(
+      within(card as HTMLElement).getByRole('heading', { level: 2 }),
+    ).toHaveFocus();
     expect(step).toHaveClass('selected');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   });
 
-  it('opens System layout and focuses its selected body from Summary', async () => {
+  it('opens a body’s card from the Summary without leaving Build order', async () => {
     seedPrimary();
     render(PlanWorkspaceTestHost);
     await openBuildOrder();
     await fireEvent.click(unknownSlotsBody('A'));
-    expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
-    const body = screen
-      .getByRole('tabpanel', { name: 'System layout' })
-      .querySelector('[data-plan-body="1"]')!;
+    await advance(0);
+    expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
+    const card = document.querySelector<HTMLElement>(
+      '[data-plan-body-card="1"]',
+    )!;
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveFocus();
+    const body = document.querySelector('[data-plan-body="1"]')!;
     expect(body).toHaveClass('selected');
-    expect(body.querySelector('.body-name')).toHaveFocus();
   });
 });
 
@@ -1419,14 +1433,21 @@ describe('Review and DRAFT export', () => {
       expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
     }
 
-    // The existing Summary shortcuts still use the same destinations.
+    // The Summary's shortcuts open the step's and the body's cards, and
+    // leave Review open.
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Step 1: Primary port, 3 short' }),
+      screen.getByRole('button', {
+        name: 'Step 1: Primary port, needs 3 more',
+      }),
     );
-    expect(document.getElementById('plan-step-imported-port')).toHaveFocus();
-    await fireEvent.click(unknownSlotsBody('A'));
+    await advance(0);
     expect(
-      document.querySelector('[data-plan-body="1"] .body-name'),
+      document.querySelector('[data-plan-site-card="imported-port"] h2'),
+    ).toHaveFocus();
+    await fireEvent.click(unknownSlotsBody('A'));
+    await advance(0);
+    expect(
+      document.querySelector('[data-plan-body-card="1"] h2'),
     ).toHaveFocus();
     expect(review).toBeVisible();
   });
@@ -1928,11 +1949,11 @@ describe('planner workspace evaluation and browser state', () => {
     currentRequest.resolve(evaluated(23));
     await advance(0);
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(within(summary).getByText('23')).toBeInTheDocument();
+    expect(within(summary).getByText('T2 +23')).toBeInTheDocument();
     oldRequest.resolve(evaluated(999));
     await advance(0);
-    expect(within(summary).getByText('23')).toBeInTheDocument();
-    expect(within(summary).queryByText('999')).not.toBeInTheDocument();
+    expect(within(summary).getByText('T2 +23')).toBeInTheDocument();
+    expect(within(summary).queryByText('T2 +999')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1963,7 +1984,7 @@ describe('planner workspace evaluation and browser state', () => {
       expect(summary).toHaveAttribute('aria-busy', 'true');
       retried.resolve(evaluated(23));
       await advance(0);
-      expect(within(summary).getByText('23')).toBeInTheDocument();
+      expect(within(summary).getByText('T2 +23')).toBeInTheDocument();
       expect(within(summary).queryByRole('alert')).not.toBeInTheDocument();
       expect(
         within(summary).queryByRole('button', { name: 'Try again' }),
@@ -2017,16 +2038,20 @@ describe('planner workspace evaluation and browser state', () => {
     await editOrbitalSlots();
     await advance(250);
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(within(summary).getByText('17').closest('.stale')).not.toBeNull();
+    expect(
+      within(summary).getByText('T2 +17').closest('.stale'),
+    ).not.toBeNull();
     const retried = deferred<PlanEvaluationV1>();
     vi.mocked(evaluateV3Plan).mockReturnValueOnce(retried.promise);
     await fireEvent.click(
       within(summary).getByRole('button', { name: 'Try again' }),
     );
-    expect(within(summary).getByText('17').closest('.stale')).not.toBeNull();
+    expect(
+      within(summary).getByText('T2 +17').closest('.stale'),
+    ).not.toBeNull();
     retried.resolve(evaluated(23));
     await advance(0);
-    expect(within(summary).getByText('23').closest('.stale')).toBeNull();
+    expect(within(summary).getByText('T2 +23').closest('.stale')).toBeNull();
   });
 
   it('announces blocked steps and keeps the last good evaluation greyed after a 400', async () => {
@@ -2055,7 +2080,9 @@ describe('planner workspace evaluation and browser state', () => {
     expect(within(summary).getByRole('alert')).toHaveTextContent(
       'The first build must be a port.',
     );
-    expect(within(summary).getByText('17').closest('.stale')).not.toBeNull();
+    expect(
+      within(summary).getByText('T2 +17').closest('.stale'),
+    ).not.toBeNull();
     expect(
       within(summary).getByText(/from before your last change/),
     ).toBeInTheDocument();
@@ -2207,7 +2234,9 @@ describe('planner workspace evaluation and browser state', () => {
     await advance(1000);
     expect(evaluateV3Plan).not.toHaveBeenCalled();
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(within(summary).getByText('17').closest('.stale')).not.toBeNull();
+    expect(
+      within(summary).getByText('T2 +17').closest('.stale'),
+    ).not.toBeNull();
     expect(summary).toHaveAttribute('aria-busy', 'false');
   });
 

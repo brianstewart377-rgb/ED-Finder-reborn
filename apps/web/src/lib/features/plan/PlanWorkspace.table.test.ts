@@ -182,7 +182,7 @@ it(
 );
 
 it(
-  'brings the body list back when the Summary points at a body, with the body in focus',
+  'brings the body list back when the Summary points at a body, and opens the body’s card',
   async () => {
     // The slot counts of the Space Bars' body are not entered yet, so
     // Needs attention names the body.
@@ -211,7 +211,15 @@ it(
       `[data-plan-body="${ref}"]`,
     );
     expect(row).not.toBeNull();
-    expect(row!.querySelector('.body-name')).toHaveFocus();
+    // The body's card opens, as its name does, with focus on its heading.
+    const card = document.querySelector<HTMLElement>(
+      `[data-plan-body-card="${ref}"]`,
+    )!;
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveFocus();
+    expect(row!.querySelector('.body-name')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(localStorage.getItem('ed-finder:plan-system-view:v1')).toBe(
       'bodies',
     );
