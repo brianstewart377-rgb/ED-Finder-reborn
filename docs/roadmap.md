@@ -844,6 +844,18 @@ Raven's code, catalogue or numbers.
   and opens a body's card when a body in it is pressed. The page with a
   fifty-site plan is a quarter shorter.
 - System stats in the Summary (21 December): see step P4 below.
+- The card beside the Summary, and one way to go to a site (21 December, from
+  the same look over the page). On a screen 1,400 px or wider an open site
+  or body card has its own column between the plan and the Summary, so the
+  points, Needs attention and Now / After stay in view, as Raven keeps its
+  site card and system stats side by side. Narrower, the card takes the
+  column, and a one-line strip (points, blocked, Needs attention) opens the
+  whole Summary as a side panel; on a phone the strip stays at the top and
+  the Summary is no longer at the foot of a long page. Needs attention's
+  steps and "Building now" open that site's card (body buttons the body's
+  card) without changing tab. "Skip to Summary" is the first thing a
+  keyboard reaches. The Summary's two big points boxes became one line,
+  as the title row now shows the balance.
 - Economies on the system layout (21 December). Every site in System layout has
   a small square in its economy's colour (a port: its strongest economy in the
   Now / After the plan view; a facility: the economy it gives out), and the
