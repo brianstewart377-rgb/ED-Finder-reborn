@@ -1,0 +1,322 @@
+import type {
+  PlanBodiesV1,
+  PlanEvaluationV1,
+  PlanFacilityV1,
+  PlanStepV1,
+} from '$lib/api';
+import { countLocationSlots, locationSlots, type PlannerModel } from './model';
+import { buildBodyTree, flattenBodyTree, shortBodyName } from './locations';
+import { previewReasonLabel } from './presentation';
+
+/** A step of the build order, shown by its number and name. */
+export interface AttentionSitePill {
+  kind: 'site';
+  site_id: string;
+  /** Its number in the build order, from 1. */
+  step: number;
+  /** Its own name, or its facility's when it has none. */
+  name: string;
+  /** How many points the step is short, for a step blocked by points. */
+  short?: number;
+}
+
+/** A body or belt of System layout, shown by its short name. */
+export interface AttentionBodyPill {
+  kind: 'body';
+  body_ref: string;
+  name: string;
+  /** Its full name. */
+  title: string;
+}
+
+export type AttentionPill = AttentionSitePill | AttentionBodyPill;
+
+/** One problem: a short sentence and the steps or bodies it is about. */
+export interface AttentionItem {
+  key: string;
+  message: string;
+  pills: AttentionPill[];
+  /** The rules a plan check cites. */
+  rule_ids: string[];
+  /** Read from the check of the plan, so greyed while a newer one is awaited. */
+  from_check: boolean;
+}
+
+type Reason = PlanStepV1['reasons'][number];
+
+/** What stops a step, most serious first; the sentence leads into its steps. */
+const BLOCKING: readonly (readonly [Reason, string])[] = [
+  ['INSUFFICIENT_T2', 'Not enough Tier 2 points:'],
+  ['INSUFFICIENT_T3', 'Not enough Tier 3 points:'],
+  ['PREREQUISITE_MISSING', 'Missing a prerequisite:'],
+  ['NO_FREE_SLOT', 'No free slot on its body:'],
+  ['NOT_LANDABLE', 'On a body that cannot be landed on:'],
+  ['NOT_RINGED', 'Needs a body with rings, or a belt:'],
+  ['BELT_ASTEROID_BASE_ONLY', 'On a belt, which takes only an asteroid base:'],
+];
+
+/** What a step is waiting to be told before it can be checked. */
+const MISSING_INFORMATION: readonly (readonly [Reason, string])[] = [
+  ['NOT_PLACED', 'Not placed on a body:'],
+  ['SLOTS_UNKNOWN', "Its body's slot count is not known:"],
+  ['LANDABLE_UNKNOWN', 'Not known whether its body can be landed on:'],
+  ['RINGED_UNKNOWN', 'Not known whether its body has rings:'],
+];
+
+/** The sentence for every reason the check gives, in the order shown. */
+export const ATTENTION_REASONS: ReadonlyMap<string, string> = new Map([
+  ...BLOCKING,
+  ...MISSING_INFORMATION,
+]);
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** "A", "A or B", "one of A, B or C". */
+function anyOf(names: string[]): string {
+  if (names.length === 1)
+    return `${/^[aeiou]/i.test(names[0]) ? 'an' : 'a'} ${names[0]}`;
+  return `one of ${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
+}
+
+/**
+ * The prerequisite groups each blocked step still lacks. The check does not
+ * say which, so this follows it: finished and building sites count wherever
+ * they are, then each planned step in order, and a step that is not blocked
+ * counts for the steps after it.
+ */
+function missingPrerequisites(
+  steps: PlanStepV1[],
+  facilities: Map<string, PlanFacilityV1>,
+): Map<string, string[][]> {
+  const available = new Set(
+    steps
+      .filter(
+        (step) => step.status === 'complete' || step.status === 'building',
+      )
+      .map((step) => step.facility_id),
+  );
+  const missing = new Map<string, string[][]>();
+  for (const step of steps) {
+    if (step.status !== 'planned') continue;
+    if (step.reasons.includes('PREREQUISITE_MISSING'))
+      missing.set(
+        step.site_id,
+        (facilities.get(step.facility_id)?.prerequisites ?? []).filter(
+          (group) => !group.some((id) => available.has(id)),
+        ),
+      );
+    if (step.result !== 'BLOCKED') available.add(step.facility_id);
+  }
+  return missing;
+}
+
+/**
+ * Everything in the plan that needs the member, most serious first: points
+ * the plan is short of, the blocked steps by what blocks them, bodies with
+ * more builds than slots, the plan's own checks, the steps waiting for
+ * information, and bodies whose slot counts are not known. A step blocked
+ * two ways is listed under both.
+ */
+export function attentionItems({
+  model,
+  bodies,
+  facilities,
+  evaluation,
+  view,
+  systemName = '',
+}: {
+  model: PlannerModel;
+  bodies: PlanBodiesV1;
+  facilities: PlanFacilityV1[];
+  evaluation: PlanEvaluationV1 | null;
+  view: 'now' | 'after_plan';
+  systemName?: string;
+}): AttentionItem[] {
+  const items: AttentionItem[] = [];
+  const add = (
+    key: string,
+    message: string,
+    pills: AttentionPill[],
+    from_check: boolean,
+    rule_ids: string[] = [],
+  ) => items.push({ key, message, pills, rule_ids, from_check });
+  const facilityById = new Map(facilities.map((item) => [item.id, item]));
+  const stepNumber = new Map(
+    model.sites.map((site, index) => [site.site_id, index + 1]),
+  );
+  // Only steps still in the plan, in build order.
+  const steps = (evaluation?.steps ?? [])
+    .filter((step) => stepNumber.has(step.site_id))
+    .sort((a, b) => stepNumber.get(a.site_id)! - stepNumber.get(b.site_id)!);
+  function sitePill(step: PlanStepV1, short?: number): AttentionSitePill {
+    const site = model.sites[stepNumber.get(step.site_id)! - 1];
+    return {
+      kind: 'site',
+      site_id: step.site_id,
+      step: stepNumber.get(step.site_id)!,
+      name:
+        site.name ||
+        facilityById.get(site.facility_id)?.name ||
+        site.facility_id,
+      ...(short === undefined ? {} : { short }),
+    };
+  }
+  function withReason(reason: string): PlanStepV1[] {
+    return steps.filter((step) => step.reasons.includes(reason));
+  }
+
+  const totals = evaluation?.[view];
+  for (const tier of ['t2', 't3'] as const) {
+    const balance = totals?.[tier] ?? 0;
+    if (balance >= 0) continue;
+    const points = plural(
+      -balance,
+      `Tier ${tier[1]} point`,
+      `Tier ${tier[1]} points`,
+    );
+    add(
+      `short-${tier}`,
+      view === 'now'
+        ? `The system is short of ${points} now.`
+        : `The plan is short of ${points}.`,
+      [],
+      true,
+    );
+  }
+
+  const missing = missingPrerequisites(evaluation?.steps ?? [], facilityById);
+  for (const [reason, message] of BLOCKING) {
+    if (reason === 'PREREQUISITE_MISSING') {
+      // One line for each prerequisite lacking, in the order first needed.
+      const groups = new Map<
+        string,
+        { names: string[]; steps: PlanStepV1[] }
+      >();
+      for (const step of withReason(reason)) {
+        const lacking = missing.get(step.site_id) ?? [];
+        for (const group of lacking.length ? lacking : [[]]) {
+          const key = [...group].sort().join(' ');
+          const entry = groups.get(key) ?? {
+            names: [
+              ...new Set(group.map((id) => facilityById.get(id)?.name ?? id)),
+            ],
+            steps: [],
+          };
+          entry.steps.push(step);
+          groups.set(key, entry);
+        }
+      }
+      for (const [key, { names, steps: needing }] of groups)
+        add(
+          `blocked-${reason}-${key}`,
+          names.length
+            ? `Missing a prerequisite — needs ${anyOf(names)}:`
+            : message,
+          needing.map((step) => sitePill(step)),
+          true,
+        );
+      continue;
+    }
+    const blocked = withReason(reason);
+    if (!blocked.length) continue;
+    const tier = reason === 'INSUFFICIENT_T2' ? 't2' : 't3';
+    add(
+      `blocked-${reason}`,
+      message,
+      blocked.map((step) =>
+        reason.startsWith('INSUFFICIENT_')
+          ? sitePill(step, step[`cost_${tier}`] - step[`${tier}_before`])
+          : sitePill(step),
+      ),
+      true,
+    );
+  }
+  // A reason this page has no sentence for yet still shows, by its code.
+  const unnamed = [...new Set(steps.flatMap((step) => step.reasons))].filter(
+    (reason) => !ATTENTION_REASONS.has(reason),
+  );
+  for (const reason of unnamed.filter((reason) =>
+    withReason(reason).some((step) => step.result === 'BLOCKED'),
+  ))
+    add(
+      `blocked-${reason}`,
+      `${previewReasonLabel(reason)}:`,
+      withReason(reason).map((step) => sitePill(step)),
+      true,
+    );
+
+  // Counted as the slot editors in System layout count them: every build
+  // not demolished, whatever its step's result, and only the counts an
+  // editor shows (no surface on a belt or a body that cannot be landed on).
+  const tree = flattenBodyTree(buildBodyTree(bodies));
+  const overfull = {
+    orbital: [] as AttentionBodyPill[],
+    surface: [] as AttentionBodyPill[],
+  };
+  const unknown: AttentionBodyPill[] = [];
+  for (const location of tree) {
+    const used = countLocationSlots(model, bodies, location.body_ref);
+    const slots = locationSlots(model, bodies, location.body_ref);
+    const pill: AttentionBodyPill = {
+      kind: 'body',
+      body_ref: location.body_ref,
+      name: shortBodyName(location.name, systemName),
+      title: location.name,
+    };
+    let unknownHere = false;
+    for (const kind of ['orbital', 'surface'] as const) {
+      if (
+        kind === 'surface' &&
+        (location.kind === 'belt' || location.is_landable === false)
+      )
+        continue;
+      const count = used[`${kind}_slots`];
+      const total = slots?.[`${kind}_slots`] ?? null;
+      if (total === null) unknownHere ||= count > 0;
+      else if (count > total) overfull[kind].push(pill);
+    }
+    if (unknownHere) unknown.push(pill);
+  }
+  for (const kind of ['orbital', 'surface'] as const)
+    if (overfull[kind].length)
+      add(
+        `too-many-${kind}`,
+        `${plural(overfull[kind].length, 'body has', 'bodies have')} more ${kind} builds than ${kind} slots:`,
+        overfull[kind],
+        false,
+      );
+
+  for (const check of evaluation?.plan_checks ?? [])
+    add(`check-${check.code}`, check.message, [], true, check.rule_ids);
+
+  for (const [reason, message] of MISSING_INFORMATION) {
+    const waiting = withReason(reason);
+    if (waiting.length)
+      add(
+        `info-${reason}`,
+        message,
+        waiting.map((step) => sitePill(step)),
+        true,
+      );
+  }
+  for (const reason of unnamed.filter(
+    (reason) => !withReason(reason).some((step) => step.result === 'BLOCKED'),
+  ))
+    add(
+      `info-${reason}`,
+      `${previewReasonLabel(reason)}:`,
+      withReason(reason).map((step) => sitePill(step)),
+      true,
+    );
+
+  if (unknown.length)
+    add(
+      'unknown-slots',
+      `${plural(unknown.length, 'body has', 'bodies have')} builds with unknown slot counts:`,
+      unknown,
+      false,
+    );
+  return items;
+}

@@ -1,0 +1,381 @@
+import { describe, expect, it } from 'vitest';
+import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
+import realPlan from './__fixtures__/plan-propose-real.json';
+import realCheck from './__fixtures__/plan-stats-real.json';
+import changedPlans from './__fixtures__/plan-attention-real.json';
+import {
+  ATTENTION_REASONS,
+  attentionItems,
+  type AttentionItem,
+} from './attention';
+import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
+import { reasonLabels } from './presentation';
+
+// A real system's plan (20 sites complete, 5 being built, 24 planned and 1
+// demolished) and Plan's own check of it, and two changed copies of it with
+// the check's answers to them; each fixture says how it was made.
+const bodies = realPlan.bodies as PlanBodiesV1;
+const facilities = realPlan.facilities as PlanFacilityV1[];
+const systemName = realPlan.system_name;
+type Changed = keyof Omit<typeof changedPlans, 'source'>;
+
+function check(answer: object): PlanEvaluationV1 {
+  return {
+    ...structuredClone(
+      answer as Omit<PlanEvaluationV1, 'economies' | 'explanations' | 'cargo'>,
+    ),
+    // Left out of the fixtures: the Summary does not read them.
+    economies: { now: [], after_plan: [], notes: [] },
+    explanations: {},
+    cargo: null,
+  };
+}
+function realModel(): PlannerModel {
+  return structuredClone({
+    system_id64: bodies.system_id64,
+    sites: realPlan.sites as PlannerSite[],
+    slots: realPlan.slots,
+  });
+}
+function changedModel(name: Changed): PlannerModel {
+  return structuredClone({
+    system_id64: bodies.system_id64,
+    sites: changedPlans[name].sites as PlannerSite[],
+    slots: changedPlans[name].slots,
+  });
+}
+function items(
+  model: PlannerModel,
+  evaluation: PlanEvaluationV1 | null,
+  view: 'now' | 'after_plan' = 'after_plan',
+  catalogue = facilities,
+): AttentionItem[] {
+  return attentionItems({
+    model,
+    bodies,
+    facilities: catalogue,
+    evaluation,
+    view,
+    systemName,
+  });
+}
+/** Each line as read: its words, then its steps by number or bodies by name. */
+function lines(list: AttentionItem[]) {
+  return list.map((item) => [
+    item.message,
+    item.pills.map((pill) =>
+      pill.kind === 'site'
+        ? `${pill.step} ${pill.name}${pill.short === undefined ? '' : ` (${pill.short} short)`}`
+        : pill.name,
+    ),
+  ]);
+}
+
+describe('the changed real plans', () => {
+  it.each(['broken', 'unplaced'] as const)(
+    'were checked with the request the page sends for them (%s)',
+    (name) => {
+      expect(toPlanRequest(changedModel(name), bodies)).toEqual(
+        changedPlans[name].request,
+      );
+    },
+  );
+});
+
+describe('what needs attention', () => {
+  it('lists every step blocked by points, each with how many it is short', () => {
+    expect(lines(items(realModel(), check(realCheck.evaluation)))).toEqual([
+      [
+        'Not enough Tier 2 points:',
+        [
+          '26 Space Bar (1 short)',
+          '28 Tourism T2 L (1 short)',
+          '30 Tourism T2 L (1 short)',
+          '32 Tourism T2 L (1 short)',
+        ],
+      ],
+      [
+        'Not enough Tier 3 points:',
+        ['48 Dodecahedron (12 short)', '50 Dodecahedron (12 short)'],
+      ],
+    ]);
+  });
+
+  it('says first how many points the view shown is short of', () => {
+    const evaluation = check(realCheck.evaluation);
+    // Now: 1 Tier 2 point and -12 Tier 3; after the plan: 5 and 6.
+    expect(lines(items(realModel(), evaluation, 'now'))[0]).toEqual([
+      'The system is short of 12 Tier 3 points now.',
+      [],
+    ]);
+    expect(
+      items(realModel(), evaluation, 'after_plan').map((item) => item.key),
+    ).not.toContain('short-t3');
+    const broken = check(changedPlans.broken.evaluation);
+    expect(lines(items(changedModel('broken'), broken))[0]).toEqual([
+      'The plan is short of 3 Tier 3 points.',
+      [],
+    ]);
+  });
+
+  it('writes one point as one point', () => {
+    // How a number is written, not a figure of the game's.
+    const evaluation = check(realCheck.evaluation);
+    evaluation.after_plan = { t2: -1, t3: -2 };
+    expect(lines(items(realModel(), evaluation)).slice(0, 2)).toEqual([
+      ['The plan is short of 1 Tier 2 point.', []],
+      ['The plan is short of 2 Tier 3 points.', []],
+    ]);
+  });
+
+  it('groups every problem of a plan by what is wrong, most serious first', () => {
+    const list = items(
+      changedModel('broken'),
+      check(changedPlans.broken.evaluation),
+    );
+    expect(lines(list)).toEqual([
+      ['The plan is short of 3 Tier 3 points.', []],
+      ['Not enough Tier 2 points:', ['47 Asteroid Base (3 short)']],
+      [
+        'Not enough Tier 3 points:',
+        ['48 Dodecahedron (21 short)', '50 Dodecahedron (21 short)'],
+      ],
+      [
+        'Missing a prerequisite — needs a Satellite:',
+        [
+          '17 Tourism T2 L',
+          '19 Tourism T2 L',
+          '28 Tourism T2 L',
+          '30 Tourism T2 L',
+          '32 Tourism T2 L',
+          '34 Tourism T2 L',
+        ],
+      ],
+      [
+        'Missing a prerequisite — needs one of Agriculture T1 M, Agriculture T1 S or Agriculture T2 L:',
+        ['39 Civilian'],
+      ],
+      ['No free slot on its body:', ['36 Space Farm']],
+      ['On a body that cannot be landed on:', ['43 Research Bio T2 L']],
+      ['Needs a body with rings, or a belt:', ['47 Asteroid Base']],
+      ['On a belt, which takes only an asteroid base:', ['45 Commercial']],
+      ['1 body has more orbital builds than orbital slots:', ['14 b']],
+      ['1 body has more surface builds than surface slots:', ['10 a']],
+      ['More than five sites are under construction.', []],
+      ['Not placed on a body:', ['44 Commercial']],
+      [
+        "Its body's slot count is not known:",
+        [
+          '37 Space Farm',
+          '38 Space Farm',
+          '40 Research Bio T2 L',
+          '43 Research Bio T2 L',
+        ],
+      ],
+      [
+        'Not known whether its body can be landed on:',
+        ['40 Research Bio T2 L'],
+      ],
+      ['2 bodies have builds with unknown slot counts:', [systemName, '12']],
+    ]);
+    // The plan's own check keeps its rules.
+    expect(
+      list.find((item) => item.key === 'check-MORE_THAN_FIVE_BUILDING'),
+    ).toMatchObject({ rule_ids: ['RB-0007'] });
+  });
+
+  it('gives each step and body the id that opens it', () => {
+    const list = items(
+      changedModel('broken'),
+      check(changedPlans.broken.evaluation),
+    );
+    const pills = (key: string) => list.find((item) => item.key === key)?.pills;
+    expect(pills('blocked-NO_FREE_SLOT')).toEqual([
+      { kind: 'site', site_id: 'site-36', step: 36, name: 'Space Farm' },
+    ]);
+    expect(pills('too-many-orbital')).toEqual([
+      {
+        kind: 'body',
+        body_ref: '2485992071094806041',
+        name: '14 b',
+        title: `${systemName} 14 b`,
+      },
+    ]);
+    expect(
+      pills('unknown-slots')?.map(
+        (pill) => pill.kind === 'body' && pill.body_ref,
+      ),
+    ).toEqual(['5076786292249', '1837473724753454617']);
+  });
+
+  it('lists a step blocked two ways under both', () => {
+    const list = items(
+      changedModel('unplaced'),
+      check(changedPlans.unplaced.evaluation),
+    );
+    const steps = (key: string) =>
+      list
+        .find((item) => item.key === key)
+        ?.pills.map((pill) => pill.kind === 'site' && pill.step);
+    expect(steps('blocked-INSUFFICIENT_T2')).toEqual([26, 28, 30, 32]);
+    expect(steps('blocked-INSUFFICIENT_T3')).toEqual([48, 50]);
+    // Every planned step, the blocked ones too, in build order.
+    expect(steps('info-NOT_PLACED')).toEqual([
+      17, 19, 24, 26, 28, 30, 32, 33, 34, 36, 37, 38, 39, 40, 41, 42, 43, 44,
+      45, 46, 47, 48, 49, 50,
+    ]);
+  });
+
+  it('greys only what the check said while a newer check is awaited', () => {
+    const list = items(
+      changedModel('broken'),
+      check(changedPlans.broken.evaluation),
+    );
+    expect(
+      list.filter((item) => !item.from_check).map((item) => item.key),
+    ).toEqual(['too-many-orbital', 'too-many-surface', 'unknown-slots']);
+  });
+
+  it('leaves out a step no longer in the plan, and numbers the rest as they are now', () => {
+    const model = realModel();
+    model.sites.splice(25, 1); // step 26, a Space Bar blocked by points
+    expect(lines(items(model, check(realCheck.evaluation)))[0]).toEqual([
+      'Not enough Tier 2 points:',
+      [
+        '27 Tourism T2 L (1 short)',
+        '29 Tourism T2 L (1 short)',
+        '31 Tourism T2 L (1 short)',
+      ],
+    ]);
+  });
+
+  it('still counts slots before the plan has been checked', () => {
+    expect(items(realModel(), null)).toEqual([]);
+    expect(lines(items(changedModel('broken'), null))).toEqual([
+      ['1 body has more orbital builds than orbital slots:', ['14 b']],
+      ['1 body has more surface builds than surface slots:', ['10 a']],
+      ['2 bodies have builds with unknown slot counts:', [systemName, '12']],
+    ]);
+  });
+
+  it('has a sentence for every reason the check gives', () => {
+    expect([...ATTENTION_REASONS.keys()].sort()).toEqual(
+      Object.keys(reasonLabels).sort(),
+    );
+  });
+});
+
+describe('which prerequisite is missing', () => {
+  it('does not count a demolished build', () => {
+    // Step 18, the plan's only Satellite, was demolished: the Tourism
+    // settlements that need one are blocked, and the line names it.
+    const broken = changedModel('broken');
+    expect(
+      broken.sites
+        .filter((site) => site.facility_id === 'orbital_installation_satellite')
+        .map((site) => site.status),
+    ).toEqual(['demolished']);
+    expect(
+      items(broken, check(changedPlans.broken.evaluation)).find(
+        (item) =>
+          item.key ===
+          'blocked-PREREQUISITE_MISSING-orbital_installation_satellite',
+      )?.message,
+    ).toBe('Missing a prerequisite — needs a Satellite:');
+  });
+
+  it('says only that one is missing when the catalogue does not know the step', () => {
+    const catalogue = facilities.filter(
+      (facility) => facility.id !== 'surface_hub_civilian',
+    );
+    const list = items(
+      changedModel('broken'),
+      check(changedPlans.broken.evaluation),
+      'after_plan',
+      catalogue,
+    );
+    expect(
+      lines(list).filter(([message]) =>
+        String(message).startsWith('Missing a prerequisite'),
+      ),
+    ).toEqual([
+      [
+        'Missing a prerequisite — needs a Satellite:',
+        expect.arrayContaining(['17 Tourism T2 L']),
+      ],
+      ['Missing a prerequisite:', ['39 surface_hub_civilian']],
+    ]);
+  });
+});
+
+describe('bodies with more builds than slots', () => {
+  it('leaves out demolished builds, as the slot editor does', () => {
+    // World 5 has 2 orbital slots and 3 orbital builds, one of them (step
+    // 7) demolished.
+    const model = realModel();
+    const world5 = '396321843994895897';
+    expect(
+      model.sites.filter(
+        (site) => site.body_ref === world5 && site.slot_kind === 'orbital',
+      ),
+    ).toHaveLength(3);
+    expect(model.slots[world5].orbital_slots).toBe(2);
+    expect(items(model, null)).toEqual([]);
+    model.sites[6].status = 'planned';
+    expect(lines(items(model, null))).toEqual([
+      ['1 body has more orbital builds than orbital slots:', ['5']],
+    ]);
+  });
+
+  it('counts every build, whatever its step came to', () => {
+    // World 10 a: 2 surface slots and 3 surface builds; the check found a
+    // slot for each that it did not block (step 32 is blocked).
+    const broken = changedModel('broken');
+    const tenA = '1116897784374175257';
+    expect(
+      broken.sites
+        .map((site, index) => [index + 1, site] as const)
+        .filter(
+          ([, site]) => site.body_ref === tenA && site.slot_kind === 'surface',
+        )
+        .map(([step]) => step),
+    ).toEqual([32, 34, 41]);
+    const evaluation = check(changedPlans.broken.evaluation);
+    expect(
+      evaluation.steps
+        .filter((step) => step.reasons.includes('NO_FREE_SLOT'))
+        .map((step) => step.site_id),
+    ).toEqual(['site-36']);
+    expect(
+      items(broken, evaluation).find((item) => item.key === 'too-many-surface')
+        ?.pills,
+    ).toMatchObject([{ body_ref: tenA }]);
+  });
+
+  it('counts a belt once, whichever of its names a build uses', () => {
+    // The B Belt has one orbital slot and one build (step 45).
+    const model = changedModel('broken');
+    const overfull = () =>
+      items(model, null)
+        .find((item) => item.key === 'too-many-orbital')
+        ?.pills.map((pill) => pill.name);
+    expect(overfull()).toEqual(['14 b']);
+    model.sites[45].body_ref = 'belt:2390557064870649594'; // step 46
+    // In the order of System layout.
+    expect(overfull()).toEqual(['14 b', 'B Belt']);
+  });
+
+  it('leaves out surface counts that cannot be entered', () => {
+    // Step 43 was moved to world 10 d, which cannot be landed on: the
+    // check says so, and no surface count is asked for there.
+    const list = items(
+      changedModel('broken'),
+      check(changedPlans.broken.evaluation),
+    );
+    const bodiesListed = list
+      .filter((item) => !item.from_check)
+      .flatMap((item) => item.pills)
+      .map((pill) => pill.kind === 'body' && pill.body_ref);
+    expect(bodiesListed).not.toContain('1224984175431067161');
+  });
+});
