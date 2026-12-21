@@ -957,10 +957,15 @@ describe('What a member does on the Haul page', () => {
 // The system is the visitor's, LP 634-1, with the live site's own answers for
 // it. The member's construction site is the first real site of the Haul
 // journeys' answer (a real list, as the game wrote it), said to be in this
-// system: only the system differs. The planner's sums are not played back
-// here (the plan is made in the journey, and its steps get new ids each
-// time), so the page says it could not work the plan out; that is not what
-// this journey is about.
+// system: only the system differs. In the two journeys about that site the
+// planner's sums are not played back (the plan is made in the journey, and
+// its steps get new ids each time), so the page says it could not work the
+// plan out; that is not what those journeys are about.
+//
+// The last journey edits a plan, and is about the sums. Its plan is kept in
+// the browser before the page opens, the id of the build it adds is the same
+// on every run, and each question it puts to the planner's check is answered
+// with the answer Plan's own route gave to that very question.
 // ---------------------------------------------------------------------------
 
 /** One real build of the Haul journeys' answer, as Haul answers Plan for it
@@ -977,10 +982,23 @@ interface PlannedSite {
   left_t: number;
 }
 
+/** The planner's check is not answered: the page says it could not work the
+ * plan out. */
+function theChecksAreNotAnswered(): void {
+  cy.intercept('POST', '/api/v1/plan/evaluate', {
+    statusCode: 503,
+    body: { detail: 'The planner is not answered in this journey.' },
+  });
+}
+
 /** A signed-in member, with one construction site being built in LP 634-1,
  * opens the plan for it. `sites` says what Haul answers each time it is
- * asked for the member's sites. */
-function aMemberOpensThePlan(sites: () => PlannedSite[]): void {
+ * asked for the member's sites; `theChecks` sets what the planner's check
+ * answers. */
+function aMemberOpensThePlan(
+  sites: () => PlannedSite[],
+  theChecks: () => void = theChecksAreNotAnswered,
+): void {
   cy.viewport(1280, 800);
   // Defined first, so it is asked last: Cypress tries the newest rule first.
   cy.intercept({ url: '/api/**' }, (request) => {
@@ -1005,10 +1023,7 @@ function aMemberOpensThePlan(sites: () => PlannedSite[]): void {
       request.reply({ sync_key: key, watchlist: [] });
     },
   );
-  cy.intercept('POST', '/api/v1/plan/evaluate', {
-    statusCode: 503,
-    body: { detail: 'The planner is not answered in this journey.' },
-  });
+  theChecks();
   // Plan asks Haul for the member's hold, to count trips: the Haul
   // journeys' answer.
   cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
@@ -1051,6 +1066,139 @@ function inThisSystem(build: {
     state: 'building',
     left_t: build.needs.left_t,
   };
+}
+
+// The bodies of LP 634-1 a build goes on in the journey that edits a plan.
+const PLANET_1 = '36034928185447130';
+const PLANET_2 = '108092522223375066';
+
+/** A build of the member's plan, as the page keeps it in this browser. */
+function aBuild(site_id: string, facility_id: string) {
+  return {
+    schema: 'cpe_site_v1',
+    site_id,
+    facility_id,
+    body_ref: PLANET_1,
+    slot_kind: 'orbital',
+    status: 'complete',
+    name: '',
+  };
+}
+
+/** The member's plan for LP 634-1, kept in this browser as the page keeps
+ * one: a Coriolis (the Primary Port) and a Mining Outpost, both in orbit of
+ * planet 1 and both finished. No slot counts are entered: the game's are not
+ * known here. */
+const A_SMALL_PLAN = {
+  version: 3,
+  state: {
+    projects: {
+      [`colony-${LP_634_1}-journey`]: {
+        id: `colony-${LP_634_1}-journey`,
+        system_id64: LP_634_1,
+        system_name: 'LP 634-1',
+        project_name: 'Colony plan',
+        declared_roles: [],
+        status: 'draft',
+        archived_at: null,
+        created_at: '2026-12-14T23:20:00.000Z',
+        updated_at: '2026-12-14T23:20:00.000Z',
+        build_plan_placements: [
+          aBuild('primary-port', 'coriolis_station'),
+          aBuild('mining-outpost', 'orbital_installation_mining_outpost'),
+        ],
+        selected_body_assignments: { cpe_slots_v1: {} },
+      },
+    },
+  },
+};
+
+/** The id the page gives the build added in the journey. */
+const ADDED = '00000000-0000-4000-8000-000000000001';
+
+/** Recorded answers of Plan's check, each with the very request it answers. */
+interface RecordedChecks {
+  source: string;
+  answers: { what: string; request: unknown; answer: unknown }[];
+}
+
+/**
+ * The planner's check answers only the requests it was recorded on: the
+ * page's checks of the plan after each change, the body card's question and
+ * the facility picker's previews (fixtures/journeys/lp-634-1/plan-edit-*.json,
+ * each with its source). Any other request is one no journey answers.
+ */
+function theChecksOfThisPlan(): void {
+  cy.fixture('journeys/lp-634-1/plan-edit-checks.json').then(
+    (checks: RecordedChecks) =>
+      cy
+        .fixture('journeys/lp-634-1/plan-edit-previews.json')
+        .then((previews: RecordedChecks) => {
+          const recorded = [...checks.answers, ...previews.answers];
+          cy.intercept('POST', '/api/v1/plan/evaluate', (request) => {
+            const found = recorded.find((item) =>
+              Cypress._.isEqual(item.request, request.body),
+            );
+            if (found) {
+              request.reply({ body: found.answer });
+              return;
+            }
+            const sites = (
+              request.body as { sites: { site_id: string; status: string }[] }
+            ).sites.map((site) => `${site.site_id} ${site.status}`);
+            unanswered.push(
+              `POST /api/v1/plan/evaluate for ${sites.join(', ')}`,
+            );
+            request.reply({
+              statusCode: 501,
+              body: { detail: 'no journey answers this' },
+            });
+          });
+        }),
+  );
+}
+
+/** Before the page loads: the member's plan is in this browser, and the ids
+ * the page makes up for new builds are the same on every run, so that its
+ * requests are the recorded ones. */
+function withTheSmallPlan(): void {
+  cy.on('window:before:load', (page) => {
+    page.localStorage.setItem(
+      'ed_colony_projects_v1',
+      JSON.stringify(A_SMALL_PLAN),
+    );
+    let made = 0;
+    page.crypto.randomUUID = () => {
+      made += 1;
+      return `00000000-0000-4000-8000-${String(made).padStart(12, '0')}` as const;
+    };
+  });
+}
+
+/** The words of an element, with its spacing made single. */
+function wordsOf($element: JQuery): string {
+  return ($element.text() ?? '').replace(/\s+/gu, ' ').trim();
+}
+
+/** The Summary, once the check has answered the plan as it is now. */
+function theSummary(): Cypress.Chainable<JQuery> {
+  return cy
+    .get('[data-plan-summary]')
+    .should('have.attr', 'aria-busy', 'false')
+    .and(
+      'not.contain.text',
+      'Showing the results from before your last change.',
+    );
+}
+
+/** Nothing on the page runs off its side. */
+function nothingScrollsSideways(): void {
+  cy.window().should((page) => {
+    expect(
+      page.document.documentElement.scrollWidth,
+      'width of the page',
+    ).to.be.at.most(page.innerWidth);
+  });
 }
 
 describe('What a member does on the Plan page', () => {
@@ -1177,5 +1325,255 @@ describe('What a member does on the Plan page', () => {
         ).to.deep.equal({});
       });
     });
+  });
+
+  it('adds a build from the picker, changes it on its card, undoes and redoes that, and reads the build order, on a phone too', () => {
+    withTheSmallPlan();
+    // Haul has no construction site of the member's in this system.
+    aMemberOpensThePlan(() => [], theChecksOfThisPlan);
+    cy.get('[data-plan-tile]').should('have.length', 2);
+    theSummary().within(() => {
+      cy.get('.plan-totals').should(($totals) =>
+        expect(wordsOf($totals)).to.equal('Tier 2 1 Tier 3 1'),
+      );
+      cy.get('[data-plan-stat=wealth] .stat-value').should('have.text', '+7');
+      cy.get('[data-plan-stat=security] .stat-value').should(
+        'have.text',
+        '\u22122',
+      );
+    });
+
+    // The + beside planet 2 opens the facilities that fit there, each with
+    // what it gives, its pad and its stats from the catalogue, and what it
+    // would cost this plan from Plan's check.
+    cy.get(`[data-plan-body="${PLANET_2}"] .add-build`).click();
+    cy.get('.facility-picker-dialog')
+      .should('be.visible')
+      .within(() => {
+        cy.contains('h3', 'Add a facility on LP 634-1 2');
+        cy.get('[data-preview-id=coriolis_station]').within(() => {
+          cy.get('.picker-pad').should(
+            'have.attr',
+            'title',
+            'Largest landing pad: Large',
+          );
+          cy.get('.picker-economy').should(
+            'contain.text',
+            "Takes the body's economies",
+          );
+        });
+        cy.get('[data-preview-id=orbital_installation_space_bar]')
+          .scrollIntoView()
+          .within(() => {
+            cy.get('.picker-economy').should('contain.text', 'Tourism');
+            cy.get('.picker-stats').should(
+              'have.attr',
+              'title',
+              'Security \u22122 · Wealth +3 · Standard of living +3',
+            );
+            cy.get('.picker-cost').should('contain.text', '-1 T2 · +1 T3');
+            cy.contains('button', 'Space Bar').click();
+          });
+        cy.contains('h4', 'Preview: Space Bar').should('have.focus');
+        cy.get('[data-add-to-plan]').click();
+      });
+    cy.get('.facility-picker-dialog').should('not.exist');
+
+    // It is on planet 2 in System layout, with its economy's square, and the
+    // Summary's points and stats are the plan's with it.
+    cy.get(`[data-plan-body="${PLANET_2}"] [data-plan-tile="${ADDED}"]`)
+      .should('contain.text', 'Space Bar')
+      .find('.economy-square')
+      .should('have.attr', 'data-economy', 'Tourism')
+      .and('have.attr', 'title', 'Tourism economy');
+    theSummary().within(() => {
+      cy.get('.plan-totals').should(($totals) =>
+        expect(wordsOf($totals)).to.equal('Tier 2 0 Tier 3 2'),
+      );
+      cy.get('[data-plan-stat=wealth] .stat-value').should('have.text', '+10');
+      cy.get('[data-plan-stat=security] .stat-value').should(
+        'have.text',
+        '\u22124',
+      );
+    });
+
+    // Its card: pressing the tile opens it beside the layout.
+    cy.get(`[data-plan-tile="${ADDED}"]`).click();
+    cy.get(`[data-plan-site-card="${ADDED}"]`)
+      .should('be.visible')
+      .within(() => {
+        cy.get('h2').should('have.focus').and('contain.text', 'Space Bar');
+        cy.contains('Step 3');
+        // What it adds: its stats, and what it unlocks.
+        cy.get('[data-plan-site-adds]').within(() => {
+          cy.contains('h3', 'What it adds');
+          cy.get('[data-plan-site-stat]').then(($rows) => {
+            expect(
+              $rows.toArray().map((row) => wordsOf(Cypress.$(row))),
+            ).to.deep.equal([
+              'Security \u22122',
+              'Wealth +3',
+              'Standard of living +3',
+            ]);
+          });
+          cy.contains('Unlocks');
+        });
+        // The member has started building it in the game.
+        cy.contains('label', 'Status').find('select').select('Being built');
+      });
+    theSummary().within(() => {
+      cy.contains('h3', 'Building now');
+      cy.contains('button', 'Space Bar');
+    });
+    // And names it.
+    cy.get(`[data-plan-site-card="${ADDED}"]`).within(() => {
+      cy.get('.site-card-name').click();
+      cy.get('.site-card-name-edit input')
+        .should('have.focus')
+        .type('Night Lounge{enter}');
+      cy.get('h2').should('contain.text', 'Night Lounge');
+      cy.get('.site-card-name').should('have.focus');
+    });
+    cy.get(`[data-plan-tile="${ADDED}"] .site-name`).should(
+      'have.text',
+      'Night Lounge',
+    );
+    theSummary();
+
+    // The page with the card open is one everyone can use.
+    cy.injectAxe();
+    cy.checkA11y();
+
+    // Undo, in the header, takes the name back off; Redo puts it back. The
+    // status stays as it was set.
+    cy.get('.plan-header-actions').within(() => {
+      cy.contains('button', 'Undo')
+        .should('have.attr', 'title', 'Undo: Space Bar renamed to Night Lounge')
+        .click();
+    });
+    cy.get(`[data-plan-site-card="${ADDED}"]`).within(() => {
+      cy.get('h2').should('contain.text', 'Space Bar');
+      cy.get('.site-card-name').should('contain.text', 'No name yet');
+      cy.contains('label', 'Status')
+        .find('select')
+        .should('have.value', 'building');
+    });
+    cy.get(`[data-plan-tile="${ADDED}"] .site-name`).should(
+      'have.text',
+      'Space Bar',
+    );
+    cy.get('.plan-header-actions').within(() => {
+      cy.contains('button', 'Redo')
+        .should('have.attr', 'title', 'Redo: Space Bar renamed to Night Lounge')
+        .click();
+    });
+    cy.get(`[data-plan-site-card="${ADDED}"] h2`).should(
+      'contain.text',
+      'Night Lounge',
+    );
+    theSummary();
+
+    // System layout as a table, a row for each build, and back to the bodies.
+    cy.get('[role=group][aria-label="Show the system as"]')
+      .contains('button', 'Table')
+      .click()
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('[data-plan-body]').should('not.exist');
+    cy.get('[data-plan-sites-table] [data-plan-row]').should('have.length', 3);
+    cy.get(`[data-plan-row="${ADDED}"]`).within(() => {
+      cy.get(`[data-plan-tile="${ADDED}"]`).should('have.text', 'Night Lounge');
+      cy.get('.economy-square').should('have.attr', 'data-economy', 'Tourism');
+      cy.get('select[aria-label="Status for step 3"]').should(
+        'have.value',
+        'building',
+      );
+    });
+    cy.get('[role=group][aria-label="Show the system as"]')
+      .contains('button', 'Bodies')
+      .click()
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('[data-plan-sites-table]').should('not.exist');
+    cy.get('[data-plan-body]').should('have.length', 5);
+    cy.get(`[data-plan-body="${PLANET_2}"] [data-plan-tile="${ADDED}"]`).should(
+      'be.visible',
+    );
+
+    // A body's name opens its card in place of the site's, with what a port
+    // there would start with, from Plan's check.
+    cy.get(`[data-plan-body="${PLANET_1}"] .body-name`).click();
+    cy.get('[data-plan-site-card]').should('not.exist');
+    cy.get(`[data-plan-body-card="${PLANET_1}"]`)
+      .should('be.visible')
+      .within(() => {
+        cy.get('h2')
+          .should('have.focus')
+          .and('have.attr', 'title', 'LP 634-1 1');
+        cy.contains('h3', 'Builds here (2)');
+        cy.get('[data-plan-port-start]').within(() => {
+          cy.contains('h3', 'What a port here would start with');
+          cy.contains(
+            'If a Coriolis were built here, it would start with these economies:',
+          );
+          cy.get('[data-economy-name]').then(($economies) => {
+            expect(
+              $economies.toArray().map((item) => item.dataset.economyName),
+            ).to.deep.equal(['Industrial']);
+          });
+        });
+      });
+
+    // Build order: a row for each build, with what it costs and earns of
+    // each tier and the points after it, under the columns' names.
+    cy.get('#plan-tab-build-order').click();
+    cy.get('.build-order-head .step-points > span').should(($names) =>
+      expect($names.toArray().map((name) => name.textContent)).to.deep.equal([
+        'T2',
+        'T3',
+        'T2 after',
+        'T3 after',
+      ]),
+    );
+    cy.get('.build-step').should('have.length', 3);
+    cy.get('.build-step .step-budget').should(($rows) => {
+      const cells = $rows
+        .toArray()
+        .map((row) =>
+          [...row.querySelectorAll('.step-cell > [aria-hidden=true]')].map(
+            (cell) => cell.textContent?.trim(),
+          ),
+        );
+      // The two finished builds, in full; the one being built, what it
+      // costs. (What it earns when finished is counted in the total only.)
+      expect(cells.slice(0, 2)).to.deep.equal([
+        ['0', '+1', '0', '1'],
+        ['+1', '0', '1', '1'],
+      ]);
+      expect(cells[2][0]).to.equal('\u22121');
+    });
+    cy.get('[data-testid=build-order-total]').should(($total) =>
+      expect(wordsOf($total)).to.equal('Total after the plan: T2 0 · T3 2'),
+    );
+
+    // On a phone: the body's card is a side panel over the page, and nothing
+    // runs off the side of the screen, in Build order or in System layout.
+    cy.viewport(390, 844);
+    cy.get('[data-testid=plan-panel-body]')
+      .should('be.visible')
+      .find(`[data-plan-body-card="${PLANET_1}"]`)
+      .should('be.visible');
+    nothingScrollsSideways();
+    cy.get('[data-testid=plan-panel-body-close]').click();
+    cy.get('[data-testid=plan-panel-body]').should('not.be.visible');
+    cy.get('.build-step').should('have.length', 3).first().should('be.visible');
+    nothingScrollsSideways();
+    cy.get('#plan-tab-system-layout').click();
+    cy.get(`[data-plan-tile="${ADDED}"]`).should('be.visible').click();
+    cy.get('[data-testid=plan-panel-site]')
+      .should('be.visible')
+      .find(`[data-plan-site-card="${ADDED}"] h2`)
+      .should('have.focus')
+      .and('contain.text', 'Night Lounge');
+    nothingScrollsSideways();
+    cy.checkA11y();
   });
 });
