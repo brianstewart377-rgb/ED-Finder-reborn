@@ -1178,14 +1178,15 @@ describe('Review and DRAFT export', () => {
     expect(
       [...(menu?.querySelectorAll('button') ?? [])].map((b) => b.textContent),
     ).toEqual([
-      'Export DRAFT plan',
+      'Export plan (draft)',
       'Download for Raven Colonial',
       'Import from Raven',
       'Import a Raven file',
       'Import plan',
       'Abandon plan',
     ]);
-    // The header itself holds Undo and Redo, Review & export, and this menu.
+    // The command bar's right-hand end holds Undo and Redo, Review & export,
+    // and this menu.
     const actions = document.querySelector('.plan-header-actions')!;
     expect(
       [
@@ -1223,7 +1224,7 @@ describe('Review and DRAFT export', () => {
     // goes back to the button that opened it.
     await open();
     const exportButton = screen.getByRole('button', {
-      name: 'Export DRAFT plan',
+      name: 'Export plan (draft)',
     });
     exportButton.focus();
     await fireEvent.keyDown(exportButton, { key: 'Escape' });
@@ -1268,7 +1269,7 @@ describe('Review and DRAFT export', () => {
       'Import from Raven',
       'Import a Raven file',
       'Import plan',
-      'Export DRAFT plan',
+      'Export plan (draft)',
       'Abandon plan',
     ]) {
       const menu = await openMore();
@@ -1323,16 +1324,21 @@ describe('Review and DRAFT export', () => {
     );
     expect(primary).toHaveLength(1);
     expect(primary[0]).toHaveAccessibleName('Review & export');
-    // The header holds actions only; Now / After the plan is beside the
-    // Summary, whose points it changes.
+    // The actions at the end of the command bar are actions only; Now /
+    // After the plan is earlier in the bar, beside the two views, and the
+    // Summary only says which it shows.
     const actions = document.querySelector('.plan-header-actions')!;
     expect(
       within(actions as HTMLElement).queryByRole('button', { name: 'Now' }),
     ).toBeNull();
+    const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
+    expect(
+      within(bar).getByRole('group', { name: 'Points shown' }),
+    ).toBeVisible();
     const summary = document.querySelector<HTMLElement>('[data-plan-summary]')!;
     expect(
-      within(summary).getByRole('group', { name: 'Points shown' }),
-    ).toBeVisible();
+      within(summary).queryByRole('group', { name: 'Points shown' }),
+    ).toBeNull();
   });
 
   it.each(['Close', 'Escape'] as const)(
@@ -1387,7 +1393,7 @@ describe('Review and DRAFT export', () => {
     },
   );
 
-  it('links each unresolved item to its exact visible task control while keeping Review open', async () => {
+  it('links each unresolved item to its exact visible task control, and a build to its card, while keeping Review open', async () => {
     seedReviewPlan();
     const ontabchange = vi.fn();
     render(PlanWorkspaceTestHost, { ontabchange });
@@ -1409,11 +1415,6 @@ describe('Review and DRAFT export', () => {
         target: '[data-plan-body="3"] .body-name',
         tab: 'system-layout',
       },
-      {
-        link: '[data-review-kind="build"][data-site-id="imported-port"]',
-        target: '#plan-step-imported-port',
-        tab: 'build-order',
-      },
     ];
     for (const { link, target, tab } of cases) {
       // Start on the other task so every link must activate its destination.
@@ -1434,6 +1435,40 @@ describe('Review and DRAFT export', () => {
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
       expect(review).toBeVisible();
       expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
+    }
+
+    // A build opens its card where the member already is, as the Summary's
+    // shortcuts do, rather than switching to Build order: there its step is
+    // brought into view, and in System layout its tile.
+    const build = review.querySelector<HTMLElement>(
+      '[data-review-kind="build"][data-site-id="imported-port"]',
+    )!;
+    for (const [tab, target] of [
+      ['build-order', '#plan-step-imported-port'],
+      ['system-layout', '[data-plan-tile="imported-port"]'],
+    ] as const) {
+      await fireEvent.click(
+        tab === 'build-order' ? buildOrderTab() : systemLayoutTab(),
+      );
+      ontabchange.mockClear();
+      const shown = document.querySelector<HTMLElement>(target)!;
+      const scrollIntoView = vi.fn();
+      Object.defineProperty(shown, 'scrollIntoView', {
+        value: scrollIntoView,
+        configurable: true,
+      });
+      await fireEvent.click(build);
+      await advance(0);
+      expect(ontabchange).not.toHaveBeenCalled();
+      expect(document.getElementById(`plan-tab-${tab}`)).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(
+        document.querySelector('[data-plan-site-card="imported-port"] h2'),
+      ).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(review).toBeVisible();
     }
 
     // The Summary's shortcuts open the step's and the body's cards, and
@@ -1476,7 +1511,7 @@ describe('Review and DRAFT export', () => {
       'Body and build editors are unavailable until planner data loads successfully.',
     );
     expect(
-      within(review).getByRole('button', { name: 'Export DRAFT plan' }),
+      within(review).getByRole('button', { name: 'Export plan (draft)' }),
     ).toBeEnabled();
     // The page's own task panels are not mounted yet (the Review pop-out has
     // its own tab panels).
@@ -1537,7 +1572,7 @@ describe('Review and DRAFT export', () => {
     ).toHaveFocus();
   });
 
-  it('links a reported invalid build to Build order and clears the issue after a successful reevaluation', async () => {
+  it('links a reported invalid build to its card and clears the issue after a successful reevaluation', async () => {
     seedReviewPlan();
     vi.mocked(evaluateV3Plan).mockRejectedValueOnce(
       new ApiError(400, '/api/v1/plan/evaluate', {
@@ -1560,14 +1595,20 @@ describe('Review and DRAFT export', () => {
     expect(invalid.closest('li')).toHaveTextContent(
       'This build location needs checking.',
     );
-    const step = document.getElementById('plan-step-imported-port')!;
+    // Its card opens where the member is (System layout), and its tile is
+    // brought into view: Build order is not opened for it.
+    const tile = document.querySelector<HTMLElement>(
+      '[data-plan-tile="imported-port"]',
+    )!;
     const scrollIntoView = vi.fn();
-    Object.defineProperty(step, 'scrollIntoView', { value: scrollIntoView });
+    Object.defineProperty(tile, 'scrollIntoView', { value: scrollIntoView });
     await fireEvent.click(invalid);
     await advance(0);
-    expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
-    expect(step).toBeVisible();
-    expect(step).toHaveFocus();
+    expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
+    expect(
+      document.querySelector('[data-plan-site-card="imported-port"] h2'),
+    ).toHaveFocus();
+    expect(tile).toHaveAttribute('aria-pressed', 'true');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     expect(review).toBeVisible();
 
@@ -1592,7 +1633,10 @@ describe('Review and DRAFT export', () => {
     await fireEvent.click(
       review.querySelector<HTMLElement>('[data-review-kind="build"]')!,
     );
-    const why = screen.getByRole('button', { name: 'Why? Primary port' });
+    // The build's card is open; Why is a button on it.
+    const why = within(
+      document.querySelector<HTMLElement>('[data-plan-site-card]')!,
+    ).getByRole('button', { name: 'Why?' });
     why.focus();
     await fireEvent.click(why);
     const drawer = screen.getByRole('dialog', {
@@ -1693,9 +1737,9 @@ describe('Review and DRAFT export', () => {
       render(PlanWorkspaceTestHost);
       if (source !== 'Review') await openMore();
       const scope = source === 'Review' ? within(await openReview()) : screen;
-      const action = scope.getByRole('button', { name: 'Export DRAFT plan' });
-      expect(action).toHaveTextContent('Export DRAFT plan');
-      expect(action).toHaveAttribute('aria-label', 'Export DRAFT plan');
+      const action = scope.getByRole('button', { name: 'Export plan (draft)' });
+      expect(action).toHaveTextContent('Export plan (draft)');
+      expect(action).toHaveAttribute('aria-label', 'Export plan (draft)');
       await fireEvent.click(action);
       // A choice from the menu shuts it.
       if (source !== 'Review') {

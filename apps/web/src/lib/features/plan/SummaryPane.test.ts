@@ -54,37 +54,6 @@ it('keeps initial evaluation guidance readable before any result exists', () => 
   expect(guidance.closest('.stale')).toBeNull();
 });
 
-it('switches between Now and After the plan beside its heading', async () => {
-  const fixture = compactPlanFixture(2, 1);
-  const onview = vi.fn();
-  const { rerender } = render(SummaryPane, {
-    model: fixture.model,
-    bodies: fixture.bodies,
-    facilities: fixture.facilities,
-    locations: resolvePlanLocations(fixture.bodies),
-    evaluation: null,
-    view: 'after_plan',
-    onview,
-    error: '',
-    pending: false,
-    stale: false,
-    onsite: vi.fn(),
-    onbody: vi.fn(),
-  });
-  const heading = screen.getByRole('heading', { name: 'Summary' });
-  const choice = screen.getByRole('group', { name: 'Points shown' });
-  expect(heading.parentElement).toContainElement(choice);
-  const now = within(choice).getByRole('button', { name: 'Now' });
-  const after = within(choice).getByRole('button', { name: 'After the plan' });
-  expect(after).toHaveAttribute('aria-pressed', 'true');
-  expect(now).toHaveAttribute('aria-pressed', 'false');
-  await fireEvent.click(now);
-  expect(onview).toHaveBeenCalledExactlyOnceWith('now');
-  await rerender({ view: 'now' });
-  expect(now).toHaveAttribute('aria-pressed', 'true');
-  expect(after).toHaveAttribute('aria-pressed', 'false');
-});
-
 it('uses a retired former belt cluster alias to find known slot totals', async () => {
   const fixture = compactPlanFixture(2, 1);
   const belt = fixture.bodies.belts[0];
@@ -164,7 +133,6 @@ function withRealCheck(
     locations: resolvePlanLocations(realBodies),
     evaluation,
     view,
-    onview: vi.fn(),
     error: '',
     pending: false,
     stale,
@@ -173,6 +141,18 @@ function withRealCheck(
     systemName: realPlan.system_name,
   });
 }
+
+it('says beside its heading which figures it shows, and leaves the choice to the command bar', async () => {
+  const { rerender } = withRealCheck(realEvaluation(), 'after_plan');
+  const heading = screen.getByRole('heading', { name: 'Summary' });
+  const label = heading.parentElement!.querySelector('[data-summary-view]');
+  expect(label).toHaveTextContent('After the plan');
+  // Now / After the plan is chosen in the page's command bar, not here.
+  expect(screen.queryByRole('group', { name: 'Points shown' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Now' })).toBeNull();
+  await rerender({ view: 'now' });
+  expect(label).toHaveTextContent('Now');
+});
 
 /** Each row's name, its figure as written, and where its bar is drawn. */
 function statRows(container: HTMLElement) {
@@ -318,7 +298,6 @@ function withPlan(
     locations: resolvePlanLocations(realBodies),
     evaluation,
     view: 'after_plan',
-    onview: vi.fn(),
     error: '',
     pending: false,
     stale,

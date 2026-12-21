@@ -293,12 +293,14 @@ describe('Review & export', () => {
     );
   });
 
-  it('keeps review open when interacting outside and labels the download explicitly DRAFT', async () => {
+  it('keeps review open when interacting outside and labels the download as a draft', async () => {
     const input = props();
     render(ReviewExport, input);
-    const download = screen.getByRole('button', { name: 'Export DRAFT plan' });
-    expect(download).toHaveAttribute('aria-label', 'Export DRAFT plan');
-    expect(download).toHaveTextContent('Export DRAFT plan');
+    const download = screen.getByRole('button', {
+      name: 'Export plan (draft)',
+    });
+    expect(download).toHaveAttribute('aria-label', 'Export plan (draft)');
+    expect(download).toHaveTextContent('Export plan (draft)');
     await fireEvent.click(download);
     expect(input.onexport).toHaveBeenCalledOnce();
     await fireEvent.click(document.body);
@@ -429,7 +431,7 @@ describe('Review & export', () => {
     expect(input.onclose).not.toHaveBeenCalled();
   });
 
-  it('disables every target while editors are unavailable, retaining DRAFT export', async () => {
+  it('disables every target while editors are unavailable, keeping the draft export', async () => {
     const input = props();
     const { container } = render(ReviewExport, {
       ...input,
@@ -463,7 +465,9 @@ describe('Review & export', () => {
         'Body and build editors are unavailable until planner data loads successfully.',
       ),
     ).toBeVisible();
-    const download = screen.getByRole('button', { name: 'Export DRAFT plan' });
+    const download = screen.getByRole('button', {
+      name: 'Export plan (draft)',
+    });
     expect(download).toBeEnabled();
     await fireEvent.click(download);
     expect(input.onexport).toHaveBeenCalledOnce();
@@ -518,7 +522,7 @@ describe('Review & export', () => {
     expect(screen.getByRole('tab', { name: 'Overview' })).toHaveFocus();
   });
 
-  it('shows only the selected tab panel and keeps Export DRAFT plan in the footer on every tab', async () => {
+  it('shows only the selected tab panel and keeps Export plan (draft) in the footer on every tab', async () => {
     render(ReviewExport, props());
     const panels = ['overview', 'build-order', 'export'].map(
       (id) => document.getElementById(`plan-review-panel-${id}`) as HTMLElement,
@@ -534,7 +538,7 @@ describe('Review & export', () => {
       });
       expect(screen.getByRole('tabpanel', { name })).toBe(panels[index]);
       expect(
-        screen.getByRole('button', { name: 'Export DRAFT plan' }),
+        screen.getByRole('button', { name: 'Export plan (draft)' }),
       ).toBeEnabled();
     }
   });
@@ -698,7 +702,6 @@ describe('Review & export on a real plan', () => {
       locations: resolvePlanLocations(bodies),
       evaluation,
       view: 'after_plan',
-      onview: vi.fn(),
       error: '',
       pending: false,
       stale: false,

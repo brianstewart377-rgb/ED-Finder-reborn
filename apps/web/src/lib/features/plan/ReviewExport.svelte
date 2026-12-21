@@ -51,7 +51,7 @@
     issues?: PlanIssueV1[];
     canNavigate?: boolean;
     open: boolean;
-    trigger?: HTMLButtonElement;
+    trigger?: HTMLElement;
     onclose: () => void;
     onexport: () => void;
     onstep: (id: string) => void;
@@ -631,8 +631,8 @@
     <button
       type="button"
       class="primary-button"
-      aria-label="Export DRAFT plan"
-      onclick={onexport}>Export DRAFT plan</button
+      aria-label="Export plan (draft)"
+      onclick={onexport}>Export plan (draft)</button
     >
   </div>
 </InspectPopout>

@@ -347,8 +347,13 @@ it(
 
     // Another side panel takes its place, and it takes that one's.
     await fireEvent.click(name);
+    // (On a narrow screen its button is in the command bar's More menu.)
+    await fireEvent.click(document.querySelector('.plan-more summary')!);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Cargo to haul' }),
+      within(document.querySelector<HTMLElement>('.plan-more')!).getByRole(
+        'button',
+        { name: 'Cargo to haul' },
+      ),
     );
     expect(bodyCard()).toBeNull();
     expect(screen.getByTestId('plan-panel-cargo')).toBeVisible();

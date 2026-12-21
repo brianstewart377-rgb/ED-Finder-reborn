@@ -25,7 +25,6 @@
     locations,
     evaluation,
     view,
-    onview,
     error,
     canRetry = false,
     retrySeconds = 0,
@@ -42,9 +41,8 @@
     facilities: PlanFacilityV1[];
     locations: PlannerLocation[];
     evaluation: PlanEvaluationV1 | null;
+    /** Now or After the plan, as chosen in the command bar. */
     view: 'now' | 'after_plan';
-    /** Shows the Now / After the plan switch beside the heading. */
-    onview?: (view: 'now' | 'after_plan') => void;
     error: string;
     canRetry?: boolean;
     retrySeconds?: number;
@@ -128,21 +126,10 @@
   <div class="pane-heading">
     <!-- Focus comes here from "Skip to Summary". -->
     <h2 id="plan-summary-title" tabindex="-1">Summary</h2>
-    {#if onview}
-      <div class="plan-view" role="group" aria-label="Points shown">
-        <button
-          type="button"
-          aria-pressed={view === 'now'}
-          onclick={() => onview('now')}>Now</button
-        ><button
-          type="button"
-          aria-pressed={view === 'after_plan'}
-          onclick={() => onview('after_plan')}>After the plan</button
-        >
-      </div>
-    {:else}
-      <span>{view === 'now' ? 'Now' : 'After the plan'}</span>
-    {/if}
+    <!-- Which figures: the choice is in the command bar at the top. -->
+    <span class="summary-view" data-summary-view
+      >{view === 'now' ? 'Now' : 'After the plan'}</span
+    >
   </div>
   {#if !model.sites.length}<p class="plan-muted">
       Add a Primary Port to see this plan's construction points.
@@ -483,6 +470,10 @@
   .building-row .pill-step,
   .building-where {
     font-variant-numeric: tabular-nums;
+  }
+  .summary-view {
+    color: var(--text-muted);
+    font-size: 0.85rem;
   }
   /* Where the figures come from: folded away at the foot of the Summary. */
   .summary-about {
