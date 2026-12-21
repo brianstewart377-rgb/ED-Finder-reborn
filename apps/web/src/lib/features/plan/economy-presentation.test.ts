@@ -1,6 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { EconomyNoteV1 } from '$lib/api';
-import { groupEconomyNotes } from './economy-presentation';
+import type { EconomyNoteV1, PlanEvaluationV1 } from '$lib/api';
+import {
+  ECONOMY_COLOURS,
+  economyColour,
+  economyShareSegments,
+  groupEconomyNotes,
+  isPlanChartChoice,
+  marketLinkCounts,
+  marketLinkSegments,
+  portChart,
+  strongestEconomies,
+} from './economy-presentation';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
+
+// Plan's own evaluate answer for a real 50-site plan (the fixture says how).
+const answer = evaluated.answer as unknown as PlanEvaluationV1;
+function port(view: 'now' | 'after_plan', siteId: string) {
+  return answer.economies[view].find((entry) => entry.site_id === siteId)!;
+}
 
 // Messages are the engine's own (apps/api/src/cpe/economy.py).
 function note(
@@ -82,5 +101,213 @@ describe('groupEconomyNotes', () => {
     ]);
     expect(grouped.listed).toEqual([placed, again]);
     expect(grouped.unknownTotal).toBe(1);
+  });
+});
+
+describe('economy colours', () => {
+  const appCss = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8');
+  function token(name: string): string {
+    const found = appCss.match(
+      new RegExp(`(?<![\\w-])${name}:\\s*(#[0-9a-f]{6})`, 'i'),
+    );
+    if (!found) throw new Error(`No colour for ${name} in app.css`);
+    return found[1];
+  }
+  function channels(hex: string): [number, number, number] {
+    return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as [
+      number,
+      number,
+      number,
+    ];
+  }
+  function luminance(hex: string): number {
+    const [r, g, b] = channels(hex).map((part) =>
+      part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function hsl(hex: string): {
+    hue: number;
+    saturation: number;
+    light: number;
+  } {
+    const [r, g, b] = channels(hex);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const light = (max + min) / 2;
+    const range = max - min;
+    if (range === 0) return { hue: 0, saturation: 0, light };
+    const saturation = range / (1 - Math.abs(2 * light - 1));
+    const hue =
+      max === r
+        ? ((g - b) / range + 6) % 6
+        : max === g
+          ? (b - r) / range + 2
+          : (r - g) / range + 4;
+    return { hue: hue * 60, saturation, light };
+  }
+
+  // The hue members know from Raven Colonial's planner, as a range of
+  // degrees on the colour wheel (red wraps round 0).
+  it.each([
+    ['Agriculture', 'lime green', 75, 100],
+    ['Extraction', 'red', 345, 375],
+    ['High Tech', 'cyan', 175, 195],
+    ['HighTech', 'cyan', 175, 195],
+    ['Industrial', 'yellow', 45, 60],
+    ['Military', 'magenta', 295, 330],
+    ['Refinery', 'orange', 20, 40],
+    ['Tourism', 'purple', 255, 285],
+    ['Terraforming', 'green', 120, 160],
+    ['Service', 'blue', 205, 235],
+    ['Contraband', 'blue', 205, 235],
+  ])('gives %s its %s', (name, _hue, from, to) => {
+    const { hue, saturation } = hsl(economyColour(name));
+    const turned = hue < from ? hue + 360 : hue;
+    expect(turned).toBeGreaterThanOrEqual(from);
+    expect(turned).toBeLessThanOrEqual(to);
+    expect(saturation).toBeGreaterThan(0.5);
+  });
+
+  it('gives Colony a mid grey, and Terraforming a darker green than Agriculture', () => {
+    const colony = hsl(economyColour('Colony'));
+    expect(colony.saturation).toBe(0);
+    expect(colony.light).toBeGreaterThan(0.4);
+    expect(colony.light).toBeLessThan(0.7);
+    expect(hsl(economyColour('Terraforming')).light).toBeLessThan(
+      hsl(economyColour('Agriculture')).light,
+    );
+  });
+
+  it('gives the two spellings of High Tech, and Service and Contraband, one colour each', () => {
+    expect(economyColour('High Tech')).toBe(economyColour('HighTech'));
+    expect(economyColour('Service')).toBe(economyColour('Contraband'));
+    const others = Object.entries(ECONOMY_COLOURS).filter(
+      ([name]) => !['High Tech', 'Contraband'].includes(name),
+    );
+    expect(new Set(others.map(([, colour]) => colour)).size).toBe(
+      others.length,
+    );
+  });
+
+  // Explore and Inspect write economy names in these colours, so each must
+  // be readable as small text (4.5 to 1) on every surface in app.css.
+  it.each([
+    '--bg-void',
+    '--bg-deep',
+    '--panel',
+    '--panel-raised',
+    '--panel-sunken',
+  ])('keeps every economy readable as text on %s', (surface) => {
+    const behind = luminance(token(surface));
+    for (const [name, colour] of Object.entries(ECONOMY_COLOURS)) {
+      const ratio = (luminance(colour) + 0.05) / (behind + 0.05);
+      expect(ratio, name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('falls back to the muted text colour for an economy it does not know', () => {
+    expect(economyColour('New returned kind')).toContain('--text-muted');
+  });
+});
+
+describe('the strongest economy of a port', () => {
+  it('is the strongest one, and follows Now and After the plan', () => {
+    expect(strongestEconomies(port('now', 'site-31').economies)).toEqual([
+      'Extraction',
+    ]);
+    expect(strongestEconomies(port('after_plan', 'site-31').economies)).toEqual(
+      ['Tourism'],
+    );
+  });
+
+  it('names every economy level with the strongest, in the engine order', () => {
+    // After the plan this port's High Tech and Industrial are both 140%.
+    expect(strongestEconomies(port('after_plan', 'site-05').economies)).toEqual(
+      ['HighTech', 'Industrial'],
+    );
+  });
+
+  it('is nothing for a port with no economy', () => {
+    expect(strongestEconomies([])).toEqual([]);
+  });
+});
+
+describe('the thin bar under a port', () => {
+  it('shows its economies side by side, each as wide as its share', () => {
+    const economies = port('after_plan', 'site-31').economies;
+    const segments = economyShareSegments(economies);
+    expect(segments.map((segment) => segment.title)).toEqual([
+      'Tourism 290%',
+      'Extraction 185%',
+      'Industrial 140%',
+      'High Tech 40%',
+      'Agriculture 35%',
+      'Military 25%',
+      'Refinery 5%',
+    ]);
+    const total = economies.reduce((sum, economy) => sum + economy.strength, 0);
+    for (const [index, segment] of segments.entries())
+      expect(segment.share).toBeCloseTo(economies[index].strength / total, 9);
+    expect(
+      segments.reduce((sum, segment) => sum + segment.share, 0),
+    ).toBeCloseTo(1, 9);
+  });
+
+  it('counts strong links one by one and weak links by their count', () => {
+    expect(marketLinkCounts(port('after_plan', 'site-31').economies)).toEqual([
+      { name: 'Tourism', strong: 2, weak: 10 },
+      { name: 'Extraction', strong: 0, weak: 1 },
+      { name: 'HighTech', strong: 0, weak: 8 },
+      { name: 'Agriculture', strong: 0, weak: 7 },
+      { name: 'Military', strong: 0, weak: 5 },
+      { name: 'Refinery', strong: 0, weak: 1 },
+    ]);
+  });
+
+  it('draws one strong link as wide as eight weak ones, widest first', () => {
+    const segments = marketLinkSegments(
+      port('after_plan', 'site-31').economies,
+    );
+    // Tourism 2 × 8 + 10, High Tech 8, Agriculture 7, Military 5,
+    // Extraction 1, Refinery 1: 48 in all.
+    expect(
+      segments.map((segment) => [segment.title, segment.share * 48]),
+    ).toEqual([
+      ['Tourism — strong 2, weak 10', 26],
+      ['High Tech — strong 0, weak 8', 8],
+      ['Agriculture — strong 0, weak 7', 7],
+      ['Military — strong 0, weak 5', 5],
+      ['Extraction — strong 0, weak 1', 1],
+      ['Refinery — strong 0, weak 1', 1],
+    ]);
+  });
+
+  it('shows main ports only, all ports, market links or nothing, as chosen', () => {
+    const main = port('after_plan', 'site-31');
+    const converted = port('after_plan', 'site-03');
+    expect(main.role).toBe('main');
+    expect(converted.role).toBe('converted');
+    expect(portChart(main, 'main')).toEqual(
+      economyShareSegments(main.economies),
+    );
+    expect(portChart(converted, 'main')).toEqual([]);
+    expect(portChart(converted, 'all').map((segment) => segment.title)).toEqual(
+      ['Military 100%'],
+    );
+    expect(portChart(main, 'links')).toEqual(
+      marketLinkSegments(main.economies),
+    );
+    // This port only has its own economy: it receives no links.
+    expect(portChart(converted, 'links')).toEqual([]);
+    expect(portChart(main, 'none')).toEqual([]);
+    expect(portChart(undefined, 'all')).toEqual([]);
+  });
+
+  it('knows the four choices and nothing else', () => {
+    for (const choice of ['main', 'all', 'links', 'none'])
+      expect(isPlanChartChoice(choice)).toBe(true);
+    for (const other of ['', 'Main ports', 'pie', null])
+      expect(isPlanChartChoice(other)).toBe(false);
   });
 });

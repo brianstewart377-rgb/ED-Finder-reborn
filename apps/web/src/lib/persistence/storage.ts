@@ -23,6 +23,7 @@ export const PERSISTENCE_KEYS = {
   density: 'ed_density_v1',
   mapLayers: 'ed-finder:map-layers:v1',
   findGuideSeen: 'ed-finder:find-guide-seen:v1',
+  planCharts: 'ed-finder:plan-charts:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -42,6 +43,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.density,
   PERSISTENCE_KEYS.mapLayers,
   PERSISTENCE_KEYS.findGuideSeen,
+  PERSISTENCE_KEYS.planCharts,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1100,6 +1102,14 @@ export const id64StringCodec: Codec<Id64> = {
 export const densityCodec = rawStringCodec(
   (value) =>
     value === 'compact' || value === 'comfortable' || value === 'spacious',
+);
+/** Plan's chart under each port: main ports, all ports, market links or none. */
+export const planChartsCodec = rawStringCodec(
+  (value) =>
+    value === 'main' ||
+    value === 'all' ||
+    value === 'links' ||
+    value === 'none',
 );
 
 function isRecord(value: unknown): value is JsonRecord {

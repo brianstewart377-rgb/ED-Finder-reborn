@@ -84,7 +84,20 @@ describe('compact planner layout', () => {
         expect(line.tagName).toBe('BUTTON');
         expect(line.children[0]).toHaveClass('tile-number');
         expect(line.children[1].tagName.toLowerCase()).toBe('svg');
-        expect(line.children[2]).toHaveClass('tile-label');
+        // Every build here but the first is a High Tech facility, whose
+        // colour square comes before its name. The first is the port, whose
+        // economy this evaluation does not give, so it has no square.
+        if (line.getAttribute('aria-label')!.includes('Primary Outpost')) {
+          expect(line.querySelector('.economy-square')).toBeNull();
+          expect(line.children[2]).toHaveClass('tile-label');
+        } else {
+          expect(line.children[2]).toHaveClass('economy-square');
+          expect(line.children[2]).toHaveAttribute(
+            'title',
+            'High Tech economy',
+          );
+          expect(line.children[3]).toHaveClass('tile-label');
+        }
         expect(line.querySelectorAll('.site-name')).toHaveLength(1);
         expect(line.querySelectorAll('.site-type')).toHaveLength(1);
         expect(line.querySelectorAll('.plan-chip')).toHaveLength(1);

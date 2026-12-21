@@ -6,11 +6,16 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import axe from 'axe-core';
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import SystemPane from './SystemPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
-import { setSlotCount } from './model';
+import real from './__fixtures__/plan-propose-real.json';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
+import { economyColour } from './economy-presentation';
+import { setSlotCount, type PlannerSite } from './model';
 
 vi.mock('./preview', () => ({
   evaluatePlanPreview: vi.fn(async () => compactPlanFixture(2, 0).evaluation),
@@ -100,6 +105,8 @@ describe('the key to the marks', () => {
       '◎Ring mark',
       'G2, B1',
       '+',
+      'Colour square',
+      'Bar under a port',
     ]);
     expect(key).toHaveTextContent('Orbital slots: used / total.');
     expect(key).toHaveTextContent('the body is not landable.');
@@ -273,7 +280,7 @@ describe('System pane site groups', () => {
     );
     expect(label.nextElementSibling).toHaveClass('plan-chip');
     expect(label.nextElementSibling).toHaveTextContent('T2');
-    const fullLabel = `Step 3, planned, ${name}, Communication Installation, orbital, Needs info`;
+    const fullLabel = `Step 3, planned, ${name}, Communication Installation, High Tech economy, orbital, Needs info`;
     expect(button).toHaveAccessibleName(fullLabel);
     expect(button).toHaveAttribute('title', fullLabel);
   });
@@ -292,11 +299,11 @@ describe('System pane site groups', () => {
       1,
     );
     expect(button).toHaveAccessibleName(
-      'Step 2, building, Research Installation, surface',
+      'Step 2, building, Research Installation, High Tech economy, surface',
     );
     expect(button).toHaveAttribute(
       'title',
-      'Step 2, building, Research Installation, surface',
+      'Step 2, building, Research Installation, High Tech economy, surface',
     );
   });
 
@@ -903,4 +910,297 @@ describe('System pane "Add a build here" button', () => {
       ),
     ).toBeVisible();
   });
+});
+
+describe('economies on the system layout', () => {
+  // A real system's plan, bodies and catalogue (plan-propose-real.json), and
+  // Plan's own evaluate answer for that plan (plan-evaluate-real.json).
+  const answer = evaluated.answer as unknown as PlanEvaluationV1;
+  const STORED = 'ed-finder:plan-charts:v1';
+
+  function realProps(
+    extra: Partial<{
+      view: 'now' | 'after_plan';
+      stale: boolean;
+      evaluation: PlanEvaluationV1 | null;
+    }> = {},
+  ) {
+    return {
+      bodies: real.bodies as unknown as PlanBodiesV1,
+      model: {
+        system_id64: real.bodies.system_id64,
+        sites: real.sites as PlannerSite[],
+        slots: real.slots,
+      },
+      systemName: real.system_name,
+      facilities: real.facilities as PlanFacilityV1[],
+      evaluation: answer,
+      selectedBody: null,
+      stale: false,
+      onselectbody: vi.fn(),
+      onselectsite: vi.fn(),
+      onslot: vi.fn(),
+      onadd: vi.fn(),
+      ...extra,
+    };
+  }
+  function square(step: number) {
+    return siteButton(step).querySelector<HTMLElement>('.economy-square');
+  }
+  function bars(container: HTMLElement) {
+    return [...container.querySelectorAll<HTMLElement>('[data-economy-chart]')];
+  }
+  function barFor(container: HTMLElement, siteId: string) {
+    return container.querySelector<HTMLElement>(
+      `[data-economy-chart][data-site-id="${siteId}"]`,
+    );
+  }
+  function segments(bar: HTMLElement) {
+    return [...bar.querySelectorAll<HTMLElement>('.chart-segment')].map(
+      (segment) => [segment.title, segment.style.width],
+    );
+  }
+  function ports(view: 'now' | 'after_plan', role?: string) {
+    return answer.economies[view]
+      .filter((port) => !role || port.role === role)
+      .map((port) => port.site_id)
+      .sort();
+  }
+  function chooseCharts(label: string) {
+    const select = screen.getByRole('combobox', { name: /^Charts:/ });
+    const option = within(select).getByRole<HTMLOptionElement>('option', {
+      name: label,
+    });
+    return fireEvent.change(select, { target: { value: option.value } });
+  }
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it("gives a port the square of its strongest economy in the Summary's view, and follows Now and After the plan", async () => {
+    const { rerender } = render(SystemPane, realProps({ view: 'now' }));
+    expect(square(31)).toHaveAttribute('data-economy', 'Extraction');
+    expect(square(31)).toHaveAttribute('title', 'Extraction economy');
+    // The words are in the line's own name, which a screen reader reads;
+    // the square itself is only seen.
+    expect(square(31)).toHaveAttribute('aria-hidden', 'true');
+    expect(square(31)!.style.getPropertyValue('--economy-colour')).toBe(
+      economyColour('Extraction'),
+    );
+    expect(siteButton(31)).toHaveAccessibleName(
+      'Step 31, complete, Commercial, Extraction economy, orbital',
+    );
+    // Planned, so not there now.
+    expect(square(44)).toBeNull();
+
+    await rerender(realProps({ view: 'after_plan' }));
+    expect(square(31)).toHaveAttribute('data-economy', 'Tourism');
+    expect(square(31)!.style.getPropertyValue('--economy-colour')).toBe(
+      economyColour('Tourism'),
+    );
+    expect(siteButton(31)).toHaveAccessibleName(
+      'Step 31, complete, Commercial, Tourism economy, orbital',
+    );
+    expect(square(44)).toHaveAttribute('title', 'Tourism economy');
+  });
+
+  it('says which economies stand level with the strongest one', () => {
+    render(SystemPane, realProps());
+    expect(square(5)).toHaveAttribute('data-economy', 'HighTech');
+    expect(square(5)).toHaveAttribute(
+      'title',
+      'High Tech economy, level with Industrial',
+    );
+  });
+
+  it('gives a facility the economy it gives out in either view, and none to one that gives none', async () => {
+    const { rerender } = render(SystemPane, realProps({ view: 'now' }));
+    // Step 6 is a Refinery; step 18 a Satellite, which gives no economy.
+    expect(square(6)).toHaveAttribute('title', 'Refinery economy');
+    expect(square(18)).toBeNull();
+    expect(siteButton(18).getAttribute('aria-label')).not.toContain('economy');
+    await rerender(realProps({ view: 'after_plan' }));
+    expect(square(6)).toHaveAttribute('title', 'Refinery economy');
+    expect(square(18)).toBeNull();
+  });
+
+  it("shows no port square or bar without a result for this system, but keeps each facility's", () => {
+    render(SystemPane, realProps({ evaluation: null }));
+    expect(square(31)).toBeNull();
+    expect(square(6)).toHaveAttribute('title', 'Refinery economy');
+    expect(document.querySelector('[data-economy-chart]')).toBeNull();
+    cleanup();
+    render(
+      SystemPane,
+      realProps({ evaluation: { ...answer, system_id64: '1' } }),
+    );
+    expect(square(31)).toBeNull();
+    expect(document.querySelector('[data-economy-chart]')).toBeNull();
+  });
+
+  it('draws a bar under the main port of each body by default, with each economy at its share', () => {
+    const { container } = render(SystemPane, realProps());
+    expect(
+      screen.getByRole('combobox', { name: /^Charts:/ }),
+    ).toHaveDisplayValue('Main ports');
+    expect(
+      bars(container)
+        .map((bar) => bar.dataset.siteId)
+        .sort(),
+    ).toEqual(ports('after_plan', 'main'));
+    const bar = barFor(container, 'site-31')!;
+    // Under its own line, in its own row of the list.
+    expect(bar.previousElementSibling).toBe(siteButton(31));
+    expect(bar).toHaveAccessibleName(
+      'Economies after the plan: Tourism 290%, Extraction 185%, Industrial 140%, High Tech 40%, Agriculture 35%, Military 25%, Refinery 5%',
+    );
+    const total = 2.9 + 1.85 + 1.4 + 0.4 + 0.35 + 0.25 + 0.05;
+    expect(segments(bar)).toEqual(
+      [
+        ['Tourism 290%', 2.9],
+        ['Extraction 185%', 1.85],
+        ['Industrial 140%', 1.4],
+        ['High Tech 40%', 0.4],
+        ['Agriculture 35%', 0.35],
+        ['Military 25%', 0.25],
+        ['Refinery 5%', 0.05],
+      ].map(([title, strength]) => [
+        title,
+        `${((strength as number) / total) * 100}%`,
+      ]),
+    );
+    expect(
+      bar
+        .querySelector<HTMLElement>('[data-economy-name="Tourism"]')!
+        .style.getPropertyValue('--economy-colour'),
+    ).toBe(economyColour('Tourism'));
+    // A converted port and a facility have no bar.
+    expect(barFor(container, 'site-03')).toBeNull();
+    expect(barFor(container, 'site-06')).toBeNull();
+  });
+
+  it("follows the Summary's Now: bars only for the ports there now", async () => {
+    const { container, rerender } = render(
+      SystemPane,
+      realProps({ view: 'now' }),
+    );
+    expect(
+      bars(container)
+        .map((bar) => bar.dataset.siteId)
+        .sort(),
+    ).toEqual(ports('now', 'main'));
+    expect(barFor(container, 'site-44')).toBeNull();
+    expect(barFor(container, 'site-31')).toHaveAccessibleName(
+      /^Economies now: Extraction 180%, Industrial 140%/,
+    );
+    await rerender(realProps({ view: 'after_plan' }));
+    expect(barFor(container, 'site-44')).not.toBeNull();
+  });
+
+  it('adds a bar under every other port with All ports', async () => {
+    const { container } = render(SystemPane, realProps());
+    await chooseCharts('All ports');
+    expect(
+      bars(container)
+        .map((bar) => bar.dataset.siteId)
+        .sort(),
+    ).toEqual(ports('after_plan'));
+    expect(segments(barFor(container, 'site-03')!)).toEqual([
+      ['Military 100%', '100%'],
+    ]);
+  });
+
+  it('draws strong and weak links with Market links, one strong as wide as eight weak', async () => {
+    const { container } = render(SystemPane, realProps());
+    await chooseCharts('Market links');
+    const linked = answer.economies.after_plan
+      .filter((port) =>
+        port.economies.some((economy) =>
+          economy.items.some((item) => item.kind !== 'own'),
+        ),
+      )
+      .map((port) => port.site_id)
+      .sort();
+    expect(
+      bars(container)
+        .map((bar) => bar.dataset.siteId)
+        .sort(),
+    ).toEqual(linked);
+    // A converted port with only its own economy receives no links.
+    expect(barFor(container, 'site-03')).toBeNull();
+    const bar = barFor(container, 'site-31')!;
+    expect(bar).toHaveAttribute('data-economy-chart', 'links');
+    expect(bar).toHaveAccessibleName(
+      'Market links after the plan: Tourism — strong 2, weak 10; High Tech — strong 0, weak 8; Agriculture — strong 0, weak 7; Military — strong 0, weak 5; Extraction — strong 0, weak 1; Refinery — strong 0, weak 1',
+    );
+    // Tourism: 2 strong × 8 + 10 weak = 26 of 48.
+    expect(segments(bar)[0]).toEqual([
+      'Tourism — strong 2, weak 10',
+      `${(26 / 48) * 100}%`,
+    ]);
+    expect(segments(bar)[1]).toEqual([
+      'High Tech — strong 0, weak 8',
+      `${(8 / 48) * 100}%`,
+    ]);
+  });
+
+  it('hides every bar with None, and keeps the squares', async () => {
+    const { container } = render(SystemPane, realProps());
+    await chooseCharts('None');
+    expect(bars(container)).toEqual([]);
+    expect(square(31)).toHaveAttribute('data-economy', 'Tourism');
+  });
+
+  it('greys the bars and says so while the result is from before the last change', () => {
+    const { container } = render(SystemPane, realProps({ stale: true }));
+    expect(bars(container).length).toBeGreaterThan(0);
+    for (const bar of bars(container)) {
+      expect(bar).toHaveClass('stale');
+      expect(bar.getAttribute('aria-label')).toMatch(
+        /\. From before your last change$/,
+      );
+    }
+    expect(siteButton(31)).toHaveClass('stale');
+    cleanup();
+    const fresh = render(SystemPane, realProps());
+    for (const bar of bars(fresh.container))
+      expect(bar).not.toHaveClass('stale');
+  });
+
+  it('remembers the chosen chart in this browser', async () => {
+    render(SystemPane, realProps());
+    await chooseCharts('Market links');
+    expect(localStorage.getItem(STORED)).toBe('links');
+    cleanup();
+
+    const { container } = render(SystemPane, realProps());
+    expect(
+      screen.getByRole('combobox', { name: /^Charts:/ }),
+    ).toHaveDisplayValue('Market links');
+    expect(barFor(container, 'site-31')).toHaveAttribute(
+      'data-economy-chart',
+      'links',
+    );
+    cleanup();
+
+    // Anything else kept under the name is set aside for the default.
+    localStorage.setItem(STORED, 'pie');
+    const again = render(SystemPane, realProps());
+    expect(
+      screen.getByRole('combobox', { name: /^Charts:/ }),
+    ).toHaveDisplayValue('Main ports');
+    expect(barFor(again.container, 'site-31')).toHaveAttribute(
+      'data-economy-chart',
+      'main',
+    );
+  });
+
+  it('has no automated accessibility violations with squares and bars', async () => {
+    const { container } = render(SystemPane, realProps());
+    await chooseCharts('Market links');
+    const result = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(result.violations).toEqual([]);
+  }, 20_000);
 });

@@ -1,4 +1,10 @@
-import type { EconomyItemV1, EconomyNoteV1, EconomyV1 } from '$lib/api';
+import type {
+  EconomyItemV1,
+  EconomyNoteV1,
+  EconomyV1,
+  PortEconomyV1,
+} from '$lib/api';
+import { ratingEconomyLabel } from '$lib/components/system-detail-format';
 
 export interface EconomyWhySelection {
   siteId: string;
@@ -6,26 +12,36 @@ export interface EconomyWhySelection {
   ruleIds: string[];
 }
 
-// One stable palette for segments and legends. These use the existing Plan
-// palette; token fallbacks also support the forthcoming design kit.
-const ECONOMY_COLOURS: Readonly<Record<string, string>> = {
-  Agriculture: 'var(--ok, var(--color-tier-b, #86d99c))',
-  Extraction: 'var(--warn, var(--color-tier-c, #e9c46a))',
-  Industrial: 'var(--accent, var(--color-signal, #ff7a14))',
-  'High Tech': 'var(--neon, var(--color-cyan, #7dd3fc))',
-  HighTech: 'var(--neon, var(--color-cyan, #7dd3fc))',
-  Military:
-    'color-mix(in srgb, var(--accent, var(--color-signal)) 65%, var(--neon, var(--color-cyan)))',
-  Refinery: '#ffb18b',
-  Tourism:
-    'color-mix(in srgb, var(--neon, var(--color-cyan)) 60%, var(--ok, var(--color-tier-b)))',
-  Terraforming:
-    'color-mix(in srgb, var(--ok, var(--color-tier-b)) 60%, var(--warn, var(--color-tier-c)))',
+/**
+ * One fixed colour for each economy, used for the squares, the bars and the
+ * economy names on every page. Each is the hue members know from Raven
+ * Colonial's planner (Agriculture lime, Extraction red, High Tech cyan,
+ * Industrial yellow, Military magenta, Refinery orange, Tourism purple,
+ * Terraforming dark green, Colony grey, Service blue), so a member who uses
+ * both reads them the same way. The values are ED-Finder's own, chosen for
+ * the dark theme: each stays readable as text (4.5 to 1) on every surface.
+ */
+export const ECONOMY_COLOURS: Readonly<Record<string, string>> = {
+  Agriculture: '#9be03c',
+  Extraction: '#ff5a5f',
+  'High Tech': '#2fd4ec',
+  HighTech: '#2fd4ec',
+  Industrial: '#f5cf2f',
+  Military: '#f553c6',
+  Refinery: '#ff9a33',
+  Tourism: '#b07dff',
+  Terraforming: '#2fa865',
+  Colony: '#9a9a9a',
+  Service: '#4f8bff',
+  Contraband: '#4f8bff',
 };
 
 export function economyColour(name: string): string {
   return ECONOMY_COLOURS[name] ?? 'var(--text-muted, var(--muted, #a6acb4))';
 }
+
+/** The economy's name in words (`HighTech` → `High Tech`). */
+export const economyWords = ratingEconomyLabel;
 
 export const ECONOMY_CHANGE_THRESHOLD = 5;
 
@@ -78,6 +94,122 @@ export function economyRuleIds(
         .flatMap((economy) => economy.items.flatMap((item) => item.rule_ids)),
     ),
   ];
+}
+
+/** What the thin bar under a port in System layout shows. */
+export type PlanChartChoice = 'main' | 'all' | 'links' | 'none';
+
+export const PLAN_CHART_CHOICES: readonly {
+  value: PlanChartChoice;
+  label: string;
+}[] = [
+  { value: 'main', label: 'Main ports' },
+  { value: 'all', label: 'All ports' },
+  { value: 'links', label: 'Market links' },
+  { value: 'none', label: 'None' },
+];
+
+export function isPlanChartChoice(value: unknown): value is PlanChartChoice {
+  return PLAN_CHART_CHOICES.some((choice) => choice.value === value);
+}
+
+/**
+ * The economy a port is strongest in, then any other level with it, in the
+ * engine's order. Nothing when the port has no economy.
+ */
+export function strongestEconomies(economies: readonly EconomyV1[]): string[] {
+  const top = Math.max(0, ...economies.map((economy) => economy.strength));
+  if (top <= 0) return [];
+  return economies
+    .filter((economy) => Math.abs(economy.strength - top) <= 1e-9)
+    .map((economy) => economy.name);
+}
+
+/** One block of a port's thin bar: its economy, its width and its words. */
+export interface ChartSegment {
+  name: string;
+  /** Its part of the bar's width, from 0 to 1. */
+  share: number;
+  title: string;
+}
+
+/** A port's economies side by side, each as wide as its share of them all. */
+export function economyShareSegments(
+  economies: readonly EconomyV1[],
+): ChartSegment[] {
+  const shown = economies.filter((economy) => economy.strength > 0);
+  const total = economyTotal(shown);
+  return shown.map((economy) => ({
+    name: economy.name,
+    share: economy.strength / total,
+    title: `${economyWords(economy.name)} ${economyPercent(economy.strength)}`,
+  }));
+}
+
+/** Raven Colonial's idea: one strong link is drawn as wide as eight weak ones. */
+export const STRONG_LINK_WIDTH = 8;
+
+const STRONG_LINK_KINDS: ReadonlySet<EconomyItemV1['kind']> = new Set([
+  'strong_link',
+  'passed_on_link',
+  'planetary_port_link',
+]);
+
+export interface MarketLinkCount {
+  name: string;
+  strong: number;
+  weak: number;
+}
+
+/**
+ * How many links each economy brings a port. Every strong, passed-on and
+ * planetary-port item is one strong link; a weak-links item says how many
+ * weak links it stands for.
+ */
+export function marketLinkCounts(
+  economies: readonly EconomyV1[],
+): MarketLinkCount[] {
+  return economies
+    .map((economy) => ({
+      name: economy.name,
+      strong: economy.items.filter((item) => STRONG_LINK_KINDS.has(item.kind))
+        .length,
+      weak: economy.items
+        .filter((item) => item.kind === 'weak_links')
+        .reduce(
+          (total, item) => total + (item.count ?? item.source_site_ids.length),
+          0,
+        ),
+    }))
+    .filter((count) => count.strong + count.weak > 0);
+}
+
+/** A port's market links, widest first: strong ones count eight times. */
+export function marketLinkSegments(
+  economies: readonly EconomyV1[],
+): ChartSegment[] {
+  const counts = marketLinkCounts(economies);
+  const width = (count: MarketLinkCount) =>
+    count.strong * STRONG_LINK_WIDTH + count.weak;
+  const total = counts.reduce((sum, count) => sum + width(count), 0);
+  return counts
+    .map((count) => ({
+      name: count.name,
+      share: width(count) / total,
+      title: `${economyWords(count.name)} — strong ${count.strong}, weak ${count.weak}`,
+    }))
+    .sort((a, b) => b.share - a.share);
+}
+
+/** What the thin bar under one port shows for the chart chosen. */
+export function portChart(
+  port: PortEconomyV1 | undefined,
+  choice: PlanChartChoice,
+): ChartSegment[] {
+  if (!port || choice === 'none') return [];
+  if (choice === 'links') return marketLinkSegments(port.economies);
+  if (choice === 'main' && port.role !== 'main') return [];
+  return economyShareSegments(port.economies);
 }
 
 export interface UnknownFactLine {
