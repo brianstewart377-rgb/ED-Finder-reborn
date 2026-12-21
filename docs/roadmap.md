@@ -837,6 +837,14 @@ Raven's code, catalogue or numbers.
   members know from Raven's planner (Agriculture lime, Extraction red, High
   Tech cyan, Industrial yellow, Military magenta, Refinery orange, Tourism
   purple), on Find and Inspect as well as Plan.
+- A facility picker that knows the system, as Raven's build type list
+  (21 December). Each choice shows its economy (a colour square and the word;
+  a colony port "takes the body's economies"), its largest landing pad, the
+  stats it changes, and an Unlocks list where it has any. Its prerequisite is
+  checked against the plan ("Has a Relay Station", or "Needs a … first"), and a
+  choice the plan cannot afford says "Not enough Tier 2 points" (or Tier 3).
+  Facilities that share a name say which kind they are, and the preview uses
+  words in place of the catalogue's own ids.
 - Build order like Raven's order panel (21 December). A planned step can be
   dragged to any place among the planned steps, or moved with the arrow keys on
   its grip (Home and End too); finished and building steps keep their places,
