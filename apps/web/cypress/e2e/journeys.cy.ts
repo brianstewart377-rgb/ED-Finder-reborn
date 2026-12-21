@@ -617,8 +617,19 @@ describe('What a visitor does', () => {
       .and('contain', 'Add a facility on');
     // "Compare all" puts every facility side by side, in the browser's own
     // modal dialog over the picker. On a phone the table scrolls both ways in
-    // its own box: neither the dialog nor the page scrolls.
+    // its own box: neither the dialog nor the page scrolls. The picker is
+    // opened again at phone width from the body's +: narrowing the window
+    // with the body card open moves the card into a side panel, which sits
+    // above the picker by design.
+    cy.contains('.facility-picker-dialog button', 'Close picker').click();
+    cy.get('[data-plan-body-card]').contains('button', 'Close').click();
+    cy.get('[data-plan-body-card]').should('not.exist');
     cy.viewport(390, 844);
+    cy.get('[data-plan-body]')
+      .first()
+      .find('button[aria-label^="Add a build on"]')
+      .click();
+    cy.get('.facility-picker-dialog').should('be.visible');
     cy.contains('.facility-picker-dialog button', 'Compare all').click();
     cy.get('dialog[data-facility-table]')
       .should('be.visible')
