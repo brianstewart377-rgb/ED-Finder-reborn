@@ -48,7 +48,6 @@
     toPlanRequest,
     addSite,
     insertSiteBefore,
-    moveSite,
     moveSiteTo,
     removeSite,
     updateSite,
@@ -155,6 +154,18 @@
   const siteLinks = createSiteLinks(
     typeof localStorage === 'undefined' ? null : localStorage,
   );
+  // The real site a step's card is asking about taking off Haul, once the
+  // step is set to demolished: Build order does not list it meanwhile as a
+  // site not in the plan.
+  let askingOffHaul = $state<number | null>(null);
+  /** Takes a real site off the member's Haul list: the same removal as the
+   * bin on Haul's own page. The link goes with it, and the sites are asked
+   * for again so that the page stops listing the site. */
+  async function takeOffHaul(marketId: number): Promise<void> {
+    await removeHaulBuild(marketId);
+    siteLinks.join(marketId, null);
+    await haulSites.refetch();
+  }
   const record = $derived(
     findPlannerProject($colonyProjects.value.state.projects, systemId),
   );
@@ -625,11 +636,17 @@
       );
     const target =
       (open.kind === 'site'
-        ? shown(
+        ? (shown(
             [
               ...document.querySelectorAll<HTMLElement>('[data-plan-tile]'),
             ].find((tile) => tile.dataset.planTile === open.id),
-          )
+          ) ??
+          // In Build order, the step's name, which opened the card.
+          shown(
+            document
+              .getElementById(`plan-step-${open.id}`)
+              ?.querySelector<HTMLElement>('[data-step-open]') ?? undefined,
+          ))
         : undefined) ??
       bodyName(open.kind === 'body' ? open.ref : bodyRef) ??
       document.getElementById(`plan-tab-${activeTab}`) ??
@@ -1529,6 +1546,10 @@
         onselectsite={showCard}
         onwhy={showWhy}
         oneconomywhy={showEconomyWhy}
+        {realSites}
+        joined={siteLinks.joined}
+        onoffhaul={takeOffHaul}
+        onasking={(marketId) => (askingOffHaul = marketId)}
       />
     {/key}
   {/if}
@@ -2053,29 +2074,21 @@
         {stale}
         {selectedBody}
         {selectedSite}
+        {cardSite}
         {filter}
         onfilter={(value) => (filter = value)}
-        onwhy={showWhy}
-        onmove={(id, direction) =>
-          change((current) => moveSite(current, id, direction))}
+        onselectsite={(id) =>
+          void (cardSite === id ? closeCard() : goToSite(id))}
         onmoveto={(id, toIndex) =>
           change((current) => moveSiteTo(current, id, toIndex))}
         onupdate={(id, patch) =>
           change((current) => updateSite(current, id, patch))}
-        onremove={(id) => change((current) => removeSite(current, id))}
         {realSites}
         joined={siteLinks.joined}
         lookingForSites={haulSites.isFetching}
         onlink={(id, marketId) => linkSite(marketId, id)}
         onlook={() => void haulSites.refetch()}
-        onoffhaul={async (marketId) => {
-          // The same removal as the bin on Haul's own page. The link goes
-          // with it, and the sites are asked for again so that the page
-          // stops listing the site.
-          await removeHaulBuild(marketId);
-          siteLinks.join(marketId, null);
-          await haulSites.refetch();
-        }}
+        {askingOffHaul}
         checkPlan={async (next, signal) => {
           if (!bodies.data) throw new Error('The bodies are not loaded.');
           return evaluateV3Plan(toPlanRequest(next, bodies.data), signal);

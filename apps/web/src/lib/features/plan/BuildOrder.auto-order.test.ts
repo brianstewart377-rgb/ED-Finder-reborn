@@ -37,6 +37,11 @@ const result = () => screen.queryByTestId('plan-order-result');
 const said = () =>
   document.querySelector('#plan-build-order p.plan-sr-only[aria-live]');
 const ids = (model: PlannerModel) => model.sites.map((site) => site.site_id);
+/** A step's handle, which moves it. */
+const stepGrip = (id: string) =>
+  document
+    .getElementById(`plan-step-${id}`)!
+    .querySelector<HTMLButtonElement>('[data-step-grip]')!;
 
 function host(
   options: {
@@ -127,11 +132,9 @@ describe('Put in a buildable order', () => {
       selectedSite: null,
       filter: 'All',
       onfilter: vi.fn(),
-      onwhy: vi.fn(),
-      onmove: vi.fn(),
+      onselectsite: vi.fn(),
       onmoveto: vi.fn(() => true),
       onupdate: vi.fn(),
-      onremove: vi.fn(),
       checkPlan: lpCheck,
       onrearrange: vi.fn(),
     });
@@ -159,11 +162,9 @@ describe('Put in a buildable order', () => {
       selectedSite: null,
       filter: 'All',
       onfilter: vi.fn(),
-      onwhy: vi.fn(),
-      onmove: vi.fn(),
+      onselectsite: vi.fn(),
       onmoveto: vi.fn(() => true),
       onupdate: vi.fn(),
-      onremove: vi.fn(),
     });
     expect(
       screen.queryByRole('button', { name: 'Put in a buildable order' }),
@@ -194,9 +195,9 @@ describe('Put in a buildable order', () => {
       expect(progress()).toHaveTextContent('Checking… 2 moves so far'),
     );
     // The rows are still there to use, in the order they had.
-    expect(
-      screen.getAllByRole('button', { name: 'Why? Space Bar' }),
-    ).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Space Bar' })).toHaveLength(
+      2,
+    );
     expect(rearranged).not.toHaveBeenCalled();
     for (let left = 8; left > 0; left--) await gate.next();
     await waitFor(() => expect(result()).not.toBeNull());
@@ -234,10 +235,8 @@ describe('Put in a buildable order', () => {
     await waitFor(() =>
       expect(progress()).toHaveTextContent('Checking… 1 move so far'),
     );
-    // The member renames a step meanwhile.
-    await fireEvent.input(screen.getByLabelText('Name for step 30'), {
-      target: { value: 'Kilo Echo' },
-    });
+    // The member moves a step meanwhile, with its handle.
+    await fireEvent.keyDown(stepGrip('site-30'), { key: 'ArrowDown' });
     await waitFor(() =>
       expect(result()).toHaveTextContent(
         'The plan changed while it was being worked on, so nothing was moved. Press “Put in a buildable order” again.',
@@ -271,9 +270,7 @@ describe('Put in a buildable order', () => {
     host();
     await fireEvent.click(button());
     await waitFor(() => expect(result()).not.toBeNull());
-    await fireEvent.input(screen.getByLabelText('Name for step 30'), {
-      target: { value: 'Kilo Echo' },
-    });
+    await fireEvent.keyDown(stepGrip('site-30'), { key: 'ArrowDown' });
     expect(result()).toBeNull();
   });
 });

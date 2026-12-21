@@ -1,6 +1,7 @@
 <script lang="ts">
   // The build order as the workspace keeps it: a move changes the plan, and
-  // the list is drawn again from the changed plan.
+  // the list is drawn again from the changed plan. A step's name opens its
+  // card, and pressing it again closes it, as on the page.
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
@@ -17,7 +18,8 @@
     systemName,
     evaluation,
     filter = 'All',
-    onmoved,
+    onmoved = () => {},
+    onselectsite = () => {},
   }: {
     initial: PlannerModel;
     facilities: PlanFacilityV1[];
@@ -25,10 +27,12 @@
     systemName: string;
     evaluation: PlanEvaluationV1 | null;
     filter?: string;
-    onmoved: (id: string, toIndex: number, model: PlannerModel) => void;
+    onmoved?: (id: string, toIndex: number, model: PlannerModel) => void;
+    onselectsite?: (id: string) => void;
   } = $props();
   // svelte-ignore state_referenced_locally
   let model = $state(initial);
+  let cardSite = $state<string | null>(null);
 </script>
 
 <BuildOrder
@@ -40,16 +44,19 @@
   {evaluation}
   stale={false}
   selectedBody={null}
-  selectedSite={null}
+  selectedSite={cardSite}
+  {cardSite}
   {filter}
   onfilter={() => {}}
-  onwhy={() => {}}
-  onmove={() => {}}
+  onselectsite={(id) => {
+    cardSite = cardSite === id ? null : id;
+    onselectsite(id);
+  }}
   onmoveto={(id, toIndex) => {
     model = moveSiteTo(model, id, toIndex);
     onmoved(id, toIndex, model);
     return true;
   }}
   onupdate={() => {}}
-  onremove={() => {}}
 />
+<p data-testid="card-open">{cardSite ?? 'none'}</p>

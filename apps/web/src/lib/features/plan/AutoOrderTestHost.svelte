@@ -1,7 +1,8 @@
 <script lang="ts">
   // The build order as the workspace keeps it, for "Put in a buildable
-  // order": the new order and an edit both change the plan, and the list is
-  // drawn again from the changed plan with the check's answer for it.
+  // order": the new order and a move by a step's handle both change the
+  // plan, and the list is drawn again from the changed plan with the check's
+  // answer for it.
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
@@ -10,7 +11,7 @@
   import type { CheckPlan } from './auto-order';
   import BuildOrder from './BuildOrder.svelte';
   import { resolvePlanLocations } from './locations';
-  import { updateSite, type PlannerModel } from './model';
+  import { moveSiteTo, updateSite, type PlannerModel } from './model';
 
   let {
     initial,
@@ -52,13 +53,15 @@
   selectedSite={null}
   filter="All"
   onfilter={() => {}}
-  onwhy={() => {}}
-  onmove={() => {}}
-  onmoveto={() => false}
+  onselectsite={() => {}}
+  onmoveto={(id, toIndex) => {
+    model = moveSiteTo(model, id, toIndex);
+    checked = answerFor(model);
+    return true;
+  }}
   onupdate={(id, patch) => {
     model = updateSite(model, id, patch);
   }}
-  onremove={() => {}}
   {checkPlan}
   onrearrange={(next) => {
     model = next;

@@ -1299,13 +1299,16 @@ describe('What a member does on the Plan page', () => {
       cy.get('[data-testid=plan-docked-notice]')
         .should('be.visible')
         .and('contain.text', build.site_name);
-      // The step has the button beside its name, in the window.
+      // The step has the link at its row's end, in the window.
       cy.get('.build-step').should('have.length', 1);
       cy.get('.build-step .step-state').should('contain.text', 'Planned');
-      cy.get('.build-step .step-site button.docked-open')
+      cy.get('.build-step .step-end button.docked-open')
         .should('be.visible')
-        .and('have.text', 'Docked? Build it')
-        .click();
+        .and('have.text', 'Docked? Build it');
+      // The build order, with its quiet link, is one everyone can use.
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.get('.build-step .step-end button.docked-open').click();
       // It asks under the step, with the site chosen and in hand.
       cy.get('.build-step [data-testid=plan-docked-box]')
         .should('be.visible')
@@ -1357,26 +1360,28 @@ describe('What a member does on the Plan page', () => {
       planInOrbit('orbital_outpost_civilian');
       cy.get('[role=tab][aria-controls=plan-build-order]').click();
       cy.get('.build-step').should('have.length', 2);
-      cy.get('.build-step').eq(1).find('.step-site button.docked-open').click();
+      cy.get('.build-step').eq(1).find('.step-end button.docked-open').click();
       cy.get('[data-testid=plan-docked-yes]').click();
       cy.get('.build-step')
         .eq(1)
         .find('[data-testid^=plan-real-site-]')
         .should('be.visible');
 
-      // The site was demolished in the game: the member says so in the
-      // step's own Edit.
-      cy.get('.build-step').eq(1).find('.step-edit summary').click();
-      cy.get('select[aria-label="Status for step 2"]').select('demolished');
-      // The plan is changed at once, and the page asks about Haul under
-      // that step, with nothing taken off yet.
+      // The site was demolished in the game: the member says so on the
+      // step's card, which its name in Build order opens.
+      cy.get('.build-step').eq(1).find('[data-step-open]').click();
+      cy.get('[data-plan-site-card]')
+        .should('be.visible')
+        .within(() => {
+          cy.contains('label', 'Status').find('select').select('demolished');
+        });
+      // The plan is changed at once, and the card asks about Haul under
+      // Status, with nothing taken off yet.
       cy.get('.build-step')
         .eq(1)
         .find('.step-state')
         .should('contain.text', 'Demolished');
-      cy.get('.build-step')
-        .eq(1)
-        .find('[data-testid=plan-off-haul]')
+      cy.get('[data-plan-site-card] [data-testid=plan-off-haul]')
         .should('be.visible')
         .and('contain.text', `Take ${build.site_name} off Haul too?`);
       cy.get('[data-testid=plan-docked-notice]').should('not.exist');
@@ -1725,6 +1730,18 @@ describe('What a member does on the Plan page', () => {
       'be.visible',
     );
     cy.get('.build-step').should('have.length', 3).first().should('be.visible');
+    // Each row is two lines at most: the build, then its figures.
+    cy.get('.build-step').each(($row) => {
+      const name = $row[0].querySelector('[data-step-open]')!;
+      const figures = $row[0].querySelector('.step-points')!;
+      expect(
+        figures.getBoundingClientRect().top,
+        'figures under the name',
+      ).to.be.at.least(name.getBoundingClientRect().bottom - 1);
+      expect($row[0].getBoundingClientRect().height, 'row height').to.be.below(
+        60,
+      );
+    });
     nothingScrollsSideways();
     cy.get('#plan-tab-system-layout').click();
     // The command bar is one row that stays at the top of the window while

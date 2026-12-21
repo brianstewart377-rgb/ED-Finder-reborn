@@ -1,16 +1,9 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/svelte';
+import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import BuildOrder from './BuildOrder.svelte';
 import SystemPane from './SystemPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
 import { resolvePlanLocations } from './locations';
-import { primaryPortLocks, PRIMARY_PORT_PROTECTION, updateSite } from './model';
 import { STATUS_LABELS } from './site-card';
 
 type Fixture = ReturnType<typeof compactPlanFixture>;
@@ -27,7 +20,7 @@ function renderSystem(fixture: Fixture) {
   });
 }
 
-function renderOrder(fixture: Fixture, onupdate = vi.fn()) {
+function renderOrder(fixture: Fixture) {
   return render(BuildOrder, {
     model: fixture.model,
     facilities: fixture.facilities,
@@ -39,11 +32,9 @@ function renderOrder(fixture: Fixture, onupdate = vi.fn()) {
     selectedSite: null,
     filter: 'All',
     onfilter: vi.fn(),
-    onwhy: vi.fn(),
-    onmove: vi.fn(),
+    onselectsite: vi.fn(),
     onmoveto: vi.fn(() => true),
-    onupdate,
-    onremove: vi.fn(),
+    onupdate: vi.fn(),
   });
 }
 
@@ -134,21 +125,13 @@ describe('compact planner layout', () => {
       expect(
         step.children[0].querySelector('.evaluation-value'),
       ).toBeInTheDocument();
-      const detailRow = step.children[1];
+      // The name opens the card; the row has no editor and no other buttons
+      // of its own.
       expect(
-        [...detailRow.querySelectorAll('.step-actions button')].map((control) =>
-          control.getAttribute('aria-label'),
-        ),
-      ).toEqual(
-        ['Move up', 'Move down', 'Why?'].map(
-          (action) => `${action} ${fixture.model.sites[index].name}`,
-        ),
-      );
-      expect(detailRow.querySelector('summary')).toHaveAttribute(
-        'aria-label',
-        `Edit ${fixture.model.sites[index].name}`,
-      );
-      expect(step.querySelector('.step-edit')).not.toHaveAttribute('open');
+        step.children[0].querySelector('h3 [data-step-open]'),
+      ).toHaveTextContent(fixture.model.sites[index].name);
+      const detailRow = step.children[1];
+      expect(detailRow.querySelector('button, summary, details')).toBeNull();
     }
   }, 15_000);
 
@@ -199,135 +182,7 @@ describe('compact planner layout', () => {
     ).toBeDisabled();
   });
 
-  it('allows location and status edits for a completed Unplaced primary and locks them once placed', async () => {
-    const fixture = compactPlanFixture(2, 4);
-    fixture.model.sites[0].body_ref = null;
-    const onupdate = vi.fn();
-    const order = renderOrder(fixture, onupdate);
-
-    await fireEvent.click(screen.getByLabelText('Edit Colony site 1'));
-    const location = screen.getByRole('combobox', {
-      name: 'Body for step 1',
-    });
-    const status = screen.getByRole('combobox', {
-      name: 'Status for step 1',
-    });
-    expect(location).toBeEnabled();
-    expect(location).toHaveValue('');
-    expect(status).toBeEnabled();
-    expect(status).toHaveValue('complete');
-    expect(
-      screen.getByRole('combobox', { name: 'Facility for step 1' }),
-    ).toBeDisabled();
-    expect(
-      screen.queryByRole('button', { name: 'Remove Colony site 1' }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(PRIMARY_PORT_PROTECTION)).toBeVisible();
-
-    await fireEvent.change(location, { target: { value: '1' } });
-    expect(onupdate).toHaveBeenLastCalledWith('site-1', { body_ref: '1' });
-
-    const placed = updateSite(fixture.model, 'site-1', { body_ref: '1' });
-    await order.rerender({ model: placed });
-    expect(location).toHaveValue('1');
-    expect(location).toBeDisabled();
-    expect(status).toHaveValue('complete');
-    expect(status).toBeDisabled();
-    expect(
-      screen.queryByRole('button', { name: 'Remove Colony site 1' }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText(PRIMARY_PORT_PROTECTION)).toBeVisible();
-  });
-
-  it.each([
-    { status: 'planned', body_ref: null },
-    { status: 'planned', body_ref: '1' },
-    { status: 'building', body_ref: null },
-    { status: 'building', body_ref: '1' },
-    { status: 'complete', body_ref: null },
-    { status: 'complete', body_ref: '1' },
-    { status: 'demolished', body_ref: null },
-    { status: 'demolished', body_ref: '1' },
-  ] as const)(
-    'uses the Primary Port locks for a $status primary on body $body_ref',
-    async ({ status, body_ref }) => {
-      const fixture = compactPlanFixture(2, 4);
-      const primary = fixture.model.sites[0];
-      primary.status = status;
-      primary.body_ref = body_ref;
-      const locks = primaryPortLocks(primary);
-      renderOrder(fixture);
-
-      await fireEvent.click(screen.getByLabelText('Edit Colony site 1'));
-      for (const [field, locked] of [
-        ['Facility', locks.facility],
-        ['Body', locks.body],
-        ['Status', locks.status],
-      ] as const) {
-        const control = screen.getByRole('combobox', {
-          name: `${field} for step 1`,
-        });
-        if (locked) expect(control).toBeDisabled();
-        else expect(control).toBeEnabled();
-      }
-      expect(
-        screen.getByRole('textbox', { name: 'Name for step 1' }),
-      ).toBeEnabled();
-      expect(
-        screen.queryByRole('button', { name: 'Remove Colony site 1' }),
-      ).not.toBeInTheDocument();
-      expect(screen.getByText(PRIMARY_PORT_PROTECTION)).toBeVisible();
-      const statusControl = screen.getByRole('combobox', {
-        name: 'Status for step 1',
-      });
-      expect(
-        within(statusControl)
-          .getAllByRole('option')
-          .map((option) => option.getAttribute('value')),
-      ).toEqual(['planned', 'building', 'complete']);
-      expect(
-        within(statusControl).queryByRole('option', { name: 'demolished' }),
-      ).not.toBeInTheDocument();
-      const facilityControl = screen.getByRole('combobox', {
-        name: 'Facility for step 1',
-      });
-      expect(
-        within(facilityControl)
-          .getAllByRole('option')
-          .map((option) => option.getAttribute('value')),
-      ).toEqual(['primary-port']);
-      for (const direction of ['up', 'down']) {
-        const control = screen.getByRole('button', {
-          name: `Move ${direction} Colony site 1`,
-        });
-        expect(control).toBeDisabled();
-        expect(control).toHaveAttribute('title', PRIMARY_PORT_PROTECTION);
-      }
-    },
-  );
-
-  it('keeps secondary sites editable and removable with all four statuses', async () => {
-    const fixture = compactPlanFixture(2, 4);
-    renderOrder(fixture);
-    await fireEvent.click(screen.getByLabelText('Edit Colony site 2'));
-
-    for (const field of ['Facility', 'Body', 'Status']) {
-      expect(
-        screen.getByRole('combobox', { name: `${field} for step 2` }),
-      ).toBeEnabled();
-    }
-    const status = screen.getByRole('combobox', { name: 'Status for step 2' });
-    expect(
-      within(status)
-        .getAllByRole('option')
-        .map((option) => option.getAttribute('value')),
-    ).toEqual(['planned', 'building', 'complete', 'demolished']);
-    expect(
-      screen.getByRole('button', { name: 'Remove Colony site 2' }),
-    ).toBeEnabled();
-  });
-
-  it('uses SVG status and result icons and keeps Primary Port protection inside the edit disclosure', async () => {
+  it('uses SVG status and result icons', () => {
     const fixture = compactPlanFixture(2, 4);
     const system = renderSystem(fixture);
     for (const site of fixture.model.sites) {
@@ -358,22 +213,11 @@ describe('compact planner layout', () => {
         resultWords[index],
       );
     }
-    const primary = order.container.querySelector('.build-step')!;
-    const protection = within(primary as HTMLElement).getByText(
-      PRIMARY_PORT_PROTECTION,
-    );
-    const disclosure = primary.querySelector('details')!;
-    expect(disclosure.contains(protection)).toBe(true);
-    expect(protection).not.toBeVisible();
-    for (const direction of ['up', 'down']) {
-      const control = within(primary as HTMLElement).getByRole('button', {
-        name: `Move ${direction} Colony site 1`,
-      });
-      expect(control).toBeDisabled();
-      expect(control).toHaveAttribute('title', PRIMARY_PORT_PROTECTION);
-    }
-    await fireEvent.click(screen.getByLabelText('Edit Colony site 1'));
-    expect(disclosure).toHaveAttribute('open');
-    expect(protection).toBeVisible();
+    // The Primary Port keeps its place: it has no handle.
+    expect(
+      order.container
+        .querySelector('.build-step [data-step-grip]')
+        ?.closest('li'),
+    ).not.toBe(order.container.querySelector('.build-step'));
   });
 });
