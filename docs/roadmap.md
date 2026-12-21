@@ -875,6 +875,17 @@ Raven's code, catalogue or numbers.
   about a Coriolis on the body (the Asteroid Base in a belt), and the card
   shows that port's own economies, each rise and fall with its reason, and
   what the engine did not know. Links from other builds would add to it.
+- Raven's title row, and undo (21 December). Beside the system's name: copy
+  buttons for the name and the ID64, the points balance for the view the
+  Summary shows ("T2 +5  T3 +6", in the danger colour with a dashed outline
+  when short), and the slot totals ("Orbital 34 / 64 · Surface 15 / 42", with
+  "?" where a body with builds has no count yet). "More" opens the system on
+  Inara, Spansh or EDSM. Undo and Redo (Raven has neither) sit beside Review &
+  export: up to 50 changes, kept for the visit only, each named ("Undo:
+  Dodecahedron removed"); Ctrl+Z undoes and Ctrl+Shift+Z or Ctrl+Y redoes,
+  except while typing. Saying which real site a step is ("Docked? Build it")
+  is undone as one change; taking a site off Haul is not, as it changes Haul,
+  not the plan.
 
 | Step | What | State |
 |---|---|---|
