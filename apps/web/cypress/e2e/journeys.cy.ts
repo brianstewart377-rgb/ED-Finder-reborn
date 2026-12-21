@@ -549,7 +549,8 @@ describe('What a visitor does', () => {
 
   it('opens the planner for a system, and is told what its marks mean', () => {
     theSystemsPageAnswers();
-    // The planner's building catalogue as the live site answered it.
+    // The planner's building catalogue, as Plan's own route answers it from
+    // the catalogue bundled with the API.
     cy.intercept('GET', '/api/v1/plan/catalogue', {
       fixture: 'journeys/plan-catalogue.json',
     });

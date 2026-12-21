@@ -7,6 +7,13 @@
   import { locationSlots, type PlannerModel } from './model';
   import { locationLabel, type PlannerLocation } from './locations';
   import PlanIcon from './PlanIcon.svelte';
+  import {
+    STAT_ROWS,
+    signedStat,
+    statBarPercent,
+    statDirection,
+    statScale,
+  } from './stats-presentation';
   let {
     model,
     bodies,
@@ -47,6 +54,9 @@
     systemName?: string;
   } = $props();
   const totals = $derived(evaluation?.[view]);
+  // An older API sends no stats; then the block is not shown.
+  const stats = $derived(evaluation?.stats?.[view]);
+  const scale = $derived(evaluation?.stats ? statScale(evaluation.stats) : 0);
   const firstBlocked = $derived(
     evaluation?.steps.find(
       (step) =>
@@ -166,6 +176,37 @@
           {evaluation.summary.NEEDS_INFO} Needs info</span
         >
       </div>
+      {#if stats}<div class="plan-stats" data-plan-stats>
+          <h3>System stats</h3>
+          <dl>
+            {#each STAT_ROWS as [key, label] (key)}
+              {@const value = stats[key]}
+              {@const direction = statDirection(value)}
+              <div data-plan-stat={key}>
+                <dt>{label}</dt>
+                <dd>
+                  <span class="stat-track" aria-hidden="true"
+                    ><span class="stat-half minus"
+                      >{#if direction === 'minus'}<span
+                          class="stat-bar"
+                          style:width={`${statBarPercent(value, scale)}%`}
+                        ></span>{/if}</span
+                    ><span class="stat-half plus"
+                      >{#if direction === 'plus'}<span
+                          class="stat-bar"
+                          style:width={`${statBarPercent(value, scale)}%`}
+                        ></span>{/if}</span
+                    ></span
+                  ><span class="stat-value">{signedStat(value)}</span>
+                </dd>
+              </div>
+            {/each}
+          </dl>
+          <p class="plan-muted">
+            Each build's figures added up, from DaftMav's sheet. Population and
+            system score are not worked out yet.
+          </p>
+        </div>{/if}
     {:else if model.sites.length}<p class="plan-empty">
         Construction points show here once the plan is worked out.
       </p>{/if}
@@ -213,3 +254,74 @@
       Rulebook: {evaluation.rulebook_release}
     </p>{/if}
 </aside>
+
+<style>
+  /* System stats: one row each, a bar that grows right (plus) or left
+     (minus) from the middle, on one scale, and the signed figure. */
+  .plan-stats {
+    margin: 0.85rem 0;
+  }
+  .plan-stats h3 {
+    margin: 0 0 0.4rem;
+  }
+  .plan-stats dl {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0 0 0.4rem;
+  }
+  .plan-stats dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 50%);
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .plan-stats dt {
+    color: var(--text-muted);
+  }
+  .plan-stats dd {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+  }
+  .stat-track {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 4rem;
+    height: 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--panel-sunken);
+  }
+  .stat-half {
+    display: flex;
+    flex: 1 1 0;
+  }
+  .stat-half.minus {
+    justify-content: flex-end;
+  }
+  .stat-half.plus {
+    border-left: 1px solid var(--line-strong);
+  }
+  .stat-bar {
+    min-width: 2px;
+    height: 100%;
+  }
+  .minus .stat-bar {
+    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+    background: var(--danger);
+  }
+  .plus .stat-bar {
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    background: var(--ok);
+  }
+  .stat-value {
+    min-width: 2.8rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .plan-stats p {
+    margin: 0;
+    font-size: 0.75rem;
+  }
+</style>
