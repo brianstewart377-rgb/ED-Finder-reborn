@@ -776,8 +776,9 @@ three imports and Abandon plan (each group set apart by a line; Abandon in red
 when it can be used). Nothing it does has changed. The selected body has an
 "Add a build here" button under its builds, which opens the same choices as the
 small + in its row (the + stays on every body). Still to do, from a look at
-Raven's own screens: one toolbar, a card for the selected site, and the build
-order as a slide-out. Nothing is copied from Raven's code; ideas only.
+Raven's own screens: one toolbar, and the build order as a slide-out (the card
+for the selected site came on 21 December, below). Nothing is copied from
+Raven's code; ideas only.
 
 **Plan brought up to Raven Colonial's planner (from 21 December, asked for by
 the owner: the same features as Raven's planner, and its look and feel).** Each
@@ -803,6 +804,18 @@ Raven's code, catalogue or numbers.
   the higher price is in bold and says which extra big port it is, and a step
   short of points says how many it needs. The list ends with the totals after
   the plan.
+- A card for the selected site, as Raven's site card (21 December). Pressing a
+  site in System layout opens its card (pressing it again closes it); Why is a
+  button on the card. The card edits the site in place: its name, its facility
+  (names that are shared, such as the three "Military", say which kind each
+  is), its body (only bodies it fits) and its status, with the Primary Port's
+  locks, and removes it after asking. It shows the points it costs and earns
+  and the totals after it, its result in words, and the cargo of a planned
+  site. A port shows its economies and its market links (strong and weak, per
+  economy) and the sites that link to it strongly, each of which opens its own
+  card; a facility says which ports it feeds. On a wide screen the card sits
+  above the Summary and the page stays usable; on a narrow one it opens as a
+  side panel.
 
 | Step | What | State |
 |---|---|---|
