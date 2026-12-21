@@ -909,6 +909,14 @@ Raven's code, catalogue or numbers.
   up in front of the first step blocked for them, until nothing is blocked for
   those reasons or nothing later can help; it then says what it moved and what
   is still blocked, and one Undo puts the old order back.
+  After a second look the same evening, Build order's rows are as lean as
+  Raven's order list: handle, step, state, name (with layout) and body, the
+  points and the totals, the result mark, and "Docked? Build it" as a small
+  link at the end (its rule for when it shows is unchanged). Its own Edit form
+  is gone: pressing a build's name opens its card, the one editor, which now
+  also asks "Take … off Haul too?" when a linked step is set to Demolished.
+  Pressing a handle without dragging shows Move up / Move down, for anyone
+  who cannot drag.
 - A card for the selected site, as Raven's site card (21 December). Pressing a
   site in System layout opens its card (pressing it again closes it); Why is a
   button on the card. The card edits the site in place: its name, its facility
