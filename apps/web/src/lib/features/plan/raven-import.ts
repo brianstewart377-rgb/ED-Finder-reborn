@@ -173,7 +173,7 @@ const RAVEN_NAMES: ReadonlyMap<string, string> = new Map([
  * the sites counted). A site with only a category ("installation?"), or with
  * no build type at all, cannot be told and is left out with a warning.
  */
-function ravenBuild(buildType: string) {
+export function ravenBuild(buildType: string) {
   const layout = buildType.endsWith('?') ? buildType.slice(0, -1) : buildType;
   return BUILD_TYPES.get(RAVEN_NAMES.get(layout) ?? layout);
 }

@@ -1165,6 +1165,7 @@ describe('Review and DRAFT export', () => {
       [...(menu?.querySelectorAll('button') ?? [])].map((b) => b.textContent),
     ).toEqual([
       'Export DRAFT plan',
+      'Download for Raven Colonial',
       'Import from Raven',
       'Import a Raven file',
       'Import plan',

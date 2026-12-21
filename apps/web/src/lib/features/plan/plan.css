@@ -445,6 +445,8 @@
   z-index: 50;
   display: grid;
   gap: 0.25rem;
+  /* As wide as its longest choice, opening leftwards from More. */
+  width: max-content;
   min-width: 12rem;
   padding: 0.4rem;
   border: 1px solid var(--line);

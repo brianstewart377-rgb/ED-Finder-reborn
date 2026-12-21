@@ -21,7 +21,7 @@ type Warning = { code: string; detail: string };
 type BeltMatch = { location: PlannerLocation; cluster: bigint | null };
 type BeltResolution = BeltMatch | { location: null; cluster: null };
 
-function clusterNumber(name: string, beltName: string): bigint | null {
+export function clusterNumber(name: string, beltName: string): bigint | null {
   const normalizedName = normalizeRavenBodyName(name);
   const prefix = `${normalizeRavenBodyName(beltName)} cluster `;
   if (!normalizedName.startsWith(prefix)) return null;

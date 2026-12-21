@@ -903,6 +903,17 @@ Raven's code, catalogue or numbers.
   except while typing. Saying which real site a step is ("Docked? Build it")
   is undone as one change; taking a site off Haul is not, as it changes Haul,
   not the plan.
+- A plan can go back to Raven (21 December). "More → Download for Raven
+  Colonial" asks Raven for its own record of the system (the same public
+  request "Import from Raven" makes), writes the plan's builds into it in plan
+  order, and saves the file; on Raven, open the system, press the pencil (Edit
+  system data) and Restore. Only Raven's list of builds, its cut line and the
+  slot counts the plan knows change: Raven's bodies are kept, a build that
+  came from Raven keeps its Raven site (id and layout), any other build gets
+  the facility's most common real layout, and Raven's own builds that no step
+  stands for are kept, below the cut line. Builds with no body, the colony
+  ship and demolished builds are left out, and the page says how many and
+  why. Raven saves nothing until the member saves it there.
 
 | Step | What | State |
 |---|---|---|
