@@ -8,6 +8,7 @@ import {
   screen,
   within,
 } from '@testing-library/svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   TWO_SITE_MARKETS,
@@ -28,7 +29,12 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import { colonyProjects } from '$lib/persistence/stores';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import real from './__fixtures__/plan-propose-real.json';
-import { plannerToRecord, type PlannerModel, type PlannerSite } from './model';
+import {
+  plannerToRecord,
+  recordToPlanner,
+  type PlannerModel,
+  type PlannerSite,
+} from './model';
 
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
@@ -178,6 +184,68 @@ it(
     expect(screen.getByRole('tab', { name: /Build order/ })).toHaveAttribute(
       'aria-selected',
       'true',
+    );
+  },
+  HEAVY,
+);
+
+it(
+  'links a planned step to the site just docked at with "Docked? Build it", and Your sites shows and can undo it',
+  async () => {
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await screen.findByRole('button', { name: 'Your sites (2)' });
+    // A step that is planned and in orbit, as both real sites are.
+    const at = model.sites.findIndex(
+      (site) => site.status === 'planned' && site.slot_kind === 'orbital',
+    );
+    const step = model.sites[at];
+    const [newest] = [...sites].sort((a, b) =>
+      b.read_at.localeCompare(a.read_at),
+    );
+    await fireEvent.click(screen.getByRole('tab', { name: /Build order/ }));
+    const open = await screen.findByTestId(`plan-docked-${step.site_id}`);
+    // Haul has read sites here that are no step yet: the page says so.
+    expect(screen.getByTestId('plan-docked-notice')).toHaveTextContent(
+      newest.site_name ?? '',
+    );
+    await fireEvent.click(open);
+    const box = screen.getByTestId('plan-docked-box');
+    const first = within(box).getAllByRole('radio')[0] as HTMLInputElement;
+    expect(Number(first.value)).toBe(newest.market_id);
+    await fireEvent.click(within(box).getByTestId('plan-docked-yes'));
+
+    // The plan has moved on and taken the game's name, and it is saved.
+    const saved = (): PlannerSite =>
+      recordToPlanner(
+        Object.values(get(colonyProjects).value.state.projects)[0],
+      ).sites.find((site) => site.site_id === step.site_id) as PlannerSite;
+    await vi.waitFor(() => expect(saved().status).toBe('building'));
+    expect(saved().name).toBe(newest.site_name);
+    // The link is kept in this browser.
+    expect(
+      JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? '{}'),
+    ).toEqual({ [String(newest.market_id)]: step.site_id });
+    // The step shows the real site in place of the button.
+    expect(
+      await screen.findByTestId(`plan-real-site-${step.site_id}`),
+    ).toHaveTextContent('In game:');
+    expect(screen.queryByTestId(`plan-docked-${step.site_id}`)).toBeNull();
+
+    // Your sites says the same, at once, and can undo it.
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Your sites (2)' }),
+    );
+    const row = screen.getByTestId(`plan-haul-site-${newest.market_id}`);
+    expect(
+      within(row).getByRole('button', { name: `Step ${at + 1} of the plan` }),
+    ).toBeVisible();
+    await fireEvent.click(
+      within(row).getByRole('button', { name: 'Not this step' }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? '{}'),
+      ).toEqual({}),
     );
   },
   HEAVY,

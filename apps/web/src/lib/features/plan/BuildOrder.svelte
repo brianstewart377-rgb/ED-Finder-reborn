@@ -6,6 +6,16 @@
     PlanFacilityV1,
     PlanStepV1,
   } from '$lib/api';
+  import type { HaulSite } from '$lib/api/client';
+  import { asOf, percentDone } from '$lib/features/haul/haul';
+  import DockedBuildIt from './DockedBuildIt.svelte';
+  import {
+    planStep,
+    progressText,
+    siteOfStep,
+    sitesForStep,
+    type JoinedSites,
+  } from './haul-sites';
   import {
     facilityFitsLocation,
     locationLabel,
@@ -45,6 +55,11 @@
     onremove,
     hidden = false,
     onclose,
+    realSites = null,
+    joined = {},
+    lookingForSites = false,
+    onlink,
+    onlook,
   }: {
     model: PlannerModel;
     facilities: PlanFacilityV1[];
@@ -65,7 +80,41 @@
     onremove: (id: string) => void;
     hidden?: boolean;
     onclose?: () => void;
+    /** The member's real construction sites in this system, from Haul; null
+     * for a visitor, and until they are known. With them, a step shows the
+     * real site it is, or "Docked? Build it" to say which one it is. */
+    realSites?: readonly HaulSite[] | null;
+    /** Which step the member has said each real site is. */
+    joined?: JoinedSites;
+    lookingForSites?: boolean;
+    /** The member said a real site is this step. */
+    onlink?: (siteId: string, marketId: number) => void;
+    /** Ask the site again for the member's sites. */
+    onlook?: () => void;
   } = $props();
+  // The step whose "Docked? Build it" box is open.
+  let asking = $state<string | null>(null);
+
+  async function stopAsking(siteId: string): Promise<void> {
+    asking = null;
+    await tick();
+    document.getElementById(`plan-docked-${siteId}`)?.focus();
+  }
+  // The sites being built here that are no step of the plan yet: what the
+  // member has placed in the game and not yet said which step it is.
+  const unplanned = $derived(
+    (realSites ?? []).filter(
+      (site) =>
+        site.state === 'building' &&
+        planStep(site, model.sites, joined) === null,
+    ),
+  );
+  /** "In game: 62%" for the real site a step is. */
+  function inGame(real: HaulSite): string {
+    if (real.state === 'complete') return 'In game: finished';
+    if (real.state === 'failed') return 'In game: build failed';
+    return `In game: ${percentDone(real.progress)}%`;
+  }
   const steps = $derived(
     new Map(evaluation?.steps.map((step) => [step.site_id, step]) ?? []),
   );
@@ -416,6 +465,18 @@
       planned site by its handle, or select the handle and press the up or down
       arrow, Home or End.
     </p>{/if}
+  {#if unplanned.length > 0 && onlink}
+    <p class="docked-notice" role="status" data-testid="plan-docked-notice">
+      {unplanned.length === 1
+        ? 'Haul has read a construction site of yours here that is not in the plan yet:'
+        : `Haul has read ${unplanned.length} construction sites of yours here that are not in the plan yet:`}
+      <strong
+        >{unplanned
+          .map((site) => site.site_name ?? 'a site not named yet')
+          .join(', ')}</strong
+      >. On the step it is, press “Docked? Build it”.
+    </p>
+  {/if}
   <p class="plan-sr-only" aria-live="polite" aria-atomic="true">{moved}</p>
   {#if visible.length}
     <div class="build-order-head" aria-hidden="true">
@@ -436,6 +497,31 @@
       {@const nonCurrent = bodies
         ? nonCurrentLocation(bodies, site.body_ref)
         : null}
+      {@const real = realSites
+        ? siteOfStep(
+            // The step's place in the plan itself: a row being dragged is
+            // shown elsewhere for a moment.
+            model.sites.findIndex(
+              (planned) => planned.site_id === site.site_id,
+            ),
+            realSites,
+            model.sites,
+            joined,
+          )
+        : null}
+      {@const fitting =
+        realSites && real === null
+          ? sitesForStep(site, realSites, model.sites, joined).fits.length
+          : 0}
+      {@const canLink =
+        realSites !== null &&
+        onlink !== undefined &&
+        real === null &&
+        // On every planned step: that is what the member goes and places.
+        // On a step already marked as being built, only when Haul has a
+        // site it could be, so the rows stay quiet.
+        (site.status === 'planned' ||
+          (site.status === 'building' && fitting > 0))}
       <li
         value={index + 1}
         class="build-step compact-step"
@@ -487,6 +573,31 @@
             <h3 title={name(site)}>{name(site)}</h3>
             {#if index === 0}<span class="plan-chip primary-label"
                 >Primary Port</span
+              >{/if}
+            {#if real}<span
+                class="plan-chip real-site"
+                title={`${real.site_name ?? 'A site not named yet'}: ${progressText(real)}, ${asOf(real.read_at)}. This step follows that site. To unlink it, open Your sites.`}
+                data-testid={`plan-real-site-${site.site_id}`}
+                >{inGame(real)}</span
+              >{:else if canLink}
+              <!-- Beside the step's name, where the member looks once they
+                   have placed it in the game, and where "In game: 62%" goes
+                   once it is linked. -->
+              <button
+                type="button"
+                class="docked-open"
+                id={`plan-docked-${site.site_id}`}
+                aria-expanded={asking === site.site_id}
+                aria-label={`Docked? Build it: ${name(site)}`}
+                title={fitting > 0
+                  ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this step?'
+                  : 'Placed this step in the game and docked at it? Link the real site to this step'}
+                onclick={() =>
+                  asking === site.site_id
+                    ? void stopAsking(site.site_id)
+                    : (asking = site.site_id)}
+                data-testid={`plan-docked-${site.site_id}`}
+                >Docked? Build it</button
               >{/if}
             <span
               class="step-description plan-muted"
@@ -666,6 +777,25 @@
                 >{/if}
             </div>
           </details>
+          {#if asking === site.site_id && canLink && realSites}
+            <DockedBuildIt
+              step={site}
+              {index}
+              label={name(site)}
+              sites={realSites}
+              planSites={model.sites}
+              {joined}
+              looking={lookingForSites}
+              onlink={(found, patch) => {
+                onlink?.(site.site_id, found.market_id);
+                if (Object.keys(patch).length > 0)
+                  onupdate(site.site_id, patch);
+                asking = null;
+              }}
+              {onlook}
+              onclose={() => void stopAsking(site.site_id)}
+            />
+          {/if}
         </div>
       </li>
     {/each}
@@ -887,6 +1017,41 @@
     font-size: 0.7rem;
     line-height: 1.25;
     cursor: pointer;
+  }
+  .docked-open {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    min-height: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--panel-raised);
+    padding: 0 0.45rem;
+    color: inherit;
+    font-size: inherit;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .docked-open:hover,
+  .docked-open[aria-expanded='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .docked-notice {
+    margin: 0.35rem 0 0;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--panel-raised);
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+  .real-site {
+    flex-shrink: 0;
+    padding: 0.1rem 0.3rem;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: nowrap;
   }
   .step-grip {
     border-color: transparent;

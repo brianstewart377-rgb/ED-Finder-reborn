@@ -7,6 +7,12 @@ import {
 } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  TWO_SITE_MARKETS,
+  TWO_SITE_SYSTEM,
+  realSites,
+} from '$lib/features/haul/__fixtures__/real-sites';
+import type { HaulSite } from '$lib/api/client';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import BuildOrder from './BuildOrder.svelte';
 import BuildOrderTestHost from './BuildOrderTestHost.svelte';
@@ -865,5 +871,255 @@ describe('build order drag and keyboard moves', () => {
       }),
     ).toBeDisabled();
     expect(grip('site-19')).toBeEnabled();
+  });
+});
+
+describe('"Docked? Build it": saying on a step which real site it is', () => {
+  // EDDI's two real construction-site lists, on the two real orbital sites of
+  // one system: the newer reading first.
+  const [newer, older] = realSites().filter(
+    (site) => site.system_id64 === TWO_SITE_SYSTEM,
+  );
+
+  function renderWith(
+    realSitesHere: readonly HaulSite[] | null,
+    {
+      joined = {},
+      change = () => {},
+      onlook,
+    }: {
+      joined?: Record<string, string>;
+      change?: (fixture: ReturnType<typeof compactPlanFixture>) => void;
+      onlook?: () => void;
+    } = {},
+  ) {
+    const fixture = compactPlanFixture(2, 3);
+    fixture.model.sites.forEach((site) => {
+      site.status = 'planned';
+      site.slot_kind = 'orbital';
+    });
+    change(fixture);
+    const onupdate = vi.fn();
+    const onlink = vi.fn();
+    render(BuildOrder, {
+      model: fixture.model,
+      facilities: fixture.facilities,
+      locations: resolvePlanLocations(fixture.bodies),
+      bodies: fixture.bodies,
+      systemName: fixture.systemName,
+      evaluation: null,
+      stale: false,
+      selectedBody: null,
+      selectedSite: null,
+      filter: 'All',
+      onfilter: vi.fn(),
+      onwhy: vi.fn(),
+      onmove: vi.fn(),
+      onmoveto: vi.fn(),
+      onupdate,
+      onremove: vi.fn(),
+      realSites: realSitesHere,
+      joined,
+      onlink,
+      onlook,
+    });
+    return { fixture, onupdate, onlink };
+  }
+  const opener = (siteId: string) =>
+    screen.getByTestId(`plan-docked-${siteId}`);
+
+  it('is on every planned step for a member, on a step being built only when Haul has a site it could be, and a visitor has none', () => {
+    const { fixture } = renderWith([newer, older], {
+      change: (made) => {
+        made.model.sites[1].status = 'building';
+        made.model.sites[2].status = 'complete';
+      },
+    });
+    const [first, second, third] = fixture.model.sites;
+    for (const site of [first, second]) {
+      const button = opener(site.site_id);
+      expect(button).toHaveTextContent('Docked? Build it');
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      // Beside the step's own name.
+      expect(button.closest('.step-site')).not.toBeNull();
+      expect(button.closest('li')).toHaveAttribute(
+        'data-plan-site',
+        site.site_id,
+      );
+    }
+    // A finished step has nothing to start.
+    expect(screen.queryByTestId(`plan-docked-${third.site_id}`)).toBeNull();
+    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
+    cleanup();
+    // With no site of the member's here, only the planned steps have it.
+    const none = renderWith([], {
+      change: (made) => {
+        made.model.sites[1].status = 'building';
+      },
+    });
+    expect(opener(none.fixture.model.sites[0].site_id)).toBeTruthy();
+    expect(
+      screen.queryByTestId(
+        `plan-docked-${none.fixture.model.sites[1].site_id}`,
+      ),
+    ).toBeNull();
+    cleanup();
+    // Not signed in, or the sites not known yet: no button at all.
+    const visitor = renderWith(null);
+    expect(
+      screen.queryByTestId(
+        `plan-docked-${visitor.fixture.model.sites[0].site_id}`,
+      ),
+    ).toBeNull();
+    expect(screen.queryByTestId('plan-docked-notice')).toBeNull();
+  });
+
+  it('says once, above the steps, which sites being built here are not in the plan yet', () => {
+    renderWith([newer, older]);
+    const notice = screen.getByTestId('plan-docked-notice');
+    expect(notice).toHaveTextContent(
+      'Haul has read 2 construction sites of yours here that are not in the plan yet:',
+    );
+    expect(notice).toHaveTextContent(newer.site_name ?? '');
+    expect(notice).toHaveTextContent(older.site_name ?? '');
+    expect(notice).toHaveTextContent('press “Docked? Build it”');
+    // Above the list, not in any step.
+    expect(notice.closest('li')).toBeNull();
+    cleanup();
+    // One left once the other is a step.
+    const { fixture } = renderWith([newer, older]);
+    cleanup();
+    renderWith([newer, older], {
+      joined: { [String(newer.market_id)]: fixture.model.sites[0].site_id },
+    });
+    const one = screen.getByTestId('plan-docked-notice');
+    expect(one).toHaveTextContent(
+      'Haul has read a construction site of yours here that is not in the plan yet:',
+    );
+    expect(one).not.toHaveTextContent(newer.site_name ?? '');
+    cleanup();
+    // None when every site is a step, or the only one left is finished.
+    renderWith([{ ...older, state: 'complete' }]);
+    expect(screen.queryByTestId('plan-docked-notice')).toBeNull();
+    cleanup();
+    renderWith([]);
+    expect(screen.queryByTestId('plan-docked-notice')).toBeNull();
+  });
+
+  it('opens under its step, offers the site docked at last first, and links it on "Yes, this is it"', async () => {
+    const { fixture, onupdate, onlink } = renderWith([older, newer]);
+    const step = fixture.model.sites[1];
+    await fireEvent.click(opener(step.site_id));
+    const box = screen.getByTestId('plan-docked-box');
+    expect(box.closest('li')).toHaveAttribute('data-plan-site', step.site_id);
+    expect(opener(step.site_id)).toHaveAttribute('aria-expanded', 'true');
+    expect(box).toHaveTextContent('Have you placed step 2');
+    const choices = within(box).getAllByRole('radio') as HTMLInputElement[];
+    expect(choices.map((choice) => Number(choice.value))).toEqual([
+      newer.market_id,
+      older.market_id,
+    ]);
+    // The newest is chosen already, and the hand is on it.
+    expect(choices[0].checked).toBe(true);
+    await vi.waitFor(() => expect(choices[0]).toHaveFocus());
+    // Nothing is linked by opening it.
+    expect(onlink).not.toHaveBeenCalled();
+    expect(onupdate).not.toHaveBeenCalled();
+    await fireEvent.click(within(box).getByTestId('plan-docked-yes'));
+    expect(onlink).toHaveBeenCalledTimes(1);
+    expect(onlink).toHaveBeenCalledWith(step.site_id, newer.market_id);
+    // The step is now being built, and has the game's name for it.
+    expect(onupdate).toHaveBeenCalledWith(step.site_id, {
+      status: 'building',
+      name: newer.site_name,
+    });
+    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
+  });
+
+  it("links the other site when the member picks it, and keeps the step's own name when asked", async () => {
+    const { fixture, onupdate, onlink } = renderWith([older, newer]);
+    const step = fixture.model.sites[2];
+    await fireEvent.click(opener(step.site_id));
+    await fireEvent.click(
+      screen.getByTestId(`plan-docked-site-${older.market_id}`),
+    );
+    await fireEvent.click(screen.getByTestId('plan-docked-rename'));
+    await fireEvent.click(screen.getByTestId('plan-docked-yes'));
+    expect(onlink).toHaveBeenCalledWith(step.site_id, older.market_id);
+    expect(onupdate).toHaveBeenCalledWith(step.site_id, {
+      status: 'building',
+    });
+  });
+
+  it('is left alone by Cancel and by Escape, and the hand goes back to the button', async () => {
+    const { fixture, onupdate, onlink } = renderWith([newer]);
+    const step = fixture.model.sites[0];
+    await fireEvent.click(opener(step.site_id));
+    await fireEvent.click(screen.getByTestId('plan-docked-no'));
+    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
+    await vi.waitFor(() => expect(opener(step.site_id)).toHaveFocus());
+    await fireEvent.click(opener(step.site_id));
+    await fireEvent.keyDown(screen.getByTestId('plan-docked-yes'), {
+      key: 'Escape',
+    });
+    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
+    expect(onlink).not.toHaveBeenCalled();
+    expect(onupdate).not.toHaveBeenCalled();
+  });
+
+  it('says what to do when Haul has no site for the step, and can look again', async () => {
+    const onlook = vi.fn();
+    // The only site here is in orbit, and the step is on the surface.
+    const { fixture, onlink } = renderWith([newer], {
+      onlook,
+      change: (made) => {
+        made.model.sites[1].slot_kind = 'surface';
+      },
+    });
+    const step = fixture.model.sites[1];
+    await fireEvent.click(opener(step.site_id));
+    const box = screen.getByTestId('plan-docked-box');
+    expect(box).toHaveTextContent(
+      'Haul has no construction site of yours in this system that is not already a step of the plan.',
+    );
+    expect(box).toHaveTextContent(
+      '1 other site here is in orbit, and this step is on the surface, so it cannot be this step.',
+    );
+    expect(box).toHaveTextContent('Dock at the site with EDMC running');
+    expect(within(box).queryByTestId('plan-docked-yes')).toBeNull();
+    await fireEvent.click(within(box).getByTestId('plan-docked-look'));
+    expect(onlook).toHaveBeenCalledTimes(1);
+    expect(onlink).not.toHaveBeenCalled();
+  });
+
+  it('shows on a linked step how far along the real site is, in place of the button', () => {
+    const { fixture } = renderWith([newer, older], {
+      change: (made) => {
+        made.model.sites[1].status = 'building';
+      },
+      joined: {},
+    });
+    cleanup();
+    const linked = renderWith([newer, older], {
+      change: (made) => {
+        made.model.sites[1].status = 'building';
+      },
+      joined: {
+        [String(newer.market_id)]: fixture.model.sites[1].site_id,
+      },
+    });
+    const step = linked.fixture.model.sites[1];
+    const chip = screen.getByTestId(`plan-real-site-${step.site_id}`);
+    expect(chip).toHaveTextContent(
+      `In game: ${Math.floor(newer.progress * 100 + 1e-9)}%`,
+    );
+    expect(chip.getAttribute('title')).toContain(newer.site_name);
+    expect(screen.queryByTestId(`plan-docked-${step.site_id}`)).toBeNull();
+    // The other steps still have the button, and the other site to offer.
+    expect(opener(linked.fixture.model.sites[0].site_id)).toBeTruthy();
+    expect(screen.getByTestId('plan-docked-notice')).toHaveTextContent(
+      older.site_name ?? '',
+    );
+    expect(TWO_SITE_MARKETS).toContain(newer.market_id);
   });
 });

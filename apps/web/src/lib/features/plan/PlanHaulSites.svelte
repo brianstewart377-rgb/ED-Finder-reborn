@@ -15,18 +15,16 @@
   import {
     HAUL_SITES_KEY,
     followsTheGame,
-    loadJoined,
     planStep,
     progressText,
     rememberFollowing,
-    saveJoined,
     sitesIn,
     statusToSet,
     statusWord,
     stepsToChoose,
-    type JoinedSites,
   } from './haul-sites';
   import type { PlannerModel, PlannerSite } from './model';
+  import { createSiteLinks, type SiteLinks } from './site-links.svelte';
 
   let {
     systemId,
@@ -35,6 +33,7 @@
     onstep,
     facilityName = (id: string) => id,
     count = $bindable(0),
+    links: given,
   }: {
     systemId: Id64;
     model: PlannerModel;
@@ -44,21 +43,21 @@
     facilityName?: (facilityId: string) => string;
     /** How many of the member's sites are here, for the page's toolbar. */
     count?: number;
+    /** Which step the member has said a real site is. The plan page hands
+     * over the one it shares with the build order; alone, the panel keeps
+     * its own. */
+    links?: SiteLinks;
   } = $props();
   const id = $props.id();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let follow = $state(followsTheGame(storage));
   // Which step the member has said a real site is, by the site's number.
-  let joined = $state<JoinedSites>(loadJoined(storage));
-
-  function join(marketId: number, stepId: string | null): void {
-    const next = { ...joined };
-    if (stepId) next[String(marketId)] = stepId;
-    else delete next[String(marketId)];
-    joined = next;
-    saveJoined(storage, next);
-  }
+  // svelte-ignore state_referenced_locally
+  const links = given ?? createSiteLinks(storage);
+  const joined = $derived(links.joined);
+  const join = (marketId: number, stepId: string | null): void =>
+    links.join(marketId, stepId);
 
   /** "Step 3: Orbital outpost" or "Step 3: Home port (Orbital outpost)". */
   function stepLabel(index: number): string {

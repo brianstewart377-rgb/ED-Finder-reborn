@@ -324,8 +324,9 @@ What was decided on 28 November:
   journals** sends it. Until a member has any claim kept, or until `037` is
   applied, every site is listed as before and the page says to press **Send
   past journals** once. The member's commanders all feed one account, so a
-  system claimed by either counts for both. Joining a site to a plan step from the Plan page ("Docked? Build
-  it", as Raven Colonial does) is the next change.
+  system claimed by either counts for both. Joining a site to a plan step
+  from the step itself ("Docked? Build it", as Raven Colonial does) came on
+  21 December; it is noted further down.
   The same evening the page stopped stacking the systems: a drop-down chooses
   the system, and only that system's builds are listed (its heading tick-box
   still counts them all at once). It opens on the system docked at most
@@ -608,6 +609,30 @@ What was decided on 28 November:
   nothing is looked for: a search of the whole galaxy for every good a far
   outpost lacks is too much for the Pi at one press, and "search near another
   system" is there for that.
+- **"Docked? Build it" on a plan step (21 December; the owner's choice).**
+  The game never says what kind of facility a construction site is, or which
+  body it is at; a step of the plan says both. So a build starts as a step in
+  Plan, and once the member has placed it in the game and docked at it (EDMC
+  running), the step itself says which real site it is. Each planned step in
+  the build order has a quiet "Docked? Build it" button beside "Why?" (a
+  step already marked as being built has it only when Haul has a site it
+  could be). It opens a box under the step, with no browser box: the
+  member's sites in that system that are no step yet and are in orbit or on
+  the surface as the step is, the one docked at most recently first and
+  already chosen. "Yes, this is it" links the two, moves the step on to what
+  the game says, and (unless unticked) gives the step the game's name for
+  the site. With no such site the box says to dock with EDMC running and
+  offers "Look again". A linked step shows "In game: 62%" in place of the
+  button, and follows the site as steps matched by name already did. Above
+  the steps, one line says which sites being built here are not in the plan
+  yet. Nothing new is asked of the site: it is Haul's "sites" answer, asked
+  once for the page, and the links are kept in the browser, where the plans
+  are, shared with "Your sites" (whose "Not this step" undoes one). The
+  owner chose this over adding a site to the plan from "Your sites", which
+  would have had to guess the facility from the goods list (it narrows the
+  kind but cannot tell an outpost's three kinds apart) and ask for the body.
+  **Next:** setting a linked step to "demolished" in Plan takes the site off
+  Haul too.
 - **A system's name copies in one press (19 December; the owner's ask).**
   Beside each system's name in Haul there is a small copy icon: one press
   puts the name on the clipboard, to paste into the game's galaxy map (a

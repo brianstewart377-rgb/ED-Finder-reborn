@@ -898,3 +898,133 @@ describe('What a member does on the Haul page', () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// What a member does on the Plan page.
+//
+// The system is the visitor's, LP 634-1, with the live site's own answers for
+// it. The member's construction site is the first real site of the Haul
+// journeys' answer (a real list, as the game wrote it), said to be in this
+// system: only the system differs. The planner's sums are not played back
+// here (the plan is made in the journey, and its steps get new ids each
+// time), so the page says it could not work the plan out; that is not what
+// this journey is about.
+// ---------------------------------------------------------------------------
+
+describe('What a member does on the Plan page', () => {
+  beforeEach(() => {
+    unanswered = [];
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  it('plans a port, places it in the game, and says on the step which site it is with "Docked? Build it"', () => {
+    cy.viewport(1280, 800);
+    // Defined first, so it is asked last: Cypress tries the newest rule first.
+    cy.intercept({ url: '/api/**' }, (request) => {
+      unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+      request.reply({
+        statusCode: 501,
+        body: { detail: 'no journey answers this' },
+      });
+    });
+    theSystemsPageAnswers();
+    cy.intercept('GET', '/api/v1/plan/catalogue', {
+      fixture: 'journeys/plan-catalogue.json',
+    });
+    cy.intercept('GET', '/api/v1/auth/session', {
+      fixture: 'journeys/haul/session-member.json',
+    });
+    cy.intercept(
+      'GET',
+      /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
+      (request) => {
+        const key = new URL(request.url).pathname.split('/').pop();
+        request.reply({ sync_key: key, watchlist: [] });
+      },
+    );
+    cy.intercept('POST', '/api/v1/plan/evaluate', {
+      statusCode: 503,
+      body: { detail: 'The planner is not answered in this journey.' },
+    });
+    // Plan asks Haul for the member's hold, to count trips: the Haul
+    // journeys' answer.
+    cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const [build] = answer.builds;
+      // What Haul answers Plan for this member: that one site, being built.
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        body: {
+          sites: [
+            {
+              market_id: build.market_id,
+              read_at: build.read_at,
+              system_id64: LP_634_1,
+              system_name: 'LP 634-1',
+              site_name: build.site_name,
+              site_type: build.site_type,
+              progress: build.progress,
+              state: 'building',
+              left_t: build.needs.left_t,
+            },
+          ],
+        },
+      }).as('sites');
+      cy.clock(AN_HOUR_AFTER, ['Date']);
+      visit(`/plan?system=${LP_634_1}`);
+      cy.contains('h1', 'LP 634-1');
+      cy.wait('@sites');
+
+      // Plan the port: an outpost in orbit of the first body.
+      cy.get('[data-plan-body]').first().find('.body-name').click();
+      cy.contains('button', 'Add a build here').click();
+      cy.get('[data-facility-id=orbital_outpost_civilian]').click();
+      cy.get('[data-add-to-plan]').click();
+      cy.get('.facility-picker-dialog').should('not.exist');
+
+      // The page says, once, that a site here is not in the plan yet.
+      cy.get('[role=tab][aria-controls=plan-build-order]').click();
+      cy.get('[data-testid=plan-docked-notice]')
+        .should('be.visible')
+        .and('contain.text', build.site_name);
+      // The step has the button beside its name, in the window.
+      cy.get('.build-step').should('have.length', 1);
+      cy.get('.build-step .step-state').should('contain.text', 'planned');
+      cy.get('.build-step .step-site button.docked-open')
+        .should('be.visible')
+        .and('have.text', 'Docked? Build it')
+        .click();
+      // It asks under the step, with the site chosen and in hand.
+      cy.get('.build-step [data-testid=plan-docked-box]')
+        .should('be.visible')
+        .and('contain.text', build.site_name);
+      cy.get(`[data-testid=plan-docked-site-${build.market_id}]`)
+        .should('be.checked')
+        .and('have.focus');
+      cy.get('[data-testid=plan-docked-yes]').click();
+
+      // The step is that site now: being built, with the game's name and
+      // how far along it is. The button and the notice have gone.
+      cy.get('[data-testid=plan-docked-box]').should('not.exist');
+      cy.get('.build-step .step-state').should('contain.text', 'building');
+      cy.get('.build-step h3').should('have.text', build.site_name);
+      cy.get('.build-step [data-testid^=plan-real-site-]')
+        .should('be.visible')
+        .and('contain.text', 'In game: 24%');
+      cy.get('[data-testid^=plan-docked-]').should('not.exist');
+      // It is kept in this browser.
+      cy.window().then((page) => {
+        const joined = JSON.parse(
+          page.localStorage.getItem('edfinder.plan.joined-sites') ?? '{}',
+        ) as Record<string, string>;
+        expect(Object.keys(joined)).to.deep.equal([String(build.market_id)]);
+      });
+    });
+  });
+});
