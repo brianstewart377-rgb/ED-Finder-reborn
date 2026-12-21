@@ -7,9 +7,19 @@ import {
 } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EconomyItemV1, EconomyV1, PortEconomyV1 } from '$lib/api';
+import type {
+  EconomyItemV1,
+  EconomyV1,
+  PlanBodiesV1,
+  PlanEvaluationV1,
+  PlanFacilityV1,
+  PortEconomyV1,
+} from '$lib/api';
 import EconomyBars from './EconomyBars.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
+import real from './__fixtures__/plan-propose-real.json';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
+import type { PlannerSite } from './model';
 
 afterEach(cleanup);
 
@@ -75,7 +85,7 @@ function fixture() {
 }
 
 describe('port economy bars', () => {
-  it('shows evaluate shares in Now and After plan rows, Primary Port first and remaining ports in build order', () => {
+  it('shows evaluate shares in Now and After the plan rows, Primary Port first and remaining ports in build order', () => {
     const data = fixture();
     // Returned snapshot ordering is deliberately different from build order.
     data.evaluation.economies.after_plan.reverse();
@@ -89,13 +99,13 @@ describe('port economy bars', () => {
     ).toBeVisible();
     expect(within(ports[0] as HTMLElement).getByText('Now')).toBeVisible();
     expect(
-      within(ports[0] as HTMLElement).getByText('After plan'),
+      within(ports[0] as HTMLElement).getByText('After the plan'),
     ).toBeVisible();
     const before = screen.getByRole('button', {
-      name: 'Now: Extraction 40%. Increases by 30 percentage points. Open economy rules.',
+      name: 'Now: Extraction 40%. Up 30 after the plan. Open economy rules.',
     });
     const after = screen.getByRole('button', {
-      name: 'After plan: Extraction 70%. Increases by 30 percentage points. Open economy rules.',
+      name: 'After the plan: Extraction 70%. Up 30 from now. Open economy rules.',
     });
     expect(before).toHaveStyle('width: 40%');
     expect(after).toHaveStyle('width: 70%');
@@ -124,7 +134,7 @@ describe('port economy bars', () => {
     ).toHaveStyle('width: 66.66666666666666%');
     expect(
       screen.getByRole('button', {
-        name: 'After plan: Extraction 150%. Open economy rules.',
+        name: 'After the plan: Extraction 150%. Open economy rules.',
       }),
     ).toHaveStyle('width: 66.66666666666666%');
     expect(
@@ -163,21 +173,24 @@ describe('port economy bars', () => {
     const { container } = render(EconomyBars, data);
     expect(
       screen.getByRole('button', { name: /Now: Extraction 40%/ }),
-    ).toHaveAttribute(
-      'data-economy-change',
-      'Increases by 6 percentage points',
-    );
+    ).toHaveAttribute('data-economy-change', 'Up 6 after the plan');
+    expect(
+      screen.getByRole('button', { name: /After the plan: Extraction 46%/ }),
+    ).toHaveAttribute('data-economy-change', 'Up 6 from now');
     expect(
       screen.getByRole('button', { name: /Now: Tourism 20%/ }),
-    ).toHaveAttribute('data-economy-change', 'Disappears after plan');
+    ).toHaveAttribute('data-economy-change', 'Disappears after the plan');
     expect(
-      screen.getByRole('button', { name: /After plan: Agriculture 10%/ }),
-    ).toHaveAttribute('data-economy-change', 'Appears after plan');
+      screen.getByRole('button', { name: /After the plan: Agriculture 10%/ }),
+    ).toHaveAttribute('data-economy-change', 'Appears after the plan');
     for (const segment of container.querySelectorAll(
       '[data-economy-name="Industrial"], [data-economy-name="Military"]',
     ))
       expect(segment).not.toHaveAttribute('data-economy-change');
-    expect(screen.getByText(/more than 5 percentage points/)).toBeVisible();
+    expect(
+      screen.getByText(/goes up or down by more than 5 \(as from 40% to 46%\)/),
+    ).toBeVisible();
+    expect(screen.queryByText(/percentage points/)).toBeNull();
   });
 
   it('shows each "not known" note once with a count, folded away, and keeps other notes listed', () => {
@@ -433,7 +446,7 @@ describe('port economy bars', () => {
       segments[1].style.getPropertyValue('--economy-colour'),
     );
     const unknown = screen.getByRole('button', {
-      name: /After plan: New returned kind 10%/,
+      name: /After the plan: New returned kind 10%/,
     });
     expect(unknown.style.getPropertyValue('--economy-colour')).toContain(
       '--text-muted',
@@ -461,5 +474,69 @@ describe('port economy bars', () => {
     await rerender({ model: { ...data.model, sites: [] } });
     expect(screen.getByText('Add a port to see its economies.')).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('the words, on a real plan', () => {
+  // A real system's 50-site plan and Plan's own check of it.
+  function showReal() {
+    return render(EconomyBars, {
+      model: {
+        system_id64: real.bodies.system_id64,
+        sites: real.sites as PlannerSite[],
+        slots: real.slots,
+      },
+      facilities: real.facilities as PlanFacilityV1[],
+      bodies: real.bodies as PlanBodiesV1,
+      evaluation: evaluated.answer as unknown as PlanEvaluationV1,
+      onwhy: vi.fn(),
+    });
+  }
+
+  it('names each economy in words, says how much it moves in a few, and explains a total over 100% under the bar', () => {
+    const { container } = showReal();
+    // The Coriolis, step 4.
+    const port = container.querySelector<HTMLElement>(
+      '[data-economy-port="site-04"]',
+    )!;
+    const after = port.querySelector<HTMLElement>(
+      '[data-economy-view="after_plan"]',
+    )!;
+    expect(
+      within(after)
+        .getAllByRole('listitem')
+        .map((line) => line.textContent!.replace(/\s+/g, ' ').trim()),
+    ).toEqual([
+      'Tourism 275% Up 135 from now',
+      'Agriculture 170% Up 70 from now',
+      'High Tech 40% Up 20 from now',
+      'Military 25% Up 15 from now',
+      'Extraction 5% Appears after the plan',
+      'Refinery 5%',
+    ]);
+    expect(port).not.toHaveTextContent('HighTech');
+    expect(
+      within(after).getByRole('button', {
+        name: /^After the plan: High Tech 40%/,
+      }),
+    ).toBeInTheDocument();
+    // The note is right under the bar, before the names and figures.
+    const note = after.querySelector('[data-economy-total-note]')!;
+    expect(note).toHaveTextContent(
+      'These strengths add up to 520%, not 100%. Each economy is shown at its own strength, not as a share of the port.',
+    );
+    expect(
+      note.compareDocumentPosition(after.querySelector('.economy-legend')!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('names a port as the picker names its facility', () => {
+    const { container } = showReal();
+    // Step 1 is the catalogue's Industrial outpost; there is more than one
+    // "Industrial".
+    expect(
+      container.querySelector('[data-economy-port="site-01"] h3'),
+    ).toHaveTextContent(/^Industrial outpost\s*Primary Port$/);
   });
 });

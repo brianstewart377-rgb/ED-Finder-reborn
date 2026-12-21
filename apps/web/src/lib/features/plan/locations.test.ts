@@ -13,6 +13,7 @@ import {
   resolvePlanLocations,
   shortBodyName,
 } from './locations';
+import realPlan from './__fixtures__/plan-propose-real.json';
 
 function body(
   id: string,
@@ -318,5 +319,39 @@ describe('planner body locations', () => {
     expect(facilityFitsLocation(surface, locations[1])).toBe(false);
     expect(shortBodyName('Test A Belt', 'Test')).toBe('A Belt');
     expect(shortBodyName('Another Test', 'Test')).toBe('Another Test');
+  });
+});
+
+describe('a star', () => {
+  it('has no surface: never "unknown", whatever the galaxy data says of landing on it', () => {
+    // A real system: its main star's "landable" is empty in the galaxy data.
+    const bodies = realPlan.bodies as PlanBodiesV1;
+    const star = bodies.bodies.find((item) => item.body_type === 'star')!;
+    expect(star.is_landable).toBeNull();
+    const location = resolvePlanLocations(bodies).find(
+      (item) => item.body_ref === star.body_id,
+    )!;
+    expect(location.is_landable).toBe(false);
+    // So no surface facility is offered on it, and orbital ones still are.
+    const facilities = realPlan.facilities as PlanFacilityV1[];
+    const surface = facilities.filter((item) =>
+      item.allowed_location.includes('surface'),
+    );
+    expect(surface.length).toBeGreaterThan(0);
+    for (const facility of surface)
+      expect(facilityFitsLocation(facility, location)).toBe(false);
+    expect(
+      facilityFitsLocation(
+        facilities.find((item) => item.id === 'coriolis_station')!,
+        location,
+      ),
+    ).toBe(true);
+    // A planet keeps what the data says.
+    const planet = bodies.bodies.find((item) => item.is_landable === true)!;
+    expect(
+      resolvePlanLocations(bodies).find(
+        (item) => item.body_ref === planet.body_id,
+      )!.is_landable,
+    ).toBe(true);
   });
 });

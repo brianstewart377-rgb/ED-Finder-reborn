@@ -115,7 +115,7 @@ describe('what a facility adds to the system', () => {
       'Security \u22122 · Tech level +2 · Wealth +3 · Standard of living +3 · Development level +3',
     );
     expect(statShortWords(stats)).toBe(
-      'Security \u22122 · Tech +2 · Wealth +3 · Living +3 · Dev +3',
+      'Security \u22122 · Tech +2 · Wealth +3 · Standard of living +3 · Development +3',
     );
   });
 
@@ -278,12 +278,12 @@ describe('points, from the server’s check', () => {
     expect(blockedSteps(answer.steps, 'site-50')).not.toContain('site-50');
   });
 
-  it('says which tier is short where a step was blocked for points', () => {
+  it('says how many more points of which tier a step blocked for points needs', () => {
     expect(pointsWarnings(step('site-26'))).toEqual([
-      'Not enough Tier 2 points',
+      'Needs 1 more Tier 2 point',
     ]);
     expect(pointsWarnings(step('site-50'))).toEqual([
-      'Not enough Tier 3 points',
+      'Needs 12 more Tier 3 points',
     ]);
     expect(pointsWarnings(step('site-24'))).toEqual([]);
     expect(pointsWarnings(undefined)).toEqual([]);

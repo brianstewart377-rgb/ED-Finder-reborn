@@ -7,6 +7,7 @@ import type { PlanFacilityV1, PlanStepV1 } from '$lib/api';
 import { economyColour, economyWords } from './economy-presentation';
 import { facilityKind, facilityName } from './facility-names';
 import type { PlannerSite } from './model';
+import { needsMorePoints, pointsShort } from './presentation';
 import { STAT_ROWS, signedStat } from './stats-presentation';
 
 export interface FacilityEconomy {
@@ -66,10 +67,10 @@ export function facilityPad(facility: PlanFacilityV1): FacilityPad | null {
 }
 
 /**
- * Shorter names for the row. A colony port changes all five stats, and the
- * full names (as the Summary gives them) do not fit on one line beside its
- * economy in the picker, 34rem at most; these do, even on a phone. Screen
- * readers, the row's title and the preview keep the full names.
+ * Shorter names for the row, where the Summary's full names would not fit
+ * beside a facility's economy in the picker. Only "level" is left off: a
+ * cut word ("Living", "Dev") reads as a different stat. Screen readers, the
+ * row's title and the preview keep the full names.
  */
 export const STAT_SHORT: Readonly<
   Record<(typeof STAT_ROWS)[number][0], string>
@@ -77,15 +78,15 @@ export const STAT_SHORT: Readonly<
   security: 'Security',
   tech_level: 'Tech',
   wealth: 'Wealth',
-  standard_of_living: 'Living',
-  development_level: 'Dev',
+  standard_of_living: 'Standard of living',
+  development_level: 'Development',
 };
 
 export interface FacilityStat {
   key: (typeof STAT_ROWS)[number][0];
   /** The page's name for it: "Standard of living". */
   name: string;
-  /** The name the row shows: "Living". */
+  /** The name the row shows: "Development". */
   short: string;
   /** "+7", "−2" (a true minus sign) or "0". */
   value: string;
@@ -111,7 +112,7 @@ export function statWords(stats: readonly FacilityStat[]): string {
   return stats.map((stat) => `${stat.name} ${stat.value}`).join(' · ');
 }
 
-/** "Security −2 · Living +7": the row's shorter names. */
+/** "Security −2 · Development +7": the row's shorter names. */
 export function statShortWords(stats: readonly FacilityStat[]): string {
   return stats.map((stat) => `${stat.short} ${stat.value}`).join(' · ');
 }
@@ -223,17 +224,13 @@ export function blockedSteps(
     .map((step) => step.site_id);
 }
 
-/** "Not enough Tier 2 points", where the server blocked the step for it. */
+/** "Needs 1 more Tier 2 point", where the server blocked the step for it. */
 export function pointsWarnings(step: PlanStepV1 | undefined): string[] {
   if (step?.result !== 'BLOCKED') return [];
-  return (
-    [
-      ['INSUFFICIENT_T2', 'Not enough Tier 2 points'],
-      ['INSUFFICIENT_T3', 'Not enough Tier 3 points'],
-    ] as const
-  )
-    .filter(([code]) => step.reasons.includes(code))
-    .map(([, words]) => words);
+  return ([2, 3] as const).flatMap((tier) => {
+    const short = pointsShort(step, tier);
+    return short === null ? [] : [needsMorePoints(short, tier)];
+  });
 }
 
 /** Where it can be built, in words. */

@@ -77,7 +77,7 @@ function show(
 
 async function openTable(): Promise<HTMLElement> {
   await fireEvent.click(screen.getByRole('button', { name: 'Compare all' }));
-  return screen.getByRole('dialog', { name: 'Compare every facility' });
+  return screen.getByRole('dialog', { name: 'Compare all facilities' });
 }
 
 function shownIds(table: HTMLElement): string[] {
@@ -135,7 +135,7 @@ afterEach(() => {
 });
 
 describe('opening and closing the table', () => {
-  it('opens from Compare all, beside Close picker, as a modal dialog with focus on its Close', async () => {
+  it('opens from Compare all, beside the picker’s Close, as a modal dialog with focus on its Close', async () => {
     show();
     const heading = screen
       .getByRole('heading', { name: /^Add a facility on/ })
@@ -147,7 +147,11 @@ describe('opening and closing the table', () => {
       within(heading)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Compare all', 'Close picker']);
+    ).toEqual(['Compare all', 'Close']);
+    // Its Close says, to a screen reader, what it closes.
+    expect(
+      within(heading).getByRole('button', { name: 'Close picker' }),
+    ).toHaveTextContent(/^Close$/);
     expect(compare).toHaveAttribute('aria-haspopup', 'dialog');
     expect(compare).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -228,20 +232,28 @@ describe('the table', () => {
       'Tier',
       'Largest pad',
       'Economy',
-      'Costs',
+      'Base cost',
       'Earns',
-      'SecuritySecurity',
+      'Security',
       'TechTech level',
-      'WealthWealth',
-      'LivingStandard of living',
-      'DevDevelopment level',
+      'Wealth',
+      'Standard of living',
+      'DevelopmentDevelopment level',
       'Needs first',
       'Unlocks',
     ]);
     // What a screen reader hears for the short headings.
     expect(
-      within(table).getByRole('button', { name: 'Standard of living' }),
-    ).toHaveAttribute('title', 'Sort by standard of living');
+      within(table).getByRole('button', { name: 'Development level' }),
+    ).toHaveAttribute('title', 'Sort by development level');
+    // The column is the catalogue's price, and its heading says what the *
+    // beside a port's price means.
+    expect(
+      within(table).getByRole('button', { name: 'Base cost' }),
+    ).toHaveAttribute(
+      'title',
+      'Sort by base cost. A port marked * costs this as the first or second after the Primary Port, and more after that. The picker shows what it would cost in this plan.',
+    );
     expect(shownIds(table).sort()).toEqual(
       facilities.map((item) => item.id).sort(),
     );
@@ -471,7 +483,7 @@ describe('sorting', () => {
     ['Tier', 'tier'],
     ['Largest pad', 'pad'],
     ['Economy', 'economy'],
-    ['Costs', 'costs'],
+    ['Base cost', 'costs'],
     ['Earns', 'earns'],
     ['Standard of living', 'standard_of_living'],
     ['Needs first', 'needs'],
@@ -529,7 +541,7 @@ describe('sorting', () => {
   it('keeps the sort while filtering', async () => {
     show();
     const table = await openTable();
-    const costs = within(table).getByRole('button', { name: 'Costs' });
+    const costs = within(table).getByRole('button', { name: 'Base cost' });
     await fireEvent.click(costs);
     await fireEvent.click(costs);
     await fireEvent.click(
@@ -540,7 +552,10 @@ describe('sorting', () => {
       'ocellus_station',
       'dodecahedron_t3',
     ]);
-    expect(header(table, 'Costs')).toHaveAttribute('aria-sort', 'descending');
+    expect(header(table, 'Base cost')).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    );
   });
 });
 
@@ -607,7 +622,7 @@ describe('Add here', () => {
   it('is not offered where the table is opened without a body', () => {
     render(FacilityTable, { facilities, onclose: vi.fn() });
     const table = screen.getByRole('dialog', {
-      name: 'Compare every facility',
+      name: 'Compare all facilities',
     });
     expect(addable(table)).toEqual([]);
     expect(within(table).getAllByRole('columnheader')).toHaveLength(14);

@@ -13,6 +13,7 @@
     groupEconomyNotes,
     type EconomyWhySelection,
   } from './economy-presentation';
+  import { facilityName } from './facility-names';
 
   type Props = {
     model: PlannerModel;
@@ -43,13 +44,16 @@
   );
   const siteNames = $derived(
     Object.fromEntries(
-      model.sites.map((site) => [
-        site.site_id,
-        site.name ||
-          facilities.find((facility) => facility.id === site.facility_id)
-            ?.name ||
+      model.sites.map((site) => {
+        const facility = facilities.find(
+          (item) => item.id === site.facility_id,
+        );
+        return [
           site.site_id,
-      ]),
+          site.name ||
+            (facility ? facilityName(facility, facilities) : site.site_id),
+        ];
+      }),
     ),
   );
   const currentEvaluation = $derived(
@@ -119,9 +123,9 @@
   {:else}
     <p class="muted">
       Each bar segment is one economy, at its own strength. An underlined change
-      is an economy that appears, disappears or moves by more than {ECONOMY_CHANGE_THRESHOLD}
-      percentage points. Hover or focus a segment for its breakdown; press it to open
-      Why.
+      is an economy that appears, disappears, or goes up or down by more than {ECONOMY_CHANGE_THRESHOLD}
+      (as from 40% to 46%). Hover or focus a segment for its breakdown; press it to
+      open Why.
     </p>
     <div class="economy-ports">
       {#each ports as site (site.site_id)}
@@ -215,7 +219,7 @@
     border: 1px solid var(--line);
     border-radius: 0.3rem;
     padding: 0.15rem 0.35rem;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: normal;
   }
   .economy-ports {

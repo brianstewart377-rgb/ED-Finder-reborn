@@ -33,9 +33,21 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import { facilityName, facilityOptionLabel } from './facility-names';
   import PlanIcon from './PlanIcon.svelte';
   import TakeOffHaul from './TakeOffHaul.svelte';
-  import { restatesStatus, resultLabel } from './presentation';
+  import {
+    earnsWhenFinished,
+    needsMorePoints,
+    ordinal,
+    PLAN_WORDS,
+    pointsShort,
+    restatesStatus,
+    resultLabel,
+    whenFinishedWords,
+    type Tier,
+  } from './presentation';
+  import { STATUS_LABELS } from './site-card';
 
   let {
     model,
@@ -167,21 +179,27 @@
           : steps.get(site.site_id)?.result === filter),
     ),
   );
+  /** The facility's name, as the picker and the site card call it. */
+  function facilityWords(site: PlannerSite): string {
+    const facility = facilityById.get(site.facility_id);
+    return facility ? facilityName(facility, facilities) : site.facility_id;
+  }
   function name(site: PlannerSite): string {
-    return (
-      site.name || facilityById.get(site.facility_id)?.name || site.facility_id
-    );
+    return site.name || facilityWords(site);
   }
   function locationName(bodyRef: string | null): string {
     return locationLabel(bodyRef, locations, bodies, systemName);
   }
+  /** "Orbital" or "Surface", as the body card says it. */
+  function slotWords(site: PlannerSite): string {
+    return site.slot_kind === 'surface' ? 'Surface' : 'Orbital';
+  }
   /** Under the title: the facility (unless the title already says it), where it goes, and on what. */
   function described(site: PlannerSite): string {
-    const facilityName =
-      facilityById.get(site.facility_id)?.name ?? site.facility_id;
+    const facilityName = facilityWords(site);
     return [
       facilityName === name(site) ? null : facilityName,
-      site.slot_kind,
+      slotWords(site),
       locationName(site.body_ref),
     ]
       .filter(Boolean)
@@ -199,8 +217,13 @@
           (!facility || facilityFitsLocation(facility, location))),
     );
   }
-  type Tier = 2 | 3;
   const TIERS: readonly Tier[] = [2, 3];
+  const STATUSES: PlannerSite['status'][] = [
+    'planned',
+    'building',
+    'complete',
+    'demolished',
+  ];
   const after = (step: PlanStepV1, tier: Tier) =>
     tier === 2 ? step.t2_after : step.t3_after;
   /** A total, with the same minus sign as the cells beside it. */
@@ -211,32 +234,61 @@
     tier === 2 ? step.reward_t2 : step.reward_t3;
   const points = (count: number, tier: Tier) =>
     `${count} Tier ${tier} point${count === 1 ? '' : 's'}`;
-  /** What the step itself costs (−) and earns (+), as the order panel shows it. */
-  function pointsShown(step: PlanStepV1, tier: Tier): string {
+  /** What a step being built will earn of a tier once finished, or 0. */
+  function later(
+    step: PlanStepV1,
+    facility: PlanFacilityV1 | undefined,
+    tier: Tier,
+  ): number {
+    const finished = earnsWhenFinished(step, facility);
+    return finished ? (tier === 2 ? finished.t2 : finished.t3) : 0;
+  }
+  /**
+   * What the step itself costs (−) and earns (+), as the order panel shows
+   * it. What a step being built will earn once finished is a part of its
+   * own, shown muted: the plan counts it in the total after the plan.
+   */
+  function pointsShown(
+    step: PlanStepV1,
+    facility: PlanFacilityV1 | undefined,
+    tier: Tier,
+  ): { text: string; later: boolean }[] {
     const parts = [
-      cost(step, tier) > 0 ? `−${cost(step, tier)}` : '',
-      reward(step, tier) > 0 ? `+${reward(step, tier)}` : '',
-    ].filter(Boolean);
-    return parts.length ? parts.join(' ') : '0';
+      cost(step, tier) > 0
+        ? { text: `−${cost(step, tier)}`, later: false }
+        : null,
+      reward(step, tier) > 0
+        ? { text: `+${reward(step, tier)}`, later: false }
+        : null,
+      later(step, facility, tier) > 0
+        ? { text: `+${later(step, facility, tier)}`, later: true }
+        : null,
+    ].filter((part) => part !== null);
+    return parts.length ? parts : [{ text: '0', later: false }];
   }
-  function pointsSaid(step: PlanStepV1, tier: Tier): string {
+  /** The space between two parts of a cell: "−3 +1". */
+  const spaceBefore = (at: number) => (at > 0 ? ' ' : '');
+  function pointsSaid(
+    step: PlanStepV1,
+    facility: PlanFacilityV1 | undefined,
+    tier: Tier,
+  ): string {
     const [paid, earned] = [cost(step, tier), reward(step, tier)];
-    if (paid && earned)
-      return `Costs ${paid} and earns ${points(earned, tier)}.`;
-    if (paid) return `Costs ${points(paid, tier)}.`;
-    if (earned) return `Earns ${points(earned, tier)}.`;
-    return `No Tier ${tier} points.`;
+    const coming = later(step, facility, tier);
+    const said =
+      paid && earned
+        ? `Costs ${paid} and earns ${points(earned, tier)}.`
+        : paid
+          ? `Costs ${points(paid, tier)}.`
+          : earned
+            ? `Earns ${points(earned, tier)}.`
+            : coming
+              ? ''
+              : `No Tier ${tier} points.`;
+    return coming
+      ? `${said} Earns ${points(coming, tier)} when finished, counted in the total after the plan.`.trim()
+      : said;
   }
-  /** How many points short a blocked step is, when it is blocked for want of them. */
-  function shortfall(step: PlanStepV1, tier: Tier): number | null {
-    if (
-      step.result !== 'BLOCKED' ||
-      !step.reasons.includes(tier === 2 ? 'INSUFFICIENT_T2' : 'INSUFFICIENT_T3')
-    )
-      return null;
-    return cost(step, tier) - (tier === 2 ? step.t2_before : step.t3_before);
-  }
-  const needs = (count: number, tier: Tier) => `Needs +${points(count, tier)}`;
   /**
    * A big port after the second costs more than the catalogue's price
    * (cpe/budget.py, RB-0003): the engine's cost is then above the base cost.
@@ -251,15 +303,6 @@
       cost(step, tier) >
         (tier === 2 ? facility.yellow_cp_cost : facility.green_cp_cost)
     );
-  }
-  function ordinal(count: number): string {
-    const suffix =
-      count % 100 >= 11 && count % 100 <= 13
-        ? 'th'
-        : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[
-            count % 10
-          ] ?? 'th');
-    return `${count}${suffix}`;
   }
   /**
    * A blocked port is not counted, so the engine gives it no number. It
@@ -283,10 +326,13 @@
     facility: PlanFacilityV1 | undefined,
     tier: Tier,
   ): string | undefined {
-    const short = shortfall(step, tier);
+    const short = pointsShort(step, tier);
     const said = [
-      short === null ? null : needs(short, tier),
+      short === null ? null : needsMorePoints(short, tier),
       raised(step, facility, tier) ? raisedSaid(step) : null,
+      later(step, facility, tier) > 0
+        ? `+${later(step, facility, tier)} T${tier} when finished: counted in the total after the plan`
+        : null,
     ].filter(Boolean);
     return said.length ? said.join('. ') : undefined;
   }
@@ -457,8 +503,13 @@
 >
   <div class="pane-heading">
     <h2 id="plan-order-title" tabindex="-1">Build order</h2>
-    <span>{model.sites.length} sites</span>
-    {#if onclose}<button type="button" onclick={onclose}>Close</button>{/if}
+    <span
+      >{model.sites.length}
+      {model.sites.length === 1 ? 'build' : 'builds'}</span
+    >
+    {#if onclose}<button type="button" onclick={onclose}
+        >{PLAN_WORDS.close}</button
+      >{/if}
   </div>
   <div class="plan-filters" role="group" aria-label="Filter build order">
     {#each [['All', 'All'], ['BLOCKED', 'Blocked'], ['NEEDS_INFO', 'Needs info'], ['body', `On ${selectedBody ? shortBodyName(locationById.get(selectedBody)?.name ?? selectedBody, systemName) : 'selected body'}`]] as [value, label] (value)}
@@ -473,10 +524,10 @@
   {#if !model.sites.length}<p class="plan-empty">
       Start with a Primary Port. Use + beside a body to choose a build.
     </p>{:else}<p id="plan-order-hint" class="order-hint plan-muted">
-      Built and building sites count first, wherever they are in the list.
-      Planned sites count next, from the top down. To change their order, drag a
-      planned site by its handle, or select the handle and press the up or down
-      arrow, Home or End.
+      Finished builds and builds being built count first, wherever they are in
+      the list. Planned builds count next, from the top down. To change their
+      order, drag a planned build by its handle, or select the handle and press
+      the up or down arrow, Home or End.
     </p>{/if}
   {#if unplanned.length > 0 && onlink}
     <p class="docked-notice" role="status" data-testid="plan-docked-notice">
@@ -577,9 +628,9 @@
               >{/if}</span
           >
           <span class="step-number">{index + 1}</span>
-          <span class="step-state" title={site.status}
+          <span class="step-state" title={STATUS_LABELS[site.status]}
             ><PlanIcon kind={site.status} /><span class="plan-sr-only"
-              >{site.status}</span
+              >{STATUS_LABELS[site.status]}</span
             ></span
           >
           <div class="step-site">
@@ -614,16 +665,23 @@
               >{/if}
             <span
               class="step-description plan-muted"
-              title={`${facility?.name ?? site.facility_id} · ${site.slot_kind} · ${locationName(site.body_ref)}`}
+              title={`${facilityWords(site)} · ${slotWords(site)} · ${locationName(site.body_ref)}`}
             >
               {described(site)}
             </span>
-            {#if step}{#each TIERS as tier (tier)}{@const short = shortfall(
+            {#if step}{#each TIERS as tier (tier)}{@const short = pointsShort(
                   step,
                   tier,
                 )}{#if short !== null}<span class="step-shortfall" class:stale
-                    >{needs(short, tier)}</span
-                  >{/if}{/each}{/if}
+                    >{needsMorePoints(short, tier)}</span
+                  >{/if}{/each}{@const finished = earnsWhenFinished(
+                step,
+                facility,
+              )}{#if finished}<span
+                  class="step-later plan-muted"
+                  class:stale
+                  data-step-later>{whenFinishedWords(finished)}</span
+                >{/if}{/if}
           </div>
           {#if !step}<span class="step-awaiting plan-muted"
               >Awaiting evaluation</span
@@ -645,15 +703,24 @@
                 >{:else}
                 {#each TIERS as tier (tier)}
                   {@const title = cellTitle(step, facility, tier)}
+                  {@const short = pointsShort(step, tier)}
                   <span
                     class="step-cell"
                     class:raised={raised(step, facility, tier)}
-                    class:short={shortfall(step, tier) !== null}
+                    class:short={short !== null}
                     data-tier={tier}
                     {title}
-                    ><span aria-hidden="true">{pointsShown(step, tier)}</span
+                    ><span aria-hidden="true" data-label={`T${tier}`}
+                      >{#each pointsShown(step, facility, tier) as part, at (at)}{spaceBefore(
+                          at,
+                        )}<span class:later={part.later}>{part.text}</span
+                        >{/each}</span
                     ><span class="plan-sr-only"
-                      >{pointsSaid(step, tier)}{title ? ` ${title}.` : ''}</span
+                      >{pointsSaid(step, facility, tier)}{short !== null
+                        ? ` ${needsMorePoints(short, tier)}.`
+                        : ''}{raised(step, facility, tier)
+                        ? ` ${raisedSaid(step)}.`
+                        : ''}</span
                     ></span
                   >
                 {/each}
@@ -662,7 +729,10 @@
                     class="step-cell step-total"
                     class:negative={after(step, tier) < 0}
                     data-total={tier}
-                    ><span aria-hidden="true">{signed(after(step, tier))}</span
+                    ><span
+                      aria-hidden="true"
+                      data-label={tier === 2 ? 'after' : '/'}
+                      >{signed(after(step, tier))}</span
                     ><span class="plan-sr-only"
                       >Tier {tier} total after: {signed(
                         after(step, tier),
@@ -719,7 +789,9 @@
                   {#if !options.some((item) => item.id === site.facility_id)}<option
                       value={site.facility_id}
                       disabled
-                      >{facility?.name ?? site.facility_id} — choose a valid facility</option
+                      >{facility
+                        ? facilityOptionLabel(facility, facilities)
+                        : site.facility_id} — choose one that fits</option
                     >{/if}
                   {#each ['orbital', 'surface'] as kind (kind)}
                     {@const group = options.filter(
@@ -730,7 +802,8 @@
                         label={kind === 'orbital' ? 'Orbital' : 'Surface'}
                       >
                         {#each group as option (option.id)}<option
-                            value={option.id}>{option.name}</option
+                            value={option.id}
+                            >{facilityOptionLabel(option, facilities)}</option
                           >{/each}
                       </optgroup>
                     {/if}
@@ -766,13 +839,13 @@
                     onupdate(site.site_id, { status });
                   }}
                 >
-                  {#each locks?.allowedStatuses ?? ['planned', 'building', 'complete', 'demolished'] as status (status)}<option
-                      value={status}>{status}</option
+                  {#each locks?.allowedStatuses ?? STATUSES as status (status)}<option
+                      value={status}>{STATUS_LABELS[status]}</option
                     >{/each}
                 </select></label
               >
               <label
-                >Move to body <select
+                >Body <select
                   aria-label={`Body for step ${index + 1}`}
                   disabled={locks?.body ?? false}
                   value={site.body_ref ?? ''}
@@ -795,7 +868,8 @@
                   type="button"
                   class="remove-build"
                   aria-label={`Remove ${name(site)}`}
-                  onclick={() => onremove(site.site_id)}>Remove build</button
+                  onclick={() => onremove(site.site_id)}
+                  >{PLAN_WORDS.removeBuild}</button
                 >{/if}
             </div>
           </details>
@@ -871,7 +945,7 @@
   }
   .order-hint {
     margin: 0 0 0.35rem;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.35;
   }
   .build-order-list {
@@ -894,7 +968,7 @@
   }
   .build-order-head {
     color: var(--text-muted);
-    font-size: 0.65rem;
+    font-size: 0.75rem;
     line-height: 1.2;
   }
   .head-number {
@@ -912,7 +986,7 @@
     border-radius: var(--radius-sm);
     margin-top: 0.125rem;
     scroll-margin-top: 0.5rem;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.25;
   }
   .build-step.selected {
@@ -942,7 +1016,7 @@
     justify-self: center;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
   .step-state {
@@ -971,7 +1045,7 @@
   .primary-label {
     flex: 0 0 auto;
     color: var(--accent);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .step-description {
     /* Where room is short the description is cut first; what is left of
@@ -982,12 +1056,20 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .step-shortfall {
+  .step-shortfall,
+  .step-later {
     flex: 0 0 auto;
     margin-left: auto;
+    white-space: nowrap;
+  }
+  .step-shortfall {
     color: var(--danger);
     font-weight: 700;
-    white-space: nowrap;
+  }
+  /* What a step being built will earn when finished: not earned yet. */
+  .step-cell .later {
+    color: var(--text-muted);
+    font-style: italic;
   }
   .evaluation-value,
   .step-awaiting {
@@ -1044,7 +1126,7 @@
     border-radius: var(--radius-pill);
     background: var(--panel-raised);
     padding: 0.125rem 0.25rem;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     line-height: 1.25;
     cursor: pointer;
   }
@@ -1190,7 +1272,8 @@
       flex: 0 1 auto;
       white-space: normal;
     }
-    .step-shortfall {
+    .step-shortfall,
+    .step-later {
       margin-left: 0;
       white-space: normal;
     }
@@ -1214,6 +1297,35 @@
     .build-order-total {
       justify-content: flex-start;
       padding-right: 0;
+    }
+  }
+  /* A phone: the column names at the top are far away, so each row names
+     its own figures, "T2 −1  T3 +2  after 2 / −7". */
+  @container build-order (max-width: 30rem) {
+    .build-order-head {
+      display: none;
+    }
+    .step-points {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 0.6rem;
+      text-align: left;
+    }
+    .step-points > :nth-child(3) {
+      border-left: none;
+    }
+    .step-cell > [data-label]::before {
+      /* An inline block, so a red figure's underline does not run under
+         its name too. */
+      display: inline-block;
+      margin-right: 0.25em;
+      content: attr(data-label);
+      color: var(--text-muted);
+      font-style: normal;
+      font-weight: 400;
+    }
+    .step-total[data-total='3'] {
+      margin-left: -0.3rem;
     }
   }
 </style>

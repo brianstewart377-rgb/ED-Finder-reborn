@@ -129,7 +129,7 @@ describe('each row of the picker', () => {
     expect(pad.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^L$/);
     const stats = coriolis.querySelector<HTMLElement>('.picker-stats')!;
     expect(stats.querySelector('[aria-hidden="true"]')).toHaveTextContent(
-      'Security \u22122 · Tech +2 · Wealth +3 · Living +3 · Dev +3',
+      'Security \u22122 · Tech +2 · Wealth +3 · Standard of living +3 · Development +3',
     );
     expect(stats).toHaveAttribute(
       'title',
@@ -271,7 +271,7 @@ describe('prerequisites against the plan', () => {
 });
 
 describe('points', () => {
-  it('says there are not enough Tier 3 points where the server’s check blocked the row for them', async () => {
+  it('says how many more Tier 3 points are needed where the server’s check blocked the row for them', async () => {
     show(LAST_DODECAHEDRON);
     const dodecahedron = row('dodecahedron_t3');
     expect(dodecahedron.querySelector('[data-points-warning]')).toBeNull();
@@ -282,11 +282,13 @@ describe('points', () => {
         .mock.calls.map(([request]) => request.sites.at(-1)?.facility_id),
     ).toContain('dodecahedron_t3');
     const warning = dodecahedron.querySelector('[data-points-warning]');
-    expect(warning).toHaveTextContent('⚠ Not enough Tier 3 points');
+    // The plan has 6 Tier 3 points before it, and it costs 18 (Plan's own
+    // check, in the recorded answer).
+    expect(warning).toHaveTextContent('⚠ Needs 12 more Tier 3 points');
     expect(
       within(dodecahedron).getByRole('button', { name: 'Dodecahedron' }),
     ).toHaveAccessibleDescription(
-      expect.stringContaining('-18 T3 Not enough Tier 3 points'),
+      expect.stringContaining('-18 T3 Needs 12 more Tier 3 points'),
     );
     // Rows whose check is not back yet say nothing about points.
     expect(row('ocellus_station').querySelector('[data-points-warning]')).toBe(

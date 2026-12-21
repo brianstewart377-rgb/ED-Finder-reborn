@@ -514,7 +514,8 @@ describe('explicit facility addition', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
     await advance();
     const preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
-    expect(within(preview).getByText('Plan check: Needs info')).toBeVisible();
+    expect(within(preview).getByText('Needs info')).toBeVisible();
+    expect(within(preview).queryByText(/Plan check/)).toBeNull();
     expect(
       within(preview).getByText(
         'Enter the available slot count for this location.',

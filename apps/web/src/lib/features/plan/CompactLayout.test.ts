@@ -11,6 +11,7 @@ import SystemPane from './SystemPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
 import { resolvePlanLocations } from './locations';
 import { primaryPortLocks, PRIMARY_PORT_PROTECTION, updateSite } from './model';
+import { STATUS_LABELS } from './site-card';
 
 type Fixture = ReturnType<typeof compactPlanFixture>;
 
@@ -347,7 +348,7 @@ describe('compact planner layout', () => {
         'true',
       );
       expect(step.querySelector('.step-state')).toHaveTextContent(
-        fixture.model.sites[index].status,
+        STATUS_LABELS[fixture.model.sites[index].status],
       );
       expect(step.querySelector('.evaluation-value svg')).toHaveAttribute(
         'aria-hidden',

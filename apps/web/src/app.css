@@ -1591,25 +1591,6 @@ footer {
     var(--shadow-panel),
     0 24px 64px color-mix(in srgb, var(--bg-void) 85%, transparent);
 }
-:where(#main-content, .overlay)
-  [role='dialog'][aria-modal='false']
-  :is(header, .picker-heading) {
-  position: relative;
-}
-/* Four decorative grip dots, out of flow so title/Close placement is retained. */
-:where(#main-content, .overlay)
-  [role='dialog'][aria-modal='false']
-  :is(header, .picker-heading)::before {
-  content: '';
-  position: absolute;
-  pointer-events: none;
-  width: 12px;
-  height: 6px;
-  top: 3px;
-  left: calc(50% - 6px);
-  background: radial-gradient(circle, var(--text-dim) 1px, transparent 1.5px) 0
-    0 / 6px 3px;
-}
 /* Opt-in switch skin: existing switches (MapLayers' .layer-switch) keep
    their own track and thumb markup. */
 :where(#main-content, .overlay) .kit-switch[role='switch'] {

@@ -10,6 +10,8 @@ import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlanEvaluationV1, PlanFacilityV1, PlanStepV1 } from '$lib/api';
 import WhyDrawer from './WhyDrawer.svelte';
+import realPlan from './__fixtures__/plan-propose-real.json';
+import realEvaluation from './__fixtures__/plan-evaluate-real.json';
 
 const step: PlanStepV1 = {
   site_id: 'port-2',
@@ -214,7 +216,10 @@ describe('plan step Why drawer', () => {
         String(t3),
       ]);
     }
-    expect(screen.getByText('Port #2')).toBeInTheDocument();
+    expect(screen.getByText('Port number for pricing: 2nd')).toHaveAttribute(
+      'title',
+      "Tier 2 and Tier 3 ports after the Primary Port are counted in order. The 1st and 2nd cost the catalogue's price; each one after that costs more.",
+    );
     expect(
       screen.getByRole('heading', {
         name: 'RB-0003 · Port construction costs',
@@ -258,11 +263,9 @@ describe('plan step Why drawer', () => {
       stale: true,
       canInsert: false,
     });
-    expect(
-      screen.getByText(
-        'There are not enough Tier 2 construction points for this step.',
-      ),
-    ).toBeInTheDocument();
+    // It costs 3 Tier 2 points and 1 is left: how many more, as Build order
+    // says it.
+    expect(screen.getByText('Needs 2 more Tier 2 points.')).toBeInTheDocument();
     expect(
       screen.getByText(
         'A required facility must be completed earlier in the build order.',
@@ -284,5 +287,56 @@ describe('plan step Why drawer', () => {
       rules: { 'color-contrast': { enabled: false } },
     });
     expect(result.violations).toEqual([]);
+  });
+});
+
+// A real system's 50-site plan and Plan's own check of it.
+describe('Why, for a step of a real plan', () => {
+  const answer = realEvaluation.answer as unknown as PlanEvaluationV1;
+  const facilities = realPlan.facilities as PlanFacilityV1[];
+  function why(siteId: string, name: string) {
+    const index = answer.steps.findIndex((item) => item.site_id === siteId);
+    return render(WhyDrawer, {
+      step: answer.steps[index],
+      index,
+      name,
+      evaluation: answer,
+      facilities,
+      onclose: vi.fn(),
+      oninsert: vi.fn(),
+    });
+  }
+
+  it('says a step being built is being built, and what it earns when finished', () => {
+    // site-13, a Security Station: the check has it at 0 points earned.
+    why('site-13', 'Security Station');
+    expect(screen.getByText('◐ Being built')).toBeInTheDocument();
+    expect(screen.queryByText(/Counted/)).toBeNull();
+    expect(screen.getByRole('row', { name: 'Earns 0 0' })).toBeInTheDocument();
+    expect(document.querySelector('[data-why-later]')).toHaveTextContent(
+      'It earns +1 T3 when finished. “After the plan” counts these points already; this table does not yet.',
+    );
+  });
+
+  it('says a finished step is finished, and gives a facility the picker’s name', () => {
+    // site-03 has no name of its own, so the page gives its facility's
+    // catalogue name, "Military": one of three of that name.
+    why('site-03', 'Military');
+    expect(screen.getByText('● Finished')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Step 3: Military outpost',
+      }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('[data-why-later]')).toBeNull();
+  });
+
+  it('says how many more points a blocked step needs', () => {
+    // site-48, a Dodecahedron at 18 Tier 3 points with 6 to spend.
+    why('site-48', 'Dodecahedron');
+    expect(
+      screen.getByText('Needs 12 more Tier 3 points.'),
+    ).toBeInTheDocument();
   });
 });

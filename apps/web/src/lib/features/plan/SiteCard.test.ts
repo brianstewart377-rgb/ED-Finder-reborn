@@ -80,7 +80,8 @@ afterEach(() => {
 describe('site card heading', () => {
   it('names the site, its step and the Primary Port mark, with a Close button', async () => {
     const { onclose } = show('site-01');
-    expect(card()).toHaveAccessibleName('Selected site: Industrial');
+    // The catalogue has more than one "Industrial": the card says which.
+    expect(card()).toHaveAccessibleName('Selected site: Industrial outpost');
     expect(within(card()).getByText('Step 1')).toBeVisible();
     const mark = within(card()).getByText('Primary Port');
     expect(mark).toHaveTextContent('★ Primary Port');
@@ -320,15 +321,70 @@ describe('what the step costs and gives', () => {
     expect(onwhy).toHaveBeenCalledExactlyOnceWith('site-49');
   });
 
-  it('says why a step is blocked, in plain words', () => {
+  it('says why a step is blocked, in plain words, beside the tier it is short of', () => {
+    // site-26, a Space Bar: it costs a Tier 2 point and there are none left,
+    // while Tier 3 is at −4 from the steps before it.
     show('site-26');
     const points = within(card()).getByRole('region', {
       name: 'Construction points',
     });
     expect(within(points).getByText('Blocked')).toBeVisible();
+    const after = within(points).getByText('After this step')
+      .nextElementSibling as HTMLElement;
+    expect(after).toHaveTextContent('0 T2 / -4 T3 Needs 1 more Tier 2 point');
+    // Only Tier 2, the tier it is short of, is in red.
+    expect(after.querySelector('[data-tier="2"]')).toHaveClass('negative');
+    expect(after.querySelector('[data-tier="3"]')).not.toHaveClass('negative');
+    expect(after.querySelector('[data-short-tier="2"]')).toHaveTextContent(
+      /^Needs 1 more Tier 2 point$/,
+    );
+    expect(after.querySelector('[data-short-tier="3"]')).toBeNull();
+    // It is said once, beside the figure, not again under it.
+    expect(within(points).queryByText(reasonLabels.INSUFFICIENT_T2)).toBeNull();
+    expect(points.querySelector('.site-card-reasons')).toBeNull();
+  });
+
+  it('marks a Tier 3 shortfall on Tier 3 only, with how many it needs', () => {
+    // site-48, a Dodecahedron at the raised price of 18 Tier 3 points, with
+    // 6 to spend.
+    show('site-48');
+    const after = within(card()).getByText('After this step')
+      .nextElementSibling as HTMLElement;
+    expect(after.querySelector('[data-tier="3"]')).toHaveClass('negative');
+    expect(after.querySelector('[data-tier="2"]')).not.toHaveClass('negative');
+    expect(after.querySelector('[data-short-tier="3"]')).toHaveTextContent(
+      /^Needs 12 more Tier 3 points$/,
+    );
+  });
+
+  it('shows what a step being built earns when finished, and says it is counted in After the plan', () => {
+    // site-13, a Security Station being built: the check gives it no points
+    // of its own yet, and counts its Tier 3 point in "After the plan".
+    show('site-13');
+    const points = within(card()).getByRole('region', {
+      name: 'Construction points',
+    });
+    const earns = within(points).getByText('Earns')
+      .nextElementSibling as HTMLElement;
+    expect(earns).toHaveTextContent(/^0 T2 \/ 1 T3 when finished$/);
+    expect(earns.querySelector('[data-plan-site-earns]')).toHaveClass(
+      'site-card-later',
+    );
+    expect(points.querySelector('[data-plan-site-later]')).toHaveTextContent(
+      'It earns these when it is finished. They are already counted in “After the plan”, but not yet in “After this step”.',
+    );
     expect(
-      within(points).getByText(reasonLabels.INSUFFICIENT_T2),
-    ).toBeVisible();
+      within(points).getByText('After this step').nextElementSibling,
+    ).toHaveTextContent('-4 T2 / 6 T3');
+    // "Being built" says it is counted: no "Counted" as well.
+    expect(within(points).queryByText('Counted')).toBeNull();
+    cleanup();
+    // A finished site has earned its points: nothing to come.
+    show('site-49');
+    expect(
+      within(card()).getByText('Earns').nextElementSibling,
+    ).toHaveTextContent(/^1 T2 \/ 0 T3$/);
+    expect(document.querySelector('[data-plan-site-later]')).toBeNull();
   });
 
   it('shows the port number a port is counted as, and no cargo for a finished site', () => {
@@ -336,9 +392,12 @@ describe('what the step costs and gives', () => {
     const points = within(card()).getByRole('region', {
       name: 'Construction points',
     });
-    expect(
-      within(points).getByText('Counted as').nextElementSibling,
-    ).toHaveTextContent('port #2');
+    const number = within(points).getByText('Port number for pricing');
+    expect(number.nextElementSibling).toHaveTextContent(/^2nd$/);
+    expect(number.parentElement).toHaveAttribute(
+      'title',
+      "Tier 2 and Tier 3 ports after the Primary Port are counted in order. The 1st and 2nd cost the catalogue's price; each one after that costs more.",
+    );
     expect(
       within(points).getByText('Costs').nextElementSibling,
     ).toHaveTextContent('0 T2 / 6 T3');
@@ -366,7 +425,7 @@ describe('a port’s economy and market links', () => {
       name: 'Economy · After the plan',
     });
     expect(
-      within(economy).getByRole('group', { name: 'After plan' }),
+      within(economy).getByRole('group', { name: 'After the plan' }),
     ).toBeVisible();
     const table = within(economy).getByRole('table', { name: 'Market links' });
     const rows = within(table)
@@ -380,7 +439,7 @@ describe('a port’s economy and market links', () => {
     expect(rows).toEqual([
       ['Tourism', '1', '11'],
       ['Agriculture', '1', '6'],
-      ['HighTech', '–', '8'],
+      ['High Tech', '–', '8'],
       ['Military', '–', '5'],
       ['Extraction', '–', '1'],
       ['Refinery', '–', '1'],
@@ -394,7 +453,7 @@ describe('a port’s economy and market links', () => {
         .map((b) => b.textContent),
     ).toEqual(['Commercial (step 27)']);
     await fireEvent.click(
-      within(economy).getByRole('button', { name: /^After plan: Tourism/ }),
+      within(economy).getByRole('button', { name: /^After the plan: Tourism/ }),
     );
     expect(oneconomywhy).toHaveBeenCalledWith(
       expect.objectContaining({ siteId: 'site-04', economyName: 'Tourism' }),
@@ -409,9 +468,11 @@ describe('a port’s economy and market links', () => {
     expect(card()).toHaveAccessibleName('Selected site: Commercial');
     expect(within(card()).getByText('Step 27')).toBeVisible();
     const gives = within(card()).getByRole('region', { name: 'What it gives' });
-    const feeds = within(gives).getByRole('list', { name: 'Feeds:' });
+    const feeds = within(gives).getByRole('list', {
+      name: 'Sends a strong link to:',
+    });
     expect(within(feeds).getByRole('listitem')).toHaveTextContent(
-      'Coriolis (step 4) strong link: Tourism, Agriculture',
+      /^Coriolis \(step 4\) Tourism, Agriculture$/,
     );
     await fireEvent.click(
       within(feeds).getByRole('button', { name: 'Coriolis (step 4)' }),
@@ -444,17 +505,21 @@ describe('what a facility feeds', () => {
     const links = within(card()).getByRole('region', {
       name: 'Market links · After the plan',
     });
-    const feeds = within(links).getByRole('list', { name: 'Feeds:' });
+    const feeds = within(links).getByRole('list', {
+      name: 'Sends a strong link to:',
+    });
     expect(within(feeds).getByRole('listitem')).toHaveTextContent(
-      'Industrial (step 1) strong link: Extraction',
+      /^Industrial outpost \(step 1\) Extraction$/,
     );
     expect(
-      within(links).getByText(/^Reaches \d+ ports by weak links only\.$/),
+      within(links).getByText(/^And a weak link to \d+ other ports\.$/),
     ).toBeVisible();
     await fireEvent.click(
-      within(feeds).getByRole('button', { name: 'Industrial (step 1)' }),
+      within(feeds).getByRole('button', {
+        name: 'Industrial outpost (step 1)',
+      }),
     );
-    expect(card()).toHaveAccessibleName('Selected site: Industrial');
+    expect(card()).toHaveAccessibleName('Selected site: Industrial outpost');
   });
 
   it('says when a facility gives no economy, or gives nothing yet', () => {
@@ -481,7 +546,7 @@ describe('closing and accessibility', () => {
     expect(onclose).toHaveBeenCalledOnce();
   });
 
-  it.each(['site-04', 'site-49', 'site-01'])(
+  it.each(['site-04', 'site-49', 'site-01', 'site-13', 'site-26'])(
     'has no accessibility problems (%s)',
     async (siteId) => {
       show(siteId);

@@ -4,9 +4,10 @@ import type {
   PlanFacilityV1,
   PlanStepV1,
 } from '$lib/api';
+import { facilityName } from './facility-names';
 import { countLocationSlots, locationSlots, type PlannerModel } from './model';
 import { buildBodyTree, flattenBodyTree, shortBodyName } from './locations';
-import { previewReasonLabel } from './presentation';
+import { pointsShort, previewReasonLabel } from './presentation';
 
 /** A step of the build order, shown by its number and name. */
 export interface AttentionSitePill {
@@ -14,7 +15,8 @@ export interface AttentionSitePill {
   site_id: string;
   /** Its number in the build order, from 1. */
   step: number;
-  /** Its own name, or its facility's when it has none. */
+  /** Its own name, or its facility's when it has none, as the picker
+   * calls the facility ("Military outpost"). */
   name: string;
   /** How many points the step is short, for a step blocked by points. */
   short?: number;
@@ -46,8 +48,8 @@ type Reason = PlanStepV1['reasons'][number];
 
 /** What stops a step, most serious first; the sentence leads into its steps. */
 const BLOCKING: readonly (readonly [Reason, string])[] = [
-  ['INSUFFICIENT_T2', 'Not enough Tier 2 points:'],
-  ['INSUFFICIENT_T3', 'Not enough Tier 3 points:'],
+  ['INSUFFICIENT_T2', 'Needs more Tier 2 points:'],
+  ['INSUFFICIENT_T3', 'Needs more Tier 3 points:'],
   ['PREREQUISITE_MISSING', 'Missing a prerequisite:'],
   ['NO_FREE_SLOT', 'No free slot on its body:'],
   ['NOT_LANDABLE', 'On a body that cannot be landed on:'],
@@ -143,6 +145,11 @@ export function attentionItems({
     rule_ids: string[] = [],
   ) => items.push({ key, message, pills, rule_ids, from_check });
   const facilityById = new Map(facilities.map((item) => [item.id, item]));
+  /** A facility's name as the picker and the site card give it. */
+  const nameOf = (id: string) => {
+    const facility = facilityById.get(id);
+    return facility ? facilityName(facility, facilities) : id;
+  };
   const stepNumber = new Map(
     model.sites.map((site, index) => [site.site_id, index + 1]),
   );
@@ -156,10 +163,7 @@ export function attentionItems({
       kind: 'site',
       site_id: step.site_id,
       step: stepNumber.get(step.site_id)!,
-      name:
-        site.name ||
-        facilityById.get(site.facility_id)?.name ||
-        site.facility_id,
+      name: site.name || nameOf(site.facility_id),
       ...(short === undefined ? {} : { short }),
     };
   }
@@ -199,9 +203,7 @@ export function attentionItems({
         for (const group of lacking.length ? lacking : [[]]) {
           const key = [...group].sort().join(' ');
           const entry = groups.get(key) ?? {
-            names: [
-              ...new Set(group.map((id) => facilityById.get(id)?.name ?? id)),
-            ],
+            names: [...new Set(group.map(nameOf))],
             steps: [],
           };
           entry.steps.push(step);
@@ -227,7 +229,10 @@ export function attentionItems({
       message,
       blocked.map((step) =>
         reason.startsWith('INSUFFICIENT_')
-          ? sitePill(step, step[`cost_${tier}`] - step[`${tier}_before`])
+          ? sitePill(
+              step,
+              pointsShort(step, tier === 't2' ? 2 : 3) ?? undefined,
+            )
           : sitePill(step),
       ),
       true,
