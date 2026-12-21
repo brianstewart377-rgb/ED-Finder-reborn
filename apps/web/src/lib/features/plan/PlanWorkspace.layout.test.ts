@@ -210,7 +210,7 @@ describe('where the card and the Summary go', () => {
         'After the plan',
       );
       expect(
-        within(summary()!).getByRole('list', { name: 'Needs attention' }),
+        within(summary()!).getByRole('list', { name: 'Needs attention (6)' }),
       ).toBeVisible();
       expect(strip()).toBeNull();
       expect(summaryPanel()).not.toBeVisible();
@@ -247,7 +247,7 @@ describe('where the card and the Summary go', () => {
       expect(summaryPanel()).not.toBeVisible();
       expect(bar).toHaveAttribute('aria-expanded', 'false');
       expect(words(bar)).toBe(
-        'Summary Points after the plan: T2 +5 T3 +6, 6 blocked, Needs attention: 2›',
+        'Summary Points after the plan: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
       );
 
       // Pressing it opens the Summary as a side panel, a section of it, and
@@ -296,7 +296,9 @@ describe('where the card and the Summary go', () => {
 
       await fireEvent.click(bar);
       expect(summaryPanel()).toBeVisible();
-      expect(within(summaryPanel()).getByText('Needs attention')).toBeVisible();
+      expect(
+        within(summaryPanel()).getByText('Needs attention (6)'),
+      ).toBeVisible();
       // One panel at a time: a tile's card takes its place.
       await fireEvent.click(tile('site-13'));
       expect(summaryPanel()).not.toBeVisible();

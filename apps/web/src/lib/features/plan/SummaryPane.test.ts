@@ -305,7 +305,7 @@ function withPlan(
     onbody,
     systemName: realPlan.system_name,
   });
-  const list = screen.getByRole('list', { name: 'Needs attention' });
+  const list = screen.getByRole('list', { name: /^Needs attention \(\d+\)$/ });
   const lines = [...list.querySelectorAll<HTMLElement>(':scope > li')];
   const line = (text: string) =>
     lines.find((item) => item.textContent?.includes(text))!;
@@ -429,6 +429,34 @@ describe('needs attention', () => {
     const { lines } = withPlan(realModel, null);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveTextContent(/^No items need attention\.$/);
+    expect(
+      screen.getByRole('heading', { name: 'Needs attention (0)' }),
+    ).toBeVisible();
+  });
+
+  it('says in its heading how much is listed: each step and body once, and each line about the whole plan', () => {
+    // The real plan: two lines, six blocked steps. Six, as the Summary in
+    // short and Review & export say, beside "6 Blocked".
+    withRealCheck(realEvaluation(), 'after_plan');
+    expect(
+      screen.getByRole('heading', { name: 'Needs attention (6)' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('list', { name: 'Needs attention (6)' }).children,
+    ).toHaveLength(2);
+    cleanup();
+    // Six of the 24 steps not placed are short of points too, on two lines:
+    // 24 steps, each counted once (30 buttons).
+    const { list } = withPlan(
+      changedModel('unplaced'),
+      changedCheck('unplaced'),
+    );
+    expect(list).toHaveAccessibleName('Needs attention (24)');
+    cleanup();
+    // 17 steps, three bodies and two lines about the whole plan.
+    expect(
+      withPlan(changedModel('broken'), changedCheck('broken')).list,
+    ).toHaveAccessibleName('Needs attention (22)');
   });
 
   it('greys what the check said while a newer check is awaited', () => {
@@ -563,7 +591,9 @@ describe('building now', () => {
     expect(rows.map(shownText)).toEqual([
       '13 Security Station on 10',
       '14 Security Station on 10',
-      '15 Scientific on 3',
+      // A facility the catalogue names more than once is called as the
+      // picker and the card call it.
+      '15 Scientific outpost on 3',
       '16 Security Station on 3',
       '27 Commercial on 7',
     ]);

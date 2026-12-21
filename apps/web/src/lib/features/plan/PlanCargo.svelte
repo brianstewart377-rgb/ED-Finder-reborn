@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What the plan's planned sites take to build: the tonnes of each good and
+  // What the plan's planned builds take to build: the tonnes of each good and
   // the trips that is. The figures come with the plan's check. The hold size
   // for trips is the member's own, which Haul learns from the EDMC plugin.
   import { createQuery } from '@tanstack/svelte-query';
@@ -91,7 +91,7 @@
       </p>{/if}
     {#if !hasCargo(cargo)}
       <p class="plan-muted" data-testid="plan-cargo-none">
-        No site in this plan is still waiting to be started, so there is no
+        No build in this plan is still waiting to be started, so there is no
         cargo to count. Sites being built are not counted here;
         <a href={resolve('/haul')}>Haul</a> has what each of those still needs.
       </p>
@@ -121,8 +121,8 @@
           <div class="plan-cargo-part" data-testid="plan-cargo-rest">
             <h3>
               {first
-                ? `The other ${steps.length === 1 ? 'planned site' : `${steps.length} planned sites`}`
-                : `The ${steps.length === 1 ? 'planned site' : `${steps.length} planned sites`}`}
+                ? `The other ${steps.length === 1 ? 'planned build' : `${steps.length} planned builds`}`
+                : `The ${steps.length === 1 ? 'planned build' : `${steps.length} planned builds`}`}
             </h3>
             <p>
               <strong>{tonnes(cargo.tonnes)}.</strong>
@@ -133,14 +133,14 @@
               >
               {@render goodsList(
                 cargo.goods,
-                'The planned sites together, good by good',
+                'The planned builds together, good by good',
               )}
             </details>
             <details>
-              <summary>Each site's own figure</summary>
+              <summary>Each build's own figure</summary>
               <ul
                 class="plan-cargo-sites"
-                aria-label="Each planned site's own figure"
+                aria-label="Each planned build's own figure"
               >
                 {#each steps as step (step.site_id)}
                   <li data-testid={`plan-cargo-site-${step.site_id}`}>

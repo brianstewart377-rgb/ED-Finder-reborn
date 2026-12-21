@@ -442,7 +442,7 @@ describe('where the bar is short of room', () => {
       const names = [
         'System layout',
         'Build order',
-        /^Summary\s*Points after the plan:.*T2 \+5.*T3 \+6.*6 blocked.*Needs attention: 2/u,
+        /^Summary\s*Points after the plan:.*T2 \+5.*T3 \+6.*6 blocked.*Needs attention: 6/u,
         'Undo',
         'Redo',
         'More plan actions',
@@ -638,16 +638,17 @@ describe('where the bar is short of room', () => {
 
 describe('going to a step from Review & export and the side panels', () => {
   it(
-    'opens a blocked step’s card from Review & export, where the member is, in System layout and in Build order',
+    'opens a blocked step’s card from Review & export, where the member is, in System layout and in Build order, with Review closed first',
     async () => {
       windowWidth(1568);
       const ontabchange = await open();
-      await fireEvent.click(
-        within(bar()).getByRole('button', { name: 'Review & export' }),
-      );
-      const review = await screen.findByRole('dialog', {
-        name: 'Review & export',
-      });
+      const openReview = async () => {
+        await fireEvent.click(
+          within(bar()).getByRole('button', { name: 'Review & export' }),
+        );
+        return screen.findByRole('dialog', { name: 'Review & export' });
+      };
+      let review = await openReview();
       const pill = review.querySelector<HTMLElement>(
         '[data-review-kind="build"][data-site-id="site-26"]',
       )!;
@@ -664,12 +665,14 @@ describe('going to a step from Review & export and the side panels', () => {
         within(siteCard()!).getByRole('heading', { level: 2 }),
       ).toHaveFocus();
       expect(ontabchange).not.toHaveBeenCalled();
-      expect(review).toBeVisible();
+      // Review has gone, so that it does not cover the card or the tile.
+      expect(review).not.toBeInTheDocument();
 
       // In Build order the step is brought into view instead.
       await fireEvent.click(
         within(bar()).getByRole('tab', { name: 'Build order' }),
       );
+      review = await openReview();
       ontabchange.mockClear();
       scrolled = watchScrolling();
       await fireEvent.click(
@@ -683,6 +686,10 @@ describe('going to a step from Review & export and the side panels', () => {
         ),
       );
       expect(siteCard()).toHaveAttribute('data-plan-site-card', 'site-48');
+      expect(
+        within(siteCard()!).getByRole('heading', { level: 2 }),
+      ).toHaveFocus();
+      expect(review).not.toBeInTheDocument();
       expect(ontabchange).not.toHaveBeenCalled();
     },
     HEAVY,

@@ -105,14 +105,14 @@ function goodsOf(list: HTMLElement): string[][] {
     );
 }
 
-describe("what a plan's planned sites take to build", () => {
+describe("what a plan's planned builds take to build", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     sign(false);
   });
   afterEach(() => cleanup());
 
-  it('shows the tonnes of each good, most first, for the planned sites together', () => {
+  it('shows the tonnes of each good, most first, for the planned builds together', () => {
     show(checked(saved));
     const pane = screen.getByTestId('plan-cargo');
     expect(
@@ -120,12 +120,12 @@ describe("what a plan's planned sites take to build", () => {
     ).toBeInTheDocument();
     const rest = within(pane).getByTestId('plan-cargo-rest');
     expect(
-      within(rest).getByRole('heading', { name: 'The 39 planned sites' }),
+      within(rest).getByRole('heading', { name: 'The 39 planned builds' }),
     ).toBeInTheDocument();
     expect(rest).toHaveTextContent(`${tonnes(353_544)}.`);
     const goods = goodsOf(
       within(rest).getByRole('list', {
-        name: 'The planned sites together, good by good',
+        name: 'The planned builds together, good by good',
       }),
     );
     expect(goods).toHaveLength(39);
@@ -262,7 +262,7 @@ describe("what a plan's planned sites take to build", () => {
     const rest = screen.getByTestId('plan-cargo-rest');
     expect(
       within(rest).getByRole('heading', {
-        name: 'The other 49 planned sites',
+        name: 'The other 49 planned builds',
       }),
     ).toBeInTheDocument();
     expect(rest).toHaveTextContent(`${tonnes(544_872)}.`);
@@ -278,7 +278,7 @@ describe("what a plan's planned sites take to build", () => {
     );
   });
 
-  it("lists each planned site's own figure, and goes to its step when asked", async () => {
+  it("lists each planned build's own figure, and goes to its step when asked", async () => {
     const named = {
       ...model,
       sites: sites.map((site) =>
@@ -289,7 +289,7 @@ describe("what a plan's planned sites take to build", () => {
     const rest = screen.getByTestId('plan-cargo-rest');
     const listed = within(
       within(rest).getByRole('list', {
-        name: "Each planned site's own figure",
+        name: "Each planned build's own figure",
         hidden: true,
       }),
     ).getAllByRole('listitem', { hidden: true });
@@ -311,7 +311,7 @@ describe("what a plan's planned sites take to build", () => {
     show(checked(allBuilt));
     const pane = screen.getByTestId('plan-cargo');
     expect(within(pane).getByTestId('plan-cargo-none')).toHaveTextContent(
-      'No site in this plan is still waiting to be started, so there is no cargo to count.',
+      'No build in this plan is still waiting to be started, so there is no cargo to count.',
     );
     expect(within(pane).queryByRole('list')).toBeNull();
     expect(within(pane).queryByTestId('plan-cargo-source')).toBeNull();

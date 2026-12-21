@@ -1393,12 +1393,15 @@ describe('Review and DRAFT export', () => {
     },
   );
 
-  it('links each unresolved item to its exact visible task control, and a build to its card, while keeping Review open', async () => {
+  it('links each unresolved item to its exact visible task control, and a build to its card, closing Review first so that nothing is left behind it', async () => {
     seedReviewPlan();
     const ontabchange = vi.fn();
     render(PlanWorkspaceTestHost, { ontabchange });
     await advance(300);
-    const review = await openReview();
+    const reviewClosed = () =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Review & export' }),
+      ).toBeNull();
     const cases = [
       {
         link: '[data-review-kind="unknown-slot"][data-body-ref="1"][data-slot-kind="orbital"]',
@@ -1427,22 +1430,24 @@ describe('Review and DRAFT export', () => {
         value: scrollIntoView,
         configurable: true,
       });
+      const review = await openReview();
       await fireEvent.click(review.querySelector<HTMLElement>(link)!);
       await advance(0);
       expect(ontabchange).toHaveBeenLastCalledWith(tab);
+      reviewClosed();
       expect(control).toBeVisible();
       expect(control).toHaveFocus();
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-      expect(review).toBeVisible();
       expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
     }
 
     // A build opens its card where the member already is, as the Summary's
     // shortcuts do, rather than switching to Build order: there its step is
     // brought into view, and in System layout its tile.
-    const build = review.querySelector<HTMLElement>(
-      '[data-review-kind="build"][data-site-id="imported-port"]',
-    )!;
+    const build = async () =>
+      (await openReview()).querySelector<HTMLElement>(
+        '[data-review-kind="build"][data-site-id="imported-port"]',
+      )!;
     for (const [tab, target] of [
       ['build-order', '#plan-step-imported-port'],
       ['system-layout', '[data-plan-tile="imported-port"]'],
@@ -1457,23 +1462,25 @@ describe('Review and DRAFT export', () => {
         value: scrollIntoView,
         configurable: true,
       });
-      await fireEvent.click(build);
+      await fireEvent.click(await build());
       await advance(0);
       expect(ontabchange).not.toHaveBeenCalled();
       expect(document.getElementById(`plan-tab-${tab}`)).toHaveAttribute(
         'aria-selected',
         'true',
       );
+      reviewClosed();
       expect(
         document.querySelector('[data-plan-site-card="imported-port"] h2'),
       ).toHaveFocus();
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-      expect(review).toBeVisible();
     }
 
     // The Summary's shortcuts open the step's and the body's cards, and
-    // leave Review open. (Review lists the same step in the same words, so
-    // the Summary's own button is the one pressed.)
+    // leave Review open (it is not over the Summary). (Review lists the same
+    // step in the same words, so the Summary's own button is the one
+    // pressed.)
+    const review = await openReview();
     await fireEvent.click(
       within(
         document.querySelector<HTMLElement>('[data-plan-summary]')!,
@@ -1533,7 +1540,7 @@ describe('Review and DRAFT export', () => {
     expect(
       document.querySelector('[data-plan-body="1"] [data-slot-kind="orbital"]'),
     ).toHaveFocus();
-    expect(review).toBeVisible();
+    expect(review).not.toBeInTheDocument();
   });
 
   it('updates unresolved slots in the open Review from the current browser plan', async () => {
@@ -1541,12 +1548,17 @@ describe('Review and DRAFT export', () => {
     render(PlanWorkspaceTestHost);
     await advance(300);
     const review = await openReview();
-    await fireEvent.click(
-      review.querySelector<HTMLElement>(
+    expect(
+      review.querySelector(
         '[data-review-kind="unknown-slot"][data-body-ref="1"]',
-      )!,
-    );
-    const slot = document.activeElement!;
+      ),
+    ).not.toBeNull();
+    // Review is not modal: a slot count changed in the page while it is open
+    // leaves its list at once.
+    const slot = document.querySelector<HTMLElement>(
+      '[data-plan-body="1"] [data-slot-kind="orbital"]',
+    )!;
+    slot.focus();
     await fireEvent.click(slot);
     const editor = screen.getByRole('dialog', {
       name: 'Orbital slots on Test System A',
@@ -1610,30 +1622,32 @@ describe('Review and DRAFT export', () => {
     ).toHaveFocus();
     expect(tile).toHaveAttribute('aria-pressed', 'true');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-    expect(review).toBeVisible();
+    // Review closed first, so the card is not behind it.
+    expect(review).not.toBeInTheDocument();
 
     vi.mocked(evaluateV3Plan).mockResolvedValue(evaluated(23));
     await fireEvent.click(systemLayoutTab());
     await editOrbitalSlots();
     await advance(300);
+    const again = await openReview();
     expect(
-      within(review).queryByRole('button', { name: /Invalid build:/ }),
+      within(again).queryByRole('button', { name: /Invalid build:/ }),
     ).toBeNull();
     expect(
-      within(review).queryByText('This build location needs checking.'),
+      within(again).queryByText('This build location needs checking.'),
     ).toBeNull();
-    expect(review).toBeVisible();
   });
 
   it('closes only the topmost Why tool before Review on Escape', async () => {
     seedReviewPlan();
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const review = await openReview();
+    // The build's card is open, and Review over the page beside it (it is
+    // not modal); Why is a button on the card.
     await fireEvent.click(
-      review.querySelector<HTMLElement>('[data-review-kind="build"]')!,
+      document.querySelector<HTMLElement>('[data-plan-tile="imported-port"]')!,
     );
-    // The build's card is open; Why is a button on it.
+    const review = await openReview();
     const why = within(
       document.querySelector<HTMLElement>('[data-plan-site-card]')!,
     ).getByRole('button', { name: 'Why?' });

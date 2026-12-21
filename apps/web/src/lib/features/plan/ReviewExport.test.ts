@@ -725,9 +725,19 @@ describe('Review & export on a real plan', () => {
     ]);
     expect(inReview).toEqual(inSummary);
     expect(inReview).toHaveLength(16);
+    // Counted as the Summary counts them: 16 lines about 17 steps (13
+    // blocked, 4 waiting for information), three bodies and two lines about
+    // the whole plan. The banner says the same number.
+    expect(changedCheck().summary).toMatchObject({
+      BLOCKED: 13,
+      NEEDS_INFO: 4,
+    });
     expect(
-      screen.getByRole('heading', { name: 'Needs attention (16)' }),
+      screen.getByRole('heading', { name: 'Needs attention (22)' }),
     ).toBeVisible();
+    expect(container.querySelector('[data-review-banner]')).toHaveTextContent(
+      /^22 items need attention and \d+ notes? about the data/u,
+    );
     // A step short of points says how many more it needs, as Build order does.
     const points = container.querySelector<HTMLElement>(
       '[data-review-attention="blocked-INSUFFICIENT_T2"]',
@@ -750,6 +760,38 @@ describe('Review & export on a real plan', () => {
     expect(
       within(notes).queryAllByRole('button', { name: /^Step / }),
     ).toHaveLength(0);
+  });
+
+  it('counts a build the check could not read once, with the steps already listed', () => {
+    render(ReviewExport, {
+      model: realModel(),
+      bodies,
+      facilities,
+      locations: resolvePlanLocations(bodies),
+      evaluation: realEvaluation.answer as unknown as PlanEvaluationV1,
+      systemName: realPlan.system_name,
+      stale: false,
+      pending: false,
+      error: '',
+      // Step 26 is listed already (short of a Tier 2 point); step 1 is not.
+      issues: ['site-26', 'site-01'].map((site_id) => ({
+        site_id,
+        code: 'INVALID_LOCATION',
+        message: 'This build location needs checking.',
+      })),
+      open: true,
+      onclose: vi.fn(),
+      onexport: vi.fn(),
+      onstep: vi.fn(),
+      onbody: vi.fn(),
+    });
+    expect(
+      screen.getAllByRole('button', { name: /^Invalid build:/u }),
+    ).toHaveLength(2);
+    // The six blocked steps, and step 1.
+    expect(
+      screen.getByRole('heading', { name: 'Needs attention (7)' }),
+    ).toBeVisible();
   });
 
   it('never calls the surface slots of a star unknown, nor shows the engine’s words for a body with no surface prediction', () => {

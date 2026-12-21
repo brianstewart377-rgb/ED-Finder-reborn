@@ -8,7 +8,8 @@
   } from '$lib/api';
   import type { PlannerModel } from './model';
   import { locationLabel, type PlannerLocation } from './locations';
-  import { attentionItems } from './attention';
+  import { attentionCount, attentionItems } from './attention';
+  import { facilityName } from './facility-names';
   import PlanIcon from './PlanIcon.svelte';
   import { signedPoints } from './header';
   import {
@@ -66,6 +67,8 @@
   const attention = $derived(
     attentionItems({ model, bodies, facilities, evaluation, view, systemName }),
   );
+  /** The same number as the Summary in short and Review & export give. */
+  const attentionTotal = $derived(attentionCount(attention));
   /** A line shows this many steps or bodies until it is opened. */
   const PILLS_SHOWN = 6;
   const opened = new SvelteSet<string>();
@@ -85,12 +88,13 @@
   const building = $derived(
     model.sites.filter((site) => site.status === 'building'),
   );
+  /** Its own name, else its facility's as the picker and the card call it
+   * ("Scientific outpost"). */
   function name(id: string): string {
     const site = model.sites.find((site) => site.site_id === id);
+    const facility = facilities.find((item) => item.id === site?.facility_id);
     return (
-      site?.name ||
-      facilities.find((facility) => facility.id === site?.facility_id)?.name ||
-      id
+      site?.name || (facility ? facilityName(facility, facilities) : null) || id
     );
   }
   /** "on A 5", or "not placed" for a build with no body yet: the body is
@@ -217,7 +221,7 @@
         Construction points show here once the plan is worked out.
       </p>{/if}
   </div>
-  <h3 id="plan-attention-title">Needs attention</h3>
+  <h3 id="plan-attention-title">Needs attention ({attentionTotal})</h3>
   <!-- One line for each problem, most serious first, with the steps or
        bodies it is about: each opens that step's or body's card. -->
   <ul

@@ -230,15 +230,15 @@ describe('asking', () => {
     expect(go()).toBeEnabled();
   });
 
-  it('says that the planned sites are set aside unless they are kept', async () => {
+  it('says that the planned builds are set aside unless they are kept', async () => {
     asked();
     show();
     expect(screen.getByTestId('plan-propose-set-aside')).toHaveTextContent(
-      'Your 24 planned sites are set aside: each layout starts from what is built or being built.',
+      'Your 24 planned builds are set aside: each layout starts from what is built or being built.',
     );
     await fireEvent.click(
       screen.getByRole('checkbox', {
-        name: 'Keep my planned sites and build around them',
+        name: 'Keep my planned builds and work around them',
       }),
     );
     expect(screen.queryByTestId('plan-propose-set-aside')).toBeNull();
@@ -567,13 +567,13 @@ describe('the layouts', () => {
 describe('taking a layout', () => {
   beforeEach(() => asked());
 
-  it('asks first, because the planned sites are replaced, then hands the layout over', async () => {
+  it('asks first, because the planned builds are replaced, then hands the layout over', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const ontake = show();
     await proposed();
     await fireEvent.click(screen.getByTestId('plan-propose-take'));
     expect(confirm).toHaveBeenCalledWith(
-      'Take these 79 steps into the plan? Your 24 planned sites will be replaced by them. Sites that are built or being built stay.',
+      'Take these 79 steps into the plan? Your 24 planned builds will be replaced by them. Builds that are finished or being built stay.',
     );
     expect(ontake).not.toHaveBeenCalled();
     expect(screen.queryByTestId('plan-propose-taken')).toBeNull();
