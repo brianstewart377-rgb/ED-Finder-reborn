@@ -32,6 +32,13 @@
   } from './model';
   import PlanIcon from './PlanIcon.svelte';
   import {
+    blockedSteps,
+    changedStats,
+    facilityPad,
+    facilityUnlocks,
+    prerequisiteStates,
+  } from './picker-details';
+  import {
     previewReasonLabel,
     restatesStatus,
     resultLabel,
@@ -42,6 +49,13 @@
     siteFeeds,
     STATUS_LABELS,
   } from './site-card';
+  import {
+    STAT_ROWS,
+    statBarPercent,
+    statDirection,
+    statScale,
+    type PlanStats,
+  } from './stats-presentation';
 
   type Patch = Partial<
     Pick<
@@ -166,6 +180,75 @@
     );
   });
   const viewLabel = $derived(view === 'now' ? 'Now' : 'After the plan');
+
+  // What the build adds, from the catalogue, in the facility picker's words.
+  const pad = $derived(facility ? facilityPad(facility) : null);
+  /** Its own five figures, 0 where the catalogue has none; nothing from an
+   * older API that sends no stats, so the card claims nothing then. */
+  const figures = $derived.by((): PlanStats | null => {
+    const stats = facility?.stats;
+    if (!stats) return null;
+    return Object.fromEntries(
+      STAT_ROWS.map(([key]) => [key, stats[key] ?? 0]),
+    ) as PlanStats;
+  });
+  const statRows = $derived(facility && figures ? changedStats(facility) : []);
+  /** The Summary's scale, on this one build's figures: the largest of its
+   * five, so that its rows compare. */
+  const figureScale = $derived(
+    figures ? statScale({ now: figures, after_plan: figures }) : 0,
+  );
+  const unlocks = $derived(facility ? facilityUnlocks(facility) : []);
+  const blocked = $derived(
+    site.status === 'planned' && step?.result === 'BLOCKED',
+  );
+  /**
+   * What it needs first, against the plan, for a planned step only: Plan's
+   * check never looks again at a site that is built or being built
+   * (cpe/budget.py). The sites before it are the ones that check counts:
+   * every complete or building site wherever it is in the list, and the
+   * planned steps above this one. The picker's rule then leaves out the
+   * demolished ones and those whose own step is blocked.
+   */
+  const requirements = $derived.by(() => {
+    if (!facility || site.status !== 'planned') return [];
+    const before = model.sites.filter(
+      (item, at) =>
+        item.site_id !== site.site_id &&
+        (item.status === 'complete' ||
+          item.status === 'building' ||
+          at < index),
+    );
+    const states = prerequisiteStates(
+      facility,
+      facilities,
+      before,
+      blockedSteps(evaluation?.steps ?? [], site.site_id),
+    );
+    return states.map((requirement, at) => {
+      const group = facility.prerequisites[at];
+      const later = model.sites.some(
+        (item, place) =>
+          place > index &&
+          item.status === 'planned' &&
+          group.includes(item.facility_id),
+      );
+      return requirement.state === 'missing' && later
+        ? {
+            ...requirement,
+            text: `${requirement.text} (the one in the plan comes later in the build order)`,
+          }
+        : requirement;
+    });
+  });
+  const addsSomething = $derived(
+    site.status === 'demolished' ||
+      pad !== null ||
+      figures !== null ||
+      unlocks.length > 0 ||
+      requirements.length > 0 ||
+      blocked,
+  );
 
   function siteName(item: PlannerSite): string {
     return (
@@ -439,6 +522,74 @@
     >
   </section>
 
+  {#if addsSomething}
+    <section
+      class="site-card-part"
+      aria-labelledby={`${id}-adds`}
+      data-plan-site-adds
+    >
+      <h3 id={`${id}-adds`}>What it adds</h3>
+      {#if site.status === 'demolished'}
+        <p class="plan-muted">Adds nothing now: demolished.</p>
+      {:else}
+        {#if pad}<p data-plan-site-pad>Largest pad: {pad.words}</p>{/if}
+        {#if figures}
+          {#if statRows.length}
+            <dl class="site-card-stats">
+              {#each statRows as stat (stat.key)}
+                {@const value = figures[stat.key]}
+                {@const direction = statDirection(value)}
+                <div data-plan-site-stat={stat.key}>
+                  <dt>{stat.name}</dt>
+                  <dd>
+                    <span class="stat-track" aria-hidden="true"
+                      ><span class="stat-half minus"
+                        >{#if direction === 'minus'}<span
+                            class="stat-bar"
+                            style:width={`${statBarPercent(value, figureScale)}%`}
+                          ></span>{/if}</span
+                      ><span class="stat-half plus"
+                        >{#if direction === 'plus'}<span
+                            class="stat-bar"
+                            style:width={`${statBarPercent(value, figureScale)}%`}
+                          ></span>{/if}</span
+                      ></span
+                    ><span class="stat-value">{stat.value}</span>
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+          {:else}
+            <p class="plan-muted">Changes none of the system's stats.</p>
+          {/if}
+        {/if}
+        {#if blocked}<p class="plan-muted" class:stale data-plan-site-blocked>
+            Its figures still count in “After the plan” while this step is
+            blocked, as its economy does. Its construction points do not.
+          </p>{/if}
+        {#if unlocks.length}
+          <p class="site-card-label" id={`${id}-unlocks`}>Unlocks</p>
+          <ul class="site-card-unlocks" aria-labelledby={`${id}-unlocks`}>
+            {#each unlocks as unlock, at (at)}<li>
+                <span class="site-card-unlock-kind">{unlock.kind}:</span>
+                {unlock.text}
+              </li>{/each}
+          </ul>
+        {/if}
+        {#each requirements as requirement, at (at)}<p
+            class="site-card-requirement"
+            class:stale
+            data-requirement={requirement.state}
+          >
+            <span class="site-card-mark" aria-hidden="true"
+              >{requirement.state === 'met' ? '✓' : '⚠'}</span
+            >
+            {requirement.text}
+          </p>{/each}
+      {/if}
+    </section>
+  {/if}
+
   {#if facility?.is_port}
     <section class="site-card-part" aria-labelledby={`${id}-economy`}>
       <h3 id={`${id}-economy`}>Economy · {viewLabel}</h3>
@@ -706,6 +857,80 @@
   }
   .site-card-why {
     justify-self: start;
+  }
+  /* What it adds: one row for each stat it changes, a bar that grows right
+     (plus) or left (minus) from the middle, as the Summary draws them. */
+  .site-card-stats {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+  }
+  .site-card-stats > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 50%);
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .site-card-stats dt {
+    color: var(--text-muted);
+  }
+  .site-card-stats dd {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+  }
+  .stat-track {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 4rem;
+    height: 0.55rem;
+    border-radius: var(--radius-pill);
+    background: var(--panel-sunken);
+  }
+  .stat-half {
+    display: flex;
+    flex: 1 1 0;
+  }
+  .stat-half.minus {
+    justify-content: flex-end;
+  }
+  .stat-half.plus {
+    border-left: 1px solid var(--line-strong);
+  }
+  .stat-bar {
+    min-width: 2px;
+    height: 100%;
+  }
+  .minus .stat-bar {
+    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+    background: var(--danger);
+  }
+  .plus .stat-bar {
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    background: var(--ok);
+  }
+  .stat-value {
+    min-width: 2.8rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .site-card-unlocks {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .site-card-unlock-kind {
+    color: var(--text-muted);
+  }
+  .site-card-requirement:not([data-requirement='met']) {
+    color: var(--warn);
+  }
+  .site-card-requirement[data-requirement='met'] .site-card-mark {
+    color: var(--ok);
   }
   .site-card-links {
     width: 100%;

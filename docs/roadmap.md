@@ -865,6 +865,10 @@ Raven's code, catalogue or numbers.
   card; a facility says which ports it feeds. On a wide screen the card sits
   above the Summary and the page stays usable; on a narrow one it opens as a
   side panel.
+  Since the same evening the card also says what the build adds, as Raven's
+  "System effects": its largest pad, each stat it changes with a bar, what it
+  unlocks, and, for a planned step, whether the plan has what it needs first
+  by then in the build order.
 - A card for the selected body, as Raven's body card (21 December). Pressing
   a body's name opens its card in the same place as the site card (one card
   at a time): its type, distance, gravity, temperature, radius, whether it
