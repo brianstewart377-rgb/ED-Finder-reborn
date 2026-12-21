@@ -62,6 +62,7 @@
   import ReviewExport from './ReviewExport.svelte';
   import WhyDrawer from './WhyDrawer.svelte';
   import SiteCard from './SiteCard.svelte';
+  import BodyCard from './BodyCard.svelte';
   import EconomyBars from './EconomyBars.svelte';
   import { findHome } from '$lib/features/explore/find-home';
   import { PLAN_TABS, type PlanTab } from './tabs';
@@ -214,8 +215,8 @@
 
   async function togglePanel(name: PanelName): Promise<void> {
     if (panel === name) return closePanel();
-    // On a narrow screen the site's card is one of the side panels too.
-    if (!wide) cardSite = null;
+    // On a narrow screen the open card is one of the side panels too.
+    if (!wide) cardChoice = null;
     panel = name;
     panelOpener = name;
     await tick();
@@ -242,9 +243,19 @@
     // The sites panel goes with the sites (the member signed out, say).
     if (panel === 'sites' && siteCount === 0) panel = null;
   });
-  /** The site whose card is open: chosen from its tile in System layout. */
-  let cardSite = $state<string | null>(null);
+  /** The card open beside the plan, one at a time: a site's, chosen from its
+   * tile in System layout, or a body's, chosen from its name there. */
+  type CardChoice =
+    { kind: 'site'; id: string } | { kind: 'body'; ref: string };
+  let cardChoice = $state<CardChoice | null>(null);
+  const cardSite = $derived(cardChoice?.kind === 'site' ? cardChoice.id : null);
   const card = $derived(model.sites.find((site) => site.site_id === cardSite));
+  const cardBodyRef = $derived(
+    cardChoice?.kind === 'body' ? cardChoice.ref : null,
+  );
+  const cardBody = $derived(
+    locations.find((location) => location.body_ref === cardBodyRef),
+  );
   /** At 1100 px and wider the card sits above the Summary, in its column;
    * narrower, where there is one column, it is a side panel. */
   let wide = $state(true);
@@ -257,8 +268,10 @@
     return () => query.removeEventListener?.('change', update);
   });
   $effect(() => {
-    // The card goes with its site (removed in Build order, say).
-    if (cardSite !== null && !card) cardSite = null;
+    // The card goes with its site (removed in Build order, say), or with its
+    // body once the galaxy data no longer has it.
+    if (cardSite !== null && !card) cardChoice = null;
+    if (cardBodyRef !== null && bodies.data && !cardBody) cardChoice = null;
   });
 
   /** A tile opens its site's card, and pressing it again closes the card. */
@@ -268,7 +281,7 @@
   }
 
   async function showCard(id: string): Promise<void> {
-    cardSite = id;
+    cardChoice = { kind: 'site', id };
     selectedSite = id;
     if (!wide) {
       panel = null;
@@ -280,27 +293,67 @@
       ?.focus({ preventScroll: true });
   }
 
-  /** Closes the card; focus goes back to the site's tile, or, where that is
-   * gone or hidden, to its body's name, else to the task tab. */
+  /** A body's name selects it and opens its card; pressing it again closes
+   * the card. */
+  function toggleBodyCard(ref: string): void {
+    selectedBody = ref;
+    if (cardBodyRef === ref) void closeCard();
+    else void showBodyCard(ref);
+  }
+
+  async function showBodyCard(ref: string): Promise<void> {
+    cardChoice = { kind: 'body', ref };
+    selectedBody = ref;
+    if (!wide) {
+      panel = null;
+      panelOpener = null;
+    }
+    await tick();
+    document
+      .querySelector<HTMLElement>('[data-plan-body-card] h2')
+      ?.focus({ preventScroll: true });
+  }
+
+  /** "Add a build here" on a body's card opens the same choices as the "+"
+   * in the body's row, beside that "+". On a narrow screen the card is a side
+   * panel that would cover them, so it makes way. */
+  async function addFromBodyCard(ref: string): Promise<void> {
+    if (!wide) cardChoice = null;
+    selectTab('system-layout');
+    await tick();
+    if (!active) return;
+    [...document.querySelectorAll<HTMLElement>('[data-plan-body]')]
+      .find((row) => row.dataset.planBody === ref)
+      ?.querySelector<HTMLButtonElement>('.add-build')
+      ?.click();
+  }
+
+  /** Closes the card; focus goes back to the site's tile or the body's name,
+   * or, where that is gone or hidden, to the site's body's name, else to the
+   * task tab. */
   async function closeCard(bodyRef?: string | null): Promise<void> {
-    const id = cardSite;
-    if (id === null) return;
-    cardSite = null;
+    const open = cardChoice;
+    if (open === null) return;
+    cardChoice = null;
     await tick();
     if (!active) return;
     const shown = (element: HTMLElement | undefined) =>
       element && !element.closest('[hidden]') ? element : undefined;
-    const target =
-      shown(
-        [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].find(
-          (tile) => tile.dataset.planTile === id,
-        ),
-      ) ??
+    const bodyName = (ref: string | null | undefined) =>
       shown(
         [...document.querySelectorAll<HTMLElement>('[data-plan-body]')]
-          .find((row) => row.dataset.planBody === bodyRef)
+          .find((row) => row.dataset.planBody === ref)
           ?.querySelector<HTMLElement>('.body-name') ?? undefined,
-      ) ??
+      );
+    const target =
+      (open.kind === 'site'
+        ? shown(
+            [
+              ...document.querySelectorAll<HTMLElement>('[data-plan-tile]'),
+            ].find((tile) => tile.dataset.planTile === open.id),
+          )
+        : undefined) ??
+      bodyName(open.kind === 'body' ? open.ref : bodyRef) ??
       document.getElementById(`plan-tab-${activeTab}`) ??
       undefined;
     target?.focus({ preventScroll: true });
@@ -808,6 +861,26 @@
 
 <svelte:window onclick={moreOutside} />
 
+{#snippet bodyCard(data: PlanBodiesV1, closeButton: boolean)}
+  {#if cardBody}
+    {#key cardBody.body_ref}
+      <BodyCard
+        location={cardBody}
+        {model}
+        {facilities}
+        bodies={data}
+        {systemName}
+        {closeButton}
+        onclose={() => closeCard()}
+        onslot={(ref, kind, value) =>
+          change((current) => setSlotCount(current, ref, kind, value))}
+        onaddbuild={addFromBodyCard}
+        onselectsite={showCard}
+      />
+    {/key}
+  {/if}
+{/snippet}
+
 {#snippet siteCard(data: PlanBodiesV1, closeButton: boolean)}
   {#if card}
     {#key card.site_id}
@@ -1053,6 +1126,7 @@
         {view}
         selectedSite={cardSite}
         onselectbody={(ref) => (selectedBody = ref)}
+        onopenbody={toggleBodyCard}
         onselectsite={toggleCard}
         onslot={(ref, kind, value) =>
           change((current) => setSlotCount(current, ref, kind, value))}
@@ -1094,7 +1168,10 @@
         }}
       />
       <div class="plan-aside">
-        {#if wide}{@render siteCard(bodies.data, true)}{/if}
+        {#if wide}{@render siteCard(bodies.data, true)}{@render bodyCard(
+            bodies.data,
+            true,
+          )}{/if}
         <SummaryPane
           {model}
           bodies={bodies.data}
@@ -1123,6 +1200,14 @@
       onclose={() => closeCard()}
     >
       {#if !wide}{@render siteCard(bodies.data, false)}{/if}
+    </PlanSidePanel>
+    <PlanSidePanel
+      id="plan-panel-body"
+      label="Selected body"
+      open={!!cardBody && !wide}
+      onclose={() => closeCard()}
+    >
+      {#if !wide}{@render bodyCard(bodies.data, false)}{/if}
     </PlanSidePanel>
     <PlanSidePanel
       id="plan-panel-sites"

@@ -1,0 +1,3660 @@
+{
+  "source": "Plan's own evaluate route (POST /api/v1/plan/evaluate), run on 21 December 2026 at commit e8b6245 on the requests the body card sends (made by the card's own portStartRequest from plan-propose-real.json: the real bodies of a real system, the page's slot counts, and one port that is not in the plan): a Coriolis at world 7 and at world 10 b, and an Asteroid Base in the A Belt. Made by running the route in-process with httpx's ASGI transport, as tests/test_plan_cargo.py does.",
+  "asks": {
+    "7": {
+      "body_ref": "504408235051787801",
+      "facility_id": "coriolis_station",
+      "request": {
+        "system_id64": "5076786292249",
+        "bodies": [
+          {
+            "body_ref": "5076786292249",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "other_star",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "216177858900076057",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "252206655919040025",
+            "orbital_slots": 1,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "288235452938003993",
+            "orbital_slots": 2,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "324264249956967961",
+            "orbital_slots": 2,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "360293046975931929",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "396321843994895897",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "432350641013859865",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "468379438032823833",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "504408235051787801",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "540437032070751769",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "576465829089715737",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "rocky_ice_body",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "972782596298319385",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1080868987355211289",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1116897784374175257",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1152926581393139225",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1188955378412103193",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1224984175431067161",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1261012972450031129",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1297041769468995097",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1513214551582778905",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1549243348601742873",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1585272145620706841",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1621300942639670809",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1657329739658634777",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1693358536677598745",
+            "orbital_slots": 1,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1801444927734490649",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1837473724753454617",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1945560115810346521",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1981588912829310489",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2017617709848274457",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2053646506867238425",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2089675303886202393",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2125704100905166361",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2161732897924130329",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2197761694943094297",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2233790491962058265",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2305848085999986201",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2233790491962058265",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2341876883018950169",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2233790491962058265",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2377905680037914137",
+            "orbital_slots": 0,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2449963274075842073",
+            "orbital_slots": 0,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2485992071094806041",
+            "orbital_slots": 3,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2522020868113770009",
+            "orbital_slots": 1,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2558049665132733977",
+            "orbital_slots": 0,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2522020868113770009",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2594078462151697945",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2630107259170661913",
+            "orbital_slots": 3,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2666136056189625881",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2810251244265481753",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "belt:2390557064870649594",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": false,
+            "is_ringed": true,
+            "is_belt": true,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "has_rings": true
+            }
+          },
+          {
+            "body_ref": "belt:4109453834225151252",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": false,
+            "is_ringed": true,
+            "is_belt": true,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "has_rings": true
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": "pristine",
+          "has_black_hole": false,
+          "has_white_dwarf": false,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "body_ref": "504408235051787801",
+            "slot_kind": "orbital",
+            "status": "planned",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "5076786292249",
+        "now": {
+          "t2": 0,
+          "t3": 0
+        },
+        "after_plan": {
+          "t2": 0,
+          "t3": 1
+        },
+        "next_port_cost": {
+          "t2": 3,
+          "t3": 6
+        },
+        "steps": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "status": "planned",
+            "view": "after_plan",
+            "result": "OK",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 1,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 0,
+          "COUNTED": 0,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that \u201cboosting\u201d entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and \u201cdecreasing\u201d entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [],
+          "after_plan": [
+            {
+              "site_id": "port-start-preview",
+              "body_ref": "504408235051787801",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Tourism",
+                  "strength": 1.4,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [
+                        {
+                          "condition": "orbiting_water_world",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 1.4,
+                      "source_site_ids": ["port-start-preview"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Agriculture",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [
+                        {
+                          "condition": "orbiting_water_world",
+                          "delta": 0.4
+                        },
+                        {
+                          "condition": "on_or_orbiting_planet_tidally_locked_to_star",
+                          "delta": -0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["port-start-preview"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "504408235051787801",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "504408235051787801",
+              "message": "Biological signals are unknown; treated as zero."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "tonnes": 70533,
+            "later_tonnes": 53723,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "tonnes": 19436
+              },
+              {
+                "symbol": "cmmcomposite",
+                "name": "CMM Composite",
+                "tonnes": 14241
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "tonnes": 12555
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "tonnes": 11660
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "tonnes": 4976
+              },
+              {
+                "symbol": "water",
+                "name": "Water",
+                "tonnes": 2209
+              },
+              {
+                "symbol": "ceramiccomposites",
+                "name": "Ceramic Composites",
+                "tonnes": 1327
+              },
+              {
+                "symbol": "polymers",
+                "name": "Polymers",
+                "tonnes": 1166
+              },
+              {
+                "symbol": "insulatingmembrane",
+                "name": "Insulating Membrane",
+                "tonnes": 824
+              },
+              {
+                "symbol": "copper",
+                "name": "Copper",
+                "tonnes": 764
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "tonnes": 342
+              },
+              {
+                "symbol": "foodcartridges",
+                "name": "Food Cartridges",
+                "tonnes": 242
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "tonnes": 221
+              },
+              {
+                "symbol": "computercomponents",
+                "name": "Computer Components",
+                "tonnes": 205
+              },
+              {
+                "symbol": "fruitandvegetables",
+                "name": "Fruit and Vegetables",
+                "tonnes": 145
+              },
+              {
+                "symbol": "waterpurifiers",
+                "name": "Water Purifiers",
+                "tonnes": 105
+              },
+              {
+                "symbol": "powergenerators",
+                "name": "Power Generators",
+                "tonnes": 65
+              },
+              {
+                "symbol": "medicaldiagnosticequipment",
+                "name": "Medical Diagnostic Equipment",
+                "tonnes": 25
+              },
+              {
+                "symbol": "nonlethalweapons",
+                "name": "Non-Lethal Weapons",
+                "tonnes": 25
+              }
+            ]
+          },
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": 0.0,
+            "tech_level": 0.0,
+            "wealth": 0.0,
+            "standard_of_living": 0.0,
+            "development_level": 0.0
+          },
+          "after_plan": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 3.0,
+            "standard_of_living": 3.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    },
+    "10 b": {
+      "body_ref": "1152926581393139225",
+      "facility_id": "coriolis_station",
+      "request": {
+        "system_id64": "5076786292249",
+        "bodies": [
+          {
+            "body_ref": "5076786292249",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "other_star",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "216177858900076057",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "252206655919040025",
+            "orbital_slots": 1,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "288235452938003993",
+            "orbital_slots": 2,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "324264249956967961",
+            "orbital_slots": 2,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "360293046975931929",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "396321843994895897",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "432350641013859865",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "468379438032823833",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "504408235051787801",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "540437032070751769",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "576465829089715737",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "rocky_ice_body",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "972782596298319385",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1080868987355211289",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1116897784374175257",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1152926581393139225",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1188955378412103193",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1224984175431067161",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1261012972450031129",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1297041769468995097",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1513214551582778905",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1549243348601742873",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1585272145620706841",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1621300942639670809",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1657329739658634777",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1693358536677598745",
+            "orbital_slots": 1,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1801444927734490649",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1837473724753454617",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1945560115810346521",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1981588912829310489",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2017617709848274457",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2053646506867238425",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2089675303886202393",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2125704100905166361",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2161732897924130329",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2197761694943094297",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2233790491962058265",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2305848085999986201",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2233790491962058265",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2341876883018950169",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2233790491962058265",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2377905680037914137",
+            "orbital_slots": 0,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2449963274075842073",
+            "orbital_slots": 0,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2485992071094806041",
+            "orbital_slots": 3,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2522020868113770009",
+            "orbital_slots": 1,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2558049665132733977",
+            "orbital_slots": 0,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2522020868113770009",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2594078462151697945",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2630107259170661913",
+            "orbital_slots": 3,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2666136056189625881",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2810251244265481753",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "belt:2390557064870649594",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": false,
+            "is_ringed": true,
+            "is_belt": true,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "has_rings": true
+            }
+          },
+          {
+            "body_ref": "belt:4109453834225151252",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": false,
+            "is_ringed": true,
+            "is_belt": true,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "has_rings": true
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": "pristine",
+          "has_black_hole": false,
+          "has_white_dwarf": false,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "body_ref": "1152926581393139225",
+            "slot_kind": "orbital",
+            "status": "planned",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "5076786292249",
+        "now": {
+          "t2": 0,
+          "t3": 0
+        },
+        "after_plan": {
+          "t2": 0,
+          "t3": 1
+        },
+        "next_port_cost": {
+          "t2": 3,
+          "t3": 6
+        },
+        "steps": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "status": "planned",
+            "view": "after_plan",
+            "result": "OK",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 1,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 0,
+          "COUNTED": 0,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0011": {
+            "id": "RB-0011",
+            "title": "Local body modifiers add economies",
+            "status": "Confirmed",
+            "statement": "Rings (including stars with asteroid belts) add Extraction; organics add Agriculture and Terraforming; geologicals add Extraction and Industrial.",
+            "quote": "\"Has rings (includes stars with asteroid belts)\": \"Extraction\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0013": {
+            "id": "RB-0013",
+            "title": "Volcanism adds 0.4 to the port's own Extraction",
+            "status": "Confirmed",
+            "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+            "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+            "page": 50
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that \u201cboosting\u201d entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and \u201cdecreasing\u201d entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [],
+          "after_plan": [
+            {
+              "site_id": "port-start-preview",
+              "body_ref": "1152926581393139225",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Extraction",
+                  "strength": 1.8,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [
+                        {
+                          "condition": "system_major_or_pristine_resources",
+                          "delta": 0.4
+                        },
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 1.8,
+                      "source_site_ids": ["port-start-preview"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0011",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Industrial",
+                  "strength": 1.4,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [
+                        {
+                          "condition": "system_major_or_pristine_resources",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 1.4,
+                      "source_site_ids": ["port-start-preview"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0011",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": []
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "tonnes": 70533,
+            "later_tonnes": 53723,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "tonnes": 19436
+              },
+              {
+                "symbol": "cmmcomposite",
+                "name": "CMM Composite",
+                "tonnes": 14241
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "tonnes": 12555
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "tonnes": 11660
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "tonnes": 4976
+              },
+              {
+                "symbol": "water",
+                "name": "Water",
+                "tonnes": 2209
+              },
+              {
+                "symbol": "ceramiccomposites",
+                "name": "Ceramic Composites",
+                "tonnes": 1327
+              },
+              {
+                "symbol": "polymers",
+                "name": "Polymers",
+                "tonnes": 1166
+              },
+              {
+                "symbol": "insulatingmembrane",
+                "name": "Insulating Membrane",
+                "tonnes": 824
+              },
+              {
+                "symbol": "copper",
+                "name": "Copper",
+                "tonnes": 764
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "tonnes": 342
+              },
+              {
+                "symbol": "foodcartridges",
+                "name": "Food Cartridges",
+                "tonnes": 242
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "tonnes": 221
+              },
+              {
+                "symbol": "computercomponents",
+                "name": "Computer Components",
+                "tonnes": 205
+              },
+              {
+                "symbol": "fruitandvegetables",
+                "name": "Fruit and Vegetables",
+                "tonnes": 145
+              },
+              {
+                "symbol": "waterpurifiers",
+                "name": "Water Purifiers",
+                "tonnes": 105
+              },
+              {
+                "symbol": "powergenerators",
+                "name": "Power Generators",
+                "tonnes": 65
+              },
+              {
+                "symbol": "medicaldiagnosticequipment",
+                "name": "Medical Diagnostic Equipment",
+                "tonnes": 25
+              },
+              {
+                "symbol": "nonlethalweapons",
+                "name": "Non-Lethal Weapons",
+                "tonnes": 25
+              }
+            ]
+          },
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": 0.0,
+            "tech_level": 0.0,
+            "wealth": 0.0,
+            "standard_of_living": 0.0,
+            "development_level": 0.0
+          },
+          "after_plan": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 3.0,
+            "standard_of_living": 3.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    },
+    "A Belt": {
+      "body_ref": "belt:4109453834225151252",
+      "facility_id": "asteroid_base",
+      "request": {
+        "system_id64": "5076786292249",
+        "bodies": [
+          {
+            "body_ref": "5076786292249",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "other_star",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "216177858900076057",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "252206655919040025",
+            "orbital_slots": 1,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "288235452938003993",
+            "orbital_slots": 2,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "324264249956967961",
+            "orbital_slots": 2,
+            "surface_slots": 3,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "high_metal_content_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "360293046975931929",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "396321843994895897",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "432350641013859865",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "468379438032823833",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "504408235051787801",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "540437032070751769",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "water_world",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "576465829089715737",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "rocky_ice_body",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "972782596298319385",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1080868987355211289",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1116897784374175257",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1152926581393139225",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1188955378412103193",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1224984175431067161",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1261012972450031129",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1297041769468995097",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "972782596298319385",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1513214551582778905",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1549243348601742873",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1585272145620706841",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1621300942639670809",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1657329739658634777",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1693358536677598745",
+            "orbital_slots": 1,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1513214551582778905",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1801444927734490649",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1837473724753454617",
+            "orbital_slots": 2,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "1945560115810346521",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "1981588912829310489",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2017617709848274457",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2053646506867238425",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2089675303886202393",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2125704100905166361",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": null,
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2161732897924130329",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2197761694943094297",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "1837473724753454617",
+              "in_binary_pair": true,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2233790491962058265",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": true,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2305848085999986201",
+            "orbital_slots": 1,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2233790491962058265",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2341876883018950169",
+            "orbital_slots": 2,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2233790491962058265",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2377905680037914137",
+            "orbital_slots": 0,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2449963274075842073",
+            "orbital_slots": 0,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2485992071094806041",
+            "orbital_slots": 3,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2522020868113770009",
+            "orbital_slots": 1,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2558049665132733977",
+            "orbital_slots": 0,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2522020868113770009",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 2,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2594078462151697945",
+            "orbital_slots": 2,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2630107259170661913",
+            "orbital_slots": 3,
+            "surface_slots": 1,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "2377905680037914137",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "2666136056189625881",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": true,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": true,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "2810251244265481753",
+            "orbital_slots": 1,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "gas_giant",
+              "parent_ref": "5076786292249",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "belt:2390557064870649594",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": false,
+            "is_ringed": true,
+            "is_belt": true,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "has_rings": true
+            }
+          },
+          {
+            "body_ref": "belt:4109453834225151252",
+            "orbital_slots": 1,
+            "surface_slots": 0,
+            "is_landable": false,
+            "is_ringed": true,
+            "is_belt": true,
+            "economy": {
+              "kind": null,
+              "parent_ref": "5076786292249",
+              "has_rings": true
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": "pristine",
+          "has_black_hole": false,
+          "has_white_dwarf": false,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "asteroid_base",
+            "body_ref": "belt:4109453834225151252",
+            "slot_kind": "orbital",
+            "status": "planned",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "5076786292249",
+        "now": {
+          "t2": 0,
+          "t3": 0
+        },
+        "after_plan": {
+          "t2": 0,
+          "t3": 1
+        },
+        "next_port_cost": {
+          "t2": 3,
+          "t3": 6
+        },
+        "steps": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "asteroid_base",
+            "status": "planned",
+            "view": "after_plan",
+            "result": "OK",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 1,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 0,
+          "COUNTED": 0,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0009": {
+            "id": "RB-0009",
+            "title": "Colony-type and specialised ports",
+            "status": "Likely",
+            "statement": "Colony-type ports take their economy from the local body (RB-0010) and its modifiers (RB-0011). Specialised ports instead start their own economy at a fixed baseline strength: 0.5 for the planetary Industrial and Scientific outposts, 1.0 for the orbital Industrial, Scientific and Military outposts and the Asteroid Base. They ignore the local body's own economies, but that economy takes the boosts and decreases of its body and its system like any other port's own economy (RB-0018, RB-0028), and they are affected by strong and weak links as usual.",
+            "quote": "Assigned a baseline economic strength value of 0.5 (industrial/scientific ground ports)",
+            "page": 48
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that \u201cboosting\u201d entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and \u201cdecreasing\u201d entails a -0.4 malus",
+            "page": 57
+          }
+        },
+        "economies": {
+          "now": [],
+          "after_plan": [
+            {
+              "site_id": "port-start-preview",
+              "body_ref": "belt:4109453834225151252",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Extraction",
+                  "strength": 1.4,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [
+                        {
+                          "condition": "system_major_or_pristine_resources",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 1.4,
+                      "source_site_ids": ["port-start-preview"],
+                      "via_site_id": null,
+                      "rule_ids": ["RB-0009", "RB-0018", "RB-0019"],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_body_kind",
+              "site_id": null,
+              "body_ref": "belt:4109453834225151252",
+              "message": "Body kind is unknown; no inherited own economies."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "belt:4109453834225151252",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "belt:4109453834225151252",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_volcanism",
+              "site_id": null,
+              "body_ref": "belt:4109453834225151252",
+              "message": "Volcanism is unknown; no volcanism modifier applied."
+            },
+            {
+              "code": "unknown_tidal_lock",
+              "site_id": null,
+              "body_ref": "belt:4109453834225151252",
+              "message": "Tidal lock is unknown; treated as false."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": {
+            "site_id": "port-start-preview",
+            "facility_id": "asteroid_base",
+            "tonnes": 70533,
+            "later_tonnes": 53723,
+            "goods": [
+              {
+                "symbol": "steel",
+                "name": "Steel",
+                "tonnes": 19436
+              },
+              {
+                "symbol": "cmmcomposite",
+                "name": "CMM Composite",
+                "tonnes": 14241
+              },
+              {
+                "symbol": "aluminium",
+                "name": "Aluminium",
+                "tonnes": 12555
+              },
+              {
+                "symbol": "titanium",
+                "name": "Titanium",
+                "tonnes": 11660
+              },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "tonnes": 4976
+              },
+              {
+                "symbol": "water",
+                "name": "Water",
+                "tonnes": 2209
+              },
+              {
+                "symbol": "ceramiccomposites",
+                "name": "Ceramic Composites",
+                "tonnes": 1327
+              },
+              {
+                "symbol": "polymers",
+                "name": "Polymers",
+                "tonnes": 1166
+              },
+              {
+                "symbol": "insulatingmembrane",
+                "name": "Insulating Membrane",
+                "tonnes": 824
+              },
+              {
+                "symbol": "copper",
+                "name": "Copper",
+                "tonnes": 764
+              },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "tonnes": 342
+              },
+              {
+                "symbol": "foodcartridges",
+                "name": "Food Cartridges",
+                "tonnes": 242
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "tonnes": 221
+              },
+              {
+                "symbol": "computercomponents",
+                "name": "Computer Components",
+                "tonnes": 205
+              },
+              {
+                "symbol": "fruitandvegetables",
+                "name": "Fruit and Vegetables",
+                "tonnes": 145
+              },
+              {
+                "symbol": "waterpurifiers",
+                "name": "Water Purifiers",
+                "tonnes": 105
+              },
+              {
+                "symbol": "powergenerators",
+                "name": "Power Generators",
+                "tonnes": 65
+              },
+              {
+                "symbol": "medicaldiagnosticequipment",
+                "name": "Medical Diagnostic Equipment",
+                "tonnes": 25
+              },
+              {
+                "symbol": "nonlethalweapons",
+                "name": "Non-Lethal Weapons",
+                "tonnes": 25
+              }
+            ]
+          },
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": 0.0,
+            "tech_level": 0.0,
+            "wealth": 0.0,
+            "standard_of_living": 0.0,
+            "development_level": 0.0
+          },
+          "after_plan": {
+            "security": -1.0,
+            "tech_level": 3.0,
+            "wealth": 5.0,
+            "standard_of_living": -4.0,
+            "development_level": 7.0
+          }
+        }
+      }
+    }
+  }
+}

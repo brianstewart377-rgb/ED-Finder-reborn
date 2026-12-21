@@ -554,6 +554,14 @@ describe('What a visitor does', () => {
     cy.intercept('GET', '/api/v1/plan/catalogue', {
       fixture: 'journeys/plan-catalogue.json',
     });
+    // The card of the body picked below asks Plan's check what a Coriolis
+    // there would start with. The answer is the one Plan's own evaluate route
+    // gave, run in-process on 21 December 2026, to the very question the card
+    // asks (the system's recorded bodies above, and the port alone). An empty
+    // plan asks the check nothing else.
+    cy.intercept('POST', '/api/v1/plan/evaluate', {
+      fixture: 'journeys/lp-634-1/plan-port-start.json',
+    });
     visit(`/plan?system=${LP_634_1}`);
 
     cy.contains('h1', 'LP 634-1');
@@ -600,6 +608,9 @@ describe('What a visitor does', () => {
     // as the small + in its row.
     cy.contains('button', 'Add a build here').should('not.exist');
     cy.get('[data-plan-body]').first().find('.body-name').click();
+    // Its card opens beside the layout, with what a port there would start
+    // with.
+    cy.contains('[data-plan-body-card]', 'If a Coriolis were built here');
     cy.contains('button', 'Add a build here').click();
     cy.get('.facility-picker-dialog')
       .should('be.visible')

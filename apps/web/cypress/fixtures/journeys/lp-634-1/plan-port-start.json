@@ -1,0 +1,326 @@
+{
+  "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+  "system_id64": "6131166483162",
+  "now": {
+    "t2": 0,
+    "t3": 0
+  },
+  "after_plan": {
+    "t2": 0,
+    "t3": 1
+  },
+  "next_port_cost": {
+    "t2": 3,
+    "t3": 6
+  },
+  "steps": [
+    {
+      "site_id": "port-start-preview",
+      "facility_id": "coriolis_station",
+      "status": "planned",
+      "view": "after_plan",
+      "result": "NEEDS_INFO",
+      "counted_port_number": null,
+      "cost_t2": 0,
+      "cost_t3": 0,
+      "reward_t2": 0,
+      "reward_t3": 1,
+      "t2_before": 0,
+      "t3_before": 0,
+      "t2_after": 0,
+      "t3_after": 1,
+      "reasons": ["SLOTS_UNKNOWN"],
+      "rule_ids": ["RB-0004"],
+      "payers": []
+    }
+  ],
+  "plan_checks": [],
+  "summary": {
+    "OK": 0,
+    "BLOCKED": 0,
+    "NEEDS_INFO": 1,
+    "COUNTED": 0,
+    "IGNORED": 0
+  },
+  "explanations": {
+    "RB-0004": {
+      "id": "RB-0004",
+      "title": "The Primary Port is outside the escalation and needs no construction points",
+      "status": "Extracted",
+      "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+      "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+      "page": 27
+    },
+    "RB-0010": {
+      "id": "RB-0010",
+      "title": "Base inheritable economies by local body",
+      "status": "Confirmed",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+      "page": null
+    },
+    "RB-0012": {
+      "id": "RB-0012",
+      "title": "Body economies and modifiers do not stack",
+      "status": "Confirmed",
+      "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+      "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+      "page": 50
+    },
+    "RB-0018": {
+      "id": "RB-0018",
+      "title": "Strong link modifiers by economy",
+      "status": "Likely",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+      "page": 55
+    },
+    "RB-0019": {
+      "id": "RB-0019",
+      "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+      "status": "Extracted",
+      "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+      "quote": "it would appear that \u201cboosting\u201d entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and \u201cdecreasing\u201d entails a -0.4 malus",
+      "page": 57
+    },
+    "RB-0027": {
+      "id": "RB-0027",
+      "title": "Bodies that cannot carry geological or biological overrides",
+      "status": "Extracted",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "quote": "Note: Gas Giants cannot have geological or biological overrides",
+      "page": 70
+    },
+    "RB-0028": {
+      "id": "RB-0028",
+      "title": "Modifiers also apply to a port's own economies",
+      "status": "Confirmed",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+      "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+      "page": 2
+    }
+  },
+  "economies": {
+    "now": [],
+    "after_plan": [
+      {
+        "site_id": "port-start-preview",
+        "body_ref": "6131166483162",
+        "role": "main",
+        "supports": null,
+        "economies": [
+          {
+            "name": "Tourism",
+            "strength": 1.4,
+            "items": [
+              {
+                "kind": "own",
+                "base": 1.0,
+                "modifiers": [
+                  {
+                    "condition": "system_with_white_dwarf",
+                    "delta": 0.4
+                  }
+                ],
+                "floored": false,
+                "value": 1.4,
+                "source_site_ids": ["port-start-preview"],
+                "via_site_id": null,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "count": null
+              }
+            ]
+          },
+          {
+            "name": "HighTech",
+            "strength": 1.0,
+            "items": [
+              {
+                "kind": "own",
+                "base": 1.0,
+                "modifiers": [],
+                "floored": false,
+                "value": 1.0,
+                "source_site_ids": ["port-start-preview"],
+                "via_site_id": null,
+                "rule_ids": [
+                  "RB-0010",
+                  "RB-0012",
+                  "RB-0027",
+                  "RB-0028",
+                  "RB-0018",
+                  "RB-0019"
+                ],
+                "count": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "notes": [
+      {
+        "code": "unknown_reserve",
+        "site_id": null,
+        "body_ref": null,
+        "message": "System reserve is unknown; no resource modifier applied."
+      },
+      {
+        "code": "unknown_geological_signals",
+        "site_id": null,
+        "body_ref": "6131166483162",
+        "message": "Geological signals are unknown; treated as zero."
+      },
+      {
+        "code": "unknown_biological_signals",
+        "site_id": null,
+        "body_ref": "6131166483162",
+        "message": "Biological signals are unknown; treated as zero."
+      },
+      {
+        "code": "unknown_volcanism",
+        "site_id": null,
+        "body_ref": "6131166483162",
+        "message": "Volcanism is unknown; no volcanism modifier applied."
+      },
+      {
+        "code": "unknown_tidal_lock",
+        "site_id": null,
+        "body_ref": "6131166483162",
+        "message": "Tidal lock is unknown; treated as false."
+      }
+    ]
+  },
+  "cargo": {
+    "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+    "first_port": {
+      "site_id": "port-start-preview",
+      "facility_id": "coriolis_station",
+      "tonnes": 70533,
+      "later_tonnes": 53723,
+      "goods": [
+        {
+          "symbol": "steel",
+          "name": "Steel",
+          "tonnes": 19436
+        },
+        {
+          "symbol": "cmmcomposite",
+          "name": "CMM Composite",
+          "tonnes": 14241
+        },
+        {
+          "symbol": "aluminium",
+          "name": "Aluminium",
+          "tonnes": 12555
+        },
+        {
+          "symbol": "titanium",
+          "name": "Titanium",
+          "tonnes": 11660
+        },
+        {
+          "symbol": "liquidoxygen",
+          "name": "Liquid oxygen",
+          "tonnes": 4976
+        },
+        {
+          "symbol": "water",
+          "name": "Water",
+          "tonnes": 2209
+        },
+        {
+          "symbol": "ceramiccomposites",
+          "name": "Ceramic Composites",
+          "tonnes": 1327
+        },
+        {
+          "symbol": "polymers",
+          "name": "Polymers",
+          "tonnes": 1166
+        },
+        {
+          "symbol": "insulatingmembrane",
+          "name": "Insulating Membrane",
+          "tonnes": 824
+        },
+        {
+          "symbol": "copper",
+          "name": "Copper",
+          "tonnes": 764
+        },
+        {
+          "symbol": "superconductors",
+          "name": "Superconductors",
+          "tonnes": 342
+        },
+        {
+          "symbol": "foodcartridges",
+          "name": "Food Cartridges",
+          "tonnes": 242
+        },
+        {
+          "symbol": "semiconductors",
+          "name": "Semiconductors",
+          "tonnes": 221
+        },
+        {
+          "symbol": "computercomponents",
+          "name": "Computer Components",
+          "tonnes": 205
+        },
+        {
+          "symbol": "fruitandvegetables",
+          "name": "Fruit and Vegetables",
+          "tonnes": 145
+        },
+        {
+          "symbol": "waterpurifiers",
+          "name": "Water Purifiers",
+          "tonnes": 105
+        },
+        {
+          "symbol": "powergenerators",
+          "name": "Power Generators",
+          "tonnes": 65
+        },
+        {
+          "symbol": "medicaldiagnosticequipment",
+          "name": "Medical Diagnostic Equipment",
+          "tonnes": 25
+        },
+        {
+          "symbol": "nonlethalweapons",
+          "name": "Non-Lethal Weapons",
+          "tonnes": 25
+        }
+      ]
+    },
+    "tonnes": 0,
+    "goods": [],
+    "sites": []
+  },
+  "stats": {
+    "now": {
+      "security": 0.0,
+      "tech_level": 0.0,
+      "wealth": 0.0,
+      "standard_of_living": 0.0,
+      "development_level": 0.0
+    },
+    "after_plan": {
+      "security": -2.0,
+      "tech_level": 2.0,
+      "wealth": 3.0,
+      "standard_of_living": 3.0,
+      "development_level": 3.0
+    }
+  }
+}
