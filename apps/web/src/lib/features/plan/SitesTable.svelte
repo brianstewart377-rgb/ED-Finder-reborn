@@ -26,7 +26,7 @@
   } from './model';
   import PlanIcon from './PlanIcon.svelte';
   import { restatesStatus, resultLabel } from './presentation';
-  import { facilityOptionLabel } from './facility-names';
+  import { facilityName, facilityOptionLabel } from './facility-names';
   import { STATUS_LABELS } from './site-card';
   import {
     DEFAULT_SITES_SORT,
@@ -84,12 +84,50 @@
     'complete',
     'demolished',
   ];
-  const COLUMNS: { key: SitesSortKey; label: string }[] = [
-    { key: 'body', label: 'Body' },
-    { key: 'name', label: 'Name' },
-    { key: 'facility', label: 'Facility' },
-    { key: 'status', label: 'Status' },
+  /** The headings a member can sort by. */
+  const SORT_LABELS: Record<SitesSortKey, string> = {
+    body: 'Body',
+    name: 'Name',
+    facility: 'Facility',
+    status: 'Status',
+  };
+  type Column = SitesSortKey | 'step' | 'result' | 'points' | 'remove';
+  /** At a desk: each build by its body, as on Raven Colonial. */
+  const DESK_COLUMNS: Column[] = [
+    'step',
+    'body',
+    'name',
+    'facility',
+    'status',
+    'result',
+    'points',
+    'remove',
   ];
+  /** On a phone the first screen holds what a member changes most: the
+   * step, name, facility and status. The rest follow, off to the side. */
+  const PHONE_COLUMNS: Column[] = [
+    'step',
+    'name',
+    'facility',
+    'status',
+    'body',
+    'result',
+    'points',
+    'remove',
+  ];
+  function sortable(column: Column): column is SitesSortKey {
+    return column in SORT_LABELS;
+  }
+  let phone = $state(false);
+  $effect(() => {
+    const query = window.matchMedia?.('(min-width: 641px)');
+    if (!query) return;
+    const update = () => (phone = !query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  });
+  const columns = $derived(phone ? PHONE_COLUMNS : DESK_COLUMNS);
   let sort = $state(DEFAULT_SITES_SORT);
   let editing = $state<string | null>(null);
   let draft = $state('');
@@ -120,10 +158,14 @@
     }),
   );
 
+  /** What the facility is called here, as in the picker: "Military outpost". */
+  function facilityWords(site: PlannerSite): string {
+    const facility = facilityById.get(site.facility_id);
+    return facility ? facilityName(facility, facilities) : site.facility_id;
+  }
+
   function siteName(site: PlannerSite): string {
-    return (
-      site.name || facilityById.get(site.facility_id)?.name || site.facility_id
-    );
+    return site.name || facilityWords(site);
   }
 
   function facilityOptions(site: PlannerSite, index: number): PlanFacilityV1[] {
@@ -237,34 +279,47 @@
         </caption>
         <thead>
           <tr>
-            <th scope="col" class="col-step">Step</th>
-            {#each COLUMNS as column (column.key)}
-              <th
-                scope="col"
-                aria-sort={sort.key === column.key
-                  ? sort.descending
-                    ? 'descending'
-                    : 'ascending'
-                  : undefined}
-              >
-                <button
-                  type="button"
-                  class="sort-button"
-                  title={`Sort by ${column.label.toLowerCase()}`}
-                  onclick={() => sortBy(column.key)}
-                  >{column.label}<span class="sort-caret" aria-hidden="true"
-                    >{sort.key === column.key
-                      ? sort.descending
-                        ? '▼'
-                        : '▲'
-                      : ''}</span
-                  ></button
+            {#each columns as column (column)}
+              {#if column === 'step'}
+                <th scope="col" class="col-step">Step</th>
+              {:else if sortable(column)}
+                <th
+                  scope="col"
+                  data-column={column}
+                  aria-sort={sort.key === column
+                    ? sort.descending
+                      ? 'descending'
+                      : 'ascending'
+                    : undefined}
                 >
-              </th>
+                  <button
+                    type="button"
+                    class="sort-button"
+                    title={`Sort by ${SORT_LABELS[column].toLowerCase()}`}
+                    onclick={() => sortBy(column)}
+                    >{SORT_LABELS[column]}<span
+                      class="sort-caret"
+                      aria-hidden="true"
+                      >{sort.key === column
+                        ? sort.descending
+                          ? '▼'
+                          : '▲'
+                        : ''}</span
+                    ></button
+                  >
+                </th>
+              {:else if column === 'result'}
+                <th scope="col" data-column="result">Result</th>
+              {:else if column === 'points'}
+                <th scope="col" class="col-points" data-column="points"
+                  >Points</th
+                >
+              {:else}
+                <th scope="col" data-column="remove"
+                  ><span class="plan-sr-only">Remove</span></th
+                >
+              {/if}
             {/each}
-            <th scope="col">Result</th>
-            <th scope="col" class="col-points">Points</th>
-            <th scope="col"><span class="plan-sr-only">Remove</span></th>
           </tr>
         </thead>
         <tbody>
@@ -286,210 +341,229 @@
               class:selected={chosen}
               data-plan-row={site.site_id}
             >
-              <td class="col-step">
-                <button
-                  type="button"
-                  class="sites-step"
-                  aria-label={`Step ${index + 1}${index === 0 ? ', Primary Port' : ''}: open its card`}
-                  title="Open its card"
-                  aria-pressed={chosen}
-                  onclick={() => onselectsite(site.site_id)}
-                  >{#if index === 0}<span aria-hidden="true">★</span
-                    >{/if}{index + 1}</button
-                >
-              </td>
-              <td class="col-body">
-                <select
-                  aria-label={`Body for step ${index + 1}`}
-                  value={site.body_ref ?? ''}
-                  disabled={locks?.body ?? false}
-                  title={locks?.body ? PRIMARY_PORT_PROTECTION : undefined}
-                  aria-describedby={locks?.body
-                    ? `${id}-protection`
-                    : undefined}
-                  onchange={(event) =>
-                    onupdate(site.site_id, {
-                      body_ref: event.currentTarget.value || null,
-                    })}
-                >
-                  {#if nonCurrent}<option value={site.body_ref} disabled
-                      >{locationLabel(
-                        site.body_ref,
-                        locations,
-                        bodies,
-                        systemName,
-                      )}</option
-                    >{/if}
-                  <option value="">Unplaced</option>
-                  {#each bodyOptions(site) as option (option.body_ref)}<option
-                      value={option.body_ref}
-                      >{shortBodyName(option.name, systemName)}</option
-                    >{/each}
-                </select>
-              </td>
-              <th scope="row">
-                {#if editing === site.site_id}
-                  <div class="name-edit">
-                    <input
-                      bind:value={draft}
-                      maxlength="64"
-                      aria-label={`Name for step ${index + 1}`}
-                      placeholder={facility?.name ?? site.facility_id}
-                      data-name-input={site.site_id}
-                      onkeydown={(event) => nameKeydown(event, site)}
-                    />
+              {#each columns as column (column)}
+                {#if column === 'step'}
+                  <td class="col-step">
                     <button
                       type="button"
-                      aria-label="Save the name"
-                      title="Save the name"
-                      onclick={() => stopEditing(site, true)}
-                      ><span aria-hidden="true">✓</span></button
-                    >
-                    <button
-                      type="button"
-                      aria-label="Cancel"
-                      title="Cancel"
-                      onclick={() => stopEditing(site, false)}
-                      ><span aria-hidden="true">✕</span></button
-                    >
-                  </div>
-                {:else}
-                  <div class="name-cell">
-                    <button
-                      type="button"
-                      class="sites-name"
-                      class:unnamed={!site.name}
+                      class="sites-step"
+                      aria-label={`Step ${index + 1}${index === 0 ? ', Primary Port' : ''}: open its card`}
                       title="Open its card"
                       aria-pressed={chosen}
-                      data-plan-tile={site.site_id}
-                      onclick={() => onselectsite(site.site_id)}>{title}</button
+                      onclick={() => onselectsite(site.site_id)}
+                      >{#if index === 0}<span aria-hidden="true">★</span
+                        >{/if}{index + 1}</button
                     >
-                    <button
-                      type="button"
-                      class="sites-rename"
-                      aria-label={`Change the name of step ${index + 1}`}
-                      title="Change the name"
-                      data-rename={site.site_id}
-                      onclick={() => startEditing(site)}
-                      ><span aria-hidden="true">✎</span></button
-                    >
-                  </div>
-                {/if}
-              </th>
-              <td>
-                <div class="facility-cell">
-                  <span class="slot-kind" title={slotWord}
-                    ><PlanIcon kind={site.slot_kind} /><span
-                      class="plan-sr-only">{slotWord}</span
-                    ></span
-                  >{#if square}<span
-                      class="economy-square"
-                      class:stale
-                      role="img"
-                      aria-label={square.label}
-                      title={square.label}
-                      data-economy={square.name}
-                      style:--economy-colour={economyColour(square.name)}
-                    ></span>{/if}
-                  <select
-                    aria-label={`Facility for step ${index + 1}`}
-                    value={site.facility_id}
-                    disabled={locks?.facility ?? false}
-                    title={locks?.facility
-                      ? PRIMARY_PORT_PROTECTION
-                      : undefined}
-                    aria-describedby={locks?.facility
-                      ? `${id}-protection`
-                      : undefined}
-                    onchange={(event) => {
-                      const picked = facilityById.get(
-                        event.currentTarget.value,
-                      );
-                      if (picked)
+                  </td>
+                {:else if column === 'body'}
+                  <td class="col-body">
+                    <select
+                      aria-label={`Body for step ${index + 1}`}
+                      value={site.body_ref ?? ''}
+                      disabled={locks?.body ?? false}
+                      title={locks?.body ? PRIMARY_PORT_PROTECTION : undefined}
+                      aria-describedby={locks?.body
+                        ? `${id}-protection`
+                        : undefined}
+                      onchange={(event) =>
                         onupdate(site.site_id, {
-                          facility_id: picked.id,
-                          slot_kind: facilitySlotKind(picked),
-                        });
-                    }}
-                  >
-                    {#if !options.some((option) => option.id === site.facility_id)}<option
-                        value={site.facility_id}
-                        disabled
-                        >{facility
-                          ? facilityOptionLabel(facility, facilities)
-                          : site.facility_id} — choose one that fits</option
-                      >{/if}
-                    {#each ['orbital', 'surface'] as kind (kind)}
-                      {@const group = options.filter(
-                        (option) => facilitySlotKind(option) === kind,
-                      )}
-                      {#if group.length}
-                        <optgroup
-                          label={kind === 'orbital' ? 'Orbital' : 'Surface'}
+                          body_ref: event.currentTarget.value || null,
+                        })}
+                    >
+                      {#if nonCurrent}<option value={site.body_ref} disabled
+                          >{locationLabel(
+                            site.body_ref,
+                            locations,
+                            bodies,
+                            systemName,
+                          )}</option
+                        >{/if}
+                      <option value="">Unplaced</option>
+                      {#each bodyOptions(site) as option (option.body_ref)}<option
+                          value={option.body_ref}
+                          >{shortBodyName(option.name, systemName)}</option
+                        >{/each}
+                    </select>
+                  </td>
+                {:else if column === 'name'}
+                  <th scope="row" class="col-name">
+                    {#if editing === site.site_id}
+                      <div class="name-edit">
+                        <input
+                          bind:value={draft}
+                          maxlength="64"
+                          aria-label={`Name for step ${index + 1}`}
+                          placeholder={facilityWords(site)}
+                          data-name-input={site.site_id}
+                          onkeydown={(event) => nameKeydown(event, site)}
+                        />
+                        <button
+                          type="button"
+                          aria-label="Save the name"
+                          title="Save the name"
+                          onclick={() => stopEditing(site, true)}
+                          ><span aria-hidden="true">✓</span></button
                         >
-                          {#each group as option (option.id)}<option
-                              value={option.id}
-                              >{facilityOptionLabel(option, facilities)}</option
-                            >{/each}
-                        </optgroup>
-                      {/if}
-                    {/each}
-                  </select>
-                </div>
-              </td>
-              <td>
-                <select
-                  aria-label={`Status for step ${index + 1}`}
-                  value={site.status}
-                  disabled={locks?.status ?? false}
-                  title={locks?.status ? PRIMARY_PORT_PROTECTION : undefined}
-                  aria-describedby={locks?.status
-                    ? `${id}-protection`
-                    : undefined}
-                  onchange={(event) =>
-                    onupdate(site.site_id, {
-                      status: event.currentTarget
-                        .value as PlannerSite['status'],
-                    })}
-                >
-                  {#each locks?.allowedStatuses ?? STATUSES as status (status)}<option
-                      value={status}>{STATUS_LABELS[status]}</option
-                    >{/each}
-                </select>
-              </td>
-              <td
-                class="col-result"
-                class:stale={stale && !!step}
-                data-result={step?.result}
-              >
-                {#if !step}<span class="plan-muted">Not checked yet</span
-                  >{:else if restatesStatus(site.status, step.result)}<span
-                    aria-hidden="true">–</span
-                  ><span class="plan-sr-only">{resultLabel[step.result]}</span
-                  >{:else}<PlanIcon kind={step.result} />
-                  {resultLabel[step.result]}{/if}
-              </td>
-              <td class="col-points" class:stale={stale && !!step}>
-                {#if step}{@const shown = stepPoints(step)}<span
-                    aria-hidden="true">{shown.shown}</span
-                  ><span class="plan-sr-only">{shown.said}</span>{/if}
-              </td>
-              <td class="col-remove">
-                {#if locks}<span
-                    class="plan-muted"
-                    title={PRIMARY_PORT_PROTECTION}
-                    ><span aria-hidden="true">–</span><span class="plan-sr-only"
-                      >The Primary Port can't be removed</span
-                    ></span
-                  >{:else}<button
-                    type="button"
-                    class="sites-remove"
-                    aria-label={`Remove step ${index + 1}, ${title}`}
-                    title="Remove this build"
-                    data-remove={site.site_id}
-                    onclick={() => remove(site, index)}>Remove</button
-                  >{/if}
-              </td>
+                        <button
+                          type="button"
+                          aria-label="Cancel"
+                          title="Cancel"
+                          onclick={() => stopEditing(site, false)}
+                          ><span aria-hidden="true">✕</span></button
+                        >
+                      </div>
+                    {:else}
+                      <div class="name-cell">
+                        <button
+                          type="button"
+                          class="sites-name"
+                          class:unnamed={!site.name}
+                          title="Open its card"
+                          aria-pressed={chosen}
+                          data-plan-tile={site.site_id}
+                          onclick={() => onselectsite(site.site_id)}
+                          >{title}</button
+                        >
+                        <button
+                          type="button"
+                          class="sites-rename"
+                          aria-label={`Change the name of step ${index + 1}`}
+                          title="Change the name"
+                          data-rename={site.site_id}
+                          onclick={() => startEditing(site)}
+                          ><span aria-hidden="true">✎</span></button
+                        >
+                      </div>
+                    {/if}
+                  </th>
+                {:else if column === 'facility'}
+                  <td class="col-facility">
+                    <div class="facility-cell">
+                      <span class="slot-kind" title={slotWord}
+                        ><PlanIcon kind={site.slot_kind} /><span
+                          class="plan-sr-only">{slotWord}</span
+                        ></span
+                      >{#if square}<span
+                          class="economy-square"
+                          class:stale
+                          role="img"
+                          aria-label={square.label}
+                          title={square.label}
+                          data-economy={square.name}
+                          style:--economy-colour={economyColour(square.name)}
+                        ></span>{/if}
+                      <select
+                        aria-label={`Facility for step ${index + 1}`}
+                        value={site.facility_id}
+                        disabled={locks?.facility ?? false}
+                        title={locks?.facility
+                          ? PRIMARY_PORT_PROTECTION
+                          : undefined}
+                        aria-describedby={locks?.facility
+                          ? `${id}-protection`
+                          : undefined}
+                        onchange={(event) => {
+                          const picked = facilityById.get(
+                            event.currentTarget.value,
+                          );
+                          if (picked)
+                            onupdate(site.site_id, {
+                              facility_id: picked.id,
+                              slot_kind: facilitySlotKind(picked),
+                            });
+                        }}
+                      >
+                        {#if !options.some((option) => option.id === site.facility_id)}<option
+                            value={site.facility_id}
+                            disabled
+                            >{facility
+                              ? facilityOptionLabel(facility, facilities)
+                              : site.facility_id} — choose one that fits</option
+                          >{/if}
+                        {#each ['orbital', 'surface'] as kind (kind)}
+                          {@const group = options.filter(
+                            (option) => facilitySlotKind(option) === kind,
+                          )}
+                          {#if group.length}
+                            <optgroup
+                              label={kind === 'orbital' ? 'Orbital' : 'Surface'}
+                            >
+                              {#each group as option (option.id)}<option
+                                  value={option.id}
+                                  >{facilityOptionLabel(
+                                    option,
+                                    facilities,
+                                  )}</option
+                                >{/each}
+                            </optgroup>
+                          {/if}
+                        {/each}
+                      </select>
+                    </div>
+                  </td>
+                {:else if column === 'status'}
+                  <td class="col-status">
+                    <select
+                      aria-label={`Status for step ${index + 1}`}
+                      value={site.status}
+                      disabled={locks?.status ?? false}
+                      title={locks?.status
+                        ? PRIMARY_PORT_PROTECTION
+                        : undefined}
+                      aria-describedby={locks?.status
+                        ? `${id}-protection`
+                        : undefined}
+                      onchange={(event) =>
+                        onupdate(site.site_id, {
+                          status: event.currentTarget
+                            .value as PlannerSite['status'],
+                        })}
+                    >
+                      {#each locks?.allowedStatuses ?? STATUSES as status (status)}<option
+                          value={status}>{STATUS_LABELS[status]}</option
+                        >{/each}
+                    </select>
+                  </td>
+                {:else if column === 'result'}
+                  <td
+                    class="col-result"
+                    class:stale={stale && !!step}
+                    data-result={step?.result}
+                  >
+                    {#if !step}<span class="plan-muted">Not checked yet</span
+                      >{:else if restatesStatus(site.status, step.result)}<span
+                        aria-hidden="true">–</span
+                      ><span class="plan-sr-only"
+                        >{resultLabel[step.result]}</span
+                      >{:else}<PlanIcon kind={step.result} />
+                      {resultLabel[step.result]}{/if}
+                  </td>
+                {:else if column === 'points'}
+                  <td class="col-points" class:stale={stale && !!step}>
+                    {#if step}{@const shown = stepPoints(step)}<span
+                        aria-hidden="true">{shown.shown}</span
+                      ><span class="plan-sr-only">{shown.said}</span>{/if}
+                  </td>
+                {:else}
+                  <td class="col-remove">
+                    {#if locks}<span
+                        class="plan-muted"
+                        title={PRIMARY_PORT_PROTECTION}
+                        ><span aria-hidden="true">–</span><span
+                          class="plan-sr-only"
+                          >The Primary Port can't be removed</span
+                        ></span
+                      >{:else}<button
+                        type="button"
+                        class="sites-remove"
+                        aria-label={`Remove step ${index + 1}, ${title}`}
+                        title="Remove this build"
+                        data-remove={site.site_id}
+                        onclick={() => remove(site, index)}>Remove</button
+                      >{/if}
+                  </td>
+                {/if}
+              {/each}
             </tr>
           {/each}
         </tbody>
@@ -646,6 +720,16 @@
   }
   :global(.plan-workspace) .sites-table .col-body select {
     max-width: 11rem;
+  }
+  /* On a phone, the name and facility stay narrow enough for the status to
+     be on the first screen too. */
+  @media (max-width: 640px) {
+    :global(.plan-workspace) .sites-name {
+      max-width: 8.5rem;
+    }
+    :global(.plan-workspace) .sites-table .col-facility select {
+      max-width: 9.5rem;
+    }
   }
   .name-cell,
   .name-edit,

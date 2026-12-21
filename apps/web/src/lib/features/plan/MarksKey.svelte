@@ -1,0 +1,247 @@
+<script lang="ts">
+  // "What the marks mean", under System layout's heading: every mark a
+  // body's line and a build's line can show, in words. Each mark means one
+  // thing on this page (✗ is Blocked; Demolished is a struck-out circle).
+  import { ECONOMY_COLOURS, economyWords } from './economy-presentation';
+  import PlanIcon from './PlanIcon.svelte';
+  import { resultLabel } from './presentation';
+  import { STATUS_LABELS } from './site-card';
+
+  let { hidden = false }: { hidden?: boolean } = $props();
+
+  /** Each economy colour once, with the economies drawn in it. */
+  const colours: { colour: string; names: string[] }[] = [];
+  for (const [name, colour] of Object.entries(ECONOMY_COLOURS)) {
+    const words = economyWords(name);
+    const entry = colours.find((item) => item.colour === colour);
+    if (!entry) colours.push({ colour, names: [words] });
+    else if (!entry.names.includes(words)) entry.names.push(words);
+  }
+
+  const STATUS_MARKS = [
+    ['planned', 'Empty circle'],
+    ['building', 'Half-filled circle'],
+    ['complete', 'Filled circle'],
+    ['demolished', 'Struck-out circle'],
+  ] as const;
+  const RESULT_MARKS = [
+    ['OK', 'Tick', "Plan's check finds nothing in its way."],
+    [
+      'BLOCKED',
+      'Cross',
+      'It cannot be built at that step; its line is tinted, and Needs attention says why.',
+    ],
+    [
+      'NEEDS_INFO',
+      'Question mark',
+      'Plan needs to know more about the body or the system to check it.',
+    ],
+  ] as const;
+</script>
+
+<details class="plan-key" {hidden}>
+  <summary>What the marks mean</summary>
+  <h3 class="key-group">On a body's line</h3>
+  <dl>
+    <div>
+      <dt>+</dt>
+      <dd>Add a build on that body</dd>
+    </div>
+    <div>
+      <dt><span aria-hidden="true">◌</span> 0/3</dt>
+      <dd>
+        Orbital slots: used / total. Choose it to enter the total the game's
+        Architect Mode shows; until then the total is ?.
+      </dd>
+    </div>
+    <div>
+      <dt><span aria-hidden="true">◍</span> 0/2</dt>
+      <dd>
+        Surface slots: used / total. "predicted" under it means our guess from
+        the body; choose it to enter the game's number instead. – means none:
+        the body is not landable.
+      </dd>
+    </div>
+    <div>
+      <dt>
+        <PlanIcon kind="landable" /><span class="plan-sr-only"
+          >Arrow down to the ground</span
+        >
+      </dt>
+      <dd>Landable</dd>
+    </div>
+    <div>
+      <dt>A</dt>
+      <dd>Has an atmosphere</dd>
+    </div>
+    <div>
+      <dt>V</dt>
+      <dd>Volcanism</dd>
+    </div>
+    <div>
+      <dt>T</dt>
+      <dd>Terraformable</dd>
+    </div>
+    <div>
+      <dt>
+        <span aria-hidden="true">◎</span><span class="plan-sr-only"
+          >Ring mark</span
+        >
+      </dt>
+      <dd>Rings</dd>
+    </div>
+    <div>
+      <dt>G2, B1</dt>
+      <dd>Geological and biological signals, and how many</dd>
+    </div>
+    <div>
+      <dt>
+        <span class="key-box" aria-hidden="true"></span><span
+          class="plan-sr-only">Dashed box</span
+        >
+      </dt>
+      <dd>
+        The builds on the body: orbital builds first, then surface builds on the
+        shaded part.
+      </dd>
+    </div>
+  </dl>
+  <h3 class="key-group">On a build's line</h3>
+  <dl>
+    <div>
+      <dt>2</dt>
+      <dd>Its step in the build order</dd>
+    </div>
+    <div>
+      <dt>★</dt>
+      <dd>The Primary Port: the first step</dd>
+    </div>
+    <div>
+      <dt>
+        <PlanIcon kind="orbital" /><span class="plan-sr-only">Dotted ring</span>
+      </dt>
+      <dd>An orbital build</dd>
+    </div>
+    <div>
+      <dt>
+        <PlanIcon kind="surface" /><span class="plan-sr-only">Globe</span>
+      </dt>
+      <dd>A surface build</dd>
+    </div>
+    {#each STATUS_MARKS as [status, shape] (status)}
+      <div>
+        <dt>
+          <PlanIcon kind={status} /><span class="plan-sr-only">{shape}</span>
+        </dt>
+        <dd>{STATUS_LABELS[status]}</dd>
+      </div>
+    {/each}
+    {#each RESULT_MARKS as [result, shape, words] (result)}
+      <div>
+        <dt>
+          <PlanIcon kind={result} /><span class="plan-sr-only">{shape}</span>
+        </dt>
+        <dd>{resultLabel[result]}, on a planned build. {words}</dd>
+      </div>
+    {/each}
+    <div>
+      <dt>Tier 2</dt>
+      <dd>The facility's tier: 1, 2 or 3</dd>
+    </div>
+    <div>
+      <dt>
+        <span class="key-square" aria-hidden="true"></span><span
+          class="plan-sr-only">Colour square</span
+        >
+      </dt>
+      <dd>
+        A build's economy: for a port, its strongest economy (Now or After the
+        plan, as the Summary shows); for a facility, the economy it gives out.
+        <ul class="key-colours" aria-label="Economy colours">
+          {#each colours as { colour, names } (colour)}
+            <li>
+              <span
+                class="key-square"
+                style:--economy-colour={colour}
+                aria-hidden="true"
+              ></span>
+              {names.join(' or ')}
+            </li>
+          {/each}
+        </ul>
+      </dd>
+    </div>
+    <div>
+      <dt>
+        <span class="key-bar" aria-hidden="true"></span><span
+          class="plan-sr-only">Bar under a port</span
+        >
+      </dt>
+      <dd>
+        Its economies side by side, each as wide as its share; or, with Charts:
+        Market links, its strong and weak links for each economy (one strong
+        link as wide as eight weak ones). Rest the pointer on a part for its
+        figures; Port economies has them all.
+      </dd>
+    </div>
+  </dl>
+  <p>
+    Rest the pointer on a letter for the body's details. On a belt, the letters
+    are the first letters of its type and its reserves.
+  </p>
+</details>
+
+<style>
+  .key-group {
+    margin: 0.6rem 0 0;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+  dt :global(.plan-icon) {
+    vertical-align: -0.15rem;
+  }
+  .key-square {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--bg-void);
+    border-radius: 2px;
+    background: var(--economy-colour, var(--text-muted));
+  }
+  .key-box {
+    display: inline-block;
+    width: 1.6rem;
+    height: 0.9rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: linear-gradient(transparent 50%, var(--panel-raised) 50%);
+    vertical-align: -0.15rem;
+  }
+  .key-bar {
+    display: inline-block;
+    width: 2.5rem;
+    height: 8px;
+    border-radius: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--text) 0 55%,
+      var(--text-muted) 55% 85%,
+      var(--text-dim) 85%
+    );
+  }
+  .key-colours {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .key-colours li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+  }
+</style>

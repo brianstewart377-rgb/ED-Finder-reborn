@@ -25,6 +25,7 @@
     type PlannerSite,
   } from './model';
   import { resultLabel } from './presentation';
+  import { facilityName as nameOf } from './facility-names';
   import {
     economyColour,
     economyWords,
@@ -40,6 +41,7 @@
     planSystemView,
   } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
+  import MarksKey from './MarksKey.svelte';
   import SlotEditor from './SlotEditor.svelte';
   import FacilityPicker from './FacilityPicker.svelte';
   import SitesTable from './SitesTable.svelte';
@@ -116,11 +118,6 @@
   const id = $props.id();
   const pickerId = `${id}-facility-picker`;
   let pickerTrigger = $state<HTMLButtonElement>();
-  /** The small "+" in each body's row. A body has two ways to add a build:
-   * that "+" and the "Add a build here" button under its builds. Both anchor
-   * the choices to the "+", so they open in the same place and focus comes
-   * back to the same button, which is always there. */
-  let plusButtons = $state<Record<string, HTMLButtonElement | null>>({});
   let pickerPanel = $state<HTMLDivElement>();
   let pickerLayer = $state(30);
   let pickerComponent = $state<{ dismissPreview: () => boolean }>();
@@ -177,6 +174,16 @@
       return;
     ticked = [];
     if (!isShown(ref)) planHideEmptyBodies.set('no');
+  }
+  /** A body chosen in the drawing: the same as pressing its name in the
+   * list (its card opens), and its row is brought into view. */
+  async function openFromDrawing(ref: string): Promise<void> {
+    showBody(ref);
+    (onopenbody ?? onselectbody)(ref);
+    await tick();
+    [...document.querySelectorAll<HTMLElement>('[data-plan-body]')]
+      .find((row) => row.dataset.planBody === ref)
+      ?.scrollIntoView?.({ block: 'nearest' });
   }
   const pickerLocation = $derived(
     tree.find((location) => location.body_ref === picker),
@@ -245,16 +252,18 @@
   function lifecycleLabel(state: string): string {
     return state === 'RETIRED' ? 'retired' : 'missing from the latest data';
   }
-  function features(
-    location: PlannerLocation,
-  ): { marker: string; label: string }[] {
+  type Feature = { marker: string; label: string; icon?: 'landable' };
+  function features(location: PlannerLocation): Feature[] {
     if (location.belt)
       return [location.belt.ring_type, location.belt.reserve]
         .filter((item): item is string => !!item)
         .map((label) => ({ marker: label[0], label }));
     const body = location.body!;
     return [
-      body.is_landable === true ? { marker: 'L', label: 'Landable' } : null,
+      // A drawn mark, not an "L": the picker's "L" is the large pad.
+      body.is_landable === true
+        ? { marker: '', label: 'Landable', icon: 'landable' as const }
+        : null,
       body.has_rings ? { marker: '◎', label: 'Rings' } : null,
       body.geological_signals
         ? {
@@ -278,7 +287,7 @@
       body.atmosphere && body.atmosphere.toLowerCase() !== 'no atmosphere'
         ? { marker: 'A', label: `Atmosphere: ${body.atmosphere}` }
         : null,
-    ].filter((item): item is { marker: string; label: string } => !!item);
+    ].filter((item): item is Feature => !!item);
   }
   function discSize(radius: number | null): number {
     return radius === null
@@ -368,9 +377,9 @@
     }
   }
 
-  /** Whether a click landed on one of the two buttons that open the choices
-   * for a body: the "+" in its row, or "Add a build here" under its builds.
-   * Each opens and closes the choices itself, so neither is "outside". */
+  /** Whether a click landed on the "+" that opens the choices for a body. It
+   * opens and closes the choices itself, so it is not "outside". (The body
+   * card's "Add a build here" presses that same "+".) */
   function isOpenerOf(ref: string, target: Node): boolean {
     return (
       target instanceof Element &&
@@ -436,16 +445,19 @@
 
 <svelte:window onkeydown={pickerKeydown} onclick={outsideClick} />
 
+<!-- A body's builds, in Raven Colonial's box: the orbital builds, then the
+     surface builds on a shaded part. Each line has the ring or globe mark, so
+     neither part needs a heading. -->
 {#snippet siteGroups(sites: PlannerSite[], locationLabel: string)}
   {#each ['orbital', 'surface'] as kind (kind)}
     {@const groupSites = sites.filter((site) => site.slot_kind === kind)}
     {@const groupName = kind === 'orbital' ? 'Orbital' : 'Surface'}
     {#if groupSites.length}
-      <div class="plan-site-group" class:surface={kind === 'surface'}>
-        <h3 class="site-group-heading">
-          <PlanIcon kind={kind === 'orbital' ? 'orbital' : 'surface'} />
-          {groupName}
-        </h3>
+      <div
+        class="plan-site-group"
+        class:surface={kind === 'surface'}
+        data-site-group={kind}
+      >
         <ul
           class="plan-sites"
           aria-label={`${groupName} sites ${locationLabel}`}
@@ -454,7 +466,9 @@
             {@const siteIndex = model.sites.indexOf(site)}
             {@const step = steps.get(site.site_id)}
             {@const facility = facilityById.get(site.facility_id)}
-            {@const facilityName = facility?.name ?? site.facility_id}
+            {@const facilityName = facility
+              ? nameOf(facility, facilities)
+              : site.facility_id}
             {@const name = showNames ? site.name : ''}
             {@const nonCurrent = nonCurrentLocation(bodies, site.body_ref)}
             {@const economy = siteEconomy(site, facility)}
@@ -494,6 +508,10 @@
                   >{#if siteIndex === 0}<span aria-hidden="true"
                       >★
                     </span>{/if}{siteIndex + 1}</span
+                ><span class="tile-kind"
+                  ><PlanIcon
+                    kind={site.slot_kind === 'surface' ? 'surface' : 'orbital'}
+                  /></span
                 ><PlanIcon kind={site.status} />
                 {#if economy}<span
                     class="economy-square"
@@ -515,7 +533,7 @@
                       )}</span
                     >{/if}
                 </span>
-                {#if facility}<span class="plan-chip">T{facility.tier}</span
+                {#if facility}<span class="tile-tier">Tier {facility.tier}</span
                   >{/if}
                 {#if site.status === 'planned' && step}<PlanIcon
                     kind={step.result}
@@ -556,29 +574,33 @@
   {hidden}
   inert={hidden}
 >
-  <div class="pane-heading">
+  <!-- The Bodies / Table switch comes straight after the heading, so it is
+       in the same place in both views; what only the bodies have follows it. -->
+  <div class="pane-heading system-heading">
     <h2 id="plan-system-title">System</h2>
-    <div class="system-view-controls">
-      <div
-        class="system-view-switch"
-        role="group"
-        aria-label="Show the system as"
-      >
-        {#each [['bodies', 'Bodies'], ['table', 'Table']] as [value, label] (value)}<button
-            type="button"
-            aria-pressed={systemView === value}
-            title={value === 'table'
-              ? 'Every build in one table, to change many quickly'
-              : 'The bodies, with the builds on each'}
-            onclick={() => planSystemView.set(value)}>{label}</button
-          >{/each}
-      </div>
-      {#if systemView === 'bodies'}
-        <button
+    <div
+      class="system-view-switch"
+      role="group"
+      aria-label="Show the system as"
+      data-system-view-switch
+    >
+      {#each [['bodies', 'Bodies'], ['table', 'Table']] as [value, label] (value)}<button
           type="button"
-          aria-pressed={showNames}
-          onclick={() => (showNames = !showNames)}
-          >{showNames ? 'Names and types' : 'Types only'}</button
+          aria-pressed={systemView === value}
+          title={value === 'table'
+            ? 'Every build in one table, to change many quickly'
+            : 'The bodies, with the builds on each'}
+          onclick={() => planSystemView.set(value)}>{label}</button
+        >{/each}
+    </div>
+    {#if systemView === 'bodies'}
+      <div class="system-view-controls">
+        <label class="names-choice"
+          ><input
+            type="checkbox"
+            checked={showNames}
+            onchange={(event) => (showNames = event.currentTarget.checked)}
+          /> Show names</label
         >
         <label class="chart-choice"
           >Charts:
@@ -602,8 +624,8 @@
           >Filter bodies{#if filterCount}<span class="plan-sr-only">,</span>
             <span class="filter-count">{filterCount} on</span>{/if}</button
         >
-      {/if}
-    </div>
+      </div>
+    {/if}
   </div>
   {#if systemView === 'bodies' && filterOpen}
     <div
@@ -660,91 +682,13 @@
       </p>
     </div>
   {/if}
-  <details class="plan-key" hidden={systemView === 'table'}>
-    <summary>What the marks mean</summary>
-    <dl>
-      <div>
-        <dt><span aria-hidden="true">◌</span> 0/3</dt>
-        <dd>
-          Orbital slots: used / total. Choose it to enter the total the game's
-          Architect Mode shows; until then the total is ?.
-        </dd>
-      </div>
-      <div>
-        <dt><span aria-hidden="true">◍</span> 0/2</dt>
-        <dd>
-          Surface slots: used / total. "predicted" under it means our guess from
-          the body; choose it to enter the game's number instead. – means none:
-          the body is not landable.
-        </dd>
-      </div>
-      <div>
-        <dt>L</dt>
-        <dd>Landable</dd>
-      </div>
-      <div>
-        <dt>A</dt>
-        <dd>Has an atmosphere</dd>
-      </div>
-      <div>
-        <dt>V</dt>
-        <dd>Volcanism</dd>
-      </div>
-      <div>
-        <dt>T</dt>
-        <dd>Terraformable</dd>
-      </div>
-      <div>
-        <dt>
-          <span aria-hidden="true">◎</span><span class="plan-sr-only"
-            >Ring mark</span
-          >
-        </dt>
-        <dd>Rings</dd>
-      </div>
-      <div>
-        <dt>G2, B1</dt>
-        <dd>Geological and biological signals, and how many</dd>
-      </div>
-      <div>
-        <dt>+</dt>
-        <dd>Add a build on that body</dd>
-      </div>
-      <div>
-        <dt>
-          <span class="key-square" aria-hidden="true"></span><span
-            class="plan-sr-only">Colour square</span
-          >
-        </dt>
-        <dd>
-          A build's economy: for a port, its strongest economy (Now or After the
-          plan, as the Summary shows); for a facility, the economy it gives out.
-        </dd>
-      </div>
-      <div>
-        <dt>
-          <span class="key-bar" aria-hidden="true"></span><span
-            class="plan-sr-only">Bar under a port</span
-          >
-        </dt>
-        <dd>
-          Its economies side by side, each as wide as its share; or, with
-          Charts: Market links, its strong and weak links for each economy (one
-          strong link as wide as eight weak ones). Rest the pointer on a part
-          for its figures; Port economies has them all.
-        </dd>
-      </div>
-    </dl>
-    <p>
-      Rest the pointer on a letter for the body's details. On a belt, the
-      letters are the first letters of its type and its reserves.
-    </p>
-  </details>
-  {#if schematic.length}
+  <MarksKey hidden={systemView === 'table'} />
+  {#if schematic.length && systemView === 'bodies'}
     <SystemSchematic
       items={schematic}
       selectedRef={schematicSelected}
       {systemName}
+      onselect={openFromDrawing}
     />
   {/if}
   {#if systemView === 'table'}
@@ -773,6 +717,10 @@
     {#each bodyRows as location (location.body_ref)}
       {@const used = countLocationSlots(model, bodies, location.body_ref)}
       {@const slots = locationSlots(model, bodies, location.body_ref)}
+      {@const here = model.sites.filter(
+        (site) => site.body_ref === location.body_ref,
+      )}
+      {@const short = shortBodyName(location.name, systemName)}
       <li
         class="plan-body"
         class:selected={selectedBody === location.body_ref}
@@ -780,31 +728,54 @@
         style={`--body-depth: ${Math.min(location.depth, 4)}`}
         data-plan-body={location.body_ref}
       >
-        <div class="body-heading compact-body-row">
-          <span
-            class="body-disc"
-            class:star={location.body?.body_type?.toLowerCase() === 'star'}
-            class:belt={location.kind === 'belt'}
-            style={`--disc-size: ${discSize(location.radius_km)}px`}
-            aria-hidden="true"
-          ></span>
-          <button
-            type="button"
-            class="body-name"
-            title={location.name}
-            aria-pressed={selectedBody === location.body_ref}
-            onclick={() => (onopenbody ?? onselectbody)(location.body_ref)}
-            >{shortBodyName(location.name, systemName)}</button
-          >
-          <div class="body-features">
-            {#each features(location) as feature, featureIndex (featureIndex)}<span
-                class="body-feature"
-                role="img"
-                title={feature.label}
-                aria-label={feature.label}>{feature.marker}</span
-              >{/each}
+        <!-- As on Raven Colonial: the body on one short line, and its builds
+             in a box beside it (under it on a phone). The "+" and the slot
+             counts sit on the box's edge, in the same place on every body. -->
+        <div class="body-line" class:has-sites={here.length > 0}>
+          <div class="body-heading compact-body-row">
+            <span
+              class="body-disc"
+              class:star={location.body?.body_type?.toLowerCase() === 'star'}
+              class:belt={location.kind === 'belt'}
+              style={`--disc-size: ${discSize(location.radius_km)}px`}
+              aria-hidden="true"
+            ></span>
+            <button
+              type="button"
+              class="body-name"
+              title={location.name}
+              aria-pressed={selectedBody === location.body_ref}
+              onclick={() => (onopenbody ?? onselectbody)(location.body_ref)}
+              >{short}</button
+            >
+            <div class="body-features">
+              {#each features(location) as feature, featureIndex (featureIndex)}<span
+                  class="body-feature"
+                  role="img"
+                  title={feature.label}
+                  aria-label={feature.label}
+                  >{#if feature.icon}<PlanIcon
+                      kind={feature.icon}
+                    />{:else}{feature.marker}{/if}</span
+                >{/each}
+            </div>
           </div>
-          <div class="body-slots">
+          <div class="body-controls" data-body-controls>
+            <button
+              type="button"
+              class="add-build"
+              data-add-build={location.body_ref}
+              aria-label={`Add a build on ${location.name}`}
+              title="Add a build here"
+              aria-haspopup="dialog"
+              aria-expanded={picker === location.body_ref}
+              aria-controls={picker === location.body_ref
+                ? pickerId
+                : undefined}
+              disabled={model.sites.length >= MAX_SITES}
+              onclick={(event) => togglePicker(location, event.currentTarget)}
+              >+</button
+            >
             <SlotEditor
               {hidden}
               label={location.name}
@@ -828,41 +799,12 @@
                   onslot(location.body_ref, 'surface', value)}
               />{/if}
           </div>
-          <button
-            type="button"
-            class="add-build"
-            data-add-build={location.body_ref}
-            bind:this={plusButtons[location.body_ref]}
-            aria-label={`Add a build on ${location.name}`}
-            aria-haspopup="dialog"
-            aria-expanded={picker === location.body_ref}
-            aria-controls={picker === location.body_ref ? pickerId : undefined}
-            disabled={model.sites.length >= MAX_SITES}
-            onclick={(event) => togglePicker(location, event.currentTarget)}
-            >+</button
-          >
+          {#if here.length}
+            <div class="site-box" data-site-box>
+              {@render siteGroups(here, `on ${short}`)}
+            </div>
+          {/if}
         </div>
-        {@render siteGroups(
-          model.sites.filter((site) => site.body_ref === location.body_ref),
-          `on ${shortBodyName(location.name, systemName)}`,
-        )}
-        {#if selectedBody === location.body_ref}
-          <button
-            type="button"
-            class="add-build-here"
-            data-add-build={location.body_ref}
-            aria-label={`Add a build here, on ${location.name}`}
-            aria-haspopup="dialog"
-            aria-expanded={picker === location.body_ref}
-            aria-controls={picker === location.body_ref ? pickerId : undefined}
-            disabled={model.sites.length >= MAX_SITES}
-            onclick={(event) =>
-              togglePicker(
-                location,
-                plusButtons[location.body_ref] ?? event.currentTarget,
-              )}><span aria-hidden="true">+</span> Add a build here</button
-          >
-        {/if}
       </li>
     {/each}
   </ul>
@@ -890,15 +832,19 @@
   {#if systemView === 'bodies' && nonCurrentSites.length}<h3 class="plan-muted">
       No longer in the galaxy data
     </h3>
-    {@render siteGroups(
-      nonCurrentSites,
-      'on locations no longer in the galaxy data',
-    )}{/if}
+    <div class="site-box loose" data-site-box>
+      {@render siteGroups(
+        nonCurrentSites,
+        'on locations no longer in the galaxy data',
+      )}
+    </div>{/if}
   {#if systemView === 'bodies' && unplaced.length}<h3>Unplaced</h3>
     <p class="plan-muted">
       Choose a recorded location in the build's edit row.
     </p>
-    {@render siteGroups(unplaced, 'in Unplaced')}{/if}
+    <div class="site-box loose" data-site-box>
+      {@render siteGroups(unplaced, 'in Unplaced')}
+    </div>{/if}
   {#if model.sites.length >= MAX_SITES}<p role="status">
       300-site limit reached. Remove a site before adding another.
     </p>{/if}
@@ -942,7 +888,7 @@
             closePicker();
             addition = '';
             await tick();
-            addition = `${facility.name} added to plan on ${locationName}.`;
+            addition = `${nameOf(facility, facilities)} added to plan on ${locationName}.`;
           }}
         />
       {/key}
@@ -964,12 +910,19 @@
     background: var(--panel);
     box-shadow: var(--shadow-panel);
   }
+  /* The heading, then the switch, then the rest, from the left: nothing
+     before the switch changes between the views, so it stays put. */
+  .system-heading {
+    justify-content: flex-start;
+    gap: 0.4rem 0.75rem;
+  }
   .system-view-controls {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.4rem 0.75rem;
   }
+  .names-choice,
   .chart-choice {
     display: inline-flex;
     align-items: center;
@@ -981,6 +934,11 @@
   :global(.plan-workspace) .chart-choice select {
     padding: 0.2rem 0.4rem;
     font-size: 0.8rem;
+  }
+  :global(.plan-workspace) .names-choice input {
+    margin: 0;
+    padding: 0;
+    accent-color: var(--neon);
   }
   /* Bodies or Table: two halves of one switch. */
   .system-view-switch {
@@ -1078,8 +1036,7 @@
     margin: 0;
   }
   /* A build's economy, as on Raven Colonial: a small square in its colour. */
-  .economy-square,
-  .key-square {
+  .economy-square {
     display: inline-block;
     flex: 0 0 10px;
     width: 10px;
@@ -1106,18 +1063,6 @@
     background: var(--economy-colour);
     box-shadow: inset -1px 0 var(--bg-void);
   }
-  .key-bar {
-    display: inline-block;
-    width: 2.5rem;
-    height: 8px;
-    border-radius: 2px;
-    background: linear-gradient(
-      90deg,
-      var(--text) 0 55%,
-      var(--text-muted) 55% 85%,
-      var(--text-dim) 85%
-    );
-  }
   .plan-addition {
     position: absolute;
     width: 1px;
@@ -1128,6 +1073,7 @@
   }
   .plan-body-tree {
     margin: 0.5rem 0 0;
+    container: body-tree / inline-size;
   }
   .plan-body {
     position: relative;
@@ -1151,6 +1097,15 @@
     border-left-color: var(--neon);
     border-radius: var(--radius-sm);
   }
+  /* On a phone: the body's name, letters, "+" and slots on one line, and its
+     box of builds under them. */
+  .body-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2px 0.4rem;
+    min-width: 0;
+  }
   .compact-body-row {
     display: flex;
     align-items: center;
@@ -1158,6 +1113,54 @@
     gap: 0.25rem;
     min-width: 0;
     min-height: 32px;
+  }
+  .body-heading {
+    flex: 1 1 8rem;
+  }
+  .body-controls {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 32px;
+  }
+  .site-box {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin: 0 0 3px 0.9rem;
+    padding: 1px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-sm);
+  }
+  .site-box.loose {
+    margin-left: 0;
+  }
+  .site-box .plan-site-group {
+    margin: 0;
+    padding: 1px 0.1rem;
+  }
+  /* Wide enough: the box beside the body, as on Raven Colonial, no wider
+     than its builds need. The names, and the "+" and slots, take the same
+     width on every line (less a moon's indent), so they and the boxes line
+     up down the list. */
+  @container body-tree (min-width: 36rem) {
+    .body-line {
+      flex-wrap: nowrap;
+    }
+    .body-heading {
+      flex: 0 0 calc(11rem - var(--body-depth) * 0.45rem);
+    }
+    .body-controls {
+      flex: 0 0 9rem;
+      align-items: flex-start;
+      padding-top: 4px;
+    }
+    .site-box {
+      flex: 0 1 auto;
+      min-width: 12rem;
+      max-width: 40rem;
+      margin: 2px 0;
+    }
   }
   .body-disc {
     display: inline-block;
@@ -1194,7 +1197,7 @@
   }
   :global(.plan-workspace) .body-name {
     min-width: 0;
-    flex: 1;
+    flex: 0 1 auto;
     padding: 0.2rem 0;
     border: 0;
     background: transparent;
@@ -1205,8 +1208,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .body-features,
-  .body-slots {
+  .body-features {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
@@ -1214,37 +1216,45 @@
     gap: 0.2rem;
   }
   .body-feature {
+    display: inline-flex;
     color: var(--text-muted);
     font-size: 0.65rem;
     line-height: 1;
     white-space: nowrap;
   }
+  /* Quiet, like the slot counts beside it: orange is for the page's main
+     actions, not for a "+" on every body. */
   :global(.plan-workspace) .add-build {
     flex: 0 0 24px;
     width: 24px;
     height: 24px;
     padding: 0;
+    border-color: var(--line-strong);
+    background: var(--panel-raised);
+    color: var(--neon-hi);
     font-size: 1rem;
+    font-weight: 650;
     line-height: 1;
   }
-  /* Under the selected body's builds: the same choices as the "+" in its row,
-     in words, so a first-time visitor does not have to guess what "+" does. */
-  :global(.plan-workspace) .add-build-here {
-    display: flex;
-    width: calc(100% - 0.3rem);
-    margin: 0.3rem 0 0.35rem 0.3rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    padding: 0.3rem 0.6rem;
-    border: 1px dashed var(--neon);
-    background: transparent;
-    font-size: 0.78rem;
-    font-weight: 650;
-  }
-  :global(.plan-workspace) .add-build-here:hover:not(:disabled),
-  :global(.plan-workspace) .add-build-here[aria-expanded='true'] {
+  :global(.plan-workspace)
+    .add-build:not(:disabled):not([aria-disabled='true']):is(
+      :hover,
+      :focus-visible,
+      [aria-expanded='true']
+    ) {
+    border-color: var(--neon);
     background: var(--neon-soft);
+    box-shadow: none;
+  }
+  .tile-kind {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--text-muted);
+  }
+  .tile-tier {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    white-space: nowrap;
   }
   @media (max-width: 600px) {
     .plan-body {

@@ -57,25 +57,32 @@ describe('compact planner layout', () => {
     for (const row of bodyRows) {
       expect(row.querySelectorAll('.body-name')).toHaveLength(1);
       expect(row.querySelectorAll('.body-features')).toHaveLength(1);
-      expect(row.querySelectorAll('.slot-box').length).toBeGreaterThan(0);
-      expect(row.lastElementChild).toHaveClass('add-build');
       expect(row.querySelector('p, h3, br')).toBeNull();
+      // The + and the slot counts come straight after, on the same line.
+      const controls = row.nextElementSibling!;
+      expect(controls).toHaveClass('body-controls');
+      expect(controls.firstElementChild).toHaveClass('add-build');
+      expect(controls.querySelectorAll('.slot-box').length).toBeGreaterThan(0);
+      expect(controls.querySelector('p, h3, br')).toBeNull();
     }
     for (const body of fixture.bodies.bodies) {
-      const row = system.container.querySelector(
-        `[data-plan-body="${body.body_id}"] > .compact-body-row`,
+      const bodyLine = system.container.querySelector(
+        `[data-plan-body="${body.body_id}"] > .body-line`,
       )!;
-      expect(row.querySelectorAll('.slot-box')).toHaveLength(2);
-      const groups = row.parentElement!.querySelectorAll('.plan-site-group');
+      const row = bodyLine.querySelector(':scope > .compact-body-row')!;
+      expect(
+        bodyLine.querySelectorAll('.body-controls .slot-box'),
+      ).toHaveLength(2);
+      // The builds, in one box beside the body: no headings in it.
+      const box = bodyLine.querySelector(':scope > .site-box')!;
+      const groups = box.querySelectorAll('.plan-site-group');
       expect(groups.length).toBeGreaterThan(0);
       for (const group of groups) {
         expect(row.contains(group)).toBe(false);
-        expect(group.querySelectorAll('.site-group-heading')).toHaveLength(1);
+        expect(group.querySelector('h3, h4')).toBeNull();
         expect(group.querySelectorAll('ul.plan-sites')).toHaveLength(1);
       }
-      const sites = row.parentElement!.querySelectorAll(
-        '.plan-sites > .plan-site-row',
-      );
+      const sites = box.querySelectorAll('.plan-sites > .plan-site-row');
       expect(sites).toHaveLength(2);
       for (const site of sites) {
         expect(site.tagName).toBe('LI');
@@ -84,24 +91,26 @@ describe('compact planner layout', () => {
         expect(line).toHaveClass('plan-tile');
         expect(line.tagName).toBe('BUTTON');
         expect(line.children[0]).toHaveClass('tile-number');
-        expect(line.children[1].tagName.toLowerCase()).toBe('svg');
+        // The ring or globe mark, then the status.
+        expect(line.children[1]).toHaveClass('tile-kind');
+        expect(line.children[2].tagName.toLowerCase()).toBe('svg');
         // Every build here but the first is a High Tech facility, whose
         // colour square comes before its name. The first is the port, whose
         // economy this evaluation does not give, so it has no square.
         if (line.getAttribute('aria-label')!.includes('Primary Outpost')) {
           expect(line.querySelector('.economy-square')).toBeNull();
-          expect(line.children[2]).toHaveClass('tile-label');
+          expect(line.children[3]).toHaveClass('tile-label');
         } else {
-          expect(line.children[2]).toHaveClass('economy-square');
-          expect(line.children[2]).toHaveAttribute(
+          expect(line.children[3]).toHaveClass('economy-square');
+          expect(line.children[3]).toHaveAttribute(
             'title',
             'High Tech economy',
           );
-          expect(line.children[3]).toHaveClass('tile-label');
+          expect(line.children[4]).toHaveClass('tile-label');
         }
         expect(line.querySelectorAll('.site-name')).toHaveLength(1);
         expect(line.querySelectorAll('.site-type')).toHaveLength(1);
-        expect(line.querySelectorAll('.plan-chip')).toHaveLength(1);
+        expect(line.querySelectorAll('.tile-tier')).toHaveLength(1);
         expect(line.querySelector('p, h3, h4, br')).toBeNull();
       }
     }
@@ -159,6 +168,15 @@ describe('compact planner layout', () => {
       expect(marker).toHaveAttribute('aria-label', label);
       expect(marker).toHaveAccessibleName(label);
       expect(marker).toHaveClass('body-feature');
+      if (label === 'Landable') {
+        // A drawn mark, not the letter L, which is the large pad elsewhere.
+        expect(marker.textContent!.trim()).toBe('');
+        expect(marker.querySelector('svg')).toHaveAttribute(
+          'aria-hidden',
+          'true',
+        );
+        continue;
+      }
       expect(marker.textContent!.trim()).not.toBe('');
       expect(marker.textContent!.length).toBeLessThan(label.length);
     }

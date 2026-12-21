@@ -48,21 +48,23 @@ function siteButton(step: number) {
 afterEach(cleanup);
 
 describe('system schematic', () => {
-  it('draws the bodies and marks planned builds without adding controls', () => {
+  it('draws the bodies and marks planned builds, each body a button and one more to fold it away', () => {
     const fixture = compactPlanFixture(3, 2);
     fixture.model.sites[0].body_ref = '2';
     fixture.model.sites[1].body_ref = '3';
     const { container } = renderSystem(fixture);
     const schematic = container.querySelector('[data-plan-schematic]')!;
-    expect(schematic).toHaveTextContent('schematic not to scale');
+    expect(schematic).toHaveTextContent('not to scale');
     expect(
       [...schematic.querySelectorAll<HTMLElement>('[data-schematic-body]')].map(
         (el) => el.dataset.schematicBody,
       ),
     ).toEqual(['1', '2', '3', 'belt:1', 'belt:2']);
     expect(schematic).toHaveTextContent('Primary Port');
-    // Read-only: the picture adds no buttons or links to the page.
-    expect(schematic.querySelectorAll('button, a, input')).toHaveLength(0);
+    // The drawing's bodies are buttons (they show the body's card), and so
+    // is "System drawing", which folds it away. Nothing else.
+    expect(schematic.querySelectorAll('a, input')).toHaveLength(0);
+    expect(schematic.querySelectorAll('button')).toHaveLength(5 + 1);
   });
 
   it('highlights the drawn body that holds the selected moon', () => {
@@ -96,15 +98,28 @@ describe('the key to the marks', () => {
       dt.textContent!.replace(/\s+/g, ' ').trim(),
     );
     expect(marks).toEqual([
+      '+',
       '◌ 0/3',
       '◍ 0/2',
-      'L',
+      'Arrow down to the ground',
       'A',
       'V',
       'T',
       '◎Ring mark',
       'G2, B1',
-      '+',
+      'Dashed box',
+      '2',
+      '★',
+      'Dotted ring',
+      'Globe',
+      'Empty circle',
+      'Half-filled circle',
+      'Filled circle',
+      'Struck-out circle',
+      'Tick',
+      'Cross',
+      'Question mark',
+      'Tier 2',
       'Colour square',
       'Bar under a port',
     ]);
@@ -201,7 +216,7 @@ describe('surface slot sources', () => {
 });
 
 describe('System pane site groups', () => {
-  it('shows two orbital sites before one surface site in named lists beneath the body row', () => {
+  it('shows two orbital sites before one surface site in named lists, in a box beside the body', () => {
     const { container } = renderSystem();
     const body = container.querySelector<HTMLElement>('[data-plan-body="2"]')!;
     const orbital = within(body).getByRole('list', {
@@ -218,24 +233,33 @@ describe('System pane site groups', () => {
       siteButton(3),
     ]);
     expect(within(surface).getAllByRole('button')).toEqual([siteButton(2)]);
-    expect(body.firstElementChild).toHaveClass('compact-body-row');
-    for (const [name, list] of [
-      ['Orbital', orbital],
-      ['Surface', surface],
+    // One line for the body: its name, then the + and slots, then the box.
+    const line = body.firstElementChild!;
+    expect(line).toHaveClass('body-line');
+    expect([...line.children].map((part) => part.className)).toEqual([
+      expect.stringContaining('compact-body-row'),
+      expect.stringContaining('body-controls'),
+      expect.stringContaining('site-box'),
+    ]);
+    const box = line.querySelector('[data-site-box]')!;
+    expect(box.contains(orbital) && box.contains(surface)).toBe(true);
+    // No headings in the box: each line has the ring or globe mark.
+    expect(within(body).queryByRole('heading')).toBeNull();
+    for (const [kind, list] of [
+      ['orbital', orbital],
+      ['surface', surface],
     ] as const) {
-      const group = list.parentElement!;
-      const heading = within(group).getByRole('heading', { name });
-      expect(group.children[0]).toBe(heading);
-      expect(group.children[1]).toBe(list);
-      expect(heading.querySelector('svg')).toHaveAttribute(
-        'aria-hidden',
-        'true',
-      );
-      expect(heading.querySelector('svg')).toHaveAttribute(
-        'focusable',
-        'false',
-      );
+      expect(list.parentElement).toHaveAttribute('data-site-group', kind);
+      for (const tile of within(list).getAllByRole('button')) {
+        const mark = tile.querySelector('.tile-kind svg');
+        expect(mark).toHaveAttribute('aria-hidden', 'true');
+        expect(mark).toHaveAttribute('focusable', 'false');
+        expect(tile).toHaveAccessibleName(expect.stringContaining(`, ${kind}`));
+      }
     }
+    expect(orbital.querySelector('.tile-kind')!.innerHTML).not.toEqual(
+      surface.querySelector('.tile-kind')!.innerHTML,
+    );
     expect(surface.parentElement).toHaveClass('surface');
     expect(orbital.parentElement).not.toHaveClass('surface');
   });
@@ -245,21 +269,25 @@ describe('System pane site groups', () => {
     for (const site of fixture.model.sites) site.slot_kind = 'surface';
     renderSystem(fixture);
 
-    expect(screen.queryByRole('heading', { name: 'Orbital' })).toBeNull();
     expect(screen.queryByRole('list', { name: /Orbital sites/ })).toBeNull();
     const surface = screen.getByRole('list', { name: 'Surface sites on A 1' });
     expect(within(surface).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByRole('heading', { name: 'Surface' })).toBeVisible();
+    expect(surface).toBeVisible();
   });
 
-  it('does not add empty site groups beneath a body with no sites', () => {
+  it('gives a body with no sites one short line and no box', () => {
     const { container } = renderSystem();
     const body = container.querySelector<HTMLElement>('[data-plan-body="1"]')!;
     expect(within(body).queryByRole('list')).toBeNull();
     expect(within(body).queryByRole('heading')).toBeNull();
+    expect(body.querySelector('[data-site-box]')).toBeNull();
+    expect(body.querySelector('.body-line')).not.toHaveClass('has-sites');
+    expect(
+      container.querySelector('[data-plan-body="2"] .body-line'),
+    ).toHaveClass('has-sites');
   });
 
-  it('places the full station name before its muted facility type and tier', () => {
+  it('places the full station name before its muted facility type and its tier in words', () => {
     const fixture = siteGroupsFixture();
     const name = 'Deep Space Communications and Exploration Anchorage';
     fixture.model.sites[2].name = name;
@@ -278,8 +306,10 @@ describe('System pane site groups', () => {
       'title',
       'Communication Installation',
     );
-    expect(label.nextElementSibling).toHaveClass('plan-chip');
-    expect(label.nextElementSibling).toHaveTextContent('T2');
+    // "Tier 2", in words: not the blue "T2" chip that is the points balance.
+    expect(label.nextElementSibling).toHaveClass('tile-tier');
+    expect(label.nextElementSibling).toHaveTextContent(/^Tier 2$/);
+    expect(button.querySelector('.plan-chip')).toBeNull();
     const fullLabel = `Step 3, planned, ${name}, Communication Installation, High Tech economy, orbital, Needs info`;
     expect(button).toHaveAccessibleName(fullLabel);
     expect(button).toHaveAttribute('title', fullLabel);
@@ -307,15 +337,19 @@ describe('System pane site groups', () => {
     );
   });
 
-  it('switches to Types only without repeating types, and restores station names', async () => {
+  it('shows types only, without repeating them, when "Show names" is unticked, and the names again when ticked', async () => {
     const fixture = siteGroupsFixture();
     renderSystem(fixture);
-    const toggle = screen.getByRole('button', { name: 'Names and types' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    // A tick box whose words do not change: ticked, the names show.
+    const toggle = screen.getByRole('checkbox', { name: 'Show names' });
+    expect(toggle).toBeChecked();
+    expect(screen.queryByRole('button', { name: /^Names and types$/ })).toBe(
+      null,
+    );
     await fireEvent.click(toggle);
 
-    expect(toggle).toHaveAccessibleName('Types only');
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle).toHaveAccessibleName('Show names');
+    expect(toggle).not.toBeChecked();
     for (const [index, site] of fixture.model.sites.entries()) {
       const button = siteButton(index + 1);
       const facility = fixture.facilities.find(
@@ -333,8 +367,8 @@ describe('System pane site groups', () => {
       'Step 1, Primary Port, complete, Primary Outpost, orbital',
     );
     await fireEvent.click(toggle);
-    expect(toggle).toHaveAccessibleName('Names and types');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveAccessibleName('Show names');
+    expect(toggle).toBeChecked();
     for (const site of fixture.model.sites) {
       expect(screen.getByText(site.name)).toBeVisible();
     }
@@ -353,8 +387,9 @@ describe('System pane site groups', () => {
       'aria-hidden',
       'true',
     );
-    expect(button.querySelectorAll('svg')).toHaveLength(1);
-    expect(siteButton(3).querySelectorAll('svg')).toHaveLength(2);
+    // The ring mark (orbital) and the status; a planned step adds its result.
+    expect(button.querySelectorAll('svg')).toHaveLength(2);
+    expect(siteButton(3).querySelectorAll('svg')).toHaveLength(3);
 
     await fireEvent.click(button);
     expect(onselectsite).toHaveBeenCalledExactlyOnceWith('site-1');
@@ -756,7 +791,7 @@ describe('System pane facility popup', () => {
   });
 });
 
-describe('System pane "Add a build here" button', () => {
+describe('adding a build from the body list', () => {
   function renderSelected(
     fixture: ReturnType<typeof compactPlanFixture>,
     selectedBody: string | null,
@@ -774,79 +809,44 @@ describe('System pane "Add a build here" button', () => {
   }
   const here = /^Add a build here/;
 
-  it('is in words under the selected body only, and names that body', () => {
+  it('has one way in the list: the + on every body, the selected one too', () => {
     const fixture = compactPlanFixture(3, 0);
-    const second = fixture.bodies.bodies[1];
     const { container } = renderSelected(fixture, '2');
-    const buttons = screen.getAllByRole('button', { name: here });
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0]).toHaveAccessibleName(
-      `Add a build here, on ${second.name}`,
-    );
-    expect(buttons[0]).toHaveTextContent('+ Add a build here');
-    expect(buttons[0]).toBeVisible();
-    const row = container.querySelector('[data-plan-body="2"]')!;
-    expect(row.contains(buttons[0])).toBe(true);
-    // It comes after the row that holds the name and the small "+".
-    const heading = row.querySelector('.compact-body-row')!;
-    expect(
-      heading.compareDocumentPosition(buttons[0]) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(heading.contains(buttons[0])).toBe(false);
-    for (const other of ['1', '3', 'belt:1', 'belt:2'])
-      expect(
-        container.querySelector(`[data-plan-body="${other}"] .add-build-here`),
-      ).toBeNull();
-  });
-
-  it('is not shown while no body is selected, and the small + stays on every body', () => {
-    const fixture = compactPlanFixture(3, 0);
-    const { container } = renderSelected(fixture, null);
+    // "Add a build here" in words is on the body's card; the list does not
+    // add a second one under the selected body.
     expect(screen.queryByRole('button', { name: here })).toBeNull();
-    const rows = container.querySelectorAll('[data-plan-body]');
+    const rows = [...container.querySelectorAll('[data-plan-body]')];
     expect(rows.length).toBeGreaterThan(3);
-    expect(
-      screen.getAllByRole('button', { name: /^Add a build on / }),
-    ).toHaveLength(rows.length);
+    for (const row of rows) {
+      const openers = row.querySelectorAll('[data-add-build]');
+      expect(openers).toHaveLength(1);
+      expect(openers[0]).toHaveClass('add-build');
+      expect(openers[0]).toHaveAccessibleName(/^Add a build on /);
+      // It says what it does when pointed at.
+      expect(openers[0]).toHaveAttribute('title', 'Add a build here');
+    }
   });
 
-  it('follows the selection from one body to the next', async () => {
-    const fixture = compactPlanFixture(3, 0);
-    const { container, rerender } = renderSelected(fixture, '2');
-    expect(
-      container.querySelectorAll('[data-plan-body="2"] .add-build-here'),
-    ).toHaveLength(1);
-    await rerender({ selectedBody: '3' });
-    expect(container.querySelectorAll('.add-build-here')).toHaveLength(1);
-    expect(
-      container.querySelector('[data-plan-body="3"] .add-build-here'),
-    ).not.toBeNull();
-  });
-
-  it('opens the same choices as the small + for that body, and a second press closes them', async () => {
+  it('opens the choices for that body, and a second press closes them', async () => {
     const fixture = compactPlanFixture(3, 0);
     const second = fixture.bodies.bodies[1];
     renderSelected(fixture, '2');
-    const here_ = screen.getByRole('button', { name: here });
     const plus = screen.getByRole('button', {
       name: `Add a build on ${second.name}`,
     });
-    expect(here_).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(here_).toHaveAttribute('aria-expanded', 'false');
-    await fireEvent.click(here_);
+    expect(plus).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(plus).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(plus);
     expect(
       screen.getByRole('dialog', { name: `Add a facility on ${second.name}` }),
     ).toBeVisible();
-    expect(here_).toHaveAttribute('aria-expanded', 'true');
-    expect(here_).toHaveAttribute(
+    expect(plus).toHaveAttribute('aria-expanded', 'true');
+    expect(plus).toHaveAttribute(
       'aria-controls',
       screen.getByRole('dialog').id,
     );
-    expect(plus).toHaveAttribute('aria-expanded', 'true');
-    await fireEvent.click(here_);
+    await fireEvent.click(plus);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(here_).toHaveAttribute('aria-expanded', 'false');
     expect(plus).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -860,56 +860,20 @@ describe('System pane "Add a build here" button', () => {
     const redraw = () => flushSync();
     document.body.addEventListener('click', redraw);
     try {
-      await fireEvent.click(screen.getByRole('button', { name: here }));
+      await fireEvent.click(
+        screen.getByRole('button', {
+          name: `Add a build on ${fixture.bodies.bodies[1].name}`,
+        }),
+      );
     } finally {
       document.body.removeEventListener('click', redraw);
     }
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
-  it('adds the chosen build to its body', async () => {
-    const fixture = compactPlanFixture(3, 0);
-    const onadd = vi.fn();
-    renderSelected(fixture, '2', onadd);
-    await fireEvent.click(screen.getByRole('button', { name: here }));
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Primary Outpost' }),
-    );
-    await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
-    expect(onadd).toHaveBeenCalledExactlyOnceWith(fixture.facilities[0], '2');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('gives focus back to the small + when the choices close, which is there even if the selection has moved on', async () => {
-    const fixture = compactPlanFixture(3, 0);
-    const second = fixture.bodies.bodies[1];
-    const { rerender } = renderSelected(fixture, '2');
-    const plus = screen.getByRole('button', {
-      name: `Add a build on ${second.name}`,
-    });
-    const here_ = screen.getByRole('button', { name: here });
-    here_.focus();
-    await fireEvent.click(here_);
-    await waitFor(() =>
-      expect(screen.getByRole('tab', { name: 'Orbital' })).toHaveFocus(),
-    );
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(plus).toHaveFocus();
-    // The same when another body is picked while the choices are open: the
-    // button under the old body is gone, the "+" is not.
-    await fireEvent.click(screen.getByRole('button', { name: here }));
-    await rerender({ selectedBody: '3' });
-    expect(here_.isConnected).toBe(false);
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(plus).toHaveFocus();
-  });
-
-  it('is greyed out at the 300-build limit, like the small +, which says why', () => {
+  it('is greyed out at the 300-build limit, which the list says', () => {
     const fixture = compactPlanFixture(2, 300);
     renderSelected(fixture, '2');
-    expect(screen.getByRole('button', { name: here })).toBeDisabled();
     expect(
       screen.getByRole('button', {
         name: `Add a build on ${fixture.bodies.bodies[1].name}`,

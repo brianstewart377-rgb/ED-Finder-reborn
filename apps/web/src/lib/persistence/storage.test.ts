@@ -74,6 +74,7 @@ describe('persistence compatibility', () => {
       'ed-finder:plan-charts:v1',
       'ed-finder:plan-system-view:v1',
       'ed-finder:plan-hide-empty-bodies:v1',
+      'ed-finder:plan-schematic:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual(['ed_admin_token']);
   });

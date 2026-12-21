@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { planSchematic } from '$lib/persistence/stores';
   import { shortBodyName } from './locations';
   import type { SchematicItem } from './schematic';
 
@@ -6,99 +7,171 @@
     items,
     selectedRef = null,
     systemName = '',
+    onselect = () => {},
   }: {
     items: SchematicItem[];
     /** The drawn item the selected body belongs to, if any. */
     selectedRef?: string | null;
     /** Left off the front of each body's name on screen, as the body list does. */
     systemName?: string;
+    /** A body in the drawing was chosen: the body list shows its card. */
+    onselect?: (ref: string) => void;
   } = $props();
+
+  const id = $props.id();
+  const drawingId = `${id}-drawing`;
+  // Shown or folded away, this browser's own choice. Until it has chosen, the
+  // drawing is shown on a wide screen and folded on a phone, where it would
+  // push the first body below the first screen.
+  planSchematic.hydrate();
+  let wide = $state(true);
+  $effect(() => {
+    const query = window.matchMedia?.('(min-width: 641px)');
+    if (!query) return;
+    const update = () => (wide = query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  });
+  const open = $derived(
+    $planSchematic.value === 'shown' ||
+      ($planSchematic.value !== 'hidden' && wide),
+  );
+
+  // One stop on the Tab key for the whole drawing: the arrow keys move along
+  // it, as in a toolbar, so the drawing does not add a stop for every body.
+  let focusRef = $state<string | null>(null);
+  const tabRef = $derived(
+    [focusRef, selectedRef].find(
+      (ref) => ref !== null && items.some((item) => item.body_ref === ref),
+    ) ?? items[0]?.body_ref,
+  );
+  let list = $state<HTMLOListElement>();
 
   function moonNote(count: number): string {
     return `+${count} ${count === 1 ? 'moon' : 'moons'}`;
   }
-  /** Drawn size only hints at relative size; the schematic is not to scale. */
+  function label(item: SchematicItem): string {
+    return `${item.name}${item.moons ? `, ${moonNote(item.moons)}` : ''}: ${item.marker ?? 'no builds'}`;
+  }
+  /** Drawn size only hints at relative size; the drawing is not to scale. */
   function discSize(item: SchematicItem): number {
-    if (item.kind === 'star') return 44;
-    if (item.kind === 'belt') return 34;
+    if (item.kind === 'star') return 30;
+    if (item.kind === 'belt') return 24;
     return item.radius_km === null
-      ? 26
+      ? 18
       : Math.min(
-          40,
-          Math.max(24, 16 + Math.log10(Math.max(1, item.radius_km)) * 6),
+          28,
+          Math.max(16, 10 + Math.log10(Math.max(1, item.radius_km)) * 4.5),
         );
   }
-
-  const marked = $derived(items.filter((item) => item.marker));
-  const summary = $derived(
-    `System layout schematic, not to scale: ${items
-      .map(
-        (item) => item.name + (item.moons ? ` (${moonNote(item.moons)})` : ''),
-      )
-      .join(', ')}. ${
-      marked.length
-        ? `Builds in the plan: ${marked
-            .map((item) => `${item.marker} on ${item.name}`)
-            .join('; ')}.`
-        : 'No builds are planned on these bodies yet.'
-    }`,
-  );
+  function keydown(event: KeyboardEvent, index: number): void {
+    const last = items.length - 1;
+    const next =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? Math.min(last, index + 1)
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? Math.max(0, index - 1)
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    focusRef = items[next].body_ref;
+    list?.querySelectorAll<HTMLButtonElement>('.schematic-body')[next]?.focus();
+  }
 </script>
 
-<figure class="plan-schematic" data-plan-schematic>
+<figure class="plan-schematic" class:folded={!open} data-plan-schematic>
   <figcaption>
-    <span
-      >System layout <small class="plan-muted">· schematic not to scale</small
-      ></span
-    >
-    <span class="schematic-legend" aria-hidden="true">
-      <span><i class="legend-observed"></i> Observed body</span>
-      <span><i class="legend-planned"></i> Planned facility</span>
-    </span>
-  </figcaption>
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll a long system sideways.) -->
-  <div class="schematic-scroll" role="img" aria-label={summary} tabindex="0">
-    <ol class="schematic-line" aria-hidden="true">
-      {#each items as item (item.body_ref)}
-        <li
-          class="schematic-item"
-          class:selected={selectedRef === item.body_ref}
-          data-schematic-body={item.body_ref}
+    <span class="schematic-title">
+      <button
+        type="button"
+        class="schematic-toggle"
+        aria-expanded={open}
+        aria-controls={open ? drawingId : undefined}
+        title={open ? 'Fold the drawing away' : 'Show the drawing'}
+        onclick={() => planSchematic.set(open ? 'hidden' : 'shown')}
+        ><span class="schematic-chevron" aria-hidden="true"
+          >{open ? '▾' : '▸'}</span
         >
-          <span class="schematic-marker" data-schematic-marker={!!item.marker}>
-            {#if item.marker}
-              <span class="marker-label" class:is-primary={item.primary}
-                >{item.marker}</span
-              >
-              <i class="marker-ring"></i>
-              <i class="marker-link"></i>
-            {/if}
-          </span>
-          <span class="schematic-disc-cell">
-            <span
-              class="schematic-disc"
-              class:star={item.kind === 'star'}
-              class:belt={item.kind === 'belt'}
-              style={`--disc-size: ${discSize(item)}px`}
-            ></span>
-          </span>
-          <span class="schematic-name" title={item.name}
-            >{shortBodyName(item.name, systemName)}</span
+        System drawing</button
+      >
+      {#if open}<small class="plan-muted">· not to scale</small>{/if}
+    </span>
+    {#if open}
+      <span class="schematic-legend" aria-hidden="true">
+        <span><i class="legend-observed"></i> Observed body</span>
+        <span><i class="legend-planned"></i> Planned facility</span>
+      </span>
+    {/if}
+  </figcaption>
+  {#if open}
+    <div
+      id={drawingId}
+      class="schematic-scroll"
+      role="toolbar"
+      aria-label="System drawing, not to scale: choose a body for its card"
+    >
+      <ol class="schematic-line" bind:this={list}>
+        {#each items as item, index (item.body_ref)}
+          <li
+            class="schematic-item"
+            class:selected={selectedRef === item.body_ref}
+            data-schematic-body={item.body_ref}
           >
-          {#if item.moons}<span class="schematic-note"
-              >{moonNote(item.moons)}</span
-            >{/if}
-        </li>
-      {/each}
-    </ol>
-  </div>
+            <button
+              type="button"
+              class="schematic-body"
+              aria-label={label(item)}
+              aria-current={selectedRef === item.body_ref ? 'true' : undefined}
+              title={item.name}
+              tabindex={item.body_ref === tabRef ? 0 : -1}
+              onfocus={() => (focusRef = item.body_ref)}
+              onkeydown={(event) => keydown(event, index)}
+              onclick={() => onselect(item.body_ref)}
+            >
+              <span
+                class="schematic-marker"
+                data-schematic-marker={!!item.marker}
+              >
+                {#if item.marker}
+                  <span class="marker-label" class:is-primary={item.primary}
+                    >{item.marker}</span
+                  >
+                  <i class="marker-ring"></i>
+                  <i class="marker-link"></i>
+                {/if}
+              </span>
+              <span class="schematic-disc-cell">
+                <span
+                  class="schematic-disc"
+                  class:star={item.kind === 'star'}
+                  class:belt={item.kind === 'belt'}
+                  style={`--disc-size: ${discSize(item)}px`}
+                ></span>
+              </span>
+              <span class="schematic-name"
+                >{shortBodyName(item.name, systemName)}</span
+              >
+              {#if item.moons}<span class="schematic-note"
+                  >{moonNote(item.moons)}</span
+                >{/if}
+            </button>
+          </li>
+        {/each}
+      </ol>
+    </div>
+  {/if}
 </figure>
 
 <style>
   .plan-schematic {
-    --marker-height: 3.6rem;
-    --disc-row: 3rem;
-    margin: 0.75rem 0;
+    --marker-height: 2.75rem;
+    --disc-row: 2.1rem;
+    margin: 0.5rem 0;
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--panel-sunken);
@@ -106,28 +179,58 @@
   figcaption {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.35rem 1rem;
-    padding: 0.5rem 0.75rem;
+    gap: 0.25rem 1rem;
+    padding: 0.25rem 0.5rem;
     border-bottom: 1px solid var(--line);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 650;
   }
-  figcaption small {
+  .folded figcaption {
+    border-bottom: 0;
+  }
+  .schematic-title {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+  }
+  .schematic-title small {
+    font-size: 0.75rem;
     font-weight: 400;
+  }
+  :global(.plan-workspace) .schematic-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.1rem 0.35rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+  :global(.plan-workspace) .schematic-toggle:hover {
+    border-color: var(--line-strong);
+  }
+  .schematic-chevron {
+    display: inline-block;
+    width: 0.7rem;
+    color: var(--neon-hi);
   }
   .schematic-legend {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 1rem;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 400;
   }
   .schematic-legend i {
     display: inline-block;
-    width: 0.7rem;
-    height: 0.7rem;
+    width: 0.65rem;
+    height: 0.65rem;
     margin-right: 0.25rem;
     border-radius: 50%;
     vertical-align: -0.05rem;
@@ -140,11 +243,7 @@
   }
   .schematic-scroll {
     overflow-x: auto;
-    padding: 0.5rem 0.75rem 0.75rem;
-  }
-  .schematic-scroll:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
+    padding: 0.25rem 0.5rem 0.4rem;
   }
   .schematic-line {
     position: relative;
@@ -166,14 +265,30 @@
   }
   .schematic-item {
     position: relative;
+    display: flex;
+    flex: 1 0 4.25rem;
+    min-width: 4.25rem;
+    max-width: 6rem;
+  }
+  :global(.plan-workspace) .schematic-body {
     display: grid;
     grid-template-rows: var(--marker-height) var(--disc-row) auto auto;
     justify-items: center;
-    flex: 1 0 5rem;
-    min-width: 5rem;
-    max-width: 7rem;
-    padding: 0 0.15rem;
+    width: 100%;
+    padding: 0 0.15rem 0.1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
     text-align: center;
+    cursor: pointer;
+  }
+  :global(.plan-workspace) .schematic-body:hover {
+    border-color: var(--line-strong);
+  }
+  .schematic-body:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
   .schematic-marker {
     position: relative;
@@ -185,10 +300,10 @@
   }
   .marker-label {
     max-width: 100%;
-    padding-bottom: 0.15rem;
+    padding-bottom: 0.1rem;
     overflow: hidden;
     color: var(--neon-hi);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     line-height: 1.15;
     text-overflow: ellipsis;
     display: -webkit-box;
@@ -202,13 +317,13 @@
     font-weight: 650;
   }
   .marker-ring {
-    width: 1rem;
-    height: 1rem;
+    width: 0.75rem;
+    height: 0.75rem;
     border: 1.5px dashed var(--neon);
     border-radius: 50%;
   }
   .marker-link {
-    height: 0.45rem;
+    height: 0.3rem;
     border-left: 1.5px dashed var(--neon);
   }
   .schematic-disc-cell {
@@ -248,16 +363,17 @@
     transform: rotate(-25deg) scaleY(0.65);
     border: 2px dotted var(--text-muted);
   }
+  /* The body chosen in the list: the same blue as its row there. */
   .selected .schematic-disc {
     box-shadow:
-      0 0 0 3px var(--panel-sunken),
-      0 0 0 5px var(--accent);
+      0 0 0 2px var(--panel-sunken),
+      0 0 0 4px var(--neon);
   }
   .schematic-name {
     max-width: 100%;
-    margin-top: 0.15rem;
+    margin-top: 0.1rem;
     overflow: hidden;
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 650;
     line-height: 1.2;
     overflow-wrap: anywhere;
@@ -267,10 +383,10 @@
     -webkit-box-orient: vertical;
   }
   .selected .schematic-name {
-    color: var(--accent);
+    color: var(--neon-hi);
   }
   .schematic-note {
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
   }
 </style>
