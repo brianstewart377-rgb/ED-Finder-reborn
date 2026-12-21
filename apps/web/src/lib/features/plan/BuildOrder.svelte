@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { flushSync, tick } from 'svelte';
+  import { flushSync, onDestroy, tick } from 'svelte';
+  import { ArrowDownUp } from '@lucide/svelte';
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
@@ -8,6 +9,12 @@
   } from '$lib/api';
   import type { HaulSite } from '$lib/api/client';
   import { asOf, percentDone } from '$lib/features/haul/haul';
+  import {
+    autoOrder,
+    autoOrderWords,
+    orderBlocked,
+    type CheckPlan,
+  } from './auto-order';
   import DockedBuildIt from './DockedBuildIt.svelte';
   import {
     planStep,
@@ -34,6 +41,7 @@
     type PlannerSite,
   } from './model';
   import { facilityName, facilityOptionLabel } from './facility-names';
+  import { planKey } from './history';
   import { withLayout } from './layouts';
   import PlanIcon from './PlanIcon.svelte';
   import TakeOffHaul from './TakeOffHaul.svelte';
@@ -75,6 +83,8 @@
     onlink,
     onlook,
     onoffhaul,
+    checkPlan,
+    onrearrange,
   }: {
     model: PlannerModel;
     facilities: PlanFacilityV1[];
@@ -109,6 +119,11 @@
     /** Take a real site off the member's Haul list (it was demolished in
      * the game). Throws when the site will not. */
     onoffhaul?: (marketId: number) => Promise<void>;
+    /** Asks Plan's check about the plan in another order, for "Put in a
+     * buildable order". Without it (and onrearrange) there is no button. */
+    checkPlan?: CheckPlan;
+    /** Keeps the plan in its new order, as one change that Undo puts back. */
+    onrearrange?: (next: PlannerModel) => void;
   } = $props();
   // The step just set to "demolished" that was linked to a real site still
   // being built: the member is asked whether to take that site off Haul.
@@ -345,6 +360,70 @@
   function announce(text: string): void {
     moved = text;
   }
+
+  // "Put in a buildable order" (auto-order.ts): while it works, how far it
+  // has got; afterwards, what it did, shown while the plan is as it left it.
+  let ordering = $state<{ moves: number; waiting: number } | null>(null);
+  let orderRun: { key: string; controller: AbortController } | null = null;
+  let ordered = $state<{ key: string; text: string } | null>(null);
+  const planNow = $derived(planKey(model));
+  const canOrder = $derived(
+    !stale && evaluation !== null && orderBlocked(model, evaluation).length > 0,
+  );
+  const orderTitle = $derived(
+    ordering
+      ? 'Working out a buildable order…'
+      : stale || !evaluation
+        ? 'Waiting for the plan to be checked'
+        : !canOrder
+          ? 'Nothing to move: no planned build is short of points or waiting for a facility it needs'
+          : 'Moves planned builds so that each one can be paid for, and has the facility it needs built before it, when its turn comes. Finished builds, builds being built and the Primary Port keep their places. Undo puts the old order back.',
+  );
+  const CHANGED =
+    'The plan changed while it was being worked on, so nothing was moved. Press “Put in a buildable order” again.';
+  $effect(() => {
+    // A change made meanwhile would be lost under the new order: stop.
+    if (ordering && orderRun && planNow !== orderRun.key)
+      orderRun.controller.abort();
+  });
+  onDestroy(() => orderRun?.controller.abort());
+  async function putInOrder(): Promise<void> {
+    if (!checkPlan || !onrearrange || ordering || !canOrder) return;
+    const run = { key: planNow, controller: new AbortController() };
+    orderRun = run;
+    ordering = { moves: 0, waiting: 0 };
+    ordered = null;
+    let text: string;
+    let key: string;
+    try {
+      const result = await autoOrder(model, facilities, checkPlan, {
+        signal: run.controller.signal,
+        onprogress: ({ moves, waiting }) => {
+          if (orderRun === run) ordering = { moves, waiting };
+        },
+      });
+      if (planKey(model) !== run.key) throw new Error(CHANGED);
+      if (result.moves > 0) onrearrange(result.model);
+      text = autoOrderWords(result, {
+        site: name,
+        facility: (id) => {
+          const facility = facilityById.get(id);
+          return facility ? facilityName(facility, facilities) : id;
+        },
+      });
+      key = planKey(result.model);
+    } catch {
+      text =
+        run.controller.signal.aborted || planKey(model) !== run.key
+          ? CHANGED
+          : 'Plan’s check could not be reached, so nothing was moved. Try again shortly.';
+      key = planKey(model);
+    }
+    orderRun = null;
+    ordering = null;
+    ordered = { key, text };
+    announce(text);
+  }
   function grip(id: string): HTMLButtonElement | null | undefined {
     return document
       .getElementById(`plan-step-${id}`)
@@ -512,10 +591,40 @@
       >{model.sites.length}
       {model.sites.length === 1 ? 'build' : 'builds'}</span
     >
+    {#if checkPlan && onrearrange && model.sites.length}
+      <!-- Where the member looks when the rows below say "Needs N more Tier
+           2 points": at the top of the order it changes. Switched off with
+           aria-disabled, not disabled, so that focus stays on it while it
+           works and the plan is checked again. -->
+      <button
+        type="button"
+        class="order-auto"
+        title={orderTitle}
+        aria-describedby={ordering ? 'plan-order-progress' : undefined}
+        aria-disabled={!canOrder || ordering !== null}
+        onclick={() => void putInOrder()}
+        data-testid="plan-order-auto"
+        ><ArrowDownUp size={14} aria-hidden="true" />Put in a buildable order</button
+      >
+    {/if}
     {#if onclose}<button type="button" onclick={onclose}
         >{PLAN_WORDS.close}</button
       >{/if}
   </div>
+  {#if ordering}
+    <p
+      id="plan-order-progress"
+      class="order-progress plan-muted"
+      data-testid="plan-order-progress"
+    >
+      Checking… {ordering.moves}
+      {ordering.moves === 1 ? 'move' : 'moves'} so far{ordering.waiting
+        ? `. The server asked to wait ${ordering.waiting} s.`
+        : ''}
+    </p>
+  {:else if ordered && ordered.key === planNow}
+    <p class="order-result" data-testid="plan-order-result">{ordered.text}</p>
+  {/if}
   <div class="plan-filters" role="group" aria-label="Filter build order">
     {#each [['All', 'All'], ['BLOCKED', 'Blocked'], ['NEEDS_INFO', 'Needs info'], ['body', `On ${selectedBody ? shortBodyName(locationById.get(selectedBody)?.name ?? selectedBody, systemName) : 'selected body'}`]] as [value, label] (value)}
       <button
@@ -947,6 +1056,37 @@
     --points: calc(2 * var(--change) + 2 * var(--cell) + 0.75rem);
     --order-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) 6rem var(--points)
       6.5rem 2.5rem;
+  }
+  /* At the right of the heading, with the count beside the title. */
+  .order-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
+    font-size: 0.8rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .order-auto:hover:not([aria-disabled='true']) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .order-auto[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.55;
+  }
+  .order-progress,
+  .order-result {
+    margin: 0.35rem 0;
+    font-size: 0.8rem;
+    line-height: 1.35;
+  }
+  .order-result {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--panel-raised);
   }
   .order-hint {
     margin: 0 0 0.35rem;
