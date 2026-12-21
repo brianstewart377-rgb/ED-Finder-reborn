@@ -857,6 +857,16 @@ Raven's code, catalogue or numbers.
   card; a facility says which ports it feeds. On a wide screen the card sits
   above the Summary and the page stays usable; on a narrow one it opens as a
   side panel.
+- A card for the selected body, as Raven's body card (21 December). Pressing
+  a body's name opens its card in the same place as the site card (one card
+  at a time): its type, distance, gravity, temperature, radius, whether it
+  can be landed on, its atmosphere and features, and the system's reserves,
+  with "Not known" where the data has nothing; its two slot counts; "Add a
+  build here"; and its builds, each opening its own card. "What a port here
+  would start with", as Raven's "Default economies": the engine is asked
+  about a Coriolis on the body (the Asteroid Base in a belt), and the card
+  shows that port's own economies, each rise and fall with its reason, and
+  what the engine did not know. Links from other builds would add to it.
 
 | Step | What | State |
 |---|---|---|
