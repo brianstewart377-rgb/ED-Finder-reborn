@@ -1,0 +1,491 @@
+// The card for the selected site, with a real system, its real 50-site plan
+// and Plan's own check of that plan (each fixture's `source` says how it was
+// made). The page around the card is in PlanWorkspace.card.test.ts.
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
+import { tonnes } from '$lib/features/haul/haul';
+import real from './__fixtures__/plan-propose-real.json';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
+import { resolvePlanLocations } from './locations';
+import {
+  PRIMARY_PORT_PROTECTION,
+  type PlannerModel,
+  type PlannerSite,
+} from './model';
+import { reasonLabels } from './presentation';
+import SiteCardTestHost from './SiteCardTestHost.svelte';
+
+const bodies = real.bodies as PlanBodiesV1;
+const facilities = real.facilities as PlanFacilityV1[];
+const evaluation = evaluated.answer as PlanEvaluationV1;
+const locations = resolvePlanLocations(bodies);
+const systemName = real.system_name;
+
+function plan(): PlannerModel {
+  return {
+    system_id64: bodies.system_id64,
+    sites: structuredClone(real.sites) as PlannerSite[],
+    slots: structuredClone(real.slots),
+  };
+}
+
+function show(
+  siteId: string,
+  options: Partial<{
+    view: 'now' | 'after_plan';
+    evaluation: PlanEvaluationV1 | null;
+    closeButton: boolean;
+  }> = {},
+) {
+  const changes: PlannerModel[] = [];
+  const onclose = vi.fn();
+  const onwhy = vi.fn();
+  const oneconomywhy = vi.fn();
+  const view = render(SiteCardTestHost, {
+    model: plan(),
+    siteId,
+    facilities,
+    locations,
+    bodies,
+    systemName,
+    evaluation,
+    onchange: (model: PlannerModel) => changes.push(model),
+    onclose,
+    onwhy,
+    oneconomywhy,
+    ...options,
+  });
+  const site = (model: PlannerModel | undefined, id = siteId) =>
+    model?.sites.find((item) => item.site_id === id);
+  return { ...view, changes, site, onclose, onwhy, oneconomywhy };
+}
+
+function card() {
+  return screen.getByRole('region', { name: /^Selected site: / });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('site card heading', () => {
+  it('names the site, its step and the Primary Port mark, with a Close button', async () => {
+    const { onclose } = show('site-01');
+    expect(card()).toHaveAccessibleName('Selected site: Industrial');
+    expect(within(card()).getByText('Step 1')).toBeVisible();
+    const mark = within(card()).getByText('Primary Port');
+    expect(mark).toHaveTextContent('★ Primary Port');
+    await fireEvent.click(
+      within(card()).getByRole('button', { name: 'Close site card' }),
+    );
+    expect(onclose).toHaveBeenCalledOnce();
+  });
+
+  it('has no Primary Port mark on a later step, and no Close button inside a side panel', () => {
+    show('site-49', { closeButton: false });
+    expect(card()).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(within(card()).getByText('Step 49')).toBeVisible();
+    expect(within(card()).queryByText('Primary Port')).toBeNull();
+    expect(
+      within(card()).queryByRole('button', { name: 'Close site card' }),
+    ).toBeNull();
+  });
+});
+
+describe('editing the site in place', () => {
+  it('renames it with Enter or the tick, and Escape or the cross leaves it as it was', async () => {
+    const { changes, site, onclose } = show('site-49');
+    const start = () =>
+      fireEvent.click(
+        within(card()).getByRole('button', { name: /^Change the name/ }),
+      );
+    expect(
+      within(card()).getByRole('button', { name: /^Change the name/ }),
+    ).toHaveAccessibleName('Change the name: no name yet');
+
+    await start();
+    const box = within(card()).getByRole('textbox', { name: 'Name' });
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute('maxlength', '64');
+    await fireEvent.input(box, { target: { value: '  Ore Run  ' } });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    expect(site(changes.at(-1))?.name).toBe('Ore Run');
+    expect(card()).toHaveAccessibleName('Selected site: Ore Run');
+    const button = within(card()).getByRole('button', {
+      name: 'Change the name: Ore Run',
+    });
+    expect(button).toHaveFocus();
+
+    await start();
+    await fireEvent.input(within(card()).getByRole('textbox'), {
+      target: { value: 'Not kept' },
+    });
+    await fireEvent.keyDown(within(card()).getByRole('textbox'), {
+      key: 'Escape',
+    });
+    expect(changes).toHaveLength(1);
+    expect(onclose).not.toHaveBeenCalled();
+    expect(
+      within(card()).getByRole('button', { name: 'Change the name: Ore Run' }),
+    ).toHaveFocus();
+
+    await start();
+    await fireEvent.input(within(card()).getByRole('textbox'), {
+      target: { value: 'Not kept either' },
+    });
+    await fireEvent.click(
+      within(card()).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(changes).toHaveLength(1);
+
+    await start();
+    await fireEvent.input(within(card()).getByRole('textbox'), {
+      target: { value: 'North yard' },
+    });
+    await fireEvent.click(
+      within(card()).getByRole('button', { name: 'Save the name' }),
+    );
+    expect(site(changes.at(-1))?.name).toBe('North yard');
+  });
+
+  it('changes the facility from a list grouped by where it goes, telling same-named ones apart', async () => {
+    const { changes, site } = show('site-49');
+    const select = within(card()).getByRole('combobox', { name: 'Facility' });
+    // Body 9 is not landable, so only orbital facilities fit there.
+    const groups = [...select.querySelectorAll('optgroup')].map(
+      (group) => group.label,
+    );
+    expect(groups).toEqual(['Orbital']);
+    const labels = [...select.querySelectorAll('option')].map(
+      (option) => option.textContent,
+    );
+    expect(labels).toContain('Military installation · T2');
+    expect(labels).toContain('Military outpost · T1');
+    expect(labels).toContain('Mining Outpost · T1');
+    expect(labels).not.toContain('Military');
+    expect(select).toHaveValue('orbital_installation_mining_outpost');
+
+    await fireEvent.change(select, {
+      target: { value: 'orbital_installation_space_farm' },
+    });
+    expect(site(changes.at(-1))).toMatchObject({
+      facility_id: 'orbital_installation_space_farm',
+      slot_kind: 'orbital',
+    });
+    expect(card()).toHaveAccessibleName('Selected site: Space Farm');
+  });
+
+  it('moves a surface build only to bodies it fits, or to Unplaced', async () => {
+    const { changes, site } = show('site-17');
+    const select = within(card()).getByRole('combobox', { name: 'Body' });
+    const options = [...select.querySelectorAll('option')];
+    const refs = options.map((option) => option.value);
+    expect(options[0]).toHaveTextContent('Unplaced');
+    expect(select).toHaveValue('2161732897924130329');
+    // A belt takes only an asteroid base; a body known not to be landable
+    // takes nothing on its surface.
+    for (const location of locations) {
+      const fits = location.kind === 'body' && location.is_landable !== false;
+      expect(refs.includes(location.body_ref)).toBe(fits);
+    }
+    expect(refs).not.toContain('576465829089715737');
+    expect(
+      within(select).getByRole('option', { name: '12 e' }),
+    ).toBeInTheDocument();
+
+    await fireEvent.change(select, {
+      target: { value: '2197761694943094297' },
+    });
+    expect(site(changes.at(-1))?.body_ref).toBe('2197761694943094297');
+    await fireEvent.change(select, { target: { value: '' } });
+    expect(site(changes.at(-1))?.body_ref).toBeNull();
+  });
+
+  it('changes the status, in plain words', async () => {
+    const { changes, site } = show('site-49');
+    const select = within(card()).getByRole('combobox', { name: 'Status' });
+    expect(
+      [...select.querySelectorAll('option')].map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Planned', 'Being built', 'Finished', 'Demolished']);
+    await fireEvent.change(select, { target: { value: 'building' } });
+    expect(site(changes.at(-1))?.status).toBe('building');
+  });
+
+  it('keeps a finished Primary Port’s facility, body and status locked, and cannot remove it', () => {
+    show('site-01');
+    const protection = within(card()).getByText(PRIMARY_PORT_PROTECTION);
+    for (const name of ['Facility', 'Body', 'Status']) {
+      const select = within(card()).getByRole('combobox', { name });
+      expect(select).toBeDisabled();
+      expect(select).toHaveAccessibleDescription(PRIMARY_PORT_PROTECTION);
+    }
+    expect(protection).toBeVisible();
+    expect(
+      within(card()).queryByRole('button', { name: 'Remove build' }),
+    ).toBeNull();
+    expect(
+      within(card()).queryByRole('option', { name: 'Demolished' }),
+    ).toBeNull();
+  });
+
+  it('lets a planned Primary Port change, but only to another port and never to demolished', async () => {
+    const model = plan();
+    model.sites[0] = { ...model.sites[0], status: 'planned' };
+    const changes: PlannerModel[] = [];
+    render(SiteCardTestHost, {
+      model,
+      siteId: 'site-01',
+      facilities,
+      locations,
+      bodies,
+      systemName,
+      evaluation,
+      onchange: (next: PlannerModel) => changes.push(next),
+    });
+    const facility = within(card()).getByRole('combobox', { name: 'Facility' });
+    expect(facility).toBeEnabled();
+    const choices = [...facility.querySelectorAll('option')].map(
+      (option) => option.value,
+    );
+    expect(
+      choices.every((id) => facilities.find((item) => item.id === id)?.is_port),
+    ).toBe(true);
+    expect(
+      within(card()).getByRole('combobox', { name: 'Status' }),
+    ).toBeEnabled();
+    expect(
+      within(card()).queryByRole('option', { name: 'Demolished' }),
+    ).toBeNull();
+    await fireEvent.change(facility, { target: { value: 'coriolis_station' } });
+    expect(changes.at(-1)?.sites[0].facility_id).toBe('coriolis_station');
+  });
+
+  it('removes a build after the page’s usual question, and not when it is refused', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const { changes } = show('site-49');
+    const remove = within(card()).getByRole('button', { name: 'Remove build' });
+    await fireEvent.click(remove);
+    expect(confirm).toHaveBeenCalledWith(
+      'Remove step 49, Mining Outpost, from the plan? It goes from the build order too.',
+    );
+    expect(changes).toHaveLength(0);
+    confirm.mockReturnValueOnce(true);
+    await fireEvent.click(remove);
+    expect(changes.at(-1)?.sites.map((item) => item.site_id)).not.toContain(
+      'site-49',
+    );
+    expect(changes.at(-1)?.sites).toHaveLength(49);
+    expect(screen.getByText('No site shown')).toBeVisible();
+  });
+});
+
+describe('what the step costs and gives', () => {
+  it('shows the step’s points from the check, and a planned site’s cargo', async () => {
+    const { onwhy } = show('site-49');
+    const points = within(card()).getByRole('region', {
+      name: 'Construction points',
+    });
+    const step = evaluation.steps.find((item) => item.site_id === 'site-49')!;
+    expect(step).toMatchObject({ cost_t2: 0, reward_t2: 1, t2_after: 5 });
+    expect(
+      within(points).getByText('Costs').nextElementSibling,
+    ).toHaveTextContent('Nothing');
+    expect(
+      within(points).getByText('Earns').nextElementSibling,
+    ).toHaveTextContent('1 T2 / 0 T3');
+    expect(
+      within(points).getByText('After this step').nextElementSibling,
+    ).toHaveTextContent('5 T2 / 6 T3');
+    expect(within(points).getByText('OK')).toBeVisible();
+    const cargo = evaluation.cargo!.sites.find(
+      (item) => item.site_id === 'site-49',
+    )!;
+    expect(
+      within(card()).getByText(
+        `About ${tonnes(cargo.tonnes)} to haul (estimate).`,
+      ),
+    ).toBeVisible();
+    await fireEvent.click(within(points).getByRole('button', { name: 'Why?' }));
+    expect(onwhy).toHaveBeenCalledExactlyOnceWith('site-49');
+  });
+
+  it('says why a step is blocked, in plain words', () => {
+    show('site-26');
+    const points = within(card()).getByRole('region', {
+      name: 'Construction points',
+    });
+    expect(within(points).getByText('Blocked')).toBeVisible();
+    expect(
+      within(points).getByText(reasonLabels.INSUFFICIENT_T2),
+    ).toBeVisible();
+  });
+
+  it('shows the port number a port is counted as, and no cargo for a finished site', () => {
+    show('site-20');
+    const points = within(card()).getByRole('region', {
+      name: 'Construction points',
+    });
+    expect(
+      within(points).getByText('Counted as').nextElementSibling,
+    ).toHaveTextContent('port #2');
+    expect(
+      within(points).getByText('Costs').nextElementSibling,
+    ).toHaveTextContent('0 T2 / 6 T3');
+    // A finished site is Counted: the card does not say so twice.
+    expect(within(points).queryByText('Counted')).toBeNull();
+    expect(within(card()).queryByRole('region', { name: 'Cargo' })).toBeNull();
+  });
+
+  it('waits for the check before it shows points', () => {
+    show('site-49', { evaluation: null });
+    const points = within(card()).getByRole('region', {
+      name: 'Construction points',
+    });
+    expect(
+      within(points).getByText('Worked out once Plan has checked the plan.'),
+    ).toBeVisible();
+    expect(within(points).getByRole('button', { name: 'Why?' })).toBeDisabled();
+  });
+});
+
+describe('a port’s economy and market links', () => {
+  it('shows the economies and counts the links from the economy items', async () => {
+    const { oneconomywhy } = show('site-04');
+    const economy = within(card()).getByRole('region', {
+      name: 'Economy · After the plan',
+    });
+    expect(
+      within(economy).getByRole('group', { name: 'After plan' }),
+    ).toBeVisible();
+    const table = within(economy).getByRole('table', { name: 'Market links' });
+    const rows = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) =>
+        [...row.querySelectorAll('th, td')].map((cell) =>
+          cell.textContent?.trim(),
+        ),
+      );
+    expect(rows).toEqual([
+      ['Tourism', '1', '11'],
+      ['Agriculture', '1', '6'],
+      ['HighTech', '–', '8'],
+      ['Military', '–', '5'],
+      ['Extraction', '–', '1'],
+      ['Refinery', '–', '1'],
+    ]);
+    const from = within(economy).getByRole('list', {
+      name: 'Strong links from:',
+    });
+    expect(
+      within(from)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Commercial (step 27)']);
+    await fireEvent.click(
+      within(economy).getByRole('button', { name: /^After plan: Tourism/ }),
+    );
+    expect(oneconomywhy).toHaveBeenCalledWith(
+      expect.objectContaining({ siteId: 'site-04', economyName: 'Tourism' }),
+    );
+  });
+
+  it('shows the linked site’s card from Strong links from, and what that one feeds', async () => {
+    show('site-04');
+    await fireEvent.click(
+      within(card()).getByRole('button', { name: 'Commercial (step 27)' }),
+    );
+    expect(card()).toHaveAccessibleName('Selected site: Commercial');
+    expect(within(card()).getByText('Step 27')).toBeVisible();
+    const gives = within(card()).getByRole('region', { name: 'What it gives' });
+    const feeds = within(gives).getByRole('list', { name: 'Feeds:' });
+    expect(within(feeds).getByRole('listitem')).toHaveTextContent(
+      'Coriolis (step 4) strong link: Tourism, Agriculture',
+    );
+    await fireEvent.click(
+      within(feeds).getByRole('button', { name: 'Coriolis (step 4)' }),
+    );
+    expect(card()).toHaveAccessibleName('Selected site: Coriolis');
+  });
+
+  it('follows the Summary’s Now view', () => {
+    show('site-04', { view: 'now' });
+    const economy = within(card()).getByRole('region', {
+      name: 'Economy · Now',
+    });
+    expect(within(economy).getByRole('group', { name: 'Now' })).toBeVisible();
+    // Before the plan, the converted port next to it is not finished: no
+    // strong links yet.
+    expect(
+      within(economy).queryByRole('list', { name: 'Strong links from:' }),
+    ).toBeNull();
+    cleanup();
+    show('site-33', { view: 'now' });
+    expect(
+      within(card()).getByText('No economy now: it is not finished yet.'),
+    ).toBeVisible();
+  });
+});
+
+describe('what a facility feeds', () => {
+  it('names the port it sends a strong link to, and counts the weak ones', async () => {
+    show('site-49');
+    const links = within(card()).getByRole('region', {
+      name: 'Market links · After the plan',
+    });
+    const feeds = within(links).getByRole('list', { name: 'Feeds:' });
+    expect(within(feeds).getByRole('listitem')).toHaveTextContent(
+      'Industrial (step 1) strong link: Extraction',
+    );
+    expect(
+      within(links).getByText(/^Reaches \d+ ports by weak links only\.$/),
+    ).toBeVisible();
+    await fireEvent.click(
+      within(feeds).getByRole('button', { name: 'Industrial (step 1)' }),
+    );
+    expect(card()).toHaveAccessibleName('Selected site: Industrial');
+  });
+
+  it('says when a facility gives no economy, or gives nothing yet', () => {
+    show('site-18');
+    expect(within(card()).getByText('Gives no economy.')).toBeVisible();
+    cleanup();
+    show('site-49', { view: 'now' });
+    expect(
+      within(card()).getByText('Gives nothing now: it is not finished yet.'),
+    ).toBeVisible();
+  });
+});
+
+describe('closing and accessibility', () => {
+  it('closes on Escape only while focus is inside the card', async () => {
+    const { onclose } = show('site-49');
+    const outside = screen.getByRole('button', { name: 'Outside the card' });
+    outside.focus();
+    await fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(onclose).not.toHaveBeenCalled();
+    const status = within(card()).getByRole('combobox', { name: 'Status' });
+    status.focus();
+    await fireEvent.keyDown(status, { key: 'Escape' });
+    expect(onclose).toHaveBeenCalledOnce();
+  });
+
+  it.each(['site-04', 'site-49', 'site-01'])(
+    'has no accessibility problems (%s)',
+    async (siteId) => {
+      show(siteId);
+      expect(await axe.run(document.body)).toHaveProperty('violations', []);
+    },
+  );
+});

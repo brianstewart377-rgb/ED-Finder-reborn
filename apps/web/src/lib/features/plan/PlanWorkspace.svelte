@@ -8,6 +8,7 @@
     getV3PlanCatalogue,
     listV3PlanBodies,
     getPlanSystem,
+    type PlanBodiesV1,
     type PlanEvaluationV1,
     type PlanFacilityV1,
     type PlanInvalidV1,
@@ -56,6 +57,7 @@
   import SummaryPane from './SummaryPane.svelte';
   import ReviewExport from './ReviewExport.svelte';
   import WhyDrawer from './WhyDrawer.svelte';
+  import SiteCard from './SiteCard.svelte';
   import EconomyBars from './EconomyBars.svelte';
   import { findHome } from '$lib/features/explore/find-home';
   import { PLAN_TABS, type PlanTab } from './tabs';
@@ -188,6 +190,8 @@
 
   async function togglePanel(name: PanelName): Promise<void> {
     if (panel === name) return closePanel();
+    // On a narrow screen the site's card is one of the side panels too.
+    if (!wide) cardSite = null;
     panel = name;
     panelOpener = name;
     await tick();
@@ -214,6 +218,80 @@
     // The sites panel goes with the sites (the member signed out, say).
     if (panel === 'sites' && siteCount === 0) panel = null;
   });
+  /** The site whose card is open: chosen from its tile in System layout. */
+  let cardSite = $state<string | null>(null);
+  const card = $derived(model.sites.find((site) => site.site_id === cardSite));
+  /** At 1100 px and wider the card sits above the Summary, in its column;
+   * narrower, where there is one column, it is a side panel. */
+  let wide = $state(true);
+  $effect(() => {
+    const query = window.matchMedia?.('(min-width: 1100px)');
+    if (!query) return;
+    const update = () => (wide = query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  });
+  $effect(() => {
+    // The card goes with its site (removed in Build order, say).
+    if (cardSite !== null && !card) cardSite = null;
+  });
+
+  /** A tile opens its site's card, and pressing it again closes the card. */
+  function toggleCard(id: string): void {
+    if (cardSite === id) closeCard();
+    else void showCard(id);
+  }
+
+  async function showCard(id: string): Promise<void> {
+    cardSite = id;
+    selectedSite = id;
+    if (!wide) {
+      panel = null;
+      panelOpener = null;
+    }
+    await tick();
+    document
+      .querySelector<HTMLElement>('[data-plan-site-card] h2')
+      ?.focus({ preventScroll: true });
+  }
+
+  /** Closes the card; focus goes back to the site's tile, or, where that is
+   * gone or hidden, to its body's name, else to the task tab. */
+  async function closeCard(bodyRef?: string | null): Promise<void> {
+    const id = cardSite;
+    if (id === null) return;
+    cardSite = null;
+    await tick();
+    if (!active) return;
+    const shown = (element: HTMLElement | undefined) =>
+      element && !element.closest('[hidden]') ? element : undefined;
+    const target =
+      shown(
+        [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].find(
+          (tile) => tile.dataset.planTile === id,
+        ),
+      ) ??
+      shown(
+        [...document.querySelectorAll<HTMLElement>('[data-plan-body]')]
+          .find((row) => row.dataset.planBody === bodyRef)
+          ?.querySelector<HTMLElement>('.body-name') ?? undefined,
+      ) ??
+      document.getElementById(`plan-tab-${activeTab}`) ??
+      undefined;
+    target?.focus({ preventScroll: true });
+  }
+
+  function removeFromCard(id: string): void {
+    const site = model.sites.find((item) => item.site_id === id);
+    if (!site || !change((current) => removeSite(current, id))) return;
+    announcement = `${
+      site.name ||
+      facilities.find((item) => item.id === site.facility_id)?.name ||
+      site.facility_id
+    } removed from the plan.`;
+    void closeCard(site.body_ref);
+  }
   /** A step is shown in the build order, so the panel that named it gets out of the way. */
   function goToStep(id: string): void {
     panel = null;
@@ -706,6 +784,32 @@
 
 <svelte:window onclick={moreOutside} />
 
+{#snippet siteCard(data: PlanBodiesV1, closeButton: boolean)}
+  {#if card}
+    {#key card.site_id}
+      <SiteCard
+        site={card}
+        {model}
+        {facilities}
+        {locations}
+        bodies={data}
+        {systemName}
+        {evaluation}
+        {stale}
+        {view}
+        {closeButton}
+        onclose={() => closeCard()}
+        onupdate={(id, patch) =>
+          change((current) => updateSite(current, id, patch))}
+        onremove={removeFromCard}
+        onselectsite={showCard}
+        onwhy={showWhy}
+        oneconomywhy={showEconomyWhy}
+      />
+    {/key}
+  {/if}
+{/snippet}
+
 <main class="plan-workspace product-page">
   <header class="plan-header">
     <nav aria-label="Planner breadcrumbs">
@@ -923,8 +1027,9 @@
         {selectedBody}
         {stale}
         {view}
+        selectedSite={cardSite}
         onselectbody={(ref) => (selectedBody = ref)}
-        onselectsite={showWhy}
+        onselectsite={toggleCard}
         onslot={(ref, kind, value) =>
           change((current) => setSlotCount(current, ref, kind, value))}
         onadd={add}
@@ -951,26 +1056,37 @@
           change((current) => updateSite(current, id, patch))}
         onremove={(id) => change((current) => removeSite(current, id))}
       />
-      <SummaryPane
-        {model}
-        bodies={bodies.data}
-        {facilities}
-        {locations}
-        {evaluation}
-        {view}
-        onview={(value) => (view = value)}
-        error={evaluationError}
-        {canRetry}
-        {retrySeconds}
-        onretry={tryAgain}
-        {pending}
-        {stale}
-        onstep={jumpToStep}
-        onbody={selectBody}
-        onwhy={showWhy}
-        {systemName}
-      />
+      <div class="plan-aside">
+        {#if wide}{@render siteCard(bodies.data, true)}{/if}
+        <SummaryPane
+          {model}
+          bodies={bodies.data}
+          {facilities}
+          {locations}
+          {evaluation}
+          {view}
+          onview={(value) => (view = value)}
+          error={evaluationError}
+          {canRetry}
+          {retrySeconds}
+          onretry={tryAgain}
+          {pending}
+          {stale}
+          onstep={jumpToStep}
+          onbody={selectBody}
+          onwhy={showWhy}
+          {systemName}
+        />
+      </div>
     </div>
+    <PlanSidePanel
+      id="plan-panel-site"
+      label="Selected site"
+      open={!!card && !wide}
+      onclose={() => closeCard()}
+    >
+      {#if !wide}{@render siteCard(bodies.data, false)}{/if}
+    </PlanSidePanel>
     <PlanSidePanel
       id="plan-panel-sites"
       label="Your sites"

@@ -930,16 +930,28 @@
     grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
   }
   /* The page scrolls as one, as on Raven Colonial: the system and the build
-     order are not boxes with a scroll bar of their own. Only the summary,
-     which stays beside them, scrolls inside itself when it is taller than
-     the window. */
-  .summary-pane {
+     order are not boxes with a scroll bar of their own. Only the column
+     beside them (the chosen site's card, then the summary) stays in view,
+     and scrolls inside itself when it is taller than the window. */
+  .plan-aside {
     position: sticky;
     top: 1rem;
     max-height: calc(100dvh - 2rem);
     overflow: auto;
     scrollbar-gutter: stable;
   }
+}
+/* The chosen site's card above the Summary, one under the other. */
+.plan-aside {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+/* The tile whose card is open: a bar down its side as well as the highlight,
+   so it still shows on a blocked tile's tint. */
+.plan-workspace .plan-tile[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--neon);
 }
 @media (prefers-reduced-motion: reduce) {
   .plan-workspace *,

@@ -923,8 +923,18 @@ describe('Plan task tabs', () => {
     expect(chip).toHaveAccessibleName(/Primary Port/);
     expect(within(chip).getByText('★')).toHaveAttribute('aria-hidden', 'true');
     expect(chip.querySelector('.tile-number')).toHaveTextContent(/^★\s*1$/);
+    // A tile opens its site's card (not Why, which is a press away on the
+    // card), with focus in it; Escape there closes the card.
     await fireEvent.click(chip);
-    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.getByRole('region', { name: 'Selected site: Primary port' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(
+      screen.queryByRole('region', { name: 'Selected site: Primary port' }),
+    ).toBeNull();
     layout.scrollTop = 91;
     await openBuildOrder();
     const order = screen.getByRole('tabpanel', { name: 'Build order' });
@@ -1014,17 +1024,21 @@ describe('Plan task tabs', () => {
       seedPrimary();
       vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
       const view = render(PlanWorkspaceTestHost, {
-        activeTab: 'system-layout',
+        activeTab: 'build-order',
       });
       await advance(250);
-      const chip = screen.getByRole('button', { name: /^Step 1,/ });
-      chip.focus();
-      await fireEvent.click(chip);
+      // A site's tile opens its card now, which stays in view on either
+      // task; Build order's Why? is an opener that a task change hides.
+      const why = within(
+        screen.getByRole('tabpanel', { name: 'Build order' }),
+      ).getByRole('button', { name: 'Why? Primary port' });
+      why.focus();
+      await fireEvent.click(why);
       const drawer = screen.getByRole('dialog', {
         name: 'Step 1: Primary port',
       });
       expect(drawer).toHaveFocus();
-      await view.rerender({ activeTab: 'build-order' });
+      await view.rerender({ activeTab: 'system-layout' });
       expect(drawer).toHaveFocus();
       if (action === 'Close') {
         await fireEvent.click(
@@ -1035,9 +1049,9 @@ describe('Plan task tabs', () => {
       }
       await advance(0);
       expect(screen.queryByRole('dialog')).toBeNull();
-      expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
-      expect(buildOrderTab()).toHaveFocus();
-      expect(chip).not.toHaveFocus();
+      expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
+      expect(systemLayoutTab()).toHaveFocus();
+      expect(why).not.toHaveFocus();
       expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
     },
   );

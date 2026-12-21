@@ -48,6 +48,7 @@
     facilities,
     evaluation,
     selectedBody,
+    selectedSite = null,
     stale,
     view = 'after_plan',
     hidden = false,
@@ -62,6 +63,8 @@
     facilities: PlanFacilityV1[];
     evaluation: PlanEvaluationV1 | null;
     selectedBody: string | null;
+    /** The site whose card is open; its tile shows it is chosen. */
+    selectedSite?: string | null;
     stale: boolean;
     /** The Summary's Now / After the plan: the economies follow it. */
     view?: 'now' | 'after_plan';
@@ -400,6 +403,8 @@
                 class:stale
                 title={label}
                 aria-label={label}
+                aria-pressed={selectedSite === site.site_id}
+                data-plan-tile={site.site_id}
                 onclick={() => onselectsite(site.site_id)}
               >
                 <span class="tile-number"

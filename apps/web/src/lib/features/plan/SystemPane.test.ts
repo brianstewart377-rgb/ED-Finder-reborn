@@ -340,7 +340,7 @@ describe('System pane site groups', () => {
     }
   });
 
-  it('starts the primary accessible name with its step and Primary Port, and retains Why selection', async () => {
+  it('starts the primary accessible name with its step and Primary Port, and selects the site for its card', async () => {
     const onselectsite = vi.fn();
     renderSystem(siteGroupsFixture(), onselectsite);
     const button = siteButton(1);
@@ -358,6 +358,17 @@ describe('System pane site groups', () => {
 
     await fireEvent.click(button);
     expect(onselectsite).toHaveBeenCalledExactlyOnceWith('site-1');
+  });
+
+  it('shows which tile’s card is open', async () => {
+    const view = renderSystem();
+    for (const step of [1, 2, 3])
+      expect(siteButton(step)).toHaveAttribute('aria-pressed', 'false');
+    await view.rerender({ selectedSite: 'site-2' });
+    expect(siteButton(2)).toHaveAttribute('aria-pressed', 'true');
+    expect(siteButton(2)).toHaveAttribute('data-plan-tile', 'site-2');
+    expect(siteButton(1)).toHaveAttribute('aria-pressed', 'false');
+    expect(siteButton(3)).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('groups null and unresolved Unplaced locations by slot kind in the same order', () => {
@@ -388,7 +399,7 @@ describe('System pane site groups', () => {
     expect(screen.queryByRole('list', { name: /sites on / })).toBeNull();
   });
 
-  it('keeps retired and missing locations in their own muted group above Unplaced with Why selection', async () => {
+  it('keeps retired and missing locations in their own muted group above Unplaced, and selects their sites', async () => {
     const fixture = compactPlanFixture(4, 4);
     const retiredBody = fixture.bodies.bodies[1];
     retiredBody.lifecycle_state = 'RETIRED';
