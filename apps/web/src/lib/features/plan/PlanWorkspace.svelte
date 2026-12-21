@@ -1998,6 +1998,11 @@
           siteLinks.join(marketId, null);
           await haulSites.refetch();
         }}
+        checkPlan={async (next, signal) => {
+          if (!bodies.data) throw new Error('The bodies are not loaded.');
+          return evaluateV3Plan(toPlanRequest(next, bodies.data), signal);
+        }}
+        onrearrange={(next) => change(() => next, 'Build order rearranged')}
       />
       {#if cardColumn}
         <div class="plan-card-column" data-plan-card-column>

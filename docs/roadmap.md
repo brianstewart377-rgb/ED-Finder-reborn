@@ -903,6 +903,12 @@ Raven's code, catalogue or numbers.
   the higher price is in bold and says which extra big port it is, and a step
   short of points says how many it needs. The list ends with the totals after
   the plan.
+  "Put in a buildable order" (Raven's "Auto re-order sites", 21 December)
+  asks Plan's check again and again, and each time moves the first later
+  planned step that earns the missing points, or is the missing prerequisite,
+  up in front of the first step blocked for them, until nothing is blocked for
+  those reasons or nothing later can help; it then says what it moved and what
+  is still blocked, and one Undo puts the old order back.
 - A card for the selected site, as Raven's site card (21 December). Pressing a
   site in System layout opens its card (pressing it again closes it); Why is a
   button on the card. The card edits the site in place: its name, its facility
