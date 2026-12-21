@@ -1123,3 +1123,137 @@ describe('"Docked? Build it": saying on a step which real site it is', () => {
     expect(TWO_SITE_MARKETS).toContain(newer.market_id);
   });
 });
+
+describe('setting a linked step to "demolished" offers to take its site off Haul', () => {
+  const [newer, older] = realSites().filter(
+    (site) => site.system_id64 === TWO_SITE_SYSTEM,
+  );
+
+  function renderLinked(
+    site: HaulSite,
+    // null: a page that cannot take a site off Haul.
+    onoffhaul: ((marketId: number) => Promise<void>) | null = vi
+      .fn<(marketId: number) => Promise<void>>()
+      .mockResolvedValue(),
+  ) {
+    const fixture = compactPlanFixture(2, 3);
+    fixture.model.sites.forEach((step) => {
+      step.status = 'building';
+      step.slot_kind = 'orbital';
+    });
+    const onupdate = vi.fn();
+    render(BuildOrder, {
+      model: fixture.model,
+      facilities: fixture.facilities,
+      locations: resolvePlanLocations(fixture.bodies),
+      bodies: fixture.bodies,
+      systemName: fixture.systemName,
+      evaluation: null,
+      stale: false,
+      selectedBody: null,
+      selectedSite: null,
+      filter: 'All',
+      onfilter: vi.fn(),
+      onwhy: vi.fn(),
+      onmove: vi.fn(),
+      onmoveto: vi.fn(),
+      onupdate,
+      onremove: vi.fn(),
+      realSites: [site, older === site ? newer : older],
+      // The second step is the site.
+      joined: { [String(site.market_id)]: fixture.model.sites[1].site_id },
+      onlink: vi.fn(),
+      onoffhaul: onoffhaul ?? undefined,
+    });
+    return { fixture, onupdate, onoffhaul };
+  }
+  const setStatus = (step: number, status: string) =>
+    fireEvent.change(screen.getByLabelText(`Status for step ${step}`), {
+      target: { value: status },
+    });
+
+  it('asks under the step, takes the site off Haul on "Yes", and says it has', async () => {
+    const { fixture, onupdate, onoffhaul } = renderLinked(newer);
+    const step = fixture.model.sites[1];
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+    await setStatus(2, 'demolished');
+    // The plan is changed at once, as before.
+    expect(onupdate).toHaveBeenCalledWith(step.site_id, {
+      status: 'demolished',
+    });
+    const strip = screen.getByTestId('plan-off-haul');
+    expect(strip.closest('li')).toHaveAttribute('data-plan-site', step.site_id);
+    expect(strip).toHaveTextContent(`Take ${newer.site_name} off Haul too?`);
+    expect(strip).toHaveTextContent(
+      'The game does not tell Haul when a site is demolished',
+    );
+    // Nothing is taken off until the member says so.
+    expect(onoffhaul).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByTestId('plan-off-haul-yes'));
+    await vi.waitFor(() =>
+      expect(onoffhaul).toHaveBeenCalledWith(newer.market_id),
+    );
+    expect(onoffhaul).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('plan-off-haul')).toHaveTextContent(
+        `${newer.site_name} is off your Haul list.`,
+      ),
+    );
+    await fireEvent.click(screen.getByTestId('plan-off-haul-ok'));
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+  });
+
+  it('leaves the site in Haul when the member says so, or presses Escape', async () => {
+    const { onoffhaul } = renderLinked(newer);
+    await setStatus(2, 'demolished');
+    await fireEvent.click(screen.getByTestId('plan-off-haul-no'));
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+    await setStatus(2, 'building');
+    await setStatus(2, 'demolished');
+    await fireEvent.keyDown(screen.getByTestId('plan-off-haul-yes'), {
+      key: 'Escape',
+    });
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+    expect(onoffhaul).not.toHaveBeenCalled();
+  });
+
+  it('says why when the site will not, and can be tried again', async () => {
+    const onoffhaul = vi
+      .fn<(marketId: number) => Promise<void>>()
+      .mockRejectedValue(new Error('Removing a build is not set up yet.'));
+    renderLinked(newer, onoffhaul);
+    await setStatus(2, 'demolished');
+    await fireEvent.click(screen.getByTestId('plan-off-haul-yes'));
+    expect(
+      await screen.findByTestId('plan-off-haul-problem'),
+    ).toHaveTextContent('Removing a build is not set up yet.');
+    expect(screen.getByTestId('plan-off-haul-yes')).not.toBeDisabled();
+    expect(screen.getByTestId('plan-off-haul')).not.toHaveTextContent(
+      'is off your Haul list',
+    );
+  });
+
+  it('does not ask for a step with no real site, for a finished site, for another status, or with nothing to take it off', async () => {
+    // The first step is no real site.
+    const plain = renderLinked(newer);
+    await setStatus(1, 'demolished');
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+    // Another status of the linked step asks nothing, and takes a question
+    // that was open away.
+    await setStatus(2, 'demolished');
+    expect(screen.getByTestId('plan-off-haul')).toBeTruthy();
+    await setStatus(2, 'complete');
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+    expect(plain.onoffhaul).not.toHaveBeenCalled();
+    cleanup();
+    // A finished site is not in Haul's list of builds: nothing to take off.
+    renderLinked({ ...newer, state: 'complete' });
+    await setStatus(2, 'demolished');
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+    cleanup();
+    // A page that cannot take it off (a visitor's) does not ask.
+    renderLinked(newer, null);
+    await setStatus(2, 'demolished');
+    expect(screen.queryByTestId('plan-off-haul')).toBeNull();
+  });
+});

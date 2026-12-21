@@ -34,6 +34,7 @@
     type PlannerSite,
   } from './model';
   import PlanIcon from './PlanIcon.svelte';
+  import TakeOffHaul from './TakeOffHaul.svelte';
   import { restatesStatus, resultLabel } from './presentation';
 
   let {
@@ -60,6 +61,7 @@
     lookingForSites = false,
     onlink,
     onlook,
+    onoffhaul,
   }: {
     model: PlannerModel;
     facilities: PlanFacilityV1[];
@@ -91,7 +93,15 @@
     onlink?: (siteId: string, marketId: number) => void;
     /** Ask the site again for the member's sites. */
     onlook?: () => void;
+    /** Take a real site off the member's Haul list (it was demolished in
+     * the game). Throws when the site will not. */
+    onoffhaul?: (marketId: number) => Promise<void>;
   } = $props();
+  // The step just set to "demolished" that was linked to a real site still
+  // being built: the member is asked whether to take that site off Haul.
+  // The site is kept here because a demolished step is no longer matched to
+  // it.
+  let leaving = $state<{ stepId: string; site: HaulSite } | null>(null);
   // The step whose "Docked? Build it" box is open.
   let asking = $state<string | null>(null);
 
@@ -106,6 +116,9 @@
     (realSites ?? []).filter(
       (site) =>
         site.state === 'building' &&
+        // Not the site the member is being asked about just now, under the
+        // step they have set to demolished.
+        site.market_id !== leaving?.site.market_id &&
         planStep(site, model.sites, joined) === null,
     ),
   );
@@ -738,11 +751,20 @@
                   aria-label={`Status for step ${index + 1}`}
                   disabled={locks?.status ?? false}
                   value={site.status}
-                  onchange={(event) =>
-                    onupdate(site.site_id, {
-                      status: event.currentTarget
-                        .value as PlannerSite['status'],
-                    })}
+                  onchange={(event) => {
+                    const status = event.currentTarget
+                      .value as PlannerSite['status'];
+                    // Demolished in the game, and Haul still lists the
+                    // site: ask, under the step, whether to take it off.
+                    if (
+                      status === 'demolished' &&
+                      real?.state === 'building' &&
+                      onoffhaul
+                    )
+                      leaving = { stepId: site.site_id, site: real };
+                    else if (leaving?.stepId === site.site_id) leaving = null;
+                    onupdate(site.site_id, { status });
+                  }}
                 >
                   {#each locks?.allowedStatuses ?? ['planned', 'building', 'complete', 'demolished'] as status (status)}<option
                       value={status}>{status}</option
@@ -794,6 +816,14 @@
               }}
               {onlook}
               onclose={() => void stopAsking(site.site_id)}
+            />
+          {/if}
+          {#if leaving?.stepId === site.site_id && onoffhaul}
+            {@const gone = leaving.site}
+            <TakeOffHaul
+              site={gone}
+              onyes={() => onoffhaul(gone.market_id)}
+              onclose={() => (leaving = null)}
             />
           {/if}
         </div>

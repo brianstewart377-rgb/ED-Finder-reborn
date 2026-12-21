@@ -631,8 +631,16 @@ What was decided on 28 November:
   owner chose this over adding a site to the plan from "Your sites", which
   would have had to guess the facility from the goods list (it narrows the
   kind but cannot tell an outpost's three kinds apart) and ask for the body.
-  **Next:** setting a linked step to "demolished" in Plan takes the site off
-  Haul too.
+  **Demolishing from Plan (21 December):** when a step that is a real site
+  still being built is set to "demolished" (in the step's Edit, as before),
+  the page asks under that step "Take <site> off Haul too?". "Yes, take it
+  off Haul" uses the removal Haul's own bin uses (migration 041's table),
+  forgets the link, and asks Haul again, so the site is no longer listed as
+  "not in the plan yet"; "Leave it in Haul" changes nothing. It is not asked
+  for a finished site (Haul does not list those as builds), nor for a
+  visitor. Haul's bin stays, for a site that was never in a plan. A removal
+  made with Haul's bin does not mark the step: the links are in the browser,
+  so Haul cannot tell which step a site is.
 - **A system's name copies in one press (19 December; the owner's ask).**
   Beside each system's name in Haul there is a small copy icon: one press
   puts the name on the clipboard, to paste into the game's galaxy map (a

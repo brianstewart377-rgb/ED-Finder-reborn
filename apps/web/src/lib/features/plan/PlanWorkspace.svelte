@@ -14,7 +14,7 @@
     type PlanInvalidV1,
     type PlanIssueV1,
   } from '$lib/api';
-  import { getHaulSites } from '$lib/api/client';
+  import { getHaulSites, removeHaulBuild } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
@@ -1084,6 +1084,14 @@
         lookingForSites={haulSites.isFetching}
         onlink={(id, marketId) => siteLinks.join(marketId, id)}
         onlook={() => void haulSites.refetch()}
+        onoffhaul={async (marketId) => {
+          // The same removal as the bin on Haul's own page. The link goes
+          // with it, and the sites are asked for again so that the page
+          // stops listing the site.
+          await removeHaulBuild(marketId);
+          siteLinks.join(marketId, null);
+          await haulSites.refetch();
+        }}
       />
       <div class="plan-aside">
         {#if wide}{@render siteCard(bodies.data, true)}{/if}
