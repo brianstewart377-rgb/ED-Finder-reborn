@@ -53,6 +53,7 @@
     view = 'after_plan',
     hidden = false,
     onselectbody,
+    onopenbody,
     onselectsite,
     onslot,
     onadd,
@@ -70,6 +71,9 @@
     view?: 'now' | 'after_plan';
     hidden?: boolean;
     onselectbody: (ref: string) => void;
+    /** A body's name was pressed: it selects the body and opens its card.
+     * Without it, the name only selects the body. */
+    onopenbody?: (ref: string) => void;
     onselectsite: (id: string) => void;
     onslot: (
       ref: string,
@@ -607,7 +611,7 @@
             class="body-name"
             title={location.name}
             aria-pressed={selectedBody === location.body_ref}
-            onclick={() => onselectbody(location.body_ref)}
+            onclick={() => (onopenbody ?? onselectbody)(location.body_ref)}
             >{shortBodyName(location.name, systemName)}</button
           >
           <div class="body-features">
