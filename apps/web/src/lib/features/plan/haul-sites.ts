@@ -2,6 +2,11 @@
 // the game's own journal lines. The journal names a site and says how far
 // along it is, but not what kind of facility it is, so a site is matched to
 // a step of the plan by its name and never added to the plan by itself.
+//
+// The member can also say which step a site is, from either end: in "Your
+// sites" ("Which step of the plan is this?"), or on the step itself with
+// "Docked? Build it", once they have docked at the site they placed for it.
+// The step knows what is being built and where; the game knows the site.
 import type { HaulSite } from '$lib/api/client';
 import { percentDone, tonnes } from '$lib/features/haul/haul';
 import type { PlannerSite } from './model';
@@ -122,6 +127,72 @@ export function planStep(
       planned.status !== 'demolished' && plainName(planned.name) === name,
   );
   return index === -1 ? null : index;
+}
+
+/** Whether the game says a site is in orbit or on the surface, in the plan's
+ * own words; null when it did not say. A system's first port is built at its
+ * colonisation ship, which is in orbit. */
+export function siteSlotKind(
+  type: string | null | undefined,
+): PlannerSite['slot_kind'] | null {
+  if (type === 'PlanetaryConstructionDepot') return 'surface';
+  if (type === 'SpaceConstructionDepot' || type === 'ColonisationShip')
+    return 'orbital';
+  return null;
+}
+
+/** The real site that is this step of the plan (counted from 0), by what the
+ * member said or by its name; null when there is none. */
+export function siteOfStep(
+  index: number,
+  sites: readonly HaulSite[],
+  planSites: readonly PlannerSite[],
+  joined: JoinedSites = {},
+): HaulSite | null {
+  return (
+    sites.find((site) => planStep(site, planSites, joined) === index) ?? null
+  );
+}
+
+/** The real sites a step of the plan could be, for "Docked? Build it".
+ * ``fits``: the sites here that are no step of the plan yet, were not a
+ * failed build, and are in orbit or on the surface as the step is (a site
+ * the game gave no kind for fits either), the one read most recently first:
+ * that is the one the member has just docked at. ``otherKind``: how many
+ * more there are that cannot be this step because they are of the other
+ * kind. */
+export function sitesForStep(
+  step: PlannerSite,
+  sites: readonly HaulSite[],
+  planSites: readonly PlannerSite[],
+  joined: JoinedSites = {},
+): { fits: HaulSite[]; otherKind: number } {
+  const free = sites.filter(
+    (site) =>
+      site.state !== 'failed' && planStep(site, planSites, joined) === null,
+  );
+  const fits = free
+    .filter((site) => {
+      const kind = siteSlotKind(site.site_type);
+      return kind === null || kind === step.slot_kind;
+    })
+    .sort((a, b) => b.read_at.localeCompare(a.read_at));
+  return { fits, otherKind: free.length - fits.length };
+}
+
+/** What linking a real site changes on its step: the status the game says
+ * (never backwards), and the site's own name when the member wants it. */
+export function linkPatch(
+  step: PlannerSite,
+  site: HaulSite,
+  rename: boolean,
+): Partial<Pick<PlannerSite, 'status' | 'name'>> {
+  const patch: Partial<Pick<PlannerSite, 'status' | 'name'>> = {};
+  const status = statusToSet(step.status, site.state);
+  if (status) patch.status = status;
+  const name = (site.site_name ?? '').trim().slice(0, 64);
+  if (rename && name && name !== step.name) patch.name = name;
+  return patch;
 }
 
 /** The steps (counted from 0) the member may say a real site is: every step

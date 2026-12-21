@@ -14,7 +14,9 @@
     type PlanInvalidV1,
     type PlanIssueV1,
   } from '$lib/api';
+  import { getHaulSites } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
   import { colonyProjects } from '$lib/persistence/stores';
   import { resolvePlanLocations } from './locations';
@@ -52,6 +54,8 @@
   import PlanPropose from './PlanPropose.svelte';
   import { takeProposal } from './propose';
   import PlanHaulSites from './PlanHaulSites.svelte';
+  import { HAUL_SITES_KEY, sitesIn } from './haul-sites';
+  import { createSiteLinks } from './site-links.svelte';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
   import SummaryPane from './SummaryPane.svelte';
@@ -94,6 +98,26 @@
     staleTime: Infinity,
     retry: false,
   }));
+  // The member's real construction sites, from Haul: the same question "Your
+  // sites" asks, so it is asked once. The build order shows each step's real
+  // site, and "Docked? Build it" on a step says which site it is.
+  const haulSites = createQuery(() => ({
+    queryKey: HAUL_SITES_KEY,
+    queryFn: ({ signal }) => getHaulSites(signal),
+    enabled: $auth.authenticated,
+    staleTime: 60_000,
+    retry: false,
+  }));
+  const realSites = $derived(
+    $auth.authenticated && haulSites.data
+      ? sitesIn(haulSites.data.sites, systemId)
+      : null,
+  );
+  // Which step the member has said each real site is: one record, shared by
+  // the build order and "Your sites".
+  const siteLinks = createSiteLinks(
+    typeof localStorage === 'undefined' ? null : localStorage,
+  );
   const record = $derived(
     findPlannerProject($colonyProjects.value.state.projects, systemId),
   );
@@ -1055,6 +1079,11 @@
         onupdate={(id, patch) =>
           change((current) => updateSite(current, id, patch))}
         onremove={(id) => change((current) => removeSite(current, id))}
+        {realSites}
+        joined={siteLinks.joined}
+        lookingForSites={haulSites.isFetching}
+        onlink={(id, marketId) => siteLinks.join(marketId, id)}
+        onlook={() => void haulSites.refetch()}
       />
       <div class="plan-aside">
         {#if wide}{@render siteCard(bodies.data, true)}{/if}
@@ -1097,6 +1126,7 @@
         {systemId}
         {model}
         bind:count={siteCount}
+        links={siteLinks}
         onstatus={(id, status) =>
           change((current) => updateSite(current, id, { status }))}
         onstep={goToStep}

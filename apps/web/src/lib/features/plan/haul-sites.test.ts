@@ -9,13 +9,17 @@ import {
 import {
   countsText,
   followsTheGame,
+  linkPatch,
   loadJoined,
   planStep,
   plainName,
   progressText,
   rememberFollowing,
   saveJoined,
+  siteOfStep,
+  siteSlotKind,
   sitesBySystem,
+  sitesForStep,
   sitesIn,
   statusToSet,
   statusWord,
@@ -196,5 +200,107 @@ describe('saying which step a real site is', () => {
     }
     expect(loadJoined(null)).toEqual({});
     expect(() => saveJoined(null, { '5': 'one' })).not.toThrow();
+  });
+
+  describe('saying which real site a step is, from the step ("Docked? Build it")', () => {
+    const [newer, older] = sitesIn(sites, TWO_SITE_SYSTEM);
+    const surface = (name: string): PlannerSite => ({
+      ...planned(name),
+      slot_kind: 'surface',
+    });
+
+    it('knows whether the game says a site is in orbit or on the surface', () => {
+      expect(siteSlotKind('SpaceConstructionDepot')).toBe('orbital');
+      expect(siteSlotKind('PlanetaryConstructionDepot')).toBe('surface');
+      // A system's first port is built at its colonisation ship, in orbit.
+      expect(siteSlotKind('ColonisationShip')).toBe('orbital');
+      expect(siteSlotKind(null)).toBeNull();
+      expect(siteSlotKind('SomethingNew')).toBeNull();
+    });
+
+    it('offers a step the sites that are no step yet and of its kind, the one read last first', () => {
+      const plan = [planned('Home port'), planned('Second'), surface('Farm')];
+      expect(newer.read_at > older.read_at).toBe(true);
+      // Whatever order the site sends them in.
+      const found = sitesForStep(plan[1], [older, newer], plan, {});
+      expect(found.fits.map((site) => site.market_id)).toEqual([
+        newer.market_id,
+        older.market_id,
+      ]);
+      expect(found.otherKind).toBe(0);
+      // Both are in orbit: neither can be a step on the surface.
+      expect(sitesForStep(plan[2], [older, newer], plan, {})).toEqual({
+        fits: [],
+        otherKind: 2,
+      });
+      // A site the game gave no kind for can be either.
+      const unknown = { ...older, site_type: null };
+      expect(
+        sitesForStep(plan[2], [unknown, newer], plan, {}).fits.map(
+          (site) => site.market_id,
+        ),
+      ).toEqual([older.market_id]);
+    });
+
+    it('does not offer a site that is already a step, by what the member said or by its name, or a failed build', () => {
+      const plan = [
+        planned('Home port'),
+        planned(older.site_name ?? ''),
+        planned('Third'),
+      ];
+      // The older site has a step of its name already.
+      expect(
+        sitesForStep(plan[2], [newer, older], plan, {}).fits.map(
+          (site) => site.market_id,
+        ),
+      ).toEqual([newer.market_id]);
+      // And the newer one once the member has said which step it is.
+      const joined = { [String(newer.market_id)]: plan[0].site_id };
+      expect(sitesForStep(plan[2], [newer, older], plan, joined).fits).toEqual(
+        [],
+      );
+      const failed = { ...newer, state: 'failed' as const };
+      expect(sitesForStep(plan[2], [failed], plan, {})).toEqual({
+        fits: [],
+        otherKind: 0,
+      });
+    });
+
+    it('finds the real site a step is', () => {
+      const plan = [planned('Home port'), planned(older.site_name ?? '')];
+      expect(siteOfStep(1, [newer, older], plan, {})?.market_id).toBe(
+        older.market_id,
+      );
+      expect(siteOfStep(0, [newer, older], plan, {})).toBeNull();
+      const joined = { [String(newer.market_id)]: plan[0].site_id };
+      expect(siteOfStep(0, [newer, older], plan, joined)?.market_id).toBe(
+        newer.market_id,
+      );
+    });
+
+    it("moves the step on to what the game says and takes the site's name only when asked", () => {
+      const step = planned('My outpost');
+      expect(linkPatch(step, newer, true)).toEqual({
+        status: 'building',
+        name: newer.site_name,
+      });
+      expect(linkPatch(step, newer, false)).toEqual({ status: 'building' });
+      // Never backwards, and a finished site finishes the step.
+      expect(linkPatch(planned('x', 'building'), newer, false)).toEqual({});
+      expect(linkPatch(step, { ...newer, state: 'complete' }, false)).toEqual({
+        status: 'complete',
+      });
+      // No name from the game, or the same name: nothing to rename.
+      expect(linkPatch(step, { ...newer, site_name: null }, true)).toEqual({
+        status: 'building',
+      });
+      expect(
+        linkPatch(planned(newer.site_name ?? '', 'building'), newer, true),
+      ).toEqual({});
+      // A step's name is 64 characters at most.
+      expect(
+        linkPatch(step, { ...newer, site_name: 'N'.repeat(80) }, true).name,
+      ).toHaveLength(64);
+    });
   });
 });
