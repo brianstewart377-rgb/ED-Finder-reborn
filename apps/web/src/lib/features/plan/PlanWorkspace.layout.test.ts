@@ -202,12 +202,13 @@ describe('where the card and the Summary go', () => {
       expect(columns).toHaveClass('with-card');
       expect(cardColumn()).toContainElement(siteCard());
       // Left to right, and in the order Tab goes: the plan, the card, the
-      // Summary with its points, Needs attention and Now / After the plan.
+      // Summary with its points and Needs attention, saying which figures
+      // they are (Now / After the plan is chosen in the command bar).
       expect(cardColumn()!.nextElementSibling).toBe(aside());
       expect(aside()).toContainElement(summary());
-      expect(
-        within(summary()!).getByRole('group', { name: 'Points shown' }),
-      ).toBeVisible();
+      expect(summary()!.querySelector('[data-summary-view]')).toHaveTextContent(
+        'After the plan',
+      );
       expect(
         within(summary()!).getByRole('list', { name: 'Needs attention' }),
       ).toBeVisible();
@@ -282,8 +283,10 @@ describe('where the card and the Summary go', () => {
       await open();
       const bar = strip()!;
       expect(bar).toBeVisible();
-      // Above the tabs and the bodies; no Summary column at all.
-      expect(bar.nextElementSibling).toHaveClass('plan-toolbar');
+      // In the command bar, beside the two views, above the bodies: not a
+      // row of its own. No Summary column at all.
+      expect(bar.parentElement).toHaveAttribute('data-plan-command-bar');
+      expect(bar.previousElementSibling).toHaveAttribute('role', 'tablist');
       expect(aside()).toBeNull();
       expect(summaryPanel()).not.toBeVisible();
       expect(summaryPanel()).toContainElement(summary());
@@ -327,10 +330,14 @@ describe('where the card and the Summary go', () => {
     async () => {
       windowWidth(390);
       await open();
-      // Now, the real plan is 12 Tier 3 points short.
-      await fireEvent.click(strip()!);
+      // Now, the real plan is 12 Tier 3 points short. On a phone Now / After
+      // the plan is in the command bar's More menu.
+      await fireEvent.click(document.querySelector('.plan-more summary')!);
       await fireEvent.click(
-        within(summary()!).getByRole('button', { name: 'Now' }),
+        within(document.querySelector<HTMLElement>('.plan-more')!).getByRole(
+          'button',
+          { name: 'Now' },
+        ),
       );
       const t3 = strip()!.querySelector('[data-plan-strip-balance="3"]')!;
       expect(t3).toHaveClass('short');

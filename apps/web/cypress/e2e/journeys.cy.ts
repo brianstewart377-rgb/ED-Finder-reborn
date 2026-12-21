@@ -565,7 +565,8 @@ describe('What a visitor does', () => {
     visit(`/plan?system=${LP_634_1}`);
 
     cy.contains('h1', 'LP 634-1');
-    // The header holds what can be done with the plan.
+    // One command bar under the title: the two views, Now / After the plan
+    // and the side panels, then, at its end, what can be done with the plan.
     cy.get('.plan-header-actions').within(() => {
       cy.contains('button', 'Review & export');
       cy.contains('summary', 'More');
@@ -578,11 +579,11 @@ describe('What a visitor does', () => {
       expect($el[0].checkVisibility()).to.equal(isShown);
     };
     cy.get('.plan-more').within(() => {
-      cy.contains('button', 'Export DRAFT plan').should(shown(false));
+      cy.contains('button', 'Export plan (draft)').should(shown(false));
       cy.contains('button', 'Abandon plan').should(shown(false));
       cy.contains('summary', 'More').click();
       for (const name of [
-        'Export DRAFT plan',
+        'Export plan (draft)',
         'Import from Raven',
         'Import a Raven file',
         'Import plan',
@@ -597,9 +598,14 @@ describe('What a visitor does', () => {
       cy.contains('button', 'Import from Raven');
       cy.contains('button', 'Import a Raven file');
     });
-    // Now / After the plan sits with the points it changes.
+    // Now / After the plan is in the command bar, which changes the whole
+    // page; the Summary says which it shows.
+    cy.get('[data-plan-command-bar]').contains(
+      '[role=group]',
+      'After the plan',
+    );
     cy.get('[data-plan-summary]').within(() => {
-      cy.contains('[role=group]', 'After the plan');
+      cy.get('[data-summary-view]').should('have.text', 'After the plan');
       cy.contains("Add a Primary Port to see this plan's construction points.");
     });
     // Every body of the system, with its slot counts and marks.
@@ -1646,10 +1652,11 @@ describe('What a member does on the Plan page', () => {
     );
 
     // On a phone: the body's card is a side panel over the page, the strip
-    // that opens the Summary is at the top, and nothing runs off the side of
-    // the screen, in Build order or in System layout.
+    // that opens the Summary is in the command bar at the top (under the
+    // card's panel while that is open), and nothing runs off the side of the
+    // screen, in Build order or in System layout.
     cy.viewport(390, 844);
-    cy.get('[data-plan-summary-strip]').should('be.visible');
+    cy.get('[data-plan-command-bar] [data-plan-summary-strip]').should('exist');
     cy.get('[data-testid=plan-panel-body]')
       .should('be.visible')
       .find(`[data-plan-body-card="${PLANET_1}"]`)
@@ -1657,9 +1664,31 @@ describe('What a member does on the Plan page', () => {
     nothingScrollsSideways();
     cy.get('[data-testid=plan-panel-body-close]').click();
     cy.get('[data-testid=plan-panel-body]').should('not.be.visible');
+    cy.get('[data-plan-command-bar] [data-plan-summary-strip]').should(
+      'be.visible',
+    );
     cy.get('.build-step').should('have.length', 3).first().should('be.visible');
     nothingScrollsSideways();
     cy.get('#plan-tab-system-layout').click();
+    // The command bar is one row that stays at the top of the window while
+    // the page scrolls (this small plan is too short to scroll far), and the
+    // first body is on the first screen.
+    cy.scrollTo(0, 0);
+    cy.get('[data-plan-command-bar]').should(([bar]) => {
+      expect(bar.getBoundingClientRect().height, 'bar height').to.be.lessThan(
+        64,
+      );
+      const placed = getComputedStyle(bar);
+      expect(placed.position).to.equal('sticky');
+      expect(placed.top).to.equal('0px');
+    });
+    cy.get('[data-plan-body]')
+      .first()
+      .should(([body]) => {
+        expect(body.getBoundingClientRect().top, 'first body').to.be.lessThan(
+          844 - 40,
+        );
+      });
     // On a phone each body's box of builds is under the body.
     theBoxOf(PLANET_2, 'under');
     cy.get(`[data-plan-tile="${ADDED}"]`).should('be.visible').click();

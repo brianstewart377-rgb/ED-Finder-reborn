@@ -282,8 +282,13 @@ it(
     ).toBeNull();
 
     // Another side panel takes its place.
+    // (On a narrow screen its button is in the command bar's More menu.)
+    await fireEvent.click(document.querySelector('.plan-more summary')!);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Cargo to haul' }),
+      within(document.querySelector<HTMLElement>('.plan-more')!).getByRole(
+        'button',
+        { name: 'Cargo to haul' },
+      ),
     );
     expect(card()).toBeNull();
     expect(panel).not.toBeVisible();

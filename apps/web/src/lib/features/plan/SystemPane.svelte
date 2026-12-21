@@ -911,16 +911,34 @@
     box-shadow: var(--shadow-panel);
   }
   /* The heading, then the switch, then the rest, from the left: nothing
-     before the switch changes between the views, so it stays put. */
+     before the switch changes between the views, so it stays put. All on
+     one line: where it is too narrow for them (a phone), the controls after
+     the switch scroll sideways rather than taking more lines above the
+     bodies. */
   .system-heading {
+    flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 0.4rem 0.75rem;
+  }
+  .system-heading > h2,
+  .system-view-switch {
+    flex-shrink: 0;
   }
   .system-view-controls {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.4rem 0.75rem;
+    min-width: 0;
+    overflow-x: auto;
+    /* Room for the focus outline inside the scrolling line, without a
+       taller line. */
+    margin-block: -0.35rem;
+    padding: 0.35rem;
+    scrollbar-width: thin;
+  }
+  .system-view-controls > * {
+    flex-shrink: 0;
   }
   .names-choice,
   .chart-choice {

@@ -159,7 +159,7 @@ it(
 );
 
 it(
-  "closes the panel when a site's step is chosen, and shows that step in the build order",
+  "closes the panel when a site's step is chosen, and opens that step's card",
   async () => {
     // One of the plan's steps carries the name of the first real site.
     const named = {
@@ -183,7 +183,18 @@ it(
       }),
     );
     expect(screen.getByTestId('plan-panel-sites')).not.toBeVisible();
-    expect(screen.getByRole('tab', { name: /Build order/ })).toHaveAttribute(
+    // The step's card opens where the member is, as from the Summary, and
+    // its tile is chosen: the page does not switch to Build order.
+    expect(document.querySelector('[data-plan-site-card] h2')).toHaveFocus();
+    expect(
+      document.querySelector(
+        `[data-plan-site-card="${model.sites[3].site_id}"]`,
+      ),
+    ).not.toBeNull();
+    expect(
+      document.querySelector(`[data-plan-tile="${model.sites[3].site_id}"]`),
+    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('tab', { name: 'System layout' })).toHaveAttribute(
       'aria-selected',
       'true',
     );

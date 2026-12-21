@@ -204,7 +204,7 @@ it(
 );
 
 it(
-  'shows the points balance for the view the Summary shows, and a balance below nothing as short',
+  'shows the points balance for the view chosen in the command bar, and a balance below nothing as short',
   async () => {
     await openPage();
     // After the plan (the Summary's first view): 5 Tier 2 and 6 Tier 3.
@@ -222,9 +222,10 @@ it(
       'Points after the plan:',
     );
 
-    // Now: 1 Tier 2, and Tier 3 is 12 short.
-    const summary = document.querySelector<HTMLElement>('[data-plan-summary]')!;
-    await fireEvent.click(within(summary).getByRole('button', { name: 'Now' }));
+    // Now: 1 Tier 2, and Tier 3 is 12 short. (Now / After the plan is in
+    // the command bar, no longer beside the Summary's heading.)
+    const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Now' }));
     expect(balance(2)).toHaveTextContent('T2 +1');
     expect(balance(2)).not.toHaveClass('short');
     expect(balance(3)).toHaveTextContent('T3 −12 short');
@@ -239,7 +240,7 @@ it(
     expect(balance(2)!.parentElement).toHaveTextContent('Points now:');
 
     await fireEvent.click(
-      within(summary).getByRole('button', { name: 'After the plan' }),
+      within(bar).getByRole('button', { name: 'After the plan' }),
     );
     expect(balance(3)).toHaveTextContent('T3 +6');
     expect(balance(3)).not.toHaveClass('short');

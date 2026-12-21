@@ -68,30 +68,6 @@
 .plan-title p {
   margin: 0.15rem 0;
 }
-/* On wide screens the title and the actions share one row, as in the concept;
-   the buttons are a little more compact so they fit beside the name.
-   Narrower screens keep the wrapped layout. */
-@media (min-width: 1340px) {
-  .plan-title {
-    flex-wrap: nowrap;
-  }
-  .plan-title > div:first-child {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .plan-header-actions {
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
-    justify-content: flex-end;
-  }
-  .plan-header-actions > button,
-  .plan-view > button,
-  .plan-header-actions .plan-more summary {
-    padding: 0.35rem 0.6rem;
-    font-size: 0.85rem;
-    white-space: nowrap;
-  }
-}
 /* An empty plan says how to start one, with the Raven import in plain view. */
 .plan-start {
   display: grid;
@@ -167,27 +143,13 @@
   content: '·';
   margin-right: 0.6rem;
 }
-/* Undo and Redo, beside Review & export. On a phone they are icons only
-   (their names are still said), so the header's four buttons keep one row and
-   More's menu opens on the screen. */
+/* Undo and Redo, beside Review & export. On a phone, or where the command
+   bar is short of room, they are icons only (their names are still said). */
 .plan-header-actions .plan-history-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-}
-@media (max-width: 600px) {
-  .plan-header-actions .plan-history-button {
-    min-width: 2.75rem;
-  }
-  .plan-history-word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 }
 /* The member's real construction sites here, from Haul. */
 .plan-haul-sites {
@@ -403,8 +365,10 @@
 .plan-propose-steps li span + span {
   display: block;
 }
-/* More is a disclosure with the header's other choices inside it: export, the
-   imports and abandoning the plan. */
+/* More is a disclosure with the command bar's other choices inside it:
+   export, the imports and abandoning the plan; where the bar is short of
+   room, Now / After the plan and the side panels; on a phone, Review &
+   export. */
 .plan-more {
   position: relative;
 }
@@ -468,6 +432,12 @@
   text-align: left;
   white-space: nowrap;
 }
+/* The side panels' buttons, where More holds them, look like its other
+   choices, with their pictures. */
+.plan-workspace .plan-more-panel .plan-tool {
+  min-height: 0;
+  font-family: inherit;
+}
 /* The links to the system on other sites look like the menu's buttons. */
 .plan-more-panel .plan-more-link {
   display: flex;
@@ -502,22 +472,264 @@
   border-color: var(--accent-hi);
   box-shadow: var(--accent-glow);
 }
-.plan-toolbar {
+/* The command bar: one row under the title that stays at the top of the
+   window while the plan scrolls, as Raven Colonial's does. It sits under
+   the pop-outs (layers 30 and up) so that none is hidden behind it, except
+   while its own More menu is open, which goes over them. */
+.plan-command-bar {
+  container: plan-bar / inline-size;
+  position: sticky;
+  z-index: 20;
+  top: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  margin-bottom: 1rem;
+  gap: 0.4rem 0.6rem;
+  margin-bottom: 0.75rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  background-image: var(--panel-gloss);
+  box-shadow: var(--shadow-panel);
 }
-.plan-tools {
-  display: flex;
-  flex-wrap: wrap;
+.plan-command-bar.menu-open {
+  z-index: 55;
+}
+/* What is brought into view (by a press, the keyboard or a skip link) stops
+   below the bar, not under it. */
+:root:has(.plan-command-bar) {
+  scroll-padding-top: calc(var(--plan-bar-height, 3.25rem) + 0.5rem);
+}
+/* Undo, Redo, Review & export and More, at the right. */
+.plan-command-bar .plan-header-actions {
+  flex-wrap: nowrap;
   gap: 0.35rem;
   margin-left: auto;
 }
-.plan-tool {
+.plan-command-bar .plan-task-tabs[role='tablist'] {
+  flex-wrap: nowrap;
+  gap: 0.15rem;
+  padding: 0.15rem;
+}
+/* Compact at a desk; a finger still gets 44 px. */
+.plan-command-bar .plan-task-tabs [role='tab'],
+.plan-command-bar .plan-tools .plan-tool,
+.plan-command-bar .plan-header-actions > button,
+.plan-command-bar .plan-more summary {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.plan-command-bar .plan-task-tabs [role='tab'] {
+  font-size: 0.9rem;
+}
+@media (pointer: coarse) {
+  .plan-command-bar .plan-task-tabs [role='tab'],
+  .plan-command-bar .plan-tools .plan-tool,
+  .plan-command-bar .plan-header-actions > button,
+  .plan-command-bar .plan-more summary {
+    min-height: 44px;
+  }
+}
+.plan-command-bar .plan-header-actions .plan-history-button {
+  min-width: 2.5rem;
+}
+.plan-tab-count {
+  margin-left: 0.3em;
+}
+/* A word in short, for where the bar is short of room. */
+.plan-bar-short {
+  display: none;
+}
+/* Where the bar is short of room, words give way in this order. A word put
+   out of sight is still what a screen reader says. At a desk: the side
+   panels' buttons in short, with Undo and Redo as their icons; then the
+   side panels' buttons as their icons alone. */
+@container plan-bar (max-width: 90rem) {
+  .plan-tools .plan-bar-long,
+  .plan-command-bar .plan-history-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .plan-tools .plan-bar-short {
+    display: inline;
+  }
+}
+@container plan-bar (max-width: 74rem) {
+  .plan-tools .plan-bar-short {
+    display: none;
+  }
+  .plan-command-bar .plan-tools .plan-tool {
+    padding-inline: 0.55rem;
+  }
+}
+/* Under 1100 px the bar holds the two views, the Summary in short, Undo,
+   Redo, Review & export (not on a phone) and More, on one line: the Summary
+   in short takes the room that is left. The build order tab does not count
+   the blocked steps there, as the Summary in short does. */
+.plan-command-bar.compact {
+  flex-wrap: nowrap;
+}
+.plan-command-bar.compact .build-order-blocked {
+  display: none;
+}
+.plan-workspace .plan-summary-strip.bar {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  width: auto;
+  min-width: 0;
+  min-height: 2.25rem;
+  overflow: hidden;
+  padding-block: 0.15rem;
+  background: var(--panel-raised);
+}
+.plan-summary-strip.bar > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* Then: the word "Summary"; what needs attention; the two views in short;
+   "Review" alone; the blocked steps. */
+@container plan-bar (max-width: 66rem) {
+  .plan-summary-strip.bar .plan-summary-strip-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container plan-bar (max-width: 56rem) {
+  .plan-summary-strip.bar .plan-summary-strip-attention {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container plan-bar (max-width: 50rem) {
+  .plan-task-tabs .plan-bar-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .plan-task-tabs .plan-bar-short {
+    display: inline;
+  }
+}
+@container plan-bar (max-width: 42rem) {
+  .plan-review-button .plan-review-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container plan-bar (max-width: 36rem) {
+  .plan-workspace .plan-command-bar .plan-summary-strip.bar {
+    padding-inline: 0.3rem;
+  }
+}
+@container plan-bar (max-width: 40rem) {
+  .plan-command-bar.compact:not(.phone) .plan-summary-strip-blocked {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* On a phone (600 px and narrower) everything is smaller, More's word
+   loses its arrow, and the blocked steps go last. */
+.plan-command-bar.phone {
+  gap: 0.25rem;
+  padding: 0.2rem;
+}
+.plan-command-bar.phone .plan-task-tabs[role='tablist'] {
+  gap: 0;
+  padding: 0.1rem;
+}
+.plan-command-bar.phone .plan-task-tabs [role='tab'] {
+  min-height: 44px;
+  padding-inline: 0.35rem;
+  font-size: 0.78rem;
+}
+.plan-command-bar.phone .plan-tab-count {
+  display: none;
+}
+.plan-command-bar.phone .plan-header-actions {
+  gap: 0.2rem;
+}
+.plan-command-bar.phone .plan-header-actions > button,
+.plan-command-bar.phone .plan-more summary {
+  min-width: 2.25rem;
+  min-height: 44px;
+  padding-inline: 0.3rem;
+  justify-content: center;
+  font-size: 0.8rem;
+}
+.plan-command-bar.phone .plan-more summary::after {
+  display: none;
+}
+.plan-command-bar.phone .plan-summary-strip.bar {
+  gap: 0.25rem;
+  min-height: 44px;
+  padding-inline: 0.2rem;
+}
+.plan-command-bar.phone .plan-summary-strip.bar .plan-balance {
+  gap: 0.2rem;
+}
+.plan-command-bar.phone .plan-summary-strip.bar .plan-balance-tier {
+  padding-inline: 0.25rem;
+  font-size: 0.72rem;
+}
+@container plan-bar (max-width: 26rem) {
+  .plan-command-bar.phone .plan-summary-strip-blocked {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* The narrowest phones: the points without their outline. */
+@container plan-bar (max-width: 21rem) {
+  .plan-command-bar.phone .plan-summary-strip.bar .plan-balance-tier {
+    padding-inline: 0;
+    border-color: transparent;
+    background: none;
+  }
+}
+.plan-tools {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.35rem;
+}
+.plan-workspace .plan-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   min-height: 44px;
   font-family: var(--font-hud, inherit);
+  white-space: nowrap;
+}
+.plan-tool svg {
+  flex-shrink: 0;
 }
 .plan-tool[aria-expanded='true'] {
   color: var(--accent);
@@ -643,15 +855,18 @@
 .plan-key p {
   margin: 0;
 }
-/* Now / After the plan: one choice of two, joined, beside the Summary
-   heading whose points it changes. */
-.summary-pane .plan-view {
+/* Now / After the plan: one choice of two, joined, in the command bar (or
+   its More menu). The title row, the Summary, the body list and the card
+   follow it. */
+.plan-view {
+  flex-wrap: nowrap;
+  width: fit-content;
   gap: 0;
   padding: 0.15rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
 }
-.plan-workspace .summary-pane .plan-view > button {
+.plan-workspace .plan-view > button {
   padding: 0.25rem 0.7rem;
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
@@ -659,7 +874,7 @@
   font-size: 0.85rem;
   white-space: nowrap;
 }
-.plan-workspace .summary-pane .plan-view > button[aria-pressed='true'] {
+.plan-workspace .plan-view > button[aria-pressed='true'] {
   border-color: var(--neon);
   background: var(--neon-soft);
 }
@@ -759,13 +974,6 @@
   overflow: hidden;
   color: var(--text-muted);
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.plan-tile .plan-chip {
-  flex-shrink: 0;
-  padding: 0 0.15rem;
-  font-size: 0.6rem;
-  line-height: 1.25;
   white-space: nowrap;
 }
 .plan-filters {
@@ -1019,8 +1227,8 @@
   .plan-aside,
   .plan-card-column {
     position: sticky;
-    top: 1rem;
-    max-height: calc(100dvh - 2rem);
+    top: calc(var(--plan-bar-height, 3.25rem) + 0.75rem);
+    max-height: calc(100dvh - var(--plan-bar-height, 3.25rem) - 1.5rem);
     overflow: auto;
     scrollbar-gutter: stable;
   }
@@ -1044,8 +1252,8 @@
   min-width: 0;
 }
 /* The Summary in short: the points for the view it shows, the blocked
-   steps and what needs attention, as one button that opens it. At the top
-   of the page on narrower screens, where it stays in view as the page
+   steps and what needs attention, as one button that opens it. In the
+   command bar on narrower screens, where it stays in view as the page
    scrolls; above the open card in the column beside the plan. */
 .plan-workspace .plan-summary-strip {
   display: flex;
@@ -1067,13 +1275,6 @@
 .plan-workspace .plan-summary-strip:is(:hover, :focus-visible),
 .plan-workspace .plan-summary-strip[aria-expanded='true'] {
   border-color: var(--neon);
-}
-.plan-summary-strip.page {
-  position: sticky;
-  z-index: 20;
-  top: 0;
-  margin-bottom: 0.75rem;
-  box-shadow: var(--shadow-panel);
 }
 .plan-summary-strip.column {
   position: sticky;
@@ -1103,37 +1304,11 @@
   color: var(--neon-hi);
   white-space: nowrap;
 }
-/* The strip stays at the top of the window: what is brought into view, by
-   a press or by the keyboard, stops below it rather than under it. */
-:root:has(.plan-summary-strip.page) {
-  scroll-padding-top: 4rem;
-}
-/* On a phone the strip keeps to one line, and the side-panel buttons to one
-   row that scrolls sideways when they do not all fit: the bodies start
-   higher on the first screen. */
 @media (max-width: 600px) {
   .plan-workspace .plan-summary-strip {
     gap: 0.3rem 0.45rem;
     padding-inline: 0.5rem;
     font-size: 0.8rem;
-  }
-  .plan-summary-strip.page {
-    margin-bottom: 0.5rem;
-  }
-  .plan-toolbar {
-    margin-bottom: 0.75rem;
-  }
-  .plan-tools {
-    flex-wrap: nowrap;
-    max-width: 100%;
-    margin-left: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .plan-workspace .plan-tool {
-    flex-shrink: 0;
-    padding-inline: 0.55rem;
-    white-space: nowrap;
   }
 }
 @media (max-width: 480px) {

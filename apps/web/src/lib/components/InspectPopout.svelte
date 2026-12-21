@@ -20,7 +20,8 @@
     title: string;
     open: boolean;
     active?: boolean;
-    trigger?: HTMLButtonElement;
+    /** What opened it: a button, or a menu's own button (a summary). */
+    trigger?: HTMLElement;
     describedby?: string;
     kind: 'sources' | 'evidence' | 'review' | 'saved' | 'compare' | 'result';
     closeOnOutside?: boolean;

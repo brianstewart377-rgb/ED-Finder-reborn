@@ -20,7 +20,15 @@
   import type { Id64 } from '$lib/domain/id64';
   import { colonyProjects } from '$lib/persistence/stores';
   import CopyText from '$lib/components/CopyText.svelte';
-  import { ExternalLink, Redo2, Undo2 } from '@lucide/svelte';
+  import {
+    ChartBarStacked,
+    ExternalLink,
+    Lightbulb,
+    MapPin,
+    Package,
+    Redo2,
+    Undo2,
+  } from '@lucide/svelte';
   import { locationLabel, resolvePlanLocations } from './locations';
   import { parseRavenLayout } from './raven-import';
   import { ravenToPlannerModel } from './raven-apply';
@@ -232,9 +240,30 @@
   let filter = $state('All');
   let fileInput = $state<HTMLInputElement>();
   let ravenFileInput = $state<HTMLInputElement>();
-  // The header's "More" menu: export, the imports and abandoning the plan.
+  // The command bar's "More" menu: export, the imports and abandoning the
+  // plan; where the bar is short of room, the side panels and Now / After
+  // the plan too, and on a phone Review & export.
   let moreOpen = $state(false);
   let moreMenu = $state<HTMLDetailsElement>();
+  let moreButton = $state<HTMLElement>();
+  /** The command bar, which stays at the top of the window. */
+  let commandBar = $state<HTMLElement>();
+  const VIEWS = [
+    ['now', 'Now'],
+    ['after_plan', 'After the plan'],
+  ] as const;
+  /** The command bar's tabs in short, where it is short of room. */
+  const SHORT_TAB: Record<PlanTab, string> = {
+    'system-layout': 'Layout',
+    'build-order': 'Order',
+  };
+
+  /** Now or After the plan, from the command bar or from More: the one
+   * choice the title row, the Summary, the body list and the card follow. */
+  function chooseView(value: 'now' | 'after_plan', fromMenu = false): void {
+    view = value;
+    if (fromMenu) closeMore();
+  }
 
   /** A file picker opens from the menu (or from the empty plan's own button),
    * and the menu closes behind it. */
@@ -265,25 +294,71 @@
       moreOpen = false;
   }
   /** Which of the side panels is open: one at a time. The Summary is one
-   * where there is no room for it beside the plan; the strip at the top opens
-   * it, not the toolbar. */
+   * where there is no room for it beside the plan; the Summary in short
+   * opens it, not a button of its own. */
   type PanelName = 'sites' | 'economies' | 'cargo' | 'propose' | 'summary';
-  const PANELS: { name: PanelName; id: string; label: string }[] = [
-    { name: 'sites', id: 'plan-panel-sites', label: 'Your sites' },
-    { name: 'economies', id: 'plan-panel-economies', label: 'Port economies' },
-    { name: 'cargo', id: 'plan-panel-cargo', label: 'Cargo to haul' },
-    { name: 'propose', id: 'plan-panel-propose', label: 'Propose builds' },
+  /** The side panels' buttons, each with a small picture and, where the
+   * command bar is short of room, a shorter word (the full name is still
+   * what a screen reader says). */
+  const PANELS: {
+    name: PanelName;
+    id: string;
+    label: string;
+    short: string;
+    icon: typeof MapPin;
+  }[] = [
+    {
+      name: 'sites',
+      id: 'plan-panel-sites',
+      label: 'Your sites',
+      short: 'Sites',
+      icon: MapPin,
+    },
+    {
+      name: 'economies',
+      id: 'plan-panel-economies',
+      label: 'Port economies',
+      short: 'Economies',
+      icon: ChartBarStacked,
+    },
+    {
+      name: 'cargo',
+      id: 'plan-panel-cargo',
+      label: 'Cargo to haul',
+      short: 'Cargo',
+      icon: Package,
+    },
+    {
+      name: 'propose',
+      id: 'plan-panel-propose',
+      label: 'Propose builds',
+      short: 'Propose',
+      icon: Lightbulb,
+    },
   ];
   let panel = $state<PanelName | null>(null);
   /** The panel button that opened a panel, so Close can give focus back. */
   let panelOpener: PanelName | null = null;
 
   async function togglePanel(name: PanelName): Promise<void> {
+    // From the More menu: the menu shuts as the panel opens.
+    if (moreOpen) moreOpen = false;
     if (panel === name) return closePanel();
     await openPanel(name);
     document
       .querySelector<HTMLElement>(`[data-testid="plan-panel-${name}-close"]`)
       ?.focus({ preventScroll: true });
+  }
+
+  /** Focus back to the button that opened a panel; where that button is in
+   * the More menu, which has shut, to More itself. */
+  function focusOpener(name: PanelName): void {
+    const opener = document.getElementById(`plan-tool-${name}`);
+    const target =
+      opener && moreMenu?.contains(opener)
+        ? moreMenu.querySelector('summary')
+        : opener;
+    target?.focus({ preventScroll: true });
   }
 
   async function openPanel(name: PanelName): Promise<void> {
@@ -298,10 +373,7 @@
     const opener = panelOpener;
     panel = null;
     panelOpener = null;
-    if (opener)
-      document
-        .getElementById(`plan-tool-${opener}`)
-        ?.focus({ preventScroll: true });
+    if (opener) focusOpener(opener);
   }
   /** How many of the member's real sites in this system Haul knows of. */
   let siteCount = $state(0);
@@ -334,11 +406,16 @@
    * - 1100 to 1399 px (`wide`): one column beside the plan. The card takes
    *   it, under a strip with the points, the blocked steps and what needs
    *   attention; the strip opens the whole Summary as a side panel.
-   * - Narrower: one column. The card is a side panel, and the strip sits at
-   *   the top of the page, so the Summary is not 5,000 px down the page.
+   * - Narrower: one column. The card is a side panel, and the strip is in
+   *   the command bar at the top, so the Summary is not 5,000 px down the
+   *   page. The bar has no room for the side panels' buttons or Now / After
+   *   the plan: they are in its More menu.
+   * - 600 px and narrower (a phone): Review & export is in More too, so that
+   *   the bar keeps to one row.
    */
   let wide = $state(true);
   let roomy = $state(true);
+  let phone = $state(false);
   $effect(() => {
     const queries = [
       [
@@ -349,6 +426,10 @@
         window.matchMedia?.('(min-width: 1400px)'),
         (on: boolean) => (roomy = on),
       ],
+      [
+        window.matchMedia?.('(min-width: 601px)'),
+        (on: boolean) => (phone = !on),
+      ],
     ] as const;
     const stops = queries.map(([query, set]) => {
       if (!query) return () => {};
@@ -358,6 +439,23 @@
       return () => query.removeEventListener?.('change', update);
     });
     return () => stops.forEach((stop) => stop());
+  });
+  $effect(() => {
+    // The command bar's height, for what goes under it: the columns beside
+    // the plan stay in view below it, and what is brought into view (by a
+    // press, the keyboard or a skip link) stops below it, not under it.
+    const bar = commandBar;
+    const root = document.documentElement;
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+    const measure = () =>
+      root.style.setProperty('--plan-bar-height', `${bar.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    measure();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--plan-bar-height');
+    };
   });
   /** The card has its own column, between the plan and the Summary. */
   const cardColumn = $derived(wide && roomy && cardOpen);
@@ -483,14 +581,32 @@
     } removed from the plan.`;
     void closeCard(site.body_ref);
   }
-  /** A step is shown in the build order, so the panel that named it gets out of the way. */
+  /** A step named in a side panel (Your sites, Cargo to haul): the panel
+   * gets out of the way and the step's card opens, as from the Summary. */
   function goToStep(id: string): void {
     panel = null;
     panelOpener = null;
-    void jumpToStep(id);
+    void goToSite(id);
   }
   let reviewOpen = $state(false);
   let reviewTrigger = $state<HTMLButtonElement>();
+  /** What More holds, for its title: more where the bar is short of room. */
+  const moreTitle = $derived(
+    [
+      phone ? 'Review & export' : '',
+      wide ? '' : 'Now or After the plan, the side panels',
+      'export, import or abandon the plan, or open the system on another site',
+    ]
+      .filter(Boolean)
+      .join('; ')
+      .replace(/^./u, (first) => first.toUpperCase()),
+  );
+  /** Review & export from the More menu (on a phone): the menu shuts, and
+   * More is what Review goes back to when it closes. */
+  function reviewFromMenu(): void {
+    closeMore();
+    reviewOpen = !reviewOpen;
+  }
   let importNotes = $state<{ code: string; detail: string }[]>([]);
   let ravenBusy = $state(false);
   /** What the last "Download for Raven Colonial" saved, and what it left out. */
@@ -936,16 +1052,6 @@
     await tick();
     if (active) announcement = 'Plan abandoned.';
   }
-  async function jumpToStep(id: string): Promise<void> {
-    selectTab('build-order');
-    selectedSite = id;
-    filter = 'All';
-    await tick();
-    if (!active) return;
-    const step = document.getElementById(`plan-step-${id}`);
-    step?.focus();
-    step?.scrollIntoView?.({ block: 'nearest' });
-  }
   /** A tile still on the page (not in a hidden tab, nor filtered away). */
   function shownTile(id: string): HTMLElement | undefined {
     return [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].find(
@@ -954,10 +1060,11 @@
   }
 
   /**
-   * Goes to a site from the Summary (a step in Needs attention, or a build in
-   * Building now), the way a tile does: its card opens, and its tile (or, in
+   * Goes to a site the way a tile does: its card opens, and its tile (or, in
    * Build order, its step) is brought into view where the member already is.
-   * The tab does not change, and Why stays a button on the card.
+   * From the Summary (a step in Needs attention, or a build in Building
+   * now), from Review & export, and from Your sites and Cargo to haul. The
+   * tab does not change, and Why stays a button on the card.
    */
   async function goToSite(id: string): Promise<void> {
     const site = model.sites.find((item) => item.site_id === id);
@@ -1127,7 +1234,7 @@
       ravenBusy = false;
     }
   }
-  /** "Export DRAFT plan" from the More menu: the menu closes first. */
+  /** "Export plan (draft)" from the More menu: the menu closes first. */
   function exportFromMenu(): void {
     closeMore();
     download();
@@ -1358,7 +1465,6 @@
     {locations}
     {evaluation}
     {view}
-    onview={(value) => (view = value)}
     error={evaluationError}
     {canRetry}
     {retrySeconds}
@@ -1387,7 +1493,7 @@
 <!-- The Summary in short, where it cannot be beside the plan in full: the
      points for the view it shows, how many steps are blocked and how much
      needs attention. Pressing it opens the whole Summary. -->
-{#snippet summaryStrip(where: 'page' | 'column')}
+{#snippet summaryStrip(where: 'bar' | 'column')}
   <button
     type="button"
     id="plan-tool-summary"
@@ -1418,6 +1524,37 @@
         : 'Nothing needs attention'}<span aria-hidden="true">›</span></span
     >
   </button>
+{/snippet}
+
+<!-- Now or After the plan: in the command bar, or in its More menu where
+     the bar is short of room. -->
+{#snippet viewChoice(inMenu: boolean)}
+  <div class="plan-view" role="group" aria-label="Points shown">
+    {#each VIEWS as [value, label] (value)}<button
+        type="button"
+        aria-pressed={view === value}
+        onkeydown={inMenu ? moreKeydown : undefined}
+        onclick={() => chooseView(value, inMenu)}>{label}</button
+      >{/each}
+  </div>
+{/snippet}
+
+<!-- A side panel's button: in the command bar, or in its More menu where
+     the bar is short of room. -->
+{#snippet panelButton(item: (typeof PANELS)[number], inMenu: boolean)}
+  <button
+    type="button"
+    id={`plan-tool-${item.name}`}
+    class="plan-tool"
+    aria-expanded={panel === item.name}
+    aria-controls={item.id}
+    onkeydown={inMenu ? moreKeydown : undefined}
+    onclick={() => togglePanel(item.name)}
+    ><item.icon size={16} aria-hidden="true" /><span class="plan-bar-long"
+      >{item.label}</span
+    ><span class="plan-bar-short" aria-hidden="true">{item.short}</span
+    >{item.name === 'sites' ? ` (${siteCount})` : ''}</button
+  >
 {/snippet}
 
 <main class="plan-workspace product-page">
@@ -1495,155 +1632,234 @@
           >
         </p>
       </div>
-      <div class="plan-header-actions">
-        <button
-          bind:this={undoButton}
-          type="button"
-          class="plan-history-button"
-          disabled={!past.length}
-          title={undoTitle}
-          aria-keyshortcuts="Control+Z Meta+Z"
-          onclick={() => stepHistory('undo')}
-          ><Undo2 size={16} aria-hidden="true" /><span class="plan-history-word"
-            >Undo</span
-          ></button
-        >
-        <button
-          bind:this={redoButton}
-          type="button"
-          class="plan-history-button"
-          disabled={!future.length}
-          title={redoTitle}
-          aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
-          onclick={() => stepHistory('redo')}
-          ><Redo2 size={16} aria-hidden="true" /><span class="plan-history-word"
-            >Redo</span
-          ></button
-        >
-        <button
+    </div>
+  </header>
+  <!-- One row of commands under the title, as on Raven Colonial, that stays
+       at the top of the window while the plan scrolls: what to look at (the
+       two views, and Now or After the plan), the side panels, then what to
+       do with the plan. Where the bar is short of room, the Summary in short
+       takes the place of the side panels' buttons and Now / After the plan,
+       which go into More; on a phone, so does Review & export. -->
+  <div
+    class="plan-command-bar"
+    class:compact={!wide}
+    class:phone
+    class:menu-open={moreOpen}
+    role="group"
+    aria-label="Plan commands"
+    data-plan-command-bar
+    bind:this={commandBar}
+  >
+    {#if plannerDataAvailable}
+      <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
+        {#each PLAN_TABS as tab (tab.id)}
+          <button
+            type="button"
+            role="tab"
+            id={`plan-tab-${tab.id}`}
+            aria-label={tab.label}
+            aria-selected={activeTab === tab.id}
+            aria-controls={`plan-${tab.id}`}
+            tabindex={activeTab === tab.id ? 0 : -1}
+            onclick={() => selectTab(tab.id, true)}
+            onkeydown={(event) => tabKeydown(event, tab.id)}
+            ><span class="plan-bar-long">{tab.label}</span><span
+              class="plan-bar-short"
+              aria-hidden="true">{SHORT_TAB[tab.id]}</span
+            >{#if tab.id === 'build-order'}
+              <span class="plan-tab-count">({model.sites.length})</span>
+              {#if evaluation && !stale && model.sites.length > 0 && evaluation.summary.BLOCKED > 0}
+                <span class="build-order-blocked"
+                  >· {evaluation.summary.BLOCKED} blocked</span
+                >
+              {/if}
+            {/if}</button
+          >
+        {/each}
+      </div>
+      {#if wide}
+        {@render viewChoice(false)}
+        <div class="plan-tools" role="group" aria-label="Side panels">
+          {#each toolbarPanels as item (item.name)}
+            {@render panelButton(item, false)}
+          {/each}
+        </div>
+      {:else}
+        {@render summaryStrip('bar')}
+      {/if}
+    {/if}
+    <div class="plan-header-actions">
+      <button
+        bind:this={undoButton}
+        type="button"
+        class="plan-history-button"
+        disabled={!past.length}
+        title={undoTitle}
+        aria-keyshortcuts="Control+Z Meta+Z"
+        onclick={() => stepHistory('undo')}
+        ><Undo2 size={16} aria-hidden="true" /><span class="plan-history-word"
+          >Undo</span
+        ></button
+      >
+      <button
+        bind:this={redoButton}
+        type="button"
+        class="plan-history-button"
+        disabled={!future.length}
+        title={redoTitle}
+        aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
+        onclick={() => stepHistory('redo')}
+        ><Redo2 size={16} aria-hidden="true" /><span class="plan-history-word"
+          >Redo</span
+        ></button
+      >
+      {#if !phone}<button
           bind:this={reviewTrigger}
           type="button"
           class="plan-review-button"
           aria-haspopup="dialog"
           aria-expanded={reviewOpen}
           aria-controls={reviewOpen ? 'plan-review-export' : undefined}
-          onclick={() => (reviewOpen = !reviewOpen)}>Review &amp; export</button
+          onclick={() => (reviewOpen = !reviewOpen)}
+          >Review <span class="plan-review-rest">&amp; export</span></button
+        >{/if}
+      <details class="plan-more" bind:open={moreOpen} bind:this={moreMenu}>
+        <summary
+          bind:this={moreButton}
+          onkeydown={moreKeydown}
+          aria-label="More plan actions"
+          title={moreTitle}>More</summary
         >
-        <details class="plan-more" bind:open={moreOpen} bind:this={moreMenu}>
-          <summary
-            onkeydown={moreKeydown}
-            aria-label="More plan actions"
-            title="Export, import or abandon the plan, or open the system on another site"
-            >More</summary
-          >
-          <div class="plan-more-panel">
-            <div class="plan-more-group">
+        <div class="plan-more-panel">
+          {#if phone}<div class="plan-more-group">
               <button
                 type="button"
-                aria-label="Export DRAFT plan"
+                class="plan-more-review"
+                aria-haspopup="dialog"
+                aria-expanded={reviewOpen}
+                aria-controls={reviewOpen ? 'plan-review-export' : undefined}
                 onkeydown={moreKeydown}
-                onclick={exportFromMenu}>Export DRAFT plan</button
+                onclick={reviewFromMenu}>Review &amp; export</button
               >
-              <button
-                type="button"
-                onkeydown={moreKeydown}
-                disabled={ravenBusy || !model.sites.length || !bodies.data}
-                title="Save this plan as a file that Raven Colonial's Restore can load"
-                onclick={downloadForRaven}>Download for Raven Colonial</button
-              >
+            </div>{/if}
+          {#if !wide && plannerDataAvailable}
+            <div class="plan-more-group">{@render viewChoice(true)}</div>
+            <div class="plan-more-group" role="group" aria-label="Side panels">
+              {#each toolbarPanels as item (item.name)}
+                {@render panelButton(item, true)}
+              {/each}
             </div>
-            <div class="plan-more-group">
-              <button
-                type="button"
-                onkeydown={moreKeydown}
-                disabled={ravenBusy}
-                onclick={fetchRaven}>Import from Raven</button
-              >
-              <button
-                type="button"
-                onkeydown={moreKeydown}
-                onclick={() => chooseImport(ravenFileInput)}
-                >Import a Raven file</button
-              >
-              <button
-                type="button"
-                onkeydown={moreKeydown}
-                onclick={() => chooseImport(fileInput)}>Import plan</button
-              >
-            </div>
-            <div class="plan-more-group">
-              {#if nameKnown}<a
-                  class="plan-more-link"
-                  href={`https://inara.cz/starsystem/?search=${encodeURIComponent(systemName)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onkeydown={moreKeydown}
-                  onclick={closeMore}
-                  ><span
-                    >Open on Inara <span class="plan-sr-only"
-                      >(opens in a new tab)</span
-                    ></span
-                  ><ExternalLink size={14} aria-hidden="true" /></a
-                >{/if}
-              <a
-                class="plan-more-link"
-                href={`https://spansh.co.uk/system/${systemId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onkeydown={moreKeydown}
-                onclick={closeMore}
-                ><span
-                  >Open on Spansh <span class="plan-sr-only"
-                    >(opens in a new tab)</span
-                  ></span
-                ><ExternalLink size={14} aria-hidden="true" /></a
-              >
-              <a
-                class="plan-more-link"
-                href={`https://www.edsm.net/en/system?systemID64=${systemId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onkeydown={moreKeydown}
-                onclick={closeMore}
-                ><span
-                  >Open on EDSM <span class="plan-sr-only"
-                    >(opens in a new tab)</span
-                  ></span
-                ><ExternalLink size={14} aria-hidden="true" /></a
-              >
-            </div>
-            <div class="plan-more-group">
-              <button
-                type="button"
-                class="plan-more-danger"
-                onkeydown={moreKeydown}
-                disabled={!model.sites.length || primaryProtected}
-                title={primaryProtected
-                  ? 'A finished Primary Port can never be removed.'
-                  : undefined}
-                onclick={abandonFromMenu}>Abandon plan</button
-              >
-            </div>
+          {/if}
+          <div class="plan-more-group">
+            <button
+              type="button"
+              aria-label="Export plan (draft)"
+              onkeydown={moreKeydown}
+              onclick={exportFromMenu}>Export plan (draft)</button
+            >
+            <button
+              type="button"
+              onkeydown={moreKeydown}
+              disabled={ravenBusy || !model.sites.length || !bodies.data}
+              title="Save this plan as a file that Raven Colonial's Restore can load"
+              onclick={downloadForRaven}>Download for Raven Colonial</button
+            >
           </div>
-        </details>
-        <input
-          bind:this={fileInput}
-          type="file"
-          accept="application/json,.json"
-          aria-label="Import plan file"
-          class="plan-file-input"
-          onchange={upload}
-        /><input
-          bind:this={ravenFileInput}
-          type="file"
-          accept="application/json,.json"
-          aria-label="Import Raven Colonial layout file"
-          class="plan-file-input"
-          onchange={uploadRaven}
-        />
-      </div>
+          <div class="plan-more-group">
+            <button
+              type="button"
+              onkeydown={moreKeydown}
+              disabled={ravenBusy}
+              onclick={fetchRaven}>Import from Raven</button
+            >
+            <button
+              type="button"
+              onkeydown={moreKeydown}
+              onclick={() => chooseImport(ravenFileInput)}
+              >Import a Raven file</button
+            >
+            <button
+              type="button"
+              onkeydown={moreKeydown}
+              onclick={() => chooseImport(fileInput)}>Import plan</button
+            >
+          </div>
+          <div class="plan-more-group">
+            {#if nameKnown}<a
+                class="plan-more-link"
+                href={`https://inara.cz/starsystem/?search=${encodeURIComponent(systemName)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onkeydown={moreKeydown}
+                onclick={closeMore}
+                ><span
+                  >Open on Inara <span class="plan-sr-only"
+                    >(opens in a new tab)</span
+                  ></span
+                ><ExternalLink size={14} aria-hidden="true" /></a
+              >{/if}
+            <a
+              class="plan-more-link"
+              href={`https://spansh.co.uk/system/${systemId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onkeydown={moreKeydown}
+              onclick={closeMore}
+              ><span
+                >Open on Spansh <span class="plan-sr-only"
+                  >(opens in a new tab)</span
+                ></span
+              ><ExternalLink size={14} aria-hidden="true" /></a
+            >
+            <a
+              class="plan-more-link"
+              href={`https://www.edsm.net/en/system?systemID64=${systemId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onkeydown={moreKeydown}
+              onclick={closeMore}
+              ><span
+                >Open on EDSM <span class="plan-sr-only"
+                  >(opens in a new tab)</span
+                ></span
+              ><ExternalLink size={14} aria-hidden="true" /></a
+            >
+          </div>
+          <div class="plan-more-group">
+            <button
+              type="button"
+              class="plan-more-danger"
+              onkeydown={moreKeydown}
+              disabled={!model.sites.length || primaryProtected}
+              title={primaryProtected
+                ? 'A finished Primary Port can never be removed.'
+                : undefined}
+              onclick={abandonFromMenu}>Abandon plan</button
+            >
+          </div>
+        </div>
+      </details>
+      <!-- The file pickers, out of sight: the menu's buttons open them, so
+           the Tab key passes them by. -->
+      <input
+        bind:this={fileInput}
+        type="file"
+        accept="application/json,.json"
+        aria-label="Import plan file"
+        class="plan-file-input"
+        tabindex="-1"
+        onchange={upload}
+      /><input
+        bind:this={ravenFileInput}
+        type="file"
+        accept="application/json,.json"
+        aria-label="Import Raven Colonial layout file"
+        class="plan-file-input"
+        tabindex="-1"
+        onchange={uploadRaven}
+      />
     </div>
-  </header>
+  </div>
   <p class="plan-sr-only" aria-live="polite" aria-atomic="true">
     {announcement}
   </p>
@@ -1721,49 +1937,6 @@
         </p>
       </section>
     {/if}
-    {#if !wide}{@render summaryStrip('page')}{/if}
-    <div class="plan-toolbar">
-      <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
-        {#each PLAN_TABS as tab (tab.id)}
-          <button
-            type="button"
-            role="tab"
-            id={`plan-tab-${tab.id}`}
-            aria-label={tab.label}
-            aria-selected={activeTab === tab.id}
-            aria-controls={`plan-${tab.id}`}
-            tabindex={activeTab === tab.id ? 0 : -1}
-            onclick={() => selectTab(tab.id, true)}
-            onkeydown={(event) => tabKeydown(event, tab.id)}
-          >
-            {tab.label}
-            {#if tab.id === 'build-order'}
-              <span>({model.sites.length})</span>
-              {#if evaluation && !stale && model.sites.length > 0 && evaluation.summary.BLOCKED > 0}
-                <span class="build-order-blocked"
-                  >· {evaluation.summary.BLOCKED} blocked</span
-                >
-              {/if}
-            {/if}
-          </button>
-        {/each}
-      </div>
-      <div class="plan-tools" role="group" aria-label="Side panels">
-        {#each toolbarPanels as item (item.name)}
-          <button
-            type="button"
-            id={`plan-tool-${item.name}`}
-            class="plan-tool"
-            aria-expanded={panel === item.name}
-            aria-controls={item.id}
-            onclick={() => togglePanel(item.name)}
-            >{item.label}{item.name === 'sites'
-              ? ` (${siteCount})`
-              : ''}</button
-          >
-        {/each}
-      </div>
-    </div>
     <div class="plan-columns" class:with-card={cardColumn}>
       <SystemPane
         hidden={activeTab !== 'system-layout'}
@@ -1939,7 +2112,7 @@
   {/if}
   <ReviewExport
     open={reviewOpen}
-    trigger={reviewTrigger}
+    trigger={phone ? moreButton : reviewTrigger}
     {model}
     bodies={bodies.data}
     {facilities}
@@ -1953,7 +2126,7 @@
     canNavigate={plannerDataAvailable}
     onclose={() => (reviewOpen = false)}
     onexport={download}
-    onstep={jumpToStep}
+    onstep={goToSite}
     onbody={selectBody}
   />
   {#if older.length}<details class="plan-pane older-items">
