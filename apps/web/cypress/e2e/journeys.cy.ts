@@ -593,6 +593,33 @@ describe('What a visitor does', () => {
       cy.contains('summary', 'More').click();
       cy.contains('button', 'Abandon plan').should(shown(false));
     });
+    // On a short screen (a phone turned sideways) the menu is no taller than
+    // the window, scrolls inside itself, and its last choice can be reached
+    // with the keyboard.
+    cy.viewport(844, 390);
+    cy.contains('.plan-more summary', 'More').click();
+    cy.get('.plan-more-panel').should(([panel]) => {
+      const page = panel.ownerDocument.defaultView!;
+      expect(panel.scrollHeight, 'the menu scrolls').to.be.greaterThan(
+        panel.clientHeight,
+      );
+      expect(
+        panel.getBoundingClientRect().bottom,
+        'the foot of the menu',
+      ).to.be.at.most(page.innerHeight + 1);
+    });
+    cy.contains('.plan-more-panel a', 'Open on EDSM')
+      .focus()
+      .should(([link]) => {
+        const box = link.getBoundingClientRect();
+        expect(box.top, 'top of the last link').to.be.at.least(0);
+        expect(box.bottom, 'foot of the last link').to.be.at.most(
+          link.ownerDocument.defaultView!.innerHeight + 1,
+        );
+      });
+    cy.contains('.plan-more summary', 'More').click();
+    cy.get('.plan-more').should('not.have.attr', 'open');
+    cy.viewport(1440, 900);
     // An empty plan says how to bring one from Raven Colonial.
     cy.get('[data-testid=plan-start]').within(() => {
       cy.contains('button', 'Import from Raven');
@@ -1483,6 +1510,32 @@ describe('What a member does on the Plan page', () => {
         // The member has started building it in the game.
         cy.contains('label', 'Status').find('select').select('Being built');
       });
+    // Scrolled to the card's foot, its head (Close and its name) is still in
+    // view under the strip: it stays at the top of the column.
+    cy.get('.plan-aside').then(([aside]) => {
+      aside.scrollTop = aside.scrollHeight;
+    });
+    cy.get(`[data-plan-site-card="${ADDED}"]`).should(([card]) => {
+      const aside = card.closest<HTMLElement>('.plan-aside')!;
+      const column = aside.getBoundingClientRect();
+      const strip = aside
+        .querySelector('[data-plan-summary-strip]')!
+        .getBoundingClientRect();
+      const close = card
+        .querySelector('[aria-label="Close site card"]')!
+        .getBoundingClientRect();
+      const name = card.querySelector('h2')!.getBoundingClientRect();
+      expect(aside.scrollTop, 'the column has scrolled').to.be.greaterThan(0);
+      expect(close.top, 'Close under the strip').to.be.at.least(
+        strip.bottom - 1,
+      );
+      expect(name.top, 'the name under the strip').to.be.at.least(
+        strip.bottom - 1,
+      );
+      expect(name.bottom, 'the name in the column').to.be.at.most(
+        column.bottom,
+      );
+    });
     // At this width the card takes the column beside the layout, under a
     // strip with the plan's points; the strip opens the whole Summary as a
     // side panel, where the build is listed as being built.
