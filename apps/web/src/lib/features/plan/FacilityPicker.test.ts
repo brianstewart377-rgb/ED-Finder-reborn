@@ -216,14 +216,18 @@ describe('Facility picker tabs and list', () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Asteroid Base')).not.toBeInTheDocument();
     expect(screen.queryByText('Requires: None')).not.toBeInTheDocument();
-    expect(screen.getByText('Requires: Mining Outpost')).toBeInTheDocument();
+    // The prerequisite is checked against the plan, which has no Mining
+    // Outpost yet.
+    expect(
+      screen.getByText('Needs a Mining Outpost first'),
+    ).toBeInTheDocument();
     const installation = document.querySelector<HTMLButtonElement>(
       '[data-facility-id="installation-t2"]',
     )!;
     expect(installation).toBeDisabled();
     expect(installation).toHaveAccessibleName('Research Installation');
     expect(installation).toHaveAccessibleDescription(
-      'T2 Choose a Primary Port first Requires: Mining Outpost',
+      'T2 Choose a Primary Port first Needs a Mining Outpost first',
     );
     expect(installation.closest('li')).toHaveTextContent(
       'Choose a Primary Port first',

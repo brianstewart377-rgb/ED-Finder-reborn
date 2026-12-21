@@ -2,7 +2,7 @@
 // plain words for a site's status, a facility's name that tells it apart from
 // another of the same name, and the market links read from the ports'
 // economies (the check sends no list of links of its own).
-import type { EconomyItemV1, PlanFacilityV1, PortEconomyV1 } from '$lib/api';
+import type { EconomyItemV1, PortEconomyV1 } from '$lib/api';
 import type { PlannerSite } from './model';
 
 export const STATUS_LABELS: Readonly<Record<PlannerSite['status'], string>> = {
@@ -23,37 +23,9 @@ export function isStrongLink(item: EconomyItemV1): boolean {
   return STRONG_KINDS.has(item.kind);
 }
 
-/**
- * What kind of facility it is, in the words of the facility picker's sections
- * (Orbital starports, outposts and installations; Surface ports, settlements
- * and hubs), so the card and the picker call a facility the same thing.
- */
-export function facilityKind(facility: PlanFacilityV1): string {
-  if (facility.allowed_location.includes('surface')) {
-    if (facility.is_port) return 'port';
-    return facility.category === 'settlement' ||
-      facility.id.startsWith('surface_settlement_')
-      ? 'settlement'
-      : 'hub';
-  }
-  if (facility.is_port) return facility.tier > 1 ? 'starport' : 'outpost';
-  return 'installation';
-}
-
-/**
- * "Coriolis · T2". Where the catalogue has more than one facility of the same
- * name (three are called "Military"), the kind is added to tell them apart:
- * "Military installation · T2", "Military outpost · T1", "Military hub · T2".
- */
-export function facilityOptionLabel(
-  facility: PlanFacilityV1,
-  facilities: readonly PlanFacilityV1[],
-): string {
-  const shared = facilities.some(
-    (other) => other.id !== facility.id && other.name === facility.name,
-  );
-  return `${facility.name}${shared ? ` ${facilityKind(facility)}` : ''} · T${facility.tier}`;
-}
+// The names a facility goes by are shared with the facility picker; they are
+// kept in facility-names.ts and given on from here for the card.
+export { facilityKind, facilityOptionLabel } from './facility-names';
 
 export interface MarketLinkRow {
   economy: string;

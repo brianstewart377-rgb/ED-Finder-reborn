@@ -12,6 +12,25 @@
   import { toPlanRequest, MAX_SITES, type PlannerModel } from './model';
   import { evaluatePlanPreview } from './preview';
   import { CONTRIBUTION_LABELS, economyPercent } from './economy-presentation';
+  import {
+    facilityKind,
+    facilityName,
+    type FacilityKind,
+  } from './facility-names';
+  import {
+    allowedLocationWords,
+    blockedSteps,
+    changedStats,
+    facilityEconomy,
+    facilityPad,
+    facilityStats,
+    facilityTypeWords,
+    facilityUnlocks,
+    pointsWarnings,
+    prerequisiteStates,
+    statShortWords,
+    statWords,
+  } from './picker-details';
   import { previewReasonLabel, resultLabel } from './presentation';
 
   let {
@@ -62,6 +81,10 @@
   let previewErrors = $state<Record<string, boolean>>({});
   let economyPreviews = $state<Record<string, PlanEconomiesV1>>({});
   let selected = $state<PlanFacilityV1 | null>(null);
+  // The plan's own steps that the server's check found blocked: the same in
+  // every row's preview, since a new facility is checked after all of them.
+  let blockedSites = $state<string[]>([]);
+  const openUnlocks = new SvelteSet<string>();
   let previewHeading = $state<HTMLHeadingElement>();
   let previewTrigger: HTMLButtonElement | undefined;
   let previewListScrollTop = 0;
@@ -69,18 +92,23 @@
   let visibleIds = $state<string[]>([]);
   const atLimit = $derived(model.sites.length >= MAX_SITES);
 
+  // The sections follow the kinds the site card uses too (facility-names.ts).
+  const sectionOfKind: Record<FacilityKind, number> = {
+    starport: 0,
+    outpost: 1,
+    installation: 2,
+    port: 3,
+    settlement: 4,
+    hub: 5,
+  };
+
   function sectionFor(facility: PlanFacilityV1): number {
-    if (facility.allowed_location.includes('surface')) {
-      if (facility.is_port) return 3;
-      // Most catalogue categories describe economies, so the stable settlement
-      // IDs distinguish settlements from hubs within those categories.
-      return facility.category === 'settlement' ||
-        facility.id.startsWith('surface_settlement_')
-        ? 4
-        : 5;
-    }
-    if (facility.is_port) return facility.tier > 1 ? 0 : 1;
-    return 2;
+    return sectionOfKind[facilityKind(facility)];
+  }
+
+  /** The name a row shows: the kind is added where names are shared. */
+  function nameOf(facility: PlanFacilityV1): string {
+    return facilityName(facility, facilities);
   }
 
   function compareFacilities(a: PlanFacilityV1, b: PlanFacilityV1): number {
@@ -101,7 +129,7 @@
       return (
         facilityFitsLocation(facility, location) &&
         (tab === 'Both' || (tab === 'Surface' ? surface : !surface)) &&
-        facility.name.toLowerCase().includes(search.toLowerCase())
+        nameOf(facility).toLowerCase().includes(search.toLowerCase())
       );
     });
     return sectionNames
@@ -144,27 +172,35 @@
   }
 
   function siteName(siteId: string): string {
-    if (selected && siteId === `preview-${selected.id}`) return selected.name;
+    if (selected && siteId === `preview-${selected.id}`)
+      return nameOf(selected);
     const site = model.sites.find((item) => item.site_id === siteId);
-    return (
-      site?.name ||
-      facilities.find((item) => item.id === site?.facility_id)?.name ||
-      siteId
-    );
+    const facility = facilities.find((item) => item.id === site?.facility_id);
+    return site?.name || (facility && nameOf(facility)) || siteId;
   }
 
-  function prerequisiteNames(facility: PlanFacilityV1): string {
-    return facility.prerequisites
-      .map((group) =>
-        group
-          .map(
-            (prerequisiteId) =>
-              facilities.find((item) => item.id === prerequisiteId)?.name ??
-              prerequisiteId,
-          )
-          .join(' or '),
-      )
-      .join('; ');
+  function requirementsOf(facility: PlanFacilityV1) {
+    return prerequisiteStates(facility, facilities, model.sites, blockedSites);
+  }
+
+  /** What a screen reader says after a row's name: its tier and pad, its
+   * points (and any warning), what it needs first, and what it gives. */
+  function rowDescription(facility: PlanFacilityV1): string {
+    return [
+      'tier',
+      facilityPad(facility) && 'pad',
+      'cost',
+      facility.prerequisites.length && 'requires',
+      (facilityEconomy(facility) || changedStats(facility).length) && 'facts',
+    ]
+      .filter(Boolean)
+      .map((part) => `${id}-${part}-${facility.id}`)
+      .join(' ');
+  }
+
+  function toggleUnlocks(facilityId: string) {
+    if (openUnlocks.has(facilityId)) openUnlocks.delete(facilityId);
+    else openUnlocks.add(facilityId);
   }
 
   function navigateTabs(event: KeyboardEvent) {
@@ -270,6 +306,7 @@
           if (!step) throw new Error('The preview did not contain this site.');
           if (!current.controller.signal.aborted) {
             previews = { ...previews, [facility.id]: step };
+            blockedSites = blockedSteps(result.steps, siteId);
             // Keep only this candidate's returned port snapshot and links it
             // supplies or passes on. Do not calculate new economy strengths.
             economyPreviews = {
@@ -333,6 +370,7 @@
     previews = {};
     previewErrors = {};
     economyPreviews = {};
+    blockedSites = [];
     schedulePreviews(current);
     return () => {
       clearTimeout(current.timer);
@@ -448,21 +486,37 @@
         <ul>
           {#each section.facilities as facility (facility.id)}
             {@const preview = previews[facility.id]}
+            {@const name = nameOf(facility)}
+            {@const economy = facilityEconomy(facility)}
+            {@const pad = facilityPad(facility)}
+            {@const stats = changedStats(facility)}
+            {@const unlocks = facilityUnlocks(facility)}
+            {@const requirements = requirementsOf(facility)}
             <li data-preview-id={facility.id}>
               <button
                 type="button"
                 data-facility-id={facility.id}
-                aria-describedby={`${id}-tier-${facility.id} ${id}-cost-${facility.id}${facility.prerequisites.length ? ` ${id}-requires-${facility.id}` : ''}`}
+                aria-describedby={rowDescription(facility)}
                 disabled={atLimit || (!model.sites.length && !facility.is_port)}
                 aria-controls={selected?.id === facility.id
                   ? `${id}-preview`
                   : undefined}
                 onclick={(event) => showPreview(facility, event.currentTarget)}
-                >{facility.name}</button
+                >{name}</button
               >
-              <span class="plan-chip" id={`${id}-tier-${facility.id}`}
-                >T{facility.tier}</span
-              >
+              <span class="picker-chips">
+                {#if pad}<span
+                    class="picker-pad"
+                    id={`${id}-pad-${facility.id}`}
+                    title={pad.title}
+                    ><span aria-hidden="true">{pad.short}</span><span
+                      class="plan-sr-only">{pad.title}</span
+                    ></span
+                  >{/if}
+                <span class="plan-chip" id={`${id}-tier-${facility.id}`}
+                  >T{facility.tier}</span
+                >
+              </span>
               <span class="picker-cost" id={`${id}-cost-${facility.id}`}
                 >{preview
                   ? cpSummary(preview)
@@ -470,14 +524,79 @@
                     ? 'Choose a Primary Port first'
                     : previewErrors[facility.id]
                       ? 'CP preview unavailable'
-                      : 'Evaluating CP…'}</span
+                      : 'Evaluating CP…'}
+                {#each pointsWarnings(preview) as warning (warning)}
+                  <span class="picker-warning" data-points-warning
+                    ><span class="picker-mark" aria-hidden="true">⚠</span>
+                    {warning}</span
+                  >
+                {/each}</span
               >
-              {#if facility.prerequisites.length}
+              {#if economy || stats.length || unlocks.length}
+                <span class="picker-facts">
+                  {#if economy || stats.length}<span
+                      class="picker-gives"
+                      id={`${id}-facts-${facility.id}`}
+                    >
+                      {#if economy}<span
+                          class="picker-economy"
+                          data-economy-name={economy.name}
+                          ><span
+                            class="economy-square"
+                            aria-hidden="true"
+                            style:--economy-colour={economy.colour}
+                          ></span>
+                          {economy.words}</span
+                        >{/if}
+                      {#if stats.length}<span
+                          class="picker-stats"
+                          class:beside-unlocks={unlocks.length > 0}
+                          title={statWords(stats)}
+                          ><span aria-hidden="true"
+                            >{statShortWords(stats)}</span
+                          ><span class="plan-sr-only">{statWords(stats)}</span
+                          ></span
+                        >{/if}
+                    </span>{/if}
+                  {#if unlocks.length}<button
+                      type="button"
+                      class="picker-unlocks-toggle"
+                      aria-expanded={openUnlocks.has(facility.id)}
+                      aria-controls={`${id}-unlocks-${facility.id}`}
+                      onclick={() => toggleUnlocks(facility.id)}
+                      >Unlocks<span class="plan-sr-only">: {name}</span></button
+                    >{/if}
+                </span>
+              {/if}
+              {#if requirements.length}
                 <span
                   class="picker-prerequisites"
                   id={`${id}-requires-${facility.id}`}
-                  >Requires: {prerequisiteNames(facility)}</span
                 >
+                  {#each requirements as requirement, index (index)}
+                    {#if index}<span aria-hidden="true"> · </span>{/if}
+                    <span
+                      class="picker-requirement"
+                      data-requirement={requirement.state}
+                      ><span class="picker-mark" aria-hidden="true"
+                        >{requirement.state === 'met' ? '✓' : '⚠'}</span
+                      >
+                      {requirement.text}</span
+                    >
+                  {/each}
+                </span>
+              {/if}
+              {#if unlocks.length}
+                <ul
+                  class="picker-unlocks"
+                  id={`${id}-unlocks-${facility.id}`}
+                  aria-label={`What ${name} unlocks`}
+                  hidden={!openUnlocks.has(facility.id)}
+                >
+                  {#each unlocks as unlock, index (index)}
+                    <li>{unlock.kind}: {unlock.text}</li>
+                  {/each}
+                </ul>
               {/if}
             </li>
           {/each}
@@ -488,6 +607,11 @@
     {#if selected}
       {@const preview = previews[selected.id]}
       {@const economies = economyPreviews[selected.id]}
+      {@const name = nameOf(selected)}
+      {@const economy = facilityEconomy(selected)}
+      {@const pad = facilityPad(selected)}
+      {@const unlocks = facilityUnlocks(selected)}
+      {@const requirements = requirementsOf(selected)}
       <section
         class="facility-preview"
         id={`${id}-preview`}
@@ -498,7 +622,7 @@
         <div
           class="preview-details"
           role="region"
-          aria-label={`${selected.name} preview details`}
+          aria-label={`${name} preview details`}
           tabindex="0"
         >
           <h4
@@ -506,7 +630,7 @@
             id={`${id}-preview-title`}
             tabindex="-1"
           >
-            Preview: {selected.name}
+            Preview: {name}
           </h4>
           <p>
             On {location.name}. Nothing is added until you choose Add to plan.
@@ -526,16 +650,29 @@
             </div>
             <div>
               <dt>Facility type</dt>
-              <dd>{selected.category}</dd>
+              <dd>{facilityTypeWords(selected)}</dd>
             </div>
             <div>
               <dt>Allowed location</dt>
-              <dd>{selected.allowed_location.replaceAll('_', ' ')}</dd>
+              <dd>{allowedLocationWords(selected)}</dd>
             </div>
             <div>
-              <dt>Catalogue economy</dt>
-              <dd>{selected.economy ?? 'Not specified in the catalogue'}</dd>
+              <dt>Economy</dt>
+              <dd data-economy-name={economy?.name}>
+                {#if economy}<span
+                    class="economy-square"
+                    aria-hidden="true"
+                    style:--economy-colour={economy.colour}
+                  ></span>
+                  {economy.words}{:else}None{/if}
+              </dd>
             </div>
+            {#if pad}
+              <div>
+                <dt>Largest landing pad</dt>
+                <dd>{pad.words}</dd>
+              </div>
+            {/if}
             <div>
               <dt>Construction points</dt>
               <dd>
@@ -547,9 +684,31 @@
               </dd>
             </div>
           </dl>
-          {#if selected.prerequisites.length}<p>
-              Requires: {prerequisiteNames(selected)}
-            </p>{/if}
+          {#each requirements as requirement, index (index)}
+            <p class="picker-requirement" data-requirement={requirement.state}>
+              <span class="picker-mark" aria-hidden="true"
+                >{requirement.state === 'met' ? '✓' : '⚠'}</span
+              >
+              {requirement.text}
+            </p>
+          {/each}
+          <h5>What it adds to the system</h5>
+          <dl class="preview-stats">
+            {#each facilityStats(selected) as stat (stat.key)}
+              <div>
+                <dt>{stat.name}</dt>
+                <dd>{stat.value}</dd>
+              </div>
+            {/each}
+          </dl>
+          {#if unlocks.length}
+            <h5>Unlocks</h5>
+            <ul class="preview-unlocks">
+              {#each unlocks as unlock, index (index)}
+                <li>{unlock.kind}: {unlock.text}</li>
+              {/each}
+            </ul>
+          {/if}
           {#if preview}
             <p>Plan check: {resultLabel[preview.result]}</p>
             {#each preview.reasons as reason, index (index)}<p>
@@ -705,20 +864,37 @@
     padding: 0;
     list-style: none;
   }
-  .picker-list li {
+  .picker-list > ul > li {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(5rem, max-content);
     align-items: center;
-    gap: 0.25rem 0.4rem;
+    gap: 0.2rem 0.4rem;
     padding: 0.2rem 0;
   }
-  .picker-list li button {
+  .picker-list > ul > li > button {
     padding: 0.35rem 0.4rem;
     font-size: 0.8rem;
     text-align: left;
     overflow-wrap: anywhere;
   }
+  .picker-chips {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
   .plan-chip {
+    white-space: nowrap;
+  }
+  /* The largest landing pad: L, M, S, or a choice such as S/L. */
+  .picker-pad {
+    min-width: 1.15rem;
+    padding: 0.1rem 0.25rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-align: center;
     white-space: nowrap;
   }
   .picker-cost {
@@ -729,18 +905,100 @@
     color: var(--text-muted);
     text-align: right;
   }
+  .picker-warning {
+    display: block;
+    color: var(--warn);
+  }
+  .picker-facts {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.6rem;
+    padding: 0 0.3rem 0 0.4rem;
+    color: var(--text-muted);
+    font-size: 0.7rem;
+  }
+  .picker-gives {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.6rem;
+    min-width: 0;
+  }
+  .picker-economy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--text);
+  }
+  /* A build's economy, as in System layout: a small square in its colour. */
+  .economy-square {
+    display: inline-block;
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--bg-void);
+    border-radius: 2px;
+    background: var(--economy-colour, var(--text-muted));
+  }
+  .picker-unlocks-toggle {
+    margin-left: auto;
+    padding: 0.05rem 0.45rem;
+    font-size: 0.68rem;
+  }
   .picker-prerequisites {
     grid-column: 1 / -1;
     padding: 0 0.4rem 0.25rem;
     color: var(--text-muted);
     font-size: 0.7rem;
   }
+  .picker-requirement:not([data-requirement='met']) {
+    color: var(--warn);
+  }
+  .picker-requirement[data-requirement='met'] .picker-mark {
+    color: var(--ok);
+  }
+  .picker-unlocks {
+    grid-column: 1 / -1;
+    margin: 0 0.3rem 0.25rem 0.4rem;
+    padding: 0.3rem 0.5rem;
+    border-left: 2px solid var(--neon);
+    background: var(--panel-sunken);
+    font-size: 0.7rem;
+  }
+  .picker-unlocks li + li {
+    margin-top: 0.15rem;
+  }
+  /* On a phone the points go under the chips, and the economy beside them,
+     so that a row is still only one line taller than its name. */
   @media (max-width: 400px) {
-    .picker-list li {
+    .picker-list > ul > li {
       grid-template-columns: minmax(0, 1fr) auto;
     }
+    .picker-facts,
+    .picker-gives {
+      display: contents;
+    }
     .picker-cost {
+      grid-row: 2;
+      grid-column: 2;
+      justify-self: end;
+    }
+    .picker-economy {
+      grid-row: 2;
+      grid-column: 1;
+      padding-left: 0.4rem;
+    }
+    .picker-stats {
       grid-column: 1 / -1;
+      padding-left: 0.4rem;
+    }
+    .picker-stats.beside-unlocks {
+      grid-column: 1;
+    }
+    .picker-unlocks-toggle {
+      grid-column: 2;
       justify-self: end;
     }
   }
@@ -785,6 +1043,35 @@
   .preview-facts dd {
     margin: 0.15rem 0 0;
     overflow-wrap: anywhere;
+  }
+  .preview-facts .economy-square {
+    margin-right: 0.3rem;
+    vertical-align: -1px;
+  }
+  .preview-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.3rem 0.6rem;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+  .preview-stats div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+  .preview-stats dt {
+    color: var(--text-muted);
+  }
+  .preview-stats dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .preview-unlocks {
+    font-size: 0.8rem;
+  }
+  .preview-unlocks li {
+    padding: 0.15rem 0;
   }
   .preview-economy {
     margin-top: 0.6rem;
