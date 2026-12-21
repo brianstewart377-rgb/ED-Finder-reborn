@@ -853,6 +853,11 @@ Raven's code, catalogue or numbers.
   choice the plan cannot afford says "Not enough Tier 2 points" (or Tier 3).
   Facilities that share a name say which kind they are, and the preview uses
   words in place of the catalogue's own ids.
+  "Compare all" in the picker opens a table of all 55 facilities, as Raven's
+  build type table: where each goes, tier, pad, economy, base points, the five
+  stats, what each needs first and unlocks, filtered by place, tier, economy or
+  name and sorted by any column; where a facility fits the body being added
+  to, "Add here" adds it.
 - Build order like Raven's order panel (21 December). A planned step can be
   dragged to any place among the planned steps, or moved with the arrow keys on
   its grip (Home and End too); finished and building steps keep their places,

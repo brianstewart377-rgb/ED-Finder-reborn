@@ -32,6 +32,7 @@
     statWords,
   } from './picker-details';
   import { previewReasonLabel, resultLabel } from './presentation';
+  import FacilityTable from './FacilityTable.svelte';
 
   let {
     location,
@@ -91,6 +92,9 @@
   let scrollContainer = $state<HTMLDivElement>();
   let visibleIds = $state<string[]>([]);
   const atLimit = $derived(model.sites.length >= MAX_SITES);
+  // "Compare all": every facility in one table, over the picker.
+  let comparing = $state(false);
+  let compareButton = $state<HTMLButtonElement>();
 
   // The sections follow the kinds the site card uses too (facility-names.ts).
   const sectionOfKind: Record<FacilityKind, number> = {
@@ -431,8 +435,33 @@
 <section class="facility-picker" aria-label={`Facilities for ${location.name}`}>
   <div class="picker-heading">
     <h3 id={titleId}>Add a facility on {location.name}</h3>
+    <button
+      type="button"
+      class="picker-compare"
+      bind:this={compareButton}
+      aria-haspopup="dialog"
+      aria-expanded={comparing}
+      onclick={() => (comparing = true)}>Compare all</button
+    >
     <button type="button" onclick={onclose}>Close picker</button>
   </div>
+  {#if comparing}
+    <FacilityTable
+      {facilities}
+      {location}
+      canAdd={(facility) =>
+        !atLimit && (model.sites.length > 0 || facility.is_port)}
+      onadd={(facility) => {
+        comparing = false;
+        compareButton?.focus({ preventScroll: true });
+        onadd(facility);
+      }}
+      onclose={() => {
+        comparing = false;
+        compareButton?.focus({ preventScroll: true });
+      }}
+    />
+  {/if}
   <div class="picker-tabs" role="tablist" aria-label="Facility location">
     {#each tabs as item (item)}
       <button
@@ -807,6 +836,10 @@
   .picker-heading button {
     flex-shrink: 0;
     font-size: 0.75rem;
+  }
+  /* Beside "Close picker", at the right of the heading. */
+  .picker-heading .picker-compare {
+    margin-left: auto;
   }
   [role='tablist'] {
     display: flex;

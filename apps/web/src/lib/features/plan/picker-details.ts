@@ -71,7 +71,9 @@ export function facilityPad(facility: PlanFacilityV1): FacilityPad | null {
  * economy in the picker, 34rem at most; these do, even on a phone. Screen
  * readers, the row's title and the preview keep the full names.
  */
-const STAT_SHORT: Readonly<Record<(typeof STAT_ROWS)[number][0], string>> = {
+export const STAT_SHORT: Readonly<
+  Record<(typeof STAT_ROWS)[number][0], string>
+> = {
   security: 'Security',
   tech_level: 'Tech',
   wealth: 'Wealth',

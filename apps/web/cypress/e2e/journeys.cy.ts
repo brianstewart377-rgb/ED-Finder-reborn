@@ -615,6 +615,47 @@ describe('What a visitor does', () => {
     cy.get('.facility-picker-dialog')
       .should('be.visible')
       .and('contain', 'Add a facility on');
+    // "Compare all" puts every facility side by side, in the browser's own
+    // modal dialog over the picker. On a phone the table scrolls both ways in
+    // its own box: neither the dialog nor the page scrolls. The picker is
+    // opened again at phone width from the body's +: narrowing the window
+    // with the body card open moves the card into a side panel, which sits
+    // above the picker by design.
+    cy.contains('.facility-picker-dialog button', 'Close picker').click();
+    cy.get('[data-plan-body-card]').contains('button', 'Close').click();
+    cy.get('[data-plan-body-card]').should('not.exist');
+    cy.viewport(390, 844);
+    cy.get('[data-plan-body]')
+      .first()
+      .find('button[aria-label^="Add a build on"]')
+      .click();
+    cy.get('.facility-picker-dialog').should('be.visible');
+    cy.contains('.facility-picker-dialog button', 'Compare all').click();
+    cy.get('dialog[data-facility-table]')
+      .should('be.visible')
+      .then(([dialog]) => {
+        expect(dialog.matches(':modal'), 'modal').to.equal(true);
+      })
+      .find('tbody tr[data-facility-row]')
+      .should('have.length', 55);
+    cy.focused().should('have.text', 'Close');
+    cy.get('dialog[data-facility-table] .table-box').then(([box]) => {
+      expect(box.scrollWidth, 'table width').to.be.greaterThan(box.clientWidth);
+      expect(box.scrollHeight, 'table height').to.be.greaterThan(
+        box.clientHeight,
+      );
+    });
+    cy.get('dialog[data-facility-table]').then(([dialog]) => {
+      expect(dialog.scrollHeight, 'dialog height').to.be.at.most(
+        dialog.clientHeight,
+      );
+      const page = dialog.ownerDocument.documentElement;
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth);
+    });
+    cy.get('body').type('{esc}');
+    cy.get('dialog[data-facility-table]').should('not.exist');
+    cy.focused().should('have.text', 'Compare all');
+    cy.viewport(1440, 900);
     cy.contains('.facility-picker-dialog button', 'Close picker').click();
     cy.get('.facility-picker-dialog').should('not.exist');
     cy.contains('summary', 'What the marks mean').click();
