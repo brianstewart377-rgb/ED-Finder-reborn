@@ -19,7 +19,9 @@
   import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
   import { colonyProjects } from '$lib/persistence/stores';
-  import { resolvePlanLocations } from './locations';
+  import CopyText from '$lib/components/CopyText.svelte';
+  import { ExternalLink, Redo2, Undo2 } from '@lucide/svelte';
+  import { locationLabel, resolvePlanLocations } from './locations';
   import { parseRavenLayout } from './raven-import';
   import { ravenToPlannerModel } from './raven-apply';
   import { fetchRavenLayout, keepId64Digits } from './raven-fetch';
@@ -55,7 +57,7 @@
   import { takeProposal } from './propose';
   import PlanHaulSites from './PlanHaulSites.svelte';
   import { HAUL_SITES_KEY, sitesIn } from './haul-sites';
-  import { createSiteLinks } from './site-links.svelte';
+  import { createSiteLinks, type SiteLinks } from './site-links.svelte';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
   import SummaryPane from './SummaryPane.svelte';
@@ -66,6 +68,22 @@
   import EconomyBars from './EconomyBars.svelte';
   import { findHome } from '$lib/features/explore/find-home';
   import { PLAN_TABS, type PlanTab } from './tabs';
+  import {
+    signedPoints,
+    slotTotalText,
+    slotTotalTitle,
+    slotTotals,
+  } from './header';
+  import {
+    describeChange,
+    historyShortcut,
+    isTextField,
+    planKey,
+    pushHistory,
+    renamedSite,
+    type ChangeWords,
+    type HistoryEntry,
+  } from './history';
   import {
     economyRuleIds,
     type EconomyWhySelection,
@@ -145,6 +163,20 @@
   const locations = $derived(
     bodies.data ? resolvePlanLocations(bodies.data) : [],
   );
+  /** Whether the system's real name is known (not "System <id>"). */
+  const nameKnown = $derived(
+    !!identity.data?.name ||
+      (typeof record?.system_name === 'string' &&
+        record.system_name !== `System ${systemId}`),
+  );
+  /** The title row's slot totals, counted as each body's slot editors count. */
+  const slotSums = $derived(
+    bodies.data && locations.length
+      ? slotTotals(model, bodies.data, locations)
+      : null,
+  );
+  const SLOT_KINDS = ['orbital', 'surface'] as const;
+  const TIERS = [2, 3] as const;
   const older = $derived(
     record?.build_plan_placements.filter(
       (item) => item.schema !== 'cpe_site_v1',
@@ -162,6 +194,10 @@
   let pending = $state(false);
   let announcement = $state('');
   let view = $state<'now' | 'after_plan'>('after_plan');
+  /** The points balance in the title row, for the view the Summary shows. */
+  const balance = $derived(
+    model.sites.length && evaluation ? evaluation[view] : null,
+  );
   let selectedBody = $state<string | null>(null);
   let selectedSite = $state<string | null>(null);
   let whySite = $state<string | null>(null);
@@ -555,21 +591,33 @@
     };
   });
 
-  function change(action: (current: PlannerModel) => PlannerModel): boolean {
+  /** Keeps a plan in this browser: every change, undo and redo comes here. */
+  function save(next: PlannerModel): boolean {
+    const projects = $colonyProjects.value;
+    const nextRecord = plannerToRecord(next, record, { systemName });
+    const saved = colonyProjects.set({
+      ...projects,
+      state: {
+        ...projects.state,
+        projects: { ...projects.state.projects, [nextRecord.id]: nextRecord },
+      },
+    });
+    actionError = saved
+      ? ''
+      : 'This browser could not save the plan. Export a copy before leaving.';
+    return saved;
+  }
+
+  /** Changes the plan. ``label`` says what the change was, for Undo; without
+   * one, it is worked out from the plan before and after. */
+  function change(
+    action: (current: PlannerModel) => PlannerModel,
+    label?: string,
+  ): boolean {
     try {
-      const next = action(model);
-      const projects = $colonyProjects.value;
-      const nextRecord = plannerToRecord(next, record, { systemName });
-      const saved = colonyProjects.set({
-        ...projects,
-        state: {
-          ...projects.state,
-          projects: { ...projects.state.projects, [nextRecord.id]: nextRecord },
-        },
-      });
-      actionError = saved
-        ? ''
-        : 'This browser could not save the plan. Export a copy before leaving.';
+      const before = model;
+      const saved = save(action(before));
+      remember(before, label ?? describeChange(before, model, changeWords));
       return saved;
     } catch (error) {
       actionError =
@@ -578,6 +626,196 @@
           : 'The plan could not be changed.';
       return false;
     }
+  }
+
+  // Undo and redo: the plan before each change, up to 50 of them, kept in
+  // memory while the page is open (not in the browser's storage).
+  let past = $state.raw<HistoryEntry[]>([]);
+  let future = $state.raw<HistoryEntry[]>([]);
+  let undoButton = $state<HTMLButtonElement>();
+  let redoButton = $state<HTMLButtonElement>();
+  /** The plan as this page last left it. A different one came from elsewhere
+   * (another tab, say), and the steps no longer lead back from it. */
+  let lastWritten: string | null = null;
+  let historySystem: Id64 | null = null;
+  const changeWords: ChangeWords = {
+    site: (site) =>
+      site.name ||
+      facilities.find((item) => item.id === site.facility_id)?.name ||
+      site.facility_id,
+    facility: (id) => facilities.find((item) => item.id === id)?.name ?? id,
+    body: (ref) => locationLabel(ref, locations, bodies.data, systemName),
+  };
+  const undoTitle = $derived.by(() => {
+    const last = past.at(-1);
+    if (!last) return 'Nothing to undo';
+    return last.label ? `Undo: ${last.label}` : 'Undo the last change';
+  });
+  const redoTitle = $derived.by(() => {
+    const last = future.at(-1);
+    if (!last) return 'Nothing to redo';
+    return last.label ? `Redo: ${last.label}` : 'Redo the change undone';
+  });
+
+  function forgetHistory(): void {
+    past = [];
+    future = [];
+    lastWritten = null;
+  }
+  $effect.pre(() => {
+    // Another system starts with nothing to undo.
+    if (systemId === historySystem) return;
+    historySystem = systemId;
+    forgetHistory();
+  });
+  $effect(() => {
+    const key = planKey(model);
+    if (lastWritten !== null && key !== lastWritten) forgetHistory();
+  });
+
+  /** Keeps the plan from before a change, when the change was made. */
+  function remember(before: PlannerModel, label: string | null): void {
+    const key = planKey(model);
+    if (key === planKey(before)) return;
+    if (linking !== null && past.at(-1) === linking) {
+      // "Docked? Build it" links a real site and changes its step in one
+      // press: one step, which keeps the plan from before both.
+      future = [];
+      lastWritten = key;
+      return;
+    }
+    const renamed = renamedSite(before, model) ?? undefined;
+    const last = past.at(-1);
+    if (
+      renamed !== undefined &&
+      last?.renamed === renamed &&
+      !future.length &&
+      lastWritten === planKey(before)
+    ) {
+      // A name typed letter by letter is one step: the plan from before the
+      // first letter is kept, and the words say the name as it is now.
+      past =
+        key === planKey(last.model)
+          ? past.slice(0, -1)
+          : [
+              ...past.slice(0, -1),
+              {
+                ...last,
+                label: describeChange(last.model, model, changeWords),
+              },
+            ];
+      lastWritten = key;
+      return;
+    }
+    past = pushHistory(past, { model: before, label, renamed });
+    future = [];
+    lastWritten = key;
+  }
+
+  /** The link just made, for the step change that comes with it. */
+  let linking: HistoryEntry | null = null;
+
+  /** Says a real site is a step, or with null that it is no step: from
+   * "Docked? Build it" or Your sites. It can be undone like a change. */
+  function linkSite(marketId: number, stepId: string | null): void {
+    const was = siteLinks.joined[String(marketId)] ?? null;
+    if (was === stepId) return;
+    siteLinks.join(marketId, stepId);
+    const site =
+      realSites?.find((item) => item.market_id === marketId)?.site_name ||
+      'A construction site';
+    const step = model.sites.find((item) => item.site_id === (stepId ?? was));
+    // The step by its facility: the step may have taken the site's name.
+    const name = step ? changeWords.facility(step.facility_id) : 'its step';
+    const entry: HistoryEntry = {
+      model,
+      label: stepId
+        ? `${site} linked to ${name}`
+        : `${site} unlinked from ${name}`,
+      links: [{ marketId, stepId: was }],
+    };
+    past = pushHistory(past, entry);
+    future = [];
+    lastWritten = planKey(model);
+    linking = entry;
+    queueMicrotask(() => {
+      if (linking === entry) linking = null;
+    });
+  }
+  /** The links as Your sites sees them, with each one it makes kept for Undo. */
+  const linksWithUndo: SiteLinks = {
+    get joined() {
+      return siteLinks.joined;
+    },
+    join: linkSite,
+  };
+
+  /** Puts the plan back as it was before the last change, or makes again the
+   * change last undone, through the same save as any change. */
+  async function stepHistory(direction: 'undo' | 'redo'): Promise<void> {
+    const entry = (direction === 'undo' ? past : future).at(-1);
+    if (!entry) return;
+    const current = model;
+    const links = entry.links?.map(({ marketId }) => ({
+      marketId,
+      stepId: siteLinks.joined[String(marketId)] ?? null,
+    }));
+    try {
+      // A link alone leaves the plan as it is.
+      if (planKey(entry.model) !== planKey(current)) save(entry.model);
+    } catch (error) {
+      actionError =
+        error instanceof Error
+          ? error.message
+          : 'The plan could not be changed.';
+      return;
+    }
+    const key = planKey(model);
+    // The browser kept the plan as it was (a newer copy of the app wrote it).
+    if (key !== planKey(entry.model)) return;
+    for (const link of entry.links ?? [])
+      siteLinks.join(link.marketId, link.stepId);
+    const back: HistoryEntry = { model: current, label: entry.label, links };
+    if (direction === 'undo') {
+      past = past.slice(0, -1);
+      future = pushHistory(future, back);
+    } else {
+      future = future.slice(0, -1);
+      past = pushHistory(past, back);
+    }
+    lastWritten = key;
+    await tick();
+    if (!active) return;
+    announcement = `${direction === 'undo' ? 'Undone' : 'Redone'}: ${
+      entry.label ??
+      (direction === 'undo' ? 'the last change' : 'the change undone')
+    }.`;
+    // A button that has nothing more to do is switched off: focus goes to
+    // the other one, so it is not left on nothing.
+    const [pressed, other] =
+      direction === 'undo'
+        ? [undoButton, redoButton]
+        : [redoButton, undoButton];
+    if (document.activeElement === pressed && pressed?.disabled) other?.focus();
+  }
+
+  /** Ctrl+Z (⌘Z) undoes and Ctrl+Shift+Z or Ctrl+Y (⌘⇧Z) redoes, except
+   * while typing, where they undo the typing, and in a dialog (a slot editor,
+   * say, which shows its own figures) or behind the Why drawer. */
+  function historyKeydown(event: KeyboardEvent): void {
+    const direction = historyShortcut(event);
+    if (!direction || event.defaultPrevented || isTextField(event.target))
+      return;
+    if (
+      whySite !== null ||
+      whyEconomy !== null ||
+      (event.target instanceof Element &&
+        event.target.closest('[role="dialog"]'))
+    )
+      return;
+    if (!(direction === 'undo' ? past : future).length) return;
+    event.preventDefault();
+    void stepHistory(direction);
   }
   function makeSite(facility: PlanFacilityV1, ref: string | null): PlannerSite {
     return {
@@ -614,7 +852,7 @@
       )
     )
       return;
-    if (!change(abandonPlan)) return;
+    if (!change(abandonPlan, 'Plan abandoned')) return;
     await tick();
     if (active) announcement = 'Plan abandoned.';
   }
@@ -741,7 +979,10 @@
         )
       )
         return;
-      change((current) => replacePlan(current, candidate));
+      change(
+        (current) => replacePlan(current, candidate),
+        'Plan imported from a file',
+      );
     } catch (error) {
       actionError =
         error instanceof Error
@@ -852,14 +1093,20 @@
       )
     )
       return;
-    if (!change((current) => replacePlan(current, candidate))) return;
+    if (
+      !change(
+        (current) => replacePlan(current, candidate),
+        'Plan imported from Raven Colonial',
+      )
+    )
+      return;
     importNotes = warnings;
     await tick();
     if (active) announcement = `${count} sites imported from Raven Colonial.`;
   }
 </script>
 
-<svelte:window onclick={moreOutside} />
+<svelte:window onclick={moreOutside} onkeydown={historyKeydown} />
 
 {#snippet bodyCard(data: PlanBodiesV1, closeButton: boolean)}
   {#if cardBody}
@@ -918,15 +1165,82 @@
     <div class="plan-title">
       <div>
         <p class="eyebrow plan-sr-only">Colony planner</p>
-        <h1>{systemName}</h1>
+        <div class="plan-title-name">
+          <h1>{systemName}</h1>
+          {#if nameKnown}<CopyText text={systemName} />{/if}
+        </div>
+        {#if balance || slotSums}<p
+            class="plan-title-figures"
+            data-plan-title-figures
+          >
+            {#if balance}<span class="plan-balance" class:stale>
+                <span class="plan-sr-only"
+                  >{view === 'now'
+                    ? 'Points now:'
+                    : 'Points after the plan:'}</span
+                >
+                {#each TIERS as tier (tier)}
+                  {@const value = tier === 2 ? balance.t2 : balance.t3}
+                  <span
+                    class="plan-chip plan-balance-tier"
+                    class:short={value < 0}
+                    data-plan-balance={tier}
+                    title={`Tier ${tier} points ${
+                      view === 'now' ? 'now' : 'after the plan'
+                    }: ${signedPoints(value)}${
+                      value < 0 ? `, short by ${-value}` : ''
+                    }`}
+                    >T{tier}
+                    {signedPoints(value)}{#if value < 0}<span
+                        class="plan-sr-only">&nbsp;short</span
+                      >{/if}</span
+                  >
+                {/each}
+              </span>{/if}
+            {#if slotSums}{#each SLOT_KINDS as kind (kind)}<span
+                  class="plan-slot-total"
+                  data-plan-slot-total={kind}
+                  title={slotTotalTitle(kind, slotSums[kind])}
+                  >{slotTotalText(kind, slotSums[kind])}</span
+                >{/each}{/if}
+          </p>{/if}
         <p class="plan-muted plan-title-line">
-          <span>ID64 <code>{systemId}</code> · Kept in this browser</span>
+          <span
+            >ID64 <code>{systemId}</code><CopyText
+              text={systemId}
+              what="ID64"
+            /> · Kept in this browser</span
+          >
           <a class="plan-change-system" href={resolve('/plan?choose=1')}
             >Choose another system</a
           >
         </p>
       </div>
       <div class="plan-header-actions">
+        <button
+          bind:this={undoButton}
+          type="button"
+          class="plan-history-button"
+          disabled={!past.length}
+          title={undoTitle}
+          aria-keyshortcuts="Control+Z Meta+Z"
+          onclick={() => stepHistory('undo')}
+          ><Undo2 size={16} aria-hidden="true" /><span class="plan-history-word"
+            >Undo</span
+          ></button
+        >
+        <button
+          bind:this={redoButton}
+          type="button"
+          class="plan-history-button"
+          disabled={!future.length}
+          title={redoTitle}
+          aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
+          onclick={() => stepHistory('redo')}
+          ><Redo2 size={16} aria-hidden="true" /><span class="plan-history-word"
+            >Redo</span
+          ></button
+        >
         <button
           bind:this={reviewTrigger}
           type="button"
@@ -940,7 +1254,8 @@
           <summary
             onkeydown={moreKeydown}
             aria-label="More plan actions"
-            title="Export, import or abandon the plan">More</summary
+            title="Export, import or abandon the plan, or open the system on another site"
+            >More</summary
           >
           <div class="plan-more-panel">
             <div class="plan-more-group">
@@ -968,6 +1283,47 @@
                 type="button"
                 onkeydown={moreKeydown}
                 onclick={() => chooseImport(fileInput)}>Import plan</button
+              >
+            </div>
+            <div class="plan-more-group">
+              {#if nameKnown}<a
+                  class="plan-more-link"
+                  href={`https://inara.cz/starsystem/?search=${encodeURIComponent(systemName)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onkeydown={moreKeydown}
+                  onclick={closeMore}
+                  ><span
+                    >Open on Inara <span class="plan-sr-only"
+                      >(opens in a new tab)</span
+                    ></span
+                  ><ExternalLink size={14} aria-hidden="true" /></a
+                >{/if}
+              <a
+                class="plan-more-link"
+                href={`https://spansh.co.uk/system/${systemId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onkeydown={moreKeydown}
+                onclick={closeMore}
+                ><span
+                  >Open on Spansh <span class="plan-sr-only"
+                    >(opens in a new tab)</span
+                  ></span
+                ><ExternalLink size={14} aria-hidden="true" /></a
+              >
+              <a
+                class="plan-more-link"
+                href={`https://www.edsm.net/en/system?systemID64=${systemId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onkeydown={moreKeydown}
+                onclick={closeMore}
+                ><span
+                  >Open on EDSM <span class="plan-sr-only"
+                    >(opens in a new tab)</span
+                  ></span
+                ><ExternalLink size={14} aria-hidden="true" /></a
               >
             </div>
             <div class="plan-more-group">
@@ -1156,7 +1512,7 @@
         {realSites}
         joined={siteLinks.joined}
         lookingForSites={haulSites.isFetching}
-        onlink={(id, marketId) => siteLinks.join(marketId, id)}
+        onlink={(id, marketId) => linkSite(marketId, id)}
         onlook={() => void haulSites.refetch()}
         onoffhaul={async (marketId) => {
           // The same removal as the bin on Haul's own page. The link goes
@@ -1219,7 +1575,7 @@
         {systemId}
         {model}
         bind:count={siteCount}
-        links={siteLinks}
+        links={linksWithUndo}
         onstatus={(id, status) =>
           change((current) => updateSite(current, id, { status }))}
         onstep={goToStep}
