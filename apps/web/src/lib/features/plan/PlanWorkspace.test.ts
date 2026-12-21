@@ -929,7 +929,7 @@ describe('Plan task tabs', () => {
     await fireEvent.click(within(editor).getByRole('button', { name: 'Done' }));
   });
 
-  it('retains selected body/site, build filter, expanded editor and scroll without mutating or refetching', async () => {
+  it('retains selected body/site, build filter, the card opened from Build order and scroll without mutating or refetching', async () => {
     const record = seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
     render(PlanWorkspaceTestHost);
@@ -962,11 +962,14 @@ describe('Plan task tabs', () => {
     await fireEvent.click(
       within(order).getByRole('button', { name: 'Blocked' }),
     );
-    const editor = within(order)
-      .getByLabelText('Edit Primary port')
-      .closest('details')!;
-    await fireEvent.click(within(order).getByLabelText('Edit Primary port'));
-    expect(editor).toHaveAttribute('open');
+    // The step's name opens its card, as its tile does.
+    const name = within(order).getByRole('button', { name: 'Primary port' });
+    await fireEvent.click(name);
+    await advance(0);
+    expect(name).toHaveAttribute('aria-pressed', 'true');
+    const card = screen.getByRole('region', {
+      name: 'Selected site: Primary port',
+    });
     order.scrollTop = 173;
     const stored = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
     const before = get(colonyProjects).value.state.projects[record.id];
@@ -988,7 +991,8 @@ describe('Plan task tabs', () => {
     expect(
       within(order).getByRole('button', { name: 'Blocked' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(editor).toHaveAttribute('open');
+    expect(name).toHaveAttribute('aria-pressed', 'true');
+    expect(card).toBeVisible();
     expect(layout.scrollTop).toBe(91);
     expect(order.scrollTop).toBe(173);
     expect(get(colonyProjects).value.state.projects[record.id]).toEqual(before);
@@ -1004,7 +1008,7 @@ describe('Plan task tabs', () => {
     seedPrimary();
     const view = render(PlanWorkspaceTestHost, { activeTab: 'build-order' });
     const order = screen.getByRole('tabpanel', { name: 'Build order' });
-    within(order).getByLabelText('Edit Primary port').focus();
+    within(order).getByRole('button', { name: 'Primary port' }).focus();
     await view.rerender({ activeTab: 'system-layout' });
     await tick();
     expect(order).toHaveAttribute('hidden');
@@ -1013,16 +1017,20 @@ describe('Plan task tabs', () => {
     expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
   });
 
-  it('keeps the active task when Escape closes Why and returns to its visible opener', async () => {
+  it('keeps the active task when Escape closes Why and returns to its visible opener, and a second Escape closes the card back to the step', async () => {
     seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
     render(PlanWorkspaceTestHost);
     await advance(250);
     await openBuildOrder();
     const order = screen.getByRole('tabpanel', { name: 'Build order' });
-    const why = within(order).getByRole('button', {
-      name: 'Why? Primary port',
-    });
+    // Why? is on the card, which the step's name opens.
+    const name = within(order).getByRole('button', { name: 'Primary port' });
+    await fireEvent.click(name);
+    await advance(0);
+    const why = within(
+      screen.getByRole('region', { name: 'Selected site: Primary port' }),
+    ).getByRole('button', { name: 'Why?' });
     why.focus();
     await fireEvent.click(why);
     expect(screen.getByRole('dialog')).toHaveFocus();
@@ -1031,13 +1039,20 @@ describe('Plan task tabs', () => {
     expect(order).not.toHaveAttribute('hidden');
     expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
     expect(why).toHaveFocus();
+    // Escape again, in the card, closes it: the hand goes back to the
+    // step's name, and Build order stays.
     await fireEvent.keyDown(why, { key: 'Escape' });
+    await advance(0);
+    expect(
+      screen.queryByRole('region', { name: 'Selected site: Primary port' }),
+    ).toBeNull();
     expect(order).not.toHaveAttribute('hidden');
-    expect(why).toHaveFocus();
+    expect(name).toHaveFocus();
+    expect(name).toHaveAttribute('aria-pressed', 'false');
   });
 
   it.each(['Close', 'Escape'] as const)(
-    'returns focus to the active task when %s closes Why after its opener becomes hidden',
+    'returns focus to its opener on the card when %s closes Why after the task changed',
     async (action) => {
       seedPrimary();
       vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
@@ -1045,11 +1060,17 @@ describe('Plan task tabs', () => {
         activeTab: 'build-order',
       });
       await advance(250);
-      // A site's tile opens its card now, which stays in view on either
-      // task; Build order's Why? is an opener that a task change hides.
+      // Why? is on the card, which stays in view on either task.
+      await fireEvent.click(
+        within(screen.getByRole('tabpanel', { name: 'Build order' })).getByRole(
+          'button',
+          { name: 'Primary port' },
+        ),
+      );
+      await advance(0);
       const why = within(
-        screen.getByRole('tabpanel', { name: 'Build order' }),
-      ).getByRole('button', { name: 'Why? Primary port' });
+        screen.getByRole('region', { name: 'Selected site: Primary port' }),
+      ).getByRole('button', { name: 'Why?' });
       why.focus();
       await fireEvent.click(why);
       const drawer = screen.getByRole('dialog', {
@@ -1068,8 +1089,7 @@ describe('Plan task tabs', () => {
       await advance(0);
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
-      expect(systemLayoutTab()).toHaveFocus();
-      expect(why).not.toHaveFocus();
+      expect(why).toHaveFocus();
       expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
     },
   );
@@ -1941,11 +1961,18 @@ describe('planner workspace evaluation and browser state', () => {
     expect(surface).toHaveTextContent('0/0');
     expect(surface).not.toHaveClass('over-capacity');
 
+    // On its card, opened from its name in Build order.
     await openBuildOrder();
-    await fireEvent.click(screen.getByLabelText('Edit Second build'));
-    const facility = screen.getByRole('combobox', {
-      name: 'Facility for step 2',
-    });
+    await fireEvent.click(
+      within(screen.getByRole('tabpanel', { name: 'Build order' })).getByRole(
+        'button',
+        { name: 'Second build' },
+      ),
+    );
+    await advance(0);
+    const facility = within(
+      screen.getByRole('region', { name: 'Selected site: Second build' }),
+    ).getByRole('combobox', { name: 'Facility' });
     await fireEvent.change(facility, {
       target: { value: surfaceInstallation.id },
     });
@@ -2454,7 +2481,14 @@ describe('planner workspace evaluation and browser state', () => {
       await advance(250);
       await openBuildOrder();
       if (openWhy) {
-        const why = screen.getByRole('button', { name: 'Why? Second build' });
+        // Why? is on the card, which the step's name opens.
+        await fireEvent.click(
+          screen.getByRole('button', { name: 'Second build' }),
+        );
+        await advance(0);
+        const why = within(
+          screen.getByRole('region', { name: 'Selected site: Second build' }),
+        ).getByRole('button', { name: 'Why?' });
         why.focus();
         await fireEvent.click(why);
         expect(
@@ -2464,6 +2498,10 @@ describe('planner workspace evaluation and browser state', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(why).toHaveFocus();
       }
+      // A press of the step's handle gives Move up and Move down.
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Reorder Third build' }),
+      );
       const move = screen.getByRole('button', { name: 'Move up Third build' });
       expect(move).toBeEnabled();
       await fireEvent.click(move);
@@ -2666,9 +2704,18 @@ describe('planner workspace evaluation and browser state', () => {
       }),
     );
     await openBuildOrder();
-    await fireEvent.click(screen.getByLabelText('Edit Imported port'));
-    const body = screen.getByLabelText('Body for step 1');
-    const status = screen.getByLabelText('Status for step 1');
+    await fireEvent.click(
+      within(screen.getByRole('tabpanel', { name: 'Build order' })).getByRole(
+        'button',
+        { name: 'Imported port' },
+      ),
+    );
+    await advance(0);
+    const card = screen.getByRole('region', {
+      name: 'Selected site: Imported port',
+    });
+    const body = within(card).getByRole('combobox', { name: 'Body' });
+    const status = within(card).getByRole('combobox', { name: 'Status' });
     expect(body).toBeEnabled();
     expect(body).toHaveValue('');
     expect(status).toBeEnabled();
@@ -2681,7 +2728,7 @@ describe('planner workspace evaluation and browser state', () => {
     expect(body).toBeDisabled();
     expect(status).toBeDisabled();
     expect(
-      screen.queryByRole('button', { name: 'Remove Imported port' }),
+      within(card).queryByRole('button', { name: 'Remove build' }),
     ).not.toBeInTheDocument();
   });
 });

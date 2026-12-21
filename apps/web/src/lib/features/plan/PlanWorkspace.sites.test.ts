@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
@@ -293,10 +294,26 @@ it(
     expect(
       await screen.findByTestId(`plan-real-site-${step.site_id}`),
     ).toBeVisible();
-    await fireEvent.change(screen.getByLabelText(`Status for step ${at + 1}`), {
-      target: { value: 'demolished' },
+    // The member sets it to demolished on its card, which its name opens.
+    await fireEvent.click(
+      document
+        .getElementById(`plan-step-${step.site_id}`)!
+        .querySelector<HTMLButtonElement>('[data-step-open]')!,
+    );
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(
+        `[data-plan-site-card="${step.site_id}"]`,
+      );
+      expect(found).not.toBeNull();
+      return found!;
     });
+    await fireEvent.change(
+      within(card).getByRole('combobox', { name: 'Status' }),
+      { target: { value: 'demolished' } },
+    );
     const strip = await screen.findByTestId('plan-off-haul');
+    // It asks on the card, under Status.
+    expect(card.contains(strip)).toBe(true);
     expect(strip).toHaveTextContent(`Take ${gone.site_name} off Haul too?`);
     // The site asked about is not also listed as "not in the plan yet".
     expect(screen.getByTestId('plan-docked-notice')).not.toHaveTextContent(

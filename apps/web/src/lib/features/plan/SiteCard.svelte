@@ -3,12 +3,15 @@
   // in one place, and its name, facility, body and status changed where they
   // are shown. Every change goes through the plan's own rules (updateSite,
   // removeSite and the Primary Port locks in model.ts); the card adds none.
-  import { tick } from 'svelte';
+  // It is the one place a build is changed: System layout's tiles and table,
+  // Build order's names and the Summary all open it.
+  import { onDestroy, tick } from 'svelte';
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
     PlanFacilityV1,
   } from '$lib/api';
+  import type { HaulSite } from '$lib/api/client';
   import { tonnes } from '$lib/features/haul/haul';
   import EconomyBar from './EconomyBar.svelte';
   import {
@@ -18,6 +21,7 @@
     type EconomyWhySelection,
   } from './economy-presentation';
   import { facilityName } from './facility-names';
+  import { siteOfStep, type JoinedSites } from './haul-sites';
   import { facilityLayouts, layoutChoiceWords, withLayout } from './layouts';
   import {
     facilityFitsLocation,
@@ -66,6 +70,7 @@
     statScale,
     type PlanStats,
   } from './stats-presentation';
+  import TakeOffHaul from './TakeOffHaul.svelte';
 
   type Patch = Partial<
     Pick<
@@ -90,6 +95,10 @@
     onselectsite,
     onwhy,
     oneconomywhy,
+    realSites = null,
+    joined = {},
+    onoffhaul,
+    onasking,
   }: {
     site: PlannerSite;
     model: PlannerModel;
@@ -110,6 +119,18 @@
     onselectsite: (id: string) => void;
     onwhy: (id: string) => void;
     oneconomywhy: (selection: EconomyWhySelection) => void;
+    /** The member's real construction sites in this system, from Haul; null
+     * for a visitor, and until they are known. */
+    realSites?: readonly HaulSite[] | null;
+    /** Which step the member has said each real site is. */
+    joined?: JoinedSites;
+    /** Take a real site off the member's Haul list (it was demolished in
+     * the game). Throws when the site will not. Without it, nothing is
+     * asked. */
+    onoffhaul?: (marketId: number) => Promise<void>;
+    /** Which real site the card is asking about just now (null once it is
+     * not), so that Build order does not list it as a site not in the plan. */
+    onasking?: (marketId: number | null) => void;
   } = $props();
 
   const id = $props.id();
@@ -124,6 +145,7 @@
   let draft = $state('');
   let nameInput = $state<HTMLInputElement>();
   let nameButton = $state<HTMLButtonElement>();
+  let statusSelect = $state<HTMLSelectElement>();
 
   const facilityById = $derived(
     new Map(facilities.map((facility) => [facility.id, facility])),
@@ -159,11 +181,43 @@
   const bodyOptions = $derived(
     locations.filter(
       (option) =>
+        // A site stays shown where it is, even where it no longer fits: the
+        // game once let anything be built on a star's belt, and those sites
+        // are still there.
         option.body_ref === site.body_ref ||
-        !facility ||
-        facilityFitsLocation(facility, option),
+        // Nothing goes on the surface of a body known not to be landable,
+        // even a facility the catalogue no longer has.
+        ((site.slot_kind !== 'surface' || option.is_landable !== false) &&
+          (!facility || facilityFitsLocation(facility, option))),
     ),
   );
+  /** The real site this step is, by what the member said or by its name. */
+  const real = $derived(
+    realSites ? siteOfStep(index, realSites, model.sites, joined) : null,
+  );
+  // The real site, still being built, of a step the member has just set to
+  // demolished: they are asked, under Status, whether to take it off Haul.
+  // It is kept here because a demolished step is no longer matched to it.
+  let leaving = $state<HaulSite | null>(null);
+  function ask(site: HaulSite | null): void {
+    leaving = site;
+    onasking?.(site?.market_id ?? null);
+  }
+  onDestroy(() => {
+    if (leaving) onasking?.(null);
+  });
+  function setStatus(status: PlannerSite['status']): void {
+    // Demolished in the game, and Haul still lists the site: ask.
+    if (status === 'demolished' && real?.state === 'building' && onoffhaul)
+      ask(real);
+    else if (leaving) ask(null);
+    onupdate(site.site_id, { status });
+  }
+  async function stopAsking(): Promise<void> {
+    ask(null);
+    await tick();
+    statusSelect?.focus();
+  }
   const ports = $derived(evaluation?.economies[view] ?? []);
   const portEconomy = $derived(
     ports.find((port) => port.site_id === site.site_id),
@@ -524,19 +578,26 @@
     <label class="site-card-field">
       <span class="site-card-label">Status</span>
       <select
+        bind:this={statusSelect}
         value={site.status}
         disabled={locks?.status ?? false}
         aria-describedby={locks?.status ? `${id}-protection` : undefined}
         onchange={(event) =>
-          onupdate(site.site_id, {
-            status: event.currentTarget.value as PlannerSite['status'],
-          })}
+          setStatus(event.currentTarget.value as PlannerSite['status'])}
       >
         {#each locks?.allowedStatuses ?? STATUSES as status (status)}<option
             value={status}>{STATUS_LABELS[status]}</option
           >{/each}
       </select>
     </label>
+    {#if leaving && onoffhaul}
+      {@const gone = leaving}
+      <TakeOffHaul
+        site={gone}
+        onyes={() => onoffhaul(gone.market_id)}
+        onclose={() => void stopAsking()}
+      />
+    {/if}
     {#if locks}<p id={`${id}-protection`} class="plan-muted">
         {PRIMARY_PORT_PROTECTION}
       </p>{/if}

@@ -24,27 +24,20 @@
     type JoinedSites,
   } from './haul-sites';
   import {
-    facilityFitsLocation,
     locationLabel,
-    nonCurrentLocation,
     shortBodyName,
     type PlannerLocation,
   } from './locations';
   import {
-    canMoveSite,
-    facilitySlotKind,
     moveSiteTo,
     plannedPlaces,
-    primaryPortLocks,
-    PRIMARY_PORT_PROTECTION,
     type PlannerModel,
     type PlannerSite,
   } from './model';
-  import { facilityName, facilityOptionLabel } from './facility-names';
+  import { facilityName } from './facility-names';
   import { planKey } from './history';
   import { withLayout } from './layouts';
   import PlanIcon from './PlanIcon.svelte';
-  import TakeOffHaul from './TakeOffHaul.svelte';
   import {
     earnsWhenFinished,
     needsMorePoints,
@@ -58,6 +51,11 @@
   } from './presentation';
   import { STATUS_LABELS } from './site-card';
 
+  // Each row is as lean as Raven Colonial's Order list: the handle, the
+  // step, its state, what and where it is, its points and the totals after
+  // it, and the check's result. Everything else about a build is on its card,
+  // which its name opens: the same card System layout opens, so there is one
+  // place to change a build.
   let {
     model,
     facilities,
@@ -68,13 +66,12 @@
     stale,
     selectedBody,
     selectedSite,
+    cardSite = null,
     filter,
     onfilter,
-    onwhy,
-    onmove,
+    onselectsite,
     onmoveto,
     onupdate,
-    onremove,
     hidden = false,
     onclose,
     realSites = null,
@@ -82,7 +79,7 @@
     lookingForSites = false,
     onlink,
     onlook,
-    onoffhaul,
+    askingOffHaul = null,
     checkPlan,
     onrearrange,
   }: {
@@ -95,14 +92,16 @@
     stale: boolean;
     selectedBody: string | null;
     selectedSite: string | null;
+    /** The site whose card is open: its name shows as pressed. */
+    cardSite?: string | null;
     filter: string;
     onfilter: (filter: string) => void;
-    onwhy: (id: string) => void;
-    onmove: (id: string, direction: 'up' | 'down') => void;
+    /** A step's name was pressed: its card opens, or closes if it is open. */
+    onselectsite: (id: string) => void;
     /** Moves a planned step to the place `toIndex`; false when it could not. */
     onmoveto: (id: string, toIndex: number) => boolean;
+    /** What "Docked? Build it" changes on the step it links. */
     onupdate: (id: string, patch: Partial<PlannerSite>) => void;
-    onremove: (id: string) => void;
     hidden?: boolean;
     onclose?: () => void;
     /** The member's real construction sites in this system, from Haul; null
@@ -116,20 +115,16 @@
     onlink?: (siteId: string, marketId: number) => void;
     /** Ask the site again for the member's sites. */
     onlook?: () => void;
-    /** Take a real site off the member's Haul list (it was demolished in
-     * the game). Throws when the site will not. */
-    onoffhaul?: (marketId: number) => Promise<void>;
+    /** The real site the site card is asking about taking off Haul, under a
+     * step just set to demolished: not listed meanwhile as a site not in
+     * the plan. */
+    askingOffHaul?: number | null;
     /** Asks Plan's check about the plan in another order, for "Put in a
      * buildable order". Without it (and onrearrange) there is no button. */
     checkPlan?: CheckPlan;
     /** Keeps the plan in its new order, as one change that Undo puts back. */
     onrearrange?: (next: PlannerModel) => void;
   } = $props();
-  // The step just set to "demolished" that was linked to a real site still
-  // being built: the member is asked whether to take that site off Haul.
-  // The site is kept here because a demolished step is no longer matched to
-  // it.
-  let leaving = $state<{ stepId: string; site: HaulSite } | null>(null);
   // The step whose "Docked? Build it" box is open.
   let asking = $state<string | null>(null);
 
@@ -144,9 +139,9 @@
     (realSites ?? []).filter(
       (site) =>
         site.state === 'building' &&
-        // Not the site the member is being asked about just now, under the
-        // step they have set to demolished.
-        site.market_id !== leaving?.site.market_id &&
+        // Not the site the member is being asked about just now, on the card
+        // of the step they have set to demolished.
+        site.market_id !== askingOffHaul &&
         planStep(site, model.sites, joined) === null,
     ),
   );
@@ -175,6 +170,7 @@
   let list = $state<HTMLOListElement>();
   let moved = $state('');
   let lastY = 0;
+  let startY = 0;
   let scrollFrame = 0;
   /** While a step is dragged it is shown where it would go; nothing is saved until it is dropped. */
   const shown = $derived.by(() => {
@@ -225,25 +221,7 @@
       .filter(Boolean)
       .join(' · ');
   }
-  function moveOptions(site: PlannerSite): PlannerLocation[] {
-    const facility = facilityById.get(site.facility_id);
-    return locations.filter(
-      (location) =>
-        // A site stays shown where it is, even where it no longer fits: the
-        // game once let anything be built on a star's belt, and those sites
-        // are still there.
-        location.body_ref === site.body_ref ||
-        ((site.slot_kind !== 'surface' || location.is_landable !== false) &&
-          (!facility || facilityFitsLocation(facility, location))),
-    );
-  }
   const TIERS: readonly Tier[] = [2, 3];
-  const STATUSES: PlannerSite['status'][] = [
-    'planned',
-    'building',
-    'complete',
-    'demolished',
-  ];
   const after = (step: PlanStepV1, tier: Tier) =>
     tier === 2 ? step.t2_after : step.t3_after;
   /** A total, with the same minus sign as the cells beside it. */
@@ -341,6 +319,14 @@
     ).length;
     return `Higher price: this would be the ${ordinal(before + 1)} extra big port`;
   }
+  /** The result's pop-up words: for a step short of points, how many. */
+  function resultTitle(step: PlanStepV1): string | undefined {
+    const short = TIERS.flatMap((tier) => {
+      const count = pointsShort(step, tier);
+      return count === null ? [] : [needsMorePoints(count, tier)];
+    });
+    return short.length ? short.join('. ') : undefined;
+  }
   function cellTitle(
     step: PlanStepV1,
     facility: PlanFacilityV1 | undefined,
@@ -424,25 +410,64 @@
     ordered = { key, text };
     announce(text);
   }
-  function grip(id: string): HTMLButtonElement | null | undefined {
+  /** A control of a step's row: its handle, or its Move up or Move down. */
+  function control(
+    id: string,
+    which: 'grip' | 'up' | 'down',
+  ): HTMLButtonElement | null | undefined {
     return document
       .getElementById(`plan-step-${id}`)
-      ?.querySelector<HTMLButtonElement>('[data-step-grip]');
+      ?.querySelector<HTMLButtonElement>(
+        which === 'grip' ? '[data-step-grip]' : `[data-step-move="${which}"]`,
+      );
   }
-  function commit(site: PlannerSite, to: number): void {
+  /** Moves the step, and keeps the hand on what moved it: the handle, or
+   * Move up or Move down while it can still go that way. */
+  function commit(
+    site: PlannerSite,
+    to: number,
+    from: 'grip' | 'up' | 'down' = 'grip',
+  ): void {
     if (!onmoveto(site.site_id, to)) return;
     announce(`Moved ${name(site)} to step ${to + 1}`);
     void tick().then(() => {
-      const button = grip(site.site_id);
+      const pressed = control(site.site_id, from);
+      const button =
+        pressed && !pressed.disabled ? pressed : control(site.site_id, 'grip');
       if (button && document.activeElement !== button)
         button.focus({ preventScroll: true });
     });
   }
+  /** Where a planned step is among the planned places, and the last place. */
+  function placeIn(site: PlannerSite): { at: number; last: number } {
+    return {
+      at: places.indexOf(model.sites.indexOf(site)),
+      last: places.length - 1,
+    };
+  }
+  // The step whose handle was pressed without being dragged: it shows Move
+  // up and Move down, a way to move it with one press at a time (a finger
+  // or a mouse that cannot drag, or a screen reader on a phone).
+  let moving = $state<string | null>(null);
+  // A press that dragged the step is not also a press of the handle.
+  let dragged = false;
+  function gripClick(site: PlannerSite): void {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+    moving = moving === site.site_id ? null : site.site_id;
+  }
+  function moveBy(site: PlannerSite, by: -1 | 1): void {
+    const { at, last } = placeIn(site);
+    const target = at + by;
+    if (at < 0 || target < 0 || target > last) return;
+    commit(site, places[target], by < 0 ? 'up' : 'down');
+  }
   /** Arrow keys move one planned place; Home and End to the first or last. */
   function gripKey(event: KeyboardEvent, site: PlannerSite): void {
     if (drag) return;
-    const at = places.indexOf(model.sites.indexOf(site));
-    const last = places.length - 1;
+    const { at, last } = placeIn(site);
     const target =
       event.key === 'ArrowUp'
         ? at - 1
@@ -537,6 +562,8 @@
       from: index,
       to: index,
     };
+    dragged = false;
+    startY = event.clientY;
     lastY = event.clientY;
     if (typeof requestAnimationFrame === 'function')
       scrollFrame = requestAnimationFrame(scrollWhileDragging);
@@ -544,6 +571,7 @@
   function dragMove(event: PointerEvent): void {
     if (!drag || event.pointerId !== drag.pointerId) return;
     lastY = event.clientY;
+    if (Math.abs(lastY - startY) > 4) dragged = true;
     follow(lastY);
   }
   function stopDrag(): void {
@@ -551,6 +579,8 @@
       cancelAnimationFrame(scrollFrame);
     scrollFrame = 0;
     drag = null;
+    // The click that ends a drag comes straight after it, if at all.
+    if (dragged) setTimeout(() => (dragged = false), 0);
   }
   function drop(event: PointerEvent): void {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -562,16 +592,6 @@
   /** A cancelled drag (Escape, or the browser took the pointer) puts the step back. */
   function cancelDrag(event: PointerEvent): void {
     if (drag && event.pointerId === drag.pointerId) stopDrag();
-  }
-  function facilityOptions(site: PlannerSite, index: number): PlanFacilityV1[] {
-    const location = site.body_ref
-      ? locationById.get(site.body_ref)
-      : undefined;
-    return facilities.filter(
-      (facility) =>
-        (index !== 0 || facility.is_port) &&
-        (!location || facilityFitsLocation(facility, location)),
-    );
   }
 </script>
 
@@ -640,8 +660,10 @@
     </p>{:else}<p id="plan-order-hint" class="order-hint plan-muted">
       Finished builds and builds being built count first, wherever they are in
       the list. Planned builds count next, from the top down. To change their
-      order, drag a planned build by its handle, or select the handle and press
-      the up or down arrow, Home or End.
+      order, drag a planned build by its handle, or press the handle for Move up
+      and Move down; with the keyboard, select the handle and press the up or
+      down arrow, Home or End. A build's name opens its card, to see or change
+      it.
     </p>{/if}
   {#if unplanned.length > 0 && onlink}
     <p class="docked-notice" role="status" data-testid="plan-docked-notice">
@@ -670,11 +692,9 @@
       {@const index = shown.indexOf(site)}
       {@const step = steps.get(site.site_id)}
       {@const facility = facilityById.get(site.facility_id)}
-      {@const locks = index === 0 ? primaryPortLocks(site) : null}
-      {@const options = facilityOptions(site, index)}
-      {@const nonCurrent = bodies
-        ? nonCurrentLocation(bodies, site.body_ref)
-        : null}
+      {@const movable = index > 0 && site.status === 'planned'}
+      {@const place = movable ? placeIn(site) : null}
+      {@const finished = step ? earnsWhenFinished(step, facility) : null}
       {@const real = realSites
         ? siteOfStep(
             // The step's place in the plan itself: a row being dragged is
@@ -712,13 +732,17 @@
       >
         <div class="step-title">
           <span class="step-grip-cell"
-            >{#if index > 0 && site.status === 'planned'}<button
+            >{#if movable}<button
                 type="button"
                 class="step-grip"
                 data-step-grip
                 aria-label={`Reorder ${name(site)}`}
                 aria-describedby="plan-order-hint"
-                title="Drag to change the order, or use the arrow keys"
+                aria-expanded={moving === site.site_id}
+                aria-controls={moving === site.site_id
+                  ? `plan-move-${site.site_id}`
+                  : undefined}
+                title="Drag to change the order, use the arrow keys, or press for Move up and Move down"
                 disabled={places.length < 2}
                 onpointerdown={(event) => startDrag(event, site, index)}
                 onpointermove={dragMove}
@@ -726,6 +750,7 @@
                 onpointercancel={cancelDrag}
                 onlostpointercapture={cancelDrag}
                 onkeydown={(event) => gripKey(event, site)}
+                onclick={() => gripClick(site)}
                 ><svg
                   viewBox="0 0 10 16"
                   width="10"
@@ -748,34 +773,20 @@
             ></span
           >
           <div class="step-site">
-            <h3 title={name(site)}>{name(site)}</h3>
-            {#if index === 0}<span class="plan-chip primary-label"
-                >Primary Port</span
-              >{/if}
-            {#if real}<span
-                class="plan-chip real-site"
-                title={`${real.site_name ?? 'A site not named yet'}: ${progressText(real)}, ${asOf(real.read_at)}. This step follows that site. To unlink it, open Your sites.`}
-                data-testid={`plan-real-site-${site.site_id}`}
-                >{inGame(real)}</span
-              >{:else if canLink}
-              <!-- Beside the step's name, where the member looks once they
-                   have placed it in the game, and where "In game: 62%" goes
-                   once it is linked. -->
+            <!-- The name opens the build's card, where it is changed: the
+                 same card a tile opens in System layout. -->
+            <h3>
               <button
                 type="button"
-                class="docked-open"
-                id={`plan-docked-${site.site_id}`}
-                aria-expanded={asking === site.site_id}
-                aria-label={`Docked? Build it: ${name(site)}`}
-                title={fitting > 0
-                  ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this step?'
-                  : 'Placed this step in the game and docked at it? Link the real site to this step'}
-                onclick={() =>
-                  asking === site.site_id
-                    ? void stopAsking(site.site_id)
-                    : (asking = site.site_id)}
-                data-testid={`plan-docked-${site.site_id}`}
-                >Docked? Build it</button
+                class="step-open"
+                title={`${name(site)}: open its card`}
+                aria-pressed={cardSite === site.site_id}
+                data-step-open
+                onclick={() => onselectsite(site.site_id)}>{name(site)}</button
+              >
+            </h3>
+            {#if index === 0}<span class="plan-chip primary-label"
+                >Primary Port</span
               >{/if}
             <span
               class="step-description plan-muted"
@@ -783,28 +794,47 @@
             >
               {described(site)}
             </span>
-            {#if step}{#each TIERS as tier (tier)}{@const short = pointsShort(
-                  step,
-                  tier,
-                )}{#if short !== null}<span class="step-shortfall" class:stale
-                    >{needsMorePoints(short, tier)}</span
-                  >{/if}{/each}{@const finished = earnsWhenFinished(
-                step,
-                facility,
-              )}{#if finished}<span
-                  class="step-later plan-muted"
-                  class:stale
-                  data-step-later>{whenFinishedWords(finished)}</span
-                >{/if}{/if}
           </div>
+          {#if finished}<span
+              class="step-later plan-muted"
+              class:stale
+              data-step-later>{whenFinishedWords(finished)}</span
+            >{/if}
           {#if !step}<span class="step-awaiting plan-muted"
               >Awaiting evaluation</span
             >{:else if !restatesStatus(site.status, step.result)}<span
               class="plan-chip evaluation-value"
               class:stale
               data-result={step.result}
+              title={resultTitle(step)}
               ><PlanIcon kind={step.result} /> {resultLabel[step.result]}</span
             >{/if}
+          {#if moving === site.site_id && place}
+            <!-- Under the name of the step whose handle was pressed. -->
+            <div
+              class="step-move"
+              role="group"
+              id={`plan-move-${site.site_id}`}
+              aria-label={`Move ${name(site)}`}
+            >
+              <button
+                type="button"
+                data-step-move="up"
+                aria-label={`Move up ${name(site)}`}
+                disabled={place.at <= 0}
+                onclick={() => moveBy(site, -1)}
+                ><span aria-hidden="true">↑</span> Move up</button
+              >
+              <button
+                type="button"
+                data-step-move="down"
+                aria-label={`Move down ${name(site)}`}
+                disabled={place.at >= place.last}
+                onclick={() => moveBy(site, 1)}
+                ><span aria-hidden="true">↓</span> Move down</button
+              >
+            </div>
+          {/if}
         </div>
         <div class="step-detail-row">
           {#if step}
@@ -857,136 +887,31 @@
               {/if}
             </span>
           {/if}
-          <div class="step-actions">
-            <button
-              type="button"
-              aria-label={`Move up ${name(site)}`}
-              title={locks ? PRIMARY_PORT_PROTECTION : 'Move up'}
-              disabled={!canMoveSite(model, site.site_id, 'up')}
-              onclick={() => onmove(site.site_id, 'up')}
-              ><span aria-hidden="true">↑</span></button
-            >
-            <button
-              type="button"
-              aria-label={`Move down ${name(site)}`}
-              title={locks ? PRIMARY_PORT_PROTECTION : 'Move down'}
-              disabled={!canMoveSite(model, site.site_id, 'down')}
-              onclick={() => onmove(site.site_id, 'down')}
-              ><span aria-hidden="true">↓</span></button
-            >
-            <button
-              type="button"
-              aria-label={`Why? ${name(site)}`}
-              disabled={!step}
-              onclick={() => onwhy(site.site_id)}>Why?</button
-            >
-          </div>
-          <details class="step-edit">
-            <summary aria-label={`Edit ${name(site)}`}
-              >Edit<span class="plan-sr-only"> {name(site)}</span></summary
-            >
-            <div class="step-edit-fields">
-              <label
-                >Facility <select
-                  aria-label={`Facility for step ${index + 1}`}
-                  value={site.facility_id}
-                  disabled={locks?.facility ?? false}
-                  onchange={(event) => {
-                    const chosen = facilityById.get(event.currentTarget.value);
-                    if (chosen)
-                      onupdate(site.site_id, {
-                        facility_id: chosen.id,
-                        slot_kind: facilitySlotKind(chosen),
-                      });
-                  }}
-                >
-                  {#if !options.some((item) => item.id === site.facility_id)}<option
-                      value={site.facility_id}
-                      disabled
-                      >{facility
-                        ? facilityOptionLabel(facility, facilities)
-                        : site.facility_id} — choose one that fits</option
-                    >{/if}
-                  {#each ['orbital', 'surface'] as kind (kind)}
-                    {@const group = options.filter(
-                      (option) => facilitySlotKind(option) === kind,
-                    )}
-                    {#if group.length}
-                      <optgroup
-                        label={kind === 'orbital' ? 'Orbital' : 'Surface'}
-                      >
-                        {#each group as option (option.id)}<option
-                            value={option.id}
-                            >{facilityOptionLabel(option, facilities)}</option
-                          >{/each}
-                      </optgroup>
-                    {/if}
-                  {/each}
-                </select></label
-              >
-              <label
-                >Name <input
-                  maxlength="64"
-                  aria-label={`Name for step ${index + 1}`}
-                  value={site.name}
-                  oninput={(event) =>
-                    onupdate(site.site_id, { name: event.currentTarget.value })}
-                /></label
-              >
-              <label
-                >Status <select
-                  aria-label={`Status for step ${index + 1}`}
-                  disabled={locks?.status ?? false}
-                  value={site.status}
-                  onchange={(event) => {
-                    const status = event.currentTarget
-                      .value as PlannerSite['status'];
-                    // Demolished in the game, and Haul still lists the
-                    // site: ask, under the step, whether to take it off.
-                    if (
-                      status === 'demolished' &&
-                      real?.state === 'building' &&
-                      onoffhaul
-                    )
-                      leaving = { stepId: site.site_id, site: real };
-                    else if (leaving?.stepId === site.site_id) leaving = null;
-                    onupdate(site.site_id, { status });
-                  }}
-                >
-                  {#each locks?.allowedStatuses ?? STATUSES as status (status)}<option
-                      value={status}>{STATUS_LABELS[status]}</option
-                    >{/each}
-                </select></label
-              >
-              <label
-                >Body <select
-                  aria-label={`Body for step ${index + 1}`}
-                  disabled={locks?.body ?? false}
-                  value={site.body_ref ?? ''}
-                  onchange={(event) =>
-                    onupdate(site.site_id, {
-                      body_ref: event.currentTarget.value || null,
-                    })}
-                >
-                  {#if nonCurrent}<option value={site.body_ref} disabled
-                      >{locationName(site.body_ref)} — location no longer current</option
-                    >{/if}
-                  <option value="">Unplaced</option
-                  >{#each moveOptions(site) as location (location.body_ref)}<option
-                      value={location.body_ref}
-                      >{shortBodyName(location.name, systemName)}</option
-                    >{/each}
-                </select></label
-              >
-              {#if locks?.remove}<p>{PRIMARY_PORT_PROTECTION}</p>{:else}<button
-                  type="button"
-                  class="remove-build"
-                  aria-label={`Remove ${name(site)}`}
-                  onclick={() => onremove(site.site_id)}
-                  >{PLAN_WORDS.removeBuild}</button
-                >{/if}
-            </div>
-          </details>
+          <!-- At the row's end, quiet: the real site this step is, or, for a
+               member, "Docked? Build it" to say which one it is. -->
+          <span class="step-end">
+            {#if real}<span
+                class="plan-chip real-site"
+                title={`${real.site_name ?? 'A site not named yet'}: ${progressText(real)}, ${asOf(real.read_at)}. This step follows that site. To unlink it, open Your sites.`}
+                data-testid={`plan-real-site-${site.site_id}`}
+                >{inGame(real)}</span
+              >{:else if canLink}<button
+                type="button"
+                class="docked-open"
+                id={`plan-docked-${site.site_id}`}
+                aria-expanded={asking === site.site_id}
+                aria-label={`Docked? Build it: ${name(site)}`}
+                title={fitting > 0
+                  ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this step?'
+                  : 'Placed this step in the game and docked at it? Link the real site to this step'}
+                onclick={() =>
+                  asking === site.site_id
+                    ? void stopAsking(site.site_id)
+                    : (asking = site.site_id)}
+                data-testid={`plan-docked-${site.site_id}`}
+                >Docked? Build it</button
+              >{/if}
+          </span>
           {#if asking === site.site_id && canLink && realSites}
             <DockedBuildIt
               step={site}
@@ -1004,14 +929,6 @@
               }}
               {onlook}
               onclose={() => void stopAsking(site.site_id)}
-            />
-          {/if}
-          {#if leaving?.stepId === site.site_id && onoffhaul}
-            {@const gone = leaving.site}
-            <TakeOffHaul
-              site={gone}
-              onyes={() => onoffhaul(gone.market_id)}
-              onclose={() => (leaving = null)}
             />
           {/if}
         </div>
@@ -1054,8 +971,13 @@
     --change: 2.75rem;
     --cell: 2.75rem;
     --points: calc(2 * var(--change) + 2 * var(--cell) + 0.75rem);
-    --order-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) 6rem var(--points)
-      6.5rem 2.5rem;
+    --end: 6.5rem;
+    /* Handle, #, state, the build, "+1 T3 when finished", the result, the
+       four figures, and the row's end ("Docked? Build it"). The columns
+       right of the build have fixed widths, so the figures line up down
+       the list whatever is before them. */
+    --order-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto 6rem
+      var(--points) var(--end);
   }
   /* At the right of the heading, with the count beside the title. */
   .order-auto {
@@ -1124,9 +1046,11 @@
     grid-column: 4;
   }
   .build-order-head .step-points {
-    grid-column: 6;
+    grid-column: 7;
   }
   .compact-step {
+    /* Every row as tall as one with a handle, so the list has one rhythm. */
+    min-height: calc(1.5rem + 0.25rem + 2px);
     border-color: var(--line);
     border-radius: var(--radius-sm);
     margin-top: 0.125rem;
@@ -1178,14 +1102,39 @@
     min-width: 0;
   }
   .step-site h3 {
+    display: flex;
     flex: 0 1 auto;
     min-width: 2rem;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-size: 0.75rem;
     line-height: 1.2;
+  }
+  /* The name, as quiet as text, opens the build's card. */
+  :global(.plan-workspace) .step-open,
+  .step-open {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  :global(.plan-workspace) .step-open:hover,
+  :global(.plan-workspace) .step-open[aria-pressed='true'] {
+    border: 0;
+    background: transparent;
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .primary-label {
     flex: 0 0 auto;
@@ -1201,15 +1150,10 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .step-shortfall,
   .step-later {
-    flex: 0 0 auto;
-    margin-left: auto;
+    grid-column: 5;
+    justify-self: end;
     white-space: nowrap;
-  }
-  .step-shortfall {
-    color: var(--danger);
-    font-weight: 700;
   }
   /* What a step being built will earn when finished: not earned yet. */
   .step-cell .later {
@@ -1218,7 +1162,7 @@
   }
   .evaluation-value,
   .step-awaiting {
-    grid-column: 5;
+    grid-column: 6;
     display: flex;
     align-items: center;
     gap: 0.25rem;
@@ -1228,10 +1172,10 @@
     white-space: nowrap;
   }
   .step-awaiting {
-    grid-column: 5 / 7;
+    grid-column: 5 / 8;
   }
   .step-points {
-    grid-column: 6;
+    grid-column: 7;
     display: grid;
     grid-template-columns: var(--change) var(--change) var(--cell) var(--cell);
     column-gap: 0.25rem;
@@ -1252,47 +1196,62 @@
     color: var(--danger);
     font-weight: 700;
   }
-  .step-actions {
-    grid-column: 7;
+  .step-end {
+    grid-column: 8;
     display: flex;
     justify-content: flex-end;
-    gap: 0.25rem;
+    align-items: center;
+    min-width: 0;
   }
   .step-grip,
-  .step-actions button,
-  .step-edit summary {
+  .step-move button {
     box-sizing: border-box;
     display: inline-flex;
     justify-content: center;
     align-items: center;
+    gap: 0.25rem;
     min-width: 1.5rem;
     min-height: 1.5rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
     background: var(--panel-raised);
-    padding: 0.125rem 0.25rem;
+    padding: 0.125rem 0.4rem;
     font-size: 0.75rem;
     line-height: 1.25;
+    white-space: nowrap;
     cursor: pointer;
   }
+  /* Move up and Move down, under the name of the step whose handle was
+     pressed. */
+  .step-move {
+    grid-column: 4 / 7;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    justify-self: start;
+  }
+  /* "Docked? Build it": a small link at the row's end, not a button among
+     the figures. */
   .docked-open {
-    flex-shrink: 0;
     box-sizing: border-box;
-    min-height: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--panel-raised);
-    padding: 0 0.45rem;
-    color: inherit;
+    min-height: 1.5rem;
+    border: 0;
+    background: transparent;
+    padding: 0 0.15rem;
+    color: var(--text-muted);
     font-size: inherit;
     line-height: 1.25;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 2px;
     white-space: nowrap;
     cursor: pointer;
   }
   .docked-open:hover,
   .docked-open[aria-expanded='true'] {
-    border-color: var(--accent);
     color: var(--accent);
+    text-decoration-color: currentColor;
   }
   .docked-notice {
     margin: 0.35rem 0 0;
@@ -1313,6 +1272,7 @@
   .step-grip {
     border-color: transparent;
     background: transparent;
+    padding: 0.125rem 0.25rem;
     color: var(--text-muted);
     cursor: grab;
     /* A finger on the handle drags the row instead of scrolling the page. */
@@ -1321,7 +1281,8 @@
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  .step-grip:hover:not(:disabled) {
+  .step-grip:hover:not(:disabled),
+  .step-grip[aria-expanded='true'] {
     border-color: var(--line-strong);
     color: var(--text);
   }
@@ -1332,53 +1293,17 @@
   .build-order-list.dragging .step-grip {
     cursor: grabbing;
   }
-  .step-edit {
-    grid-column: 8;
-    min-width: 0;
-    justify-self: end;
-  }
-  .step-edit[open] {
-    grid-column: 1 / -1;
-    justify-self: stretch;
-  }
-  .step-edit summary {
-    position: relative;
-    list-style: none;
-  }
-  .step-edit[open] > summary {
-    /* Open, it stays at the right, under where it was. */
-    display: flex;
-    margin-left: auto;
-    width: fit-content;
-  }
-  .step-edit summary::-webkit-details-marker {
-    display: none;
-  }
-  .step-edit summary:hover {
+  .step-move button:hover:not(:disabled) {
     border-color: var(--line-strong);
     box-shadow: var(--line-glow);
-  }
-  .step-edit-fields {
-    border-top: 1px solid var(--line);
-    margin-top: 0.5rem;
-    padding: 0 0.25rem 0.25rem;
-    font-size: 0.8rem;
-  }
-  .step-edit label {
-    display: grid;
-    gap: 0.35rem;
-    margin: 0.7rem 0;
-    font-size: 0.85rem;
-  }
-  .step-edit select {
-    width: 100%;
   }
   .build-order-total {
     display: flex;
     justify-content: flex-end;
     margin: 0.35rem 0 0;
-    /* Ends under the running totals. */
-    padding-right: calc(0.25rem + 1px + 6.5rem + 2.5rem + 0.5rem);
+    /* Ends under the running totals: the row's padding and border, its
+       end and the gap before it. */
+    padding-right: calc(0.25rem + 1px + var(--end) + 0.25rem);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
@@ -1391,12 +1316,13 @@
       min-height: 2.25rem;
     }
   }
-  /* Narrow: the figures, buttons and Edit go on a line under the name. */
+  /* Narrow: two lines a row. The name with what and where, and the result,
+     on the first; the figures and the row's end on the second. */
   @container build-order (max-width: 42rem) {
     .compact-step,
     .build-order-head {
       --change: 2rem;
-      grid-template-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto;
+      grid-template-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto auto;
     }
     .head-number,
     .head-site {
@@ -1406,37 +1332,42 @@
       grid-column: 1 / -1;
     }
     .step-site {
-      flex-wrap: wrap;
+      /* What and where stay beside the name, cut short (or left to the
+         card) where room is short. */
+      flex-wrap: nowrap;
     }
     .step-site h3 {
-      /* The name keeps the first line with its number and wraps rather than being cut. */
+      /* The name is not squeezed: it keeps the first line with its number,
+         and a long one wraps between words rather than being cut. */
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+    .step-site .step-open {
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
     .step-description {
-      flex: 0 1 auto;
-      white-space: normal;
-    }
-    .step-shortfall,
-    .step-later {
-      margin-left: 0;
-      white-space: normal;
+      min-width: 0;
     }
     .step-awaiting {
-      grid-column: 5;
+      grid-column: 5 / -1;
+    }
+    .step-move {
+      grid-column: 4 / -1;
+      grid-row: auto;
     }
     .step-detail-row {
       grid-column: 1 / -1;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.25rem;
+      gap: 0.25rem 0.5rem;
       min-width: 0;
     }
-    .step-actions {
+    .step-end {
       margin-left: auto;
     }
-    .step-edit[open] {
+    .step-detail-row > :global(.docked-box) {
       flex-basis: 100%;
     }
     .build-order-total {

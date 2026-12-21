@@ -141,13 +141,34 @@ async function openMore(): Promise<HTMLDetailsElement> {
   return menu;
 }
 
-/** Takes the last step out of the plan from its Edit in Build order. */
-async function removeLast(): Promise<void> {
+/** Opens a step's card from its name in Build order. */
+async function openCard(id: string): Promise<HTMLElement> {
   await fireEvent.click(
-    document.querySelector<HTMLButtonElement>(
-      `#plan-step-${LAST.site_id} .remove-build`,
-    )!,
+    document
+      .getElementById(`plan-step-${id}`)!
+      .querySelector<HTMLButtonElement>('[data-step-open]')!,
   );
+  return waitFor(() => {
+    const card = document.querySelector<HTMLElement>(
+      `[data-plan-site-card="${id}"]`,
+    );
+    expect(card).not.toBeNull();
+    return card!;
+  });
+}
+
+/** Takes a step out of the plan from its card, after the page's question. */
+async function removeStep(id: string): Promise<void> {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const card = await openCard(id);
+  await fireEvent.click(
+    within(card).getByRole('button', { name: 'Remove build' }),
+  );
+}
+
+/** Takes the last step out of the plan. */
+async function removeLast(): Promise<void> {
+  await removeStep(LAST.site_id);
 }
 
 beforeEach(() => {
@@ -415,13 +436,15 @@ it(
       screen.getByRole('button', { name: 'Increase orbital slots' }),
     );
     expect(undo().title).toMatch(/^Undo: Orbital slots on .+ set to 3$/);
-    // The order, from Build order.
+    // The order, from Build order: a press of the step's handle gives Move
+    // up.
     await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    const step = document.getElementById(`plan-step-${LAST.site_id}`)!;
     await fireEvent.click(
-      within(document.getElementById(`plan-step-${LAST.site_id}`)!).getByRole(
-        'button',
-        { name: /^Move up/ },
-      ),
+      within(step).getByRole('button', { name: /^Reorder / }),
+    );
+    await fireEvent.click(
+      within(step).getByRole('button', { name: /^Move up/ }),
     );
     expect(undo()).toHaveAttribute(
       'title',
@@ -439,25 +462,28 @@ it(
 );
 
 it(
-  'undoes and redoes a status, and a name typed letter by letter as one step',
+  'undoes and redoes a status and a name changed on a step’s card, one step each',
   async () => {
     await openPage();
     await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
-    const step = document.getElementById(`plan-step-${LAST.site_id}`)!;
+    const card = await openCard(LAST.site_id);
     await fireEvent.change(
-      within(step).getByRole('combobox', { name: 'Status for step 50' }),
+      within(card).getByRole('combobox', { name: 'Status' }),
       { target: { value: 'building' } },
     );
     expect(undo()).toHaveAttribute(
       'title',
       `Undo: ${LAST_NAME} marked as being built`,
     );
-    // Each letter is saved as it is typed; together they are one step.
-    const name = within(step).getByRole('textbox', {
-      name: 'Name for step 50',
-    });
+    // The name is saved once, when it is done.
+    await fireEvent.click(
+      within(card).getByRole('button', { name: /^Change the name/ }),
+    );
+    const name = within(card).getByRole('textbox', { name: 'Name' });
     for (const typed of ['K', 'Ki', 'Kilo'])
       await fireEvent.input(name, { target: { value: typed } });
+    expect(kept().sites.at(-1)!.name).toBe('');
+    await fireEvent.keyDown(name, { key: 'Enter' });
     const changed = kept().sites.at(-1)!;
     expect(changed).toMatchObject({ name: 'Kilo', status: 'building' });
     expect(undo()).toHaveAttribute(
@@ -576,7 +602,11 @@ it(
     expect(planKey(kept())).toBe(removed);
 
     // In a name box, Ctrl+Z is the box's own undo: the plan is left alone.
-    const name = screen.getByLabelText('Name for step 1');
+    const card = await openCard(model.sites.at(-2)!.site_id);
+    await fireEvent.click(
+      within(card).getByRole('button', { name: /^Change the name/ }),
+    );
+    const name = within(card).getByRole('textbox', { name: 'Name' });
     name.focus();
     const typing = new KeyboardEvent('keydown', {
       key: 'z',
@@ -602,7 +632,7 @@ it(
     // A list to choose from is left alone too.
     await press(
       { key: 'z', ctrlKey: true },
-      screen.getByLabelText('Status for step 1'),
+      within(card).getByRole('combobox', { name: 'Status' }),
     );
     expect(planKey(kept())).toBe(removed);
   },
@@ -694,11 +724,7 @@ it(
     await tick();
     expect(undo()).toBeDisabled();
 
-    await fireEvent.click(
-      document.querySelector<HTMLButtonElement>(
-        `#plan-step-${model.sites.at(-2)!.site_id} .remove-build`,
-      )!,
-    );
+    await removeStep(model.sites.at(-2)!.site_id);
     expect(undo()).toBeEnabled();
     // Another tab puts the whole plan back.
     seed(model);
