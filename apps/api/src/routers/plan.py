@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import asdict
 from functools import cache
-from typing import Literal
+from typing import Any, Literal
 
 import asyncpg
 from fastapi import APIRouter, Depends, Request
@@ -29,6 +29,7 @@ from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.economy import BodyKind, ItemKind, PortEconomy, PortRole
 from edfinder_api.cpe.explain import explain_rule
 from edfinder_api.cpe.plan import PlanInvalid
+from edfinder_api.cpe.stats import facility_stats, system_stats
 from edfinder_api.deps import get_readonly_pool
 from edfinder_api.mechanics.cp_rules import escalating_port_tier
 from edfinder_api.routers.plan_economy_facts import (
@@ -57,6 +58,25 @@ class PlanModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class PlanFacilityStatsV1(PlanModel):
+    """What one build adds to the system's statistics, from the Stats tab of
+    DaftMav's sheet; 0 where the sheet has no figure."""
+
+    security: float = 0.0
+    tech_level: float = 0.0
+    wealth: float = 0.0
+    standard_of_living: float = 0.0
+    development_level: float = 0.0
+
+
+class PlanFacilityUnlockV1(PlanModel):
+    """What a build unlocks, in the sheet's own words: for the whole system
+    (``system``), or for a port it has a strong link to (``strong_link``)."""
+
+    kind: Literal["system", "strong_link"]
+    text: str
+
+
 class PlanFacilityV1(PlanModel):
     id: str
     name: str
@@ -72,6 +92,14 @@ class PlanFacilityV1(PlanModel):
     green_cp_generated: int
     prerequisites: list[list[str]]
     rule_ids: list[str]
+    # Always sent. Each has a default, so that a page talking to an older
+    # release for a moment (a deploy, a rollback) still reads the rest.
+    pad_size: str | None = None
+    stats: PlanFacilityStatsV1 = Field(default_factory=PlanFacilityStatsV1)
+    unlocks: list[PlanFacilityUnlockV1] = Field(default_factory=list)
+    strong_link_value: float = 0.0
+    weak_link_value: float = 0.0
+    is_colony_port: bool = False
 
 
 class PlanCatalogueV1(PlanModel):
@@ -320,6 +348,24 @@ class PlanCargoV1(PlanModel):
     sites: list[PlanCargoSiteV1]
 
 
+class PlanStatsV1(PlanModel):
+    security: float
+    tech_level: float
+    wealth: float
+    standard_of_living: float
+    development_level: float
+
+
+class PlanSystemStatsV1(PlanModel):
+    """Each counted build's figures from DaftMav's sheet, added up, counted
+    as the port economies are: ``now`` the complete builds; ``after_plan``
+    every build that is not demolished. Plain sums: no weighting of the first
+    starport (RB-0030). Population and the system score are not worked out."""
+
+    now: PlanStatsV1
+    after_plan: PlanStatsV1
+
+
 class PlanEvaluationV1(PlanModel):
     rulebook_release: str
     system_id64: str
@@ -334,6 +380,8 @@ class PlanEvaluationV1(PlanModel):
     # Always sent. Not required, so that a page talking to an older release
     # for a moment (a deploy, a rollback) still reads the rest.
     cargo: PlanCargoV1 | None = None
+    # Always sent, and not required, for the same reason.
+    stats: PlanSystemStatsV1 | None = None
 
 
 class PlanIssueV1(PlanModel):
@@ -345,6 +393,21 @@ class PlanIssueV1(PlanModel):
 class PlanInvalidV1(PlanModel):
     error: Literal["plan_invalid"]
     issues: list[PlanIssueV1]
+
+
+# The sheet's two kinds of unlock. Any other kind stops the catalogue being
+# built, so that a new one is looked at before the page is sent it.
+_UNLOCK_KINDS: dict[str, Literal["system", "strong_link"]] = {
+    "System Unlock": "system",
+    "Strong Link Unlock": "strong_link",
+}
+
+
+def _unlocks(stat_effects: Mapping[str, Any]) -> list[PlanFacilityUnlockV1]:
+    return [
+        PlanFacilityUnlockV1(kind=_UNLOCK_KINDS[item["type"]], text=item["description"])
+        for item in stat_effects.get("unlocks") or []
+    ]
 
 
 @cache
@@ -369,6 +432,12 @@ def _catalogue_response() -> PlanCatalogueV1:
                 # The first non-primary port's position affects its cost, but
                 # never its citations. Reuse the evaluator's citation source.
                 rule_ids=list(_cost(template, False, 1)[2]),
+                pad_size=template.pad_size,
+                stats=PlanFacilityStatsV1(**asdict(facility_stats(template.id))),
+                unlocks=_unlocks(template.stat_effects),
+                strong_link_value=template.strong_link_value,
+                weak_link_value=template.weak_link_value,
+                is_colony_port=template.is_colony_port,
             )
             for _, template in sorted(planner_facilities().items())
         ],
@@ -676,4 +745,8 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
             ],
         ),
         cargo=_cargo(plan.sites),
+        stats=PlanSystemStatsV1(
+            now=PlanStatsV1(**asdict(system_stats(plan.sites, "now"))),
+            after_plan=PlanStatsV1(**asdict(system_stats(plan.sites, "after_plan"))),
+        ),
     )

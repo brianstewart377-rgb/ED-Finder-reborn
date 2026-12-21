@@ -1,5 +1,5 @@
 {
-  "rulebook_release": "cre-knowledge-v0.5.0",
+  "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
   "facilities": [
     {
       "id": "asteroid_base",
@@ -15,7 +15,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+      "pad_size": "L",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 3.0,
+        "wealth": 5.0,
+        "standard_of_living": -4.0,
+        "development_level": 7.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "coriolis_station",
@@ -31,7 +43,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+      "pad_size": "L",
+      "stats": {
+        "security": -2.0,
+        "tech_level": 2.0,
+        "wealth": 3.0,
+        "standard_of_living": 3.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "dodecahedron_t3",
@@ -47,7 +71,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+      "pad_size": "L",
+      "stats": {
+        "security": -4.0,
+        "tech_level": 8.0,
+        "wealth": 9.0,
+        "standard_of_living": 7.0,
+        "development_level": 10.0
+      },
+      "unlocks": [],
+      "strong_link_value": 1.2,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "extraction_facility",
@@ -69,7 +105,19 @@
           "surface_settlement_extraction_t2_l"
         ]
       ],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 10.0,
+        "standard_of_living": -4.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "hightech_research",
@@ -85,7 +133,28 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -2.0,
+        "tech_level": 10.0,
+        "wealth": 3.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Outfitting at non-Military Outposts and non-Industrial T1 surface ports"
+        },
+        {
+          "kind": "strong_link",
+          "text": "Shipyard at T1 surface ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "industrial_facility",
@@ -101,7 +170,28 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_mining_outpost"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 3.0,
+        "wealth": 5.0,
+        "standard_of_living": -4.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Shipyard at T1 surface ports"
+        },
+        {
+          "kind": "strong_link",
+          "text": "Outfitting at non-Military Outposts and non-Industrial T1 surface ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "military_installation",
@@ -117,7 +207,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_military"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 10.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "ocellus_station",
@@ -133,7 +235,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+      "pad_size": "L",
+      "stats": {
+        "security": -3.0,
+        "tech_level": 7.0,
+        "wealth": 8.0,
+        "standard_of_living": 5.0,
+        "development_level": 9.0
+      },
+      "unlocks": [],
+      "strong_link_value": 1.2,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "orbis_t3",
@@ -149,7 +263,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+      "pad_size": "L",
+      "stats": {
+        "security": -3.0,
+        "tech_level": 7.0,
+        "wealth": 8.0,
+        "standard_of_living": 5.0,
+        "development_level": 9.0
+      },
+      "unlocks": [],
+      "strong_link_value": 1.2,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "orbital_installation_comm_station",
@@ -165,7 +291,28 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 1.0,
+        "tech_level": 3.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Exploration Hub"
+        },
+        {
+          "kind": "strong_link",
+          "text": "UC & VG, Commodities at Pirate, Scientific or Military Outposts"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_government",
@@ -181,7 +328,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 2.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 7.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_medical",
@@ -197,7 +356,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 3.0,
+        "wealth": 0.0,
+        "standard_of_living": 5.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "VG at T1 Surface or T2 orbital ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_military",
@@ -219,7 +395,24 @@
           "surface_settlement_military_t2_l"
         ]
       ],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 7.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Military Hub, Shipyard at T1 surface ports, Outfitting at non-Military Outposts and non-Industrial T1 surface ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_mining_outpost",
@@ -235,7 +428,24 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 4.0,
+        "standard_of_living": -2.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Industrial Hub"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_pirate_base",
@@ -251,7 +461,24 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -4.0,
+        "tech_level": 0.0,
+        "wealth": 4.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "strong_link",
+          "text": "Black Market"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_relay_station",
@@ -267,7 +494,24 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 1.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 1.0
+      },
+      "unlocks": [
+        {
+          "kind": "strong_link",
+          "text": "UC & VG, Commodities at Pirate, Scientific or Military Outposts"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_research_station",
@@ -289,7 +533,24 @@
           "surface_settlement_research_bio_t2_l"
         ]
       ],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 8.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "UC at T1 Surface or T2 orbital ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_satellite",
@@ -305,7 +566,28 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 1.0,
+        "standard_of_living": 2.0,
+        "development_level": 1.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Tourist Settlements"
+        },
+        {
+          "kind": "strong_link",
+          "text": "UC & VG at T1 Surface or T2 orbital ports"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_security_station",
@@ -321,7 +603,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_relay_station"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 9.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 3.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_space_bar",
@@ -337,7 +631,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -2.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 3.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Crew Lounge at non-Civilian T1 ports, Commodities at Pirate, Scientific or Military Outposts"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_installation_space_farm",
@@ -353,7 +664,24 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 5.0,
+        "development_level": 1.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Outpost Hub"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_outpost_civilian",
@@ -369,7 +697,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 0.0,
+        "wealth": 1.0,
+        "standard_of_living": 2.0,
+        "development_level": 1.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "orbital_outpost_commercial",
@@ -385,7 +725,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 5.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "orbital_outpost_criminal",
@@ -401,7 +753,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": -2.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_outpost_industrial",
@@ -417,7 +781,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 3.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_outpost_military",
@@ -433,7 +809,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": 2.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "orbital_outpost_scientific",
@@ -449,7 +837,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 3.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "planetary_port",
@@ -465,7 +865,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"]
+      "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+      "pad_size": "L",
+      "stats": {
+        "security": -3.0,
+        "tech_level": 5.0,
+        "wealth": 5.0,
+        "standard_of_living": 7.0,
+        "development_level": 10.0
+      },
+      "unlocks": [],
+      "strong_link_value": 1.2,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "refinery",
@@ -481,7 +893,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -1.0,
+        "tech_level": 3.0,
+        "wealth": 5.0,
+        "standard_of_living": -2.0,
+        "development_level": 7.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_hub_civilian",
@@ -503,7 +927,19 @@
           "surface_settlement_agriculture_t2_l"
         ]
       ],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -3.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 3.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_hub_exploration",
@@ -519,7 +955,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_comm_station"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -1.0,
+        "tech_level": 7.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "UC at T1 Surface or T2 orbital ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_hub_outpost",
@@ -535,7 +988,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_space_farm"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -2.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 3.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Commodities at Pirate, Scientific or Military Outposts"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_hub_scientific",
@@ -551,7 +1021,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": 0.0,
+        "tech_level": 10.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "VG at T1 Surface or T2 orbital ports"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_planetary_port_outpost_civilian",
@@ -567,7 +1054,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": -2.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 3.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": true
     },
     {
       "id": "surface_planetary_port_outpost_industrial",
@@ -583,7 +1082,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_planetary_port_outpost_scientific",
@@ -599,7 +1110,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 5.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 1.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_agriculture_t1_m",
@@ -615,7 +1138,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S/L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 7.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_agriculture_t1_s",
@@ -631,7 +1166,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 3.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_agriculture_t2_l",
@@ -647,7 +1194,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 2,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 10.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_extraction_t1_m",
@@ -663,7 +1222,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M/L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 5.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_extraction_t1_s",
@@ -679,7 +1250,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_extraction_t2_l",
@@ -695,7 +1278,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 2,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 2.0,
+        "wealth": 8.0,
+        "standard_of_living": -2.0,
+        "development_level": 0.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_industrial_t1_m",
@@ -711,7 +1306,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M/L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 6.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_industrial_t1_s",
@@ -727,7 +1334,19 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_industrial_t2_l",
@@ -743,7 +1362,19 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 2,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 0.0,
+        "development_level": 9.0
+      },
+      "unlocks": [],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_military_t1_m",
@@ -759,7 +1390,24 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S/M",
+      "stats": {
+        "security": 4.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Military Installations"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_military_t1_s",
@@ -775,7 +1423,24 @@
       "yellow_cp_generated": 1,
       "green_cp_generated": 0,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": 2.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Military Installations"
+        }
+      ],
+      "strong_link_value": 0.4,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_military_t2_l",
@@ -791,7 +1456,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 2,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": 7.0,
+        "tech_level": 0.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Military Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_research_bio_t1_m",
@@ -807,7 +1489,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 7.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 1.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Scientific Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_research_bio_t1_s",
@@ -823,7 +1522,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "S",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 3.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 1.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Scientific Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_research_bio_t2_l",
@@ -839,7 +1555,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 2,
       "prerequisites": [],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": 0.0,
+        "tech_level": 10.0,
+        "wealth": 0.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Scientific Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_tourism_t1_m",
@@ -855,7 +1588,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_satellite"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 0.0,
+        "wealth": 3.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Tourist Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_tourism_t1_s",
@@ -871,7 +1621,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 1,
       "prerequisites": [["orbital_installation_satellite"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "M",
+      "stats": {
+        "security": -1.0,
+        "tech_level": 0.0,
+        "wealth": 1.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Tourist Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "surface_settlement_tourism_t2_l",
@@ -887,7 +1654,24 @@
       "yellow_cp_generated": 0,
       "green_cp_generated": 2,
       "prerequisites": [["orbital_installation_satellite"]],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": "L",
+      "stats": {
+        "security": -2.0,
+        "tech_level": 0.0,
+        "wealth": 5.0,
+        "standard_of_living": 0.0,
+        "development_level": 0.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Tourist Installations"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     },
     {
       "id": "tourism_installation",
@@ -909,7 +1693,24 @@
           "surface_settlement_tourism_t2_l"
         ]
       ],
-      "rule_ids": ["RB-0002"]
+      "rule_ids": ["RB-0002"],
+      "pad_size": null,
+      "stats": {
+        "security": -3.0,
+        "tech_level": 0.0,
+        "wealth": 6.0,
+        "standard_of_living": 0.0,
+        "development_level": 3.0
+      },
+      "unlocks": [
+        {
+          "kind": "system",
+          "text": "Commodities at Pirate, Scientific or Military Outposts"
+        }
+      ],
+      "strong_link_value": 0.8,
+      "weak_link_value": 0.05,
+      "is_colony_port": false
     }
   ]
 }

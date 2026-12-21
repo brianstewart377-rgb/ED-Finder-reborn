@@ -2438,6 +2438,53 @@ export type PlanEvaluationV1 = {
     };
     economies: PlanEconomiesV1;
     cargo?: PlanCargoV1 | null;
+    stats?: PlanSystemStatsV1 | null;
+};
+
+/**
+ * PlanFacilityStatsV1
+ *
+ * What one build adds to the system's statistics, from the Stats tab of
+ * DaftMav's sheet; 0 where the sheet has no figure.
+ */
+export type PlanFacilityStatsV1 = {
+    /**
+     * Security
+     */
+    security?: number;
+    /**
+     * Tech Level
+     */
+    tech_level?: number;
+    /**
+     * Wealth
+     */
+    wealth?: number;
+    /**
+     * Standard Of Living
+     */
+    standard_of_living?: number;
+    /**
+     * Development Level
+     */
+    development_level?: number;
+};
+
+/**
+ * PlanFacilityUnlockV1
+ *
+ * What a build unlocks, in the sheet's own words: for the whole system
+ * (``system``), or for a port it has a strong link to (``strong_link``).
+ */
+export type PlanFacilityUnlockV1 = {
+    /**
+     * Kind
+     */
+    kind: 'system' | 'strong_link';
+    /**
+     * Text
+     */
+    text: string;
 };
 
 /**
@@ -2500,6 +2547,27 @@ export type PlanFacilityV1 = {
      * Rule Ids
      */
     rule_ids: Array<string>;
+    /**
+     * Pad Size
+     */
+    pad_size?: string | null;
+    stats?: PlanFacilityStatsV1;
+    /**
+     * Unlocks
+     */
+    unlocks?: Array<PlanFacilityUnlockV1>;
+    /**
+     * Strong Link Value
+     */
+    strong_link_value?: number;
+    /**
+     * Weak Link Value
+     */
+    weak_link_value?: number;
+    /**
+     * Is Colony Port
+     */
+    is_colony_port?: boolean;
 };
 
 /**
@@ -2921,6 +2989,32 @@ export type PlanSiteV1 = {
 };
 
 /**
+ * PlanStatsV1
+ */
+export type PlanStatsV1 = {
+    /**
+     * Security
+     */
+    security: number;
+    /**
+     * Tech Level
+     */
+    tech_level: number;
+    /**
+     * Wealth
+     */
+    wealth: number;
+    /**
+     * Standard Of Living
+     */
+    standard_of_living: number;
+    /**
+     * Development Level
+     */
+    development_level: number;
+};
+
+/**
  * PlanStepV1
  */
 export type PlanStepV1 = {
@@ -3204,6 +3298,19 @@ export type PlanSystemEconomyV1 = {
      * Has Neutron Star
      */
     has_neutron_star?: boolean;
+};
+
+/**
+ * PlanSystemStatsV1
+ *
+ * Each counted build's figures from DaftMav's sheet, added up, counted
+ * as the port economies are: ``now`` the complete builds; ``after_plan``
+ * every build that is not demolished. Plain sums: no weighting of the first
+ * starport (RB-0030). Population and the system score are not worked out.
+ */
+export type PlanSystemStatsV1 = {
+    now: PlanStatsV1;
+    after_plan: PlanStatsV1;
 };
 
 /**
