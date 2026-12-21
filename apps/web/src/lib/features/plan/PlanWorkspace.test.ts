@@ -1437,9 +1437,12 @@ describe('Review and DRAFT export', () => {
     }
 
     // The Summary's shortcuts open the step's and the body's cards, and
-    // leave Review open.
+    // leave Review open. (Review lists the same step in the same words, so
+    // the Summary's own button is the one pressed.)
     await fireEvent.click(
-      screen.getByRole('button', {
+      within(
+        document.querySelector<HTMLElement>('[data-plan-summary]')!,
+      ).getByRole('button', {
         name: 'Step 1: Primary port, needs 3 more',
       }),
     );

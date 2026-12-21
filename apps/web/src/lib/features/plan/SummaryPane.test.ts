@@ -429,7 +429,7 @@ describe('needs attention', () => {
     // A line of six or fewer has nothing more to show.
     expect(
       within(line('Needs more Tier 2 points:')).queryByRole('button', {
-        name: /more$/,
+        name: /^\+\d+ more$/,
       }),
     ).toBeNull();
     await fireEvent.click(
