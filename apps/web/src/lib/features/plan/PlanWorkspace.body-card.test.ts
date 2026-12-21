@@ -139,7 +139,7 @@ afterEach(() => {
 });
 
 it(
-  'opens the body’s card above the Summary from its name, and pressing the name again closes it',
+  'opens the body’s card beside the Summary from its name, and pressing the name again closes it',
   async () => {
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     const name = await bodyName(WORLD_10_B);
@@ -166,11 +166,15 @@ it(
     ).toEqual([
       within(opened).getByRole('button', { name: 'Add a build here' }),
     ]);
-    // On a wide screen it is the first thing in the column beside the
-    // layout, above the Summary, and nothing modal opens over the page.
-    const aside = document.querySelector('.plan-aside')!;
-    expect(aside.firstElementChild).toBe(opened);
-    expect(aside.querySelector('[data-plan-summary]')).toBeInTheDocument();
+    // On a wide screen it has a column of its own, between the layout and
+    // the Summary, which stays where it was; nothing modal opens over the
+    // page.
+    const column = document.querySelector('[data-plan-card-column]')!;
+    expect(column).toContainElement(opened);
+    expect(column.nextElementSibling).toHaveClass('plan-aside');
+    expect(
+      document.querySelector('.plan-aside [data-plan-summary]'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(opened).getByRole('heading', { level: 2 })).toHaveFocus();
     expect(screen.getByTestId('plan-panel-body')).not.toBeVisible();
@@ -188,6 +192,7 @@ it(
     await fireEvent.click(other);
     await tick();
     expect(bodyCard()).toBeNull();
+    expect(document.querySelector('[data-plan-card-column]')).toBeNull();
     expect(other).toHaveFocus();
     expect(other).toHaveAttribute('aria-pressed', 'true');
   },

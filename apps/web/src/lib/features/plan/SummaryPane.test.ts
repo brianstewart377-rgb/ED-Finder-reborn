@@ -30,9 +30,8 @@ function beforeAnyResult(siteCount: number) {
     error: '',
     pending: false,
     stale: true,
-    onstep: vi.fn(),
+    onsite: vi.fn(),
     onbody: vi.fn(),
-    onwhy: vi.fn(),
   });
 }
 
@@ -55,106 +54,6 @@ it('keeps initial evaluation guidance readable before any result exists', () => 
   expect(guidance.closest('.stale')).toBeNull();
 });
 
-it('says which body each build in progress is on, so two of a kind can be told apart', () => {
-  const fixture = compactPlanFixture(4, 8);
-  // Two builds in progress, of the same kind and without a name of their own.
-  for (const site of fixture.model.sites) site.name = '';
-  render(SummaryPane, {
-    model: fixture.model,
-    bodies: fixture.bodies,
-    facilities: fixture.facilities,
-    locations: resolvePlanLocations(fixture.bodies),
-    evaluation: fixture.evaluation,
-    view: 'now',
-    error: '',
-    pending: false,
-    stale: false,
-    onstep: vi.fn(),
-    onbody: vi.fn(),
-    onwhy: vi.fn(),
-    systemName: fixture.systemName,
-  });
-  const first = screen.getByRole('button', {
-    name: 'Building: Research Installation, A',
-  });
-  const second = screen.getByRole('button', {
-    name: 'Building: Research Installation, A 2',
-  });
-  expect(within(first).getByText('A')).toBeVisible();
-  expect(within(second).getByText('A 2')).toBeVisible();
-});
-
-it('says Unplaced for a build in progress that has no body yet', () => {
-  const fixture = compactPlanFixture(2, 4);
-  const building = fixture.model.sites.find(
-    (site) => site.status === 'building',
-  )!;
-  building.body_ref = null;
-  render(SummaryPane, {
-    model: fixture.model,
-    bodies: fixture.bodies,
-    facilities: fixture.facilities,
-    locations: resolvePlanLocations(fixture.bodies),
-    evaluation: fixture.evaluation,
-    view: 'now',
-    error: '',
-    pending: false,
-    stale: false,
-    onstep: vi.fn(),
-    onbody: vi.fn(),
-    onwhy: vi.fn(),
-    systemName: fixture.systemName,
-  });
-  expect(
-    within(screen.getByRole('button', { name: /^Building: / })).getByText(
-      'Unplaced',
-    ),
-  ).toBeVisible();
-});
-
-it('keeps the API Tier 2 and Tier 3 balances separate in Now and After the plan', async () => {
-  const fixture = compactPlanFixture(2, 4);
-  fixture.evaluation.now = { t2: -3, t3: 9 };
-  fixture.evaluation.after_plan = { t2: 14, t3: -2 };
-  const original = structuredClone(fixture);
-  const { container, rerender } = render(SummaryPane, {
-    model: fixture.model,
-    bodies: fixture.bodies,
-    facilities: fixture.facilities,
-    locations: resolvePlanLocations(fixture.bodies),
-    evaluation: fixture.evaluation,
-    view: 'now',
-    error: '',
-    pending: false,
-    stale: false,
-    onstep: vi.fn(),
-    onbody: vi.fn(),
-    onwhy: vi.fn(),
-  });
-  const balances = container.querySelector('.plan-totals')!;
-  function expectBalance(tier: string, value: number) {
-    const label = within(balances as HTMLElement).getByText(tier);
-    expect(label.nextElementSibling).toHaveTextContent(
-      new RegExp(`^${value}${value < 0 ? 'Deficit' : ''}$`),
-    );
-    expect(label.parentElement?.classList.contains('negative')).toBe(value < 0);
-  }
-
-  expect(screen.getByText('Now')).toBeVisible();
-  expect(balances.querySelectorAll('dt')).toHaveLength(2);
-  expectBalance('Tier 2', -3);
-  expectBalance('Tier 3', 9);
-  await rerender({ view: 'after_plan' });
-  expect(screen.getByText('After the plan')).toBeVisible();
-  expect(balances.querySelectorAll('dt')).toHaveLength(2);
-  expectBalance('Tier 2', 14);
-  expectBalance('Tier 3', -2);
-  await rerender({ view: 'now' });
-  expectBalance('Tier 2', -3);
-  expectBalance('Tier 3', 9);
-  expect(fixture).toEqual(original);
-});
-
 it('switches between Now and After the plan beside its heading', async () => {
   const fixture = compactPlanFixture(2, 1);
   const onview = vi.fn();
@@ -169,9 +68,8 @@ it('switches between Now and After the plan beside its heading', async () => {
     error: '',
     pending: false,
     stale: false,
-    onstep: vi.fn(),
+    onsite: vi.fn(),
     onbody: vi.fn(),
-    onwhy: vi.fn(),
   });
   const heading = screen.getByRole('heading', { name: 'Summary' });
   const choice = screen.getByRole('group', { name: 'Points shown' });
@@ -219,9 +117,8 @@ it('uses a retired former belt cluster alias to find known slot totals', async (
     error: '',
     pending: false,
     stale: false,
-    onstep: vi.fn(),
+    onsite: vi.fn(),
     onbody: vi.fn(),
-    onwhy: vi.fn(),
   });
   expect(screen.queryByText(/unknown slot counts/)).not.toBeInTheDocument();
   expect(screen.getByText('No items need attention.')).toBeVisible();
@@ -271,9 +168,8 @@ function withRealCheck(
     error: '',
     pending: false,
     stale,
-    onstep: vi.fn(),
+    onsite: vi.fn(),
     onbody: vi.fn(),
-    onwhy: vi.fn(),
     systemName: realPlan.system_name,
   });
 }
@@ -317,7 +213,7 @@ describe('system stats', () => {
     );
     expect(
       screen.getByText(
-        "Each build's figures added up, from DaftMav's sheet. Population and system score are not worked out yet.",
+        "Each build's figures added up, from the facility data sheet (Colonization Construction v3, by DaftMav). Population and the system score are not worked out yet.",
       ),
     ).toBeVisible();
     await rerender({ view: 'now' });
@@ -373,10 +269,10 @@ describe('system stats', () => {
     const { container } = withRealCheck(older, 'after_plan');
     expect(screen.queryByRole('heading', { name: 'System stats' })).toBeNull();
     expect(container.querySelector('[data-plan-stats]')).toBeNull();
-    expect(screen.queryByText(/DaftMav's sheet/)).toBeNull();
+    expect(screen.queryByText(/facility data sheet/)).toBeNull();
     // The points are shown as before.
-    expect(screen.getByText('Tier 2').nextElementSibling).toHaveTextContent(
-      /^5$/,
+    expect(document.querySelector('[data-summary-tier="2"]')).toHaveTextContent(
+      /^T2 \+5$/,
     );
   });
 
@@ -413,7 +309,7 @@ function withPlan(
   evaluation: PlanEvaluationV1 | null,
   stale = false,
 ) {
-  const onstep = vi.fn();
+  const onsite = vi.fn();
   const onbody = vi.fn();
   const view = render(SummaryPane, {
     model,
@@ -426,23 +322,22 @@ function withPlan(
     error: '',
     pending: false,
     stale,
-    onstep,
+    onsite,
     onbody,
-    onwhy: vi.fn(),
     systemName: realPlan.system_name,
   });
   const list = screen.getByRole('list', { name: 'Needs attention' });
   const lines = [...list.querySelectorAll<HTMLElement>(':scope > li')];
   const line = (text: string) =>
     lines.find((item) => item.textContent?.includes(text))!;
-  return { ...view, onstep, onbody, list, lines, line };
+  return { ...view, onsite, onbody, list, lines, line };
 }
 
 /** What a button shows on screen, without the words only read out. */
 function shownText(element: HTMLElement): string {
   const copy = element.cloneNode(true) as HTMLElement;
   for (const hidden of copy.querySelectorAll('.plan-sr-only')) hidden.remove();
-  return copy.textContent!.trim();
+  return copy.textContent!.replace(/\s+/g, ' ').trim();
 }
 
 describe('needs attention', () => {
@@ -473,7 +368,8 @@ describe('needs attention', () => {
     const points = within(line('Not enough Tier 2 points:')).getByRole(
       'button',
     );
-    expect(points).toHaveAccessibleName('Step 47: Asteroid Base, 3 short');
+    expect(points).toHaveAccessibleName('Step 47: Asteroid Base, needs 3 more');
+    expect(shownText(points)).toBe('47 Asteroid Base needs 3 more');
     expect(
       within(line('Missing a prerequisite — needs a Satellite:'))
         .getAllByRole('button')
@@ -488,15 +384,15 @@ describe('needs attention', () => {
     ]);
   });
 
-  it('opens a step from its button, and a body in System layout from its', async () => {
-    const { line, onstep, onbody } = withPlan(
+  it('opens a step’s card from its button, and a body’s card from its', async () => {
+    const { line, onsite, onbody } = withPlan(
       changedModel('broken'),
       changedCheck('broken'),
     );
     await fireEvent.click(
       screen.getByRole('button', { name: 'Step 36: Space Farm' }),
     );
-    expect(onstep).toHaveBeenCalledExactlyOnceWith('site-36');
+    expect(onsite).toHaveBeenCalledExactlyOnceWith('site-36');
     const body = within(
       line('1 body has more orbital builds than orbital slots:'),
     ).getByRole('button', { name: '14 b' });
@@ -510,7 +406,7 @@ describe('needs attention', () => {
       ),
     );
     expect(onbody).toHaveBeenLastCalledWith('1837473724753454617');
-    expect(onstep).toHaveBeenCalledOnce();
+    expect(onsite).toHaveBeenCalledOnce();
   });
 
   it('shows six of a long line, and the rest when asked', async () => {
@@ -531,7 +427,7 @@ describe('needs attention', () => {
     // A line of six or fewer has nothing more to show.
     expect(
       within(line('Not enough Tier 2 points:')).queryByRole('button', {
-        name: /more$/,
+        name: /^\+\d+ more$/,
       }),
     ).toBeNull();
     await fireEvent.click(
@@ -569,6 +465,148 @@ describe('needs attention', () => {
 
   it('can be read with assistive technology', async () => {
     withPlan(changedModel('broken'), changedCheck('broken'));
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
+  });
+});
+
+describe('the points, the port costs and the counts', () => {
+  it('shows the points on one line for the view, as the check sends them, and says when a tier is short', async () => {
+    const { container, rerender } = withRealCheck(
+      realEvaluation(),
+      'after_plan',
+    );
+    const points = container.querySelector<HTMLElement>(
+      '[data-summary-points]',
+    )!;
+    expect(within(points).getByText('Points')).toBeVisible();
+    expect(shownText(points.querySelector('dd')!)).toBe('T2 +5 · T3 +6');
+    expect(points.querySelector('.negative')).toBeNull();
+    // The real plan as it stands now is 12 Tier 3 points short.
+    await rerender({ view: 'now' });
+    const t3 = points.querySelector<HTMLElement>('[data-summary-tier="3"]')!;
+    expect(shownText(points.querySelector('dd')!)).toBe('T2 +1 · T3 \u221212');
+    expect(t3).toHaveClass('negative');
+    expect(t3).toHaveTextContent('T3 \u221212 short');
+    expect(points.querySelector('[data-summary-tier="2"]')).not.toHaveClass(
+      'negative',
+    );
+  });
+
+  it('keeps the next port costs and the counts, without the big Tier 2 and Tier 3 boxes', () => {
+    const { container } = withRealCheck(realEvaluation(), 'after_plan');
+    // The title row shows the balance: no second, bigger copy of it here.
+    expect(container.querySelector('.plan-totals')).toBeNull();
+    expect(screen.queryByText('Deficit')).toBeNull();
+    expect(
+      screen.getByText('Next Tier 2 port cost').nextElementSibling,
+    ).toHaveTextContent(/^7 T2$/);
+    expect(
+      screen.getByText('Next Tier 3 port cost').nextElementSibling,
+    ).toHaveTextContent(/^18 T3$/);
+    expect(
+      container
+        .querySelector('.summary-results')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('18 OK 6 Blocked 0 Needs info');
+  });
+
+  it('keeps the rules release out of sight until asked for, in plain words', async () => {
+    const { container } = withRealCheck(realEvaluation(), 'after_plan');
+    expect(screen.queryByText(/^Rulebook:/)).toBeNull();
+    const about =
+      container.querySelector<HTMLDetailsElement>('.summary-about')!;
+    expect(about.open).toBe(false);
+    expect(within(about).getByText('About these figures')).toBeVisible();
+    expect(about).toHaveTextContent(
+      "The points and the checks follow ED-Finder's colonisation rules, release cre-knowledge-v0.5.0+edfinder.2.",
+    );
+  });
+
+  it('gives its heading for "Skip to Summary" to move focus to', () => {
+    withRealCheck(realEvaluation(), 'after_plan');
+    const heading = screen.getByRole('heading', { name: 'Summary', level: 2 });
+    expect(heading).toHaveAttribute('id', 'plan-summary-title');
+    heading.focus();
+    expect(heading).toHaveFocus();
+  });
+
+  it('is a section, not a second landmark, inside the side panel', () => {
+    render(SummaryPane, {
+      model: realModel,
+      bodies: realBodies,
+      facilities: realPlan.facilities as PlanFacilityV1[],
+      locations: resolvePlanLocations(realBodies),
+      evaluation: realEvaluation(),
+      view: 'after_plan',
+      error: '',
+      pending: false,
+      stale: false,
+      onsite: vi.fn(),
+      onbody: vi.fn(),
+      systemName: realPlan.system_name,
+      inPanel: true,
+    });
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Summary' })).toHaveAttribute(
+      'data-plan-summary',
+    );
+  });
+});
+
+describe('building now', () => {
+  function building(model: PlannerModel = realModel) {
+    const onsite = vi.fn();
+    render(SummaryPane, {
+      model,
+      bodies: realBodies,
+      facilities: realPlan.facilities as PlanFacilityV1[],
+      locations: resolvePlanLocations(realBodies),
+      evaluation: realEvaluation(),
+      view: 'after_plan',
+      error: '',
+      pending: false,
+      stale: false,
+      onsite,
+      onbody: vi.fn(),
+      systemName: realPlan.system_name,
+    });
+    const list = screen.getByRole('list', { name: 'Building now' });
+    return { onsite, rows: within(list).getAllByRole('button') };
+  }
+
+  it('lists each build in progress on one line: its step, its name, and the body it is on', () => {
+    const { rows } = building();
+    // The real plan has five builds in progress; two Security Stations on
+    // one body are told apart by their steps.
+    expect(rows.map(shownText)).toEqual([
+      '13 Security Station on 10',
+      '14 Security Station on 10',
+      '15 Scientific on 3',
+      '16 Security Station on 3',
+      '27 Commercial on 7',
+    ]);
+    expect(rows[0]).toHaveAccessibleName('Step 13: Security Station, on 10');
+    // Every one can be pressed, with or without a check of the plan.
+    for (const row of rows) expect(row).toBeEnabled();
+  });
+
+  it('says "not placed" for a build in progress that has no body yet, not a number', () => {
+    const sites = structuredClone(realModel.sites);
+    sites[26].body_ref = null;
+    const { rows } = building({ ...realModel, sites });
+    expect(shownText(rows[4])).toBe('27 Commercial not placed');
+    expect(rows[4]).toHaveAccessibleName('Step 27: Commercial, not placed');
+  });
+
+  it('opens the build’s card when pressed, not Why', async () => {
+    const { rows, onsite } = building();
+    await fireEvent.click(rows[2]);
+    expect(onsite).toHaveBeenCalledExactlyOnceWith('site-15');
+  });
+
+  it('can be read with assistive technology', async () => {
+    building();
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 });

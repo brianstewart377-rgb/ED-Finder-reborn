@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 it(
-  'opens the site’s card above the Summary from its tile, not Why, and marks the tile chosen',
+  'opens the site’s card beside the Summary from its tile, not Why, and marks the tile chosen',
   async () => {
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     const mining = await tile('site-49');
@@ -141,11 +141,15 @@ it(
     const opened = card()!;
     expect(opened).toHaveAccessibleName('Selected site: Mining Outpost');
     expect(mining).toHaveAttribute('aria-pressed', 'true');
-    // On a wide screen it is the first thing in the column beside the
-    // layout, above the Summary, and nothing modal opens over the page.
-    const aside = document.querySelector('.plan-aside')!;
-    expect(aside.firstElementChild).toBe(opened);
-    expect(aside.querySelector('[data-plan-summary]')).toBeInTheDocument();
+    // On a wide screen it has a column of its own, between the layout and
+    // the Summary, which stays where it was; nothing modal opens over the
+    // page.
+    const column = document.querySelector('[data-plan-card-column]')!;
+    expect(column).toContainElement(opened);
+    expect(column.nextElementSibling).toHaveClass('plan-aside');
+    expect(
+      document.querySelector('.plan-aside [data-plan-summary]'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(within(opened).getByRole('heading', { level: 2 })).toHaveFocus();
     expect(screen.getByTestId('plan-panel-site')).not.toBeVisible();
@@ -159,6 +163,7 @@ it(
     await fireEvent.click(port);
     await tick();
     expect(card()).toBeNull();
+    expect(document.querySelector('[data-plan-card-column]')).toBeNull();
     expect(port).toHaveAttribute('aria-pressed', 'false');
   },
   HEAVY,
