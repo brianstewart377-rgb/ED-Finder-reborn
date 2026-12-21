@@ -809,7 +809,7 @@ three imports and Abandon plan (each group set apart by a line; Abandon in red
 when it can be used). Nothing it does has changed. The selected body has an
 "Add a build here" button under its builds, which opens the same choices as the
 small + in its row (the + stays on every body). Still to do, from a look at
-Raven's own screens: one toolbar, and the build order as a slide-out (the card
+Raven's own screens: the build order as a slide-out (one toolbar and the card
 for the selected site came on 21 December, below). Nothing is copied from
 Raven's code; ideas only.
 
@@ -944,6 +944,15 @@ Raven's code, catalogue or numbers.
   stands for are kept, below the cut line. Builds with no body, the colony
   ship and demolished builds are left out, and the page says how many and
   why. Raven saves nothing until the member saves it there.
+- One command bar, as Raven's (21 December). Under the title, one row that
+  stays at the top while the plan scrolls: System layout or Build order, Now
+  or After the plan (one setting for the whole page, moved out of the
+  Summary), the four panel buttons, then Undo, Redo, Review & export and
+  More. Narrower, the points strip joins the bar and the panel buttons fold
+  into More; on a phone it is one row ("Layout | Order", the points, Undo and
+  Redo as icons, More). Review & export's builds, "Step N" in Your sites and
+  in Cargo to haul open that step's card instead of switching tabs. The
+  draft export is called "Export plan (draft)".
 
 | Step | What | State |
 |---|---|---|
