@@ -795,6 +795,14 @@ Raven's code, catalogue or numbers.
   members know from Raven's planner (Agriculture lime, Extraction red, High
   Tech cyan, Industrial yellow, Military magenta, Refinery orange, Tourism
   purple), on Find and Inspect as well as Plan.
+- Build order like Raven's order panel (21 December). A planned step can be
+  dragged to any place among the planned steps, or moved with the arrow keys on
+  its grip (Home and End too); finished and building steps keep their places,
+  and the Primary Port stays first. Each step shows in columns what it costs or
+  earns in Tier 2 and Tier 3 points and the totals after it. A port that pays
+  the higher price is in bold and says which extra big port it is, and a step
+  short of points says how many it needs. The list ends with the totals after
+  the plan.
 
 | Step | What | State |
 |---|---|---|

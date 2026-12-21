@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { flushSync, tick } from 'svelte';
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
     PlanFacilityV1,
+    PlanStepV1,
   } from '$lib/api';
   import {
     facilityFitsLocation,
@@ -14,6 +16,8 @@
   import {
     canMoveSite,
     facilitySlotKind,
+    moveSiteTo,
+    plannedPlaces,
     primaryPortLocks,
     PRIMARY_PORT_PROTECTION,
     type PlannerModel,
@@ -36,6 +40,7 @@
     onfilter,
     onwhy,
     onmove,
+    onmoveto,
     onupdate,
     onremove,
     hidden = false,
@@ -54,6 +59,8 @@
     onfilter: (filter: string) => void;
     onwhy: (id: string) => void;
     onmove: (id: string, direction: 'up' | 'down') => void;
+    /** Moves a planned step to the place `toIndex`; false when it could not. */
+    onmoveto: (id: string, toIndex: number) => boolean;
     onupdate: (id: string, patch: Partial<PlannerSite>) => void;
     onremove: (id: string) => void;
     hidden?: boolean;
@@ -68,8 +75,29 @@
   const locationById = $derived(
     new Map(locations.map((location) => [location.body_ref, location])),
   );
+  /** A step being dragged: where it started and the place it is over now. */
+  let drag = $state<{
+    id: string;
+    pointerId: number;
+    from: number;
+    to: number;
+  } | null>(null);
+  let list = $state<HTMLOListElement>();
+  let moved = $state('');
+  let lastY = 0;
+  let scrollFrame = 0;
+  /** While a step is dragged it is shown where it would go; nothing is saved until it is dropped. */
+  const shown = $derived.by(() => {
+    if (!drag) return model.sites;
+    try {
+      return moveSiteTo(model, drag.id, drag.to).sites;
+    } catch {
+      return model.sites;
+    }
+  });
+  const places = $derived(plannedPlaces(model));
   const visible = $derived(
-    model.sites.filter(
+    shown.filter(
       (site) =>
         filter === 'All' ||
         (filter === 'body'
@@ -108,6 +136,240 @@
         ((site.slot_kind !== 'surface' || location.is_landable !== false) &&
           (!facility || facilityFitsLocation(facility, location))),
     );
+  }
+  type Tier = 2 | 3;
+  const TIERS: readonly Tier[] = [2, 3];
+  const after = (step: PlanStepV1, tier: Tier) =>
+    tier === 2 ? step.t2_after : step.t3_after;
+  /** A total, with the same minus sign as the cells beside it. */
+  const signed = (count: number) => (count < 0 ? `−${-count}` : `${count}`);
+  const cost = (step: PlanStepV1, tier: Tier) =>
+    tier === 2 ? step.cost_t2 : step.cost_t3;
+  const reward = (step: PlanStepV1, tier: Tier) =>
+    tier === 2 ? step.reward_t2 : step.reward_t3;
+  const points = (count: number, tier: Tier) =>
+    `${count} Tier ${tier} point${count === 1 ? '' : 's'}`;
+  /** What the step itself costs (−) and earns (+), as the order panel shows it. */
+  function pointsShown(step: PlanStepV1, tier: Tier): string {
+    const parts = [
+      cost(step, tier) > 0 ? `−${cost(step, tier)}` : '',
+      reward(step, tier) > 0 ? `+${reward(step, tier)}` : '',
+    ].filter(Boolean);
+    return parts.length ? parts.join(' ') : '0';
+  }
+  function pointsSaid(step: PlanStepV1, tier: Tier): string {
+    const [paid, earned] = [cost(step, tier), reward(step, tier)];
+    if (paid && earned)
+      return `Costs ${paid} and earns ${points(earned, tier)}.`;
+    if (paid) return `Costs ${points(paid, tier)}.`;
+    if (earned) return `Earns ${points(earned, tier)}.`;
+    return `No Tier ${tier} points.`;
+  }
+  /** How many points short a blocked step is, when it is blocked for want of them. */
+  function shortfall(step: PlanStepV1, tier: Tier): number | null {
+    if (
+      step.result !== 'BLOCKED' ||
+      !step.reasons.includes(tier === 2 ? 'INSUFFICIENT_T2' : 'INSUFFICIENT_T3')
+    )
+      return null;
+    return cost(step, tier) - (tier === 2 ? step.t2_before : step.t3_before);
+  }
+  const needs = (count: number, tier: Tier) => `Needs +${points(count, tier)}`;
+  /**
+   * A big port after the second costs more than the catalogue's price
+   * (cpe/budget.py, RB-0003): the engine's cost is then above the base cost.
+   */
+  function raised(
+    step: PlanStepV1,
+    facility: PlanFacilityV1 | undefined,
+    tier: Tier,
+  ): boolean {
+    return (
+      facility !== undefined &&
+      cost(step, tier) >
+        (tier === 2 ? facility.yellow_cp_cost : facility.green_cp_cost)
+    );
+  }
+  function ordinal(count: number): string {
+    const suffix =
+      count % 100 >= 11 && count % 100 <= 13
+        ? 'th'
+        : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[
+            count % 10
+          ] ?? 'th');
+    return `${count}${suffix}`;
+  }
+  /**
+   * A blocked port is not counted, so the engine gives it no number. It
+   * would be the next after every big port counted before it: the built and
+   * building ones, which the engine counts first, and the planned ones above it.
+   */
+  function raisedSaid(step: PlanStepV1): string {
+    if (step.counted_port_number !== null)
+      return `Higher price: this is the ${ordinal(step.counted_port_number)} extra big port`;
+    const engineSteps = evaluation?.steps ?? [];
+    const at = engineSteps.indexOf(step);
+    const before = engineSteps.filter(
+      (other, position) =>
+        other.counted_port_number !== null &&
+        (other.status !== 'planned' || position < at),
+    ).length;
+    return `Higher price: this would be the ${ordinal(before + 1)} extra big port`;
+  }
+  function cellTitle(
+    step: PlanStepV1,
+    facility: PlanFacilityV1 | undefined,
+    tier: Tier,
+  ): string | undefined {
+    const short = shortfall(step, tier);
+    const said = [
+      short === null ? null : needs(short, tier),
+      raised(step, facility, tier) ? raisedSaid(step) : null,
+    ].filter(Boolean);
+    return said.length ? said.join('. ') : undefined;
+  }
+
+  function announce(text: string): void {
+    moved = text;
+  }
+  function grip(id: string): HTMLButtonElement | null | undefined {
+    return document
+      .getElementById(`plan-step-${id}`)
+      ?.querySelector<HTMLButtonElement>('[data-step-grip]');
+  }
+  function commit(site: PlannerSite, to: number): void {
+    if (!onmoveto(site.site_id, to)) return;
+    announce(`Moved ${name(site)} to step ${to + 1}`);
+    void tick().then(() => {
+      const button = grip(site.site_id);
+      if (button && document.activeElement !== button)
+        button.focus({ preventScroll: true });
+    });
+  }
+  /** Arrow keys move one planned place; Home and End to the first or last. */
+  function gripKey(event: KeyboardEvent, site: PlannerSite): void {
+    if (drag) return;
+    const at = places.indexOf(model.sites.indexOf(site));
+    const last = places.length - 1;
+    const target =
+      event.key === 'ArrowUp'
+        ? at - 1
+        : event.key === 'ArrowDown'
+          ? at + 1
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null;
+    if (target === null || at < 0) return;
+    event.preventDefault();
+    if (target === at || target < 0 || target > last) {
+      announce(
+        `${name(site)} is already the ${event.key === 'ArrowUp' || event.key === 'Home' ? 'first' : 'last'} planned step`,
+      );
+      return;
+    }
+    commit(site, places[target]);
+  }
+
+  /** The place in the list of a row a dragged step can go to, or null. */
+  function placeOf(row: HTMLElement): number | null {
+    const index = shown.findIndex(
+      (site) => site.site_id === row.dataset.planSite,
+    );
+    return index > 0 && shown[index].status === 'planned' ? index : null;
+  }
+  /**
+   * The step moves as the pointer passes the middle of the next planned row
+   * above or below it. Built and building rows are passed over: they keep
+   * their places.
+   */
+  function follow(y: number): void {
+    for (let guard = 0; drag && list && guard <= model.sites.length; guard++) {
+      const id = drag.id;
+      const rows = [
+        ...list.querySelectorAll<HTMLElement>(':scope > li[data-plan-site]'),
+      ];
+      const at = rows.findIndex((row) => row.dataset.planSite === id);
+      const below = rows.slice(at + 1).find((row) => placeOf(row) !== null);
+      const above = rows
+        .slice(0, Math.max(at, 0))
+        .findLast((row) => placeOf(row) !== null);
+      const middle = (row: HTMLElement) => {
+        const box = row.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const next =
+        below && y > middle(below)
+          ? placeOf(below)
+          : above && y < middle(above)
+            ? placeOf(above)
+            : null;
+      if (at < 0 || next === null) return;
+      drag = { ...drag, to: next };
+      flushSync();
+    }
+  }
+  /** Near the top or bottom of the window, the page scrolls on while dragging. */
+  function scrollWhileDragging(): void {
+    scrollFrame = 0;
+    if (!drag) return;
+    const edge = 48;
+    const step =
+      lastY < edge
+        ? -Math.ceil((edge - lastY) / 4)
+        : lastY > window.innerHeight - edge
+          ? Math.ceil((lastY - window.innerHeight + edge) / 4)
+          : 0;
+    if (step) {
+      window.scrollBy(0, step);
+      follow(lastY);
+    }
+    scrollFrame = requestAnimationFrame(scrollWhileDragging);
+  }
+  function startDrag(
+    event: PointerEvent,
+    site: PlannerSite,
+    index: number,
+  ): void {
+    if (
+      drag ||
+      !event.isPrimary ||
+      (event.pointerType === 'mouse' && event.button !== 0)
+    )
+      return;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    drag = {
+      id: site.site_id,
+      pointerId: event.pointerId,
+      from: index,
+      to: index,
+    };
+    lastY = event.clientY;
+    if (typeof requestAnimationFrame === 'function')
+      scrollFrame = requestAnimationFrame(scrollWhileDragging);
+  }
+  function dragMove(event: PointerEvent): void {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    lastY = event.clientY;
+    follow(lastY);
+  }
+  function stopDrag(): void {
+    if (scrollFrame && typeof cancelAnimationFrame === 'function')
+      cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+    drag = null;
+  }
+  function drop(event: PointerEvent): void {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const { id, from, to } = drag;
+    stopDrag();
+    const site = model.sites.find((item) => item.site_id === id);
+    if (site && to !== from) commit(site, to);
+  }
+  /** A cancelled drag (Escape, or the browser took the pointer) puts the step back. */
+  function cancelDrag(event: PointerEvent): void {
+    if (drag && event.pointerId === drag.pointerId) stopDrag();
   }
   function facilityOptions(site: PlannerSite, index: number): PlanFacilityV1[] {
     const location = site.body_ref
@@ -148,10 +410,25 @@
   </div>
   {#if !model.sites.length}<p class="plan-empty">
       Start with a Primary Port. Use + beside a body to choose a build.
+    </p>{:else}<p id="plan-order-hint" class="order-hint plan-muted">
+      Built and building sites count first, wherever they are in the list.
+      Planned sites count next, from the top down. To change their order, drag a
+      planned site by its handle, or select the handle and press the up or down
+      arrow, Home or End.
     </p>{/if}
-  <ol class="build-order-list">
+  <p class="plan-sr-only" aria-live="polite" aria-atomic="true">{moved}</p>
+  {#if visible.length}
+    <div class="build-order-head" aria-hidden="true">
+      <span class="head-number">#</span>
+      <span class="head-site">Build</span>
+      <span class="step-points">
+        <span>T2</span><span>T3</span><span>T2 after</span><span>T3 after</span>
+      </span>
+    </div>
+  {/if}
+  <ol class="build-order-list" class:dragging={drag !== null} bind:this={list}>
     {#each visible as site (site.site_id)}
-      {@const index = model.sites.indexOf(site)}
+      {@const index = shown.indexOf(site)}
       {@const step = steps.get(site.site_id)}
       {@const facility = facilityById.get(site.facility_id)}
       {@const locks = index === 0 ? primaryPortLocks(site) : null}
@@ -164,22 +441,66 @@
         class="build-step compact-step"
         class:selected={selectedSite === site.site_id}
         class:blocked={step?.result === 'BLOCKED'}
+        class:dragging={drag?.id === site.site_id}
         id={`plan-step-${site.site_id}`}
         data-plan-site={site.site_id}
         tabindex="-1"
       >
         <div class="step-title">
-          <span class="step-number">{index + 1}</span>
-          <h3 title={name(site)}>{name(site)}</h3>
-          {#if index === 0}<span class="plan-chip primary-label"
-              >Primary Port</span
-            >{/if}
-          <span
-            class="step-description plan-muted"
-            title={`${facility?.name ?? site.facility_id} · ${site.slot_kind} · ${locationName(site.body_ref)}`}
+          <span class="step-grip-cell"
+            >{#if index > 0 && site.status === 'planned'}<button
+                type="button"
+                class="step-grip"
+                data-step-grip
+                aria-label={`Reorder ${name(site)}`}
+                aria-describedby="plan-order-hint"
+                title="Drag to change the order, or use the arrow keys"
+                disabled={places.length < 2}
+                onpointerdown={(event) => startDrag(event, site, index)}
+                onpointermove={dragMove}
+                onpointerup={drop}
+                onpointercancel={cancelDrag}
+                onlostpointercapture={cancelDrag}
+                onkeydown={(event) => gripKey(event, site)}
+                ><svg
+                  viewBox="0 0 10 16"
+                  width="10"
+                  height="16"
+                  aria-hidden="true"
+                  focusable="false"
+                  fill="currentColor"
+                  >{#each [3, 8, 13] as y (y)}<circle
+                      cx="3"
+                      cy={y}
+                      r="1.3"
+                    /><circle cx="7" cy={y} r="1.3" />{/each}</svg
+                ></button
+              >{/if}</span
           >
-            {described(site)}
-          </span>
+          <span class="step-number">{index + 1}</span>
+          <span class="step-state" title={site.status}
+            ><PlanIcon kind={site.status} /><span class="plan-sr-only"
+              >{site.status}</span
+            ></span
+          >
+          <div class="step-site">
+            <h3 title={name(site)}>{name(site)}</h3>
+            {#if index === 0}<span class="plan-chip primary-label"
+                >Primary Port</span
+              >{/if}
+            <span
+              class="step-description plan-muted"
+              title={`${facility?.name ?? site.facility_id} · ${site.slot_kind} · ${locationName(site.body_ref)}`}
+            >
+              {described(site)}
+            </span>
+            {#if step}{#each TIERS as tier (tier)}{@const short = shortfall(
+                  step,
+                  tier,
+                )}{#if short !== null}<span class="step-shortfall" class:stale
+                    >{needs(short, tier)}</span
+                  >{/if}{/each}{/if}
+          </div>
           {#if !step}<span class="step-awaiting plan-muted"
               >Awaiting evaluation</span
             >{:else if !restatesStatus(site.status, step.result)}<span
@@ -190,52 +511,67 @@
             >{/if}
         </div>
         <div class="step-detail-row">
-          <div class="step-metrics">
-            <span class="step-state"
-              ><PlanIcon kind={site.status} /> {site.status}</span
+          {#if step}
+            <span
+              class="step-points step-budget"
+              class:stale={stale || drag !== null}
             >
-            {#if step}
-              <div class="step-budget" class:stale>
-                {#if step.cost_t2 > 0 || step.cost_t3 > 0}<span
-                    class="plan-chip"
-                    >Cost {step.cost_t2} T2 / {step.cost_t3} T3</span
-                  >{/if}
-                {#if step.reward_t2 > 0 || step.reward_t3 > 0}<span
-                    class="plan-chip"
-                    >Earns {step.reward_t2} T2 / {step.reward_t3} T3</span
-                  >{/if}
-                {#if step.counted_port_number !== null}<span class="plan-chip"
-                    >port #{step.counted_port_number}</span
-                  >{/if}
-                <span class:negative={step.t2_after < 0 || step.t3_after < 0}
-                  >After: {step.t2_after} T2 / {step.t3_after} T3</span
-                >
-              </div>
-            {/if}
-            <div class="step-actions">
-              <button
-                type="button"
-                aria-label={`Move up ${name(site)}`}
-                title={locks ? PRIMARY_PORT_PROTECTION : 'Move up'}
-                disabled={!canMoveSite(model, site.site_id, 'up')}
-                onclick={() => onmove(site.site_id, 'up')}
-                ><span aria-hidden="true">↑</span></button
-              >
-              <button
-                type="button"
-                aria-label={`Move down ${name(site)}`}
-                title={locks ? PRIMARY_PORT_PROTECTION : 'Move down'}
-                disabled={!canMoveSite(model, site.site_id, 'down')}
-                onclick={() => onmove(site.site_id, 'down')}
-                ><span aria-hidden="true">↓</span></button
-              >
-              <button
-                type="button"
-                aria-label={`Why? ${name(site)}`}
-                disabled={!step}
-                onclick={() => onwhy(site.site_id)}>Why?</button
-              >
-            </div>
+              {#if step.result === 'IGNORED'}<span class="plan-sr-only"
+                  >Not counted.</span
+                >{:else}
+                {#each TIERS as tier (tier)}
+                  {@const title = cellTitle(step, facility, tier)}
+                  <span
+                    class="step-cell"
+                    class:raised={raised(step, facility, tier)}
+                    class:short={shortfall(step, tier) !== null}
+                    data-tier={tier}
+                    {title}
+                    ><span aria-hidden="true">{pointsShown(step, tier)}</span
+                    ><span class="plan-sr-only"
+                      >{pointsSaid(step, tier)}{title ? ` ${title}.` : ''}</span
+                    ></span
+                  >
+                {/each}
+                {#each TIERS as tier (tier)}
+                  <span
+                    class="step-cell step-total"
+                    class:negative={after(step, tier) < 0}
+                    data-total={tier}
+                    ><span aria-hidden="true">{signed(after(step, tier))}</span
+                    ><span class="plan-sr-only"
+                      >Tier {tier} total after: {signed(
+                        after(step, tier),
+                      )}.</span
+                    ></span
+                  >
+                {/each}
+              {/if}
+            </span>
+          {/if}
+          <div class="step-actions">
+            <button
+              type="button"
+              aria-label={`Move up ${name(site)}`}
+              title={locks ? PRIMARY_PORT_PROTECTION : 'Move up'}
+              disabled={!canMoveSite(model, site.site_id, 'up')}
+              onclick={() => onmove(site.site_id, 'up')}
+              ><span aria-hidden="true">↑</span></button
+            >
+            <button
+              type="button"
+              aria-label={`Move down ${name(site)}`}
+              title={locks ? PRIMARY_PORT_PROTECTION : 'Move down'}
+              disabled={!canMoveSite(model, site.site_id, 'down')}
+              onclick={() => onmove(site.site_id, 'down')}
+              ><span aria-hidden="true">↓</span></button
+            >
+            <button
+              type="button"
+              aria-label={`Why? ${name(site)}`}
+              disabled={!step}
+              onclick={() => onwhy(site.site_id)}>Why?</button
+            >
           </div>
           <details class="step-edit">
             <summary aria-label={`Edit ${name(site)}`}
@@ -337,40 +673,132 @@
   {#if model.sites.length && !visible.length}<p>
       No builds match this filter.
     </p>{/if}
+  {#if evaluation && model.sites.length}
+    <p class="build-order-total" class:stale data-testid="build-order-total">
+      <span
+        >Total after the plan: <span
+          class:negative={evaluation.after_plan.t2 < 0}
+          >T2 {signed(evaluation.after_plan.t2)}</span
+        >
+        ·
+        <span class:negative={evaluation.after_plan.t3 < 0}
+          >T3 {signed(evaluation.after_plan.t3)}</span
+        ></span
+      >
+    </p>
+  {/if}
 </div>
 
+<svelte:window
+  onkeydown={(event) => {
+    if (drag && event.key === 'Escape') {
+      event.preventDefault();
+      stopDrag();
+    }
+  }}
+/>
+
 <style>
+  .build-order-pane {
+    /* The rows line up as columns, like a table, while there is room. */
+    container: build-order / inline-size;
+    --grip: 1.75rem;
+    --change: 2.75rem;
+    --cell: 2.75rem;
+    --points: calc(2 * var(--change) + 2 * var(--cell) + 0.75rem);
+    --order-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) 6rem var(--points)
+      6.5rem 2.5rem;
+  }
+  .order-hint {
+    margin: 0 0 0.35rem;
+    font-size: 0.7rem;
+    line-height: 1.35;
+  }
   .build-order-list {
     margin: 0;
   }
+  .build-order-list.dragging {
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grabbing;
+  }
+  .build-order-head,
   .compact-step {
     display: grid;
-    gap: 0.125rem;
-    border: 1px solid var(--line);
+    grid-template-columns: var(--order-columns);
+    align-items: center;
+    column-gap: 0.25rem;
+    row-gap: 0.125rem;
+    padding: 0.125rem 0.25rem;
+    border: 1px solid transparent;
+  }
+  .build-order-head {
+    color: var(--text-muted);
+    font-size: 0.65rem;
+    line-height: 1.2;
+  }
+  .head-number {
+    grid-column: 2;
+    text-align: center;
+  }
+  .head-site {
+    grid-column: 4;
+  }
+  .build-order-head .step-points {
+    grid-column: 6;
+  }
+  .compact-step {
+    border-color: var(--line);
     border-radius: var(--radius-sm);
-    margin-top: 0.25rem;
-    padding: 0.25rem;
+    margin-top: 0.125rem;
     scroll-margin-top: 0.5rem;
+    font-size: 0.7rem;
+    line-height: 1.25;
   }
   .build-step.selected {
     border-color: var(--neon);
   }
+  .build-step.dragging {
+    position: relative;
+    z-index: 1;
+    border-color: var(--neon);
+    background: var(--panel-raised);
+    box-shadow: var(--line-glow);
+  }
   .step-title,
-  .step-metrics,
-  .step-budget,
-  .step-actions,
-  .step-state,
-  .evaluation-value {
+  .step-detail-row {
+    display: contents;
+  }
+  .step-grip-cell {
+    grid-column: 1;
     display: flex;
+  }
+  .step-number {
+    grid-column: 2;
+    display: grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    justify-self: center;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .step-state {
+    grid-column: 3;
+    display: flex;
+    justify-content: center;
+  }
+  .step-site {
+    grid-column: 4;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem;
+    column-gap: 0.25rem;
     min-width: 0;
-    flex-wrap: nowrap;
   }
-  .step-title {
-    height: 1.5rem;
-  }
-  .step-title h3 {
+  .step-site h3 {
     flex: 0 1 auto;
     min-width: 2rem;
     margin: 0;
@@ -380,68 +808,70 @@
     font-size: 0.75rem;
     line-height: 1.2;
   }
-  .step-number {
-    display: grid;
-    place-items: center;
-    flex: 0 0 1.25rem;
-    height: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
-  }
   .primary-label {
     flex: 0 0 auto;
     color: var(--accent);
     font-size: 0.7rem;
   }
   .step-description {
-    flex: 1 1 5rem;
+    /* Where room is short the description is cut first; what is left of
+       the line goes on a second one rather than cutting the name. */
+    flex: 1 1 0;
+    min-width: 4rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.7rem;
+  }
+  .step-shortfall {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--danger);
+    font-weight: 700;
+    white-space: nowrap;
   }
   .evaluation-value,
   .step-awaiting {
-    flex: 0 0 auto;
-    margin-left: auto;
-    white-space: nowrap;
-    font-size: 0.7rem;
-  }
-  .step-detail-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: start;
+    grid-column: 5;
+    display: flex;
+    align-items: center;
     gap: 0.25rem;
-    min-width: 0;
-    font-size: 0.7rem;
-    line-height: 1.25;
-  }
-  .step-metrics {
-    min-height: 1.5rem;
-    flex-wrap: wrap;
-  }
-  .step-state {
-    text-transform: capitalize;
-    flex-shrink: 0;
-  }
-  .step-budget {
-    flex-wrap: wrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .step-budget > span {
+    justify-self: start;
+    max-width: 100%;
+    overflow: hidden;
     white-space: nowrap;
   }
-  .step-budget .plan-chip {
-    padding: 0.1rem 0.2rem;
-    font-size: inherit;
-    line-height: inherit;
+  .step-awaiting {
+    grid-column: 5 / 7;
+  }
+  .step-points {
+    grid-column: 6;
+    display: grid;
+    grid-template-columns: var(--change) var(--change) var(--cell) var(--cell);
+    column-gap: 0.25rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .step-points > :nth-child(3) {
+    border-left: 1px solid var(--line);
+  }
+  .step-cell {
+    white-space: nowrap;
+  }
+  .step-cell.raised {
+    color: var(--warn);
+    font-weight: 700;
+  }
+  .step-cell.short {
+    color: var(--danger);
+    font-weight: 700;
   }
   .step-actions {
-    margin-left: auto;
-    flex-shrink: 0;
+    grid-column: 7;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.25rem;
   }
+  .step-grip,
   .step-actions button,
   .step-edit summary {
     box-sizing: border-box;
@@ -458,15 +888,46 @@
     line-height: 1.25;
     cursor: pointer;
   }
+  .step-grip {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: grab;
+    /* A finger on the handle drags the row instead of scrolling the page. */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .step-grip:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    color: var(--text);
+  }
+  .step-grip:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  .build-order-list.dragging .step-grip {
+    cursor: grabbing;
+  }
   .step-edit {
+    grid-column: 8;
     min-width: 0;
+    justify-self: end;
   }
   .step-edit[open] {
     grid-column: 1 / -1;
+    justify-self: stretch;
   }
   .step-edit summary {
     position: relative;
     list-style: none;
+  }
+  .step-edit[open] > summary {
+    /* Open, it stays at the right, under where it was. */
+    display: flex;
+    margin-left: auto;
+    width: fit-content;
   }
   .step-edit summary::-webkit-details-marker {
     display: none;
@@ -490,24 +951,74 @@
   .step-edit select {
     width: 100%;
   }
-  @media (max-width: 480px) {
-    .step-title {
-      height: auto;
-      min-height: 1.5rem;
+  .build-order-total {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0.35rem 0 0;
+    /* Ends under the running totals. */
+    padding-right: calc(0.25rem + 1px + 6.5rem + 2.5rem + 0.5rem);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (pointer: coarse) {
+    .build-order-pane {
+      --grip: 2.25rem;
+    }
+    .step-grip {
+      min-width: 2.25rem;
+      min-height: 2.25rem;
+    }
+  }
+  /* Narrow: the figures, buttons and Edit go on a line under the name. */
+  @container build-order (max-width: 42rem) {
+    .compact-step,
+    .build-order-head {
+      --change: 2rem;
+      grid-template-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto;
+    }
+    .head-number,
+    .head-site {
+      display: none;
+    }
+    .build-order-head .step-points {
+      grid-column: 1 / -1;
+    }
+    .step-site {
       flex-wrap: wrap;
     }
-    .step-title h3 {
+    .step-site h3 {
       /* The name keeps the first line with its number and wraps rather than being cut. */
-      flex: 1 1 calc(100% - 2.5rem);
       white-space: normal;
       overflow-wrap: anywhere;
     }
     .step-description {
-      flex-basis: 100%;
+      flex: 0 1 auto;
       white-space: normal;
     }
-    .step-actions {
+    .step-shortfall {
       margin-left: 0;
+      white-space: normal;
+    }
+    .step-awaiting {
+      grid-column: 5;
+    }
+    .step-detail-row {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+    .step-actions {
+      margin-left: auto;
+    }
+    .step-edit[open] {
+      flex-basis: 100%;
+    }
+    .build-order-total {
+      justify-content: flex-start;
+      padding-right: 0;
     }
   }
 </style>

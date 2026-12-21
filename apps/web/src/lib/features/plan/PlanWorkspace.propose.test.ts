@@ -112,57 +112,66 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('asks the route with the plan the page keeps, and takes a proposed layout into it', async () => {
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
-  render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-  await fireEvent.click(
-    await screen.findByRole('button', { name: 'Propose builds' }),
-  );
-  await fireEvent.click(await screen.findByTestId('plan-propose-go'));
-  await screen.findByTestId('plan-propose-result');
-  // The page sent what the route was really asked with for this plan.
-  expect(vi.mocked(proposeV3Plan).mock.calls[0][0]).toEqual(
-    real.request as PlanProposeRequestV1,
-  );
-  expect(kept().sites).toHaveLength(50);
+// It renders the whole page for a real fifty-site plan, as the tests in
+// PlanWorkspace.sites.test.ts do, and took 5.35 s on a CI runner on
+// 21 December, past the default five seconds; it gets their time limit.
+const HEAVY = 20_000;
 
-  // The slider opens at the strongest layout: 79 new builds.
-  await fireEvent.click(screen.getByTestId('plan-propose-take'));
-  expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
-    '79 new builds taken into the plan.',
-  );
-  // The plan the page keeps now has them: the 24 planned sites that were
-  // set aside are gone, and the 79 follow what is built or being built.
-  const after = kept();
-  const strongest = answer.stops.at(-1)!;
-  expect(after.sites).toHaveLength(50 - 24 + 79);
-  expect(
-    after.sites.some((site) => answer.set_aside.includes(site.site_id)),
-  ).toBe(false);
-  expect(
-    after.sites
-      .slice(-79)
-      .map((site) => [
+it(
+  'asks the route with the plan the page keeps, and takes a proposed layout into it',
+  async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Propose builds' }),
+    );
+    await fireEvent.click(await screen.findByTestId('plan-propose-go'));
+    await screen.findByTestId('plan-propose-result');
+    // The page sent what the route was really asked with for this plan.
+    expect(vi.mocked(proposeV3Plan).mock.calls[0][0]).toEqual(
+      real.request as PlanProposeRequestV1,
+    );
+    expect(kept().sites).toHaveLength(50);
+
+    // The slider opens at the strongest layout: 79 new builds.
+    await fireEvent.click(screen.getByTestId('plan-propose-take'));
+    expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
+      '79 new builds taken into the plan.',
+    );
+    // The plan the page keeps now has them: the 24 planned sites that were
+    // set aside are gone, and the 79 follow what is built or being built.
+    const after = kept();
+    const strongest = answer.stops.at(-1)!;
+    expect(after.sites).toHaveLength(50 - 24 + 79);
+    expect(
+      after.sites.some((site) => answer.set_aside.includes(site.site_id)),
+    ).toBe(false);
+    expect(
+      after.sites
+        .slice(-79)
+        .map((site) => [
+          site.facility_id,
+          site.body_ref,
+          site.slot_kind,
+          site.status,
+        ]),
+    ).toEqual(
+      strongest.new_sites.map((site) => [
         site.facility_id,
         site.body_ref,
         site.slot_kind,
-        site.status,
+        'planned',
       ]),
-  ).toEqual(
-    strongest.new_sites.map((site) => [
-      site.facility_id,
-      site.body_ref,
-      site.slot_kind,
-      'planned',
-    ]),
-  );
-  expect(after.slots).toEqual(model.slots);
-  expect(
-    screen
-      .getAllByRole('tab', { name: 'Build order' })
-      .find((tab) => !tab.closest('[role="dialog"]')),
-  ).toHaveTextContent('(105)');
-  // The layouts were worked out for the plan as it was, and say so.
-  expect(await screen.findByTestId('plan-propose-stale')).toBeInTheDocument();
-  expect(screen.getByTestId('plan-propose-take')).toBeDisabled();
-});
+    );
+    expect(after.slots).toEqual(model.slots);
+    expect(
+      screen
+        .getAllByRole('tab', { name: 'Build order' })
+        .find((tab) => !tab.closest('[role="dialog"]')),
+    ).toHaveTextContent('(105)');
+    // The layouts were worked out for the plan as it was, and say so.
+    expect(await screen.findByTestId('plan-propose-stale')).toBeInTheDocument();
+    expect(screen.getByTestId('plan-propose-take')).toBeDisabled();
+  },
+  HEAVY,
+);

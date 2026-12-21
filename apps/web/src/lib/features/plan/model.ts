@@ -504,6 +504,61 @@ export function moveSite(
   return { ...model, sites };
 }
 
+/**
+ * The places in the list that hold a planned step, after the Primary Port.
+ * A planned step can move to any of them; built, building and demolished
+ * steps keep their places. The engine counts complete and building sites
+ * first, wherever they are, then the planned ones from the top down, so
+ * what a move changes is the order of the planned steps among themselves.
+ */
+export function plannedPlaces(model: PlannerModel): number[] {
+  return model.sites.flatMap((site, index) =>
+    index > 0 && site.status === 'planned' ? [index] : [],
+  );
+}
+
+export function canMoveSiteTo(
+  model: PlannerModel,
+  siteId: string,
+  toIndex: number,
+): boolean {
+  const index = model.sites.findIndex((site) => site.site_id === siteId);
+  return (
+    index > 0 &&
+    Number.isInteger(toIndex) &&
+    toIndex > 0 &&
+    model.sites[index]?.status === 'planned' &&
+    model.sites[toIndex]?.status === 'planned'
+  );
+}
+
+/**
+ * Moves a planned step to the place `toIndex`, which another planned step
+ * holds. The planned steps between close up; every other step stays where
+ * it is.
+ */
+export function moveSiteTo(
+  model: PlannerModel,
+  siteId: string,
+  toIndex: number,
+): PlannerModel {
+  if (!canMoveSiteTo(model, siteId, toIndex))
+    throw new Error(
+      'Only planned builds can change order. They move into the place of another planned build, and never above the Primary Port.',
+    );
+  const index = siteIndex(model, siteId);
+  if (index === toIndex) return model;
+  const places = plannedPlaces(model);
+  const order = places.map((place) => model.sites[place]);
+  const [moving] = order.splice(places.indexOf(index), 1);
+  order.splice(places.indexOf(toIndex), 0, moving);
+  const sites = [...model.sites];
+  places.forEach((place, position) => {
+    sites[place] = order[position];
+  });
+  return { ...model, sites };
+}
+
 export function isProtectedPrimary(
   model: PlannerModel,
   siteId: string,
