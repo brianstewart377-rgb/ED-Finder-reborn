@@ -719,9 +719,11 @@ describe('Plan task tabs', () => {
       render(PlanWorkspaceTestHost);
       await advance(0);
       expect(screen.queryByRole('tablist', { name: 'Plan tasks' })).toBeNull();
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Loading planner catalogue and system bodies',
-      );
+      // (The header's copy buttons have a status of their own, said when a
+      // copy is made, so the loading one is found by its words.)
+      expect(
+        screen.getByText(/Loading planner catalogue and system bodies/),
+      ).toHaveAttribute('role', 'status');
       expect(screen.queryByRole('tabpanel')).toBeNull();
 
       bodyRequest.resolve(bodyData);
@@ -1168,7 +1170,7 @@ describe('Review and DRAFT export', () => {
       'Import plan',
       'Abandon plan',
     ]);
-    // The header itself holds two things: Review & export, and this menu.
+    // The header itself holds Undo and Redo, Review & export, and this menu.
     const actions = document.querySelector('.plan-header-actions')!;
     expect(
       [
@@ -1176,7 +1178,7 @@ describe('Review and DRAFT export', () => {
           ':scope > button, :scope > details > summary',
         ),
       ].map((el) => el.textContent),
-    ).toEqual(['Review & export', 'More']);
+    ).toEqual(['Undo', 'Redo', 'Review & export', 'More']);
 
     // Closed, its choices are not shown; open, they are.
     const abandon = screen.getByRole('button', { name: 'Abandon plan' });
