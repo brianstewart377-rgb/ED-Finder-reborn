@@ -834,6 +834,15 @@ Raven's code, catalogue or numbers.
   hides empty bodies (remembered) or shows only, or hides, bodies with chosen
   features (landable, rings, signals, volcanism, terraformable, tidally
   locked, atmosphere). The browser remembers Bodies or Table.
+- A tidier System layout, closer to Raven's body map (21 December, from a look
+  over the page as a member): each body is one short line (name, marks, "+"
+  and slot counts), with its builds in a box beside it on a wide screen and
+  under it on a phone; every build is called by the same name everywhere
+  ("Military outpost", not "Military"); no mark means two things any more,
+  and "What the marks mean" lists all of them; the body card's heading says
+  what the body is; the system drawing is smaller, folds away (remembered),
+  and opens a body's card when a body in it is pressed. The page with a
+  fifty-site plan is a quarter shorter.
 - System stats in the Summary (21 December): see step P4 below.
 - Economies on the system layout (21 December). Every site in System layout has
   a small square in its economy's colour (a port: its strongest economy in the
