@@ -427,6 +427,17 @@
   background: var(--panel);
   box-shadow: var(--shadow-panel);
 }
+/* While System layout's own controls are held under the bar too
+   (SystemPane.svelte), the page keeps their height clear above whatever it
+   brings into view; the menu leaves that much room as well, or it would be
+   taller than what the page shows it in, and its foot would stay off screen. */
+:root:has(#plan-system-layout:not([hidden]) [data-system-controls])
+  .plan-more-panel {
+  max-height: calc(
+    100dvh - var(--plan-bar-height, 3.25rem) -
+      var(--plan-system-controls-height, 2.5rem) - 1.5rem
+  );
+}
 /* The choices come in three groups, set apart by a line. */
 .plan-more-group {
   display: grid;
