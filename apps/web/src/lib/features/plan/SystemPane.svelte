@@ -34,12 +34,23 @@
     strongestEconomies,
     type ChartSegment,
   } from './economy-presentation';
-  import { planCharts } from '$lib/persistence/stores';
+  import {
+    planCharts,
+    planHideEmptyBodies,
+    planSystemView,
+  } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
   import SlotEditor from './SlotEditor.svelte';
   import FacilityPicker from './FacilityPicker.svelte';
+  import SitesTable from './SitesTable.svelte';
   import SystemSchematic from './SystemSchematic.svelte';
   import { buildSchematic, drawnRefResolver } from './schematic';
+  import {
+    BODY_FEATURES,
+    filterBodyTree,
+    type BodyFeature,
+    type FeatureMatch,
+  } from './body-filter';
 
   let {
     bodies,
@@ -57,6 +68,8 @@
     onselectsite,
     onslot,
     onadd,
+    onupdate = () => {},
+    onremove = () => {},
   }: {
     bodies: PlanBodiesV1;
     model: PlannerModel;
@@ -81,6 +94,18 @@
       value: number | null,
     ) => void;
     onadd: (facility: PlanFacilityV1, ref: string) => boolean | void;
+    /** Changes a site from the table: the plan's own updateSite. */
+    onupdate?: (
+      id: string,
+      patch: Partial<
+        Pick<
+          PlannerSite,
+          'name' | 'status' | 'body_ref' | 'facility_id' | 'slot_kind'
+        >
+      >,
+    ) => void;
+    /** Removes a site from the table: the plan's own removeSite. */
+    onremove?: (id: string) => boolean | void;
   } = $props();
   let showNames = $state(true);
   planCharts.hydrate();
@@ -106,6 +131,53 @@
   // mobile keyboard is open; the panel must fit what the commander can see.
   let pickerMaxHeight = $state<number | null>(null);
   const tree = $derived(flattenBodyTree(buildBodyTree(bodies)));
+  // Bodies (the tree) or Table, and whether empty bodies are hidden: this
+  // browser's own choices, kept like Charts. The feature ticks are not kept.
+  planSystemView.hydrate();
+  planHideEmptyBodies.hydrate();
+  const systemView = $derived(
+    $planSystemView.value === 'table' ? 'table' : 'bodies',
+  );
+  const hideEmpty = $derived($planHideEmptyBodies.value === 'yes');
+  let ticked = $state<BodyFeature[]>([]);
+  let match = $state<FeatureMatch>('including');
+  let filterOpen = $state(false);
+  const filterId = `${id}-body-filter`;
+  const builtOn = $derived(new Set(model.sites.map((site) => site.body_ref)));
+  const shownTree = $derived(
+    filterBodyTree(tree, { features: ticked, match, hideEmpty }, (ref) =>
+      builtOn.has(ref),
+    ),
+  );
+  /** The body rows drawn: none while the table is shown. */
+  const bodyRows = $derived(systemView === 'table' ? [] : shownTree);
+  const filterCount = $derived(ticked.length + (hideEmpty ? 1 : 0));
+  function isShown(ref: string): boolean {
+    return shownTree.some((location) => location.body_ref === ref);
+  }
+  function tickFeature(feature: BodyFeature, on: boolean): void {
+    ticked = on
+      ? BODY_FEATURES.map((item) => item.key).filter(
+          (key) => key === feature || ticked.includes(key),
+        )
+      : ticked.filter((key) => key !== feature);
+  }
+  function showEveryBody(): void {
+    ticked = [];
+    planHideEmptyBodies.set('no');
+  }
+  /**
+   * Shows a body's row, for the Summary and Review when they point at a
+   * body: the body list comes back in place of the table, and a filter
+   * that hides the body is lifted (as Raven Colonial's body pills do).
+   */
+  export function showBody(ref: string): void {
+    if (systemView !== 'bodies') planSystemView.set('bodies');
+    if (!tree.some((location) => location.body_ref === ref) || isShown(ref))
+      return;
+    ticked = [];
+    if (!isShown(ref)) planHideEmptyBodies.set('no');
+  }
   const pickerLocation = $derived(
     tree.find((location) => location.body_ref === picker),
   );
@@ -323,6 +395,13 @@
   });
 
   $effect(() => {
+    // The table, or a filter that hides the body, takes its "+" away: the
+    // choices for that body close with it.
+    if (picker !== null && (systemView === 'table' || !isShown(picker)))
+      picker = null;
+  });
+
+  $effect(() => {
     const panel = pickerPanel;
     if (!panel) return;
     positionPicker();
@@ -480,27 +559,108 @@
   <div class="pane-heading">
     <h2 id="plan-system-title">System</h2>
     <div class="system-view-controls">
-      <button
-        type="button"
-        aria-pressed={showNames}
-        onclick={() => (showNames = !showNames)}
-        >{showNames ? 'Names and types' : 'Types only'}</button
+      <div
+        class="system-view-switch"
+        role="group"
+        aria-label="Show the system as"
       >
-      <label class="chart-choice"
-        >Charts:
-        <select
-          value={charts}
-          title="What the thin bar under a port shows"
-          onchange={(event) => planCharts.set(event.currentTarget.value)}
+        {#each [['bodies', 'Bodies'], ['table', 'Table']] as [value, label] (value)}<button
+            type="button"
+            aria-pressed={systemView === value}
+            title={value === 'table'
+              ? 'Every build in one table, to change many quickly'
+              : 'The bodies, with the builds on each'}
+            onclick={() => planSystemView.set(value)}>{label}</button
+          >{/each}
+      </div>
+      {#if systemView === 'bodies'}
+        <button
+          type="button"
+          aria-pressed={showNames}
+          onclick={() => (showNames = !showNames)}
+          >{showNames ? 'Names and types' : 'Types only'}</button
         >
-          {#each PLAN_CHART_CHOICES as choice (choice.value)}
-            <option value={choice.value}>{choice.label}</option>
-          {/each}
-        </select></label
-      >
+        <label class="chart-choice"
+          >Charts:
+          <select
+            value={charts}
+            title="What the thin bar under a port shows"
+            onchange={(event) => planCharts.set(event.currentTarget.value)}
+          >
+            {#each PLAN_CHART_CHOICES as choice (choice.value)}
+              <option value={choice.value}>{choice.label}</option>
+            {/each}
+          </select></label
+        >
+        <button
+          type="button"
+          class="filter-toggle"
+          aria-expanded={filterOpen}
+          aria-controls={filterOpen ? filterId : undefined}
+          title="Show only some bodies, by their features or their builds"
+          onclick={() => (filterOpen = !filterOpen)}
+          >Filter bodies{#if filterCount}<span class="plan-sr-only">,</span>
+            <span class="filter-count">{filterCount} on</span>{/if}</button
+        >
+      {/if}
     </div>
   </div>
-  <details class="plan-key">
+  {#if systemView === 'bodies' && filterOpen}
+    <div
+      id={filterId}
+      class="body-filter"
+      role="group"
+      aria-label="Filter bodies"
+    >
+      <label class="filter-hide-empty"
+        ><input
+          type="checkbox"
+          checked={hideEmpty}
+          onchange={(event) =>
+            planHideEmptyBodies.set(event.currentTarget.checked ? 'yes' : 'no')}
+        /> Hide empty bodies</label
+      >
+      <fieldset class="filter-features">
+        <legend>Body features</legend>
+        {#each BODY_FEATURES as feature (feature.key)}<label
+            ><input
+              type="checkbox"
+              checked={ticked.includes(feature.key)}
+              onchange={(event) =>
+                tickFeature(feature.key, event.currentTarget.checked)}
+            />
+            {feature.label}</label
+          >{/each}
+      </fieldset>
+      <fieldset class="filter-match">
+        <legend class="plan-sr-only">The ticked features</legend>
+        {#each [['including', 'Including matches'], ['excluding', 'Excluding matches']] as [value, label] (value)}<label
+            ><input
+              type="radio"
+              name={`${filterId}-match`}
+              {value}
+              checked={match === value}
+              onchange={() => (match = value as FeatureMatch)}
+            />
+            {label}</label
+          >{/each}
+        <button
+          type="button"
+          title="Untick every feature"
+          disabled={!ticked.length}
+          onclick={() => (ticked = [])}>Clear</button
+        >
+      </fieldset>
+      <p class="plan-muted filter-hint">
+        {match === 'including'
+          ? 'Only the bodies with every ticked feature are shown.'
+          : 'Every body with a ticked feature is left out.'}
+        While a feature is ticked the list is flat: moons are not set in under their
+        planets.
+      </p>
+    </div>
+  {/if}
+  <details class="plan-key" hidden={systemView === 'table'}>
     <summary>What the marks mean</summary>
     <dl>
       <div>
@@ -587,8 +747,30 @@
       {systemName}
     />
   {/if}
-  <ul class="plan-body-tree">
-    {#each tree as location (location.body_ref)}
+  {#if systemView === 'table'}
+    <SitesTable
+      {model}
+      {facilities}
+      locations={tree}
+      {bodies}
+      {systemName}
+      {evaluation}
+      {stale}
+      {selectedSite}
+      economy={(site) => siteEconomy(site, facilityById.get(site.facility_id))}
+      {onupdate}
+      {onremove}
+      {onselectsite}
+      onshowbodies={() => planSystemView.set('bodies')}
+    />
+  {:else if filterCount && shownTree.length}<p
+      class="plan-muted filter-status"
+      data-filter-status
+    >
+      Showing {shownTree.length} of {tree.length} bodies.
+    </p>{/if}
+  <ul class="plan-body-tree" hidden={systemView === 'table'}>
+    {#each bodyRows as location (location.body_ref)}
       {@const used = countLocationSlots(model, bodies, location.body_ref)}
       {@const slots = locationSlots(model, bodies, location.body_ref)}
       <li
@@ -685,14 +867,34 @@
     {/each}
   </ul>
   {#if !tree.length}<p>No bodies are recorded for this system.</p>{/if}
-  {#if nonCurrentSites.length}<h3 class="plan-muted">
+  {#if systemView === 'bodies' && tree.length && !shownTree.length}
+    <div class="plan-empty filter-empty" data-filter-empty>
+      {#if hideEmpty && !tree.some( (location) => builtOn.has(location.body_ref) )}
+        <p>
+          {model.sites.length
+            ? 'None of the bodies has a build on it yet.'
+            : 'There are no builds in this system yet.'}
+        </p>
+        <p class="plan-muted">Untick "Hide empty bodies" to see every body.</p>
+      {:else}
+        <p>No bodies match these filters.</p>
+        <p class="plan-muted">
+          {match === 'including'
+            ? 'Try "Excluding matches" to see the bodies without these features.'
+            : 'Try "Including matches", or untick a feature.'}
+        </p>
+      {/if}
+      <button type="button" onclick={showEveryBody}>Show every body</button>
+    </div>
+  {/if}
+  {#if systemView === 'bodies' && nonCurrentSites.length}<h3 class="plan-muted">
       No longer in the galaxy data
     </h3>
     {@render siteGroups(
       nonCurrentSites,
       'on locations no longer in the galaxy data',
     )}{/if}
-  {#if unplaced.length}<h3>Unplaced</h3>
+  {#if systemView === 'bodies' && unplaced.length}<h3>Unplaced</h3>
     <p class="plan-muted">
       Choose a recorded location in the build's edit row.
     </p>
@@ -779,6 +981,101 @@
   :global(.plan-workspace) .chart-choice select {
     padding: 0.2rem 0.4rem;
     font-size: 0.8rem;
+  }
+  /* Bodies or Table: two halves of one switch. */
+  .system-view-switch {
+    display: inline-flex;
+  }
+  :global(.plan-workspace) .system-view-switch button {
+    padding: 0.25rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  :global(.plan-workspace) .system-view-switch button:first-child {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  :global(.plan-workspace) .system-view-switch button:last-child {
+    margin-left: -1px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  :global(.plan-workspace) .filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.8rem;
+  }
+  :global(.plan-workspace) .filter-toggle[aria-expanded='true'] {
+    border-color: var(--neon);
+  }
+  .filter-count {
+    padding: 0 0.35rem;
+    border-radius: var(--radius-pill);
+    background: var(--neon-soft);
+    color: var(--neon-hi);
+    font-size: 0.7rem;
+  }
+  .body-filter {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0.4rem 0 0.6rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel-sunken);
+    font-size: 0.8rem;
+  }
+  .body-filter fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.9rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .body-filter legend {
+    margin-bottom: 0.2rem;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 650;
+  }
+  .body-filter label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+  }
+  .body-filter input {
+    accent-color: var(--neon);
+  }
+  .body-filter .filter-match {
+    padding-top: 0.4rem;
+    border-top: 1px solid var(--line);
+  }
+  :global(.plan-workspace) .filter-match button {
+    margin-left: auto;
+    padding: 0.2rem 0.6rem;
+  }
+  .filter-hint,
+  .filter-status {
+    margin: 0;
+    font-size: 0.75rem;
+  }
+  .filter-status {
+    margin-top: 0.35rem;
+  }
+  .filter-empty {
+    display: grid;
+    justify-items: start;
+    gap: 0.3rem;
+    margin: 0.6rem 0;
+  }
+  .filter-empty p {
+    margin: 0;
   }
   /* A build's economy, as on Raven Colonial: a small square in its colour. */
   .economy-square,

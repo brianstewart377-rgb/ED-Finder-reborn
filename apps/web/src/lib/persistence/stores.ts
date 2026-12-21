@@ -6,6 +6,8 @@ import {
   createPersistedStore,
   densityCodec,
   planChartsCodec,
+  planHideEmptyBodiesCodec,
+  planSystemViewCodec,
   expansionPlansCodec,
   fcCodec,
   generateSyncKey,
@@ -135,6 +137,20 @@ export const planCharts = createPersistedStore({
   key: PERSISTENCE_KEYS.planCharts,
   initial: () => 'main',
   codec: planChartsCodec,
+  crossTab: CROSS_TAB,
+});
+/** Whether Plan's System layout shows the bodies or a table of the builds. */
+export const planSystemView = createPersistedStore({
+  key: PERSISTENCE_KEYS.planSystemView,
+  initial: () => 'bodies',
+  codec: planSystemViewCodec,
+  crossTab: CROSS_TAB,
+});
+/** Whether Plan's body tree leaves out the bodies with no builds. */
+export const planHideEmptyBodies = createPersistedStore({
+  key: PERSISTENCE_KEYS.planHideEmptyBodies,
+  initial: () => 'no',
+  codec: planHideEmptyBodiesCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

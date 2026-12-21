@@ -199,6 +199,8 @@
     model.sites.length && evaluation ? evaluation[view] : null,
   );
   let selectedBody = $state<string | null>(null);
+  /** For showing a body's row when the Summary or Review points at it. */
+  let systemPane = $state<{ showBody: (ref: string) => void }>();
   let selectedSite = $state<string | null>(null);
   let whySite = $state<string | null>(null);
   let whyEconomy = $state<EconomyWhySelection | null>(null);
@@ -355,6 +357,7 @@
    * panel that would cover them, so it makes way. */
   async function addFromBodyCard(ref: string): Promise<void> {
     if (!wide) cardChoice = null;
+    systemPane?.showBody(ref);
     selectTab('system-layout');
     await tick();
     if (!active) return;
@@ -894,6 +897,7 @@
     kind?: 'orbital' | 'surface',
   ): Promise<void> {
     selectedBody = ref;
+    systemPane?.showBody(ref);
     selectTab('system-layout');
     await tick();
     if (!active) return;
@@ -1487,6 +1491,10 @@
         onslot={(ref, kind, value) =>
           change((current) => setSlotCount(current, ref, kind, value))}
         onadd={add}
+        onupdate={(id, patch) =>
+          change((current) => updateSite(current, id, patch))}
+        onremove={(id) => change((current) => removeSite(current, id))}
+        bind:this={systemPane}
       />
       <BuildOrder
         hidden={activeTab !== 'build-order'}

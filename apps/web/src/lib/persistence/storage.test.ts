@@ -72,6 +72,8 @@ describe('persistence compatibility', () => {
       'ed-finder:map-layers:v1',
       'ed-finder:find-guide-seen:v1',
       'ed-finder:plan-charts:v1',
+      'ed-finder:plan-system-view:v1',
+      'ed-finder:plan-hide-empty-bodies:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual(['ed_admin_token']);
   });
