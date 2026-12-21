@@ -779,6 +779,23 @@ small + in its row (the + stays on every body). Still to do, from a look at
 Raven's own screens: one toolbar, a card for the selected site, and the build
 order as a slide-out. Nothing is copied from Raven's code; ideas only.
 
+**Plan brought up to Raven Colonial's planner (from 21 December, asked for by
+the owner: the same features as Raven's planner, and its look and feel).** Each
+change is a small pull request of its own. Ideas only: nothing is copied from
+Raven's code, catalogue or numbers.
+
+- System stats in the Summary (21 December): see step P4 below.
+- Economies on the system layout (21 December). Every site in System layout has
+  a small square in its economy's colour (a port: its strongest economy in the
+  Now / After the plan view; a facility: the economy it gives out), and the
+  main port of each body has a thin bar of its economies under it. "Charts"
+  switches the bars to every port, to the market links (the strong and weak
+  links of each economy, one strong link drawn as wide as eight weak ones), or
+  off; the browser remembers the choice. The economy colours are now the hues
+  members know from Raven's planner (Agriculture lime, Extraction red, High
+  Tech cyan, Industrial yellow, Military magenta, Refinery orange, Tourism
+  purple), on Find and Inspect as well as Plan.
+
 | Step | What | State |
 |---|---|---|
 | P0 | Getting a plan into Plan, asked for on 2 December. (a) **Import from Raven** with no file: the member's browser asks Raven Colonial's site for the system once, when the button is pressed; an empty plan shows that button and how to get a file instead. (b) Plan lists the systems the member is building in (from Haul), the plans kept in the browser, and any system by name, and has "Choose another system"; beside a system's plan it shows the member's real construction sites there, how far along each is, and which step of the plan has its name, with a button to move that step on. The game does not say what a site is building, so a site is never added to the plan by itself | Built 2 December |
