@@ -826,6 +826,14 @@ Raven's code, catalogue or numbers.
   need information; and bodies whose slot counts are not known. Each line has
   a button for each step or body it is about, which shows it (six at most,
   then "+N more").
+- A sites table, and Filter bodies, as Raven's Table view and body filters
+  (21 December). "Bodies / Table" in the System heading switches to a table of
+  every build (step, body, name, facility, status, result, points, remove),
+  each edited in place with the Primary Port's locks, sorted by body, name,
+  facility or status; pressing a build's name opens its card. "Filter bodies"
+  hides empty bodies (remembered) or shows only, or hides, bodies with chosen
+  features (landable, rings, signals, volcanism, terraformable, tidally
+  locked, atmosphere). The browser remembers Bodies or Table.
 - System stats in the Summary (21 December): see step P4 below.
 - Economies on the system layout (21 December). Every site in System layout has
   a small square in its economy's colour (a port: its strongest economy in the

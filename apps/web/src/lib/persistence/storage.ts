@@ -24,6 +24,8 @@ export const PERSISTENCE_KEYS = {
   mapLayers: 'ed-finder:map-layers:v1',
   findGuideSeen: 'ed-finder:find-guide-seen:v1',
   planCharts: 'ed-finder:plan-charts:v1',
+  planSystemView: 'ed-finder:plan-system-view:v1',
+  planHideEmptyBodies: 'ed-finder:plan-hide-empty-bodies:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -44,6 +46,8 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.mapLayers,
   PERSISTENCE_KEYS.findGuideSeen,
   PERSISTENCE_KEYS.planCharts,
+  PERSISTENCE_KEYS.planSystemView,
+  PERSISTENCE_KEYS.planHideEmptyBodies,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1110,6 +1114,14 @@ export const planChartsCodec = rawStringCodec(
     value === 'all' ||
     value === 'links' ||
     value === 'none',
+);
+/** Plan's System layout shown as the body tree or as a table of builds. */
+export const planSystemViewCodec = rawStringCodec(
+  (value) => value === 'bodies' || value === 'table',
+);
+/** Whether Plan's body tree hides the bodies with no builds on them. */
+export const planHideEmptyBodiesCodec = rawStringCodec(
+  (value) => value === 'yes' || value === 'no',
 );
 
 function isRecord(value: unknown): value is JsonRecord {
