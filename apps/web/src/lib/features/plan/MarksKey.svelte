@@ -3,6 +3,7 @@
   // body's line and a build's line can show, in words. Each mark means one
   // thing on this page (✗ is Blocked; Demolished is a struck-out circle).
   import { ECONOMY_COLOURS, economyWords } from './economy-presentation';
+  import { BODY_COLOURS, BODY_KINDS, bodyKindWords } from './body-colours';
   import PlanIcon from './PlanIcon.svelte';
   import { resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
@@ -18,11 +19,12 @@
     else if (!entry.names.includes(words)) entry.names.push(words);
   }
 
+  // The mark, and how the build's name looks, for each status.
   const STATUS_MARKS = [
-    ['planned', 'Empty circle'],
-    ['building', 'Half-filled circle'],
-    ['complete', 'Filled circle'],
-    ['demolished', 'Struck-out circle'],
+    ['planned', 'Empty circle', 'its name in grey italics'],
+    ['building', 'Half-filled circle', 'its name in yellow'],
+    ['complete', 'Filled circle', null],
+    ['demolished', 'Struck-out circle', 'its name struck out'],
   ] as const;
   const RESULT_MARKS = [
     ['OK', 'Tick', "Plan's check finds nothing in its way."],
@@ -105,6 +107,36 @@
         shaded part.
       </dd>
     </div>
+    <div>
+      <dt>
+        <span
+          class="key-disc"
+          style:--body-colour={BODY_COLOURS.icy_body}
+          aria-hidden="true"
+        ></span><span class="plan-sr-only">Coloured circle</span>
+      </dt>
+      <dd>
+        The body, in the colour of its type. Rest the pointer on it for the type
+        in words; the body's card has it too.
+        <ul class="key-colours" aria-label="Body colours">
+          {#each BODY_KINDS as kind (kind)}
+            <li data-body-kind={kind}>
+              <span
+                class="key-disc"
+                class:dark={kind === 'black_hole'}
+                style:--body-colour={BODY_COLOURS[kind]}
+                aria-hidden="true"
+              ></span>
+              {bodyKindWords(kind)}
+            </li>
+          {/each}
+          <li data-body-kind="unknown">
+            <span class="key-disc unknown" aria-hidden="true"></span>
+            Not known
+          </li>
+        </ul>
+      </dd>
+    </div>
   </dl>
   <h3 class="key-group">On a build's line</h3>
   <dl>
@@ -128,12 +160,16 @@
       </dt>
       <dd>A surface build</dd>
     </div>
-    {#each STATUS_MARKS as [status, shape] (status)}
+    {#each STATUS_MARKS as [status, shape, look] (status)}
       <div>
         <dt>
           <PlanIcon kind={status} /><span class="plan-sr-only">{shape}</span>
         </dt>
-        <dd>{STATUS_LABELS[status]}</dd>
+        <dd>
+          <span class="key-status" data-status={status}
+            >{STATUS_LABELS[status]}</span
+          >{#if look}: {look}{/if}
+        </dd>
       </div>
     {/each}
     {#each RESULT_MARKS as [result, shape, words] (result)}
@@ -208,6 +244,37 @@
     border: 1px solid var(--bg-void);
     border-radius: 2px;
     background: var(--economy-colour, var(--text-muted));
+  }
+  /* A status's word, as a build's name looks at that status. */
+  .key-status {
+    color: var(--text);
+  }
+  .key-status[data-status='planned'] {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+  .key-status[data-status='building'] {
+    color: var(--warn);
+  }
+  .key-status[data-status='demolished'] {
+    color: var(--text-muted);
+    text-decoration: line-through;
+  }
+  .key-disc {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--body-colour, var(--neon));
+    border-radius: 50%;
+    background: var(--body-colour, var(--neon));
+    vertical-align: -0.05rem;
+  }
+  .key-disc.dark {
+    background: var(--bg-void);
+  }
+  .key-disc.unknown {
+    border: 1px dashed var(--text-muted);
+    background: var(--panel-raised);
   }
   .key-box {
     display: inline-block;

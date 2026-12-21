@@ -289,7 +289,7 @@ describe('one mark for one meaning', () => {
       // Step 7 is demolished; step 48 is planned and blocked.
       const demolished = tile('site-07');
       const blocked = tile('site-48');
-      expect(demolished).toHaveAccessibleName(/^Step 7, demolished, /);
+      expect(demolished).toHaveAccessibleName(/^Step 7, Demolished, /);
       expect(blocked).toHaveAccessibleName(/, Blocked$/);
       const statusMark = drawing(demolished.querySelector(':scope > svg'));
       const blockedMark = drawing(
@@ -362,7 +362,11 @@ describe('one mark for one meaning', () => {
         ]);
         // How far along it is.
         const status = drawing(line.querySelector(':scope > svg'));
-        expect(said(status)).toEqual([STATUS_LABELS[site.status]]);
+        // Its word, and how its name looks at that status.
+        expect(said(status)).toHaveLength(1);
+        expect(said(status)[0]).toMatch(
+          new RegExp(`^${STATUS_LABELS[site.status]}(: its name |$)`),
+        );
         seen.add(site.status);
         // Plan's check, on a planned build.
         const step = steps.get(site.site_id)!;
@@ -426,8 +430,11 @@ describe('the drawing of the system', () => {
           tree.some((moon) => moon.parent_ref === location.body_ref),
       )!;
       const moon = tree.find((item) => item.parent_ref === planet.body_ref)!;
+      // Its name, its type in the body card's words (body 10 is a gas
+      // giant), and its moons.
+      expect(planet.name).toBe(`${real.system_name} 10`);
       const button = within(toolbar).getByRole('button', {
-        name: new RegExp(`^${planet.name}, \\+\\d+ moons?: `),
+        name: new RegExp(`^${planet.name}, Gas giant, \\+\\d+ moons?: `),
       });
       await fireEvent.click(button);
       expect(given.onopenbody).toHaveBeenCalledExactlyOnceWith(planet.body_ref);
@@ -460,7 +467,8 @@ describe('the drawing of the system', () => {
       expect(bodyRow(empty.body_ref)).toBeNull();
       await fireEvent.click(
         within(screen.getByRole('toolbar')).getByRole('button', {
-          name: `${empty.name}: no builds`,
+          // Body 1, a high metal content world.
+          name: `${empty.name}, High metal content world: no builds`,
         }),
       );
       expect(bodyRow(empty.body_ref)).not.toBeNull();

@@ -1557,11 +1557,14 @@ describe('What a member does on the Plan page', () => {
     theSummary();
 
     // System layout as a table, a row for each build, and back to the bodies.
-    // The switch stays where it was pressed, in both views.
+    // The switch stays where it was pressed, in both views. (Pressed with the
+    // page at its top, where the controls are not yet held under the command
+    // bar, and without Cypress scrolling the page first.)
+    cy.scrollTo(0, 0);
     whereTheSwitchIs().then((before) => {
       cy.get('[role=group][aria-label="Show the system as"]')
         .contains('button', 'Table')
-        .click()
+        .click({ scrollBehavior: false })
         .should('have.attr', 'aria-pressed', 'true');
       whereTheSwitchIs().should('deep.equal', before);
     });
@@ -1575,10 +1578,11 @@ describe('What a member does on the Plan page', () => {
         'building',
       );
     });
+    cy.scrollTo(0, 0);
     whereTheSwitchIs().then((before) => {
       cy.get('[role=group][aria-label="Show the system as"]')
         .contains('button', 'Bodies')
-        .click()
+        .click({ scrollBehavior: false })
         .should('have.attr', 'aria-pressed', 'true');
       whereTheSwitchIs().should('deep.equal', before);
     });
@@ -1691,6 +1695,45 @@ describe('What a member does on the Plan page', () => {
       });
     // On a phone each body's box of builds is under the body.
     theBoxOf(PLANET_2, 'under');
+    // Every control of System layout is on the screen: what does not fit
+    // beside the Bodies / Table switch goes onto the next line, rather than
+    // off the side in a row that scrolls.
+    for (const name of ['Show names', 'Charts:', 'Filter bodies'])
+      cy.get('.system-heading')
+        .contains(name)
+        .should(([control]) => {
+          const at = control.getBoundingClientRect();
+          expect(at.width, `${name}: width`).to.be.greaterThan(0);
+          expect(at.left, `${name}: left edge`).to.be.at.least(0);
+          expect(at.right, `${name}: right edge`).to.be.at.most(
+            control.ownerDocument.documentElement.clientWidth,
+          );
+        });
+    // With a filter on, the page still does not slide sideways.
+    cy.contains('button', 'Filter bodies').click();
+    cy.contains('label', 'Hide empty bodies').find('input').check();
+    cy.contains('button', 'Filter bodies').should('contain.text', '1 on');
+    nothingScrollsSideways();
+    // The controls stay just under the command bar while the bodies scroll
+    // (this small plan is too short to scroll far), never under it.
+    cy.scrollTo('bottom');
+    cy.get('[data-system-controls]').should(([controls]) => {
+      const bar = controls.ownerDocument.querySelector<HTMLElement>(
+        '[data-plan-command-bar]',
+      )!;
+      const placed = getComputedStyle(controls);
+      expect(placed.position).to.equal('sticky');
+      expect(placed.top).to.equal(`${bar.offsetHeight}px`);
+      expect(
+        controls.getBoundingClientRect().top,
+        'top of the controls',
+      ).to.be.at.least(bar.getBoundingClientRect().bottom - 1);
+    });
+    cy.contains('label', 'Hide empty bodies').find('input').uncheck();
+    cy.contains('button', 'Filter bodies').click();
+    cy.get(
+      '[data-system-controls] [role=group][aria-label="Filter bodies"]',
+    ).should('not.exist');
     cy.get(`[data-plan-tile="${ADDED}"]`).should('be.visible').click();
     cy.get('[data-testid=plan-panel-site]')
       .should('be.visible')

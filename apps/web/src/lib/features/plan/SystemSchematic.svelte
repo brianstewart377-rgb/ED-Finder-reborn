@@ -1,5 +1,6 @@
 <script lang="ts">
   import { planSchematic } from '$lib/persistence/stores';
+  import { BODY_COLOURS, type BodyLook } from './body-colours';
   import { shortBodyName } from './locations';
   import type { SchematicItem } from './schematic';
 
@@ -8,6 +9,7 @@
     selectedRef = null,
     systemName = '',
     onselect = () => {},
+    looks = () => null,
   }: {
     items: SchematicItem[];
     /** The drawn item the selected body belongs to, if any. */
@@ -16,6 +18,8 @@
     systemName?: string;
     /** A body in the drawing was chosen: the body list shows its card. */
     onselect?: (ref: string) => void;
+    /** Each body's colour and type in words, as the body list draws it. */
+    looks?: (ref: string) => BodyLook | null;
   } = $props();
 
   const id = $props.id();
@@ -51,9 +55,27 @@
   function moonNote(count: number): string {
     return `+${count} ${count === 1 ? 'moon' : 'moons'}`;
   }
-  function label(item: SchematicItem): string {
-    return `${item.name}${item.moons ? `, ${moonNote(item.moons)}` : ''}: ${item.marker ?? 'no builds'}`;
+  /** The body's name, then its type, as its title says it. */
+  function title(item: SchematicItem): string {
+    const look = looks(item.body_ref);
+    return look ? `${item.name}, ${look.words}` : item.name;
   }
+  function label(item: SchematicItem): string {
+    return `${title(item)}${item.moons ? `, ${moonNote(item.moons)}` : ''}: ${item.marker ?? 'no builds'}`;
+  }
+  /** The key's circle: a few of the body colours side by side. */
+  const keyColours = `conic-gradient(${[
+    BODY_COLOURS.other_star,
+    BODY_COLOURS.icy_body,
+    BODY_COLOURS.water_world,
+    BODY_COLOURS.gas_giant,
+    BODY_COLOURS.rocky_body,
+  ]
+    .map(
+      (colour, at, all) =>
+        `${colour} ${(at / all.length) * 100}% ${((at + 1) / all.length) * 100}%`,
+    )
+    .join(', ')})`;
   /** Drawn size only hints at relative size; the drawing is not to scale. */
   function discSize(item: SchematicItem): number {
     if (item.kind === 'star') return 30;
@@ -103,7 +125,10 @@
     </span>
     {#if open}
       <span class="schematic-legend" aria-hidden="true">
-        <span><i class="legend-observed"></i> Observed body</span>
+        <span
+          ><i class="legend-observed" style:--key-colours={keyColours}></i> Body,
+          in the colour of its type</span
+        >
         <span><i class="legend-planned"></i> Planned facility</span>
       </span>
     {/if}
@@ -117,6 +142,7 @@
     >
       <ol class="schematic-line" bind:this={list}>
         {#each items as item, index (item.body_ref)}
+          {@const look = looks(item.body_ref)}
           <li
             class="schematic-item"
             class:selected={selectedRef === item.body_ref}
@@ -127,7 +153,7 @@
               class="schematic-body"
               aria-label={label(item)}
               aria-current={selectedRef === item.body_ref ? 'true' : undefined}
-              title={item.name}
+              title={title(item)}
               tabindex={item.body_ref === tabRef ? 0 : -1}
               onfocus={() => (focusRef = item.body_ref)}
               onkeydown={(event) => keydown(event, index)}
@@ -146,11 +172,19 @@
                 {/if}
               </span>
               <span class="schematic-disc-cell">
+                <!-- Coloured by the body's type, which the button's name
+                     and title say in words. -->
                 <span
                   class="schematic-disc"
-                  class:star={item.kind === 'star'}
+                  class:star={look ? look.star : item.kind === 'star'}
+                  class:dark={look?.dark}
                   class:belt={item.kind === 'belt'}
-                  style={`--disc-size: ${discSize(item)}px`}
+                  class:unknown={look && !look.belt && !look.colour}
+                  style:--disc-size={`${discSize(item)}px`}
+                  style:--body-colour={look?.colour}
+                  data-body-kind={look
+                    ? (look.kind ?? (look.belt ? 'belt' : 'unknown'))
+                    : undefined}
                 ></span>
               </span>
               <span class="schematic-name"
@@ -236,7 +270,7 @@
     vertical-align: -0.05rem;
   }
   .legend-observed {
-    background: var(--text);
+    background: var(--key-colours, var(--text));
   }
   .legend-planned {
     border: 1.5px dashed var(--neon);
@@ -331,6 +365,8 @@
     place-items: center;
     position: relative;
   }
+  /* Each body in the colour of its type, as in the body list
+     (body-colours.ts); its edge is the colour itself. */
   .schematic-disc {
     display: block;
     width: var(--disc-size);
@@ -338,20 +374,33 @@
     border-radius: var(--radius-pill);
     background: radial-gradient(
       circle at 30% 25%,
-      var(--neon),
-      var(--line-strong) 65%,
-      var(--panel-sunken)
+      color-mix(in srgb, var(--body-colour, var(--neon)) 55%, var(--text)),
+      var(--body-colour, var(--neon)) 55%,
+      color-mix(in srgb, var(--body-colour, var(--neon)) 60%, var(--bg-void))
     );
-    border: 1px solid var(--neon);
+    border: 1px solid var(--body-colour, var(--neon));
   }
   .schematic-disc.star {
     background: radial-gradient(
       circle at 35% 30%,
-      var(--warn),
-      var(--accent-hi) 50%,
-      var(--accent)
+      var(--text),
+      var(--body-colour, var(--accent-hi)) 45%,
+      color-mix(in srgb, var(--body-colour, var(--accent)) 75%, var(--bg-void))
     );
-    border-color: var(--accent-hi);
+    border-color: var(--body-colour, var(--accent-hi));
+    box-shadow: 0 0 6px
+      color-mix(in srgb, var(--body-colour, var(--accent)) 60%, transparent);
+  }
+  .schematic-disc.dark {
+    background: radial-gradient(
+      circle,
+      var(--bg-void) 55%,
+      color-mix(in srgb, var(--body-colour) 70%, var(--bg-void))
+    );
+  }
+  .schematic-disc.unknown {
+    background: var(--panel-raised);
+    border: 1px dashed var(--text-muted);
   }
   .schematic-disc.belt {
     background: repeating-radial-gradient(
