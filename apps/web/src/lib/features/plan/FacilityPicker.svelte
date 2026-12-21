@@ -11,7 +11,11 @@
   import { facilityFitsLocation, type PlannerLocation } from './locations';
   import { toPlanRequest, MAX_SITES, type PlannerModel } from './model';
   import { evaluatePlanPreview } from './preview';
-  import { CONTRIBUTION_LABELS, economyPercent } from './economy-presentation';
+  import {
+    CONTRIBUTION_LABELS,
+    economyPercent,
+    economyWords,
+  } from './economy-presentation';
   import {
     facilityKind,
     facilityName,
@@ -31,7 +35,7 @@
     statShortWords,
     statWords,
   } from './picker-details';
-  import { previewReasonLabel, resultLabel } from './presentation';
+  import { PLAN_WORDS, resultLabel, stepReasonLabel } from './presentation';
   import FacilityTable from './FacilityTable.svelte';
 
   let {
@@ -443,7 +447,9 @@
       aria-expanded={comparing}
       onclick={() => (comparing = true)}>Compare all</button
     >
-    <button type="button" onclick={onclose}>Close picker</button>
+    <button type="button" aria-label="Close picker" onclick={onclose}
+      >{PLAN_WORDS.close}</button
+    >
   </div>
   {#if comparing}
     <FacilityTable
@@ -721,7 +727,7 @@
               {requirement.text}
             </p>
           {/each}
-          <h5>What it adds to the system</h5>
+          <h5>What it adds</h5>
           <dl class="preview-stats">
             {#each facilityStats(selected) as stat (stat.key)}
               <div>
@@ -739,9 +745,11 @@
             </ul>
           {/if}
           {#if preview}
-            <p>Plan check: {resultLabel[preview.result]}</p>
+            <p data-preview-result={preview.result}>
+              {resultLabel[preview.result]}
+            </p>
             {#each preview.reasons as reason, index (index)}<p>
-                {previewReasonLabel(reason)}
+                {stepReasonLabel(preview, reason)}
               </p>{/each}
           {/if}
           <h5>Economy and links after adding</h5>
@@ -756,12 +764,13 @@
                   </p>{/if}
                 {#each port.economies as economy (economy.name)}
                   <p>
-                    {economy.name}{port.site_id === `preview-${selected.id}`
+                    {economyWords(economy.name)}{port.site_id ===
+                    `preview-${selected.id}`
                       ? `: ${economyPercent(economy.strength)}`
                       : ''}
                   </p>
                   <ul
-                    aria-label={`${economy.name} contributions to ${siteName(port.site_id)}`}
+                    aria-label={`${economyWords(economy.name)} contributions to ${siteName(port.site_id)}`}
                   >
                     {#each economy.items as item, index (index)}
                       <li>

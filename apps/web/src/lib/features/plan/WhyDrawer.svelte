@@ -4,7 +4,17 @@
     isTopmostPopout,
     registerPopout,
   } from '$lib/components/popout-stack';
-  import { reasonLabels } from './presentation';
+  import { economyWords } from './economy-presentation';
+  import { facilityName } from './facility-names';
+  import {
+    earnsWhenFinished,
+    portNumberWords,
+    PORT_NUMBER_TITLE,
+    reasonLabels,
+    stepReasonLabel,
+    whenFinishedWords,
+  } from './presentation';
+  import { STATUS_LABELS } from './site-card';
 
   type Props = {
     step?: PlanStepV1;
@@ -42,10 +52,34 @@
     COUNTED: '● Counted',
     IGNORED: '– Ignored',
   };
+  /** A finished, building or demolished step is said by its status, as
+   * everywhere else on the page; "Counted" says nothing more. */
+  function resultWords(item: PlanStepV1): string {
+    if (item.result === 'COUNTED' || item.result === 'IGNORED') {
+      const status = STATUS_LABELS[item.status as keyof typeof STATUS_LABELS];
+      if (status)
+        return `${item.status === 'building' ? '◐' : item.status === 'demolished' ? '–' : '●'} ${status}`;
+    }
+    return labels[item.result];
+  }
+  const facility = $derived(
+    step ? facilities.find((item) => item.id === step.facility_id) : undefined,
+  );
+  /** The step's name: a facility's as the picker calls it ("Military
+   * outpost"), where the page gave the catalogue's bare name. */
+  const title = $derived(
+    step && !economy && facility && name === facility.name
+      ? facilityName(facility, facilities)
+      : name,
+  );
+  const finished = $derived(
+    step && !economy ? earnsWhenFinished(step, facility) : null,
+  );
   const focusableSelector =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
   function reasonText(reason: string): string {
+    if (step && reasonLabels[reason]) return stepReasonLabel(step, reason);
     if (reasonLabels[reason]) return reasonLabels[reason];
     if (!/^[A-Z][A-Z0-9_]+$/.test(reason)) return reason;
     const words = reason.toLowerCase().replaceAll('_', ' ');
@@ -140,7 +174,8 @@
           {economy ? 'Why this economy?' : 'Why this step?'}
         </p>
         <h2 id={`${id}-title`}>
-          {#if economy}{name} · {economy.name}{:else}Step {index + 1}: {name}{/if}
+          {#if economy}{name} · {economyWords(economy.name)}{:else}Step {index +
+              1}: {title}{/if}
         </h2>
       </div>
       <button type="button" aria-label="Close why panel" onclick={close}
@@ -152,7 +187,7 @@
       </p>{/if}
     {#if step && !economy}
       <p class="result" class:stale class:blocked={step.result === 'BLOCKED'}>
-        {labels[step.result]}
+        {resultWords(step)}
       </p>
       {#if step.reasons.length > 0}
         <ul class="reasons" class:stale aria-label="Reasons">
@@ -192,8 +227,16 @@
           >
         </tbody>
       </table>
+      {#if finished}
+        <p class:stale data-why-later>
+          It earns {whenFinishedWords(finished)}. “After the plan” counts these
+          points already; this table does not yet.
+        </p>
+      {/if}
       {#if step.counted_port_number !== null}
-        <p class:stale>Port #{step.counted_port_number}</p>
+        <p class:stale title={PORT_NUMBER_TITLE}>
+          {portNumberWords(step.counted_port_number)}
+        </p>
       {/if}
 
       {#if step.payers.length > 0}
@@ -205,15 +248,16 @@
           </p>
           <ul class="payers">
             {#each step.payers as facilityId (facilityId)}
-              {@const facilityName =
-                facilities.find((facility) => facility.id === facilityId)
-                  ?.name ?? facilityId}
+              {@const payer = facilities.find((item) => item.id === facilityId)}
+              {@const payerName = payer
+                ? facilityName(payer, facilities)
+                : facilityId}
               <li>
-                <span>{facilityName}</span>
+                <span>{payerName}</span>
                 <button
                   type="button"
                   disabled={!canInsert}
-                  aria-label={`Add ${facilityName} before this step`}
+                  aria-label={`Add ${payerName} before this step`}
                   onclick={() => oninsert(facilityId)}
                   >Add before this step</button
                 >

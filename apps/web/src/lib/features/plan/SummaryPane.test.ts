@@ -365,7 +365,7 @@ describe('needs attention', () => {
     expect(slot).toHaveAccessibleName('Step 36: Space Farm');
     expect(slot).toHaveAccessibleDescription('No free slot on its body:');
     expect(shownText(slot)).toBe('36 Space Farm');
-    const points = within(line('Not enough Tier 2 points:')).getByRole(
+    const points = within(line('Needs more Tier 2 points:')).getByRole(
       'button',
     );
     expect(points).toHaveAccessibleName('Step 47: Asteroid Base, needs 3 more');
@@ -400,7 +400,9 @@ describe('needs attention', () => {
     await fireEvent.click(body);
     expect(onbody).toHaveBeenCalledExactlyOnceWith('2485992071094806041');
     await fireEvent.click(
-      within(line('2 bodies have builds with unknown slot counts:')).getByRole(
+      // The main star has a surface build too, but a star has no surface
+      // slots to know: the plan's check says what is wrong with that build.
+      within(line('1 body has builds with unknown slot counts:')).getByRole(
         'button',
         { name: '12' },
       ),
@@ -426,8 +428,8 @@ describe('needs attention', () => {
     ]);
     // A line of six or fewer has nothing more to show.
     expect(
-      within(line('Not enough Tier 2 points:')).queryByRole('button', {
-        name: /^\+\d+ more$/,
+      within(line('Needs more Tier 2 points:')).queryByRole('button', {
+        name: /more$/,
       }),
     ).toBeNull();
     await fireEvent.click(

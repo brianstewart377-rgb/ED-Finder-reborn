@@ -127,20 +127,25 @@ describe('build order rows', () => {
     const [complete, building, planned, demolished] = [
       ...container.querySelectorAll<HTMLElement>('[data-plan-site]'),
     ];
-    // The row says Complete, so "Counted" is not said again.
-    expect(complete.querySelector('.step-state')).toHaveTextContent('complete');
-    expect(complete.querySelector('.evaluation-value')).toBeNull();
-    // Still being built is counted but not finished, so that is kept.
-    expect(building.querySelector('.evaluation-value')).toHaveTextContent(
-      'Counted',
+    // The row says Finished, so "Counted" is not said again.
+    expect(complete.querySelector('.step-state')).toHaveTextContent('Finished');
+    expect(complete.querySelector('.step-state')).toHaveAttribute(
+      'title',
+      'Finished',
     );
+    expect(complete.querySelector('.evaluation-value')).toBeNull();
+    // Nor on one being built: "Being built" already says it is counted.
+    expect(building.querySelector('.step-state')).toHaveTextContent(
+      'Being built',
+    );
+    expect(building.querySelector('.evaluation-value')).toBeNull();
     // Whether a planned build can go ahead is the point of the label.
     expect(planned.querySelector('.evaluation-value')).toHaveTextContent(
       'Blocked',
     );
     // The row says Demolished, so "Ignored" is not said again.
     expect(demolished.querySelector('.step-state')).toHaveTextContent(
-      'demolished',
+      'Demolished',
     );
     expect(demolished.querySelector('.evaluation-value')).toBeNull();
   });
@@ -152,10 +157,10 @@ describe('build order rows', () => {
     });
     const description = container.querySelector('.step-description')!;
     expect(description.textContent).not.toContain('Primary Outpost');
-    expect(description.textContent).toMatch(/^\s*orbital · /);
+    expect(description.textContent).toMatch(/^\s*Orbital · /);
     // The tooltip still has all of it.
     expect(description.getAttribute('title')).toMatch(
-      /^Primary Outpost · orbital · /,
+      /^Primary Outpost · Orbital · /,
     );
   });
 });
@@ -265,7 +270,7 @@ describe('build order facility editing', () => {
   });
 
   it.each([
-    { facility_id: 'surface-port', name: 'Surface Port' },
+    { facility_id: 'surface-port', name: 'Surface Port · T1' },
     { facility_id: 'unknown-port', name: 'unknown-port' },
   ])(
     'keeps the disabled invalid-current-value option for $facility_id',
@@ -282,7 +287,7 @@ describe('build order facility editing', () => {
       expect(select).toHaveValue(facility_id);
       expect(
         within(select).getByRole('option', {
-          name: `${name} — choose a valid facility`,
+          name: `${name} — choose one that fits`,
         }),
       ).toBeDisabled();
       expect(optionValues(select)).toEqual([
@@ -352,7 +357,7 @@ describe('build order facility editing', () => {
       const locationLabel = `${location.name.slice(fixture.systemName.length + 1)} (${label})`;
 
       expect(container.querySelector('.step-description')).toHaveTextContent(
-        `Primary Outpost · orbital · ${locationLabel}`,
+        `Primary Outpost · Orbital · ${locationLabel}`,
       );
       await fireEvent.click(screen.getByLabelText('Edit Colony site 1'));
       const bodySelect = screen.getByRole('combobox', {
@@ -524,20 +529,23 @@ describe('build order points columns', () => {
     expect(tierCell('site-26', 2)).toHaveClass('short');
     expect(tierCell('site-26', 2)).toHaveAttribute(
       'title',
-      'Needs +1 Tier 2 point',
+      'Needs 1 more Tier 2 point',
+    );
+    expect(tierCell('site-26', 2)).toHaveTextContent(
+      'Costs 1 Tier 2 point. Needs 1 more Tier 2 point.',
     );
     expect(tierCell('site-26', 3)).not.toHaveClass('short');
     expect(row('site-26').querySelector('.step-shortfall')).toHaveTextContent(
-      'Needs +1 Tier 2 point',
+      /^Needs 1 more Tier 2 point$/,
     );
     // site-48 has 6 Tier 3 points and its raised price is 18.
     expect(tierCell('site-48', 3)).toHaveClass('short');
     expect(tierCell('site-48', 3)).toHaveAttribute(
       'title',
-      'Needs +12 Tier 3 points. Higher price: this would be the 4th extra big port',
+      'Needs 12 more Tier 3 points. Higher price: this would be the 4th extra big port',
     );
     expect(row('site-48').querySelector('.step-shortfall')).toHaveTextContent(
-      'Needs +12 Tier 3 points',
+      /^Needs 12 more Tier 3 points$/,
     );
     // Only the six blocked steps say so; the others are not marked.
     expect(
@@ -568,6 +576,141 @@ describe('build order points columns', () => {
     expect(screen.queryByTestId('build-order-total')).not.toBeInTheDocument();
     expect(row('site-17')).toHaveTextContent('Awaiting evaluation');
     expect(row('site-17').querySelector('.step-points')).toBeNull();
+  });
+});
+
+describe('a step being built', () => {
+  it('shows, muted, what it will earn once finished, so each column adds up to the total after the plan', () => {
+    const { container } = renderReal();
+    // site-13, a Security Station being built: it has cost its Tier 2
+    // point, and earns its Tier 3 point once finished (the catalogue's).
+    // The plan check counts that point in "After the plan" but not on the
+    // step, so its running totals stay as they are.
+    expect(shownPoints('site-13')).toEqual(['−1', '+1', '−4', '6']);
+    expect(tierCell('site-13', 3).querySelector('.later')).toHaveTextContent(
+      /^\+1$/,
+    );
+    expect(tierCell('site-13', 2).querySelector('.later')).toBeNull();
+    expect(tierCell('site-13', 3)).toHaveAttribute(
+      'title',
+      '+1 T3 when finished: counted in the total after the plan',
+    );
+    expect(tierCell('site-13', 3)).toHaveTextContent(
+      'Earns 1 Tier 3 point when finished, counted in the total after the plan.',
+    );
+    expect(row('site-13').querySelector('[data-step-later]')).toHaveTextContent(
+      /^\+1 T3 when finished$/,
+    );
+    // site-15, a Scientific outpost being built, earns a Tier 2 point.
+    expect(shownPoints('site-15')).toEqual(['+1', '0', '−5', '6']);
+    expect(row('site-15').querySelector('[data-step-later]')).toHaveTextContent(
+      /^\+1 T2 when finished$/,
+    );
+    // Only the five steps being built say so.
+    expect(
+      [...container.querySelectorAll('[data-step-later]')].map(
+        (item) => item.closest('li')!.dataset.planSite,
+      ),
+    ).toEqual(['site-13', 'site-14', 'site-15', 'site-16', 'site-27']);
+    // Down each column, every step the plan counts (not a blocked or a
+    // demolished one) adds up to the total after the plan.
+    const sums = { 2: 0, 3: 0 };
+    for (const item of container.querySelectorAll<HTMLElement>(
+      'li[data-plan-site]:not(.blocked)',
+    ))
+      for (const tier of [2, 3] as const) {
+        const cell = item.querySelector(
+          `[data-tier="${tier}"] > [aria-hidden="true"]`,
+        );
+        for (const part of cell?.textContent?.split(' ') ?? [])
+          sums[tier] += Number(part.replace('\u2212', '-'));
+      }
+    expect(sums).toEqual({
+      2: evaluation.after_plan.t2,
+      3: evaluation.after_plan.t3,
+    });
+    expect(screen.getByTestId('build-order-total')).toHaveTextContent(
+      /T2 5 · T3 6$/,
+    );
+  });
+
+  it('says nothing to come for a finished or a planned step', () => {
+    renderReal();
+    for (const id of ['site-04', 'site-17', 'site-26'])
+      expect(row(id).querySelector('[data-step-later], .later')).toBeNull();
+  });
+});
+
+describe('the words of a row', () => {
+  it('says each status as the site card and the table do, in its mark and in Edit', async () => {
+    renderReal();
+    for (const [id, words] of [
+      ['site-02', 'Finished'],
+      ['site-13', 'Being built'],
+      ['site-17', 'Planned'],
+      ['site-07', 'Demolished'],
+    ]) {
+      const mark = row(id).querySelector('.step-state')!;
+      expect(mark).toHaveAttribute('title', words);
+      expect(mark).toHaveTextContent(words);
+    }
+    await fireEvent.click(row('site-13').querySelector('.step-edit summary')!);
+    const status = screen.getByRole('combobox', { name: 'Status for step 13' });
+    expect(status).toHaveValue('building');
+    expect(
+      within(status)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Planned', 'Being built', 'Finished', 'Demolished']);
+    // The body is called Body, as on the card and in the table.
+    const body = screen.getByRole('combobox', { name: 'Body for step 13' });
+    expect(body.closest('label')!.firstChild!.textContent!.trim()).toBe('Body');
+  });
+
+  it('names a facility as the picker does, where the catalogue has more than one of a name', async () => {
+    renderReal();
+    // The catalogue has three facilities called "Military".
+    expect(row('site-03').querySelector('h3')).toHaveTextContent(
+      /^Military outpost$/,
+    );
+    expect(row('site-02').querySelector('h3')).toHaveTextContent(
+      /^Scientific outpost$/,
+    );
+    expect(row('site-03').querySelector('.step-description')).toHaveAttribute(
+      'title',
+      `Military outpost · Orbital · ${realPlan.system_name}`,
+    );
+    await fireEvent.click(row('site-04').querySelector('.step-edit summary')!);
+    const facility = screen.getByRole('combobox', {
+      name: 'Facility for step 4',
+    });
+    expect(facility).toHaveDisplayValue('Coriolis · T2');
+    expect(
+      within(facility).getByRole('option', { name: 'Military outpost · T1' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Remove Coriolis')).toHaveTextContent(
+      'Remove build',
+    );
+  });
+
+  it('counts builds, the word the rest of the page uses', () => {
+    renderReal();
+    expect(
+      document.querySelector('#plan-build-order .pane-heading span'),
+    ).toHaveTextContent(/^50 builds$/);
+  });
+
+  it('names each of its figures, for a phone, where the column names are far up the list', () => {
+    renderReal();
+    // Shown only where the list is narrow (a container query), before each
+    // figure: "T2 −1  T3 +2  after 2 / −7".
+    expect(
+      [
+        ...row('site-17').querySelectorAll<HTMLElement>(
+          '.step-cell > [aria-hidden="true"]',
+        ),
+      ].map((cell) => `${cell.dataset.label} ${cell.textContent}`),
+    ).toEqual(['T2 −1', 'T3 +2', 'after 2', '/ −7']);
   });
 });
 

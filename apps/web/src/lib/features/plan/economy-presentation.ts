@@ -66,20 +66,27 @@ export function economyTotal(economies: EconomyV1[]): number {
   return economies.reduce((total, economy) => total + economy.strength, 0);
 }
 
+/**
+ * How an economy changes with the plan, in a few words: "Up 30 after the
+ * plan" beside its Now figure, "Up 30 from now" beside its figure after the
+ * plan (the figures are per cent, so 40% to 70% is up 30). Nothing for a
+ * change of 5 or less.
+ */
 export function economyChange(
   name: string,
   now: EconomyV1[],
   after: EconomyV1[],
+  view: 'now' | 'after_plan' = 'now',
 ): string | null {
   const before = now.find((economy) => economy.name === name);
   const next = after.find((economy) => economy.name === name);
-  if (!before && next) return 'Appears after plan';
-  if (before && !next) return 'Disappears after plan';
+  if (!before && next) return 'Appears after the plan';
+  if (before && !next) return 'Disappears after the plan';
   if (!before || !next) return null;
   const change = (next.strength - before.strength) * 100;
   // Ignore only floating point noise at the documented strict threshold.
   if (Math.abs(change) <= ECONOMY_CHANGE_THRESHOLD + 1e-9) return null;
-  return `${change > 0 ? 'Increases' : 'Decreases'} by ${numberFormat.format(Math.abs(change))} percentage points`;
+  return `${change > 0 ? 'Up' : 'Down'} ${numberFormat.format(Math.abs(change))} ${view === 'now' ? 'after the plan' : 'from now'}`;
 }
 
 export function economyRuleIds(

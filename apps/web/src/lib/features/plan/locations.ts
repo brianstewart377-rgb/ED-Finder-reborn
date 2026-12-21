@@ -25,6 +25,10 @@ export function isBeltCluster(body: PlanSystemBodyV1): boolean {
   return body.body_type?.toLowerCase().replace(/[_-]/g, ' ') === 'belt cluster';
 }
 
+function isStar(body: PlanSystemBodyV1): boolean {
+  return body.body_type?.trim().toLowerCase() === 'star';
+}
+
 function isBarycentre(body: PlanSystemBodyV1): boolean {
   return ['barycentre', 'barycenter'].includes(
     body.body_type?.toLowerCase() ?? '',
@@ -123,7 +127,10 @@ export function resolvePlanLocations(data: PlanBodiesV1): PlannerLocation[] {
         name: body.name,
         parent_ref: visibleParent(body.direct_parent_body_id, body.body_id),
         kind: 'body',
-        is_landable: body.is_landable,
+        // A star is never landed on, so it has no surface slots, even where
+        // the galaxy data leaves "landable" empty for it: its surface count
+        // is never shown as unknown.
+        is_landable: isStar(body) ? false : body.is_landable,
         has_rings: body.has_rings,
         radius_km: body.radius_km,
         body,

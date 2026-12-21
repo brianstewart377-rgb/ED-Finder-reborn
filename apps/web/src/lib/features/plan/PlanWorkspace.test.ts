@@ -1356,7 +1356,10 @@ describe('Review and DRAFT export', () => {
         'Prediction-only surface slots: Test System A 1',
       );
       expect(review).toHaveTextContent('Missing body data: Test System A 2');
-      expect(review).toHaveTextContent('Blocked build: Primary port');
+      // The Summary's "Needs attention" lines, the same ones.
+      expect(review).toHaveTextContent(
+        'Needs more Tier 2 points: Step 1: Primary port, needs 3 more',
+      );
       expect(review).not.toHaveTextContent(/eligible|approved|ready to build/i);
       if (action === 'Close')
         await fireEvent.click(
@@ -1461,7 +1464,7 @@ describe('Review and DRAFT export', () => {
     await advance(300);
     const review = await openReview();
     const unresolved = within(review).getByRole('list', {
-      name: 'Unresolved information',
+      name: /^Notes about the data/,
     });
     const links = within(unresolved).getAllByRole('button');
     expect(links.length).toBeGreaterThan(0);

@@ -47,25 +47,37 @@
   let closeButton = $state<HTMLButtonElement>();
   let box = $state<HTMLDivElement>();
 
+  /** What a * beside a base cost means. */
+  const RISES_NOTE =
+    'A port marked * costs this as the first or second after the Primary Port, and more after that. The picker shows what it would cost in this plan.';
   const WHERE: [FacilityWhere, string][] = [
     ['both', 'Both'],
     ['orbital', 'Orbital'],
     ['surface', 'Surface'],
   ];
   const TIERS = [1, 2, 3];
-  /** The columns after the name (and Add here): what each heading says, and
-   *  its full words where the heading is short. */
-  const COLUMNS: { key: FacilitySortKey; label: string; full?: string }[] = [
+  /** The columns after the name (and Add here): what each heading says, its
+   *  full words where the heading is short, and what a mark in it means. */
+  const COLUMNS: {
+    key: FacilitySortKey;
+    label: string;
+    full?: string;
+    note?: string;
+  }[] = [
     { key: 'where', label: 'Where' },
     { key: 'tier', label: 'Tier' },
     { key: 'pad', label: 'Largest pad' },
     { key: 'economy', label: 'Economy' },
-    { key: 'costs', label: 'Costs' },
+    {
+      key: 'costs',
+      label: 'Base cost',
+      note: RISES_NOTE,
+    },
     { key: 'earns', label: 'Earns' },
     ...STAT_ROWS.map(([key, name]) => ({
       key,
       label: STAT_SHORT[key],
-      full: name,
+      ...(STAT_SHORT[key] === name ? {} : { full: name }),
     })),
     { key: 'needs', label: 'Needs first' },
     { key: 'unlocks', label: 'Unlocks' },
@@ -169,7 +181,7 @@
   }}
 >
   <div class="table-heading">
-    <h2 id={`${id}-title`}>Compare every facility</h2>
+    <h2 id={`${id}-title`}>Compare all facilities</h2>
     <button type="button" bind:this={closeButton} onclick={close}>Close</button>
   </div>
   <div class="table-filters">
@@ -230,10 +242,8 @@
         only facilities that can go there have it.
       </p>{/if}
     <p>
-      Costs and Earns are construction points, from the catalogue. A port marked
-      * costs this as the first or second after the Primary Port, and more after
-      that (the Primary Port costs nothing): the picker shows what one would
-      cost in this plan.
+      Base cost and Earns are construction points, from the catalogue. {RISES_NOTE}
+      The Primary Port costs nothing.
     </p>
   </div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the table both ways on a narrow screen.) -->
@@ -274,7 +284,7 @@
               <button
                 type="button"
                 class="sort-button"
-                title={`Sort by ${(column.full ?? column.label).toLowerCase()}`}
+                title={`Sort by ${(column.full ?? column.label).toLowerCase()}${column.note ? `. ${column.note}` : ''}`}
                 onclick={() => sortBy(column.key)}
                 >{#if column.full}<span aria-hidden="true">{column.label}</span
                   ><span class="plan-sr-only">{column.full}</span
@@ -503,7 +513,7 @@
     padding: 0.15rem 0.25rem;
     background: var(--panel-raised);
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     vertical-align: bottom;
   }
   .name-column {
@@ -538,7 +548,7 @@
   .sort-caret {
     min-width: 0.6rem;
     color: var(--neon-hi);
-    font-size: 0.6rem;
+    font-size: 0.75rem;
   }
   .number {
     text-align: right;
@@ -552,7 +562,7 @@
   .cell-detail {
     display: block;
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
   }
   .wrap {
     min-width: 9rem;

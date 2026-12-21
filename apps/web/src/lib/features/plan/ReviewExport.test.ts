@@ -6,10 +6,17 @@ import {
   waitFor,
   within,
 } from '@testing-library/svelte';
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import ReviewExport from './ReviewExport.svelte';
+import SummaryPane from './SummaryPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
+import realPlan from './__fixtures__/plan-propose-real.json';
+import realEvaluation from './__fixtures__/plan-evaluate-real.json';
+import changedPlans from './__fixtures__/plan-attention-real.json';
 import { resolvePlanLocations } from './locations';
+import type { PlannerModel, PlannerSite } from './model';
 
 afterEach(() => {
   cleanup();
@@ -139,18 +146,13 @@ describe('Review & export', () => {
       ),
     ).toBeVisible();
 
+    // Each step a "Needs attention" line is about opens that step.
     await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Blocked build: Colony site 2 (step 2)',
-      }),
+      screen.getByRole('button', { name: 'Step 2: Colony site 2' }),
     );
     expect(input.onstep).toHaveBeenLastCalledWith('site-2');
-    expect(screen.getByText('Not enough Tier 2 points.')).toBeVisible();
-    expect(screen.getByText('Rules: RB-0012')).toBeVisible();
     await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Build needs information: Colony site 3 (step 3)',
-      }),
+      screen.getByRole('button', { name: 'Step 3: Colony site 3' }),
     );
     expect(input.onstep).toHaveBeenLastCalledWith('site-3');
 
@@ -181,18 +183,25 @@ describe('Review & export', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('summarises the unresolved count in a banner whose button moves to the first listed item', async () => {
+  it('summarises what needs attention and the notes in a banner whose button moves to the first listed item', async () => {
     const input = props();
     const { container } = render(ReviewExport, input);
     // The tool takes focus on opening; the jump happens after that.
     await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
-    const heading = screen.getByRole('heading', {
-      name: /^Unresolved information \((\d+)\)$/,
-    });
-    const count = Number(/\((\d+)\)/.exec(heading.textContent ?? '')?.[1]);
-    expect(count).toBeGreaterThan(1);
+    const count = (name: RegExp) =>
+      Number(
+        /\((\d+)\)/.exec(
+          screen.getByRole('heading', { name }).textContent ?? '',
+        )?.[1],
+      );
+    const attention = count(/^Needs attention \(\d+\)$/);
+    const notes = count(/^Notes about the data \(\d+\)$/);
+    expect(attention).toBeGreaterThan(1);
+    expect(notes).toBeGreaterThan(1);
     const banner = container.querySelector('[data-review-banner]');
-    expect(banner).toHaveTextContent(`${count} unresolved items`);
+    expect(banner).toHaveTextContent(
+      `${attention} items need attention and ${notes} notes about the data, each listed below.`,
+    );
     const first = container.querySelector<HTMLButtonElement>(
       '.review-unresolved-list button:not(:disabled)',
     );
@@ -231,12 +240,14 @@ describe('Review & export', () => {
   it('keeps the system, item counts and separate Now/After Tier 2 and Tier 3 balances', () => {
     render(ReviewExport, props());
     expect(screen.getByText('Compact Test System')).toBeVisible();
-    expect(screen.getByText('3 plan items')).toBeVisible();
-    const counts = screen.getByRole('list', { name: 'Plan item counts' });
-    expect(counts).toHaveTextContent('1 planned');
-    expect(counts).toHaveTextContent('1 building');
-    expect(counts).toHaveTextContent('1 complete');
-    expect(counts).toHaveTextContent('0 demolished');
+    expect(screen.getByText('3 builds')).toBeVisible();
+    const counts = screen.getByRole('list', { name: 'Builds by status' });
+    // The words the site card, the table and Build order use.
+    expect(
+      within(counts)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Planned: 1', 'Being built: 1', 'Finished: 1', 'Demolished: 0']);
     for (const [name, t2, t3] of [
       ['Now', -3, 9],
       ['After the plan', 14, -2],
@@ -299,10 +310,10 @@ describe('Review & export', () => {
     input.model.sites = [input.model.sites[0]];
     render(ReviewExport, { ...input, stale: true });
     expect(
-      screen.queryByRole('button', {
-        name: /Blocked build|Build needs information/,
-      }),
-    ).not.toBeInTheDocument();
+      document.querySelector(
+        '[data-review-kind="build"]:is([data-site-id="site-2"], [data-site-id="site-3"])',
+      ),
+    ).toBeNull();
   });
 
   it('shows reported missing body facts and unknown prediction reasons without inferring from null fields', async () => {
@@ -362,10 +373,9 @@ describe('Review & export', () => {
         'Construction points show here once the plan is worked out.',
       ),
     ).toBeVisible();
+    expect(screen.queryByText('Nothing needs attention.')).toBeNull();
     expect(
-      screen.queryByText(
-        'No unresolved information is listed in the current data.',
-      ),
+      screen.queryByText('Nothing about the data is missing.'),
     ).not.toBeInTheDocument();
   });
 
@@ -419,7 +429,7 @@ describe('Review & export', () => {
     expect(input.onclose).not.toHaveBeenCalled();
   });
 
-  it('disables every unresolved target while editors are unavailable, retaining DRAFT export', async () => {
+  it('disables every target while editors are unavailable, retaining DRAFT export', async () => {
     const input = props();
     const { container } = render(ReviewExport, {
       ...input,
@@ -443,6 +453,7 @@ describe('Review & export', () => {
         'missing-data',
         'prediction',
         'build',
+        'body',
         'invalid-build',
       ]),
     );
@@ -545,9 +556,9 @@ describe('Review & export', () => {
     expect(within(rows[0]).getByRole('rowheader')).toHaveTextContent(
       'Colony site 1',
     );
-    expect(rows[0]).toHaveTextContent(/complete/);
-    expect(rows[1]).toHaveTextContent(/building/);
-    expect(rows[2]).toHaveTextContent(/planned/);
+    expect(rows[0]).toHaveTextContent(/Finished/);
+    expect(rows[1]).toHaveTextContent(/Being built/);
+    expect(rows[2]).toHaveTextContent(/Planned/);
     const results = rows.map((row) => within(row).getAllByRole('cell')[3]);
     expect(results[0]).toHaveTextContent('OK');
     expect(results[1]).toHaveTextContent('Blocked');
@@ -620,5 +631,163 @@ describe('Review & export', () => {
     await waitFor(() =>
       expect(document.activeElement).toHaveAttribute('data-review-kind'),
     );
+  });
+});
+
+// A real system's 50-site plan and Plan's own check of it, and a changed
+// copy of it with the check's answer (each fixture's source says how).
+describe('Review & export on a real plan', () => {
+  const bodies = realPlan.bodies as PlanBodiesV1;
+  const facilities = realPlan.facilities as PlanFacilityV1[];
+  const star = bodies.bodies.find((body) => body.body_type === 'star')!;
+
+  function changedModel(): PlannerModel {
+    return structuredClone({
+      system_id64: bodies.system_id64,
+      sites: changedPlans.broken.sites as PlannerSite[],
+      slots: changedPlans.broken.slots,
+    });
+  }
+  function changedCheck(): PlanEvaluationV1 {
+    return {
+      ...structuredClone(
+        changedPlans.broken.evaluation as Omit<
+          PlanEvaluationV1,
+          'economies' | 'explanations' | 'cargo'
+        >,
+      ),
+      // Left out of that fixture: neither list reads them.
+      economies: { now: [], after_plan: [], notes: [] },
+      explanations: {},
+      cargo: null,
+    };
+  }
+  function realModel(): PlannerModel {
+    return structuredClone({
+      system_id64: bodies.system_id64,
+      sites: realPlan.sites as PlannerSite[],
+      slots: realPlan.slots,
+    });
+  }
+  function review(model: PlannerModel, evaluation: PlanEvaluationV1) {
+    return render(ReviewExport, {
+      model,
+      bodies,
+      facilities,
+      locations: resolvePlanLocations(bodies),
+      evaluation,
+      systemName: realPlan.system_name,
+      stale: false,
+      pending: false,
+      error: '',
+      open: true,
+      onclose: vi.fn(),
+      onexport: vi.fn(),
+      onstep: vi.fn(),
+      onbody: vi.fn(),
+    });
+  }
+
+  it('lists the same "Needs attention" lines as the Summary, as many and in the same order, then the notes about the data', () => {
+    const model = changedModel();
+    const evaluation = changedCheck();
+    const summary = render(SummaryPane, {
+      model,
+      bodies,
+      facilities,
+      locations: resolvePlanLocations(bodies),
+      evaluation,
+      view: 'after_plan',
+      onview: vi.fn(),
+      error: '',
+      pending: false,
+      stale: false,
+      onstep: vi.fn(),
+      onbody: vi.fn(),
+      onwhy: vi.fn(),
+      systemName: realPlan.system_name,
+    });
+    const inSummary = [
+      ...summary.container.querySelectorAll<HTMLElement>('[data-attention]'),
+    ].map((line) => [
+      line.dataset.attention,
+      line.querySelector('.attention-text > span')!.textContent,
+    ]);
+    summary.unmount();
+    const { container } = review(model, evaluation);
+    const inReview = [
+      ...container.querySelectorAll<HTMLElement>('[data-review-attention]'),
+    ].map((line) => [
+      line.dataset.reviewAttention,
+      line.firstElementChild!.textContent,
+    ]);
+    expect(inReview).toEqual(inSummary);
+    expect(inReview).toHaveLength(16);
+    expect(
+      screen.getByRole('heading', { name: 'Needs attention (16)' }),
+    ).toBeVisible();
+    // A step short of points says how many more it needs, as Build order does.
+    const points = container.querySelector<HTMLElement>(
+      '[data-review-attention="blocked-INSUFFICIENT_T2"]',
+    )!;
+    expect(points.firstElementChild).toHaveTextContent(
+      'Needs more Tier 2 points:',
+    );
+    expect(
+      within(points).getByRole('button', {
+        name: 'Step 47: Asteroid Base, needs 3 more',
+      }),
+    ).toBeVisible();
+    // The notes about the data come after, under their own heading.
+    const notes = screen.getByRole('list', { name: /^Notes about the data/ });
+    expect(
+      notes.compareDocumentPosition(
+        screen.getByRole('list', { name: /^Needs attention/ }),
+      ) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+    expect(
+      within(notes).queryAllByRole('button', { name: /^Step / }),
+    ).toHaveLength(0);
+  });
+
+  it('never calls the surface slots of a star unknown, nor shows the engine’s words for a body with no surface prediction', () => {
+    const { container } = review(
+      realModel(),
+      realEvaluation.answer as unknown as PlanEvaluationV1,
+    );
+    expect(
+      container.querySelector(
+        `[data-review-kind="unknown-slot"][data-body-ref="${star.body_id}"][data-slot-kind="surface"]`,
+      ),
+    ).toBeNull();
+    expect(container).not.toHaveTextContent(
+      'surface prediction is not applicable',
+    );
+    expect(container).not.toHaveTextContent('Unresolved');
+  });
+
+  it('says each build’s status as the rest of the page does, and no "Counted" beside Finished or Being built', async () => {
+    review(realModel(), realEvaluation.answer as unknown as PlanEvaluationV1);
+    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    const cells = (at: number) =>
+      within(rows[at])
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent!.trim());
+    // Step 13 is being built, step 2 finished, step 7 demolished, step 17
+    // planned (and OK).
+    expect(cells(12).slice(2)).toEqual(['Being built', '–Counted']);
+    expect(cells(1).slice(2)).toEqual(['Finished', '–Counted']);
+    expect(cells(6).slice(2)).toEqual(['Demolished', '–Ignored']);
+    expect(cells(16).slice(2)).toEqual(['Planned', 'OK']);
+    // The names are the picker's.
+    expect(within(rows[2]).getByRole('rowheader')).toHaveTextContent(
+      'Military outpost',
+    );
+  });
+
+  it('has nothing axe finds wrong, with the real plan’s lists', async () => {
+    review(changedModel(), changedCheck());
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 });

@@ -621,7 +621,11 @@ describe('What a visitor does', () => {
     // opened again at phone width from the body's +: narrowing the window
     // with the body card open moves the card into a side panel, which sits
     // above the picker by design.
-    cy.contains('.facility-picker-dialog button', 'Close picker').click();
+    // The picker's Close says "Close", as every other panel's does; a screen
+    // reader hears what it closes.
+    cy.get('.facility-picker-dialog button[aria-label="Close picker"]')
+      .should('have.text', 'Close')
+      .click();
     cy.get('[data-plan-body-card]').contains('button', 'Close').click();
     cy.get('[data-plan-body-card]').should('not.exist');
     cy.viewport(390, 844);
@@ -656,7 +660,7 @@ describe('What a visitor does', () => {
     cy.get('dialog[data-facility-table]').should('not.exist');
     cy.focused().should('have.text', 'Compare all');
     cy.viewport(1440, 900);
-    cy.contains('.facility-picker-dialog button', 'Close picker').click();
+    cy.get('.facility-picker-dialog button[aria-label="Close picker"]').click();
     cy.get('.facility-picker-dialog').should('not.exist');
     cy.contains('summary', 'What the marks mean').click();
     cy.contains('.plan-key', 'Orbital slots: used / total.').should(
@@ -1264,7 +1268,7 @@ describe('What a member does on the Plan page', () => {
         .and('contain.text', build.site_name);
       // The step has the button beside its name, in the window.
       cy.get('.build-step').should('have.length', 1);
-      cy.get('.build-step .step-state').should('contain.text', 'planned');
+      cy.get('.build-step .step-state').should('contain.text', 'Planned');
       cy.get('.build-step .step-site button.docked-open')
         .should('be.visible')
         .and('have.text', 'Docked? Build it')
@@ -1281,7 +1285,7 @@ describe('What a member does on the Plan page', () => {
       // The step is that site now: being built, with the game's name and
       // how far along it is. The button and the notice have gone.
       cy.get('[data-testid=plan-docked-box]').should('not.exist');
-      cy.get('.build-step .step-state').should('contain.text', 'building');
+      cy.get('.build-step .step-state').should('contain.text', 'Being built');
       cy.get('.build-step h3').should('have.text', build.site_name);
       cy.get('.build-step [data-testid^=plan-real-site-]')
         .should('be.visible')
@@ -1336,7 +1340,7 @@ describe('What a member does on the Plan page', () => {
       cy.get('.build-step')
         .eq(1)
         .find('.step-state')
-        .should('contain.text', 'demolished');
+        .should('contain.text', 'Demolished');
       cy.get('.build-step')
         .eq(1)
         .find('[data-testid=plan-off-haul]')
@@ -1623,13 +1627,20 @@ describe('What a member does on the Plan page', () => {
           ),
         );
       // The two finished builds, in full; the one being built, what it
-      // costs. (What it earns when finished is counted in the total only.)
-      expect(cells.slice(0, 2)).to.deep.equal([
+      // costs, and the Tier 3 point it earns when finished, which the total
+      // after the plan counts already: each column adds up to the total.
+      expect(cells).to.deep.equal([
         ['0', '+1', '0', '1'],
         ['+1', '0', '1', '1'],
+        ['\u22121', '+1', '0', '1'],
       ]);
-      expect(cells[2][0]).to.equal('\u22121');
     });
+    cy.get('.build-step')
+      .eq(2)
+      .within(() => {
+        cy.get('[data-tier="3"] .later').should('have.text', '+1');
+        cy.get('[data-step-later]').should('have.text', '+1 T3 when finished');
+      });
     cy.get('[data-testid=build-order-total]').should(($total) =>
       expect(wordsOf($total)).to.equal('Total after the plan: T2 0 · T3 2'),
     );

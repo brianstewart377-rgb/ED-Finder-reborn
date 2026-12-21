@@ -14,8 +14,10 @@
   import {
     economyColour,
     economyTotal,
+    economyWords,
     type EconomyWhySelection,
   } from './economy-presentation';
+  import { facilityName } from './facility-names';
   import {
     facilityFitsLocation,
     locationLabel,
@@ -39,9 +41,16 @@
     prerequisiteStates,
   } from './picker-details';
   import {
-    previewReasonLabel,
+    earnsWhenFinished,
+    needsMorePoints,
+    PLAN_WORDS,
+    pointsShort,
+    PORT_NUMBER_TITLE,
+    ordinal,
     restatesStatus,
     resultLabel,
+    stepReasonLabel,
+    type Tier,
   } from './presentation';
   import {
     facilityOptionLabel,
@@ -179,7 +188,32 @@
       cargo.sites.find((item) => item.site_id === site.site_id)?.tonnes ?? null
     );
   });
-  const viewLabel = $derived(view === 'now' ? 'Now' : 'After the plan');
+  const viewLabel = $derived(
+    view === 'now' ? PLAN_WORDS.now : PLAN_WORDS.afterThePlan,
+  );
+  const TIERS: readonly Tier[] = [2, 3];
+  /** What a step being built will earn once finished: "After the plan"
+   * counts it already, the step's own figures not yet. */
+  const finished = $derived(step ? earnsWhenFinished(step, facility) : null);
+  /** The tiers this step is short of, each with how many points. */
+  const shortTiers = $derived(
+    step
+      ? TIERS.flatMap((tier) => {
+          const short = pointsShort(step, tier);
+          return short === null ? [] : [{ tier, short }];
+        })
+      : [],
+  );
+  /** The reasons not already said beside the figures. */
+  const otherReasons = $derived(
+    step?.reasons.filter(
+      (reason) =>
+        !shortTiers.some(
+          ({ tier }) =>
+            reason === (tier === 2 ? 'INSUFFICIENT_T2' : 'INSUFFICIENT_T3'),
+        ),
+    ) ?? [],
+  );
 
   // What the build adds, from the catalogue, in the facility picker's words.
   const pad = $derived(facility ? facilityPad(facility) : null);
@@ -250,10 +284,22 @@
       blocked,
   );
 
+  /** The facility's name, as the picker calls it. */
+  function facilityWords(facilityId: string): string {
+    const found = facilityById.get(facilityId);
+    return found ? facilityName(found, facilities) : facilityId;
+  }
+
   function siteName(item: PlannerSite): string {
-    return (
-      item.name || facilityById.get(item.facility_id)?.name || item.facility_id
-    );
+    return item.name || facilityWords(item.facility_id);
+  }
+
+  /** The figure after this step: red where this step is short of that tier
+   * or, when it is short of none, where the figure is below 0. */
+  function afterIsRed(tier: Tier): boolean {
+    if (!step) return false;
+    if (shortTiers.length) return shortTiers.some((item) => item.tier === tier);
+    return (tier === 2 ? step.t2_after : step.t3_after) < 0;
   }
 
   /** "Mining Outpost (step 49)", for a button that shows that site. */
@@ -341,7 +387,7 @@
         type="button"
         class="site-card-close"
         aria-label="Close site card"
-        onclick={onclose}>Close</button
+        onclick={onclose}>{PLAN_WORDS.close}</button
       >{/if}
     <h2 id={`${id}-title`} class="site-card-title" tabindex="-1">
       <span class="plan-sr-only">Selected site:</span>
@@ -359,7 +405,7 @@
             bind:value={draft}
             maxlength="64"
             aria-labelledby={`${id}-name`}
-            placeholder={facility?.name ?? site.facility_id}
+            placeholder={facilityWords(site.facility_id)}
             onkeydown={nameKeydown}
           />
           <button
@@ -483,21 +529,39 @@
           </div>
           <div>
             <dt>Earns</dt>
-            <dd>{points(step.reward_t2, step.reward_t3)}</dd>
+            <dd>
+              {#if finished}<span class="site-card-later" data-plan-site-earns
+                  >{points(finished.t2, finished.t3)} when finished</span
+                >{:else}{points(step.reward_t2, step.reward_t3)}{/if}
+            </dd>
           </div>
           <div>
             <dt>After this step</dt>
-            <dd class:negative={step.t2_after < 0 || step.t3_after < 0}>
-              {step.t2_after} T2 / {step.t3_after} T3
+            <dd data-plan-site-after>
+              <span>
+                {#each TIERS as tier, at (tier)}{at > 0 ? ' / ' : ''}<span
+                    data-tier={tier}
+                    class:negative={afterIsRed(tier)}
+                    >{tier === 2 ? step.t2_after : step.t3_after} T{tier}</span
+                  >{/each}
+              </span>
+              {#each shortTiers as { tier, short } (tier)}<span
+                  class="site-card-short"
+                  data-short-tier={tier}>{needsMorePoints(short, tier)}</span
+                >{/each}
             </dd>
           </div>
           {#if step.counted_port_number !== null}
-            <div>
-              <dt>Counted as</dt>
-              <dd>port #{step.counted_port_number}</dd>
+            <div title={PORT_NUMBER_TITLE}>
+              <dt>Port number for pricing</dt>
+              <dd>{ordinal(step.counted_port_number)}</dd>
             </div>
           {/if}
         </dl>
+        {#if finished}<p class="plan-muted" data-plan-site-later>
+            It earns these when it is finished. They are already counted in
+            “After the plan”, but not yet in “After this step”.
+          </p>{/if}
         {#if !restatesStatus(site.status, step.result)}<p
             class="site-card-result"
             data-result={step.result}
@@ -505,10 +569,10 @@
             <PlanIcon kind={step.result} />
             {resultLabel[step.result]}
           </p>{/if}
-        {#if step.reasons.length}
+        {#if otherReasons.length}
           <ul class="site-card-reasons">
-            {#each step.reasons as reason (reason)}<li>
-                {previewReasonLabel(reason)}
+            {#each otherReasons as reason (reason)}<li>
+                {stepReasonLabel(step, reason)}
               </li>{/each}
           </ul>
         {/if}
@@ -642,7 +706,7 @@
                         class="site-card-swatch"
                         style:background={economyColour(row.economy)}
                         aria-hidden="true"
-                      ></span>{row.economy}</th
+                      ></span>{economyWords(row.economy)}</th
                     >
                     <td>{row.strong || '–'}</td>
                     <td>{row.weak || '–'}</td>
@@ -675,22 +739,29 @@
       </h3>
       <div class:stale>
         {#if feeds.strong.length}
-          <p class="site-card-label" id={`${id}-feeds-list`}>Feeds:</p>
+          <p class="site-card-label" id={`${id}-feeds-list`}>
+            Sends a strong link to:
+          </p>
           <ul class="site-card-sites" aria-labelledby={`${id}-feeds-list`}>
             {#each feeds.strong as feed (feed.portId)}<li>
                 <button type="button" onclick={() => onselectsite(feed.portId)}
                   >{siteLabel(feed.portId)}</button
                 >
                 <span class="plan-muted"
-                  >strong link: {feed.economies.join(', ')}</span
+                  >{feed.economies.map(economyWords).join(', ')}</span
                 >
               </li>{/each}
           </ul>
         {/if}
         {#if feeds.weakOnly}
-          <p>
-            Reaches {feeds.weakOnly}
-            {feeds.weakOnly === 1 ? 'port' : 'ports'} by weak links only.
+          <p data-plan-site-weak>
+            {feeds.strong.length
+              ? 'And a weak link to'
+              : 'Sends a weak link to'}
+            {feeds.weakOnly}
+            {feeds.strong.length ? 'other ' : ''}{feeds.weakOnly === 1
+              ? 'port'
+              : 'ports'}.
           </p>
         {/if}
         {#if !feeds.strong.length && !feeds.weakOnly}
@@ -710,7 +781,7 @@
   {#if !locks}
     <div class="site-card-foot">
       <button type="button" class="site-card-remove" onclick={remove}
-        >Remove build</button
+        >{PLAN_WORDS.removeBuild}</button
       >
     </div>
   {/if}
@@ -840,6 +911,17 @@
   .site-card-points dd {
     margin: 0;
     text-align: right;
+  }
+  /* Red (.negative) only on the tier this step is short of, and how many
+     it needs right under that figure. */
+  .site-card-short {
+    display: block;
+    color: var(--danger);
+    font-weight: 650;
+  }
+  .site-card-later {
+    color: var(--text-muted);
+    font-style: italic;
   }
   .site-card-result {
     display: flex;

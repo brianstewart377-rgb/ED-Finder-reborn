@@ -7,8 +7,10 @@
     economyPercent,
     economyRuleIds,
     economyTotal,
+    economyWords,
     type EconomyWhySelection,
   } from './economy-presentation';
+  import { PLAN_WORDS } from './presentation';
 
   type Props = {
     siteId: string;
@@ -26,7 +28,9 @@
   let focused = $state<string | null>(null);
   let hovered = $state<string | null>(null);
   let dismissed = $state(false);
-  const label = $derived(view === 'now' ? 'Now' : 'After plan');
+  const label = $derived(
+    view === 'now' ? PLAN_WORDS.now : PLAN_WORDS.afterThePlan,
+  );
   const economies = $derived(view === 'now' ? now : after);
   const total = $derived(economyTotal(economies));
   const active = $derived(
@@ -59,7 +63,7 @@
   {:else}
     <div class="economy-track">
       {#each economies as economy, index (economy.name)}
-        {@const change = economyChange(economy.name, now, after)}
+        {@const change = economyChange(economy.name, now, after, view)}
         <button
           type="button"
           class="economy-segment"
@@ -68,7 +72,7 @@
           data-economy-change={change ?? undefined}
           style:width={`${(economy.strength / scale) * 100}%`}
           style:--economy-colour={economyColour(economy.name)}
-          aria-label={`${label}: ${economy.name} ${economyPercent(economy.strength)}. ${change ? `${change}. ` : ''}Open economy rules.`}
+          aria-label={`${label}: ${economyWords(economy.name)} ${economyPercent(economy.strength)}. ${change ? `${change}. ` : ''}Open economy rules.`}
           aria-describedby={active?.name === economy.name
             ? `${id}-breakdown-${index}`
             : undefined}
@@ -97,9 +101,16 @@
         >
       {/each}
     </div>
+    <!-- Under the bar, beside the figures it explains. -->
+    {#if Math.abs(total - 1) > 1e-9}
+      <p class="muted" data-economy-total-note>
+        These strengths add up to {economyPercent(total)}, not 100%. Each
+        economy is shown at its own strength, not as a share of the port.
+      </p>
+    {/if}
     <ul class="economy-legend" aria-label={`${label} economy legend`}>
       {#each economies as economy (economy.name)}
-        {@const change = economyChange(economy.name, now, after)}
+        {@const change = economyChange(economy.name, now, after, view)}
         <li>
           <span
             class="swatch"
@@ -107,19 +118,13 @@
             aria-hidden="true"
           ></span>
           <span
-            >{economy.name}
+            >{economyWords(economy.name)}
             <strong>{economyPercent(economy.strength)}</strong></span
           >
           {#if change}<span class="change">{change}</span>{/if}
         </li>
       {/each}
     </ul>
-    {#if Math.abs(total - 1) > 1e-9}
-      <p class="muted" data-economy-total-note>
-        These strengths add up to {economyPercent(total)}, not 100%. Each
-        economy is shown at its own strength, not as a share of the port.
-      </p>
-    {/if}
     {#if active}
       <div
         id={`${id}-breakdown-${economies.indexOf(active)}`}
@@ -127,7 +132,7 @@
         role="tooltip"
       >
         <strong
-          >{active.name}: {economyPercent(active.strength)} — {label}</strong
+          >{economyWords(active.name)}: {economyPercent(active.strength)} — {label}</strong
         >
         <dl>
           {#each Object.entries(CONTRIBUTION_LABELS) as [kind, title] (kind)}

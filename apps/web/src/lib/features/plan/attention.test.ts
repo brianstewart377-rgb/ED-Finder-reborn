@@ -86,7 +86,7 @@ describe('what needs attention', () => {
   it('lists every step blocked by points, each with how many it is short', () => {
     expect(lines(items(realModel(), check(realCheck.evaluation)))).toEqual([
       [
-        'Not enough Tier 2 points:',
+        'Needs more Tier 2 points:',
         [
           '26 Space Bar (1 short)',
           '28 Tourism T2 L (1 short)',
@@ -95,7 +95,7 @@ describe('what needs attention', () => {
         ],
       ],
       [
-        'Not enough Tier 3 points:',
+        'Needs more Tier 3 points:',
         ['48 Dodecahedron (12 short)', '50 Dodecahedron (12 short)'],
       ],
     ]);
@@ -135,9 +135,9 @@ describe('what needs attention', () => {
     );
     expect(lines(list)).toEqual([
       ['The plan is short of 3 Tier 3 points.', []],
-      ['Not enough Tier 2 points:', ['47 Asteroid Base (3 short)']],
+      ['Needs more Tier 2 points:', ['47 Asteroid Base (3 short)']],
       [
-        'Not enough Tier 3 points:',
+        'Needs more Tier 3 points:',
         ['48 Dodecahedron (21 short)', '50 Dodecahedron (21 short)'],
       ],
       [
@@ -153,7 +153,8 @@ describe('what needs attention', () => {
       ],
       [
         'Missing a prerequisite — needs one of Agriculture T1 M, Agriculture T1 S or Agriculture T2 L:',
-        ['39 Civilian'],
+        // The catalogue has more than one "Civilian": the picker's name.
+        ['39 Civilian hub'],
       ],
       ['No free slot on its body:', ['36 Space Farm']],
       ['On a body that cannot be landed on:', ['43 Research Bio T2 L']],
@@ -176,7 +177,10 @@ describe('what needs attention', () => {
         'Not known whether its body can be landed on:',
         ['40 Research Bio T2 L'],
       ],
-      ['2 bodies have builds with unknown slot counts:', [systemName, '12']],
+      // Step 40 is on the main star's surface, but a star has no surface
+      // slots to be unknown: only world 12 is listed (the check says what is
+      // wrong with step 40).
+      ['1 body has builds with unknown slot counts:', ['12']],
     ]);
     // The plan's own check keeps its rules.
     expect(
@@ -205,7 +209,7 @@ describe('what needs attention', () => {
       pills('unknown-slots')?.map(
         (pill) => pill.kind === 'body' && pill.body_ref,
       ),
-    ).toEqual(['5076786292249', '1837473724753454617']);
+    ).toEqual(['1837473724753454617']);
   });
 
   it('lists a step blocked two ways under both', () => {
@@ -240,7 +244,7 @@ describe('what needs attention', () => {
     const model = realModel();
     model.sites.splice(25, 1); // step 26, a Space Bar blocked by points
     expect(lines(items(model, check(realCheck.evaluation)))[0]).toEqual([
-      'Not enough Tier 2 points:',
+      'Needs more Tier 2 points:',
       [
         '27 Tourism T2 L (1 short)',
         '29 Tourism T2 L (1 short)',
@@ -254,7 +258,7 @@ describe('what needs attention', () => {
     expect(lines(items(changedModel('broken'), null))).toEqual([
       ['1 body has more orbital builds than orbital slots:', ['14 b']],
       ['1 body has more surface builds than surface slots:', ['10 a']],
-      ['2 bodies have builds with unknown slot counts:', [systemName, '12']],
+      ['1 body has builds with unknown slot counts:', ['12']],
     ]);
   });
 

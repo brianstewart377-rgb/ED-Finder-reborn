@@ -211,7 +211,9 @@ it(
       }),
     );
     expect(bodyCard()).toBeNull();
-    expect(siteCard()).toHaveAccessibleName('Selected site: Scientific');
+    expect(siteCard()).toHaveAccessibleName(
+      'Selected site: Scientific outpost',
+    );
     expect(
       document.querySelector('[data-plan-tile="site-46"]'),
     ).toHaveAttribute('aria-pressed', 'true');

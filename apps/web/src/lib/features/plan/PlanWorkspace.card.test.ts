@@ -157,7 +157,7 @@ it(
     // Another tile shows that site instead; pressing it again closes it.
     const port = await tile('site-01');
     await fireEvent.click(port);
-    expect(card()).toHaveAccessibleName('Selected site: Industrial');
+    expect(card()).toHaveAccessibleName('Selected site: Industrial outpost');
     expect(port).toHaveAttribute('aria-pressed', 'true');
     expect(mining).toHaveAttribute('aria-pressed', 'false');
     await fireEvent.click(port);
@@ -223,10 +223,12 @@ it(
 
     // The port it feeds is a press away, and closing goes back to its tile.
     await fireEvent.click(
-      within(opened).getByRole('button', { name: 'Industrial (step 1)' }),
+      within(opened).getByRole('button', {
+        name: 'Industrial outpost (step 1)',
+      }),
     );
     opened = card()!;
-    expect(opened).toHaveAccessibleName('Selected site: Industrial');
+    expect(opened).toHaveAccessibleName('Selected site: Industrial outpost');
     await fireEvent.click(
       within(opened).getByRole('button', { name: 'Close site card' }),
     );

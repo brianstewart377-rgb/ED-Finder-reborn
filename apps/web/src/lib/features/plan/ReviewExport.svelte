@@ -7,6 +7,8 @@
     PlanIssueV1,
   } from '$lib/api';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
+  import { attentionItems } from './attention';
+  import { facilityName } from './facility-names';
   import {
     locationAliases,
     locationSlots,
@@ -15,7 +17,8 @@
   } from './model';
   import { locationLabel, type PlannerLocation } from './locations';
   import PlanIcon from './PlanIcon.svelte';
-  import { resultLabel } from './presentation';
+  import { PLAN_WORDS, restatesStatus, resultLabel } from './presentation';
+  import { STATUS_LABELS } from './site-card';
 
   let {
     model,
@@ -55,11 +58,25 @@
     onbody: (ref: string, kind?: 'orbital' | 'surface') => void;
   } = $props();
 
+  const STATUSES = ['planned', 'building', 'complete', 'demolished'] as const;
   const counts = $derived(
-    ['planned', 'building', 'complete', 'demolished'].map((status) => ({
+    STATUSES.map((status) => ({
       status,
       count: model.sites.filter((site) => site.status === status).length,
     })),
+  );
+  /** The Summary's "Needs attention" lines, the same ones, for the plan. */
+  const attention = $derived(
+    bodies
+      ? attentionItems({
+          model,
+          bodies,
+          facilities,
+          evaluation,
+          view: 'after_plan',
+          systemName,
+        })
+      : [],
   );
   const slots = $derived(
     locations.flatMap((location) => {
@@ -105,26 +122,17 @@
           notes.length,
       ),
   );
-  const unresolvedSteps = $derived(
-    evaluation?.steps.filter(
-      (step) =>
-        (step.result === 'BLOCKED' || step.result === 'NEEDS_INFO') &&
-        model.sites.some((site) => site.site_id === step.site_id),
-    ) ?? [],
-  );
   const invalidBuilds = $derived(
     model.sites.flatMap((site, index) => {
       const reported = issues.filter((issue) => issue.site_id === site.site_id);
       return reported.length ? [{ site, index, reported }] : [];
     }),
   );
-  const unresolvedCount = $derived(
-    slots.length +
-      predictions.length +
-      missingBodies.length +
-      unresolvedSteps.length +
-      invalidBuilds.length,
+  const attentionCount = $derived(invalidBuilds.length + attention.length);
+  const notesCount = $derived(
+    slots.length + predictions.length + missingBodies.length,
   );
+  const unresolvedCount = $derived(attentionCount + notesCount);
 
   const TABS = [
     { id: 'overview', label: 'Overview' },
@@ -135,7 +143,7 @@
 
   let tab = $state<ReviewTab>('overview');
   let tablist = $state<HTMLDivElement>();
-  let unresolvedList = $state<HTMLUListElement>();
+  let unresolvedList = $state<HTMLDivElement>();
 
   // Every time the pop-out is opened it starts on the Overview.
   $effect(() => {
@@ -195,11 +203,29 @@
 
   function name(id: string): string {
     const site = model.sites.find((site) => site.site_id === id);
+    const facility = facilities.find((item) => item.id === site?.facility_id);
     return (
-      site?.name ||
-      facilities.find((facility) => facility.id === site?.facility_id)?.name ||
-      id
+      site?.name || (facility ? facilityName(facility, facilities) : null) || id
     );
+  }
+
+  /** The API's reasons for a body's surface prediction, in plain words; none
+   * for a body that is not meant to have one. */
+  function predictionReasonWords(reason: string): string | null {
+    switch (reason) {
+      case 'surface prediction is not applicable to this body type':
+        return null;
+      case 'body is not landable':
+        return 'It cannot be landed on, so it has no surface slots.';
+      case 'insufficient data for validated prediction algorithm':
+        return 'Too little is known about it to predict its surface slots.';
+      default:
+        return reason;
+    }
+  }
+
+  function plural(count: number, one: string, many: string): string {
+    return `${count} ${count === 1 ? one : many}`;
   }
 </script>
 
@@ -214,19 +240,23 @@
   describedby="plan-review-description"
 >
   <p id="plan-review-description" class="plan-muted">
-    Review the current plan's checks, rules and unknowns. Export a DRAFT copy to
-    keep in a file.
+    Review what needs attention in the plan and what is not known about the
+    system. Export a draft copy to keep in a file.
   </p>
   {#if unresolvedCount > 0}
     <div class="review-banner" data-review-banner>
       <PlanIcon kind="NEEDS_INFO" />
       <p>
         <strong
-          >{unresolvedCount} unresolved {unresolvedCount === 1
-            ? 'item'
-            : 'items'}</strong
+          >{plural(
+            attentionCount,
+            'item needs attention',
+            'items need attention',
+          )}</strong
         >
-        <span>Each one is listed below with its source.</span>
+        <span
+          >and {plural(notesCount, 'note', 'notes')} about the data, each listed below.</span
+        >
       </p>
       {#if canNavigate}
         <button type="button" class="quiet-button" onclick={goToFirstItem}
@@ -273,10 +303,10 @@
         <p>
           <strong>{systemName}</strong> · ID64 <code>{model.system_id64}</code>
         </p>
-        <p>{model.sites.length} plan items</p>
-        <ul class="review-item-counts" aria-label="Plan item counts">
+        <p>{plural(model.sites.length, 'build', 'builds')}</p>
+        <ul class="review-item-counts" aria-label="Builds by status">
           {#each counts as item (item.status)}
-            <li>{item.count} {item.status}</li>
+            <li>{STATUS_LABELS[item.status]}: {item.count}</li>
           {/each}
         </ul>
         {#if !model.sites.length}<p class="plan-muted">
@@ -293,8 +323,10 @@
           {#if evaluation}
             {#each ['now', 'after_plan'] as view (view)}
               {@const totals = evaluation[view as 'now' | 'after_plan']}
-              <section aria-label={view === 'now' ? 'Now' : 'After the plan'}>
-                <h4>{view === 'now' ? 'Now' : 'After the plan'}</h4>
+              {@const viewLabel =
+                view === 'now' ? PLAN_WORDS.now : PLAN_WORDS.afterThePlan}
+              <section aria-label={viewLabel}>
+                <h4>{viewLabel}</h4>
                 <dl class="plan-totals">
                   <div class:negative={totals.t2 < 0}>
                     <dt>Tier 2</dt>
@@ -340,26 +372,103 @@
         </div>
       </section>
 
-      <div class="review-details">
-        <section aria-labelledby="plan-review-unresolved-title">
-          <h3 id="plan-review-unresolved-title">
-            Unresolved information ({unresolvedCount})
+      <div class="review-details" bind:this={unresolvedList}>
+        <p class="plan-muted">
+          Choose an item to go to its build, body or slot count.
+        </p>
+        {#if !canNavigate}<p class="plan-muted">
+            Body and build editors are unavailable until planner data loads
+            successfully.
+          </p>{/if}
+        {#if !bodies}<p class="plan-muted">
+            System body data is unavailable; body and slot information cannot be
+            reviewed yet.
+          </p>{/if}
+        <section aria-labelledby="plan-review-attention-title">
+          <!-- The same lines as the Summary's "Needs attention", so the two
+               lists never disagree. -->
+          <h3 id="plan-review-attention-title">
+            Needs attention ({attentionCount})
           </h3>
-          <p class="plan-muted">
-            Choose an item to focus its body, slot editor or build.
-          </p>
-          {#if !canNavigate}<p class="plan-muted">
-              Body and build editors are unavailable until planner data loads
-              successfully.
-            </p>{/if}
-          {#if !bodies}<p class="plan-muted">
-              System body data is unavailable; body and slot information cannot
-              be reviewed yet.
-            </p>{/if}
           <ul
             class="review-unresolved-list"
-            aria-label="Unresolved information"
-            bind:this={unresolvedList}
+            aria-labelledby="plan-review-attention-title"
+          >
+            {#each invalidBuilds as { site, index, reported } (site.site_id)}
+              <li>
+                <button
+                  type="button"
+                  data-review-kind="invalid-build"
+                  disabled={!canNavigate}
+                  data-site-id={site.site_id}
+                  onclick={() => onstep(site.site_id)}
+                  >Invalid build: {name(site.site_id)} (step {index +
+                    1})</button
+                >
+                {#each reported as issue, issueIndex (issueIndex)}
+                  <small>{issue.message} ({issue.code})</small>
+                {/each}
+              </li>
+            {/each}
+            {#each attention as item, itemIndex (item.key)}
+              {@const messageId = `plan-review-attention-${itemIndex}`}
+              <li
+                class="review-attention"
+                class:stale={stale && item.from_check}
+                data-review-attention={item.key}
+              >
+                <span id={messageId}>{item.message}</span>
+                {#if item.rule_ids.length}<small
+                    >{item.rule_ids.join(', ')}</small
+                  >{/if}
+                {#if item.pills.length}<span class="review-pills">
+                    {#each item.pills as pill (pill.kind === 'site' ? pill.site_id : pill.body_ref)}
+                      {#if pill.kind === 'site'}<button
+                          type="button"
+                          class="review-pill"
+                          data-review-kind="build"
+                          data-site-id={pill.site_id}
+                          disabled={!canNavigate}
+                          aria-describedby={messageId}
+                          onclick={() => onstep(pill.site_id)}
+                          ><span class="plan-sr-only">Step</span>
+                          <span class="pill-step">{pill.step}</span><span
+                            class="plan-sr-only">:</span
+                          >
+                          <span>{pill.name}</span
+                          >{#if pill.short !== undefined}<span
+                              class="plan-sr-only">,</span
+                            >
+                            <span class="pill-short"
+                              >needs {pill.short} more</span
+                            >{/if}</button
+                        >{:else}<button
+                          type="button"
+                          class="review-pill"
+                          data-review-kind="body"
+                          data-body-ref={pill.body_ref}
+                          title={pill.title}
+                          disabled={!canNavigate}
+                          aria-describedby={messageId}
+                          onclick={() => onbody(pill.body_ref)}
+                          >{pill.name}</button
+                        >{/if}
+                    {/each}
+                  </span>{/if}
+              </li>
+            {/each}
+            {#if !attentionCount && bodies}<li>
+                Nothing needs attention.
+              </li>{/if}
+          </ul>
+        </section>
+        <section aria-labelledby="plan-review-notes-title">
+          <h3 id="plan-review-notes-title">
+            Notes about the data ({notesCount})
+          </h3>
+          <ul
+            class="review-unresolved-list"
+            aria-labelledby="plan-review-notes-title"
           >
             {#each slots as { location, kind } (`${location.body_ref}:${kind}`)}
               <li>
@@ -375,6 +484,9 @@
               </li>
             {/each}
             {#each missingBodies as { location, notes } (location.body_ref)}
+              {@const reason = location.body?.prediction_reason
+                ? predictionReasonWords(location.body.prediction_reason)
+                : null}
               <li>
                 <button
                   type="button"
@@ -389,9 +501,7 @@
                       ', ',
                     )}</small
                   >{/if}
-                {#if location.body?.prediction_reason}<small
-                    >{location.body.prediction_reason}</small
-                  >{/if}
+                {#if reason}<small>{reason}</small>{/if}
                 {#each notes as note, index (index)}<small class:stale
                     >{note.message}</small
                   >{/each}
@@ -413,62 +523,11 @@
                 >
               </li>
             {/each}
-            {#each unresolvedSteps as step (step.site_id)}
-              <li class:stale>
-                <button
-                  type="button"
-                  data-review-kind="build"
-                  disabled={!canNavigate}
-                  data-site-id={step.site_id}
-                  onclick={() => onstep(step.site_id)}
-                  >{step.result === 'BLOCKED'
-                    ? 'Blocked build'
-                    : 'Build needs information'}: {name(step.site_id)}
-                  (step {model.sites.findIndex(
-                    (site) => site.site_id === step.site_id,
-                  ) + 1})</button
-                >
-                {#each step.reasons as reason, index (index)}<small
-                    >{reason}</small
-                  >{/each}
-                {#if step.rule_ids.length}<small
-                    >Rules: {step.rule_ids.join(', ')}</small
-                  >{/if}
-              </li>
-            {/each}
-            {#each invalidBuilds as { site, index, reported } (site.site_id)}
-              <li>
-                <button
-                  type="button"
-                  data-review-kind="invalid-build"
-                  disabled={!canNavigate}
-                  data-site-id={site.site_id}
-                  onclick={() => onstep(site.site_id)}
-                  >Invalid build: {name(site.site_id)} (step {index +
-                    1})</button
-                >
-                {#each reported as issue, issueIndex (issueIndex)}
-                  <small>{issue.message} ({issue.code})</small>
-                {/each}
-              </li>
-            {/each}
-            {#if !unresolvedCount && bodies}<li>
-                No unresolved information is listed in the current data.
+            {#if !notesCount && bodies}<li>
+                Nothing about the data is missing.
               </li>{/if}
           </ul>
         </section>
-        {#if evaluation?.plan_checks.length}
-          <section aria-label="Plan checks" class:stale>
-            <h3>Plan checks</h3>
-            <ul class="review-unresolved-list">
-              {#each evaluation.plan_checks as check (check.code)}
-                <li>
-                  {check.message}<small>{check.rule_ids.join(', ')}</small>
-                </li>
-              {/each}
-            </ul>
-          </section>
-        {/if}
       </div>
     </div>
   </div>
@@ -517,11 +576,15 @@
                   )}</td
                 >
                 <td class="review-status"
-                  ><PlanIcon kind={site.status} /> {site.status}</td
+                  ><PlanIcon kind={site.status} />
+                  {STATUS_LABELS[site.status]}</td
                 >
                 <td
-                  >{#if step}<PlanIcon kind={step.result} />
-                    {resultLabel[step.result]}{:else}Not evaluated{/if}</td
+                  >{#if !step}Not evaluated{:else if restatesStatus(site.status, step.result)}<span
+                      aria-hidden="true">–</span
+                    ><span class="plan-sr-only">{resultLabel[step.result]}</span
+                    >{:else}<PlanIcon kind={step.result} />
+                    {resultLabel[step.result]}{/if}</td
                 >
               </tr>
             {/each}
@@ -552,7 +615,7 @@
       </li>
       <li>
         The file leaves out the catalogue facts, the points on the Overview and
-        the unresolved items.
+        the lists of what needs attention.
       </li>
       <li>
         It is saved as <code>colony-plan-DRAFT-{model.system_id64}.json</code>
@@ -564,6 +627,7 @@
     {#if evaluation}<p class="plan-muted rulebook">
         Rulebook: {evaluation.rulebook_release}
       </p>{/if}
+    <!-- The same words as the More menu's export (PlanWorkspace). -->
     <button
       type="button"
       class="primary-button"
@@ -572,3 +636,30 @@
     >
   </div>
 </InspectPopout>
+
+<style>
+  /* Each step or body a line is about, as a small button, as in the
+     Summary's "Needs attention". */
+  .review-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.4rem;
+  }
+  .review-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    width: auto;
+    min-height: 1.75rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.8rem;
+    line-height: 1.2;
+  }
+  .pill-step,
+  .pill-short {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
