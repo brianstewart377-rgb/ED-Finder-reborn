@@ -1,0 +1,1033 @@
+{
+  "source": "Raven Colonial's public record for the real system of plan-propose-real.json, as its /api/v2/system/<id64> gave it on 21 December 2026 (the record its own Download saves). Taken out, so that nothing names a person: who saved it and when (cmdr, architect, revs, savedNames) and Raven's project ids (buildId). Each site's own name is replaced by \"Raven site <n>\", n its place in Raven's list. Everything else is as Raven sent it.",
+  "v": 6,
+  "rev": 226,
+  "name": "Praea Euq WV-W b2-2",
+  "id64": 5076786292249,
+  "architect": "",
+  "pos": [582.875, 204.78125, 280.09375],
+  "reserveLevel": "pristine",
+  "bodies": [
+    {
+      "name": "Praea Euq WV-W b2-2",
+      "num": 0,
+      "distLS": 0,
+      "parents": [],
+      "type": "st",
+      "subType": "M (Red dwarf) Star",
+      "features": [],
+      "radius": -1,
+      "temp": 3150,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 A Belt",
+      "num": 100000,
+      "distLS": 2.0199974477009692,
+      "parents": [0],
+      "type": "ac",
+      "subType": "Metal Rich",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 1",
+      "num": 6,
+      "distLS": 6.036564,
+      "parents": [0],
+      "type": "hmc",
+      "subType": "High metal content world",
+      "features": ["landable", "volcanism", "tidal"],
+      "radius": 886.385,
+      "temp": 867.364075,
+      "gravity": 0.125453757520139
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 2",
+      "num": 7,
+      "distLS": 10.922436,
+      "parents": [0],
+      "type": "hmc",
+      "subType": "High metal content world",
+      "features": ["landable", "volcanism", "tidal"],
+      "radius": 990.27775,
+      "temp": 644.815125,
+      "gravity": 0.140654022636892
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 3",
+      "num": 8,
+      "distLS": 20.118744,
+      "parents": [0],
+      "type": "hmc",
+      "subType": "High metal content world",
+      "features": ["landable"],
+      "radius": 2934.7695,
+      "temp": 475.106842,
+      "gravity": 0.45263903334353
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 4",
+      "num": 9,
+      "distLS": 34.758815,
+      "parents": [0],
+      "type": "hmc",
+      "subType": "High metal content world",
+      "features": ["landable", "tidal"],
+      "radius": 2791.8455,
+      "temp": 361.475952,
+      "gravity": 0.427018762108698
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 barycentre 10",
+      "num": 10,
+      "distLS": 0,
+      "parents": [],
+      "type": "bc",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 5",
+      "num": 11,
+      "distLS": 60.68454,
+      "parents": [10, 0],
+      "type": "ww",
+      "subType": "Water world",
+      "features": ["volcanism", "atmosphere"],
+      "radius": 6926.9865,
+      "temp": 500.872589,
+      "gravity": 0.785851942490058
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 6",
+      "num": 12,
+      "distLS": 60.635458,
+      "parents": [10, 0],
+      "type": "ww",
+      "subType": "Water world",
+      "features": ["volcanism", "atmosphere"],
+      "radius": 6838.654,
+      "temp": 601.432007,
+      "gravity": 0.771693688181911
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 barycentre 13",
+      "num": 13,
+      "distLS": 0,
+      "parents": [],
+      "type": "bc",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 7",
+      "num": 14,
+      "distLS": 110.454349,
+      "parents": [13, 0],
+      "type": "ww",
+      "subType": "Water world",
+      "features": ["volcanism", "tidal", "atmosphere"],
+      "radius": 9886.113,
+      "temp": 275.2435,
+      "gravity": 1.15410257978995
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 8",
+      "num": 15,
+      "distLS": 110.816839,
+      "parents": [13, 0],
+      "type": "ww",
+      "subType": "Water world",
+      "features": ["volcanism", "tidal", "atmosphere"],
+      "radius": 9535.207,
+      "temp": 276.327637,
+      "gravity": 1.09268787600693
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 9",
+      "num": 16,
+      "distLS": 188.865949,
+      "parents": [0],
+      "type": "ri",
+      "subType": "Rocky Ice world",
+      "features": ["volcanism", "atmosphere"],
+      "radius": 9202.629,
+      "temp": 193.86499,
+      "gravity": 1.03659753237483
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 B Belt",
+      "num": 100001,
+      "distLS": 326.0855881838095,
+      "parents": [0],
+      "type": "ac",
+      "subType": "Icy",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10",
+      "num": 27,
+      "distLS": 821.841721,
+      "parents": [0],
+      "type": "gg",
+      "subType": "Class I gas giant",
+      "features": ["rings"],
+      "radius": 71534.728,
+      "temp": 105.989861,
+      "gravity": 2.17159437136739
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 barycentre 30",
+      "num": 30,
+      "distLS": 0,
+      "parents": [],
+      "type": "bc",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10 a",
+      "num": 31,
+      "distLS": 821.886611,
+      "parents": [30, 27, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism"],
+      "radius": 1199.569375,
+      "temp": 75.939438,
+      "gravity": 0.0717155093300704
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10 b",
+      "num": 32,
+      "distLS": 821.875645,
+      "parents": [30, 27, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 1009.466,
+      "temp": 75.939438,
+      "gravity": 0.0591421433669828
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10 c",
+      "num": 33,
+      "distLS": 822.136277,
+      "parents": [27, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 1436.31475,
+      "temp": 74.804741,
+      "gravity": 0.0858420515957989
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10 d",
+      "num": 34,
+      "distLS": 820.316853,
+      "parents": [27, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["volcanism", "tidal", "atmosphere"],
+      "radius": 1296.009125,
+      "temp": 205.331543,
+      "gravity": 0.0771993474049149
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10 e",
+      "num": 35,
+      "distLS": 822.320371,
+      "parents": [27, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["tidal", "atmosphere"],
+      "radius": 1535.322875,
+      "temp": 121.771553,
+      "gravity": 0.0919787906597328
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 10 f",
+      "num": 36,
+      "distLS": 818.489648,
+      "parents": [27, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["tidal", "atmosphere"],
+      "radius": 1507.09325,
+      "temp": 120.12307,
+      "gravity": 0.0902257571122667
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 11",
+      "num": 42,
+      "distLS": 1068.21113,
+      "parents": [0],
+      "type": "gg",
+      "subType": "Class I gas giant",
+      "features": [],
+      "radius": 70863.976,
+      "temp": 95.120331,
+      "gravity": 2.1117795452228
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 11 a",
+      "num": 43,
+      "distLS": 1065.49638,
+      "parents": [42, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["volcanism", "tidal", "atmosphere"],
+      "radius": 778.063,
+      "temp": 93.529274,
+      "gravity": 0.0458127867849495
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 11 b",
+      "num": 44,
+      "distLS": 1068.297918,
+      "parents": [42, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["atmosphere"],
+      "radius": 924.9064375,
+      "temp": 95.899223,
+      "gravity": 0.0547257061282757
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 11 c",
+      "num": 45,
+      "distLS": 1067.854279,
+      "parents": [42, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "tidal"],
+      "radius": 610.091625,
+      "temp": 61.268761,
+      "gravity": 0.0357977974915876
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 11 d",
+      "num": 46,
+      "distLS": 1074.408724,
+      "parents": [42, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "tidal"],
+      "radius": 745.8511875,
+      "temp": 60.710979,
+      "gravity": 0.0438863057000102
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 11 e",
+      "num": 47,
+      "distLS": 1057.873698,
+      "parents": [42, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "tidal"],
+      "radius": 1160.63825,
+      "temp": 59.987793,
+      "gravity": 0.0689190374222494
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 barycentre 50",
+      "num": 50,
+      "distLS": 0,
+      "parents": [],
+      "type": "bc",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12",
+      "num": 51,
+      "distLS": 1365.68495,
+      "parents": [50, 0],
+      "type": "gg",
+      "subType": "Class I gas giant",
+      "features": ["rings"],
+      "radius": 70366.848,
+      "temp": 86.536499,
+      "gravity": 2.06855735698991
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12 a",
+      "num": 54,
+      "distLS": 1365.110405,
+      "parents": [51, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 957.9065,
+      "temp": 60.547371,
+      "gravity": 0.0566219027225451
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 barycentre 55",
+      "num": 55,
+      "distLS": 0,
+      "parents": [],
+      "type": "bc",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12 b",
+      "num": 56,
+      "distLS": 1365.580678,
+      "parents": [55, 51, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 1242.00675,
+      "temp": 59.281822,
+      "gravity": 0.0738894667074539
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12 c",
+      "num": 57,
+      "distLS": 1365.592251,
+      "parents": [55, 51, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 1202.323125,
+      "temp": 59.281822,
+      "gravity": 0.0714628326705414
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12 d",
+      "num": 58,
+      "distLS": 1365.635597,
+      "parents": [51, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 1055.24075,
+      "temp": 56.964874,
+      "gravity": 0.0625107576221067
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 barycentre 59",
+      "num": 59,
+      "distLS": 0,
+      "parents": [],
+      "type": "bc",
+      "features": [],
+      "radius": -1,
+      "temp": -1,
+      "gravity": -1
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12 e",
+      "num": 60,
+      "distLS": 1367.82984,
+      "parents": [59, 51, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism"],
+      "radius": 1260.57825,
+      "temp": 56.527863,
+      "gravity": 0.0752542061792597
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 12 f",
+      "num": 61,
+      "distLS": 1367.798618,
+      "parents": [59, 51, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 1019.0723125,
+      "temp": 56.527863,
+      "gravity": 0.0599711430610788
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 13",
+      "num": 62,
+      "distLS": 1371.566659,
+      "parents": [50, 0],
+      "type": "gg",
+      "subType": "Class I gas giant",
+      "features": ["rings"],
+      "radius": 44122.804,
+      "temp": 59.948521,
+      "gravity": 0.615551850718874
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 13 a",
+      "num": 64,
+      "distLS": 1371.105224,
+      "parents": [62, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 875.0734375,
+      "temp": 52.958839,
+      "gravity": 0.0516319975527684
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 13 b",
+      "num": 65,
+      "distLS": 1371.981513,
+      "parents": [62, 50, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 635.180375,
+      "temp": 52.857388,
+      "gravity": 0.03728897726114
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14",
+      "num": 66,
+      "distLS": 2023.273626,
+      "parents": [0],
+      "type": "gg",
+      "subType": "Class I gas giant",
+      "features": ["rings"],
+      "radius": 50411.656,
+      "temp": 51.234455,
+      "gravity": 0.903656265932497
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14 a",
+      "num": 68,
+      "distLS": 2023.806483,
+      "parents": [66, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "tidal"],
+      "radius": 727.1719375,
+      "temp": 42.908104,
+      "gravity": 0.0427705720403793
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14 b",
+      "num": 69,
+      "distLS": 2024.852503,
+      "parents": [66, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "tidal"],
+      "radius": 1503.12625,
+      "temp": 42.781918,
+      "gravity": 0.0899796064035893
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14 c",
+      "num": 70,
+      "distLS": 2028.631661,
+      "parents": [66, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable"],
+      "radius": 1206.80725,
+      "temp": 42.597294,
+      "gravity": 0.0721486693178342
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14 c a",
+      "num": 71,
+      "distLS": 2028.61424,
+      "parents": [70, 66, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "geo", "volcanism", "tidal"],
+      "radius": 525.6106875,
+      "temp": 42.597294,
+      "gravity": 0.0285837666972571
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14 d",
+      "num": 72,
+      "distLS": 2027.724604,
+      "parents": [66, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable", "tidal"],
+      "radius": 859.975875,
+      "temp": 42.546432,
+      "gravity": 0.0507246864484552
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 14 e",
+      "num": 73,
+      "distLS": 2014.127933,
+      "parents": [66, 0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["landable"],
+      "radius": 839.6215,
+      "temp": 42.480663,
+      "gravity": 0.0495023962475783
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 15",
+      "num": 74,
+      "distLS": 2589.684676,
+      "parents": [0],
+      "type": "ib",
+      "subType": "Icy body",
+      "features": ["rings", "volcanism", "atmosphere"],
+      "radius": 14656.62,
+      "temp": 38.33585,
+      "gravity": 1.63738676455593
+    },
+    {
+      "name": "Praea Euq WV-W b2-2 16",
+      "num": 78,
+      "distLS": 8140.048194,
+      "parents": [0],
+      "type": "gg",
+      "subType": "Class I gas giant",
+      "features": [],
+      "radius": 72303.376,
+      "temp": 119.903526,
+      "gravity": 5.14037187723055
+    }
+  ],
+  "sites": [
+    {
+      "id": "x1771795512089",
+      "name": "Raven site 1",
+      "bodyNum": 16,
+      "buildType": "vulcan",
+      "status": "complete",
+      "marketId": 3958577922
+    },
+    {
+      "id": "x1772147071995",
+      "name": "Raven site 2",
+      "bodyNum": 0,
+      "buildType": "prometheus",
+      "status": "complete",
+      "marketId": 3963401986
+    },
+    {
+      "id": "x1772355622496",
+      "name": "Raven site 3",
+      "bodyNum": 0,
+      "buildType": "nemesis",
+      "status": "complete",
+      "marketId": 3954484226
+    },
+    {
+      "id": "x1772563492392",
+      "name": "Raven site 4",
+      "bodyNum": 14,
+      "buildType": "quad_truss",
+      "status": "complete",
+      "marketId": 3960240130
+    },
+    {
+      "id": "x1772144958621",
+      "name": "Raven site 5",
+      "bodyNum": 78,
+      "buildType": "plutus",
+      "status": "complete",
+      "marketId": 3963390210
+    },
+    {
+      "id": "x1793213568028",
+      "name": "Raven site 6",
+      "bodyNum": 69,
+      "buildType": "silenus",
+      "status": "complete",
+      "marketId": 4400076803
+    },
+    {
+      "id": "x1776347412576",
+      "name": "Raven site 7",
+      "bodyNum": 11,
+      "buildType": "demeter",
+      "status": "demolish",
+      "marketId": 3960619266
+    },
+    {
+      "id": "x1793213568027",
+      "name": "Raven site 8",
+      "bodyNum": 69,
+      "buildType": "hephaestus",
+      "status": "complete",
+      "marketId": 4400072451
+    },
+    {
+      "id": "x1793997813562",
+      "name": "Raven site 9",
+      "bodyNum": 9,
+      "buildType": "dicaeosyne",
+      "status": "complete",
+      "marketId": 3952286210
+    },
+    {
+      "id": "x1793988156603",
+      "name": "Raven site 10",
+      "bodyNum": 9,
+      "buildType": "janus",
+      "status": "complete",
+      "marketId": 4402269955
+    },
+    {
+      "id": "x1793988178856",
+      "name": "Raven site 11",
+      "bodyNum": 9,
+      "buildType": "janus",
+      "status": "complete",
+      "marketId": 4402272515
+    },
+    {
+      "id": "x1793988191570",
+      "name": "Raven site 12",
+      "bodyNum": 9,
+      "buildType": "janus",
+      "status": "complete",
+      "marketId": 4402424067
+    },
+    {
+      "id": "x1793137890082",
+      "name": "Raven site 13",
+      "bodyNum": 27,
+      "buildType": "nomos",
+      "status": "build"
+    },
+    {
+      "id": "x1793137890083",
+      "name": "Raven site 14",
+      "bodyNum": 27,
+      "buildType": "nomos",
+      "status": "build"
+    },
+    {
+      "id": "x1794385576249",
+      "name": "Raven site 15",
+      "bodyNum": 8,
+      "buildType": "prometheus",
+      "status": "build"
+    },
+    {
+      "id": "x1794385572495",
+      "name": "Raven site 16",
+      "bodyNum": 8,
+      "buildType": "poena",
+      "status": "build"
+    },
+    {
+      "id": "x1793137890080",
+      "name": "Raven site 17",
+      "bodyNum": 60,
+      "buildType": "fufluns",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890084",
+      "name": "Raven site 18",
+      "bodyNum": 34,
+      "buildType": "eirene",
+      "status": "complete",
+      "marketId": 3959642114
+    },
+    {
+      "id": "x1793137890081",
+      "name": "Raven site 19",
+      "bodyNum": 60,
+      "buildType": "fufluns",
+      "status": "plan"
+    },
+    {
+      "id": "x1773128925264",
+      "name": "Raven site 20",
+      "bodyNum": 12,
+      "buildType": "dec_truss",
+      "status": "complete"
+    },
+    {
+      "id": "x1793281546639",
+      "name": "Raven site 21",
+      "bodyNum": 69,
+      "buildType": "aletheia",
+      "status": "complete"
+    },
+    {
+      "id": "x1794008041723",
+      "name": "Raven site 22",
+      "bodyNum": 62,
+      "buildType": "enodia",
+      "status": "complete"
+    },
+    {
+      "id": "x1793281520688",
+      "name": "Raven site 23",
+      "bodyNum": 69,
+      "buildType": "aletheia",
+      "status": "complete",
+      "marketId": 3967453442
+    },
+    {
+      "id": "x1793137890088",
+      "name": "Raven site 24",
+      "bodyNum": 42,
+      "buildType": "bacchus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793281536562",
+      "name": "Raven site 25",
+      "bodyNum": 69,
+      "buildType": "aletheia",
+      "status": "complete",
+      "marketId": 3967451906
+    },
+    {
+      "id": "x1793137890089",
+      "name": "Raven site 26",
+      "bodyNum": 42,
+      "buildType": "bacchus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137088442",
+      "name": "Raven site 27",
+      "bodyNum": 14,
+      "buildType": "plutus",
+      "status": "build"
+    },
+    {
+      "id": "x1793137890095",
+      "name": "Raven site 28",
+      "bodyNum": 61,
+      "buildType": "fufluns",
+      "status": "plan"
+    },
+    {
+      "id": "x1793988129198",
+      "name": "Raven site 29",
+      "bodyNum": 9,
+      "buildType": "prometheus",
+      "status": "complete",
+      "marketId": 3952285954
+    },
+    {
+      "id": "x1793137890096",
+      "name": "Raven site 30",
+      "bodyNum": 61,
+      "buildType": "fufluns",
+      "status": "plan"
+    },
+    {
+      "id": "x1793229126926",
+      "name": "Raven site 31",
+      "bodyNum": 31,
+      "buildType": "plutus",
+      "status": "complete",
+      "marketId": 3963746306
+    },
+    {
+      "id": "x1793137890101",
+      "name": "Raven site 32",
+      "bodyNum": 31,
+      "buildType": "fufluns",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890062",
+      "name": "Raven site 33",
+      "bodyNum": 12,
+      "buildType": "plutus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890102",
+      "name": "Raven site 34",
+      "bodyNum": 31,
+      "buildType": "fufluns",
+      "status": "plan"
+    },
+    {
+      "id": "x1773672814262",
+      "name": "Raven site 35",
+      "bodyNum": 15,
+      "buildType": "ocellus",
+      "status": "complete",
+      "marketId": 3961014530
+    },
+    {
+      "id": "x1793137890085",
+      "name": "Raven site 36",
+      "bodyNum": 35,
+      "buildType": "demeter",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890109",
+      "name": "Raven site 37",
+      "bodyNum": 51,
+      "buildType": "demeter",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890110",
+      "name": "Raven site 38",
+      "bodyNum": 51,
+      "buildType": "demeter",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890103",
+      "name": "Raven site 39",
+      "bodyNum": 32,
+      "buildType": "chronos",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890104",
+      "name": "Raven site 40",
+      "bodyNum": 32,
+      "buildType": "chronos",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890105",
+      "name": "Raven site 41",
+      "bodyNum": 33,
+      "buildType": "chronos",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890120",
+      "name": "Raven site 42",
+      "bodyNum": 11,
+      "buildType": "plutus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793137890106",
+      "name": "Raven site 43",
+      "bodyNum": 33,
+      "buildType": "chronos",
+      "status": "plan"
+    },
+    {
+      "id": "x1793229126924",
+      "name": "Raven site 44",
+      "bodyNum": 60,
+      "buildType": "plutus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793229126925",
+      "name": "Raven site 45",
+      "bodyNum": 61,
+      "buildType": "plutus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793229126927",
+      "name": "Raven site 46",
+      "bodyNum": 32,
+      "buildType": "prometheus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793229126928",
+      "name": "Raven site 47",
+      "bodyNum": 33,
+      "buildType": "prometheus",
+      "status": "plan"
+    },
+    {
+      "id": "x1793136771043",
+      "name": "Raven site 48",
+      "bodyNum": 11,
+      "buildType": "dec_truss",
+      "status": "plan"
+    },
+    {
+      "id": "x1793211866076",
+      "name": "Raven site 49",
+      "bodyNum": 16,
+      "buildType": "euthenia",
+      "status": "plan"
+    },
+    {
+      "id": "x1793549565975",
+      "name": "Raven site 50",
+      "bodyNum": 15,
+      "buildType": "dec_truss",
+      "status": "plan"
+    }
+  ],
+  "deleteIDs": [],
+  "updateIDs": [],
+  "revs": [],
+  "slots": {
+    "0": [2, -1],
+    "6": [1, 0],
+    "7": [1, 3],
+    "8": [2, 3],
+    "9": [2, 3],
+    "11": [2, -1],
+    "12": [2, -1],
+    "14": [2, -1],
+    "15": [2, -1],
+    "16": [2, -1],
+    "27": [2, -1],
+    "31": [2, 2],
+    "32": [2, 2],
+    "33": [1, 2],
+    "34": [1, -1],
+    "35": [2, -1],
+    "36": [1, -1],
+    "42": [2, -1],
+    "43": [1, -1],
+    "44": [1, -1],
+    "45": [2, 1],
+    "46": [2, 1],
+    "47": [1, 1],
+    "51": [2, -1],
+    "54": [1, 2],
+    "56": [1, 2],
+    "57": [2, 2],
+    "58": [1, 2],
+    "60": [1, 2],
+    "61": [1, 2],
+    "62": [1, -1],
+    "64": [1, 2],
+    "65": [2, 2],
+    "66": [0, -1],
+    "68": [0, 1],
+    "69": [3, 2],
+    "70": [1, 1],
+    "71": [0, 2],
+    "72": [2, 1],
+    "73": [3, 1],
+    "74": [1, -1],
+    "78": [1, -1],
+    "100000": [1, -1],
+    "100001": [1, -1]
+  },
+  "pop": {
+    "pop": 5342187813,
+    "timeSpansh": "2026-11-04T11:00:50+00:00",
+    "timeSaved": "2026-11-19T17:14:33.9461607+00:00"
+  },
+  "open": false,
+  "savedNames": [],
+  "idxCalcLimit": 50
+}

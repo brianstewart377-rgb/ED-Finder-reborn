@@ -26,6 +26,13 @@
   import { ravenToPlannerModel } from './raven-apply';
   import { fetchRavenLayout, keepId64Digits } from './raven-fetch';
   import {
+    planToRaven,
+    ravenExportError,
+    ravenExportNote,
+    ravenFileName,
+    readRavenRecord,
+  } from './raven-export';
+  import {
     emptyPlan,
     recordToPlanner,
     plannerToRecord,
@@ -418,6 +425,8 @@
   let reviewTrigger = $state<HTMLButtonElement>();
   let importNotes = $state<{ code: string; detail: string }[]>([]);
   let ravenBusy = $state(false);
+  /** What the last "Download for Raven Colonial" saved, and what it left out. */
+  let ravenNote = $state('');
   let active = true;
   onDestroy(() => {
     active = false;
@@ -925,15 +934,48 @@
       ),
     );
   }
-  function download(): void {
+  function saveFile(name: string, text: string): void {
     const url = URL.createObjectURL(
-      new Blob([exportPlan(model)], { type: 'application/json' }),
+      new Blob([text], { type: 'application/json' }),
     );
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `colony-plan-DRAFT-${systemId}.json`;
+    anchor.download = name;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function download(): void {
+    saveFile(`colony-plan-DRAFT-${systemId}.json`, exportPlan(model));
+  }
+  /** "Download for Raven Colonial": Raven's own record of this system, asked
+   * for once, with the plan's builds written into it (raven-export.ts). */
+  async function downloadForRaven(): Promise<void> {
+    closeMore();
+    if (ravenBusy || !bodies.data) return;
+    const data = bodies.data;
+    ravenBusy = true;
+    actionError = '';
+    ravenNote = '';
+    try {
+      const text = await fetchRavenLayout(systemId);
+      if (!active) return;
+      const result = planToRaven(
+        model,
+        data,
+        readRavenRecord(text, systemId),
+        Date.now(),
+      );
+      // The line says what is left out before the file is saved.
+      ravenNote = ravenExportNote(result);
+      announcement = ravenNote;
+      await tick();
+      if (!active || !result.written) return;
+      saveFile(ravenFileName(nameKnown ? systemName : systemId), result.text);
+    } catch (error) {
+      if (active) actionError = ravenExportError(error);
+    } finally {
+      ravenBusy = false;
+    }
   }
   /** "Export DRAFT plan" from the More menu: the menu closes first. */
   function exportFromMenu(): void {
@@ -1269,6 +1311,13 @@
                 onkeydown={moreKeydown}
                 onclick={exportFromMenu}>Export DRAFT plan</button
               >
+              <button
+                type="button"
+                onkeydown={moreKeydown}
+                disabled={ravenBusy || !model.sites.length || !bodies.data}
+                title="Save this plan as a file that Raven Colonial's Restore can load"
+                onclick={downloadForRaven}>Download for Raven Colonial</button
+              >
             </div>
             <div class="plan-more-group">
               <button
@@ -1377,6 +1426,9 @@
     </details>
   {/if}
   {#if actionError}<p class="plan-error" role="alert">{actionError}</p>{/if}
+  {#if ravenNote}<p class="plan-muted" data-testid="plan-raven-note">
+      {ravenNote}
+    </p>{/if}
   {#if $colonyProjects.diagnostic}<p class="plan-error" role="alert">
       Browser storage: {$colonyProjects.diagnostic.detail}. Export your plan to
       keep a copy.
@@ -1428,6 +1480,11 @@
           Import from Raven asks Raven Colonial's site for this system once,
           from your browser. For a file instead: on Raven Colonial open the
           system, press the pencil button (“Edit system data”), then Download.
+        </p>
+        <p class="plan-muted">
+          To send a plan to Raven: More → Download for Raven Colonial, then on
+          Raven open the system, press the pencil (“Edit system data”) and
+          Restore.
         </p>
       </section>
     {/if}
