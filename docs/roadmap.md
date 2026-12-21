@@ -879,6 +879,15 @@ Raven's code, catalogue or numbers.
   stats, what each needs first and unlocks, filtered by place, tier, economy or
   name and sorted by any column; where a facility fits the body being added
   to, "Add here" adds it.
+- One set of words and figures across the page (21 December, from the same
+  look over the page): a status is Planned, Being built, Finished or
+  Demolished everywhere; a facility has one name everywhere; "High Tech", not
+  "HighTech". A step being built shows, muted, what it will earn when finished
+  ("+1 T3 when finished"), so the build order's columns add up to the total
+  (the engine already counts it in "After the plan"). A blocked card colours
+  only the tier it is short of. Review & export lists the same problems as
+  Needs attention. A star is never landable, so it no longer shows an unknown
+  surface slot count.
 - Build order like Raven's order panel (21 December). A planned step can be
   dragged to any place among the planned steps, or moved with the arrow keys on
   its grip (Home and End too); finished and building steps keep their places,
