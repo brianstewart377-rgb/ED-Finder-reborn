@@ -195,6 +195,15 @@ function seedPrimary(patch: Partial<PlannerSite> = {}) {
   return record;
 }
 
+/** A body's button on the Summary's line about unknown slot counts. */
+function unknownSlotsBody(name: string): HTMLElement {
+  const line = document.querySelector<HTMLElement>(
+    '[data-plan-summary] [data-attention="unknown-slots"]',
+  )!;
+  expect(line).toHaveTextContent('1 body has builds with unknown slot counts:');
+  return within(line).getByRole('button', { name });
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((yes) => {
@@ -1065,7 +1074,7 @@ describe('Plan task tabs', () => {
     const scrollIntoView = vi.fn();
     Object.defineProperty(step, 'scrollIntoView', { value: scrollIntoView });
     await fireEvent.click(
-      screen.getByRole('button', { name: 'First blocked step: Primary port' }),
+      screen.getByRole('button', { name: 'Step 1: Primary port, 3 short' }),
     );
     expect(
       screen.getByRole('tabpanel', { name: 'Build order' }),
@@ -1080,11 +1089,7 @@ describe('Plan task tabs', () => {
     seedPrimary();
     render(PlanWorkspaceTestHost);
     await openBuildOrder();
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: '1 body has builds with unknown slot counts',
-      }),
-    );
+    await fireEvent.click(unknownSlotsBody('A'));
     expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
     const body = screen
       .getByRole('tabpanel', { name: 'System layout' })
@@ -1413,14 +1418,10 @@ describe('Review and DRAFT export', () => {
 
     // The existing Summary shortcuts still use the same destinations.
     await fireEvent.click(
-      screen.getByRole('button', { name: 'First blocked step: Primary port' }),
+      screen.getByRole('button', { name: 'Step 1: Primary port, 3 short' }),
     );
     expect(document.getElementById('plan-step-imported-port')).toHaveFocus();
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: '1 body has builds with unknown slot counts',
-      }),
-    );
+    await fireEvent.click(unknownSlotsBody('A'));
     expect(
       document.querySelector('[data-plan-body="1"] .body-name'),
     ).toHaveFocus();

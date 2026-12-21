@@ -1,0 +1,5927 @@
+{
+  "source": "Plan's own check (POST /api/v1/plan/evaluate, the route in apps/api/src/routers/plan.py), run locally on 21 December 2026 at commit ae47c5e with the catalogue bundled with the API, in-process with httpx's ASGI transport, on two changed copies of the real plan in plan-propose-real.json (sites and slots; its bodies unchanged). Each copy's changes are listed under 'changes'; 'sites' and 'slots' are the changed plan as the page keeps it, and 'request' is what the page's own toPlanRequest sends for it (the tests check this). Only the parts the Summary reads are kept of each answer: its economies, rule explanations and cargo are left out.",
+  "broken": {
+    "changes": [
+      "step 18, the finished Satellite, marked demolished",
+      "step 39 changed from Research Bio T2 L to the Civilian surface hub",
+      "step 36, a Space Farm, moved to world 14 b, whose 3 orbital slots are all used",
+      "step 41, a Research Bio T2 L, moved to world 10 a, whose 2 surface slots are both used",
+      "step 43, a Research Bio T2 L, moved to world 10 d, which cannot be landed on",
+      "step 44 taken off its body (Unplaced)",
+      "step 45, a Commercial outpost, moved to the B Belt",
+      "step 47 changed from a Scientific outpost to an Asteroid Base, on world 10 c, which has no rings",
+      "step 40, a Research Bio T2 L, moved to the main star, which the galaxy data does not say can be landed on or not",
+      "the slot counts of world 12 removed (Unknown)",
+      "step 33 marked as being built, the sixth site being built"
+    ],
+    "sites": [
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-01",
+        "facility_id": "orbital_outpost_industrial",
+        "body_ref": "576465829089715737",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-02",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "5076786292249",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-03",
+        "facility_id": "orbital_outpost_military",
+        "body_ref": "5076786292249",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-04",
+        "facility_id": "coriolis_station",
+        "body_ref": "504408235051787801",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-05",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "2810251244265481753",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-06",
+        "facility_id": "refinery",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-07",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": "396321843994895897",
+        "slot_kind": "orbital",
+        "status": "demolished",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-08",
+        "facility_id": "surface_planetary_port_outpost_industrial",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-09",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "324264249956967961",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-10",
+        "facility_id": "hightech_research",
+        "body_ref": "324264249956967961",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-11",
+        "facility_id": "hightech_research",
+        "body_ref": "324264249956967961",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-12",
+        "facility_id": "hightech_research",
+        "body_ref": "324264249956967961",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-13",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "972782596298319385",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-14",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "972782596298319385",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-15",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "288235452938003993",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-16",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "288235452938003993",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-17",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": "2161732897924130329",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-18",
+        "facility_id": "orbital_installation_satellite",
+        "body_ref": "1224984175431067161",
+        "slot_kind": "orbital",
+        "status": "demolished",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-19",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": "2161732897924130329",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-20",
+        "facility_id": "dodecahedron_t3",
+        "body_ref": "432350641013859865",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-21",
+        "facility_id": "orbital_installation_comm_station",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-22",
+        "facility_id": "orbital_installation_relay_station",
+        "body_ref": "2233790491962058265",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-23",
+        "facility_id": "orbital_installation_comm_station",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-24",
+        "facility_id": "orbital_installation_space_bar",
+        "body_ref": "1513214551582778905",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-25",
+        "facility_id": "orbital_installation_comm_station",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-26",
+        "facility_id": "orbital_installation_space_bar",
+        "body_ref": "1513214551582778905",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-27",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "504408235051787801",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-28",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": "2197761694943094297",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-29",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "324264249956967961",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-30",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": "2197761694943094297",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-31",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "1116897784374175257",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-32",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": "1116897784374175257",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-33",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "432350641013859865",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-34",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": "1116897784374175257",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-35",
+        "facility_id": "ocellus_station",
+        "body_ref": "540437032070751769",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-36",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-37",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": "1837473724753454617",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-38",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": "1837473724753454617",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-39",
+        "facility_id": "surface_hub_civilian",
+        "body_ref": "1152926581393139225",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-40",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": "5076786292249",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-41",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": "1116897784374175257",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-42",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "396321843994895897",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-43",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": "1224984175431067161",
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-44",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-45",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "belt:2390557064870649594",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-46",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "1152926581393139225",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-47",
+        "facility_id": "asteroid_base",
+        "body_ref": "1188955378412103193",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-48",
+        "facility_id": "dodecahedron_t3",
+        "body_ref": "396321843994895897",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-49",
+        "facility_id": "orbital_installation_mining_outpost",
+        "body_ref": "576465829089715737",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-50",
+        "facility_id": "dodecahedron_t3",
+        "body_ref": "540437032070751769",
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      }
+    ],
+    "slots": {
+      "5076786292249": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "216177858900076057": {
+        "orbital_slots": 1,
+        "surface_slots": 0
+      },
+      "252206655919040025": {
+        "orbital_slots": 1,
+        "surface_slots": 3
+      },
+      "288235452938003993": {
+        "orbital_slots": 2,
+        "surface_slots": 3
+      },
+      "324264249956967961": {
+        "orbital_slots": 2,
+        "surface_slots": 3
+      },
+      "396321843994895897": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "432350641013859865": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "504408235051787801": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "540437032070751769": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "576465829089715737": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "972782596298319385": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1116897784374175257": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "1152926581393139225": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "1188955378412103193": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "1224984175431067161": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1261012972450031129": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1297041769468995097": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1513214551582778905": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1549243348601742873": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1585272145620706841": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1621300942639670809": {
+        "orbital_slots": 2,
+        "surface_slots": 1
+      },
+      "1657329739658634777": {
+        "orbital_slots": 2,
+        "surface_slots": 1
+      },
+      "1693358536677598745": {
+        "orbital_slots": 1,
+        "surface_slots": 1
+      },
+      "1945560115810346521": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2017617709848274457": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2053646506867238425": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "2089675303886202393": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2161732897924130329": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2197761694943094297": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2233790491962058265": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "2305848085999986201": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2341876883018950169": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "2377905680037914137": {
+        "orbital_slots": 0,
+        "surface_slots": null
+      },
+      "2449963274075842073": {
+        "orbital_slots": 0,
+        "surface_slots": 1
+      },
+      "2485992071094806041": {
+        "orbital_slots": 3,
+        "surface_slots": 2
+      },
+      "2522020868113770009": {
+        "orbital_slots": 1,
+        "surface_slots": 1
+      },
+      "2558049665132733977": {
+        "orbital_slots": 0,
+        "surface_slots": 2
+      },
+      "2594078462151697945": {
+        "orbital_slots": 2,
+        "surface_slots": 1
+      },
+      "2630107259170661913": {
+        "orbital_slots": 3,
+        "surface_slots": 1
+      },
+      "2666136056189625881": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "2810251244265481753": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "belt:2390557064870649594": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "belt:4109453834225151252": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      }
+    },
+    "request": {
+      "system_id64": "5076786292249",
+      "bodies": [
+        {
+          "body_ref": "5076786292249",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": "other_star",
+            "parent_ref": null,
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "216177858900076057",
+          "orbital_slots": 1,
+          "surface_slots": 0,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "252206655919040025",
+          "orbital_slots": 1,
+          "surface_slots": 3,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "288235452938003993",
+          "orbital_slots": 2,
+          "surface_slots": 3,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "324264249956967961",
+          "orbital_slots": 2,
+          "surface_slots": 3,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "360293046975931929",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "396321843994895897",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "432350641013859865",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "468379438032823833",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "504408235051787801",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "540437032070751769",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "576465829089715737",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "rocky_ice_body",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "972782596298319385",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1080868987355211289",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1116897784374175257",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1152926581393139225",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1188955378412103193",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1224984175431067161",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1261012972450031129",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1297041769468995097",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1513214551582778905",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1549243348601742873",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1585272145620706841",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1621300942639670809",
+          "orbital_slots": 2,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1657329739658634777",
+          "orbital_slots": 2,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1693358536677598745",
+          "orbital_slots": 1,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1801444927734490649",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1837473724753454617",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1945560115810346521",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1981588912829310489",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2017617709848274457",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2053646506867238425",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2089675303886202393",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2125704100905166361",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2161732897924130329",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2197761694943094297",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2233790491962058265",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2305848085999986201",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2233790491962058265",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2341876883018950169",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2233790491962058265",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2377905680037914137",
+          "orbital_slots": 0,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2449963274075842073",
+          "orbital_slots": 0,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2485992071094806041",
+          "orbital_slots": 3,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2522020868113770009",
+          "orbital_slots": 1,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2558049665132733977",
+          "orbital_slots": 0,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2522020868113770009",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2594078462151697945",
+          "orbital_slots": 2,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2630107259170661913",
+          "orbital_slots": 3,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2666136056189625881",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2810251244265481753",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "belt:2390557064870649594",
+          "orbital_slots": 1,
+          "surface_slots": 0,
+          "is_landable": false,
+          "is_ringed": true,
+          "is_belt": true,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "has_rings": true
+          }
+        },
+        {
+          "body_ref": "belt:4109453834225151252",
+          "orbital_slots": 1,
+          "surface_slots": 0,
+          "is_landable": false,
+          "is_ringed": true,
+          "is_belt": true,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "has_rings": true
+          }
+        }
+      ],
+      "system_economy": {
+        "reserve": "pristine",
+        "has_black_hole": false,
+        "has_white_dwarf": false,
+        "has_neutron_star": false
+      },
+      "sites": [
+        {
+          "site_id": "site-01",
+          "facility_id": "orbital_outpost_industrial",
+          "body_ref": "576465829089715737",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-02",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "5076786292249",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-03",
+          "facility_id": "orbital_outpost_military",
+          "body_ref": "5076786292249",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-04",
+          "facility_id": "coriolis_station",
+          "body_ref": "504408235051787801",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-05",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "2810251244265481753",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-06",
+          "facility_id": "refinery",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-07",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "396321843994895897",
+          "slot_kind": "orbital",
+          "status": "demolished",
+          "name": ""
+        },
+        {
+          "site_id": "site-08",
+          "facility_id": "surface_planetary_port_outpost_industrial",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-09",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "324264249956967961",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-10",
+          "facility_id": "hightech_research",
+          "body_ref": "324264249956967961",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-11",
+          "facility_id": "hightech_research",
+          "body_ref": "324264249956967961",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-12",
+          "facility_id": "hightech_research",
+          "body_ref": "324264249956967961",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-13",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "972782596298319385",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-14",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "972782596298319385",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-15",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "288235452938003993",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-16",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "288235452938003993",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-17",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "2161732897924130329",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-18",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "1224984175431067161",
+          "slot_kind": "orbital",
+          "status": "demolished",
+          "name": ""
+        },
+        {
+          "site_id": "site-19",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "2161732897924130329",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-20",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": "432350641013859865",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-21",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-22",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "2233790491962058265",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-23",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-24",
+          "facility_id": "orbital_installation_space_bar",
+          "body_ref": "1513214551582778905",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-25",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-26",
+          "facility_id": "orbital_installation_space_bar",
+          "body_ref": "1513214551582778905",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-27",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "504408235051787801",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-28",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "2197761694943094297",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-29",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "324264249956967961",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-30",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "2197761694943094297",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-31",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "1116897784374175257",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-32",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "1116897784374175257",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-33",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "432350641013859865",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-34",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": "1116897784374175257",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-35",
+          "facility_id": "ocellus_station",
+          "body_ref": "540437032070751769",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-36",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-37",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "1837473724753454617",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-38",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "1837473724753454617",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-39",
+          "facility_id": "surface_hub_civilian",
+          "body_ref": "1152926581393139225",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-40",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": "5076786292249",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-41",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": "1116897784374175257",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-42",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "396321843994895897",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-43",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": "1224984175431067161",
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-44",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-45",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "belt:2390557064870649594",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-46",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "1152926581393139225",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-47",
+          "facility_id": "asteroid_base",
+          "body_ref": "1188955378412103193",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-48",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": "396321843994895897",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-49",
+          "facility_id": "orbital_installation_mining_outpost",
+          "body_ref": "576465829089715737",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-50",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": "540437032070751769",
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        }
+      ]
+    },
+    "evaluation": {
+      "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+      "system_id64": "5076786292249",
+      "now": {
+        "t2": 0,
+        "t3": -12
+      },
+      "after_plan": {
+        "t2": 5,
+        "t3": -3
+      },
+      "next_port_cost": {
+        "t2": 7,
+        "t3": 18
+      },
+      "steps": [
+        {
+          "site_id": "site-01",
+          "facility_id": "orbital_outpost_industrial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 1,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0004"],
+          "payers": []
+        },
+        {
+          "site_id": "site-02",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": 0,
+          "t2_after": 2,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-03",
+          "facility_id": "orbital_outpost_military",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 2,
+          "t3_before": 0,
+          "t2_after": 3,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-04",
+          "facility_id": "coriolis_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": 1,
+          "cost_t2": 3,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 3,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 1,
+          "reasons": [],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": []
+        },
+        {
+          "site_id": "site-05",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 1,
+          "t2_after": 1,
+          "t3_after": 1,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-06",
+          "facility_id": "refinery",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 1,
+          "t3_before": 1,
+          "t2_after": 0,
+          "t3_after": 2,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-07",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "demolished",
+          "view": "ignored",
+          "result": "IGNORED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": [],
+          "payers": []
+        },
+        {
+          "site_id": "site-08",
+          "facility_id": "surface_planetary_port_outpost_industrial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 2,
+          "t2_after": 1,
+          "t3_after": 2,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-09",
+          "facility_id": "orbital_installation_security_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 1,
+          "t3_before": 2,
+          "t2_after": 0,
+          "t3_after": 3,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-10",
+          "facility_id": "hightech_research",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 0,
+          "t3_before": 3,
+          "t2_after": -1,
+          "t3_after": 4,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-11",
+          "facility_id": "hightech_research",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": -1,
+          "t3_before": 4,
+          "t2_after": -2,
+          "t3_after": 5,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-12",
+          "facility_id": "hightech_research",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": -2,
+          "t3_before": 5,
+          "t2_after": -3,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-13",
+          "facility_id": "orbital_installation_security_station",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -3,
+          "t3_before": 6,
+          "t2_after": -4,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-14",
+          "facility_id": "orbital_installation_security_station",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -4,
+          "t3_before": 6,
+          "t2_after": -5,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-15",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 6,
+          "t2_after": -5,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-16",
+          "facility_id": "orbital_installation_security_station",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 6,
+          "t2_after": -6,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-17",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 3,
+          "t3_before": -9,
+          "t2_after": 3,
+          "t3_after": -9,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-18",
+          "facility_id": "orbital_installation_satellite",
+          "status": "demolished",
+          "view": "ignored",
+          "result": "IGNORED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": [],
+          "payers": []
+        },
+        {
+          "site_id": "site-19",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 3,
+          "t3_before": -9,
+          "t2_after": 3,
+          "t3_after": -9,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-20",
+          "facility_id": "dodecahedron_t3",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": 2,
+          "cost_t2": 0,
+          "cost_t3": 6,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -6,
+          "t3_before": 6,
+          "t2_after": -6,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": []
+        },
+        {
+          "site_id": "site-21",
+          "facility_id": "orbital_installation_comm_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -6,
+          "t3_before": 0,
+          "t2_after": -5,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-22",
+          "facility_id": "orbital_installation_relay_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 0,
+          "t2_after": -4,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-23",
+          "facility_id": "orbital_installation_comm_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -4,
+          "t3_before": 0,
+          "t2_after": -3,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-24",
+          "facility_id": "orbital_installation_space_bar",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "OK",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 3,
+          "t3_before": -9,
+          "t2_after": 2,
+          "t3_after": -8,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-25",
+          "facility_id": "orbital_installation_comm_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -3,
+          "t3_before": 0,
+          "t2_after": -2,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-26",
+          "facility_id": "orbital_installation_space_bar",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "OK",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 2,
+          "t3_before": -8,
+          "t2_after": 1,
+          "t3_after": -7,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-27",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -2,
+          "t3_before": 0,
+          "t2_after": -2,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-28",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": -7,
+          "t2_after": 1,
+          "t3_after": -7,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-29",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -2,
+          "t3_before": 0,
+          "t2_after": -1,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-30",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": -7,
+          "t2_after": 1,
+          "t3_after": -7,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-31",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -1,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-32",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": -7,
+          "t2_after": 1,
+          "t3_after": -7,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-33",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-34",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": -7,
+          "t2_after": 1,
+          "t3_after": -7,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-35",
+          "facility_id": "ocellus_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": 3,
+          "cost_t2": 0,
+          "cost_t3": 12,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": -12,
+          "reasons": [],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": []
+        },
+        {
+          "site_id": "site-36",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": -7,
+          "t2_after": 1,
+          "t3_after": -7,
+          "reasons": ["NO_FREE_SLOT"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-37",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": -7,
+          "t2_after": 2,
+          "t3_after": -7,
+          "reasons": ["SLOTS_UNKNOWN"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-38",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 2,
+          "t3_before": -7,
+          "t2_after": 3,
+          "t3_after": -7,
+          "reasons": ["SLOTS_UNKNOWN"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-39",
+          "facility_id": "surface_hub_civilian",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 3,
+          "t3_before": -7,
+          "t2_after": 3,
+          "t3_after": -7,
+          "reasons": ["PREREQUISITE_MISSING"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-40",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 3,
+          "t3_before": -7,
+          "t2_after": 2,
+          "t3_after": -5,
+          "reasons": ["SLOTS_UNKNOWN", "LANDABLE_UNKNOWN"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-41",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "OK",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 2,
+          "t3_before": -5,
+          "t2_after": 1,
+          "t3_after": -3,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-42",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "OK",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": -3,
+          "t2_after": 2,
+          "t3_after": -3,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-43",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 2,
+          "t3_before": -3,
+          "t2_after": 2,
+          "t3_after": -3,
+          "reasons": ["NOT_LANDABLE", "SLOTS_UNKNOWN"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-44",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 2,
+          "t3_before": -3,
+          "t2_after": 3,
+          "t3_after": -3,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-45",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 3,
+          "t3_before": -3,
+          "t2_after": 3,
+          "t3_after": -3,
+          "reasons": ["BELT_ASTEROID_BASE_ONLY"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-46",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "OK",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 3,
+          "t3_before": -3,
+          "t2_after": 4,
+          "t3_after": -3,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-47",
+          "facility_id": "asteroid_base",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 7,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 4,
+          "t3_before": -3,
+          "t2_after": 4,
+          "t3_after": -3,
+          "reasons": ["INSUFFICIENT_T2", "NOT_RINGED"],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": [
+            "orbital_installation_comm_station",
+            "orbital_installation_mining_outpost",
+            "orbital_installation_pirate_base",
+            "orbital_installation_relay_station",
+            "orbital_installation_satellite"
+          ]
+        },
+        {
+          "site_id": "site-48",
+          "facility_id": "dodecahedron_t3",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 18,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 4,
+          "t3_before": -3,
+          "t2_after": 4,
+          "t3_after": -3,
+          "reasons": ["INSUFFICIENT_T3"],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": [
+            "surface_settlement_agriculture_t2_l",
+            "surface_settlement_extraction_t2_l",
+            "surface_settlement_industrial_t2_l",
+            "surface_settlement_military_t2_l",
+            "surface_settlement_research_bio_t2_l"
+          ]
+        },
+        {
+          "site_id": "site-49",
+          "facility_id": "orbital_installation_mining_outpost",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "OK",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 4,
+          "t3_before": -3,
+          "t2_after": 5,
+          "t3_after": -3,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-50",
+          "facility_id": "dodecahedron_t3",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 18,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 5,
+          "t3_before": -3,
+          "t2_after": 5,
+          "t3_after": -3,
+          "reasons": ["INSUFFICIENT_T3"],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": [
+            "surface_settlement_agriculture_t2_l",
+            "surface_settlement_extraction_t2_l",
+            "surface_settlement_industrial_t2_l",
+            "surface_settlement_military_t2_l",
+            "surface_settlement_research_bio_t2_l"
+          ]
+        }
+      ],
+      "plan_checks": [
+        {
+          "code": "MORE_THAN_FIVE_BUILDING",
+          "message": "More than five sites are under construction.",
+          "rule_ids": ["RB-0007"]
+        }
+      ],
+      "summary": {
+        "OK": 6,
+        "BLOCKED": 13,
+        "NEEDS_INFO": 4,
+        "COUNTED": 25,
+        "IGNORED": 2
+      },
+      "stats": {
+        "now": {
+          "security": -4.0,
+          "tech_level": 68.0,
+          "wealth": 43.0,
+          "standard_of_living": 26.0,
+          "development_level": 36.0
+        },
+        "after_plan": {
+          "security": -10.0,
+          "tech_level": 123.0,
+          "wealth": 121.0,
+          "standard_of_living": 92.0,
+          "development_level": 87.0
+        }
+      }
+    }
+  },
+  "unplaced": {
+    "changes": ["every planned step (24) taken off its body (Unplaced)"],
+    "sites": [
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-01",
+        "facility_id": "orbital_outpost_industrial",
+        "body_ref": "576465829089715737",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-02",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "5076786292249",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-03",
+        "facility_id": "orbital_outpost_military",
+        "body_ref": "5076786292249",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-04",
+        "facility_id": "coriolis_station",
+        "body_ref": "504408235051787801",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-05",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "2810251244265481753",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-06",
+        "facility_id": "refinery",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-07",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": "396321843994895897",
+        "slot_kind": "orbital",
+        "status": "demolished",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-08",
+        "facility_id": "surface_planetary_port_outpost_industrial",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-09",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "324264249956967961",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-10",
+        "facility_id": "hightech_research",
+        "body_ref": "324264249956967961",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-11",
+        "facility_id": "hightech_research",
+        "body_ref": "324264249956967961",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-12",
+        "facility_id": "hightech_research",
+        "body_ref": "324264249956967961",
+        "slot_kind": "surface",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-13",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "972782596298319385",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-14",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "972782596298319385",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-15",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "288235452938003993",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-16",
+        "facility_id": "orbital_installation_security_station",
+        "body_ref": "288235452938003993",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-17",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-18",
+        "facility_id": "orbital_installation_satellite",
+        "body_ref": "1224984175431067161",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-19",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-20",
+        "facility_id": "dodecahedron_t3",
+        "body_ref": "432350641013859865",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-21",
+        "facility_id": "orbital_installation_comm_station",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-22",
+        "facility_id": "orbital_installation_relay_station",
+        "body_ref": "2233790491962058265",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-23",
+        "facility_id": "orbital_installation_comm_station",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-24",
+        "facility_id": "orbital_installation_space_bar",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-25",
+        "facility_id": "orbital_installation_comm_station",
+        "body_ref": "2485992071094806041",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-26",
+        "facility_id": "orbital_installation_space_bar",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-27",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "504408235051787801",
+        "slot_kind": "orbital",
+        "status": "building",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-28",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-29",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": "324264249956967961",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-30",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-31",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": "1116897784374175257",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-32",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-33",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-34",
+        "facility_id": "surface_settlement_tourism_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-35",
+        "facility_id": "ocellus_station",
+        "body_ref": "540437032070751769",
+        "slot_kind": "orbital",
+        "status": "complete",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-36",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-37",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-38",
+        "facility_id": "orbital_installation_space_farm",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-39",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-40",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-41",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-42",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-43",
+        "facility_id": "surface_settlement_research_bio_t2_l",
+        "body_ref": null,
+        "slot_kind": "surface",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-44",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-45",
+        "facility_id": "orbital_outpost_commercial",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-46",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-47",
+        "facility_id": "orbital_outpost_scientific",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-48",
+        "facility_id": "dodecahedron_t3",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-49",
+        "facility_id": "orbital_installation_mining_outpost",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      },
+      {
+        "schema": "cpe_site_v1",
+        "site_id": "site-50",
+        "facility_id": "dodecahedron_t3",
+        "body_ref": null,
+        "slot_kind": "orbital",
+        "status": "planned",
+        "name": ""
+      }
+    ],
+    "slots": {
+      "5076786292249": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "216177858900076057": {
+        "orbital_slots": 1,
+        "surface_slots": 0
+      },
+      "252206655919040025": {
+        "orbital_slots": 1,
+        "surface_slots": 3
+      },
+      "288235452938003993": {
+        "orbital_slots": 2,
+        "surface_slots": 3
+      },
+      "324264249956967961": {
+        "orbital_slots": 2,
+        "surface_slots": 3
+      },
+      "396321843994895897": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "432350641013859865": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "504408235051787801": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "540437032070751769": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "576465829089715737": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "972782596298319385": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1116897784374175257": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "1152926581393139225": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "1188955378412103193": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "1224984175431067161": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1261012972450031129": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1297041769468995097": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1513214551582778905": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1549243348601742873": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1585272145620706841": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "1621300942639670809": {
+        "orbital_slots": 2,
+        "surface_slots": 1
+      },
+      "1657329739658634777": {
+        "orbital_slots": 2,
+        "surface_slots": 1
+      },
+      "1693358536677598745": {
+        "orbital_slots": 1,
+        "surface_slots": 1
+      },
+      "1837473724753454617": {
+        "orbital_slots": 2,
+        "surface_slots": null
+      },
+      "1945560115810346521": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2017617709848274457": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2053646506867238425": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "2089675303886202393": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2161732897924130329": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2197761694943094297": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2233790491962058265": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "2305848085999986201": {
+        "orbital_slots": 1,
+        "surface_slots": 2
+      },
+      "2341876883018950169": {
+        "orbital_slots": 2,
+        "surface_slots": 2
+      },
+      "2377905680037914137": {
+        "orbital_slots": 0,
+        "surface_slots": null
+      },
+      "2449963274075842073": {
+        "orbital_slots": 0,
+        "surface_slots": 1
+      },
+      "2485992071094806041": {
+        "orbital_slots": 3,
+        "surface_slots": 2
+      },
+      "2522020868113770009": {
+        "orbital_slots": 1,
+        "surface_slots": 1
+      },
+      "2558049665132733977": {
+        "orbital_slots": 0,
+        "surface_slots": 2
+      },
+      "2594078462151697945": {
+        "orbital_slots": 2,
+        "surface_slots": 1
+      },
+      "2630107259170661913": {
+        "orbital_slots": 3,
+        "surface_slots": 1
+      },
+      "2666136056189625881": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "2810251244265481753": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "belt:2390557064870649594": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      },
+      "belt:4109453834225151252": {
+        "orbital_slots": 1,
+        "surface_slots": null
+      }
+    },
+    "request": {
+      "system_id64": "5076786292249",
+      "bodies": [
+        {
+          "body_ref": "5076786292249",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": "other_star",
+            "parent_ref": null,
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "216177858900076057",
+          "orbital_slots": 1,
+          "surface_slots": 0,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "252206655919040025",
+          "orbital_slots": 1,
+          "surface_slots": 3,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "288235452938003993",
+          "orbital_slots": 2,
+          "surface_slots": 3,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "324264249956967961",
+          "orbital_slots": 2,
+          "surface_slots": 3,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "high_metal_content_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "360293046975931929",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "396321843994895897",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "432350641013859865",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "468379438032823833",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "504408235051787801",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "540437032070751769",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "water_world",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "576465829089715737",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "rocky_ice_body",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "972782596298319385",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1080868987355211289",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1116897784374175257",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1152926581393139225",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1188955378412103193",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1224984175431067161",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1261012972450031129",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1297041769468995097",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "972782596298319385",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1513214551582778905",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1549243348601742873",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1585272145620706841",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1621300942639670809",
+          "orbital_slots": 2,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1657329739658634777",
+          "orbital_slots": 2,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1693358536677598745",
+          "orbital_slots": 1,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1513214551582778905",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1801444927734490649",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1837473724753454617",
+          "orbital_slots": 2,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "1945560115810346521",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "1981588912829310489",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2017617709848274457",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2053646506867238425",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2089675303886202393",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2125704100905166361",
+          "orbital_slots": null,
+          "surface_slots": null,
+          "is_landable": null,
+          "is_ringed": false,
+          "economy": {
+            "kind": null,
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": false,
+            "tidally_locked": null,
+            "volcanism": null,
+            "terraformable": null,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2161732897924130329",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2197761694943094297",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "1837473724753454617",
+            "in_binary_pair": true,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2233790491962058265",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": true,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2305848085999986201",
+          "orbital_slots": 1,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2233790491962058265",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2341876883018950169",
+          "orbital_slots": 2,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2233790491962058265",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2377905680037914137",
+          "orbital_slots": 0,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2449963274075842073",
+          "orbital_slots": 0,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2485992071094806041",
+          "orbital_slots": 3,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2522020868113770009",
+          "orbital_slots": 1,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2558049665132733977",
+          "orbital_slots": 0,
+          "surface_slots": 2,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2522020868113770009",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 2,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2594078462151697945",
+          "orbital_slots": 2,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": true,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2630107259170661913",
+          "orbital_slots": 3,
+          "surface_slots": 1,
+          "is_landable": true,
+          "is_ringed": false,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "2377905680037914137",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": 0,
+            "biological_signals": 0
+          }
+        },
+        {
+          "body_ref": "2666136056189625881",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": true,
+          "economy": {
+            "kind": "icy_body",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": true,
+            "terraformable": false,
+            "has_rings": true,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "2810251244265481753",
+          "orbital_slots": 1,
+          "surface_slots": null,
+          "is_landable": false,
+          "is_ringed": false,
+          "economy": {
+            "kind": "gas_giant",
+            "parent_ref": "5076786292249",
+            "in_binary_pair": false,
+            "tidally_locked": false,
+            "volcanism": null,
+            "terraformable": false,
+            "has_rings": false,
+            "geological_signals": null,
+            "biological_signals": null
+          }
+        },
+        {
+          "body_ref": "belt:2390557064870649594",
+          "orbital_slots": 1,
+          "surface_slots": 0,
+          "is_landable": false,
+          "is_ringed": true,
+          "is_belt": true,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "has_rings": true
+          }
+        },
+        {
+          "body_ref": "belt:4109453834225151252",
+          "orbital_slots": 1,
+          "surface_slots": 0,
+          "is_landable": false,
+          "is_ringed": true,
+          "is_belt": true,
+          "economy": {
+            "kind": null,
+            "parent_ref": "5076786292249",
+            "has_rings": true
+          }
+        }
+      ],
+      "system_economy": {
+        "reserve": "pristine",
+        "has_black_hole": false,
+        "has_white_dwarf": false,
+        "has_neutron_star": false
+      },
+      "sites": [
+        {
+          "site_id": "site-01",
+          "facility_id": "orbital_outpost_industrial",
+          "body_ref": "576465829089715737",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-02",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "5076786292249",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-03",
+          "facility_id": "orbital_outpost_military",
+          "body_ref": "5076786292249",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-04",
+          "facility_id": "coriolis_station",
+          "body_ref": "504408235051787801",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-05",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "2810251244265481753",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-06",
+          "facility_id": "refinery",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-07",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": "396321843994895897",
+          "slot_kind": "orbital",
+          "status": "demolished",
+          "name": ""
+        },
+        {
+          "site_id": "site-08",
+          "facility_id": "surface_planetary_port_outpost_industrial",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-09",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "324264249956967961",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-10",
+          "facility_id": "hightech_research",
+          "body_ref": "324264249956967961",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-11",
+          "facility_id": "hightech_research",
+          "body_ref": "324264249956967961",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-12",
+          "facility_id": "hightech_research",
+          "body_ref": "324264249956967961",
+          "slot_kind": "surface",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-13",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "972782596298319385",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-14",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "972782596298319385",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-15",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "288235452938003993",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-16",
+          "facility_id": "orbital_installation_security_station",
+          "body_ref": "288235452938003993",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-17",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-18",
+          "facility_id": "orbital_installation_satellite",
+          "body_ref": "1224984175431067161",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-19",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-20",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": "432350641013859865",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-21",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-22",
+          "facility_id": "orbital_installation_relay_station",
+          "body_ref": "2233790491962058265",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-23",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-24",
+          "facility_id": "orbital_installation_space_bar",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-25",
+          "facility_id": "orbital_installation_comm_station",
+          "body_ref": "2485992071094806041",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-26",
+          "facility_id": "orbital_installation_space_bar",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-27",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "504408235051787801",
+          "slot_kind": "orbital",
+          "status": "building",
+          "name": ""
+        },
+        {
+          "site_id": "site-28",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-29",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": "324264249956967961",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-30",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-31",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": "1116897784374175257",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-32",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-33",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-34",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-35",
+          "facility_id": "ocellus_station",
+          "body_ref": "540437032070751769",
+          "slot_kind": "orbital",
+          "status": "complete",
+          "name": ""
+        },
+        {
+          "site_id": "site-36",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-37",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-38",
+          "facility_id": "orbital_installation_space_farm",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-39",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-40",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-41",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-42",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-43",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "body_ref": null,
+          "slot_kind": "surface",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-44",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-45",
+          "facility_id": "orbital_outpost_commercial",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-46",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-47",
+          "facility_id": "orbital_outpost_scientific",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-48",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-49",
+          "facility_id": "orbital_installation_mining_outpost",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        },
+        {
+          "site_id": "site-50",
+          "facility_id": "dodecahedron_t3",
+          "body_ref": null,
+          "slot_kind": "orbital",
+          "status": "planned",
+          "name": ""
+        }
+      ]
+    },
+    "evaluation": {
+      "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+      "system_id64": "5076786292249",
+      "now": {
+        "t2": 1,
+        "t3": -12
+      },
+      "after_plan": {
+        "t2": 5,
+        "t3": 6
+      },
+      "next_port_cost": {
+        "t2": 7,
+        "t3": 18
+      },
+      "steps": [
+        {
+          "site_id": "site-01",
+          "facility_id": "orbital_outpost_industrial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 1,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0004"],
+          "payers": []
+        },
+        {
+          "site_id": "site-02",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": 0,
+          "t2_after": 2,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-03",
+          "facility_id": "orbital_outpost_military",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 2,
+          "t3_before": 0,
+          "t2_after": 3,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-04",
+          "facility_id": "coriolis_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": 1,
+          "cost_t2": 3,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 3,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 1,
+          "reasons": [],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": []
+        },
+        {
+          "site_id": "site-05",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 1,
+          "t2_after": 1,
+          "t3_after": 1,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-06",
+          "facility_id": "refinery",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 1,
+          "t3_before": 1,
+          "t2_after": 0,
+          "t3_after": 2,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-07",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "demolished",
+          "view": "ignored",
+          "result": "IGNORED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": [],
+          "payers": []
+        },
+        {
+          "site_id": "site-08",
+          "facility_id": "surface_planetary_port_outpost_industrial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 2,
+          "t2_after": 1,
+          "t3_after": 2,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-09",
+          "facility_id": "orbital_installation_security_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 1,
+          "t3_before": 2,
+          "t2_after": 0,
+          "t3_after": 3,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-10",
+          "facility_id": "hightech_research",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 0,
+          "t3_before": 3,
+          "t2_after": -1,
+          "t3_after": 4,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-11",
+          "facility_id": "hightech_research",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": -1,
+          "t3_before": 4,
+          "t2_after": -2,
+          "t3_after": 5,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-12",
+          "facility_id": "hightech_research",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": -2,
+          "t3_before": 5,
+          "t2_after": -3,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-13",
+          "facility_id": "orbital_installation_security_station",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -3,
+          "t3_before": 6,
+          "t2_after": -4,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-14",
+          "facility_id": "orbital_installation_security_station",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -4,
+          "t3_before": 6,
+          "t2_after": -5,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-15",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 6,
+          "t2_after": -5,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-16",
+          "facility_id": "orbital_installation_security_station",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 6,
+          "t2_after": -6,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-17",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 3,
+          "t3_before": -9,
+          "t2_after": 2,
+          "t3_after": -7,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-18",
+          "facility_id": "orbital_installation_satellite",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -6,
+          "t3_before": 6,
+          "t2_after": -5,
+          "t3_after": 6,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-19",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 2,
+          "t3_before": -7,
+          "t2_after": 1,
+          "t3_after": -5,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-20",
+          "facility_id": "dodecahedron_t3",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": 2,
+          "cost_t2": 0,
+          "cost_t3": 6,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 6,
+          "t2_after": -5,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": []
+        },
+        {
+          "site_id": "site-21",
+          "facility_id": "orbital_installation_comm_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -5,
+          "t3_before": 0,
+          "t2_after": -4,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-22",
+          "facility_id": "orbital_installation_relay_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -4,
+          "t3_before": 0,
+          "t2_after": -3,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-23",
+          "facility_id": "orbital_installation_comm_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -3,
+          "t3_before": 0,
+          "t2_after": -2,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-24",
+          "facility_id": "orbital_installation_space_bar",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 1,
+          "t3_before": -5,
+          "t2_after": 0,
+          "t3_after": -4,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-25",
+          "facility_id": "orbital_installation_comm_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -2,
+          "t3_before": 0,
+          "t2_after": -1,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-26",
+          "facility_id": "orbital_installation_space_bar",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 1,
+          "t2_before": 0,
+          "t3_before": -4,
+          "t2_after": 0,
+          "t3_after": -4,
+          "reasons": ["INSUFFICIENT_T2", "NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": [
+            "orbital_installation_comm_station",
+            "orbital_installation_mining_outpost",
+            "orbital_installation_pirate_base",
+            "orbital_installation_relay_station",
+            "orbital_installation_satellite"
+          ]
+        },
+        {
+          "site_id": "site-27",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "building",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": -1,
+          "t3_before": 0,
+          "t2_after": -1,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-28",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 0,
+          "t3_before": -4,
+          "t2_after": 0,
+          "t3_after": -4,
+          "reasons": ["INSUFFICIENT_T2", "NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": [
+            "orbital_installation_comm_station",
+            "orbital_installation_mining_outpost",
+            "orbital_installation_pirate_base",
+            "orbital_installation_relay_station",
+            "orbital_installation_satellite"
+          ]
+        },
+        {
+          "site_id": "site-29",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": -1,
+          "t3_before": 0,
+          "t2_after": 0,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-30",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 0,
+          "t3_before": -4,
+          "t2_after": 0,
+          "t3_after": -4,
+          "reasons": ["INSUFFICIENT_T2", "NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": [
+            "orbital_installation_comm_station",
+            "orbital_installation_mining_outpost",
+            "orbital_installation_pirate_base",
+            "orbital_installation_relay_station",
+            "orbital_installation_satellite"
+          ]
+        },
+        {
+          "site_id": "site-31",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 0,
+          "t2_after": 1,
+          "t3_after": 0,
+          "reasons": [],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-32",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 0,
+          "t3_before": -4,
+          "t2_after": 0,
+          "t3_after": -4,
+          "reasons": ["INSUFFICIENT_T2", "NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": [
+            "orbital_installation_comm_station",
+            "orbital_installation_mining_outpost",
+            "orbital_installation_pirate_base",
+            "orbital_installation_relay_station",
+            "orbital_installation_satellite"
+          ]
+        },
+        {
+          "site_id": "site-33",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": -4,
+          "t2_after": 1,
+          "t3_after": -4,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-34",
+          "facility_id": "surface_settlement_tourism_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": -4,
+          "t2_after": 0,
+          "t3_after": -2,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-35",
+          "facility_id": "ocellus_station",
+          "status": "complete",
+          "view": "now",
+          "result": "COUNTED",
+          "counted_port_number": 3,
+          "cost_t2": 0,
+          "cost_t3": 12,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": 0,
+          "t2_after": 1,
+          "t3_after": -12,
+          "reasons": [],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": []
+        },
+        {
+          "site_id": "site-36",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": -2,
+          "t2_after": 1,
+          "t3_after": -2,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-37",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": -2,
+          "t2_after": 2,
+          "t3_after": -2,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-38",
+          "facility_id": "orbital_installation_space_farm",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 2,
+          "t3_before": -2,
+          "t2_after": 3,
+          "t3_after": -2,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-39",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 3,
+          "t3_before": -2,
+          "t2_after": 2,
+          "t3_after": 0,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-40",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 2,
+          "t3_before": 0,
+          "t2_after": 1,
+          "t3_after": 2,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-41",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": 2,
+          "t2_after": 0,
+          "t3_after": 4,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-42",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 4,
+          "t2_after": 1,
+          "t3_after": 4,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-43",
+          "facility_id": "surface_settlement_research_bio_t2_l",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 1,
+          "cost_t3": 0,
+          "reward_t2": 0,
+          "reward_t3": 2,
+          "t2_before": 1,
+          "t3_before": 4,
+          "t2_after": 0,
+          "t3_after": 6,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-44",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 0,
+          "t3_before": 6,
+          "t2_after": 1,
+          "t3_after": 6,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-45",
+          "facility_id": "orbital_outpost_commercial",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 1,
+          "t3_before": 6,
+          "t2_after": 2,
+          "t3_after": 6,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-46",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 2,
+          "t3_before": 6,
+          "t2_after": 3,
+          "t3_after": 6,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-47",
+          "facility_id": "orbital_outpost_scientific",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 3,
+          "t3_before": 6,
+          "t2_after": 4,
+          "t3_after": 6,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-48",
+          "facility_id": "dodecahedron_t3",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 18,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 4,
+          "t3_before": 6,
+          "t2_after": 4,
+          "t3_after": 6,
+          "reasons": ["INSUFFICIENT_T3", "NOT_PLACED"],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": [
+            "surface_settlement_agriculture_t2_l",
+            "surface_settlement_extraction_t2_l",
+            "surface_settlement_industrial_t2_l",
+            "surface_settlement_military_t2_l",
+            "surface_settlement_research_bio_t2_l"
+          ]
+        },
+        {
+          "site_id": "site-49",
+          "facility_id": "orbital_installation_mining_outpost",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "NEEDS_INFO",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 0,
+          "reward_t2": 1,
+          "reward_t3": 0,
+          "t2_before": 4,
+          "t3_before": 6,
+          "t2_after": 5,
+          "t3_after": 6,
+          "reasons": ["NOT_PLACED"],
+          "rule_ids": ["RB-0002"],
+          "payers": []
+        },
+        {
+          "site_id": "site-50",
+          "facility_id": "dodecahedron_t3",
+          "status": "planned",
+          "view": "after_plan",
+          "result": "BLOCKED",
+          "counted_port_number": null,
+          "cost_t2": 0,
+          "cost_t3": 18,
+          "reward_t2": 0,
+          "reward_t3": 0,
+          "t2_before": 5,
+          "t3_before": 6,
+          "t2_after": 5,
+          "t3_after": 6,
+          "reasons": ["INSUFFICIENT_T3", "NOT_PLACED"],
+          "rule_ids": ["RB-0003", "RB-0005", "RB-0006"],
+          "payers": [
+            "surface_settlement_agriculture_t2_l",
+            "surface_settlement_extraction_t2_l",
+            "surface_settlement_industrial_t2_l",
+            "surface_settlement_military_t2_l",
+            "surface_settlement_research_bio_t2_l"
+          ]
+        }
+      ],
+      "plan_checks": [],
+      "summary": {
+        "OK": 0,
+        "BLOCKED": 6,
+        "NEEDS_INFO": 18,
+        "COUNTED": 25,
+        "IGNORED": 1
+      },
+      "stats": {
+        "now": {
+          "security": -4.0,
+          "tech_level": 68.0,
+          "wealth": 44.0,
+          "standard_of_living": 28.0,
+          "development_level": 37.0
+        },
+        "after_plan": {
+          "security": -6.0,
+          "tech_level": 133.0,
+          "wealth": 117.0,
+          "standard_of_living": 95.0,
+          "development_level": 81.0
+        }
+      }
+    }
+  }
+}

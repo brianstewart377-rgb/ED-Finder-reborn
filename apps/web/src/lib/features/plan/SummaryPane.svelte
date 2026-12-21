@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { tick } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
   import type {
     PlanBodiesV1,
     PlanEvaluationV1,
     PlanFacilityV1,
   } from '$lib/api';
-  import { locationSlots, type PlannerModel } from './model';
+  import type { PlannerModel } from './model';
   import { locationLabel, type PlannerLocation } from './locations';
+  import { attentionItems } from './attention';
   import PlanIcon from './PlanIcon.svelte';
   import {
     STAT_ROWS,
@@ -57,28 +60,25 @@
   // An older API sends no stats; then the block is not shown.
   const stats = $derived(evaluation?.stats?.[view]);
   const scale = $derived(evaluation?.stats ? statScale(evaluation.stats) : 0);
-  const firstBlocked = $derived(
-    evaluation?.steps.find(
-      (step) =>
-        step.result === 'BLOCKED' &&
-        model.sites.some((site) => site.site_id === step.site_id),
-    ),
+  const attention = $derived(
+    attentionItems({ model, bodies, facilities, evaluation, view, systemName }),
   );
-  const unknownBodies = $derived([
-    ...new Set(
-      model.sites
-        .filter(
-          (site) =>
-            site.body_ref !== null &&
-            locations.some((location) => location.body_ref === site.body_ref) &&
-            site.status !== 'demolished' &&
-            locationSlots(model, bodies, site.body_ref)?.[
-              `${site.slot_kind}_slots`
-            ] == null,
-        )
-        .map((site) => site.body_ref!),
-    ),
-  ]);
+  /** A line shows this many steps or bodies until it is opened. */
+  const PILLS_SHOWN = 6;
+  const opened = new SvelteSet<string>();
+  let attentionList = $state<HTMLUListElement>();
+  /** Shows the rest of a line and moves on to the first one it adds. */
+  async function showAll(key: string): Promise<void> {
+    opened.add(key);
+    await tick();
+    const line = [
+      ...(attentionList?.querySelectorAll<HTMLElement>('[data-attention]') ??
+        []),
+    ].find((element) => element.dataset.attention === key);
+    line
+      ?.querySelectorAll<HTMLElement>('.attention-pill')
+      [PILLS_SHOWN]?.focus();
+  }
   const building = $derived(
     model.sites.filter((site) => site.status === 'building'),
   );
@@ -211,27 +211,72 @@
         Construction points show here once the plan is worked out.
       </p>{/if}
   </div>
-  <h3>Needs attention</h3>
-  <ul class="attention-list">
-    {#if firstBlocked}<li class:stale>
-        <button type="button" onclick={() => onstep(firstBlocked.site_id)}
-          >First blocked step: {name(firstBlocked.site_id)}</button
-        >
-      </li>{/if}
-    {#each evaluation?.plan_checks ?? [] as check (check.code)}<li class:stale>
-        {check.message} <small>{check.rule_ids.join(', ')}</small>
-      </li>{/each}
-    {#if unknownBodies.length}<li>
-        <button type="button" onclick={() => onbody(unknownBodies[0])}
-          >{unknownBodies.length}
-          {unknownBodies.length === 1 ? 'body has' : 'bodies have'} builds with unknown
-          slot counts</button
-        >
-      </li>{/if}
-    {#if !firstBlocked && !evaluation?.plan_checks.length && !unknownBodies.length}<li
+  <h3 id="plan-attention-title">Needs attention</h3>
+  <!-- One line for each problem, most serious first, with the steps or
+       bodies it is about: each opens that step or body. -->
+  <ul
+    class="attention-list attention-lines"
+    aria-labelledby="plan-attention-title"
+    bind:this={attentionList}
+  >
+    {#each attention as item, index (item.key)}
+      {@const messageId = `plan-attention-${index}`}
+      {@const open = opened.has(item.key) || item.pills.length <= PILLS_SHOWN}
+      <li
+        class="attention-line"
+        class:stale={stale && item.from_check}
+        data-attention={item.key}
       >
-        No items need attention.
-      </li>{/if}
+        <!-- U+FE0E: drawn as a sign, not a coloured picture. -->
+        <span class="attention-mark" aria-hidden="true">&#x26A0;&#xFE0E;</span>
+        <div class="attention-text">
+          <span id={messageId}>{item.message}</span>
+          {#if item.rule_ids.length}<small>{item.rule_ids.join(', ')}</small
+            >{/if}
+          {#if item.pills.length}<ul class="attention-pills">
+              {#each open ? item.pills : item.pills.slice(0, PILLS_SHOWN) as pill (pill.kind === 'site' ? pill.site_id : pill.body_ref)}<li
+                >
+                  {#if pill.kind === 'site'}<button
+                      type="button"
+                      class="attention-pill"
+                      data-site-id={pill.site_id}
+                      aria-describedby={messageId}
+                      onclick={() => onstep(pill.site_id)}
+                      ><!-- Read out as "Step 12: Orbis, 3 short". --><span
+                        class="plan-sr-only">Step</span
+                      > <span class="pill-step">{pill.step}</span><span
+                        class="plan-sr-only">:</span
+                      >
+                      <span>{pill.name}</span
+                      >{#if pill.short !== undefined}<span class="plan-sr-only"
+                          >,</span
+                        >
+                        <span class="pill-short">{pill.short} short</span
+                        >{/if}</button
+                    >{:else}<button
+                      type="button"
+                      class="attention-pill"
+                      data-body-ref={pill.body_ref}
+                      title={pill.title}
+                      aria-describedby={messageId}
+                      onclick={() => onbody(pill.body_ref)}>{pill.name}</button
+                    >{/if}
+                </li>{/each}
+              {#if !open}<li>
+                  <button
+                    type="button"
+                    class="attention-pill attention-more"
+                    aria-describedby={messageId}
+                    onclick={() => showAll(item.key)}
+                    >+{item.pills.length - PILLS_SHOWN} more</button
+                  >
+                </li>{/if}
+            </ul>{/if}
+        </div>
+      </li>
+    {:else}
+      <li>No items need attention.</li>
+    {/each}
   </ul>
   <h3>Building now</h3>
   {#if building.length}<ul class="attention-list">
@@ -256,6 +301,57 @@
 </aside>
 
 <style>
+  /* Needs attention: a warning mark, the problem in words, then a small
+     button for each step or body it is about. */
+  .attention-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 0.4rem;
+    line-height: 1.35;
+  }
+  .attention-mark {
+    color: var(--warn);
+  }
+  .attention-text {
+    min-width: 0;
+  }
+  .attention-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0.3rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .attention-pills > li {
+    margin: 0;
+  }
+  /* Narrower than the page's other buttons, which fill the summary. */
+  .attention-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    width: auto;
+    min-height: 1.75rem;
+    padding: 0.15rem 0.55rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-align: left;
+  }
+  .attention-pill:hover {
+    border-color: var(--neon);
+  }
+  .attention-more {
+    border-style: dashed;
+    color: var(--text-muted);
+  }
+  .pill-step,
+  .pill-short {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
   /* System stats: one row each, a bar that grows right (plus) or left
      (minus) from the middle, on one scale, and the signed figure. */
   .plan-stats {
