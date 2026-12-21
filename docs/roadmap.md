@@ -973,6 +973,11 @@ Raven's code, catalogue or numbers.
   Redo as icons, More). Review & export's builds, "Step N" in Your sites and
   in Cargo to haul open that step's card instead of switching tabs. The
   draft export is called "Export plan (draft)".
+  After a second look the same evening: More scrolls inside itself on a
+  short screen; choosing a build or body in Review & export closes Review
+  and opens its card; the strip, the Summary and Review count the same
+  things ("6 blocked · Needs attention: 6"); a phone's bar keeps a short
+  "✗ 6"; and a card's heading and Close stay in view while it scrolls.
 
 | Step | What | State |
 |---|---|---|

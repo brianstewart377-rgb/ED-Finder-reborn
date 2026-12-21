@@ -82,7 +82,8 @@
   import BodyCard from './BodyCard.svelte';
   import EconomyBars from './EconomyBars.svelte';
   import PlanIcon from './PlanIcon.svelte';
-  import { attentionItems } from './attention';
+  import { attentionCount, attentionItems } from './attention';
+  import { facilityName } from './facility-names';
   import { findHome } from '$lib/features/explore/find-home';
   import { PLAN_TABS, type PlanTab } from './tabs';
   import {
@@ -215,17 +216,20 @@
   const balance = $derived(
     model.sites.length && evaluation ? evaluation[view] : null,
   );
-  /** How many lines Needs attention has, for the strip that opens it. */
-  const attentionCount = $derived(
+  /** How much Needs attention lists, for the strip that opens it: counted
+   * as the Summary and Review & export count it (attention.ts). */
+  const attentionTotal = $derived(
     bodies.data
-      ? attentionItems({
-          model,
-          bodies: bodies.data,
-          facilities,
-          evaluation,
-          view,
-          systemName,
-        }).length
+      ? attentionCount(
+          attentionItems({
+            model,
+            bodies: bodies.data,
+            facilities,
+            evaluation,
+            view,
+            systemName,
+          }),
+        )
       : 0,
   );
   const blockedCount = $derived(
@@ -288,6 +292,20 @@
     event.stopPropagation();
     closeMore();
   }
+
+  $effect(() => {
+    // On a short screen, with the title still in view, the menu can open past
+    // the foot of the window: the page scrolls just enough to show it whole.
+    // (It is never taller than the window under the bar, and scrolls inside
+    // itself; see plan.css.)
+    if (!moreOpen) return;
+    void tick().then(() => {
+      if (moreOpen)
+        moreMenu
+          ?.querySelector<HTMLElement>('.plan-more-panel')
+          ?.scrollIntoView?.({ block: 'nearest' });
+    });
+  });
 
   function moreOutside(event: MouseEvent): void {
     if (moreOpen && moreMenu && !moreMenu.contains(event.target as Node))
@@ -459,6 +477,54 @@
   });
   /** The card has its own column, between the plan and the Summary. */
   const cardColumn = $derived(wide && roomy && cardOpen);
+  /** The columns beside the plan: the card's own, and the Summary's, which
+   * holds the strip and the card from 1100 to 1399 px. */
+  let cardColumnElement = $state<HTMLElement>();
+  let asideColumn = $state<HTMLElement>();
+  $effect(() => {
+    // The open card's head (its step, Close and name) stays at the top of
+    // its column while the card scrolls, under the strip where there is one
+    // (plan.css). The strip's height places the head, and the two heights
+    // keep what is brought into view in the column below them.
+    void cardChoice;
+    const holders = [cardColumnElement, asideColumn].filter(
+      (holder): holder is HTMLElement => !!holder,
+    );
+    if (!holders.length || typeof ResizeObserver === 'undefined') return;
+    const parts = (holder: HTMLElement) => ({
+      strip: holder.querySelector<HTMLElement>(':scope > .plan-summary-strip'),
+      head: holder.querySelector<HTMLElement>(
+        ':scope > .site-card > .site-card-head, :scope > .body-card > .body-card-head',
+      ),
+    });
+    const measure = () => {
+      for (const holder of holders) {
+        const { strip, head } = parts(holder);
+        holder.style.setProperty(
+          '--plan-strip-height',
+          `${strip?.offsetHeight ?? 0}px`,
+        );
+        holder.style.setProperty(
+          '--plan-card-head-height',
+          `${head?.offsetHeight ?? 0}px`,
+        );
+      }
+    };
+    const observer = new ResizeObserver(measure);
+    let current = true;
+    // The card is drawn once this has run: its head is measured after.
+    void tick().then(() => {
+      if (!current) return;
+      for (const holder of holders)
+        for (const part of Object.values(parts(holder)))
+          if (part) observer.observe(part);
+      measure();
+    });
+    return () => {
+      current = false;
+      observer.disconnect();
+    };
+  });
   /** The Summary is in the column beside the plan; otherwise it is a side
    * panel, opened from the strip. */
   const summaryBeside = $derived(wide && (roomy || !cardOpen));
@@ -606,6 +672,13 @@
   function reviewFromMenu(): void {
     closeMore();
     reviewOpen = !reviewOpen;
+  }
+  /** A build or body chosen in Review & export: Review closes first, so the
+   * card or row it goes to is not left behind it, and focus goes there (the
+   * card's heading, or the body's name or slot count). */
+  function fromReview(go: () => Promise<void>): void {
+    reviewOpen = false;
+    void go();
   }
   let importNotes = $state<{ code: string; detail: string }[]>([]);
   let ravenBusy = $state(false);
@@ -1517,14 +1590,19 @@
         {@render stripTier(3, balance.t3)}<span class="plan-sr-only">,</span
         ></span
       >{/if}
-    {#if blockedCount > 0}<span class="plan-summary-strip-blocked" class:stale
-        ><PlanIcon kind="BLOCKED" />{blockedCount} blocked<span
-          class="plan-sr-only">,</span
-        ></span
+    <!-- Where the bar is short of room the word "blocked" goes, and the ✗
+         and the number stay; a screen reader still hears "6 blocked". -->
+    {#if blockedCount > 0}<span
+        class="plan-summary-strip-blocked"
+        class:stale
+        data-plan-strip-blocked
+        ><PlanIcon kind="BLOCKED" />{`${blockedCount} `}<span
+          class="plan-summary-strip-blocked-word">blocked</span
+        ><span class="plan-sr-only">,</span></span
       >{/if}
     <span class="plan-summary-strip-attention"
-      >{attentionCount
-        ? `Needs attention: ${attentionCount}`
+      >{attentionTotal
+        ? `Needs attention: ${attentionTotal}`
         : 'Nothing needs attention'}<span aria-hidden="true">›</span></span
     >
   </button>
@@ -2005,7 +2083,11 @@
         onrearrange={(next) => change(() => next, 'Build order rearranged')}
       />
       {#if cardColumn}
-        <div class="plan-card-column" data-plan-card-column>
+        <div
+          class="plan-card-column"
+          data-plan-card-column
+          bind:this={cardColumnElement}
+        >
           {@render siteCard(bodies.data, true)}{@render bodyCard(
             bodies.data,
             true,
@@ -2013,7 +2095,7 @@
         </div>
       {/if}
       {#if wide}
-        <div class="plan-aside">
+        <div class="plan-aside" bind:this={asideColumn}>
           {#if summaryBeside}
             {@render summary(bodies.data, false)}
           {:else}
@@ -2063,8 +2145,11 @@
         onstatus={(id, status) =>
           change((current) => updateSite(current, id, { status }))}
         onstep={goToStep}
-        facilityName={(id) =>
-          facilities.find((facility) => facility.id === id)?.name ?? id}
+        facilityName={(id) => {
+          // As the picker and the card call it: "Industrial outpost".
+          const facility = facilities.find((item) => item.id === id);
+          return facility ? facilityName(facility, facilities) : id;
+        }}
       />
     </PlanSidePanel>
     <PlanSidePanel
@@ -2135,8 +2220,8 @@
     canNavigate={plannerDataAvailable}
     onclose={() => (reviewOpen = false)}
     onexport={download}
-    onstep={goToSite}
-    onbody={selectBody}
+    onstep={(id) => fromReview(() => goToSite(id))}
+    onbody={(ref, kind) => fromReview(() => selectBody(ref, kind))}
   />
   {#if older.length}<details class="plan-pane older-items">
       <summary>Older plan items (read-only) · {older.length}</summary>

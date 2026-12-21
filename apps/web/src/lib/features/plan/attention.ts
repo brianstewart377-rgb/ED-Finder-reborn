@@ -325,3 +325,29 @@ export function attentionItems({
     );
   return items;
 }
+
+/**
+ * How much needs the member, counted as the lists show it: each step and
+ * each body once, however many lines it is on (a step blocked two ways is
+ * listed under both), and each line about the plan as a whole (points it is
+ * short of, a plan check) as one. The Summary's Needs attention, the Summary
+ * in short that opens it and Review & export all give this number, so none
+ * says "2" beside six blocked steps listed under it. ``alsoSteps`` are steps
+ * Review lists besides these lines (builds the check could not read).
+ */
+export function attentionCount(
+  items: readonly AttentionItem[],
+  alsoSteps: Iterable<string> = [],
+): number {
+  const named = new Set<string>();
+  let plan = 0;
+  for (const item of items) {
+    if (!item.pills.length) plan += 1;
+    for (const pill of item.pills)
+      named.add(
+        pill.kind === 'site' ? `site ${pill.site_id}` : `body ${pill.body_ref}`,
+      );
+  }
+  for (const id of alsoSteps) named.add(`site ${id}`);
+  return named.size + plan;
+}

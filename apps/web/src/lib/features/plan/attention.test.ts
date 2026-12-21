@@ -5,6 +5,7 @@ import realCheck from './__fixtures__/plan-stats-real.json';
 import changedPlans from './__fixtures__/plan-attention-real.json';
 import {
   ATTENTION_REASONS,
+  attentionCount,
   attentionItems,
   type AttentionItem,
 } from './attention';
@@ -381,5 +382,55 @@ describe('bodies with more builds than slots', () => {
       .flatMap((item) => item.pills)
       .map((pill) => pill.kind === 'body' && pill.body_ref);
     expect(bodiesListed).not.toContain('1224984175431067161');
+  });
+});
+
+describe('how much needs attention', () => {
+  it('counts the six blocked steps of the real plan as six, as they are listed', () => {
+    const evaluation = check(realCheck.evaluation);
+    const list = items(realModel(), evaluation);
+    // Two lines (Tier 2 short, Tier 3 short) holding six steps: six, the same
+    // as the check's own count of blocked steps beside it, not two.
+    expect(list).toHaveLength(2);
+    expect(evaluation.summary.BLOCKED).toBe(6);
+    expect(attentionCount(list)).toBe(6);
+    // Now, the system is also 12 Tier 3 points short: one more, for that line.
+    expect(attentionCount(items(realModel(), evaluation, 'now'))).toBe(7);
+  });
+
+  it('counts a step listed under two lines once', () => {
+    const evaluation = check(changedPlans.unplaced.evaluation);
+    const list = items(changedModel('unplaced'), evaluation);
+    // Six of the 24 steps not placed are also short of points, so the lines
+    // hold 30 buttons; the plan has 24 steps that need attention, which the
+    // check counts as 6 blocked and 18 waiting for information.
+    expect(list.reduce((sum, item) => sum + item.pills.length, 0)).toBe(30);
+    expect(evaluation.summary.BLOCKED + evaluation.summary.NEEDS_INFO).toBe(24);
+    expect(attentionCount(list)).toBe(24);
+  });
+
+  it('counts each step, each body and each line about the whole plan', () => {
+    const evaluation = check(changedPlans.broken.evaluation);
+    const list = items(changedModel('broken'), evaluation);
+    // 13 blocked steps and 4 waiting for information; three bodies (14 b
+    // and 10 a overfull, 12 with unknown slots); and two lines about the
+    // whole plan (3 Tier 3 points short, more than five being built).
+    expect(evaluation.summary.BLOCKED + evaluation.summary.NEEDS_INFO).toBe(17);
+    expect(
+      list
+        .flatMap((item) => item.pills)
+        .filter((pill) => pill.kind === 'body')
+        .map((pill) => pill.name),
+    ).toEqual(['14 b', '10 a', '12']);
+    expect(list.filter((item) => !item.pills.length)).toHaveLength(2);
+    expect(attentionCount(list)).toBe(17 + 3 + 2);
+  });
+
+  it('adds the builds the check could not read, once each', () => {
+    const list = items(realModel(), check(realCheck.evaluation));
+    // Step 26 is already listed (short of a Tier 2 point); step 1 is not.
+    expect(attentionCount(list, ['site-26'])).toBe(6);
+    expect(attentionCount(list, ['site-01', 'site-26'])).toBe(7);
+    expect(attentionCount([], [])).toBe(0);
   });
 });

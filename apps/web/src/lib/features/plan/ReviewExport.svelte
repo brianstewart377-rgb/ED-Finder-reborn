@@ -7,7 +7,10 @@
     PlanIssueV1,
   } from '$lib/api';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
-  import { attentionItems } from './attention';
+  import {
+    attentionCount as countAttention,
+    attentionItems,
+  } from './attention';
   import { facilityName } from './facility-names';
   import {
     locationAliases,
@@ -128,7 +131,14 @@
       return reported.length ? [{ site, index, reported }] : [];
     }),
   );
-  const attentionCount = $derived(invalidBuilds.length + attention.length);
+  /** Counted as the Summary and the Summary in short count it: each build
+   * or body once, with the builds the check could not read. */
+  const attentionCount = $derived(
+    countAttention(
+      attention,
+      invalidBuilds.map(({ site }) => site.site_id),
+    ),
+  );
   const notesCount = $derived(
     slots.length + predictions.length + missingBodies.length,
   );

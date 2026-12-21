@@ -306,7 +306,7 @@
     if (
       replaced > 0 &&
       !window.confirm(
-        `Take these ${count} steps into the plan? Your ${replaced} planned site${replaced === 1 ? '' : 's'} will be replaced by them. Sites that are built or being built stay.`,
+        `Take these ${count} steps into the plan? Your ${replaced} planned build${replaced === 1 ? '' : 's'} will be replaced by them. Builds that are finished or being built stay.`,
       )
     )
       return;
@@ -403,7 +403,7 @@
       >
       <label
         ><input type="checkbox" bind:checked={switches.keepPlanned} /> Keep my planned
-        sites and build around them</label
+        builds and work around them</label
       >
       <label
         ><input type="checkbox" bind:checked={switches.usePredicted} /> Build on predicted
@@ -412,8 +412,9 @@
     </fieldset>
     {#if !switches.keepPlanned && planned > 0}
       <p class="plan-muted" data-testid="plan-propose-set-aside">
-        Your {planned} planned site{planned === 1 ? '' : 's'} are set aside: each
-        layout starts from what is built or being built.
+        Your {planned} planned build{planned === 1 ? '' : 's'}
+        {planned === 1 ? 'is' : 'are'} set aside: each layout starts from what is
+        built or being built.
       </p>
     {/if}
     {#if noOrbitalCount > 0}
