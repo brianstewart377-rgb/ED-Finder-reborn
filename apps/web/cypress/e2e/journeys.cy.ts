@@ -911,6 +911,96 @@ describe('What a member does on the Haul page', () => {
 // this journey is about.
 // ---------------------------------------------------------------------------
 
+/** One real build of the Haul journeys' answer, as Haul answers Plan for it
+ * when it is in this system. */
+interface PlannedSite {
+  market_id: number;
+  read_at: string;
+  system_id64: string;
+  system_name: string;
+  site_name: string;
+  site_type: string;
+  progress: number;
+  state: 'building';
+  left_t: number;
+}
+
+/** A signed-in member, with one construction site being built in LP 634-1,
+ * opens the plan for it. `sites` says what Haul answers each time it is
+ * asked for the member's sites. */
+function aMemberOpensThePlan(sites: () => PlannedSite[]): void {
+  cy.viewport(1280, 800);
+  // Defined first, so it is asked last: Cypress tries the newest rule first.
+  cy.intercept({ url: '/api/**' }, (request) => {
+    unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+    request.reply({
+      statusCode: 501,
+      body: { detail: 'no journey answers this' },
+    });
+  });
+  theSystemsPageAnswers();
+  cy.intercept('GET', '/api/v1/plan/catalogue', {
+    fixture: 'journeys/plan-catalogue.json',
+  });
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/haul/session-member.json',
+  });
+  cy.intercept(
+    'GET',
+    /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
+    (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    },
+  );
+  cy.intercept('POST', '/api/v1/plan/evaluate', {
+    statusCode: 503,
+    body: { detail: 'The planner is not answered in this journey.' },
+  });
+  // Plan asks Haul for the member's hold, to count trips: the Haul
+  // journeys' answer.
+  cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
+  cy.intercept('GET', '/api/v1/haul/sites', (request) =>
+    request.reply({ sites: sites() }),
+  ).as('sites');
+  cy.clock(AN_HOUR_AFTER, ['Date']);
+  visit(`/plan?system=${LP_634_1}`);
+  cy.contains('h1', 'LP 634-1');
+  cy.wait('@sites');
+}
+
+/** Adds a build in orbit of the system's first body, from the picker. */
+function planInOrbit(facilityId: string): void {
+  cy.get('[role=tab][aria-controls=plan-system-layout]').click();
+  cy.get('[data-plan-body]').first().find('.body-name').click();
+  cy.contains('button', 'Add a build here').click();
+  cy.get(`[data-facility-id=${facilityId}]`).click();
+  cy.get('[data-add-to-plan]').click();
+  cy.get('.facility-picker-dialog').should('not.exist');
+}
+
+/** The real build as a site in this system. */
+function inThisSystem(build: {
+  market_id: number;
+  read_at: string;
+  site_name: string;
+  site_type: string;
+  progress: number;
+  needs: { left_t: number };
+}): PlannedSite {
+  return {
+    market_id: build.market_id,
+    read_at: build.read_at,
+    system_id64: LP_634_1,
+    system_name: 'LP 634-1',
+    site_name: build.site_name,
+    site_type: build.site_type,
+    progress: build.progress,
+    state: 'building',
+    left_t: build.needs.left_t,
+  };
+}
+
 describe('What a member does on the Plan page', () => {
   beforeEach(() => {
     unanswered = [];
@@ -925,68 +1015,11 @@ describe('What a member does on the Plan page', () => {
   });
 
   it('plans a port, places it in the game, and says on the step which site it is with "Docked? Build it"', () => {
-    cy.viewport(1280, 800);
-    // Defined first, so it is asked last: Cypress tries the newest rule first.
-    cy.intercept({ url: '/api/**' }, (request) => {
-      unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
-      request.reply({
-        statusCode: 501,
-        body: { detail: 'no journey answers this' },
-      });
-    });
-    theSystemsPageAnswers();
-    cy.intercept('GET', '/api/v1/plan/catalogue', {
-      fixture: 'journeys/plan-catalogue.json',
-    });
-    cy.intercept('GET', '/api/v1/auth/session', {
-      fixture: 'journeys/haul/session-member.json',
-    });
-    cy.intercept(
-      'GET',
-      /^\/api\/v2\/watchlist\/[A-Za-z0-9_-]{16,128}$/u,
-      (request) => {
-        const key = new URL(request.url).pathname.split('/').pop();
-        request.reply({ sync_key: key, watchlist: [] });
-      },
-    );
-    cy.intercept('POST', '/api/v1/plan/evaluate', {
-      statusCode: 503,
-      body: { detail: 'The planner is not answered in this journey.' },
-    });
-    // Plan asks Haul for the member's hold, to count trips: the Haul
-    // journeys' answer.
-    cy.intercept('GET', '/api/v1/haul', { fixture: 'journeys/haul/haul.json' });
     cy.fixture('journeys/haul/haul.json').then((answer) => {
       const [build] = answer.builds;
-      // What Haul answers Plan for this member: that one site, being built.
-      cy.intercept('GET', '/api/v1/haul/sites', {
-        body: {
-          sites: [
-            {
-              market_id: build.market_id,
-              read_at: build.read_at,
-              system_id64: LP_634_1,
-              system_name: 'LP 634-1',
-              site_name: build.site_name,
-              site_type: build.site_type,
-              progress: build.progress,
-              state: 'building',
-              left_t: build.needs.left_t,
-            },
-          ],
-        },
-      }).as('sites');
-      cy.clock(AN_HOUR_AFTER, ['Date']);
-      visit(`/plan?system=${LP_634_1}`);
-      cy.contains('h1', 'LP 634-1');
-      cy.wait('@sites');
-
+      aMemberOpensThePlan(() => [inThisSystem(build)]);
       // Plan the port: an outpost in orbit of the first body.
-      cy.get('[data-plan-body]').first().find('.body-name').click();
-      cy.contains('button', 'Add a build here').click();
-      cy.get('[data-facility-id=orbital_outpost_civilian]').click();
-      cy.get('[data-add-to-plan]').click();
-      cy.get('.facility-picker-dialog').should('not.exist');
+      planInOrbit('orbital_outpost_civilian');
 
       // The page says, once, that a site here is not in the plan yet.
       cy.get('[role=tab][aria-controls=plan-build-order]').click();
@@ -1024,6 +1057,72 @@ describe('What a member does on the Plan page', () => {
           page.localStorage.getItem('edfinder.plan.joined-sites') ?? '{}',
         ) as Record<string, string>;
         expect(Object.keys(joined)).to.deep.equal([String(build.market_id)]);
+      });
+    });
+  });
+
+  it('sets a linked step to demolished, and takes its site off Haul from there', () => {
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const [build] = answer.builds;
+      // Once it is taken off, Haul has no site of the member's here.
+      let off = false;
+      aMemberOpensThePlan(() => (off ? [] : [inThisSystem(build)]));
+      cy.intercept(
+        'DELETE',
+        `/api/v1/haul/builds/${build.market_id}`,
+        (request) => {
+          off = true;
+          request.reply({
+            market_id: build.market_id,
+            removed_at: new Date(AN_HOUR_AFTER).toISOString(),
+          });
+        },
+      ).as('off');
+      // The first port cannot be demolished, so the site is a second build:
+      // another outpost, placed and linked.
+      planInOrbit('orbital_outpost_civilian');
+      planInOrbit('orbital_outpost_civilian');
+      cy.get('[role=tab][aria-controls=plan-build-order]').click();
+      cy.get('.build-step').should('have.length', 2);
+      cy.get('.build-step').eq(1).find('.step-site button.docked-open').click();
+      cy.get('[data-testid=plan-docked-yes]').click();
+      cy.get('.build-step')
+        .eq(1)
+        .find('[data-testid^=plan-real-site-]')
+        .should('be.visible');
+
+      // The site was demolished in the game: the member says so in the
+      // step's own Edit.
+      cy.get('.build-step').eq(1).find('.step-edit summary').click();
+      cy.get('select[aria-label="Status for step 2"]').select('demolished');
+      // The plan is changed at once, and the page asks about Haul under
+      // that step, with nothing taken off yet.
+      cy.get('.build-step')
+        .eq(1)
+        .find('.step-state')
+        .should('contain.text', 'demolished');
+      cy.get('.build-step')
+        .eq(1)
+        .find('[data-testid=plan-off-haul]')
+        .should('be.visible')
+        .and('contain.text', `Take ${build.site_name} off Haul too?`);
+      cy.get('[data-testid=plan-docked-notice]').should('not.exist');
+      cy.get('[data-testid=plan-off-haul-yes]').should('have.focus').click();
+      cy.wait('@off');
+      cy.get('[data-testid=plan-off-haul]').should(
+        'contain.text',
+        `${build.site_name} is off your Haul list.`,
+      );
+      // The page asked Haul again: it has no site here to say is unplanned.
+      cy.get('[data-testid=plan-off-haul-ok]').click();
+      cy.get('[data-testid=plan-off-haul]').should('not.exist');
+      cy.get('[data-testid=plan-docked-notice]').should('not.exist');
+      cy.window().then((page) => {
+        expect(
+          JSON.parse(
+            page.localStorage.getItem('edfinder.plan.joined-sites') ?? '{}',
+          ),
+        ).to.deep.equal({});
       });
     });
   });

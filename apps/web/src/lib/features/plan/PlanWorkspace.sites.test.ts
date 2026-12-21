@@ -21,6 +21,7 @@ import {
   getPlanSystem,
   getV3PlanCatalogue,
   listV3PlanBodies,
+  removeHaulBuild,
   type PlanBodiesV1,
   type PlanFacilityV1,
 } from '$lib/api';
@@ -44,6 +45,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getPlanSystem: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
   listV3PlanBodies: vi.fn(),
+  removeHaulBuild: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -246,6 +248,63 @@ it(
       expect(
         JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? '{}'),
       ).toEqual({}),
+    );
+  },
+  HEAVY,
+);
+
+it(
+  "takes a linked step's site off Haul when the step is set to demolished and the member says yes",
+  async () => {
+    // A step that is being built carries the name of the first real site.
+    const at = model.sites.findIndex((site) => site.status === 'building');
+    const [gone, stays] = sites;
+    const named = {
+      ...model,
+      sites: model.sites.map((site, index) =>
+        index === at ? { ...site, name: gone.site_name ?? '' } : site,
+      ),
+    };
+    const record = plannerToRecord(named);
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    // Once it is taken off, Haul answers with the other site alone.
+    vi.mocked(removeHaulBuild).mockImplementation(async (marketId) => {
+      vi.mocked(getHaulSites).mockResolvedValue({ sites: [stays] });
+      return { market_id: marketId, removed_at: '2026-12-21T09:00:00Z' };
+    });
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await screen.findByRole('button', { name: 'Your sites (2)' });
+    await fireEvent.click(screen.getByRole('tab', { name: /Build order/ }));
+    const step = model.sites[at];
+    expect(
+      await screen.findByTestId(`plan-real-site-${step.site_id}`),
+    ).toBeVisible();
+    await fireEvent.change(screen.getByLabelText(`Status for step ${at + 1}`), {
+      target: { value: 'demolished' },
+    });
+    const strip = await screen.findByTestId('plan-off-haul');
+    expect(strip).toHaveTextContent(`Take ${gone.site_name} off Haul too?`);
+    // The site asked about is not also listed as "not in the plan yet".
+    expect(screen.getByTestId('plan-docked-notice')).not.toHaveTextContent(
+      gone.site_name ?? '',
+    );
+    expect(removeHaulBuild).not.toHaveBeenCalled();
+    await fireEvent.click(within(strip).getByTestId('plan-off-haul-yes'));
+    await vi.waitFor(() =>
+      expect(removeHaulBuild).toHaveBeenCalledWith(gone.market_id),
+    );
+    expect(removeHaulBuild).toHaveBeenCalledTimes(1);
+    // The page asked Haul again: one site is left here.
+    expect(
+      await screen.findByRole('button', { name: 'Your sites (1)' }),
+    ).toBeVisible();
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('plan-off-haul')).toHaveTextContent(
+        'is off your Haul list.',
+      ),
     );
   },
   HEAVY,

@@ -87,6 +87,8 @@
   <Trash2 size={16} aria-hidden="true" />
 </button>
 {#if open}
+  <!-- The listener only catches Escape from the buttons inside the strip. -->
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="haul-remove"
     role="group"
