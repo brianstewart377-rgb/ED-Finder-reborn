@@ -108,6 +108,7 @@ describe('the key to the marks', () => {
       '◎Ring mark',
       'G2, B1',
       'Dashed box',
+      'Coloured circle',
       '2',
       '★',
       'Dotted ring',
@@ -254,7 +255,12 @@ describe('System pane site groups', () => {
         const mark = tile.querySelector('.tile-kind svg');
         expect(mark).toHaveAttribute('aria-hidden', 'true');
         expect(mark).toHaveAttribute('focusable', 'false');
-        expect(tile).toHaveAccessibleName(expect.stringContaining(`, ${kind}`));
+        // In the page's own words: "Orbital", "Surface".
+        expect(tile).toHaveAccessibleName(
+          expect.stringContaining(
+            `, ${kind === 'orbital' ? 'Orbital' : 'Surface'}`,
+          ),
+        );
       }
     }
     expect(orbital.querySelector('.tile-kind')!.innerHTML).not.toEqual(
@@ -310,7 +316,7 @@ describe('System pane site groups', () => {
     expect(label.nextElementSibling).toHaveClass('tile-tier');
     expect(label.nextElementSibling).toHaveTextContent(/^Tier 2$/);
     expect(button.querySelector('.plan-chip')).toBeNull();
-    const fullLabel = `Step 3, planned, ${name}, Communication Installation, High Tech economy, orbital, Needs info`;
+    const fullLabel = `Step 3, Planned, ${name}, Communication Installation, High Tech economy, Orbital, Needs info`;
     expect(button).toHaveAccessibleName(fullLabel);
     expect(button).toHaveAttribute('title', fullLabel);
   });
@@ -329,11 +335,11 @@ describe('System pane site groups', () => {
       1,
     );
     expect(button).toHaveAccessibleName(
-      'Step 2, building, Research Installation, High Tech economy, surface',
+      'Step 2, Being built, Research Installation, High Tech economy, Surface',
     );
     expect(button).toHaveAttribute(
       'title',
-      'Step 2, building, Research Installation, High Tech economy, surface',
+      'Step 2, Being built, Research Installation, High Tech economy, Surface',
     );
   });
 
@@ -364,7 +370,7 @@ describe('System pane site groups', () => {
       expect(button.getAttribute('title')).not.toContain(site.name);
     }
     expect(siteButton(1)).toHaveAccessibleName(
-      'Step 1, Primary Port, complete, Primary Outpost, orbital',
+      'Step 1, Primary Port, Finished, Primary Outpost, Orbital',
     );
     await fireEvent.click(toggle);
     expect(toggle).toHaveAccessibleName('Show names');
@@ -379,7 +385,7 @@ describe('System pane site groups', () => {
     renderSystem(siteGroupsFixture(), onselectsite);
     const button = siteButton(1);
     const fullLabel =
-      'Step 1, Primary Port, complete, Colony site 1, Primary Outpost, orbital';
+      'Step 1, Primary Port, Finished, Colony site 1, Primary Outpost, Orbital';
     expect(button).toHaveAccessibleName(fullLabel);
     expect(button).toHaveAttribute('title', fullLabel);
     expect(button.querySelector('.tile-number')).toHaveTextContent(/^★\s*1$/);
@@ -972,7 +978,7 @@ describe('economies on the system layout', () => {
       economyColour('Extraction'),
     );
     expect(siteButton(31)).toHaveAccessibleName(
-      'Step 31, complete, Commercial, Extraction economy, orbital',
+      'Step 31, Finished, Commercial, Extraction economy, Orbital',
     );
     // Planned, so not there now.
     expect(square(44)).toBeNull();
@@ -983,7 +989,7 @@ describe('economies on the system layout', () => {
       economyColour('Tourism'),
     );
     expect(siteButton(31)).toHaveAccessibleName(
-      'Step 31, complete, Commercial, Tourism economy, orbital',
+      'Step 31, Finished, Commercial, Tourism economy, Orbital',
     );
     expect(square(44)).toHaveAttribute('title', 'Tourism economy');
   });

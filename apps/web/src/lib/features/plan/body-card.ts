@@ -28,7 +28,7 @@ function sentence(text: string): string {
 }
 
 /** The kind of body Plan's galaxy data gives, in words. */
-const KIND_WORDS: Readonly<
+export const KIND_WORDS: Readonly<
   Record<NonNullable<PlanSystemBodyV1['economy_kind']>, string | null>
 > = {
   black_hole: 'Black hole',

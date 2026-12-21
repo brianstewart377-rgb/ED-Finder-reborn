@@ -145,13 +145,15 @@ it(
     expect(site('site-24')?.name).toBe('Ore Run');
 
     await fireEvent.click(
-      within(table).getByRole('button', { name: 'Remove step 26, Space Bar' }),
+      within(table).getByRole('button', {
+        name: 'Remove build, step 26, Space Bar',
+      }),
     );
     expect(site('site-26')).toBeUndefined();
     expect(kept().sites).toHaveLength(49);
     // The Primary Port has no Remove, and its locked fields stay locked.
     expect(
-      within(table).queryByRole('button', { name: /^Remove step 1,/ }),
+      within(table).queryByRole('button', { name: /^Remove build, step 1,/ }),
     ).toBeNull();
     expect(
       within(table).getByRole('combobox', { name: 'Status for step 1' }),

@@ -25,6 +25,8 @@
     type PlannerSite,
   } from './model';
   import { resultLabel } from './presentation';
+  import { STATUS_LABELS } from './site-card';
+  import { bodyLook } from './body-colours';
   import { facilityName as nameOf } from './facility-names';
   import { withLayout } from './layouts';
   import {
@@ -145,6 +147,27 @@
   let match = $state<FeatureMatch>('including');
   let filterOpen = $state(false);
   const filterId = `${id}-body-filter`;
+  let controlsBox = $state<HTMLDivElement>();
+  $effect(() => {
+    // The height of the controls that stay under the command bar: what is
+    // brought into view (by a press, the keyboard or a skip link) stops below
+    // them, not under them.
+    const box = controlsBox;
+    const root = document.documentElement;
+    if (!box || hidden || typeof ResizeObserver === 'undefined') return;
+    const measure = () =>
+      root.style.setProperty(
+        '--plan-system-controls-height',
+        `${box.offsetHeight}px`,
+      );
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    measure();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--plan-system-controls-height');
+    };
+  });
   const builtOn = $derived(new Set(model.sites.map((site) => site.body_ref)));
   const shownTree = $derived(
     filterBodyTree(tree, { features: ticked, match, hideEmpty }, (ref) =>
@@ -196,6 +219,11 @@
   const schematic = $derived(buildSchematic(tree, model.sites, facilities));
   const schematicSelected = $derived(
     selectedBody ? drawnRefResolver(tree)(selectedBody) : null,
+  );
+  /** Each body's colour and type in words, for its circle here and in the
+   * drawing. */
+  const looks = $derived(
+    new Map(tree.map((location) => [location.body_ref, bodyLook(location)])),
   );
   const facilityById = $derived(
     new Map(facilities.map((facility) => [facility.id, facility])),
@@ -482,11 +510,11 @@
             {@const label = [
               `Step ${siteIndex + 1}`,
               ...(siteIndex === 0 ? ['Primary Port'] : []),
-              site.status,
+              STATUS_LABELS[site.status],
               ...(name ? [name] : []),
               facilityInFull,
               ...(economy ? [economy.label] : []),
-              site.slot_kind,
+              site.slot_kind === 'surface' ? 'Surface' : 'Orbital',
               ...(site.status === 'planned' && step
                 ? [resultLabel[step.result]]
                 : []),
@@ -510,6 +538,7 @@
                 aria-label={label}
                 aria-pressed={selectedSite === site.site_id}
                 data-plan-tile={site.site_id}
+                data-status={site.status}
                 onclick={() => onselectsite(site.site_id)}
               >
                 <span class="tile-number"
@@ -582,119 +611,127 @@
   {hidden}
   inert={hidden}
 >
-  <!-- The Bodies / Table switch comes straight after the heading, so it is
+  <!-- The Bodies / Table switch, Charts and Filter bodies (and the filter's
+       choices, while open) stay under the command bar while the bodies
+       scroll, as Raven Colonial's do: no scrolling back up to change them. -->
+  <div class="system-controls" data-system-controls bind:this={controlsBox}>
+    <!-- The Bodies / Table switch comes straight after the heading, so it is
        in the same place in both views; what only the bodies have follows it. -->
-  <div class="pane-heading system-heading">
-    <h2 id="plan-system-title">System</h2>
-    <div
-      class="system-view-switch"
-      role="group"
-      aria-label="Show the system as"
-      data-system-view-switch
-    >
-      {#each [['bodies', 'Bodies'], ['table', 'Table']] as [value, label] (value)}<button
-          type="button"
-          aria-pressed={systemView === value}
-          title={value === 'table'
-            ? 'Every build in one table, to change many quickly'
-            : 'The bodies, with the builds on each'}
-          onclick={() => planSystemView.set(value)}>{label}</button
-        >{/each}
+    <div class="pane-heading system-heading">
+      <h2 id="plan-system-title">System</h2>
+      <div
+        class="system-view-switch"
+        role="group"
+        aria-label="Show the system as"
+        data-system-view-switch
+      >
+        {#each [['bodies', 'Bodies'], ['table', 'Table']] as [value, label] (value)}<button
+            type="button"
+            aria-pressed={systemView === value}
+            title={value === 'table'
+              ? 'Every build in one table, to change many quickly'
+              : 'The bodies, with the builds on each'}
+            onclick={() => planSystemView.set(value)}>{label}</button
+          >{/each}
+      </div>
+      {#if systemView === 'bodies'}
+        <div class="system-view-controls">
+          <label class="names-choice"
+            ><input
+              type="checkbox"
+              checked={showNames}
+              onchange={(event) => (showNames = event.currentTarget.checked)}
+            /> Show names</label
+          >
+          <label class="chart-choice"
+            >Charts:
+            <select
+              value={charts}
+              title="What the thin bar under a port shows"
+              onchange={(event) => planCharts.set(event.currentTarget.value)}
+            >
+              {#each PLAN_CHART_CHOICES as choice (choice.value)}
+                <option value={choice.value}>{choice.label}</option>
+              {/each}
+            </select></label
+          >
+          <button
+            type="button"
+            class="filter-toggle"
+            aria-expanded={filterOpen}
+            aria-controls={filterOpen ? filterId : undefined}
+            title="Show only some bodies, by their features or their builds"
+            onclick={() => (filterOpen = !filterOpen)}
+            >Filter bodies{#if filterCount}<span class="plan-sr-only">,</span>
+              <span class="filter-count">{filterCount} on</span>{/if}</button
+          >
+        </div>
+      {/if}
     </div>
-    {#if systemView === 'bodies'}
-      <div class="system-view-controls">
-        <label class="names-choice"
+    {#if systemView === 'bodies' && filterOpen}
+      <div
+        id={filterId}
+        class="body-filter"
+        role="group"
+        aria-label="Filter bodies"
+      >
+        <label class="filter-hide-empty"
           ><input
             type="checkbox"
-            checked={showNames}
-            onchange={(event) => (showNames = event.currentTarget.checked)}
-          /> Show names</label
+            checked={hideEmpty}
+            onchange={(event) =>
+              planHideEmptyBodies.set(
+                event.currentTarget.checked ? 'yes' : 'no',
+              )}
+          /> Hide empty bodies</label
         >
-        <label class="chart-choice"
-          >Charts:
-          <select
-            value={charts}
-            title="What the thin bar under a port shows"
-            onchange={(event) => planCharts.set(event.currentTarget.value)}
+        <fieldset class="filter-features">
+          <legend>Body features</legend>
+          {#each BODY_FEATURES as feature (feature.key)}<label
+              ><input
+                type="checkbox"
+                checked={ticked.includes(feature.key)}
+                onchange={(event) =>
+                  tickFeature(feature.key, event.currentTarget.checked)}
+              />
+              {feature.label}</label
+            >{/each}
+        </fieldset>
+        <fieldset class="filter-match">
+          <legend class="plan-sr-only">The ticked features</legend>
+          {#each [['including', 'Including matches'], ['excluding', 'Excluding matches']] as [value, label] (value)}<label
+              ><input
+                type="radio"
+                name={`${filterId}-match`}
+                {value}
+                checked={match === value}
+                onchange={() => (match = value as FeatureMatch)}
+              />
+              {label}</label
+            >{/each}
+          <button
+            type="button"
+            title="Untick every feature"
+            disabled={!ticked.length}
+            onclick={() => (ticked = [])}>Clear</button
           >
-            {#each PLAN_CHART_CHOICES as choice (choice.value)}
-              <option value={choice.value}>{choice.label}</option>
-            {/each}
-          </select></label
-        >
-        <button
-          type="button"
-          class="filter-toggle"
-          aria-expanded={filterOpen}
-          aria-controls={filterOpen ? filterId : undefined}
-          title="Show only some bodies, by their features or their builds"
-          onclick={() => (filterOpen = !filterOpen)}
-          >Filter bodies{#if filterCount}<span class="plan-sr-only">,</span>
-            <span class="filter-count">{filterCount} on</span>{/if}</button
-        >
+        </fieldset>
+        <p class="plan-muted filter-hint">
+          {match === 'including'
+            ? 'Only the bodies with every ticked feature are shown.'
+            : 'Every body with a ticked feature is left out.'}
+          While a feature is ticked the list is flat: moons are not set in under their
+          planets.
+        </p>
       </div>
     {/if}
   </div>
-  {#if systemView === 'bodies' && filterOpen}
-    <div
-      id={filterId}
-      class="body-filter"
-      role="group"
-      aria-label="Filter bodies"
-    >
-      <label class="filter-hide-empty"
-        ><input
-          type="checkbox"
-          checked={hideEmpty}
-          onchange={(event) =>
-            planHideEmptyBodies.set(event.currentTarget.checked ? 'yes' : 'no')}
-        /> Hide empty bodies</label
-      >
-      <fieldset class="filter-features">
-        <legend>Body features</legend>
-        {#each BODY_FEATURES as feature (feature.key)}<label
-            ><input
-              type="checkbox"
-              checked={ticked.includes(feature.key)}
-              onchange={(event) =>
-                tickFeature(feature.key, event.currentTarget.checked)}
-            />
-            {feature.label}</label
-          >{/each}
-      </fieldset>
-      <fieldset class="filter-match">
-        <legend class="plan-sr-only">The ticked features</legend>
-        {#each [['including', 'Including matches'], ['excluding', 'Excluding matches']] as [value, label] (value)}<label
-            ><input
-              type="radio"
-              name={`${filterId}-match`}
-              {value}
-              checked={match === value}
-              onchange={() => (match = value as FeatureMatch)}
-            />
-            {label}</label
-          >{/each}
-        <button
-          type="button"
-          title="Untick every feature"
-          disabled={!ticked.length}
-          onclick={() => (ticked = [])}>Clear</button
-        >
-      </fieldset>
-      <p class="plan-muted filter-hint">
-        {match === 'including'
-          ? 'Only the bodies with every ticked feature are shown.'
-          : 'Every body with a ticked feature is left out.'}
-        While a feature is ticked the list is flat: moons are not set in under their
-        planets.
-      </p>
-    </div>
-  {/if}
   <MarksKey hidden={systemView === 'table'} />
   {#if schematic.length && systemView === 'bodies'}
     <SystemSchematic
       items={schematic}
       selectedRef={schematicSelected}
+      looks={(ref) => looks.get(ref) ?? null}
       {systemName}
       onselect={openFromDrawing}
     />
@@ -729,6 +766,7 @@
         (site) => site.body_ref === location.body_ref,
       )}
       {@const short = shortBodyName(location.name, systemName)}
+      {@const look = looks.get(location.body_ref) ?? bodyLook(location)}
       <li
         class="plan-body"
         class:selected={selectedBody === location.body_ref}
@@ -741,12 +779,19 @@
              counts sit on the box's edge, in the same place on every body. -->
         <div class="body-line" class:has-sites={here.length > 0}>
           <div class="body-heading compact-body-row">
+            <!-- Coloured by the body's type, which its title says in words. -->
             <span
               class="body-disc"
-              class:star={location.body?.body_type?.toLowerCase() === 'star'}
-              class:belt={location.kind === 'belt'}
-              style={`--disc-size: ${discSize(location.radius_km)}px`}
-              aria-hidden="true"
+              class:star={look.star}
+              class:dark={look.dark}
+              class:belt={look.belt}
+              class:unknown={!look.belt && !look.colour}
+              style:--disc-size={`${discSize(location.radius_km)}px`}
+              style:--body-colour={look.colour}
+              role="img"
+              aria-label={look.words}
+              title={look.words}
+              data-body-kind={look.kind ?? (look.belt ? 'belt' : 'unknown')}
             ></span>
             <button
               type="button"
@@ -847,9 +892,7 @@
       )}
     </div>{/if}
   {#if systemView === 'bodies' && unplaced.length}<h3>Unplaced</h3>
-    <p class="plan-muted">
-      Choose a recorded location in the build's edit row.
-    </p>
+    <p class="plan-muted">Open a build's card and choose the body it is on.</p>
     <div class="site-box loose" data-site-box>
       {@render siteGroups(unplaced, 'in Unplaced')}
     </div>{/if}
@@ -919,13 +962,36 @@
     background: var(--panel);
     box-shadow: var(--shadow-panel);
   }
+  /* Under the command bar while the page scrolls, across the whole pane,
+     on the pane's own colour so nothing shows through. Under the pop-outs
+     and the command bar's More menu. */
+  .system-controls {
+    position: sticky;
+    z-index: 6;
+    top: var(--plan-bar-height, 3.25rem);
+    margin: -0.65rem -0.65rem 0;
+    padding: 0.65rem 0.65rem 0.4rem;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: var(--panel);
+  }
+  /* What is brought into view stops below the bar and these controls. */
+  :global(:root:has(#plan-system-layout:not([hidden]) [data-system-controls])) {
+    scroll-padding-top: calc(
+      var(--plan-bar-height, 3.25rem) +
+        var(--plan-system-controls-height, 2.5rem) + 0.5rem
+    );
+  }
   /* The heading, then the switch, then the rest, from the left: nothing
-     before the switch changes between the views, so it stays put. All on
-     one line: where it is too narrow for them (a phone), the controls after
-     the switch scroll sideways rather than taking more lines above the
-     bodies. */
+     before the switch changes between the views, so it stays put. On one
+     line where there is room (from about 700 px); where there is not (a
+     phone, a small tablet), what does not fit goes onto the next line, so
+     each control is on the screen. (They used to scroll sideways in a row of
+     their own, where a member would not find Charts or Filter bodies.) The
+     controls after the switch take their places in the heading's line
+     themselves, so on a phone Show names stays beside the switch and only
+     Charts and Filter bodies take a second line. */
   .system-heading {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: flex-start;
     gap: 0.4rem 0.75rem;
   }
@@ -934,20 +1000,7 @@
     flex-shrink: 0;
   }
   .system-view-controls {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.4rem 0.75rem;
-    min-width: 0;
-    overflow-x: auto;
-    /* Room for the focus outline inside the scrolling line, without a
-       taller line. */
-    margin-block: -0.35rem;
-    padding: 0.35rem;
-    scrollbar-width: thin;
-  }
-  .system-view-controls > * {
-    flex-shrink: 0;
+    display: contents;
   }
   .names-choice,
   .chart-choice {
@@ -985,6 +1038,11 @@
     border-bottom-left-radius: 0;
   }
   :global(.plan-workspace) .filter-toggle {
+    /* Holds the words kept for screen readers ("Filter bodies, 1 on"):
+       placed out of the flow, they are placed from the nearest box that is
+       itself placed. Without this that was a box far outside the row, which
+       let the hidden comma widen the page on a phone once a filter was on. */
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
@@ -1189,6 +1247,9 @@
       margin: 2px 0;
     }
   }
+  /* Each body in the colour of its type (body-colours.ts), lit from the
+     top left. Its edge is the colour itself, which stands out from the
+     panel. */
   .body-disc {
     display: inline-block;
     width: var(--disc-size);
@@ -1197,20 +1258,34 @@
     border-radius: var(--radius-pill);
     background: radial-gradient(
       circle at 30% 25%,
-      var(--neon),
-      var(--line-strong) 65%,
-      var(--panel-sunken)
+      color-mix(in srgb, var(--body-colour, var(--neon)) 55%, var(--text)),
+      var(--body-colour, var(--neon)) 55%,
+      color-mix(in srgb, var(--body-colour, var(--neon)) 60%, var(--bg-void))
     );
-    border: 1px solid var(--neon);
+    border: 1px solid var(--body-colour, var(--neon));
   }
+  /* A star glows. */
   .body-disc.star {
     background: radial-gradient(
       circle at 35% 30%,
-      var(--warn),
-      var(--accent-hi) 50%,
-      var(--accent)
+      var(--text),
+      var(--body-colour) 45%,
+      color-mix(in srgb, var(--body-colour) 75%, var(--bg-void))
     );
-    border-color: var(--accent-hi);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--body-colour) 60%, transparent);
+  }
+  /* A black hole: dark, with a bright edge. */
+  .body-disc.dark {
+    background: radial-gradient(
+      circle,
+      var(--bg-void) 55%,
+      color-mix(in srgb, var(--body-colour) 70%, var(--bg-void))
+    );
+  }
+  /* A body whose kind is not known: an outline, not a colour. */
+  .body-disc.unknown {
+    background: var(--panel-raised);
+    border: 1px dashed var(--text-muted);
   }
   .body-disc.belt {
     background: repeating-radial-gradient(
@@ -1282,6 +1357,22 @@
     flex-shrink: 0;
     color: var(--text-muted);
     white-space: nowrap;
+  }
+  /* How far along a build is, from its name at a glance, as on Raven
+     Colonial: planned in italics in a quiet colour, being built in a warm
+     yellow, finished as it is, demolished dimmed and struck out. The mark
+     before the name still says it too. Each colour is a page colour that
+     stays readable on every tile's background. */
+  .plan-tile[data-status='planned'] .site-name {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+  .plan-tile[data-status='building'] .site-name {
+    color: var(--warn);
+  }
+  .plan-tile[data-status='demolished'] .site-name {
+    color: var(--text-muted);
+    text-decoration: line-through;
   }
   @media (max-width: 600px) {
     .plan-body {

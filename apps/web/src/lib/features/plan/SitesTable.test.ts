@@ -284,8 +284,22 @@ describe('the sites table', () => {
       expect(name(2)).toHaveTextContent(/^Scientific outpost$/);
       expect(name(3)?.closest('th')).toHaveAttribute('scope', 'row');
       expect(
-        within(rowOf(3)).getByRole('button', { name: /^Remove step 3, / }),
-      ).toHaveAccessibleName('Remove step 3, Military outpost');
+        within(rowOf(3)).getByRole('button', {
+          name: /^Remove build, step 3, /,
+        }),
+      ).toHaveAccessibleName('Remove build, step 3, Military outpost');
+      // Each row's button says "Remove build", as the card's does, and its
+      // name starts with those words, so it can be asked for by them.
+      const removes = [
+        ...document.querySelectorAll<HTMLButtonElement>('[data-remove]'),
+      ];
+      expect(removes).toHaveLength(real.sites.length - 1);
+      for (const button of removes) {
+        expect(button).toHaveTextContent(/^Remove build$/);
+        expect(button.getAttribute('aria-label')).toMatch(
+          /^Remove build, step \d+, /,
+        );
+      }
       expect(name(24)).toHaveTextContent(/^Space Bar$/);
       // A new name starts from the same words.
       await fireEvent.click(
@@ -342,7 +356,7 @@ describe('the sites table', () => {
         expect(cells[5]).toHaveTextContent('Blocked');
         expect(
           within(cells[7] as HTMLElement).getByRole('button', {
-            name: 'Remove step 26, Space Bar',
+            name: 'Remove build, step 26, Space Bar',
           }),
         ).toBeVisible();
 
@@ -722,7 +736,9 @@ describe('removing a site from the table', () => {
       const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
       const { changes } = show();
       await fireEvent.click(
-        screen.getByRole('button', { name: 'Remove step 24, Space Bar' }),
+        screen.getByRole('button', {
+          name: 'Remove build, step 24, Space Bar',
+        }),
       );
       expect(ask).toHaveBeenCalledWith(
         'Remove step 24, Space Bar, from the plan? It goes from the build order too.',
@@ -741,7 +757,9 @@ describe('removing a site from the table', () => {
       const order = bodyRows().map((row) => row.dataset.planRow);
       const next = order[order.indexOf('site-24') + 1]!;
       await fireEvent.click(
-        screen.getByRole('button', { name: 'Remove step 24, Space Bar' }),
+        screen.getByRole('button', {
+          name: 'Remove build, step 24, Space Bar',
+        }),
       );
       expect(changes[0][0]).toEqual({ kind: 'remove', id: 'site-24' });
       expect(

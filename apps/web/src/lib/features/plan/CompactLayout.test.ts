@@ -333,7 +333,7 @@ describe('compact planner layout', () => {
     for (const site of fixture.model.sites) {
       const tile = within(system.container).getByRole('button', {
         name: new RegExp(
-          `^Step ${fixture.model.sites.indexOf(site) + 1}, ${fixture.model.sites.indexOf(site) === 0 ? 'Primary Port, ' : ''}${site.status},`,
+          `^Step ${fixture.model.sites.indexOf(site) + 1}, ${fixture.model.sites.indexOf(site) === 0 ? 'Primary Port, ' : ''}${STATUS_LABELS[site.status]},`,
         ),
       });
       expect(tile.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');

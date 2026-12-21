@@ -8,7 +8,9 @@ import {
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import { planOf } from '$lib/system-map/recorded-systems';
 import real from './__fixtures__/plan-propose-real.json';
+import { bodyLook } from './body-colours';
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerSite } from './model';
 import SystemSchematic from './SystemSchematic.svelte';
@@ -278,6 +280,73 @@ describe('the drawing of a real system', () => {
     result = await axe.run(container, {
       rules: { 'color-contrast': { enabled: false } },
     });
+    expect(result.violations).toEqual([]);
+  });
+});
+
+describe('SystemSchematic, each body in the colour of its type', () => {
+  // Maia as the live site's builder answered for it (recorded-systems.ts):
+  // a B star, a black hole, brown dwarfs, a red dwarf and planets.
+  const maia = planOf('maia')!;
+  const tree = flattenBodyTree(buildBodyTree(maia));
+  const drawn = buildSchematic(tree, [], real.facilities as PlanFacilityV1[]);
+  const looks = new Map(
+    tree.map((location) => [location.body_ref, bodyLook(location)]),
+  );
+
+  it('colours each drawn body as the body list does, names its type, and draws a black hole dark and every star as a star', () => {
+    render(SystemSchematic, {
+      items: drawn,
+      systemName: 'Maia',
+      looks: (ref: string) => looks.get(ref) ?? null,
+    });
+    const seen = new Set<string>();
+    for (const item of drawn) {
+      const look = looks.get(item.body_ref)!;
+      const cell = document.querySelector<HTMLElement>(
+        `[data-schematic-body="${CSS.escape(item.body_ref)}"]`,
+      )!;
+      const disc = cell.querySelector<HTMLElement>('.schematic-disc')!;
+      expect(disc.style.getPropertyValue('--body-colour')).toBe(
+        look.colour ?? '',
+      );
+      expect(disc.classList.contains('star')).toBe(look.star);
+      expect(disc.classList.contains('dark')).toBe(look.dark);
+      const button = within(cell).getByRole('button');
+      expect(button).toHaveAttribute('title', `${item.name}, ${look.words}`);
+      expect(button.getAttribute('aria-label')).toMatch(
+        new RegExp(`^${item.name}, ${look.words}[,:]`),
+      );
+      seen.add(look.words);
+    }
+    // The stars Plan tells apart, each in its own colour.
+    expect(seen).toContain('Black hole');
+    expect(seen).toContain('Brown dwarf');
+    expect(seen).toContain('Star');
+    const colours = drawn
+      .map((item) => looks.get(item.body_ref)!)
+      .filter((look) => look.star)
+      .map((look) => look.colour);
+    expect(new Set(colours).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the name and title as they were when it is given no colours', () => {
+    render(SystemSchematic, { items: drawn });
+    const first = screen.getAllByRole('button', { name: /: no builds$/ })[0];
+    expect(first).toHaveAttribute('title', drawn[0].name);
+    expect(
+      document
+        .querySelector<HTMLElement>('.schematic-disc')!
+        .style.getPropertyValue('--body-colour'),
+    ).toBe('');
+  });
+
+  it('has no automated accessibility violations with the colours drawn', async () => {
+    const { container } = render(SystemSchematic, {
+      items: drawn,
+      looks: (ref: string) => looks.get(ref) ?? null,
+    });
+    const result = await axe.run(container);
     expect(result.violations).toEqual([]);
   });
 });

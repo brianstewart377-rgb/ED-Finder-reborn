@@ -565,10 +565,10 @@
                       >{:else}<button
                         type="button"
                         class="sites-remove"
-                        aria-label={`Remove step ${index + 1}, ${title}`}
+                        aria-label={`Remove build, step ${index + 1}, ${title}`}
                         title="Remove this build"
                         data-remove={site.site_id}
-                        onclick={() => remove(site, index)}>Remove</button
+                        onclick={() => remove(site, index)}>Remove build</button
                       >{/if}
                   </td>
                 {/if}
