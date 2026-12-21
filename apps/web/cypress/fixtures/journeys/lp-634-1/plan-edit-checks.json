@@ -1,0 +1,2410 @@
+{
+  "source": "Plan's own evaluate route (POST /api/v1/plan/evaluate), run on 21 December 2026 at commit 1e6847e, in-process with httpx's ASGI transport as tests/test_plan_cargo.py does. Each request is exactly what the page sends in the journey that edits a plan (collected from the page in a run of the journey): LP 634-1's recorded bodies (plan-bodies.json), with no slot counts entered, and the plan the journey keeps in the browser. Each answer is the route's answer to it, unchanged. These are the page's own checks of the plan, after each change the journey makes, and the body card's question about planet 1.",
+  "answers": [
+    {
+      "what": "the plan as kept in the browser: a Coriolis (the Primary Port) and a Mining Outpost in orbit of planet 1, both built",
+      "request": {
+        "system_id64": "6131166483162",
+        "bodies": [
+          {
+            "body_ref": "6131166483162",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "white_dwarf",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "36034928185447130",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "72063725204411098",
+            "orbital_slots": null,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "36034928185447130",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "108092522223375066",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "180150116261303002",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": null,
+          "has_black_hole": false,
+          "has_white_dwarf": true,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "6131166483162",
+        "now": { "t2": 1, "t3": 1 },
+        "after_plan": { "t2": 1, "t3": 1 },
+        "next_port_cost": { "t2": 3, "t3": 6 },
+        "steps": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 1,
+            "reward_t3": 0,
+            "t2_before": 0,
+            "t3_before": 1,
+            "t2_after": 1,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 0,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 0,
+          "COUNTED": 2,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0002": {
+            "id": "RB-0002",
+            "title": "Facility tiers and construction-point flow",
+            "status": "Extracted",
+            "statement": "Tier 1 facilities cost no construction points and generate yellow (Tier 2) points. Tier 2 facilities cost yellow points and generate green (Tier 3) points: most cost one yellow and generate one green, large settlements cost one yellow and generate two green, and Tier 2 spaceports (Coriolis, Asteroid Base) cost three or more yellow and generate one green. Tier 3 facilities cost green points and generate none.",
+            "quote": "Tier 1 facilities - cost no construction points, generate tier 2 construction points",
+            "page": 26
+          },
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0013": {
+            "id": "RB-0013",
+            "title": "Volcanism adds 0.4 to the port's own Extraction",
+            "status": "Confirmed",
+            "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+            "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+            "page": 50
+          },
+          "RB-0015": {
+            "id": "RB-0015",
+            "title": "Strong link base strength by facility tier",
+            "status": "Extracted",
+            "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+            "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+            "page": 53
+          },
+          "RB-0017": {
+            "id": "RB-0017",
+            "title": "Strong links form only on the same body",
+            "status": "Likely",
+            "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+            "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+            "page": null
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "after_plan": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_reserve",
+              "site_id": null,
+              "body_ref": null,
+              "message": "System reserve is unknown; no resource modifier applied."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Biological signals are unknown; treated as zero."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": null,
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 7.0,
+            "standard_of_living": 1.0,
+            "development_level": 3.0
+          },
+          "after_plan": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 7.0,
+            "standard_of_living": 1.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    },
+    {
+      "what": "after Add to plan: a Space Bar in orbit of planet 2 as well",
+      "request": {
+        "system_id64": "6131166483162",
+        "bodies": [
+          {
+            "body_ref": "6131166483162",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "white_dwarf",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "36034928185447130",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "72063725204411098",
+            "orbital_slots": null,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "36034928185447130",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "108092522223375066",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "180150116261303002",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": null,
+          "has_black_hole": false,
+          "has_white_dwarf": true,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "00000000-0000-4000-8000-000000000001",
+            "facility_id": "orbital_installation_space_bar",
+            "body_ref": "108092522223375066",
+            "slot_kind": "orbital",
+            "status": "planned",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "6131166483162",
+        "now": { "t2": 1, "t3": 1 },
+        "after_plan": { "t2": 0, "t3": 2 },
+        "next_port_cost": { "t2": 3, "t3": 6 },
+        "steps": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 1,
+            "reward_t3": 0,
+            "t2_before": 0,
+            "t3_before": 1,
+            "t2_after": 1,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          },
+          {
+            "site_id": "00000000-0000-4000-8000-000000000001",
+            "facility_id": "orbital_installation_space_bar",
+            "status": "planned",
+            "view": "after_plan",
+            "result": "NEEDS_INFO",
+            "counted_port_number": null,
+            "cost_t2": 1,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 1,
+            "t3_before": 1,
+            "t2_after": 0,
+            "t3_after": 2,
+            "reasons": ["SLOTS_UNKNOWN"],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 0,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 1,
+          "COUNTED": 2,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0002": {
+            "id": "RB-0002",
+            "title": "Facility tiers and construction-point flow",
+            "status": "Extracted",
+            "statement": "Tier 1 facilities cost no construction points and generate yellow (Tier 2) points. Tier 2 facilities cost yellow points and generate green (Tier 3) points: most cost one yellow and generate one green, large settlements cost one yellow and generate two green, and Tier 2 spaceports (Coriolis, Asteroid Base) cost three or more yellow and generate one green. Tier 3 facilities cost green points and generate none.",
+            "quote": "Tier 1 facilities - cost no construction points, generate tier 2 construction points",
+            "page": 26
+          },
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0013": {
+            "id": "RB-0013",
+            "title": "Volcanism adds 0.4 to the port's own Extraction",
+            "status": "Confirmed",
+            "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+            "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+            "page": 50
+          },
+          "RB-0015": {
+            "id": "RB-0015",
+            "title": "Strong link base strength by facility tier",
+            "status": "Extracted",
+            "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+            "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+            "page": 53
+          },
+          "RB-0016": {
+            "id": "RB-0016",
+            "title": "Weak links are a fixed 0.05",
+            "status": "Confirmed",
+            "statement": "Every supporting facility with an economy type sends a weak link to every port outside its local body. Ports converted to supporting facilities do too, except the oldest top-tier planetary port that links to an orbital port on the same body (RB-0020). A weak link is worth a fixed 0.05 and is never modified.",
+            "quote": "Weak links have a fixed value of 0.05 per weak link; this value is NOT subject to any modifier, ever",
+            "page": 53
+          },
+          "RB-0017": {
+            "id": "RB-0017",
+            "title": "Strong links form only on the same body",
+            "status": "Likely",
+            "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+            "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+            "page": null
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0020": {
+            "id": "RB-0020",
+            "title": "Several ports on one body: which port receives the links",
+            "status": "Extracted",
+            "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
+            "quote": "In the event multiple ports are present, the highest tier port will be linked to. If both ports are of the same tier, the port which was built first will be selected",
+            "page": 59
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "after_plan": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.05,
+                  "items": [
+                    {
+                      "kind": "weak_links",
+                      "base": 0.05,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 0.05,
+                      "source_site_ids": [
+                        "00000000-0000-4000-8000-000000000001"
+                      ],
+                      "via_site_id": null,
+                      "rule_ids": ["RB-0016", "RB-0020"],
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_reserve",
+              "site_id": null,
+              "body_ref": null,
+              "message": "System reserve is unknown; no resource modifier applied."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_volcanism",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Volcanism is unknown; no volcanism modifier applied."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": null,
+          "tonnes": 10076,
+          "goods": [
+            { "symbol": "steel", "name": "Steel", "tonnes": 2483 },
+            {
+              "symbol": "liquidoxygen",
+              "name": "Liquid oxygen",
+              "tonnes": 1738
+            },
+            { "symbol": "titanium", "name": "Titanium", "tonnes": 1738 },
+            { "symbol": "aluminium", "name": "Aluminium", "tonnes": 1217 },
+            { "symbol": "wine", "name": "Wine", "tonnes": 621 },
+            { "symbol": "beer", "name": "Beer", "tonnes": 497 },
+            { "symbol": "liquor", "name": "Liquor", "tonnes": 311 },
+            { "symbol": "polymers", "name": "Polymers", "tonnes": 311 },
+            { "symbol": "water", "name": "Water", "tonnes": 311 },
+            {
+              "symbol": "insulatingmembrane",
+              "name": "Insulating Membrane",
+              "tonnes": 249
+            },
+            { "symbol": "tea", "name": "Tea", "tonnes": 178 },
+            {
+              "symbol": "ceramiccomposites",
+              "name": "Ceramic Composites",
+              "tonnes": 125
+            },
+            { "symbol": "copper", "name": "Copper", "tonnes": 75 },
+            { "symbol": "coffee", "name": "Coffee", "tonnes": 63 },
+            { "symbol": "animalmeat", "name": "Animal Meat", "tonnes": 38 },
+            {
+              "symbol": "fruitandvegetables",
+              "name": "Fruit and Vegetables",
+              "tonnes": 38
+            },
+            {
+              "symbol": "waterpurifiers",
+              "name": "Water Purifiers",
+              "tonnes": 38
+            },
+            { "symbol": "fish", "name": "Fish", "tonnes": 19 },
+            {
+              "symbol": "computercomponents",
+              "name": "Computer Components",
+              "tonnes": 13
+            },
+            {
+              "symbol": "powergenerators",
+              "name": "Power Generators",
+              "tonnes": 13
+            }
+          ],
+          "sites": [
+            {
+              "site_id": "00000000-0000-4000-8000-000000000001",
+              "facility_id": "orbital_installation_space_bar",
+              "tonnes": 10076
+            }
+          ]
+        },
+        "stats": {
+          "now": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 7.0,
+            "standard_of_living": 1.0,
+            "development_level": 3.0
+          },
+          "after_plan": {
+            "security": -4.0,
+            "tech_level": 2.0,
+            "wealth": 10.0,
+            "standard_of_living": 4.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    },
+    {
+      "what": "after the Space Bar is set to \"being built\" on its card",
+      "request": {
+        "system_id64": "6131166483162",
+        "bodies": [
+          {
+            "body_ref": "6131166483162",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "white_dwarf",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "36034928185447130",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "72063725204411098",
+            "orbital_slots": null,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "36034928185447130",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "108092522223375066",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "180150116261303002",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": null,
+          "has_black_hole": false,
+          "has_white_dwarf": true,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "00000000-0000-4000-8000-000000000001",
+            "facility_id": "orbital_installation_space_bar",
+            "body_ref": "108092522223375066",
+            "slot_kind": "orbital",
+            "status": "building",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "6131166483162",
+        "now": { "t2": 0, "t3": 1 },
+        "after_plan": { "t2": 0, "t3": 2 },
+        "next_port_cost": { "t2": 3, "t3": 6 },
+        "steps": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 1,
+            "reward_t3": 0,
+            "t2_before": 0,
+            "t3_before": 1,
+            "t2_after": 1,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          },
+          {
+            "site_id": "00000000-0000-4000-8000-000000000001",
+            "facility_id": "orbital_installation_space_bar",
+            "status": "building",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 1,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 0,
+            "t2_before": 1,
+            "t3_before": 1,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 0,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 0,
+          "COUNTED": 3,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0002": {
+            "id": "RB-0002",
+            "title": "Facility tiers and construction-point flow",
+            "status": "Extracted",
+            "statement": "Tier 1 facilities cost no construction points and generate yellow (Tier 2) points. Tier 2 facilities cost yellow points and generate green (Tier 3) points: most cost one yellow and generate one green, large settlements cost one yellow and generate two green, and Tier 2 spaceports (Coriolis, Asteroid Base) cost three or more yellow and generate one green. Tier 3 facilities cost green points and generate none.",
+            "quote": "Tier 1 facilities - cost no construction points, generate tier 2 construction points",
+            "page": 26
+          },
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0013": {
+            "id": "RB-0013",
+            "title": "Volcanism adds 0.4 to the port's own Extraction",
+            "status": "Confirmed",
+            "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+            "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+            "page": 50
+          },
+          "RB-0015": {
+            "id": "RB-0015",
+            "title": "Strong link base strength by facility tier",
+            "status": "Extracted",
+            "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+            "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+            "page": 53
+          },
+          "RB-0016": {
+            "id": "RB-0016",
+            "title": "Weak links are a fixed 0.05",
+            "status": "Confirmed",
+            "statement": "Every supporting facility with an economy type sends a weak link to every port outside its local body. Ports converted to supporting facilities do too, except the oldest top-tier planetary port that links to an orbital port on the same body (RB-0020). A weak link is worth a fixed 0.05 and is never modified.",
+            "quote": "Weak links have a fixed value of 0.05 per weak link; this value is NOT subject to any modifier, ever",
+            "page": 53
+          },
+          "RB-0017": {
+            "id": "RB-0017",
+            "title": "Strong links form only on the same body",
+            "status": "Likely",
+            "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+            "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+            "page": null
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0020": {
+            "id": "RB-0020",
+            "title": "Several ports on one body: which port receives the links",
+            "status": "Extracted",
+            "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
+            "quote": "In the event multiple ports are present, the highest tier port will be linked to. If both ports are of the same tier, the port which was built first will be selected",
+            "page": 59
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "after_plan": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.05,
+                  "items": [
+                    {
+                      "kind": "weak_links",
+                      "base": 0.05,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 0.05,
+                      "source_site_ids": [
+                        "00000000-0000-4000-8000-000000000001"
+                      ],
+                      "via_site_id": null,
+                      "rule_ids": ["RB-0016", "RB-0020"],
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_reserve",
+              "site_id": null,
+              "body_ref": null,
+              "message": "System reserve is unknown; no resource modifier applied."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_volcanism",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Volcanism is unknown; no volcanism modifier applied."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": null,
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 7.0,
+            "standard_of_living": 1.0,
+            "development_level": 3.0
+          },
+          "after_plan": {
+            "security": -4.0,
+            "tech_level": 2.0,
+            "wealth": 10.0,
+            "standard_of_living": 4.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    },
+    {
+      "what": "after the Space Bar is named \"Night Lounge\" on its card (and again after Redo)",
+      "request": {
+        "system_id64": "6131166483162",
+        "bodies": [
+          {
+            "body_ref": "6131166483162",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "white_dwarf",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "36034928185447130",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "72063725204411098",
+            "orbital_slots": null,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "36034928185447130",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "108092522223375066",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "180150116261303002",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": null,
+          "has_black_hole": false,
+          "has_white_dwarf": true,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "complete",
+            "name": ""
+          },
+          {
+            "site_id": "00000000-0000-4000-8000-000000000001",
+            "facility_id": "orbital_installation_space_bar",
+            "body_ref": "108092522223375066",
+            "slot_kind": "orbital",
+            "status": "building",
+            "name": "Night Lounge"
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "6131166483162",
+        "now": { "t2": 0, "t3": 1 },
+        "after_plan": { "t2": 0, "t3": 2 },
+        "next_port_cost": { "t2": 3, "t3": 6 },
+        "steps": [
+          {
+            "site_id": "primary-port",
+            "facility_id": "coriolis_station",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          },
+          {
+            "site_id": "mining-outpost",
+            "facility_id": "orbital_installation_mining_outpost",
+            "status": "complete",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 1,
+            "reward_t3": 0,
+            "t2_before": 0,
+            "t3_before": 1,
+            "t2_after": 1,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          },
+          {
+            "site_id": "00000000-0000-4000-8000-000000000001",
+            "facility_id": "orbital_installation_space_bar",
+            "status": "building",
+            "view": "now",
+            "result": "COUNTED",
+            "counted_port_number": null,
+            "cost_t2": 1,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 0,
+            "t2_before": 1,
+            "t3_before": 1,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": [],
+            "rule_ids": ["RB-0002"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 0,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 0,
+          "COUNTED": 3,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0002": {
+            "id": "RB-0002",
+            "title": "Facility tiers and construction-point flow",
+            "status": "Extracted",
+            "statement": "Tier 1 facilities cost no construction points and generate yellow (Tier 2) points. Tier 2 facilities cost yellow points and generate green (Tier 3) points: most cost one yellow and generate one green, large settlements cost one yellow and generate two green, and Tier 2 spaceports (Coriolis, Asteroid Base) cost three or more yellow and generate one green. Tier 3 facilities cost green points and generate none.",
+            "quote": "Tier 1 facilities - cost no construction points, generate tier 2 construction points",
+            "page": 26
+          },
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0013": {
+            "id": "RB-0013",
+            "title": "Volcanism adds 0.4 to the port's own Extraction",
+            "status": "Confirmed",
+            "statement": "Volcanism on the local body is a strong-link boost for Extraction (RB-0018), and it also raises the port's own Extraction by 0.4 (RB-0028). It does not change the port's other economies.",
+            "quote": "Confusingly, Volcanism ALSO provides a bonus to planetary intrinsic values, in addition to strong links.",
+            "page": 50
+          },
+          "RB-0015": {
+            "id": "RB-0015",
+            "title": "Strong link base strength by facility tier",
+            "status": "Extracted",
+            "statement": "A strong link is worth 0.4 from a Tier 1 facility, 0.8 from Tier 2 and 1.2 from Tier 3, before modifiers. No Tier 3 facility creates strong links by itself; Tier 3 ports can create strong links to each other when more than one is on or around the same body.",
+            "quote": "0.4 for Tier 1, 0.8 for Tier 2, and 1.2 for Tier 3",
+            "page": 53
+          },
+          "RB-0016": {
+            "id": "RB-0016",
+            "title": "Weak links are a fixed 0.05",
+            "status": "Confirmed",
+            "statement": "Every supporting facility with an economy type sends a weak link to every port outside its local body. Ports converted to supporting facilities do too, except the oldest top-tier planetary port that links to an orbital port on the same body (RB-0020). A weak link is worth a fixed 0.05 and is never modified.",
+            "quote": "Weak links have a fixed value of 0.05 per weak link; this value is NOT subject to any modifier, ever",
+            "page": 53
+          },
+          "RB-0017": {
+            "id": "RB-0017",
+            "title": "Strong links form only on the same body",
+            "status": "Likely",
+            "statement": "Strong links form between supporting facilities (including ports converted to supporting facilities) and a port on or around the same local body, at most one per facility and port. A supporting facility on a body with no port forms no strong links but still sends weak links.",
+            "quote": "Strong links are created between a port and any facility located on or around the same local planetary body.",
+            "page": null
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0020": {
+            "id": "RB-0020",
+            "title": "Several ports on one body: which port receives the links",
+            "status": "Extracted",
+            "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
+            "quote": "In the event multiple ports are present, the highest tier port will be linked to. If both ports are of the same tier, the port which was built first will be selected",
+            "page": 59
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "after_plan": [
+            {
+              "site_id": "primary-port",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["primary-port"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Extraction",
+                  "strength": 0.8,
+                  "items": [
+                    {
+                      "kind": "strong_link",
+                      "base": 0.4,
+                      "modifiers": [
+                        {
+                          "condition": "on_or_orbiting_body_with_volcanism",
+                          "delta": 0.4
+                        }
+                      ],
+                      "floored": false,
+                      "value": 0.8,
+                      "source_site_ids": ["mining-outpost"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0015",
+                        "RB-0017",
+                        "RB-0018",
+                        "RB-0019",
+                        "RB-0013"
+                      ],
+                      "count": null
+                    }
+                  ]
+                },
+                {
+                  "name": "Tourism",
+                  "strength": 0.05,
+                  "items": [
+                    {
+                      "kind": "weak_links",
+                      "base": 0.05,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 0.05,
+                      "source_site_ids": [
+                        "00000000-0000-4000-8000-000000000001"
+                      ],
+                      "via_site_id": null,
+                      "rule_ids": ["RB-0016", "RB-0020"],
+                      "count": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_reserve",
+              "site_id": null,
+              "body_ref": null,
+              "message": "System reserve is unknown; no resource modifier applied."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Biological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_volcanism",
+              "site_id": null,
+              "body_ref": "108092522223375066",
+              "message": "Volcanism is unknown; no volcanism modifier applied."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": null,
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 7.0,
+            "standard_of_living": 1.0,
+            "development_level": 3.0
+          },
+          "after_plan": {
+            "security": -4.0,
+            "tech_level": 2.0,
+            "wealth": 10.0,
+            "standard_of_living": 4.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    },
+    {
+      "what": "the body card of planet 1: a Coriolis there alone, as the card asks (portStartRequest)",
+      "request": {
+        "system_id64": "6131166483162",
+        "bodies": [
+          {
+            "body_ref": "6131166483162",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": null,
+            "is_ringed": false,
+            "economy": {
+              "kind": "white_dwarf",
+              "parent_ref": null,
+              "in_binary_pair": false,
+              "tidally_locked": null,
+              "volcanism": null,
+              "terraformable": null,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "36034928185447130",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "72063725204411098",
+            "orbital_slots": null,
+            "surface_slots": 2,
+            "is_landable": true,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "36034928185447130",
+              "in_binary_pair": false,
+              "tidally_locked": true,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": 0,
+              "biological_signals": 0
+            }
+          },
+          {
+            "body_ref": "108092522223375066",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": null,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          },
+          {
+            "body_ref": "180150116261303002",
+            "orbital_slots": null,
+            "surface_slots": null,
+            "is_landable": false,
+            "is_ringed": false,
+            "economy": {
+              "kind": "icy_body",
+              "parent_ref": "6131166483162",
+              "in_binary_pair": false,
+              "tidally_locked": false,
+              "volcanism": true,
+              "terraformable": false,
+              "has_rings": false,
+              "geological_signals": null,
+              "biological_signals": null
+            }
+          }
+        ],
+        "system_economy": {
+          "reserve": null,
+          "has_black_hole": false,
+          "has_white_dwarf": true,
+          "has_neutron_star": false
+        },
+        "sites": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "body_ref": "36034928185447130",
+            "slot_kind": "orbital",
+            "status": "planned",
+            "name": ""
+          }
+        ]
+      },
+      "answer": {
+        "rulebook_release": "cre-knowledge-v0.5.0+edfinder.2",
+        "system_id64": "6131166483162",
+        "now": { "t2": 0, "t3": 0 },
+        "after_plan": { "t2": 0, "t3": 1 },
+        "next_port_cost": { "t2": 3, "t3": 6 },
+        "steps": [
+          {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "status": "planned",
+            "view": "after_plan",
+            "result": "NEEDS_INFO",
+            "counted_port_number": null,
+            "cost_t2": 0,
+            "cost_t3": 0,
+            "reward_t2": 0,
+            "reward_t3": 1,
+            "t2_before": 0,
+            "t3_before": 0,
+            "t2_after": 0,
+            "t3_after": 1,
+            "reasons": ["SLOTS_UNKNOWN"],
+            "rule_ids": ["RB-0004"],
+            "payers": []
+          }
+        ],
+        "plan_checks": [],
+        "summary": {
+          "OK": 0,
+          "BLOCKED": 0,
+          "NEEDS_INFO": 1,
+          "COUNTED": 0,
+          "IGNORED": 0
+        },
+        "explanations": {
+          "RB-0004": {
+            "id": "RB-0004",
+            "title": "The Primary Port is outside the escalation and needs no construction points",
+            "status": "Extracted",
+            "statement": "The Primary Port does not count towards T2/T3 port escalation, and it needs no construction points (so no supporting facilities) to build.",
+            "quote": "Note that the Primary Port DOES NOT COUNT towards such limit",
+            "page": 27
+          },
+          "RB-0010": {
+            "id": "RB-0010",
+            "title": "Base inheritable economies by local body",
+            "status": "Confirmed",
+            "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+            "quote": "\"Black holes, Neutron Stars, White Dwarves\": \"HighTech\", \"Tourism\"",
+            "page": null
+          },
+          "RB-0012": {
+            "id": "RB-0012",
+            "title": "Body economies and modifiers do not stack",
+            "status": "Confirmed",
+            "statement": "An inherited economy has strength 1.0 before any other modifiers, whether it comes from the body, from a modifier, or from both, and modifiers do not stack with each other: an Icy body with geologicals has Industrial 1.0, not 2.0; a high metal content body with rings and geologicals has Extraction 1.0, not 3.0.",
+            "quote": "The local body modifiers above do NOT stack with base planet economies, NOR do they stack with each other.",
+            "page": 50
+          },
+          "RB-0018": {
+            "id": "RB-0018",
+            "title": "Strong link modifiers by economy",
+            "status": "Likely",
+            "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+            "quote": "Strong Links are subject to modifiers which affect them (stacking additively) depending on specific characteristics of the local body",
+            "page": 55
+          },
+          "RB-0019": {
+            "id": "RB-0019",
+            "title": "Strong link modifier size: plus or minus 0.4, applied per link, floor 0.1",
+            "status": "Extracted",
+            "statement": "Each boost adds a flat +0.4 to a strong link and each decrease subtracts 0.4, stacking additively (so a 0.8 link becomes 1.2 with one boost or 0.4 with one decrease). A strong link cannot fall below 0.1. Modifiers are applied per link, not per economy type.",
+            "quote": "it would appear that “boosting” entails a flat +0.4 bonus (so a raw 0.8 value becomes 1.2) and “decreasing” entails a -0.4 malus",
+            "page": 57
+          },
+          "RB-0027": {
+            "id": "RB-0027",
+            "title": "Bodies that cannot carry geological or biological overrides",
+            "status": "Extracted",
+            "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+            "quote": "Note: Gas Giants cannot have geological or biological overrides",
+            "page": 70
+          },
+          "RB-0028": {
+            "id": "RB-0028",
+            "title": "Modifiers also apply to a port's own economies",
+            "status": "Confirmed",
+            "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+            "quote": "TO FIX: Modifiers on planetary intrinsics DO apply (e.g., Volcanism)",
+            "page": 2
+          }
+        },
+        "economies": {
+          "now": [],
+          "after_plan": [
+            {
+              "site_id": "port-start-preview",
+              "body_ref": "36034928185447130",
+              "role": "main",
+              "supports": null,
+              "economies": [
+                {
+                  "name": "Industrial",
+                  "strength": 1.0,
+                  "items": [
+                    {
+                      "kind": "own",
+                      "base": 1.0,
+                      "modifiers": [],
+                      "floored": false,
+                      "value": 1.0,
+                      "source_site_ids": ["port-start-preview"],
+                      "via_site_id": null,
+                      "rule_ids": [
+                        "RB-0010",
+                        "RB-0012",
+                        "RB-0027",
+                        "RB-0028",
+                        "RB-0018",
+                        "RB-0019"
+                      ],
+                      "count": null
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "notes": [
+            {
+              "code": "unknown_reserve",
+              "site_id": null,
+              "body_ref": null,
+              "message": "System reserve is unknown; no resource modifier applied."
+            },
+            {
+              "code": "unknown_geological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Geological signals are unknown; treated as zero."
+            },
+            {
+              "code": "unknown_biological_signals",
+              "site_id": null,
+              "body_ref": "36034928185447130",
+              "message": "Biological signals are unknown; treated as zero."
+            }
+          ]
+        },
+        "cargo": {
+          "source": "Colonization Construction v3 (By DaftMav), version 3.4",
+          "first_port": {
+            "site_id": "port-start-preview",
+            "facility_id": "coriolis_station",
+            "tonnes": 70533,
+            "later_tonnes": 53723,
+            "goods": [
+              { "symbol": "steel", "name": "Steel", "tonnes": 19436 },
+              {
+                "symbol": "cmmcomposite",
+                "name": "CMM Composite",
+                "tonnes": 14241
+              },
+              { "symbol": "aluminium", "name": "Aluminium", "tonnes": 12555 },
+              { "symbol": "titanium", "name": "Titanium", "tonnes": 11660 },
+              {
+                "symbol": "liquidoxygen",
+                "name": "Liquid oxygen",
+                "tonnes": 4976
+              },
+              { "symbol": "water", "name": "Water", "tonnes": 2209 },
+              {
+                "symbol": "ceramiccomposites",
+                "name": "Ceramic Composites",
+                "tonnes": 1327
+              },
+              { "symbol": "polymers", "name": "Polymers", "tonnes": 1166 },
+              {
+                "symbol": "insulatingmembrane",
+                "name": "Insulating Membrane",
+                "tonnes": 824
+              },
+              { "symbol": "copper", "name": "Copper", "tonnes": 764 },
+              {
+                "symbol": "superconductors",
+                "name": "Superconductors",
+                "tonnes": 342
+              },
+              {
+                "symbol": "foodcartridges",
+                "name": "Food Cartridges",
+                "tonnes": 242
+              },
+              {
+                "symbol": "semiconductors",
+                "name": "Semiconductors",
+                "tonnes": 221
+              },
+              {
+                "symbol": "computercomponents",
+                "name": "Computer Components",
+                "tonnes": 205
+              },
+              {
+                "symbol": "fruitandvegetables",
+                "name": "Fruit and Vegetables",
+                "tonnes": 145
+              },
+              {
+                "symbol": "waterpurifiers",
+                "name": "Water Purifiers",
+                "tonnes": 105
+              },
+              {
+                "symbol": "powergenerators",
+                "name": "Power Generators",
+                "tonnes": 65
+              },
+              {
+                "symbol": "medicaldiagnosticequipment",
+                "name": "Medical Diagnostic Equipment",
+                "tonnes": 25
+              },
+              {
+                "symbol": "nonlethalweapons",
+                "name": "Non-Lethal Weapons",
+                "tonnes": 25
+              }
+            ]
+          },
+          "tonnes": 0,
+          "goods": [],
+          "sites": []
+        },
+        "stats": {
+          "now": {
+            "security": 0.0,
+            "tech_level": 0.0,
+            "wealth": 0.0,
+            "standard_of_living": 0.0,
+            "development_level": 0.0
+          },
+          "after_plan": {
+            "security": -2.0,
+            "tech_level": 2.0,
+            "wealth": 3.0,
+            "standard_of_living": 3.0,
+            "development_level": 3.0
+          }
+        }
+      }
+    }
+  ]
+}
