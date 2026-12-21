@@ -910,8 +910,12 @@
       name: '',
     };
   }
-  function add(facility: PlanFacilityV1, ref: string): boolean {
-    const site = makeSite(facility, ref);
+  function add(
+    facility: PlanFacilityV1,
+    ref: string,
+    layout?: string,
+  ): boolean {
+    const site = { ...makeSite(facility, ref), ...(layout ? { layout } : {}) };
     change((current) => addSite(current, site));
     // Storage failures can retain a usable in-memory plan. Announce only if
     // the site actually exists; a rejected model/version change adds nothing.

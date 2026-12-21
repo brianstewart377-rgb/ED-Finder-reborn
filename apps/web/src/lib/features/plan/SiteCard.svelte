@@ -18,6 +18,7 @@
     type EconomyWhySelection,
   } from './economy-presentation';
   import { facilityName } from './facility-names';
+  import { facilityLayouts, layoutChoiceWords, withLayout } from './layouts';
   import {
     facilityFitsLocation,
     locationLabel,
@@ -69,7 +70,7 @@
   type Patch = Partial<
     Pick<
       PlannerSite,
-      'name' | 'status' | 'body_ref' | 'facility_id' | 'slot_kind'
+      'name' | 'status' | 'body_ref' | 'facility_id' | 'slot_kind' | 'layout'
     >
   >;
   let {
@@ -131,7 +132,11 @@
     model.sites.findIndex((item) => item.site_id === site.site_id),
   );
   const facility = $derived(facilityById.get(site.facility_id));
-  const title = $derived(siteName(site));
+  // The heading: the site's name, or its facility with its layout.
+  const title = $derived(
+    site.name || withLayout(facilityWords(site.facility_id), site.layout),
+  );
+  const layouts = $derived(facilityLayouts(site.facility_id));
   const locks = $derived(index === 0 ? primaryPortLocks(site) : null);
   const step = $derived(
     evaluation?.steps.find((item) => item.site_id === site.site_id),
@@ -473,6 +478,27 @@
         {/each}
       </select>
     </label>
+    {#if layouts.length}
+      <!-- What it is built as in the game. It changes nothing Plan checks,
+           so it stays open to change on a Primary Port whose facility is
+           locked: a record of the layout that was built. -->
+      <label class="site-card-field">
+        <span class="site-card-label">Layout</span>
+        <select
+          value={site.layout ?? ''}
+          data-plan-site-layout
+          onchange={(event) =>
+            onupdate(site.site_id, {
+              layout: event.currentTarget.value || undefined,
+            })}
+        >
+          <option value="">Not chosen</option>
+          {#each layouts as layout, at (layout)}<option value={layout}
+              >{layoutChoiceWords(layouts, at)}</option
+            >{/each}
+        </select>
+      </label>
+    {/if}
     <label class="site-card-field">
       <span class="site-card-label">Body</span>
       <select

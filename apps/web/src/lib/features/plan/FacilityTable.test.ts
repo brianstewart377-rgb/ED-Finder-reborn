@@ -706,11 +706,13 @@ describe('the table in System layout', () => {
           { name: 'Add here: Space Farm' },
         ),
       );
+      // With no layout: the table has none to choose.
       expect(onadd).toHaveBeenCalledWith(
         facilities.find(
           (item) => item.id === 'orbital_installation_space_farm',
         ),
         LANDABLE,
+        undefined,
       );
       expect(screen.queryByRole('dialog')).toBeNull();
       await waitFor(() =>

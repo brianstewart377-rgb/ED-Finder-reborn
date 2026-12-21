@@ -4,6 +4,8 @@ import { colonyProjectsCodec } from '$lib/persistence/storage';
 import { resolvePlanLocations } from './locations';
 import preP5bExport from './__fixtures__/pre-p5b-plan-export.json';
 import realPlan from './__fixtures__/plan-propose-real.json';
+import ravenReal from './__fixtures__/raven-system-real.json';
+import { ravenLayout } from './layouts';
 import {
   MAX_IMPORT_BYTES,
   PRIMARY_PORT_PROTECTION,
@@ -1377,5 +1379,175 @@ describe('plan JSON exchange', () => {
     expect(() =>
       importPlan('é'.repeat(MAX_IMPORT_BYTES / 2 + 1), '42'),
     ).toThrow('2 MB');
+  });
+});
+
+// A site's layout, on the real fifty-site plan with the layouts Raven
+// Colonial's own record of the same system gives its sites
+// (raven-system-real.json lists them in the plan's order).
+describe('a site’s layout', () => {
+  const realBodies = realPlan.bodies as PlanBodiesV1;
+  const without = (): PlannerModel => ({
+    system_id64: realBodies.system_id64,
+    sites: structuredClone(realPlan.sites) as PlannerSite[],
+    slots: structuredClone(realPlan.slots),
+  });
+  const withLayouts = (): PlannerModel => {
+    const model = without();
+    return {
+      ...model,
+      sites: model.sites.map((item, index) => {
+        const layout = ravenLayout(
+          item.facility_id,
+          ravenReal.sites[index].buildType,
+        );
+        return layout ? { ...item, layout } : item;
+      }),
+    };
+  };
+  const at = (model: PlannerModel, id: string) =>
+    model.sites.find((item) => item.site_id === id)!;
+  // site-04: a complete Coriolis Raven has as quad_truss; site-49: a planned
+  // Mining Outpost (euthenia); site-35: an Ocellus, which has no layouts.
+  const CORIOLIS = 'site-04';
+  const MINING = 'site-49';
+
+  it('is on the real sites Raven has a layout for, and on no other', () => {
+    const model = withLayouts();
+    expect(at(model, CORIOLIS).layout).toBe('quad_truss');
+    expect(at(model, 'site-20').layout).toBe('dec_truss');
+    expect(at(model, 'site-06').layout).toBe('silenus');
+    expect(at(model, 'site-35')).not.toHaveProperty('layout');
+    expect(model.sites.filter((item) => item.layout)).toHaveLength(49);
+  });
+
+  it('loads a plan saved before layouts unchanged, and one with them with them', () => {
+    for (const model of [without(), withLayouts()]) {
+      const record = plannerToRecord(model);
+      const decoded = colonyProjectsCodec.decode(
+        colonyProjectsCodec.encode({
+          version: 3,
+          state: { projects: { [record.id]: record } },
+        }),
+      );
+      if (!decoded.ok) throw new Error('Expected stored plan to hydrate');
+      expect(recordToPlanner(decoded.value.state.projects[record.id])).toEqual(
+        model,
+      );
+    }
+    expect(
+      recordToPlanner(plannerToRecord(without())).sites.some((item) =>
+        Object.hasOwn(item, 'layout'),
+      ),
+    ).toBe(false);
+  });
+
+  it('leaves off a saved layout that is not one of its facility’s, keeping the site', () => {
+    const record = plannerToRecord(without());
+    record.build_plan_placements = record.build_plan_placements.map(
+      (placement) =>
+        placement.site_id === CORIOLIS
+          ? { ...placement, layout: 'silenus' }
+          : placement.site_id === MINING
+            ? { ...placement, layout: 42 }
+            : placement,
+    );
+    const loaded = recordToPlanner(record);
+    expect(loaded).toEqual(without());
+    expect(at(loaded, CORIOLIS)).not.toHaveProperty('layout');
+  });
+
+  it('is cleared when the facility changes, and kept through every other change', () => {
+    const model = withLayouts();
+    const renamed = updateSite(model, CORIOLIS, {
+      name: 'Kilo Echo',
+      body_ref: null,
+      status: 'building',
+    });
+    expect(at(renamed, CORIOLIS).layout).toBe('quad_truss');
+    const changed = updateSite(model, MINING, {
+      facility_id: 'orbital_installation_relay_station',
+    });
+    expect(at(changed, MINING)).not.toHaveProperty('layout');
+    expect(at(changed, MINING).facility_id).toBe(
+      'orbital_installation_relay_station',
+    );
+    // The same facility again keeps it.
+    expect(
+      at(
+        updateSite(model, MINING, {
+          facility_id: 'orbital_installation_mining_outpost',
+        }),
+        MINING,
+      ).layout,
+    ).toBe('euthenia');
+    // A layout chosen with the facility is the new facility's.
+    expect(
+      at(
+        updateSite(model, MINING, {
+          facility_id: 'orbital_installation_relay_station',
+          layout: 'ichnaea',
+        }),
+        MINING,
+      ).layout,
+    ).toBe('ichnaea');
+  });
+
+  it('is chosen and cleared, and only one of the facility’s', () => {
+    const model = without();
+    const chosen = updateSite(model, MINING, { layout: 'phorcys' });
+    expect(at(chosen, MINING).layout).toBe('phorcys');
+    const cleared = updateSite(chosen, MINING, { layout: undefined });
+    expect(at(cleared, MINING)).not.toHaveProperty('layout');
+    expect(cleared).toEqual(model);
+    expect(() => updateSite(model, MINING, { layout: 'quad_truss' })).toThrow(
+      'That layout is not one this facility is built in.',
+    );
+    expect(() =>
+      addSite(model, {
+        ...at(model, MINING),
+        site_id: 'another',
+        layout: 'silenus',
+      }),
+    ).toThrow('Invalid site');
+  });
+
+  it('can be recorded on a Primary Port whose facility is locked', () => {
+    const model = withLayouts();
+    const primary = model.sites[0];
+    expect(primaryPortLocks(primary).facility).toBe(true);
+    expect(primary.layout).toBe('vulcan');
+    const cleared = updateSite(model, primary.site_id, { layout: undefined });
+    expect(cleared.sites[0]).not.toHaveProperty('layout');
+    expect(
+      updateSite(cleared, primary.site_id, { layout: 'vulcan' }).sites[0],
+    ).toEqual(primary);
+  });
+
+  it('is never sent to Plan’s check', () => {
+    const request = toPlanRequest(withLayouts(), realBodies);
+    expect(request).toEqual(toPlanRequest(without(), realBodies));
+    expect(JSON.stringify(request)).not.toContain('layout');
+    expect(Object.keys(request.sites[3]).sort()).toEqual(
+      [
+        'body_ref',
+        'facility_id',
+        'name',
+        'site_id',
+        'slot_kind',
+        'status',
+      ].sort(),
+    );
+  });
+
+  it('goes out and comes back in a plan file, and a layout not the facility’s is left off', () => {
+    const model = withLayouts();
+    const text = exportPlan(model);
+    expect(importPlan(text, realBodies.system_id64)).toEqual(model);
+    const file = JSON.parse(text) as { sites: Record<string, unknown>[] };
+    file.sites[3] = { ...file.sites[3], layout: 'silenus' };
+    const imported = importPlan(JSON.stringify(file), realBodies.system_id64);
+    expect(at(imported, CORIOLIS)).not.toHaveProperty('layout');
+    expect(imported.sites).toHaveLength(50);
   });
 });

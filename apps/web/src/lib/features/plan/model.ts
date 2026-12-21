@@ -7,6 +7,7 @@ import type {
 } from '$lib/api';
 import { parseId64 } from '$lib/domain/id64';
 import type { ColonyProjectRecord } from '$lib/persistence/storage';
+import { isFacilityLayout } from './layouts';
 import {
   beltAliases,
   beltBodyRefs,
@@ -26,6 +27,10 @@ export interface PlannerSite extends PlanSiteV1 {
   schema: 'cpe_site_v1';
   body_ref: string | null;
   name: string;
+  /** The layout the site is built in, one of its facility's (layouts.ts),
+   * when one was chosen: "silenus". Kept with the plan in this browser and
+   * written for Raven Colonial, never sent to Plan's check. */
+  layout?: string;
 }
 
 export interface SlotCounts {
@@ -65,8 +70,31 @@ export function isPlannerSite(value: unknown): value is PlannerSite {
     (value.slot_kind === 'orbital' || value.slot_kind === 'surface') &&
     typeof value.status === 'string' &&
     ['planned', 'building', 'complete', 'demolished'].includes(value.status) &&
-    boundedText(value.name, 64, true)
+    boundedText(value.name, 64, true) &&
+    (value.layout === undefined ||
+      (typeof value.layout === 'string' &&
+        isFacilityLayout(value.facility_id, value.layout)))
   );
+}
+
+/**
+ * A saved or imported site as the planner reads it. A layout that is not one
+ * of its facility's (from a newer or older copy of the app, or edited by
+ * hand) is left off; the site itself is kept.
+ */
+function readSite(value: unknown): PlannerSite | null {
+  if (!isRecord(value)) return null;
+  const site = { ...value };
+  if (
+    'layout' in site &&
+    !(
+      typeof site.layout === 'string' &&
+      typeof site.facility_id === 'string' &&
+      isFacilityLayout(site.facility_id, site.layout)
+    )
+  )
+    delete site.layout;
+  return isPlannerSite(site) ? site : null;
 }
 
 function validSlot(value: unknown): value is number | null {
@@ -136,9 +164,10 @@ export function findPlannerProject(
 export function recordToPlanner(record: ColonyProjectRecord): PlannerModel {
   return {
     system_id64: record.system_id64,
-    sites: record.build_plan_placements.flatMap((site) =>
-      isPlannerSite(site) ? [{ ...site }] : [],
-    ),
+    sites: record.build_plan_placements.flatMap((placement) => {
+      const site = readSite(placement);
+      return site ? [site] : [];
+    }),
     slots: readSlots(record.selected_body_assignments.cpe_slots_v1),
   };
 }
@@ -604,13 +633,26 @@ export function updateSite(
   patch: Partial<
     Pick<
       PlannerSite,
-      'name' | 'status' | 'body_ref' | 'facility_id' | 'slot_kind'
+      'name' | 'status' | 'body_ref' | 'facility_id' | 'slot_kind' | 'layout'
     >
   >,
 ): PlannerModel {
   const index = siteIndex(model, siteId);
   const current = model.sites[index];
-  const updated = { ...current, ...patch };
+  const updated: PlannerSite = { ...current, ...patch };
+  if (
+    patch.layout !== undefined &&
+    !isFacilityLayout(updated.facility_id, patch.layout)
+  )
+    throw new Error('That layout is not one this facility is built in.');
+  // A layout is the layout of one facility: a site changed to another
+  // facility keeps it only where that facility has the same layout. A
+  // layout set to undefined is no layout.
+  if (
+    updated.layout === undefined ||
+    !isFacilityLayout(updated.facility_id, updated.layout)
+  )
+    delete updated.layout;
   if (index === 0) {
     const locks = primaryPortLocks(current);
     if ('status' in patch && !locks.allowedStatuses.includes(updated.status))
@@ -749,21 +791,20 @@ export function importPlan(
     throw new Error(
       'This plan belongs to another system. Confirm importing it into this system first.',
     );
+  const sites = Array.isArray(value.sites) ? value.sites.map(readSite) : [];
   if (
     !Array.isArray(value.sites) ||
     value.sites.length > MAX_SITES ||
-    !value.sites.every(isPlannerSite)
+    !sites.every((site): site is PlannerSite => site !== null)
   )
     throw new Error(
       'The plan must contain at most 300 valid cpe_site_v1 sites with names up to 64 characters.',
     );
-  if (
-    new Set(value.sites.map((site) => site.site_id)).size !== value.sites.length
-  )
+  if (new Set(sites.map((site) => site.site_id)).size !== sites.length)
     throw new Error('Each site must have a unique site ID.');
   return {
     system_id64: currentSystem,
-    sites: value.sites.map((site) => ({ ...site })),
+    sites,
     slots: readSlots(value.slots, true),
   };
 }

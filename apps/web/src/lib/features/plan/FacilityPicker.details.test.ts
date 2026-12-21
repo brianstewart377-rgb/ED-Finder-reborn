@@ -399,6 +399,93 @@ describe('the preview', () => {
   });
 });
 
+describe('the layout to build it in', () => {
+  const layoutGroup = (preview: HTMLElement) =>
+    within(preview).getByRole('group', { name: 'Layout' });
+  const chips = (preview: HTMLElement) =>
+    within(layoutGroup(preview))
+      .getAllByRole('button')
+      .map((chip) => [chip.textContent, chip.getAttribute('aria-pressed')]);
+
+  it('offers the facility’s layouts as chips, none chosen at first, and adds with the one chosen', async () => {
+    const onadd = vi.fn();
+    render(FacilityPicker, {
+      bodies,
+      model: plan(),
+      facilities,
+      location: locations.find((location) => location.body_ref === LANDABLE)!,
+      onadd,
+      onclose: vi.fn(),
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
+    const preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
+    expect(chips(preview)).toEqual([
+      ['Not chosen', 'true'],
+      ['No truss (most common)', 'false'],
+      ['Quad truss', 'false'],
+      ['Dual truss', 'false'],
+    ]);
+    await fireEvent.click(
+      within(layoutGroup(preview)).getByRole('button', { name: 'Quad truss' }),
+    );
+    expect(chips(preview)).toEqual([
+      ['Not chosen', 'false'],
+      ['No truss (most common)', 'false'],
+      ['Quad truss', 'true'],
+      ['Dual truss', 'false'],
+    ]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
+    expect(onadd).toHaveBeenLastCalledWith(
+      facilities.find((item) => item.id === 'coriolis_station'),
+      'quad_truss',
+    );
+    // "Not chosen" takes it off again.
+    await fireEvent.click(
+      within(layoutGroup(preview)).getByRole('button', { name: 'Not chosen' }),
+    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
+    expect(onadd).toHaveBeenLastCalledWith(
+      facilities.find((item) => item.id === 'coriolis_station'),
+      undefined,
+    );
+  });
+
+  it('starts another facility’s preview with none chosen, and asks nothing where there are none', async () => {
+    show();
+    await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
+    let preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
+    await fireEvent.click(
+      within(layoutGroup(preview)).getByRole('button', { name: 'Dual truss' }),
+    );
+    const closePreview = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    await closePreview();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Research Station' }),
+    );
+    preview = screen.getByRole('region', {
+      name: 'Preview: Research Station',
+    });
+    expect(chips(preview)).toEqual([
+      ['Not chosen', 'true'],
+      ['Astraeus (most common)', 'false'],
+      ['Coeus', 'false'],
+      ['Dione', 'false'],
+      ['Dodona', 'false'],
+    ]);
+    await closePreview();
+    await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
+    preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
+    expect(
+      within(layoutGroup(preview)).getByRole('button', { name: 'Dual truss' }),
+    ).toHaveAttribute('aria-pressed', 'false');
+    await closePreview();
+    await fireEvent.click(screen.getByRole('button', { name: 'Ocellus' }));
+    preview = screen.getByRole('region', { name: 'Preview: Ocellus' });
+    expect(within(preview).queryByRole('group', { name: 'Layout' })).toBeNull();
+  });
+});
+
 describe('accessibility', () => {
   it(
     'has no axe problems with an Unlocks list open, nor in the preview',
@@ -418,6 +505,12 @@ describe('accessibility', () => {
       expect(await axe.run(document.body)).toHaveProperty('violations', []);
       await fireEvent.click(
         screen.getByRole('button', { name: 'Security Station' }),
+      );
+      // Its four layouts, one chosen.
+      await fireEvent.click(screen.getByRole('button', { name: 'Nomos' }));
+      expect(screen.getByRole('button', { name: 'Nomos' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
       );
       expect(await axe.run(document.body)).toHaveProperty('violations', []);
     },

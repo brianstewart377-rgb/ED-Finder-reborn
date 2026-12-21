@@ -26,6 +26,7 @@
   } from './model';
   import { resultLabel } from './presentation';
   import { facilityName as nameOf } from './facility-names';
+  import { withLayout } from './layouts';
   import {
     economyColour,
     economyWords,
@@ -95,7 +96,11 @@
       kind: 'orbital' | 'surface',
       value: number | null,
     ) => void;
-    onadd: (facility: PlanFacilityV1, ref: string) => boolean | void;
+    onadd: (
+      facility: PlanFacilityV1,
+      ref: string,
+      layout?: string,
+    ) => boolean | void;
     /** Changes a site from the table: the plan's own updateSite. */
     onupdate?: (
       id: string,
@@ -469,6 +474,7 @@
             {@const facilityName = facility
               ? nameOf(facility, facilities)
               : site.facility_id}
+            {@const facilityInFull = withLayout(facilityName, site.layout)}
             {@const name = showNames ? site.name : ''}
             {@const nonCurrent = nonCurrentLocation(bodies, site.body_ref)}
             {@const economy = siteEconomy(site, facility)}
@@ -478,7 +484,7 @@
               ...(siteIndex === 0 ? ['Primary Port'] : []),
               site.status,
               ...(name ? [name] : []),
-              facilityName,
+              facilityInFull,
               ...(economy ? [economy.label] : []),
               site.slot_kind,
               ...(site.status === 'planned' && step
@@ -492,6 +498,8 @@
                   ]
                 : []),
             ].join(', ')}
+            <!-- The site's layout is in the tile's title (facilityInFull),
+                 not its text, to keep tiles short. -->
             <li class="plan-site-row">
               <button
                 type="button"
@@ -522,7 +530,7 @@
                   ></span>{/if}
                 <span class="tile-label">
                   <strong class="site-name">{name || facilityName}</strong>
-                  {#if name}<span class="site-type" title={facilityName}
+                  {#if name}<span class="site-type" title={facilityInFull}
                       >{facilityName}</span
                     >{/if}
                   {#if nonCurrent}<span
@@ -882,13 +890,14 @@
           {bodies}
           titleId={`${pickerId}-title`}
           onclose={closePicker}
-          onadd={async (facility) => {
+          onadd={async (facility, layout) => {
             const locationName = pickerLocation.name;
-            if (onadd(facility, pickerLocation.body_ref) === false) return;
+            if (onadd(facility, pickerLocation.body_ref, layout) === false)
+              return;
             closePicker();
             addition = '';
             await tick();
-            addition = `${nameOf(facility, facilities)} added to plan on ${locationName}.`;
+            addition = `${withLayout(nameOf(facility, facilities), layout)} added to plan on ${locationName}.`;
           }}
         />
       {/key}
