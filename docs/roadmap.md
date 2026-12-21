@@ -785,6 +785,14 @@ the owner: the same features as Raven's planner, and its look and feel).** Each
 change is a small pull request of its own. Ideas only: nothing is copied from
 Raven's code, catalogue or numbers.
 
+- Needs attention lists every problem, as Raven's warnings do (21 December):
+  how many points the plan is short of; every blocked step, grouped by why
+  (short of Tier 2 or Tier 3 points, saying by how many; a missing
+  prerequisite, named; no free slot; a body that cannot be landed on; not
+  placed); bodies with more builds than slots; the plan checks; the steps that
+  need information; and bodies whose slot counts are not known. Each line has
+  a button for each step or body it is about, which shows it (six at most,
+  then "+N more").
 - System stats in the Summary (21 December): see step P4 below.
 - Economies on the system layout (21 December). Every site in System layout has
   a small square in its economy's colour (a port: its strongest economy in the
