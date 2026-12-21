@@ -1,6 +1,7 @@
 // Undo and redo for Plan: the plan as it was before each change, kept in
 // memory while the page is open (never in the browser's storage), and the
 // plain words that say what a change was ("Kilo Echo removed").
+import { layoutWords } from './layouts';
 import type { PlannerModel, PlannerSite } from './model';
 import { STATUS_LABELS } from './site-card';
 
@@ -40,6 +41,7 @@ const SITE_FIELDS = [
   'slot_kind',
   'status',
   'name',
+  'layout',
 ] as const satisfies readonly (keyof PlannerSite)[];
 
 /** The one build whose name is all that changed, if that is the change. */
@@ -143,8 +145,16 @@ export function describeChange(
       return `${words.site(site)} marked as ${STATUS_LABELS[site.status].toLowerCase()}`;
     if (only('body_ref', 'slot_kind') && fields.includes('body_ref'))
       return `${words.site(site)} moved to ${words.body(site.body_ref)}`;
-    if (only('facility_id', 'slot_kind') && fields.includes('facility_id'))
+    // A layout goes with its facility (model.ts updateSite).
+    if (
+      only('facility_id', 'slot_kind', 'layout') &&
+      fields.includes('facility_id')
+    )
       return `${words.site(old)} changed to ${words.facility(site.facility_id)}`;
+    if (only('layout'))
+      return site.layout
+        ? `${words.site(site)} layout set to ${layoutWords(site.layout)}`
+        : `${words.site(site)} layout cleared`;
     return `${words.site(site)} changed`;
   }
   // Only the order changed. One build moved when taking it out of both

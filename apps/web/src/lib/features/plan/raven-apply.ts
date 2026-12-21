@@ -1,4 +1,5 @@
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
+import { ravenLayout } from './layouts';
 import {
   facilityFitsLocation,
   resolvePlanLocations,
@@ -160,6 +161,8 @@ export function ravenToPlannerModel(
         'name_truncated',
         `Site "${name}" was shortened to fit the planner's 64-character name limit.`,
       );
+    // The layout Raven has for the site, where it has one of the facility's.
+    const layout = ravenLayout(source.facility_id, source.raven_build_type);
     const site: PlannerSite = {
       schema: 'cpe_site_v1',
       site_id: siteId,
@@ -168,6 +171,7 @@ export function ravenToPlannerModel(
       status: source.status,
       name,
       body_ref: bodyRef,
+      ...(layout ? { layout } : {}),
     };
     if (!isPlannerSite(site)) {
       warn(

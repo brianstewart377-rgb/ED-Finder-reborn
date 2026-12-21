@@ -705,7 +705,12 @@ describe('System pane facility popup', () => {
       screen.getByRole('region', { name: 'Preview: Primary Outpost' }),
     ).toBeVisible();
     await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
-    expect(onadd).toHaveBeenCalledExactlyOnceWith(fixture.facilities[0], '2');
+    // With no layout chosen in the preview.
+    expect(onadd).toHaveBeenCalledExactlyOnceWith(
+      fixture.facilities[0],
+      '2',
+      undefined,
+    );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -752,7 +757,11 @@ describe('System pane facility popup', () => {
     const add = screen.getByRole('button', { name: 'Add to plan' });
     add.focus();
     await fireEvent.click(add);
-    expect(onadd).toHaveBeenCalledExactlyOnceWith(fixture.facilities[0], '2');
+    expect(onadd).toHaveBeenCalledExactlyOnceWith(
+      fixture.facilities[0],
+      '2',
+      undefined,
+    );
     expect(
       screen.getByRole('region', { name: 'Preview: Primary Outpost' }),
     ).toBeVisible();

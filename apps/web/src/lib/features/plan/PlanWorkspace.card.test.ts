@@ -305,3 +305,51 @@ it(
   },
   HEAVY,
 );
+
+it(
+  'keeps the layout chosen on the card, which Undo and Redo take back and bring again, and never sends it to the check',
+  async () => {
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    const mining = await tile('site-49');
+    await fireEvent.click(mining);
+    const opened = await checkedCard();
+    const checks = vi.mocked(evaluateV3Plan).mock.calls.length;
+    await fireEvent.change(
+      within(opened).getByRole('combobox', { name: 'Layout' }),
+      { target: { value: 'phorcys' } },
+    );
+    const site = () => kept().sites.find((item) => item.site_id === 'site-49');
+    expect(site()?.layout).toBe('phorcys');
+    expect(card()).toHaveAccessibleName(
+      'Selected site: Mining Outpost (Phorcys)',
+    );
+    expect(mining).toHaveAccessibleName(
+      expect.stringContaining(', Mining Outpost (Phorcys), '),
+    );
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    expect(undo).toHaveAttribute(
+      'title',
+      'Undo: Mining Outpost layout set to Phorcys',
+    );
+    // The check is asked again (the plan changed), with no layout in it.
+    await vi.waitFor(() =>
+      expect(vi.mocked(evaluateV3Plan).mock.calls.length).toBeGreaterThan(
+        checks,
+      ),
+    );
+    for (const [request] of vi.mocked(evaluateV3Plan).mock.calls)
+      expect(JSON.stringify(request)).not.toContain('phorcys');
+
+    await fireEvent.click(undo);
+    expect(site()).not.toHaveProperty('layout');
+    expect(
+      within(card()!).getByRole('combobox', { name: 'Layout' }),
+    ).toHaveValue('');
+    await fireEvent.click(screen.getByRole('button', { name: 'Redo' }));
+    expect(site()?.layout).toBe('phorcys');
+    expect(
+      within(card()!).getByRole('combobox', { name: 'Layout' }),
+    ).toHaveValue('phorcys');
+  },
+  HEAVY,
+);

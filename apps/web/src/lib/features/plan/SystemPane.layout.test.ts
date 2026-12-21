@@ -117,6 +117,85 @@ describe('names on the tiles', () => {
   );
 });
 
+describe('a site’s layout on its tile', () => {
+  // Steps 4 and 6 as Raven's record of the system has them
+  // (raven-system-real.json): a quad_truss Coriolis and a silenus Refinery,
+  // the Refinery given a name.
+  const withLayouts = (): PlannerModel => {
+    const model = plan();
+    model.sites[3] = { ...model.sites[3], layout: 'quad_truss' };
+    model.sites[5] = {
+      ...model.sites[5],
+      layout: 'silenus',
+      name: 'Kilo Echo',
+    };
+    return model;
+  };
+
+  it(
+    'is in the tile’s title and name, after the facility, but not in its text',
+    () => {
+      render(SystemPane, props({ model: withLayouts() }));
+      expect(tile('site-04')).toHaveAttribute(
+        'title',
+        expect.stringContaining(', Coriolis (Quad truss), '),
+      );
+      expect(tile('site-04')).toHaveAccessibleName(
+        expect.stringContaining(', Coriolis (Quad truss), '),
+      );
+      expect(tile('site-04').querySelector('.site-name')).toHaveTextContent(
+        /^Coriolis$/,
+      );
+      expect(tile('site-06')).toHaveAttribute(
+        'title',
+        expect.stringContaining(', Kilo Echo, Refinery (Silenus), '),
+      );
+      const type = tile('site-06').querySelector('.site-type')!;
+      expect(type).toHaveTextContent(/^Refinery$/);
+      expect(type).toHaveAttribute('title', 'Refinery (Silenus)');
+      // A tile with no layout chosen is as it was.
+      expect(tile('site-05')).toHaveAttribute(
+        'title',
+        expect.stringContaining(', Commercial, '),
+      );
+    },
+    HEAVY,
+  );
+
+  it(
+    'is added with a build chosen in the picker, and said when it is added',
+    async () => {
+      const onadd = vi.fn();
+      render(SystemPane, props({ onadd }));
+      // The body of step 4, a Coriolis.
+      const ref = sites[3].body_ref!;
+      const name = tree.find((location) => location.body_ref === ref)!.name;
+      await fireEvent.click(
+        screen.getByRole('button', { name: `Add a build on ${name}` }),
+      );
+      await fireEvent.click(screen.getByRole('button', { name: 'Coriolis' }));
+      const preview = screen.getByRole('region', { name: 'Preview: Coriolis' });
+      await fireEvent.click(
+        within(
+          within(preview).getByRole('group', { name: 'Layout' }),
+        ).getByRole('button', { name: 'Dual truss' }),
+      );
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Add to plan' }),
+      );
+      expect(onadd).toHaveBeenCalledExactlyOnceWith(
+        facilities.find((item) => item.id === 'coriolis_station'),
+        ref,
+        'dual_truss',
+      );
+      expect(screen.getByRole('status')).toHaveTextContent(
+        `Coriolis (Dual truss) added to plan on ${name}.`,
+      );
+    },
+    HEAVY,
+  );
+});
+
 describe('the Bodies / Table switch', () => {
   it(
     'stays straight after the heading in both views, with nothing before it that changes',

@@ -107,6 +107,24 @@ describe('what a change was, in words', () => {
     ).toBe('Kilo Echo changed');
   });
 
+  it('names a layout chosen or cleared, and a facility changed with its layout', () => {
+    // The last step is a planned Dodecahedron.
+    expect(last.facility_id).toBe('dodecahedron_t3');
+    const chosen = updateSite(model, last.site_id, { layout: 'dec_truss' });
+    expect(say(chosen)).toBe(`${lastName} layout set to Dec truss`);
+    expect(say(model, chosen)).toBe(`${lastName} layout cleared`);
+    // Raven's "dodec" is the no-truss Dodecahedron.
+    expect(
+      say(updateSite(chosen, last.site_id, { layout: 'dodec' }), chosen),
+    ).toBe(`${lastName} layout set to No truss`);
+    const other = facilities.find((item) => item.id === 'coriolis_station')!;
+    expect(
+      say(updateSite(chosen, last.site_id, { facility_id: other.id }), chosen),
+    ).toBe(`${lastName} changed to ${other.name}`);
+    expect(renamedSite(model, chosen)).toBeNull();
+    expect(planKey(chosen)).not.toBe(planKey(model));
+  });
+
   it('names a build moved in the order, and two neighbours swapped', () => {
     const before = model.sites.at(-2)!;
     expect(say(moveSite(model, last.site_id, 'up'))).toBe(

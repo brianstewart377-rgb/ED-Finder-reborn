@@ -2,6 +2,7 @@
 // and anywhere else a facility is named: the catalogue's name, with its kind
 // added where the catalogue gives more than one facility that name.
 import type { PlanFacilityV1 } from '$lib/api';
+import { withLayout } from './layouts';
 
 export type FacilityKind =
   'starport' | 'outpost' | 'installation' | 'port' | 'settlement' | 'hub';
@@ -40,10 +41,13 @@ export function facilityName(
   return shared ? `${facility.name} ${facilityKind(facility)}` : facility.name;
 }
 
-/** "Coriolis · T2", "Military installation · T2": a name and its tier. */
+/** "Coriolis · T2", "Military installation · T2": a name and its tier, with
+ * a site's layout after the name when one is given: "Coriolis (Quad truss) ·
+ * T2". */
 export function facilityOptionLabel(
   facility: PlanFacilityV1,
   facilities: readonly PlanFacilityV1[],
+  layout?: string,
 ): string {
-  return `${facilityName(facility, facilities)} · T${facility.tier}`;
+  return `${withLayout(facilityName(facility, facilities), layout)} · T${facility.tier}`;
 }

@@ -888,6 +888,13 @@ Raven's code, catalogue or numbers.
   only the tier it is short of. Review & export lists the same problems as
   Needs attention. A star is never landable, so it no longer shows an unknown
   surface slot count.
+- Each site keeps its layout, as Raven's variants (21 December). A site can
+  hold the game's layout name for its facility ("Refinery (Silenus)",
+  "Coriolis (Quad truss)"): Import from Raven keeps it, the site card and the
+  picker's preview offer the facility's layouts (the most common real one
+  first), it shows after the facility's name on the card, in the table and in
+  Build order, and Download for Raven Colonial writes it back, so a round trip
+  no longer loses it. It is never sent to Plan's check, and Undo covers it.
 - Build order like Raven's order panel (21 December). A planned step can be
   dragged to any place among the planned steps, or moved with the arrow keys on
   its grip (Home and End too); finished and building steps keep their places,

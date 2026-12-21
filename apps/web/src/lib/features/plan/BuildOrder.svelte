@@ -34,6 +34,7 @@
     type PlannerSite,
   } from './model';
   import { facilityName, facilityOptionLabel } from './facility-names';
+  import { withLayout } from './layouts';
   import PlanIcon from './PlanIcon.svelte';
   import TakeOffHaul from './TakeOffHaul.svelte';
   import {
@@ -179,10 +180,14 @@
           : steps.get(site.site_id)?.result === filter),
     ),
   );
-  /** The facility's name, as the picker and the site card call it. */
+  /** The facility's name, as the picker and the site card call it, with the
+   * site's layout: "Refinery (Silenus)". */
   function facilityWords(site: PlannerSite): string {
     const facility = facilityById.get(site.facility_id);
-    return facility ? facilityName(facility, facilities) : site.facility_id;
+    return withLayout(
+      facility ? facilityName(facility, facilities) : site.facility_id,
+      site.layout,
+    );
   }
   function name(site: PlannerSite): string {
     return site.name || facilityWords(site);

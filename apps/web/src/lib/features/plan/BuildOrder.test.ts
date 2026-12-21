@@ -414,6 +414,7 @@ function renderReal(
   props: Partial<{
     evaluation: PlanEvaluationV1 | null;
     filter: string;
+    model: PlannerModel;
   }> = {},
 ) {
   const onmoveto = vi.fn<(id: string, toIndex: number) => boolean>(() => true);
@@ -690,6 +691,41 @@ describe('the words of a row', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Remove Coriolis')).toHaveTextContent(
       'Remove build',
+    );
+  });
+
+  it('says a site’s layout after its facility, in the title of an unnamed one and under a named one', () => {
+    // Steps 4 and 6 as Raven's record of the system has them
+    // (raven-system-real.json): a quad_truss Coriolis and a silenus
+    // Refinery; step 6 is given a name.
+    renderReal({
+      model: {
+        ...real,
+        sites: real.sites.map((site, index) =>
+          index === 3
+            ? { ...site, layout: 'quad_truss' }
+            : index === 5
+              ? { ...site, layout: 'silenus', name: 'Kilo Echo' }
+              : site,
+        ),
+      },
+    });
+    expect(row('site-04').querySelector('h3')).toHaveTextContent(
+      /^Coriolis \(Quad truss\)$/,
+    );
+    const coriolis = row('site-04').querySelector('.step-description')!;
+    expect(coriolis.textContent).not.toContain('Coriolis');
+    expect(coriolis).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^Coriolis \(Quad truss\) · Orbital · /),
+    );
+    expect(row('site-06').querySelector('h3')).toHaveTextContent(/^Kilo Echo$/);
+    expect(row('site-06').querySelector('.step-description')).toHaveTextContent(
+      /^Refinery \(Silenus\) · Surface · /,
+    );
+    // A site with no layout chosen is as it was.
+    expect(row('site-05').querySelector('h3')).toHaveTextContent(
+      /^Commercial$/,
     );
   });
 

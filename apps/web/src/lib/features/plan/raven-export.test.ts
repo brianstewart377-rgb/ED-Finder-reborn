@@ -137,6 +137,85 @@ describe('the file, on the real plan and Raven’s own record of it', () => {
       ...imported.sites.filter((_, index) => index !== DEMOLISHED),
       imported.sites[DEMOLISHED],
     ]);
+    // Layouts included: Raven's quad_truss Coriolis and dec_truss
+    // Dodecahedrons, not each facility's most common.
+    expect(back.map((site) => site.layout)).toEqual([
+      ...imported.sites
+        .filter((_, index) => index !== DEMOLISHED)
+        .map((site) => site.layout),
+      'demeter',
+    ]);
+    expect(back[3].layout).toBe('quad_truss');
+    expect(back.filter((site) => site.layout === 'dec_truss')).toHaveLength(3);
+  });
+});
+
+describe('each build’s own layout', () => {
+  const imported = () =>
+    ravenToPlannerModel(parseRavenLayout(record()), bodies, facilities).model;
+
+  it('is written over Raven’s own site, which keeps its id and the rest', () => {
+    const model = imported();
+    // Raven's fourth site, a complete quad_truss Coriolis, made dual_truss
+    // here; its 49th, a planned euthenia Mining Outpost, phorcys.
+    const changed: PlannerModel = {
+      ...model,
+      sites: model.sites.map((site, index) =>
+        index === 3
+          ? { ...site, layout: 'dual_truss' }
+          : index === 48
+            ? { ...site, layout: 'phorcys' }
+            : site,
+      ),
+    };
+    const sites = file(planToRaven(changed, bodies, record(), STAMP)).sites;
+    expect(sites[3]).toEqual({
+      ...ravenReal.sites[3],
+      buildType: 'dual_truss',
+    });
+    // After the demolished one, which is kept at the end.
+    expect(sites[47]).toEqual({ ...ravenReal.sites[48], buildType: 'phorcys' });
+  });
+
+  it('comes back from Raven for a plan made here, where the default was written before', () => {
+    // Raven knows the system but has no plan: the builds carry the layouts
+    // Raven's own record gives the same sites.
+    const chosen: PlannerModel = {
+      ...plan,
+      sites: imported().sites.map((site, index) => ({
+        ...plan.sites[index],
+        ...(site.layout ? { layout: site.layout } : {}),
+      })),
+    };
+    const result = planToRaven(chosen, bodies, record({ sites: [] }), STAMP);
+    const types = file(result).sites.map((site) => site.buildType);
+    expect(types).toContain('dec_truss');
+    expect(types).toContain('quad_truss');
+    expect(types).not.toContain('dodec');
+    expect(importBack(result).map((site) => site.layout)).toEqual(
+      chosen.sites
+        .filter((site) => site.status !== 'demolished')
+        .map((site) => site.layout),
+    );
+  });
+
+  it('is not written where it is not one of the facility’s layouts', () => {
+    // A refinery said to be a quad_truss (no page makes one): Raven's own
+    // silenus stays, and a new build gets the most common.
+    const refinery = { ...plan.sites[5], layout: 'quad_truss' };
+    const own = file(
+      planToRaven({ ...plan, sites: [refinery] }, bodies, record(), STAMP),
+    ).sites;
+    expect(own[0]).toEqual(ravenReal.sites[5]);
+    const made = file(
+      planToRaven(
+        { ...plan, sites: [refinery] },
+        bodies,
+        record({ sites: [] }),
+        STAMP,
+      ),
+    ).sites;
+    expect(made[0].buildType).toBe('silenus');
   });
 });
 

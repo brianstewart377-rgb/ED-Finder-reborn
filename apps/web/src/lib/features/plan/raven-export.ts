@@ -10,12 +10,13 @@
 //
 // Nothing of Raven's is lost. A build of the plan that Raven already has (the
 // same Raven site, or the same build on the same body with the same status)
-// is written over that site, which keeps Raven's own id, layout and other
-// fields. Raven's builds that the plan does not have are kept, after the
+// is written over that site, which keeps Raven's own id and other fields, and
+// its layout unless the build has one of its own. Raven's builds that the plan does not have are kept, after the
 // plan's and below Raven's cut line, so they are not counted. The file never
 // asks Raven to delete anything.
 import type { PlanBodiesV1 } from '$lib/api';
 import type { Id64 } from '$lib/domain/id64';
+import { isFacilityLayout } from './layouts';
 import { resolvePlanLocations } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import { clusterNumber } from './raven-apply';
@@ -28,8 +29,9 @@ import {
 
 /**
  * The Raven build type written for a build of each facility when the build
- * has no Raven layout of its own: one made here, or one whose facility was
- * changed here. ED-Finder keeps no layout, so one is chosen for each.
+ * has no layout of its own (layouts.ts) and no Raven site of the same
+ * facility to keep one from: one made here with no layout chosen, or one
+ * whose facility was changed here.
  *
  * Each is a name the importer reads back as that facility (BUILD_TYPES or
  * RAVEN_NAMES in raven-import.ts), never another. Where several names mean
@@ -323,10 +325,15 @@ export function planToRaven(
   const sites = writable.map(({ site, num, status }, position) => {
     const index = match[position];
     const own = index === undefined ? null : (ravenSites[index] as JsonObject);
+    // The build's own layout, where it has one of its facility's; else
+    // Raven's own build type for the site, while it is the same facility;
+    // else the facility's most common layout.
     const buildType =
-      own && facilityOf(own) === site.facility_id
-        ? (own.buildType as string)
-        : RAVEN_DEFAULT_BUILD_TYPES.get(site.facility_id)!;
+      site.layout && isFacilityLayout(site.facility_id, site.layout)
+        ? site.layout
+        : own && facilityOf(own) === site.facility_id
+          ? (own.buildType as string)
+          : RAVEN_DEFAULT_BUILD_TYPES.get(site.facility_id)!;
     return {
       ...(own ?? { id: newId() }),
       // A build with no name of its own here keeps Raven's name for it.

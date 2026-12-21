@@ -607,6 +607,47 @@ describe('changing a site in the table', () => {
   );
 });
 
+describe('a site’s layout in the table', () => {
+  it(
+    'is in the Facility cell after the facility, and is cleared with a change of facility',
+    async () => {
+      // Steps 4 and 49 as Raven's record of the system has them
+      // (raven-system-real.json): a quad_truss Coriolis and a euthenia
+      // Mining Outpost.
+      const { changes } = show({
+        model: plan((sites) => {
+          sites[3].layout = 'quad_truss';
+          sites[48].layout = 'euthenia';
+        }),
+      });
+      expect(
+        screen.getByRole('combobox', { name: 'Facility for step 4' }),
+      ).toHaveDisplayValue('Coriolis (Quad truss) · T2');
+      const mining = screen.getByRole('combobox', {
+        name: 'Facility for step 49',
+      });
+      expect(mining).toHaveDisplayValue('Mining Outpost (Euthenia) · T1');
+      // Only the site's own facility carries its layout.
+      expect(
+        options(mining).find(
+          (option) => option.value === 'orbital_installation_relay_station',
+        ),
+      ).toHaveTextContent(/^Relay Station · T1$/);
+      // Step 5 has no layout chosen.
+      expect(
+        screen.getByRole('combobox', { name: 'Facility for step 5' }),
+      ).toHaveDisplayValue('Commercial · T1');
+      await choose(mining, 'orbital_installation_relay_station');
+      const [, model] = changes.at(-1)!;
+      expect(model.sites[48]).not.toHaveProperty('layout');
+      expect(
+        screen.getByRole('combobox', { name: 'Facility for step 49' }),
+      ).toHaveDisplayValue('Relay Station · T1');
+    },
+    HEAVY,
+  );
+});
+
 describe('the Primary Port in the table', () => {
   it(
     'locks the finished Primary Port’s facility, body and status, says why, and offers no Remove',

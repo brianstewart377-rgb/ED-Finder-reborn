@@ -593,8 +593,10 @@ describe('explicit facility addition', () => {
     expect(within(preview).getByText('CP preview unavailable')).toBeVisible();
     expect(props.onadd).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
+    // With no layout chosen in the preview.
     expect(props.onadd).toHaveBeenCalledExactlyOnceWith(
       facilities.find((item) => item.id === 'coriolis_station'),
+      undefined,
     );
   });
 

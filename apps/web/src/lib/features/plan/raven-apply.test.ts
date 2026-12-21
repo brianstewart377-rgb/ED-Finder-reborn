@@ -10,6 +10,8 @@ import {
 import { resolvePlanLocations } from './locations';
 import { ravenToPlannerModel } from './raven-apply';
 import { parseRavenLayout, type RavenImportResult } from './raven-import';
+import real from './__fixtures__/plan-propose-real.json';
+import ravenReal from './__fixtures__/raven-system-real.json';
 
 function body(
   body_id: string,
@@ -114,6 +116,8 @@ describe('ravenToPlannerModel', () => {
         status: 'planned',
         name: 'Copper Dock',
         body_ref: '2',
+        // Raven's build type is the site's layout.
+        layout: 'vulcan',
       },
     ]);
     expect(result.warnings).toEqual([]);
@@ -642,5 +646,45 @@ describe('ravenToPlannerModel', () => {
         bodies(),
       ),
     ).toThrow('different system');
+  });
+});
+
+// Raven Colonial's own record of a real system (raven-system-real.json, with
+// nothing in it that names a person) onto that system's real bodies
+// (plan-propose-real.json).
+describe('the layout of each imported site', () => {
+  const realBodies = real.bodies as PlanBodiesV1;
+  const realFacilities = real.facilities as PlanFacilityV1[];
+  const imported = (record: unknown) =>
+    ravenToPlannerModel(parseRavenLayout(record), realBodies, realFacilities)
+      .model.sites;
+
+  it('is Raven’s build type, where that is one of the facility’s layouts', () => {
+    const sites = imported(ravenReal);
+    expect(sites).toHaveLength(ravenReal.sites.length);
+    // Every site but the Ocellus, whose one name is its own.
+    expect(sites.map((site) => site.layout ?? null)).toEqual(
+      ravenReal.sites.map((site) =>
+        site.buildType === 'ocellus' ? null : site.buildType,
+      ),
+    );
+    expect(sites[3]).toMatchObject({
+      facility_id: 'coriolis_station',
+      layout: 'quad_truss',
+    });
+    expect(sites[19]).toMatchObject({
+      facility_id: 'dodecahedron_t3',
+      layout: 'dec_truss',
+    });
+    for (const site of sites) expect(isPlannerSite(site)).toBe(true);
+  });
+
+  it('is none where Raven has the facility but not its layout', () => {
+    // Raven's "euthenia?" (417 real sites): a Mining Outpost of either layout.
+    const record = structuredClone(ravenReal);
+    record.sites[48].buildType = 'euthenia?';
+    const sites = imported(record);
+    expect(sites[48].facility_id).toBe('orbital_installation_mining_outpost');
+    expect(sites[48]).not.toHaveProperty('layout');
   });
 });

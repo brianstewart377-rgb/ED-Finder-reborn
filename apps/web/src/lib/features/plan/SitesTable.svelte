@@ -477,7 +477,11 @@
                             value={site.facility_id}
                             disabled
                             >{facility
-                              ? facilityOptionLabel(facility, facilities)
+                              ? facilityOptionLabel(
+                                  facility,
+                                  facilities,
+                                  site.layout,
+                                )
                               : site.facility_id} — choose one that fits</option
                           >{/if}
                         {#each ['orbital', 'surface'] as kind (kind)}
@@ -488,11 +492,16 @@
                             <optgroup
                               label={kind === 'orbital' ? 'Orbital' : 'Surface'}
                             >
+                              <!-- The site's own facility with its layout:
+                                   "Refinery (Silenus) · T2". -->
                               {#each group as option (option.id)}<option
                                   value={option.id}
                                   >{facilityOptionLabel(
                                     option,
                                     facilities,
+                                    option.id === site.facility_id
+                                      ? site.layout
+                                      : undefined,
                                   )}</option
                                 >{/each}
                             </optgroup>

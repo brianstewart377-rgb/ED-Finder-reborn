@@ -43,6 +43,7 @@ function show(
     view: 'now' | 'after_plan';
     evaluation: PlanEvaluationV1 | null;
     closeButton: boolean;
+    model: PlannerModel;
   }> = {},
 ) {
   const changes: PlannerModel[] = [];
@@ -288,6 +289,120 @@ describe('editing the site in place', () => {
     );
     expect(changes.at(-1)?.sites).toHaveLength(49);
     expect(screen.getByText('No site shown')).toBeVisible();
+  });
+});
+
+describe('the layout it is built in', () => {
+  /** The real plan with one site's layout set, as the page would save it:
+   * site-04 is a Coriolis that Raven's record of the system has as
+   * quad_truss (raven-system-real.json). */
+  function withLayout(siteId: string, layout: string): PlannerModel {
+    const model = plan();
+    return {
+      ...model,
+      sites: model.sites.map((item) =>
+        item.site_id === siteId ? { ...item, layout } : item,
+      ),
+    };
+  }
+  const layoutSelect = () =>
+    within(card()).getByRole('combobox', { name: 'Layout' });
+  const choices = () =>
+    [...layoutSelect().querySelectorAll('option')].map(
+      (option) => option.textContent,
+    );
+
+  it('is in the heading after the facility, and chosen on a list of the facility’s layouts', async () => {
+    const { changes, site } = show('site-04', {
+      model: withLayout('site-04', 'quad_truss'),
+    });
+    expect(card()).toHaveAccessibleName('Selected site: Coriolis (Quad truss)');
+    expect(layoutSelect()).toHaveValue('quad_truss');
+    expect(choices()).toEqual([
+      'Not chosen',
+      'No truss (most common)',
+      'Quad truss',
+      'Dual truss',
+    ]);
+    await fireEvent.change(layoutSelect(), {
+      target: { value: 'dual_truss' },
+    });
+    expect(site(changes.at(-1))?.layout).toBe('dual_truss');
+    expect(card()).toHaveAccessibleName('Selected site: Coriolis (Dual truss)');
+    await fireEvent.change(layoutSelect(), { target: { value: '' } });
+    expect(site(changes.at(-1))).not.toHaveProperty('layout');
+    expect(card()).toHaveAccessibleName('Selected site: Coriolis');
+    expect(layoutSelect()).toHaveValue('');
+  });
+
+  it('starts as not chosen, and a named site keeps its name as the heading', async () => {
+    const { changes, site } = show('site-49');
+    expect(layoutSelect()).toHaveValue('');
+    expect(choices()).toEqual([
+      'Not chosen',
+      'Euthenia (most common)',
+      'Phorcys',
+    ]);
+    await fireEvent.click(
+      within(card()).getByRole('button', { name: /^Change the name/ }),
+    );
+    const box = within(card()).getByRole('textbox', { name: 'Name' });
+    await fireEvent.input(box, { target: { value: 'Ore Run' } });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    await fireEvent.change(layoutSelect(), { target: { value: 'phorcys' } });
+    expect(site(changes.at(-1))).toMatchObject({
+      name: 'Ore Run',
+      layout: 'phorcys',
+    });
+    expect(card()).toHaveAccessibleName('Selected site: Ore Run');
+  });
+
+  it('is cleared when the facility changes, and the list is the new facility’s', async () => {
+    const { changes, site } = show('site-49', {
+      model: withLayout('site-49', 'phorcys'),
+    });
+    await fireEvent.change(
+      within(card()).getByRole('combobox', { name: 'Facility' }),
+      { target: { value: 'orbital_installation_relay_station' } },
+    );
+    expect(site(changes.at(-1))).toMatchObject({
+      facility_id: 'orbital_installation_relay_station',
+    });
+    expect(site(changes.at(-1))).not.toHaveProperty('layout');
+    expect(layoutSelect()).toHaveValue('');
+    expect(choices()).toEqual([
+      'Not chosen',
+      'Enodia (most common)',
+      'Ichnaea',
+    ]);
+    expect(card()).toHaveAccessibleName('Selected site: Relay Station');
+  });
+
+  it('is not asked for where the facility has no layouts to choose', () => {
+    // site-35 is an Ocellus.
+    show('site-35');
+    expect(
+      within(card()).queryByRole('combobox', { name: 'Layout' }),
+    ).toBeNull();
+  });
+
+  it('can be recorded on a finished Primary Port, whose facility is locked', async () => {
+    const { changes, site } = show('site-01');
+    expect(
+      within(card()).getByRole('combobox', { name: 'Facility' }),
+    ).toBeDisabled();
+    expect(layoutSelect()).toBeEnabled();
+    expect(choices()).toEqual(['Not chosen', 'Vulcan']);
+    await fireEvent.change(layoutSelect(), { target: { value: 'vulcan' } });
+    expect(site(changes.at(-1))?.layout).toBe('vulcan');
+    expect(card()).toHaveAccessibleName(
+      'Selected site: Industrial outpost (Vulcan)',
+    );
+  });
+
+  it('has no accessibility problems with a layout chosen', async () => {
+    show('site-04', { model: withLayout('site-04', 'quad_truss') });
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 });
 

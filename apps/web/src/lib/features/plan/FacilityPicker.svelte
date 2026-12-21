@@ -36,6 +36,7 @@
     statWords,
   } from './picker-details';
   import { PLAN_WORDS, resultLabel, stepReasonLabel } from './presentation';
+  import { facilityLayouts, layoutChoiceWords } from './layouts';
   import FacilityTable from './FacilityTable.svelte';
 
   let {
@@ -51,7 +52,8 @@
     facilities: PlanFacilityV1[];
     model: PlannerModel;
     bodies: PlanBodiesV1;
-    onadd: (facility: PlanFacilityV1) => void;
+    /** With the layout chosen in the preview, if one was. */
+    onadd: (facility: PlanFacilityV1, layout?: string) => void;
     onclose: () => void;
     titleId?: string;
   } = $props();
@@ -86,6 +88,8 @@
   let previewErrors = $state<Record<string, boolean>>({});
   let economyPreviews = $state<Record<string, PlanEconomiesV1>>({});
   let selected = $state<PlanFacilityV1 | null>(null);
+  // The layout chosen in the preview. Each preview starts with none.
+  let chosenLayout = $state<string | undefined>();
   // The plan's own steps that the server's check found blocked: the same in
   // every row's preview, since a new facility is checked after all of them.
   let blockedSites = $state<string[]>([]);
@@ -164,6 +168,7 @@
     previewTrigger = trigger;
     previewListScrollTop = scrollContainer?.scrollTop ?? 0;
     selected = facility;
+    chosenLayout = undefined;
     await tick();
     previewHeading?.focus({ preventScroll: true });
   }
@@ -647,6 +652,7 @@
       {@const pad = facilityPad(selected)}
       {@const unlocks = facilityUnlocks(selected)}
       {@const requirements = requirementsOf(selected)}
+      {@const layouts = facilityLayouts(selected.id)}
       <section
         class="facility-preview"
         id={`${id}-preview`}
@@ -670,6 +676,33 @@
           <p>
             On {location.name}. Nothing is added until you choose Add to plan.
           </p>
+          {#if layouts.length}
+            <!-- The layout it is built in, as the game names it: chosen now
+                 or later on the site's card, or not at all. -->
+            <div
+              class="preview-layouts"
+              role="group"
+              aria-labelledby={`${id}-layouts`}
+              data-preview-layouts
+            >
+              <span id={`${id}-layouts`} class="preview-layouts-label"
+                >Layout</span
+              >
+              <button
+                type="button"
+                aria-pressed={chosenLayout === undefined}
+                onclick={() => (chosenLayout = undefined)}>Not chosen</button
+              >
+              {#each layouts as name, at (name)}
+                <button
+                  type="button"
+                  aria-pressed={chosenLayout === name}
+                  onclick={() => (chosenLayout = name)}
+                  >{layoutChoiceWords(layouts, at)}</button
+                >
+              {/each}
+            </div>
+          {/if}
           <dl class="preview-facts">
             <div>
               <dt>Tier</dt>
@@ -807,7 +840,8 @@
             type="button"
             data-add-to-plan
             disabled={atLimit || (!model.sites.length && !selected.is_port)}
-            onclick={() => selected && onadd(selected)}>Add to plan</button
+            onclick={() => selected && onadd(selected, chosenLayout)}
+            >Add to plan</button
           >
         </div>
       </section>
@@ -1072,6 +1106,22 @@
     font-family: var(--font-hud, inherit);
     font-size: 0.9rem;
     color: inherit;
+  }
+  .preview-layouts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+  }
+  .preview-layouts-label {
+    margin-right: 0.2rem;
+    color: var(--text-muted);
+  }
+  :global(.plan-workspace) .preview-layouts button {
+    border-radius: var(--radius-pill);
+    padding: 0.2rem 0.55rem;
   }
   .preview-facts {
     display: grid;
