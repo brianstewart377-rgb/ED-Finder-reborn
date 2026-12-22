@@ -4,11 +4,16 @@
   // copies the system's name; once that is done it marks the stop done and
   // copies the one after.
   import { Copy } from '@lucide/svelte';
-  import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
+  import type {
+    ExobiologyStop,
+    ExobiologyTarget,
+    SystemNote,
+  } from '$lib/api/client';
   import Key from '$lib/components/kit/Key.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import FigureRow from '$lib/features/explore/FigureRow.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
+  import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import ChanceDial from './ChanceDial.svelte';
   import {
@@ -24,6 +29,7 @@
     stop,
     planets,
     after,
+    note,
     onmark,
     onundo,
     onwhy,
@@ -33,6 +39,8 @@
     planets: readonly ExobiologyTarget[];
     /** The stop after it. */
     after: ExobiologyStop | null;
+    /** The member's own bookmark or note on it. */
+    note?: SystemNote;
     onmark: (planets: readonly ExobiologyTarget[], as: ExobiologyMark) => void;
     onundo: (planets: readonly ExobiologyTarget[]) => void;
     /** Asks for the panel about a planet. */
@@ -109,7 +117,8 @@
       best
     >
       {#snippet above()}<p class="next">Next stop</p>{/snippet}
-      {#snippet under()}{jumpsText(stop.jumps)} · {stop.distance_ly} ly{/snippet}
+      {#snippet under()}{jumpsText(stop.jumps)} · {stop.distance_ly} ly
+        <NoteMark {note} />{/snippet}
       {#snippet dial()}<ChanceDial {planets} />{/snippet}
       <ul class="check">
         {#each planets.slice(0, LINES) as planet (planet.body_id)}

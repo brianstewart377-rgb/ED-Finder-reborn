@@ -52,6 +52,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getSystemEconomies: vi.fn(() => new Promise(() => {})),
   autocompleteSystems: vi.fn(),
   getWatchlist: vi.fn(),
+  getSystemNotes: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', () => ({
   auth: {
@@ -229,6 +230,47 @@ describe('Inspect with no system chosen', () => {
     expect(listed('Plans kept in this browser')).toEqual([link(LP)]);
     await noViolations(container);
   }, 20_000);
+
+  it('puts the member’s bookmarks and notes before what this browser has', async () => {
+    pins.set([{ ...LP }, { ...HD }] as never);
+    vi.mocked(api.getSystemNotes).mockResolvedValue([
+      {
+        system_id64: SOL.id64,
+        system_name: SOL.name,
+        bookmarked: true,
+        note: '',
+        changed_at: '2026-12-03T10:00:00Z',
+      },
+      {
+        system_id64: HD.id64,
+        system_name: HD.name,
+        bookmarked: false,
+        note: 'Look again',
+        changed_at: '2026-12-02T10:00:00Z',
+      },
+    ]);
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+      ownerClaimAvailable: false,
+      error: null,
+    });
+    open();
+    await waitFor(() =>
+      expect(listed('Saved systems')).toEqual([link(SOL), link(HD), link(LP)]),
+    );
+    session.set({
+      loading: false,
+      authenticated: false,
+      user: null,
+      ownerClaimAvailable: false,
+      error: null,
+    });
+    await waitFor(() =>
+      expect(listed('Pinned and watched')).toEqual([link(LP), link(HD)]),
+    );
+  });
 
   it('puts the selected system first, by name, and leaves it out with no name', async () => {
     rememberSystem(HD);

@@ -72,6 +72,7 @@
   import { beenTagInFull } from '$lib/galaxy-map/my-systems';
   import { createBeenHere } from '$lib/features/map/been-here.svelte';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { askForOnMap, keepPlace, keepResults } from './kept-results';
   import Key from '$lib/components/kit/Key.svelte';
@@ -537,6 +538,8 @@
   );
   /** Which of them the member's own journals mention: one question a page. */
   const beenHere = createBeenHere(() => systems.map((one) => one.id64));
+  /** The member's own bookmarks and notes, for the marks and the button. */
+  const myNotes = createMyNotes();
   // What each result's figures are set against, and which lead the rest.
   const figures = $derived(
     economyAnswer ? pageFigures(systems, economyAnswer.economy) : null,
@@ -749,7 +752,10 @@
         onclick={(event) => {
           savedTrigger = pressed(event);
           savedOpen = !savedOpen;
-        }}>Saved systems ({$pins.value.length} pinned)</Key
+        }}
+        >Saved systems ({myNotes.onAccount
+          ? myNotes.notes.length
+          : `${$pins.value.length} pinned`})</Key
       >
       <Key
         data-inspect-popout-trigger
@@ -984,6 +990,7 @@
                 best={at === 0}
                 picked={$selectedSystem.value === system.id64}
                 been={been ? beenTagInFull(been) : null}
+                note={myNotes.of(system.id64)}
                 systemHref={inspectHref(system.id64, page.url)}
                 mapHref={chosenFromFind(system) ? mapHref(system.id64) : null}
                 onopen={(event) => openResult(system, pressed(event))}

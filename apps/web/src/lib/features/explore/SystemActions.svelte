@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { ExploreSystem } from '$lib/api/client';
+  import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import {
     snapshotFromExplore,
@@ -11,6 +13,9 @@
   let { system } = $props<{ system: ExploreSystem }>();
   const { pins, compare } = usePersistenceContext();
   const watches = createWatchlistQuery();
+  // Signed in, a bookmark on the account stands in for the browser's pin and
+  // watch: one way to save a system, not three.
+  const notes = createMyNotes();
   const snapshot = $derived(snapshotFromExplore(system));
   const pinned = $derived(
     $pins.value.some((entry) => entry.id64 === system.id64),
@@ -27,18 +32,20 @@
 </script>
 
 <div class="system-actions" role="group" aria-label={`Save ${snapshot.name}`}>
-  <button
-    type="button"
-    class="quiet-button"
-    aria-label={`${pinned ? 'Unpin' : 'Pin'} ${snapshot.name}`}
-    aria-pressed={pinned}
-    disabled={!$pins.hydrated}
-    onclick={() => {
-      localError = togglePin(pins, snapshot).error;
-    }}
-  >
-    {pinned ? 'Pinned' : 'Pin'}
-  </button>
+  {#if notes.onAccount}
+    <BookmarkKey id64={system.id64} name={snapshot.name} {notes} />
+  {:else}<button
+      type="button"
+      class="quiet-button"
+      aria-label={`${pinned ? 'Unpin' : 'Pin'} ${snapshot.name}`}
+      aria-pressed={pinned}
+      disabled={!$pins.hydrated}
+      onclick={() => {
+        localError = togglePin(pins, snapshot).error;
+      }}
+    >
+      {pinned ? 'Pinned' : 'Pin'}
+    </button>{/if}
   <button
     type="button"
     class="quiet-button"
@@ -53,21 +60,31 @@
   >
     {compared ? 'Comparing' : 'Compare'}
   </button>
-  <button
-    type="button"
-    class="quiet-button"
-    aria-label={watched
-      ? `Stop watching ${snapshot.name}`
-      : `Watch ${snapshot.name}`}
-    aria-pressed={watched}
-    disabled={!watches.ready || watches.pending || !watches.query.data}
-    onclick={() =>
-      watched ? watches.remove(system.id64) : watches.add(system.id64)}
-  >
-    {watched ? 'Watching' : 'Watch'}
-  </button>
-  {#if localError || watches.error}<p role="alert">
-      {localError ?? watches.error}
+  {#if !notes.onAccount}<button
+      type="button"
+      class="quiet-button"
+      aria-label={watched
+        ? `Stop watching ${snapshot.name}`
+        : `Watch ${snapshot.name}`}
+      aria-pressed={watched}
+      disabled={!watches.ready || watches.pending || !watches.query.data}
+      onclick={() =>
+        watched ? watches.remove(system.id64) : watches.add(system.id64)}
+    >
+      {watched ? 'Watching' : 'Watch'}
+    </button>{/if}
+  {#if notes.state === 'error'}
+    <button
+      type="button"
+      class="quiet-button"
+      onclick={() => void notes.retry()}
+      >Your bookmarks could not be read. Retry</button
+    >
+  {/if}
+  {#if localError || notes.error || (!notes.onAccount && watches.error)}<p
+      role="alert"
+    >
+      {localError ?? notes.error ?? watches.error}
     </p>{/if}
 </div>
 

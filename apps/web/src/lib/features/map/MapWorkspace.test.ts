@@ -66,6 +66,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCommanderJournalSummary: vi.fn(),
   getHaulColonies: vi.fn(),
   getSystemsHistory: vi.fn(),
+  getSystemNotes: vi.fn(),
   getAuthSession: vi.fn(),
   getWatchlist: vi.fn(),
 }));
@@ -251,6 +252,7 @@ beforeEach(() => {
     systems: [],
     bodies_on_record: {},
   });
+  vi.mocked(api.getSystemNotes).mockResolvedValue([]);
   vi.mocked(api.getAuthSession).mockResolvedValue({
     authenticated: false,
     user: null,
@@ -1603,6 +1605,37 @@ describe('Where I’ve been', () => {
     await fireEvent.click(beenSwitch());
     await waitFor(() => expect(map.namesIn('Visited')).toEqual([THIRD.name]));
     expect(map.namesIn('Not in your journals')).toHaveLength(9);
+  });
+
+  it('marks the member’s notes on Find’s results and on the map’s card, with one question, and nobody else’s', async () => {
+    aMember('account-a');
+    vi.mocked(api.getSystemNotes).mockResolvedValue([
+      {
+        system_id64: THIRD.id64,
+        bookmarked: true,
+        note: 'Good <b>moons</b>',
+        changed_at: '2026-12-03T10:00:00Z',
+      },
+    ]);
+    open(NEAR_SOL, { anchor: SOL });
+    const list = await results();
+    const mark = await within(list).findByRole('button', { name: 'Your note' });
+    expect(mark.closest('[data-system-result]')).toBe(line(list, THIRD));
+    expect(within(list).getAllByLabelText('Bookmarked')).toHaveLength(1);
+    await fireEvent.click(mark);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Good <b>moons</b>');
+    await fireEvent.click(
+      within(line(list, THIRD)).getByRole('link', { name: /Show on map/u }),
+    );
+    expect(
+      within(await card(THIRD.name!)).getByRole('button', {
+        name: 'Your note',
+      }),
+    ).toBeVisible();
+    expect(api.getSystemNotes).toHaveBeenCalledTimes(1);
+    vi.mocked(api.getSystemNotes).mockResolvedValue([]);
+    await signIn('account-b');
+    expect(screen.queryByRole('button', { name: 'Your note' })).toBeNull();
   });
 
   it('tags nothing in Find for another account, or signed out', async () => {

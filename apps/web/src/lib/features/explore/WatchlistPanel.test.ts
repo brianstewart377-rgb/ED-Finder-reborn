@@ -48,6 +48,9 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   addWatchlist: vi.fn(),
   removeWatchlist: vi.fn(),
   getSystem: vi.fn(() => new Promise(() => {})),
+  // A site with no place for bookmarks yet, where a member has these two
+  // lists as well (notes/MySavedSystems.test.ts has the list on the account).
+  getSystemNotes: vi.fn(async () => null),
 }));
 vi.mock('$lib/persistence/context', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/persistence/context')>()),

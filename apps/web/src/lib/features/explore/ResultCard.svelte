@@ -3,11 +3,16 @@
   // as cards to compare. The whole card opens "Why here?", which has its own
   // key too, for the keyboard and for the eye.
   import { MapPin } from '@lucide/svelte';
-  import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
+  import type {
+    EconomyFindContext,
+    EconomySystem,
+    SystemNote,
+  } from '$lib/api/client';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import StatBar from '$lib/components/kit/StatBar.svelte';
+  import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import EconomySummary from './EconomySummary.svelte';
   import FigureRow from './FigureRow.svelte';
   import { barsOf, dialsOf, SLOTS, type PageFigures } from './result-figures';
@@ -23,6 +28,7 @@
     best,
     picked,
     been = null,
+    note,
     systemHref,
     mapHref,
     onopen,
@@ -40,6 +46,8 @@
     picked: boolean;
     /** What the member's journals say of it, in full, where they do. */
     been?: string | null;
+    /** The member's own bookmark or note on it. */
+    note?: SystemNote;
     systemHref: string;
     /** None where its place is not known. */
     mapHref: string | null;
@@ -96,6 +104,7 @@
             ><Badge tone="quiet">You've been here</Badge></span
           >
         {/if}
+        <NoteMark {note} />
       </span>
     {/snippet}
     {#snippet dial()}
@@ -210,7 +219,8 @@
     z-index: 0;
     inset: 0;
   }
-  .economy-result :global(:is(.over, .copy-text, [data-been-here])) {
+  .economy-result
+    :global(:is(.over, .copy-text, [data-been-here], .note-mark)) {
     position: relative;
     z-index: 1;
   }

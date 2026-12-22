@@ -4,8 +4,10 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { X } from '@lucide/svelte';
+  import type { SystemNote } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import type { ExploreAnchor } from '$lib/features/explore/navigation';
+  import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import { starGroup, type MapSystem } from '$lib/galaxy-map/map-content';
   import { parseId64 } from '$lib/domain/id64';
   import { stellarPresentation } from '$lib/spatial/stellar-presentation';
@@ -17,6 +19,7 @@
     facts,
     search,
     haul = false,
+    note,
     onaround,
     onclose,
   }: {
@@ -29,6 +32,8 @@
     search: string | null;
     /** Whether Haul has builds of the member's there. */
     haul?: boolean;
+    /** The member's own bookmark or note on it. */
+    note?: SystemNote;
     /** Given when the stars around it are not the ones on the map. */
     onaround?: () => void;
     onclose: () => void;
@@ -100,6 +105,7 @@
     {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
     {#each distances as line (line)}<li>{line}</li>{/each}
     {#each facts as line (line)}<li>{line}</li>{/each}
+    {#if note}<li><NoteMark {note} /></li>{/if}
   </ul>
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}

@@ -230,20 +230,20 @@ describe('Explore load and interaction work budget', () => {
     expect(loaded).toEqual({
       // Watched but not asked: nothing is chosen. The watchlist is not among
       // them until a result's Watch button, or the Saved systems panel,
-      // needs it. One of them is the member's own history, never asked for a
-      // visitor.
-      activeQueries: 5,
+      // needs it. Two of them are the member's own history and notes, never
+      // asked for a visitor.
+      activeQueries: 6,
       api: { ...quiet, finder: 0, autocomplete: 0 },
     });
     // Choosing a star to search near: one search.
     expect(anchored).toEqual({
-      activeQueries: 5,
+      activeQueries: 6,
       api: { ...quiet, finder: 1, autocomplete: 1 },
     });
     // Selecting a result: no new search. Its panel opens, whose
     // Watch button watches the watchlist.
     expect(selected).toEqual({
-      activeQueries: 6,
+      activeQueries: 7,
       api: { ...quiet, finder: 1, autocomplete: 1 },
     });
     expect(refreshed).toEqual({

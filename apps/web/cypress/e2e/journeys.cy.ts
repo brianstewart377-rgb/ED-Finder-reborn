@@ -166,6 +166,58 @@ function findByEconomyAnswers(): void {
   }).as('economy');
 }
 
+/** One row of a member's notes, as the site answers it. */
+interface KeptNote {
+  system_id64: string;
+  system_name: string | null;
+  place: null;
+  bookmarked: boolean;
+  note: string;
+  changed_at: string;
+}
+
+/** A member's own notes and bookmarks, kept for as long as the journey runs,
+ * as the site keeps them. */
+function aMembersNotes(kept: KeptNote[] = []): KeptNote[] {
+  const change = (id: string, to: Partial<KeptNote>) => {
+    const at = kept.findIndex((one) => one.system_id64 === id);
+    const [before] = at < 0 ? [] : kept.splice(at, 1);
+    const now: KeptNote = {
+      system_id64: id,
+      system_name: id === LP_634_1 ? 'LP 634-1' : null,
+      place: null,
+      bookmarked: false,
+      note: '',
+      ...before,
+      ...to,
+      changed_at: new Date().toISOString(),
+    };
+    if (!now.note && !now.bookmarked) return null;
+    kept.unshift(now);
+    return now;
+  };
+  const system = (url: string) => new URL(url).pathname.split('/').at(-2)!;
+  cy.intercept('GET', '/api/v1/notes', (request) => {
+    request.reply({ ready: true, notes: kept });
+  });
+  cy.intercept('PUT', '/api/v1/notes/*/note', (request) => {
+    const id = system(request.url);
+    const { note, was } = request.body as { note: string; was: string };
+    const before = kept.find((one) => one.system_id64 === id);
+    if ((before?.note ?? '') !== was)
+      request.reply({ saved: false, now: before ?? null });
+    else request.reply({ saved: true, now: change(id, { note }) });
+  }).as('note');
+  cy.intercept('PUT', '/api/v1/notes/*/bookmark', (request) => {
+    const { bookmarked } = request.body as { bookmarked: boolean };
+    request.reply({
+      saved: true,
+      now: change(system(request.url), { bookmarked }),
+    });
+  }).as('bookmark');
+  return kept;
+}
+
 function searchNearSol(): void {
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');
@@ -1683,6 +1735,7 @@ function aMemberFindsTargets(): void {
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/haul/session-member.json',
   });
+  aMembersNotes();
   cy.intercept('GET', '/api/v1/exobiology/last-seen', {
     body: {
       system: { id64: '11304103', name: 'Eta Carinae' },
@@ -2026,6 +2079,98 @@ describe('What a member does on the Map page', () => {
 });
 
 // ---------------------------------------------------------------------------
+// What a member writes about a system, on its page, and where it shows then.
+// The system is the visitor's, LP 634-1; the member and the words are made up.
+// ---------------------------------------------------------------------------
+
+describe('What a member notes about systems', () => {
+  beforeEach(() => {
+    unanswered = [];
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`writes a note, is told when it changed elsewhere, and finds it again in Find, ${width} wide`, () => {
+      cy.viewport(width, height);
+      aSignedOutVisitor();
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      cy.intercept('GET', `/api/v1/journal/systems/${LP_634_1}/firsts`, {
+        system_id64: LP_634_1,
+        visits: 0,
+        first_visited_at: null,
+        last_visited_at: null,
+        every_body_scanned: false,
+        bodies: [],
+      });
+      cy.intercept('POST', '/api/v1/journal/systems/history', {
+        systems: [],
+        bodies_on_record: {},
+      });
+      theSystemsPageAnswers();
+      findByEconomyAnswers();
+      const kept = aMembersNotes();
+      visit(`/system?system=${LP_634_1}`);
+
+      // It saves by itself, a moment after the typing stops.
+      cy.get('[data-your-notes] textarea').type('Two rings.{enter}Check A 1');
+      cy.wait('@note')
+        .its('request.body')
+        .should('deep.equal', { note: 'Two rings.\nCheck A 1', was: '' });
+      cy.get('[data-note-status]').should('contain.text', 'Saved');
+      cy.contains('[data-your-notes] button', 'Bookmark').click();
+      cy.contains('[data-your-notes] button', 'Bookmarked');
+
+      // The phone writes something else meanwhile. Neither is lost.
+      cy.then(() => (kept[0].note = 'From the phone'));
+      cy.get('[data-your-notes] textarea').type(' and A 2');
+      cy.get('[data-note-changed]').should('contain.text', 'From the phone');
+      cy.injectAxe();
+      cy.checkA11y('[data-your-notes]');
+      nothingScrollsSideways();
+      cy.contains('[data-note-changed] button', 'Keep both').click();
+      cy.get('[data-note-changed]').should('not.exist');
+      cy.get('[data-your-notes] textarea').should(
+        'have.value',
+        'From the phone\n\nTwo rings.\nCheck A 1 and A 2',
+      );
+      cy.get('[data-note-status]').should('contain.text', 'Saved');
+
+      // Find marks it on its results and has it in Saved systems.
+      suggestionsForSol();
+      visit('/find?page_size=10&by=economy');
+      searchNearSol();
+      cy.get(`[data-note-mark="${LP_634_1}"]`)
+        .contains('button', 'Your note')
+        .click();
+      cy.get('[role=tooltip]').should('contain.text', 'From the phone');
+      cy.contains('button', 'Saved systems (1)').click();
+      cy.get('[data-my-saved] input[type=search]').type('RINGS phone');
+      cy.get('[data-saved-system]').should('have.length', 1);
+      cy.injectAxe();
+      cy.checkA11y('#explore-saved-systems');
+      nothingScrollsSideways();
+      cy.contains('[data-saved-system] a', 'Open and edit').click();
+      cy.get('[data-your-notes] textarea').should(
+        'contain.value',
+        'From the phone',
+      );
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // What a member does on the Plan page.
 //
 // The system is the visitor's, LP 634-1, with the live site's own answers for
@@ -2054,6 +2199,7 @@ interface PlannedSite {
   progress: number;
   state: 'building';
   left_t: number;
+  aMembersNotes();
 }
 
 /** The planner's check is not answered: the page says it could not work the
