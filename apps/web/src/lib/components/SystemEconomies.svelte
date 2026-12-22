@@ -110,6 +110,19 @@
   >
 {/snippet}
 
+{#snippet alsoThere(pick: EconomyCardPick)}
+  {#if pick.also_at_that_port.length === 0}
+    {nothingElseWords(pick)}
+  {:else}
+    {#each pick.also_at_that_port as other, index (other.economy)}
+      {@const colour = other.place === 'second' ? null : worstColour(other)}
+      <span class="other" data-compatibility={colour ?? undefined}
+        >{otherBrief(other)}</span
+      >{index < pick.also_at_that_port.length - 1 ? ', ' : ''}
+    {/each}
+  {/if}
+{/snippet}
+
 <section
   class="system-economies"
   aria-labelledby={`${headingId}-economies`}
@@ -139,30 +152,36 @@
       None of its bodies are known yet, so there is nothing to work out.
     </p>
   {:else if card}
-    <p class="lede">
-      What each economy can do here, strongest first, at the body that suits it
-      best.
-    </p>
+    <p class="lede">Strongest first, each at the body that suits it best.</p>
+    <!-- What to take care of comes before the numbers it is about. -->
+    {#each warnings as warning (warning)}
+      <p class="note take-care" data-economies-warning>{warning}</p>
+    {/each}
+    {#if !card.in_step}
+      <p class="note take-care" data-economies-out-of-step>
+        These numbers are from the newest data. Find's lists catch up tonight.
+      </p>
+    {/if}
     <div class="table-wrap">
       <table class="economies" aria-labelledby={`${headingId}-economies`}>
         <thead>
           <tr>
             <th scope="col">Economy</th>
+            <th scope="col"><Term label="Up to" help={HELP.up_to} /></th>
             <th scope="col">Best body</th>
-            <th scope="col"
+            <th scope="col" class="wide"
               ><Term
                 label="Each facility adds"
                 help={HELP.each_facility_adds}
               /></th
             >
-            <th scope="col"
+            <th scope="col" class="wide"
               ><Term
                 label="Port starts with"
                 help={HELP.port_starts_with}
               /></th
             >
-            <th scope="col"><Term label="Up to" help={HELP.up_to} /></th>
-            <th scope="col">Also at that port</th>
+            <th scope="col" class="wide">Also at that port</th>
           </tr>
         </thead>
         <tbody>
@@ -174,25 +193,40 @@
                 {@render economyName(pick.economies[0])}
                 {#if level}<span class="level">{level}</span>{/if}
               </th>
+              <td class="number up-to">{amount(numbers.ground_part)}</td>
               <td>
                 <span class="body-name">{pick.body.name}</span>
                 <span class="body-kind">{bodyKindWords(pick.body)}</span>
               </td>
-              <td>{amount(numbers.each_facility_adds)}</td>
-              <td>{amount(numbers.port_starts_with)}</td>
-              <td class="up-to">{amount(numbers.ground_part)}</td>
-              <td class="also">
-                {#if pick.also_at_that_port.length === 0}
-                  {nothingElseWords(pick)}
-                {:else}
-                  {#each pick.also_at_that_port as other, index (other.economy)}
-                    {@const colour =
-                      other.place === 'second' ? null : worstColour(other)}
-                    <span class="other" data-compatibility={colour ?? undefined}
-                      >{otherBrief(other)}</span
-                    >{index < pick.also_at_that_port.length - 1 ? ', ' : ''}
-                  {/each}
-                {/if}
+              <td class="number wide">{amount(numbers.each_facility_adds)}</td>
+              <td class="number wide">{amount(numbers.port_starts_with)}</td>
+              <td class="also wide">{@render alsoThere(pick)}</td>
+            </tr>
+            <!-- Narrow: the last three columns, under their row. -->
+            <tr class="rest" data-economy-rest={pick.economies[0]}>
+              <td colspan="3">
+                <details>
+                  <summary>More about {economyLabel(pick.economies[0])}</summary
+                  >
+                  <p>
+                    <Term
+                      label="Each facility adds"
+                      help={HELP.each_facility_adds}
+                    />
+                    <strong>{amount(numbers.each_facility_adds)}</strong>
+                  </p>
+                  <p>
+                    <Term
+                      label="Port starts with"
+                      help={HELP.port_starts_with}
+                    />
+                    <strong>{amount(numbers.port_starts_with)}</strong>
+                  </p>
+                  <p>
+                    {#if pick.also_at_that_port.length > 0}Also at that port:
+                    {/if}{@render alsoThere(pick)}
+                  </p>
+                </details>
               </td>
             </tr>
           {/each}
@@ -213,16 +247,6 @@
         Not known, so not counted: {inWords(unknown, 'and')}.
       </p>
     {/if}
-    {#each warnings as warning (warning)}
-      <p class="note take-care" data-economies-warning>{warning}</p>
-    {/each}
-    {#if !card.in_step}
-      <p class="note take-care" data-economies-out-of-step>
-        The galaxy data for this system changed after Find last worked out its
-        facts. These numbers are from the data as it is now; Find's lists catch
-        up at the next scoring run.
-      </p>
-    {/if}
     <p class="room" data-economies-room>
       <Term label="Room" help={HELP.room} />: {roomWords(card.room)}
     </p>
@@ -241,6 +265,7 @@
 
 <style>
   .system-economies {
+    container-type: inline-size;
     display: grid;
     gap: 0.5rem;
     min-width: 0;
@@ -289,9 +314,7 @@
     font-weight: 600;
     white-space: nowrap;
   }
-  .economies td:nth-child(3),
-  .economies td:nth-child(4),
-  .economies td:nth-child(5) {
+  .economies .number {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -310,6 +333,38 @@
     color: var(--text-muted);
     font-size: 0.78rem;
     font-weight: 400;
+  }
+  .economies .rest {
+    display: none;
+  }
+  .rest p,
+  .rest summary {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .rest summary {
+    cursor: pointer;
+  }
+  .rest strong {
+    color: var(--text);
+  }
+  /* Too narrow for six columns: "Up to" and the body stay, and the rest of
+     each row is in a fold under it. */
+  @container (max-width: 44rem) {
+    .economies .wide {
+      display: none;
+    }
+    .economies .rest {
+      display: table-row;
+    }
+    .economies [data-economy-row]:not([data-economy-unsuited]) > * {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+    .body-name {
+      white-space: normal;
+    }
   }
   /* The guide's four colours for an economy in third place or lower, as on
      Find's results. The words beside the dot say the same, so the colour is

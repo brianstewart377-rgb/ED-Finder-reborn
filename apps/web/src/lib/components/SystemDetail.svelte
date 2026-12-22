@@ -67,9 +67,9 @@
   let bodiesPanel = $state<HTMLDivElement>();
   let stationsPanel = $state<HTMLDivElement>();
 
-  // The Bodies tab is as tall as the window below its tabs (app.css), and
-  // the map takes all of it that the map's buttons and the key under it
-  // leave. Only where the list stands beside the map; below that width the
+  // The Bodies tab is at least as tall as the window below its tabs (the
+  // styles below), and the map takes all of that which the map's buttons and
+  // the key under it leave. Only where the list stands beside the map; below that width the
   // list goes under it.
   const MAP_LEAST_PX = 352;
   // The width below which app.css puts the list under the map.
@@ -90,15 +90,14 @@
     const panel = bodiesPanel.getBoundingClientRect();
     const box = stage.getBoundingClientRect();
     // From the top of the tab's content to the map, and from the map to the
-    // foot of the key, whatever the tab is scrolled to.
-    const above = box.top - panel.top + bodiesPanel.scrollTop;
+    // foot of the key.
+    const above = box.top - panel.top;
     const below = section.getBoundingClientRect().bottom - box.bottom;
-    const padding = parseFloat(getComputedStyle(bodiesPanel).paddingBottom);
-    const room =
-      bodiesPanel.clientHeight -
-      above -
-      below -
-      (Number.isNaN(padding) ? 0 : padding);
+    const style = getComputedStyle(bodiesPanel);
+    // Its least height, not the one it has, which grows with the map.
+    const least = parseFloat(style.minHeight);
+    if (Number.isNaN(least)) return;
+    const room = least - above - below - (parseFloat(style.paddingBottom) || 0);
     const next = Math.max(MAP_LEAST_PX, Math.floor(room));
     // A pixel or two either way is not worth a new layout, and could
     // otherwise go back and forth for ever.
@@ -413,6 +412,17 @@
       .join(' · ');
   }
 
+  /** Where the list is under the map, its details are above it: show them. */
+  function pickFromList(bodyKey: string): void {
+    selectBody(bodyKey);
+    if (window.innerWidth >= NARROWEST_BESIDE_PX) return;
+    void tick().then(() =>
+      bodiesPanel
+        ?.querySelector('.system-body-card')
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
+  }
+
   function selectBody(bodyKey: string): void {
     const system = detail.data;
     if (!system || system.id64 !== id64) return;
@@ -435,7 +445,7 @@
     <p class="eyebrow">System</p>
     <h1 id={headingId}>Loading system…</h1>
     <p class="state-copy" role="status">
-      Retrieving catalogue detail for <code>{id64}</code>.
+      Reading what we know of <code>{id64}</code>.
     </p>
   {:else if detail.isError}
     <p class="eyebrow">System</p>
@@ -449,11 +459,11 @@
       data-availability={notFound ? 'unknown' : 'unavailable'}
     >
       {#if notFound}
-        <strong>{AVAILABILITY_LABELS.unknown}</strong> — No catalogue system
-        exists for the exact identifier <code>{id64}</code>.
+        <strong>{AVAILABILITY_LABELS.unknown}</strong> — We have no system with
+        the ID64 <code>{id64}</code>.
       {:else}
         <strong>{AVAILABILITY_LABELS.unavailable}</strong> — ED-Finder could not load
-        this system. Your selected-system context is unchanged.
+        this system.
       {/if}
     </p>
     <button
@@ -536,15 +546,15 @@
           </dd>
         </div>
         <div>
-          <dt>Bodies returned</dt>
+          <dt>Bodies</dt>
           <dd>{bodyCount}</dd>
         </div>
         <div>
-          <dt>Stations returned</dt>
+          <dt>Stations</dt>
           <dd>{integer(detail.data.stations.length)}</dd>
         </div>
         <div>
-          <dt>Catalogue updated</dt>
+          <dt>Updated</dt>
           <dd>
             {#if catalogueUpdated}
               <time datetime={detail.data.sourceUpdatedAt ?? undefined}
@@ -733,11 +743,9 @@
                   </article>
                 {:else}
                   <p class="system-body-empty">
-                    {integer(detail.data.bodies.length)} catalogue {detail.data
-                      .bodies.length === 1
-                      ? 'body'
-                      : 'bodies'}. Select one in the map or the list for
-                    details.
+                    {integer(detail.data.bodies.length)}
+                    {detail.data.bodies.length === 1 ? 'body' : 'bodies'}.
+                    Select one in the map or the list for details.
                   </p>
                 {/if}
                 <ol aria-label="System bodies">
@@ -749,7 +757,7 @@
                         type="button"
                         class:active={body.bodyKey === selectedBodyKey}
                         aria-pressed={body.bodyKey === selectedBodyKey}
-                        onclick={() => selectBody(body.bodyKey)}
+                        onclick={() => pickFromList(body.bodyKey)}
                       >
                         <strong>{body.name}</strong>
                         <span>{bodyClass(body)}</span>
@@ -823,7 +831,6 @@
           class="system-stations"
           aria-labelledby={`${headingId}-stations`}
         >
-          <p class="eyebrow">Catalogue</p>
           <h2 id={`${headingId}-stations`}>Stations</h2>
           {#if ports.length > 0}
             <ul>
@@ -858,8 +865,8 @@
                   : `${integer(carriers.length)} fleet carriers`}
               </summary>
               <p class="station-carriers-note">
-                Carriers can move at any time; this is where the catalogue last
-                saw them.
+                Carriers can move at any time; this is where they were last
+                seen.
               </p>
               <ul>
                 {#each carriers as station (station.stationKey)}
@@ -917,11 +924,9 @@
     outline-offset: 2px;
   }
 
+  /* As tall as what is in it: the page scrolls, not a box in the page. */
   [role='tabpanel'] {
-    height: min(70dvh, 54rem);
     min-height: 20rem;
-    overflow: auto;
-    scrollbar-gutter: stable;
     background: var(--panel);
     border-radius: var(--radius, 0.7rem);
     padding: 0.75rem;
@@ -929,10 +934,10 @@
 
   /* Where the list stands beside the map, the Bodies tab fills the window
      below its tabs, once scrolled to them: the map is the point of it.
-     Narrower, the tab keeps its height, so a phone's page still scrolls. */
+     A key that is opened makes the tab longer. */
   @media (min-width: 1001px) {
     [role='tabpanel'].bodies-tab {
-      height: calc(100dvh - 5.5rem);
+      min-height: calc(100dvh - 5.5rem);
     }
   }
 
@@ -941,7 +946,7 @@
   }
 
   .detail-grid {
-    margin-top: 0;
+    margin-top: 1rem;
   }
 
   .system-map-legend {

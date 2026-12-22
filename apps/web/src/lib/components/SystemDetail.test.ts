@@ -9,6 +9,7 @@ import {
 import axe from 'axe-core';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiError,
@@ -186,9 +187,7 @@ describe('shared system detail', () => {
     expect(
       within(bodies).getByRole('heading', { level: 2, name: 'System map' }),
     ).toHaveClass('system-map-title');
-    expect(
-      within(bodies).getByText(/catalogue bodies\. Select one/u),
-    ).toBeVisible();
+    expect(within(bodies).getByText(/bodies\. Select one/u)).toBeVisible();
     // The key is folded away under the map until it is asked for.
     const key = within(bodies).getByText(
       'What the marks mean, and where the layout comes from',
@@ -240,11 +239,10 @@ describe('shared system detail', () => {
       // The tab 846 pixels tall from 225 down (a window 934 tall, scrolled
       // to the tabs); the map's buttons take it to 360, and the key under
       // the map ends 35 pixels below it.
-      let tall = 846;
-      Object.defineProperty(bodies, 'clientHeight', {
-        configurable: true,
-        get: () => tall,
-      });
+      const tall = (pixels: number) => {
+        bodies.style.minHeight = `${pixels}px`;
+      };
+      tall(846);
       vi.spyOn(bodies, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 98, y: 225, width: 1600, height: 846 }),
       );
@@ -260,17 +258,12 @@ describe('shared system detail', () => {
       // 846, less the 135 above the map and the 35 below it: 676, where it
       // was 405.
       await waitFor(() => expect(height()).toBe('676px'));
-      // Scrolled within the tab, the same.
-      bodies.scrollTop = 40;
-      size(1754, 934);
-      expect(height()).toBe('676px');
-      bodies.scrollTop = 0;
       // A shorter tab: never less than 22rem.
-      tall = 400;
+      tall(400);
       size(1754, 500);
       await waitFor(() => expect(height()).toBe('352px'));
       // With the key open, the map keeps its height.
-      tall = 846;
+      tall(846);
       bodies.querySelector<HTMLDetailsElement>('.system-map-key')!.open = true;
       size(1754, 934);
       expect(height()).toBe('352px');
@@ -282,6 +275,46 @@ describe('shared system detail', () => {
       await waitFor(() => expect(height()).toBe(''));
     } finally {
       size(window_.width, window_.height);
+    }
+  });
+
+  it('shows a body picked from the list where its details are above the list', async () => {
+    mockedGetSystem.mockResolvedValue(referenceSystemDetail());
+    const width = window.innerWidth;
+    const shown = vi.fn();
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = shown;
+    const pick = async (at: number) => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: at,
+      });
+      shown.mockClear();
+      const bodies = screen.getByRole('tabpanel', { name: 'Bodies' });
+      await fireEvent.click(
+        within(bodies).getByRole('button', {
+          name: 'Reference System 3 Planet',
+        }),
+      );
+      await tick();
+      return within(bodies).getByRole('article');
+    };
+    try {
+      render(SystemDetailTestHost, {
+        props: { id64: parseId64('10477373803') },
+      });
+      await openTab('Bodies');
+      // Beside the map they are in view already.
+      await pick(1754);
+      expect(shown).not.toHaveBeenCalled();
+      const card = await pick(390);
+      await waitFor(() => expect(shown.mock.contexts).toEqual([card]));
+    } finally {
+      Element.prototype.scrollIntoView = before;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: width,
+      });
     }
   });
 
@@ -312,12 +345,10 @@ describe('shared system detail', () => {
     expect(screen.getByRole('tab', { name: 'Stations' })).toHaveFocus();
   });
 
-  it('retains body selection, sources state and each panel scroll position without refetching on tab switches', async () => {
+  it('retains body selection and sources state without refetching on tab switches', async () => {
     mockedGetSystem.mockResolvedValue(referenceSystemDetail());
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByRole('table', { name: 'Economies' });
-    const overview = screen.getByRole('tabpanel', { name: 'Overview' });
-    overview.scrollTop = 110;
     const sources = await openSources();
     expect(sources).toHaveFocus();
     const bodies = await openTab('Bodies');
@@ -325,27 +356,22 @@ describe('shared system detail', () => {
       screen.queryByRole('dialog', { name: 'Sources & freshness' }),
     ).toBeNull();
     expect(screen.getByRole('tab', { name: 'Bodies' })).toHaveFocus();
-    bodies.scrollTop = 225;
     const body = within(bodies).getByRole('button', {
       name: 'Reference System 3 Planet',
     });
     await fireEvent.click(body);
     const selectedCard = within(bodies).getByRole('article');
     expect(selectedCard).toHaveAttribute('data-selected-body-id', '3');
-    const stations = await openTab('Stations');
-    stations.scrollTop = 70;
+    await openTab('Stations');
     await openTab('Overview');
-    expect(overview.scrollTop).toBe(110);
     expect(
       await screen.findByRole('dialog', { name: 'Sources & freshness' }),
     ).toBeVisible();
     await openTab('Bodies');
-    expect(bodies.scrollTop).toBe(225);
     expect(within(bodies).getByRole('article')).toBe(selectedCard);
     expect(body).toHaveAttribute('aria-pressed', 'true');
     expect(selectedCard).toBeVisible();
     await openTab('Stations');
-    expect(stations.scrollTop).toBe(70);
     expect(mockedGetSystem).toHaveBeenCalledTimes(1);
     expect(mockedGetEconomies).toHaveBeenCalledTimes(1);
   });
@@ -403,9 +429,9 @@ describe('shared system detail', () => {
     expect(screen.getByText('9007199254740993')).toBeInTheDocument();
     expect(detailValue('Coordinates')).toBe('1.00, 2.00, 3.00 ly');
     expect(detailValue('Main star')).toBe('G2 V');
-    expect(detailValue('Bodies returned')).toBe('3');
-    expect(detailValue('Stations returned')).toBe('1');
-    expect(detailValue('Catalogue updated')).not.toBeNull();
+    expect(detailValue('Bodies')).toBe('3');
+    expect(detailValue('Stations')).toBe('1');
+    expect(detailValue('Updated')).not.toBeNull();
     // The economies lead the Overview; no placeholder rows remain.
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
     expect(overview.firstElementChild).toHaveClass('system-economies');
@@ -847,7 +873,7 @@ describe('shared system detail', () => {
       props: { id64: parseId64('10477373803') },
     });
     await screen.findByRole('heading', { name: 'Reference System' });
-    expect(detailValue('Bodies returned')).toBe('3 of 5 known');
+    expect(detailValue('Bodies')).toBe('3 of 5 known');
     first.unmount();
 
     queryClient.clear();
@@ -856,7 +882,7 @@ describe('shared system detail', () => {
     );
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
     await screen.findByRole('heading', { name: 'Reference System' });
-    expect(detailValue('Bodies returned')).toBe('3');
+    expect(detailValue('Bodies')).toBe('3');
   });
 
   it('lists every catalogued body as selectable and shows its catalogued facts', async () => {
