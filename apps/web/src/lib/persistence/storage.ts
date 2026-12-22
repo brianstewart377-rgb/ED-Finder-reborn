@@ -33,6 +33,7 @@ export const PERSISTENCE_KEYS = {
   planFavourites: 'ed-finder:plan-favourites:v1',
   planCopies: 'ed-finder:plan-copies:v1',
   look: 'ed-finder:look:v1',
+  broughtOver: 'ed-finder:brought-over:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -62,6 +63,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planFavourites,
   PERSISTENCE_KEYS.planCopies,
   PERSISTENCE_KEYS.look,
+  PERSISTENCE_KEYS.broughtOver,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -989,6 +991,18 @@ export const recentSystemsCodec = jsonCodec<RecentSystem[]>((value) =>
     (entry): entry is RecentSystem =>
       typeof entry.name === 'string' && entry.name.trim().length > 0,
   ),
+);
+/** Systems saved in this browser whose move to the account was answered. */
+export const broughtOverCodec = jsonCodec<Id64[]>((value) =>
+  Array.isArray(value)
+    ? value.flatMap((entry) => {
+        try {
+          return [parseId64(entry)];
+        } catch {
+          return [];
+        }
+      })
+    : null,
 );
 export const fcCodec = jsonCodec<FcState>((value) => {
   const normalised = canonicaliseIds(value);

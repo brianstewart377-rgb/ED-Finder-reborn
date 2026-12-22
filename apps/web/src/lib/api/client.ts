@@ -163,6 +163,7 @@ export * from './find';
 export * from './find-economy';
 export * from './journal';
 export * from './map';
+export * from './notes';
 export * from './plan';
 export * from './plugin';
 export * from './haul';

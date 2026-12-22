@@ -23,6 +23,8 @@
   import SearchStage from '$lib/features/explore/SearchStage.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import { exobiology } from '$lib/persistence/stores';
@@ -56,6 +58,8 @@
   } from './exobiology';
   import NextStop from './NextStop.svelte';
   import TargetPanel from './TargetPanel.svelte';
+
+  const myNotes = createMyNotes();
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
@@ -389,6 +393,7 @@
             stop={waiting[0]?.stop ?? null}
             planets={waiting[0]?.open ?? []}
             after={waiting[1]?.stop ?? null}
+            note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
             onmark={mark}
             onundo={(planets) => mark(planets, null)}
             onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
@@ -439,7 +444,8 @@
               >
                 {#snippet under()}<span data-testid="exo-trip"
                     >{jumpsText(stop.jumps)} · {stop.distance_ly} ly</span
-                  >{/snippet}
+                  >
+                  <NoteMark note={myNotes.of(stop.system.id64)} />{/snippet}
                 {#snippet dial()}<ChanceDial planets={open} />{/snippet}
                 <div class="planets">
                   {#if alone}

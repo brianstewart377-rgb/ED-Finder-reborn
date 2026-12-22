@@ -17,6 +17,7 @@
     bodyTypeLabel,
     stellarClassification,
   } from '$lib/spatial/system-scene';
+  import NotesPanel from '$lib/features/notes/NotesPanel.svelte';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
   import { buildTree, systemFromDetail } from '$lib/system-map/tree';
@@ -548,6 +549,97 @@
       inert={tab !== 'overview'}
     >
       <SystemGlance detail={detail.data} tree={mapTree} onbody={showBody} />
+      <!-- At a desk, a column at the side. On a phone the member's own notes
+           come here, and what is known of the system last. -->
+      <div class="beside">
+        <NotesPanel {id64} name={detail.data.name} />
+        <section
+          class="kit-panel about-system"
+          aria-labelledby={`${headingId}-about`}
+        >
+          <h2 id={`${headingId}-about`}>About the system</h2>
+          <dl class="detail-grid">
+            <div
+              data-unavailable-fields={coordinates ===
+              AVAILABILITY_LABELS.unknown
+                ? ''
+                : undefined}
+              data-availability={coordinates === AVAILABILITY_LABELS.unknown
+                ? 'unknown'
+                : undefined}
+            >
+              <dt>Coordinates</dt>
+              <dd>{coordinates}</dd>
+            </div>
+            {#if detail.data.lifecycleState !== 'ACTIVE'}<div
+                data-system-lifecycle={detail.data.lifecycleState}
+              >
+                <dt>Catalogue status</dt>
+                <dd>
+                  {detail.data.lifecycleState === 'RETIRED'
+                    ? 'Retired from the catalogue'
+                    : 'Missing from the latest catalogue source'}
+                </dd>
+              </div>{/if}
+            <div
+              data-unavailable-fields={!mainStar ? '' : undefined}
+              data-availability={!mainStar ? 'unknown' : undefined}
+            >
+              <dt>Main star</dt>
+              <dd>
+                {mainStar
+                  ? (stellarClassification(mainStar) ??
+                    'Star (class not recorded)')
+                  : AVAILABILITY_LABELS.unknown}
+              </dd>
+            </div>
+            <div>
+              <dt>Bodies</dt>
+              <dd>{bodyCount}</dd>
+            </div>
+            <div>
+              <dt>Planets and moons</dt>
+              <dd>{integer(planets.length)}</dd>
+            </div>
+            <div>
+              <dt>Gas giants</dt>
+              <dd>{integer(gasGiants)}</dd>
+            </div>
+            <div>
+              <dt>With rings</dt>
+              <dd>{integer(withRings)}</dd>
+            </div>
+            <div>
+              <dt>Stations</dt>
+              <dd>{integer(detail.data.stations.length)}</dd>
+            </div>
+            <div>
+              <dt>Updated</dt>
+              <dd>
+                {#if catalogueUpdated}
+                  <time datetime={detail.data.sourceUpdatedAt ?? undefined}
+                    >{catalogueUpdated}</time
+                  >
+                {:else}
+                  <span data-unavailable-fields data-availability="unknown"
+                    >{AVAILABILITY_LABELS.unknown}</span
+                  >
+                {/if}
+                <SourcesFreshness
+                  active={tab === 'overview'}
+                  systemId={id64}
+                  sourceUpdatedAt={detail.data.sourceUpdatedAt}
+                  canonicalGenerationId={detail.data.canonicalGenerationId}
+                  canonicalGenerationLabel={detail.data
+                    .canonicalGenerationLabel}
+                  facts={currentFactsSource}
+                  stations={ports}
+                />
+              </dd>
+            </div>
+          </dl>
+        </section>
+      </div>
       <SystemEconomies
         active={tab === 'overview'}
         {id64}
@@ -557,90 +649,6 @@
       {#if history}
         <YourHistory {history} bodies={detail.data.bodies} />
       {/if}
-      <section
-        class="kit-panel about-system"
-        aria-labelledby={`${headingId}-about`}
-      >
-        <h2 id={`${headingId}-about`}>About the system</h2>
-        <dl class="detail-grid">
-          <div
-            data-unavailable-fields={coordinates === AVAILABILITY_LABELS.unknown
-              ? ''
-              : undefined}
-            data-availability={coordinates === AVAILABILITY_LABELS.unknown
-              ? 'unknown'
-              : undefined}
-          >
-            <dt>Coordinates</dt>
-            <dd>{coordinates}</dd>
-          </div>
-          {#if detail.data.lifecycleState !== 'ACTIVE'}<div
-              data-system-lifecycle={detail.data.lifecycleState}
-            >
-              <dt>Catalogue status</dt>
-              <dd>
-                {detail.data.lifecycleState === 'RETIRED'
-                  ? 'Retired from the catalogue'
-                  : 'Missing from the latest catalogue source'}
-              </dd>
-            </div>{/if}
-          <div
-            data-unavailable-fields={!mainStar ? '' : undefined}
-            data-availability={!mainStar ? 'unknown' : undefined}
-          >
-            <dt>Main star</dt>
-            <dd>
-              {mainStar
-                ? (stellarClassification(mainStar) ??
-                  'Star (class not recorded)')
-                : AVAILABILITY_LABELS.unknown}
-            </dd>
-          </div>
-          <div>
-            <dt>Bodies</dt>
-            <dd>{bodyCount}</dd>
-          </div>
-          <div>
-            <dt>Planets and moons</dt>
-            <dd>{integer(planets.length)}</dd>
-          </div>
-          <div>
-            <dt>Gas giants</dt>
-            <dd>{integer(gasGiants)}</dd>
-          </div>
-          <div>
-            <dt>With rings</dt>
-            <dd>{integer(withRings)}</dd>
-          </div>
-          <div>
-            <dt>Stations</dt>
-            <dd>{integer(detail.data.stations.length)}</dd>
-          </div>
-          <div>
-            <dt>Updated</dt>
-            <dd>
-              {#if catalogueUpdated}
-                <time datetime={detail.data.sourceUpdatedAt ?? undefined}
-                  >{catalogueUpdated}</time
-                >
-              {:else}
-                <span data-unavailable-fields data-availability="unknown"
-                  >{AVAILABILITY_LABELS.unknown}</span
-                >
-              {/if}
-              <SourcesFreshness
-                active={tab === 'overview'}
-                systemId={id64}
-                sourceUpdatedAt={detail.data.sourceUpdatedAt}
-                canonicalGenerationId={detail.data.canonicalGenerationId}
-                canonicalGenerationLabel={detail.data.canonicalGenerationLabel}
-                facts={currentFactsSource}
-                stations={ports}
-              />
-            </dd>
-          </div>
-        </dl>
-      </section>
     </div>
     <div
       bind:this={bodiesPanel}
@@ -1047,7 +1055,11 @@
     font-size: 1.25rem;
     line-height: 1.15;
   }
+  .beside {
+    display: contents;
+  }
   .about-system {
+    order: 1;
     padding: 0.9rem 1rem 1rem;
   }
   .about-system .detail-grid {
@@ -1087,9 +1099,12 @@
     .overview-tab > :global(*) {
       grid-column: 1;
     }
-    .overview-tab > .about-system {
+    .overview-tab > .beside {
+      display: grid;
       grid-row: 1 / span 3;
       grid-column: 2;
+      gap: 1rem;
+      min-width: 0;
     }
   }
 

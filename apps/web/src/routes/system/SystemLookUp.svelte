@@ -11,6 +11,7 @@
   import { findHome } from '$lib/features/explore/find-home';
   import { createWatchlistQuery } from '$lib/features/explore/watchlist-query.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import {
     RECENT_SYSTEMS_MAX,
@@ -28,6 +29,7 @@
 
   const { selectedSystem, pins, colonyProjects } = usePersistenceContext();
   const watchlist = createWatchlistQuery();
+  const notes = createMyNotes();
   recentSystems.hydrate();
 
   /** Each system once, the first time it is named, without the one asked for. */
@@ -65,6 +67,11 @@
   );
   const saved = $derived(
     once([
+      // The account's bookmarks and notes, then what is in this browser.
+      ...notes.notes.map((one) => ({
+        id64: one.system_id64,
+        name: one.system_name ?? `System ${one.system_id64}`,
+      })),
       ...$pins.value,
       ...(watchlist.query.data?.watchlist ?? []).map((entry) => ({
         id64: entry.system_id64,
@@ -94,7 +101,11 @@
   const lists = $derived(
     [
       { key: 'recent', title: 'Looked at recently', picks: recent },
-      { key: 'saved', title: 'Pinned and watched', picks: saved },
+      {
+        key: 'saved',
+        title: notes.onAccount ? 'Saved systems' : 'Pinned and watched',
+        picks: saved,
+      },
       { key: 'planned', title: 'Plans kept in this browser', picks: planned },
     ].filter((list) => list.picks.length > 0),
   );

@@ -14,6 +14,7 @@ import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { parseId64 } from '$lib/domain/id64';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
@@ -40,6 +41,7 @@ vi.mock('$lib/api/client', () => ({
   getExobiologyTargets: vi.fn(),
   getExobiologyLastSeen: vi.fn(),
   autocompleteSystems: vi.fn(),
+  getSystemNotes: vi.fn(),
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -101,6 +103,40 @@ async function openAndSearch(): Promise<void> {
   await search();
   await screen.findByTestId('exo-table');
 }
+
+it('marks the stops the member has a note on, with the note in it', async () => {
+  session.set({
+    loading: false,
+    authenticated: true,
+    user: { account_id: 'me', commander_name: null, is_owner: false },
+  });
+  vi.mocked(api.getSystemNotes).mockResolvedValue(
+    [FIRST, SECOND].map((stop) => ({
+      system_id64: parseId64(stop.system.id64),
+      bookmarked: stop === SECOND,
+      note: 'Land by the ridge',
+      changed_at: '2026-12-03T10:00:00Z',
+    })),
+  );
+  await openAndSearch();
+  await waitFor(() =>
+    expect(screen.getAllByRole('button', { name: 'Your note' })).toHaveLength(
+      3,
+    ),
+  );
+  expect(
+    within(screen.getByTestId('exo-next')).getByRole('button', {
+      name: 'Your note',
+    }),
+  ).toBeVisible();
+  const marked = rowsShown().filter((one) => one.querySelector('.note-mark'));
+  expect(marked).toHaveLength(2);
+  expect(within(marked[1]).getByLabelText('Bookmarked')).toBeVisible();
+  await fireEvent.click(
+    within(marked[1]).getByRole('button', { name: 'Your note' }),
+  );
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Land by the ridge');
+});
 
 describe('who may look, and where the search starts', () => {
   it('asks a visitor to sign in, and asks the site nothing', () => {

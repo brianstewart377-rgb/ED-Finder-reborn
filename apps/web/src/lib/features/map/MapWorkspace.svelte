@@ -27,6 +27,7 @@
     keptResults,
     mapOpened,
   } from '$lib/features/explore/kept-results';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import {
     aimAtAll,
     dayInWords,
@@ -125,6 +126,7 @@
   const showing = $derived(chosenSystem.showing);
   const myJourneys = createMyJourneys(() => on.journeys);
   const myColonies = createMyColonies(() => on);
+  const myNotes = createMyNotes();
   /** None come for a map that could not start: then there is no waiting. */
   const starsOnTheWay = $derived(
     showing?.starsState === 'loading' && phase !== 'failed',
@@ -706,6 +708,7 @@
                 haul={mapData.colonies?.some(
                   (one) => one.id64 === pickedSystem.id64 && one.building > 0,
                 )}
+                note={myNotes.of(pickedSystem.id64)}
                 onaround={pickedSystem.id64 === id ||
                 !(on.stars || mapData.been)
                   ? undefined

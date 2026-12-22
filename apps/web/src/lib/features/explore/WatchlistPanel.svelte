@@ -1,7 +1,12 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import type { WatchlistEntry } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
+  import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
+  import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import MySavedSystems from '$lib/features/notes/MySavedSystems.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import type { CompareEntry, PinnedEntry } from '$lib/persistence/storage';
   import {
@@ -30,6 +35,9 @@
   } = $props();
   const { pins, compare } = usePersistenceContext();
   const watchlist = createWatchlistQuery();
+  // Signed in, the account's list is the one that counts. What this browser
+  // had saved by itself stays below it, for as long as there is any.
+  const notes = createMyNotes();
   let pinSort = $state<Sort>('recent');
   let watchSort = $state<Sort>('recent');
   let localError = $state<string | null>(null);
@@ -50,6 +58,18 @@
   );
   const exportHref = $derived(
     `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify($pins.value, null, 2))}`,
+  );
+
+  const inBrowser = $derived([
+    ...new Set([...sortedPins.map((entry) => entry.id64), ...watchedIds]),
+  ]);
+  const inBrowserWords = $derived(
+    [
+      $pins.value.length ? `${$pins.value.length} pinned` : null,
+      watched.length ? `${watched.length} watched` : null,
+    ]
+      .filter(Boolean)
+      .join(', '),
   );
 
   function numeric(value: unknown): number | null {
@@ -141,8 +161,32 @@
 >
   <div class="saved-heading">
     {#if !inPanel}<h2 id="saved-systems-title">Saved systems</h2>{/if}
-    <p>Pins stay in this browser. Watched systems are saved online.</p>
+    {#if notes.onAccount}
+      <MySavedSystems {notes} {inBrowser} />
+    {:else}
+      <p>
+        <span>Pins stay in this browser. Watched systems are saved online.</span
+        >
+        {#if notes.state === 'not-ready'}
+          Bookmarks and notes on your account are not ready on this site yet.
+        {:else if !$auth.loading && !$auth.authenticated && !$auth.error}
+          <a href={resolve('/account')}>Sign in</a> to keep bookmarks and notes on
+          your account.
+        {/if}
+      </p>
+    {/if}
   </div>
+  {#if !notes.onAccount}
+    {@render savedInBrowser()}
+  {:else if inBrowser.length > 0}
+    <details class="in-browser" data-in-browser>
+      <summary>Saved in this browser: {inBrowserWords}</summary>
+      {@render savedInBrowser()}
+    </details>
+  {/if}
+</section>
+
+{#snippet savedInBrowser()}
   {#if localError}<p role="alert">{localError}</p>{/if}
   {#if $pins.diagnostic}
     <p role="alert">
@@ -284,18 +328,24 @@
                       onclick={() => compareEntry(snapshotFromPin(entry))}
                       >Compare</button
                     >
-                    <button
-                      class="kit-pill"
-                      type="button"
-                      aria-label={`Watch ${entry.name}`}
-                      disabled={!watchlist.ready ||
-                        watchlist.pending ||
-                        watchedIds.has(entry.id64)}
-                      onclick={() => watchlist.add(entry.id64)}
-                      >{watchedIds.has(entry.id64)
-                        ? 'Watching'
-                        : 'Watch'}</button
-                    >
+                    {#if notes.onAccount}
+                      <BookmarkKey
+                        id64={entry.id64}
+                        name={entry.name}
+                        {notes}
+                      />
+                    {:else}<button
+                        class="kit-pill"
+                        type="button"
+                        aria-label={`Watch ${entry.name}`}
+                        disabled={!watchlist.ready ||
+                          watchlist.pending ||
+                          watchedIds.has(entry.id64)}
+                        onclick={() => watchlist.add(entry.id64)}
+                        >{watchedIds.has(entry.id64)
+                          ? 'Watching'
+                          : 'Watch'}</button
+                      >{/if}
                     <button
                       class="kit-pill"
                       type="button"
@@ -413,17 +463,23 @@
                       onclick={() => compareEntry(snapshotFromWatchlist(entry))}
                       >Compare</button
                     >
-                    <button
-                      class="kit-pill"
-                      type="button"
-                      aria-label={`Pin ${entry.name}`}
-                      aria-pressed={pinnedIds.has(entry.system_id64)}
-                      disabled={!$pins.hydrated}
-                      onclick={() => pinEntry(snapshotFromWatchlist(entry))}
-                      >{pinnedIds.has(entry.system_id64)
-                        ? 'Pinned'
-                        : 'Pin'}</button
-                    >
+                    {#if notes.onAccount}
+                      <BookmarkKey
+                        id64={entry.system_id64}
+                        name={entry.name}
+                        {notes}
+                      />
+                    {:else}<button
+                        class="kit-pill"
+                        type="button"
+                        aria-label={`Pin ${entry.name}`}
+                        aria-pressed={pinnedIds.has(entry.system_id64)}
+                        disabled={!$pins.hydrated}
+                        onclick={() => pinEntry(snapshotFromWatchlist(entry))}
+                        >{pinnedIds.has(entry.system_id64)
+                          ? 'Pinned'
+                          : 'Pin'}</button
+                      >{/if}
                     <button
                       class="kit-pill"
                       type="button"
@@ -441,7 +497,7 @@
       </div>
     {/if}
   </section>
-</section>
+{/snippet}
 
 <style>
   .saved-systems {
@@ -453,7 +509,8 @@
     box-shadow: var(--shadow-panel);
   }
   .saved-heading,
-  .saved-systems > section {
+  .saved-systems > section,
+  .in-browser {
     padding: 1rem 1.15rem;
   }
   /* In the pop-out, the pop-out is the panel. */
@@ -464,7 +521,8 @@
     box-shadow: none;
   }
   .in-panel .saved-heading,
-  .in-panel > section {
+  .in-panel > section,
+  .in-panel > .in-browser {
     padding-inline: 0;
   }
   .in-panel .saved-heading {
@@ -477,8 +535,21 @@
   .in-panel .list-heading::before {
     content: none;
   }
-  .saved-systems > section {
+  .saved-systems > section,
+  .in-browser {
     border-top: 1px solid var(--line);
+  }
+  .in-browser > section {
+    padding-top: 1rem;
+  }
+  summary {
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .saved-heading a {
+    color: var(--neon-hi);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
   .saved-heading h2,
   h3,
@@ -599,7 +670,8 @@
       flex-wrap: wrap;
     }
     .saved-heading,
-    .saved-systems > section {
+    .saved-systems > section,
+    .in-browser {
       padding: 0.85rem;
     }
   }

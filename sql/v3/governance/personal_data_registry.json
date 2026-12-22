@@ -328,6 +328,19 @@
       "delete_withdraw_behavior": "Delete the member's rows when they untick the box in the plugin or cancel their last plugin key; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest system is kept, so a backup holds one for each commander; backups expire under the nightly retention, and a restore must remove the rows of members who have stopped since."
+    },
+    {
+      "data_class": "Notes and bookmarks on systems",
+      "schema": "v3_private",
+      "relation": "system_note",
+      "relation_fq": "v3_private.system_note",
+      "logical_domain": "The systems a member has bookmarked, and what they wrote about them",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id.",
+      "export_behavior": "Include the system, whether it is bookmarked, the note and the time it last changed.",
+      "delete_withdraw_behavior": "Delete the row when the member removes both the bookmark and the note; the rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the latest text of a note is kept, so a backup holds one for each system; backups expire under the nightly retention."
     }
   ]
 }

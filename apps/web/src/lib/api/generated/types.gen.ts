@@ -4946,6 +4946,124 @@ export type StatusResponse = {
 };
 
 /**
+ * SystemBookmark
+ */
+export type SystemBookmark = {
+    /**
+     * Bookmarked
+     */
+    bookmarked: boolean;
+};
+
+/**
+ * SystemBookmarks
+ */
+export type SystemBookmarks = {
+    /**
+     * Systems
+     */
+    systems: Array<string>;
+};
+
+/**
+ * SystemBookmarksKept
+ */
+export type SystemBookmarksKept = {
+    /**
+     * Bookmarked
+     */
+    bookmarked: number;
+    /**
+     * Left Out
+     */
+    left_out: Array<string>;
+};
+
+/**
+ * SystemNote
+ */
+export type SystemNote = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    place?: SystemNotePlace | null;
+    /**
+     * Bookmarked
+     */
+    bookmarked: boolean;
+    /**
+     * Note
+     */
+    note: string;
+    /**
+     * Changed At
+     */
+    changed_at: string;
+};
+
+/**
+ * SystemNotePlace
+ */
+export type SystemNotePlace = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
+ * SystemNoteSave
+ */
+export type SystemNoteSave = {
+    /**
+     * Note
+     */
+    note: string;
+    /**
+     * Was
+     */
+    was: string;
+};
+
+/**
+ * SystemNoteSaved
+ */
+export type SystemNoteSaved = {
+    /**
+     * Saved
+     */
+    saved: boolean;
+    now?: SystemNote | null;
+};
+
+/**
+ * SystemNotes
+ */
+export type SystemNotes = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Notes
+     */
+    notes: Array<SystemNote>;
+};
+
+/**
  * SystemPlace
  */
 export type SystemPlace = {
@@ -7358,3 +7476,104 @@ export type GetExobiologyMySamplesResponses = {
 };
 
 export type GetExobiologyMySamplesResponse = GetExobiologyMySamplesResponses[keyof GetExobiologyMySamplesResponses];
+
+export type GetSystemNotesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notes';
+};
+
+export type GetSystemNotesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemNotes;
+};
+
+export type GetSystemNotesResponse = GetSystemNotesResponses[keyof GetSystemNotesResponses];
+
+export type PutSystemNoteData = {
+    body: SystemNoteSave;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/notes/{system_id64}/note';
+};
+
+export type PutSystemNoteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutSystemNoteError = PutSystemNoteErrors[keyof PutSystemNoteErrors];
+
+export type PutSystemNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemNoteSaved;
+};
+
+export type PutSystemNoteResponse = PutSystemNoteResponses[keyof PutSystemNoteResponses];
+
+export type PutSystemBookmarkData = {
+    body: SystemBookmark;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/notes/{system_id64}/bookmark';
+};
+
+export type PutSystemBookmarkErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutSystemBookmarkError = PutSystemBookmarkErrors[keyof PutSystemBookmarkErrors];
+
+export type PutSystemBookmarkResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemNoteSaved;
+};
+
+export type PutSystemBookmarkResponse = PutSystemBookmarkResponses[keyof PutSystemBookmarkResponses];
+
+export type AddSystemBookmarksData = {
+    body: SystemBookmarks;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notes/bookmarks';
+};
+
+export type AddSystemBookmarksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddSystemBookmarksError = AddSystemBookmarksErrors[keyof AddSystemBookmarksErrors];
+
+export type AddSystemBookmarksResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemBookmarksKept;
+};
+
+export type AddSystemBookmarksResponse = AddSystemBookmarksResponses[keyof AddSystemBookmarksResponses];
