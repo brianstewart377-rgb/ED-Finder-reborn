@@ -168,33 +168,34 @@ describe('What a visitor does', () => {
     });
   });
 
-  for (let n = 0; n < 60; n += 1)
+  const log: string[] = [];
+  const note = (step: string) =>
+    cy.window().then((win) => {
+      const nav = win.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+      const it = (win as any).navigation;
+      log.push(
+        `${step}: at ${win.location.pathname} len ${win.history.length} idx ${it?.currentEntry?.index} loadEnd ${Math.round(nav.loadEventEnd)} now ${Math.round(win.performance.now())} type ${nav.type} entries ${JSON.stringify(it?.entries().map((e: any) => e.url && new URL(e.url).pathname))}`,
+      );
+    });
+  for (let n = 0; n < 80; n += 1)
     it(`back ${n}`, () => {
+      log.length = 0;
       theSystemsPageAnswers();
       visit('/');
       cy.contains('h1', 'Find your next').should('be.visible');
-      cy.document().its('readyState').should('eq', 'complete');
+      note('home');
       cy.window().then((win) =>
         win.location.assign(`/inspect?tab=stations&system=${LP_634_1}`),
       );
       cy.contains('h1', 'LP 634-1');
-      cy.document().then((doc) => {
-        Cypress.env('ready', doc.readyState);
-      });
+      note('system');
       cy.go('back');
-      cy.wait(2500);
+      cy.wait(1200);
+      note('after');
       cy.document().then((doc) => {
-        const nav = doc.defaultView?.performance.getEntriesByType('navigation')[0];
-        const said = [
-          `ready before ${Cypress.env('ready')}`,
-          `href ${doc.location.href}`,
-          `state ${doc.readyState}`,
-          `history ${doc.defaultView?.history.length}`,
-          `nav ${JSON.stringify(nav)}`,
-          `res ${doc.defaultView?.performance.getEntriesByType('resource').length}`,
-          `html ${doc.documentElement.outerHTML.slice(0, 1500)}`,
-        ].join(' | ');
-        expect(doc.querySelector('h1')?.textContent ?? '', said).to.contain('Find your next');
+        const ok = (doc.querySelector('h1')?.textContent ?? '').includes('Find your next');
+        cy.task('say', `${ok ? 'GOOD' : 'BAD'} ${n} || ${log.join(' || ')}`);
+        expect(ok).to.equal(true);
       });
     });
 });
