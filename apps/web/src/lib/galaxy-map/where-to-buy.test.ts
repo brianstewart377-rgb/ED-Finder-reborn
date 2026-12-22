@@ -10,10 +10,13 @@ import {
   marketAge,
   othersOf,
   outOfDate,
+  stopsAt,
   stopsOf,
   systemsToSee,
+  whereItIs,
   whereToBuyDrawing,
   whereToBuyFrom,
+  type StationToBuyAt,
   type WhereToBuy,
 } from './where-to-buy';
 
@@ -160,25 +163,34 @@ describe('Where to buy, in words', () => {
     );
   });
 
-  it('says on the card what to buy at each stop there, and that there are others', () => {
+  it('says on the card which stops are there, and that there are others', () => {
+    expect(stopsAt(buying, SOL).map((one) => one.stop)).toEqual([1, 2]);
     const lines = buyingOnCard(buying, SOL, now);
-    expect(lines).toHaveLength(5);
-    expect(lines[0]).toMatch(
-      /^Stop 1: .+ ls from the star · large pad · Market \d+ days old$/u,
-    );
-    expect(lines[1]).toBe('At stop 1 buy Power Generators 20 t');
-    expect(lines[2]).toMatch(/^Stop 2: /u);
-    expect(lines[3]).toBe('At stop 2 buy Insulating Membrane 87 t');
-    expect(lines[4]).toMatch(/^\d+ other stations here/u);
-    // Nine goods: the card names eight, the list has them all.
-    const many = stopsOf(buying)[3];
-    expect(many.goods).toHaveLength(9);
-    expect(buyingOnCard(buying, many.id64, now)[1]).toMatch(
-      / and 1 more good$/u,
-    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^\d+ other stations here/u);
+    expect(stopsAt(buying, FAR.system_id64!)).toEqual([]);
     expect(buyingOnCard(buying, FAR.system_id64!, now)).toEqual([
       'What you are buying is for here',
     ]);
+  });
+
+  it('says of a station on its own how far it is from its star, and when that is a long flight', () => {
+    const far = stopsOf(buying)[3];
+    expect(far.arrivalLs).toBe(124_809);
+    const alone = (one: StationToBuyAt): string =>
+      buyingOnCard(
+        { ...buying, stations: [{ ...one, stop: null }] },
+        one.id64,
+        now,
+      )[0];
+    expect(alone(far)).toContain(
+      '124,809 ls from the star, a long flight in · Market',
+    );
+    expect(alone(stopsOf(buying)[0])).not.toContain('long flight');
+    // Not known is said, and is not a short flight.
+    expect(whereItIs({ ...far, arrivalLs: null })).toContain(
+      'distance from the star not known',
+    );
   });
 
   it('is out of date once the need has changed, or a night has passed', () => {

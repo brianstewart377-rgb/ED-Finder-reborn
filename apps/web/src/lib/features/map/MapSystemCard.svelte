@@ -7,8 +7,12 @@
   import type { SystemNote } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import type { ExploreAnchor } from '$lib/features/explore/navigation';
+  import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
+  import { fromArrival, padText } from '$lib/features/haul/haul';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import { starGroup, type MapSystem } from '$lib/galaxy-map/map-content';
+  import { marketAge, type StationToBuyAt } from '$lib/galaxy-map/where-to-buy';
   import { parseId64 } from '$lib/domain/id64';
   import { stellarPresentation } from '$lib/spatial/stellar-presentation';
   import { findNearHref, leftToBrowser } from './map-href';
@@ -17,6 +21,7 @@
     system,
     from,
     facts,
+    stops = [],
     search,
     haul = false,
     note,
@@ -28,6 +33,8 @@
     from: readonly Pick<MapSystem, 'id64' | 'name' | 'x' | 'y' | 'z'>[];
     /** What the layers say of it, a sentence each. */
     facts: readonly string[];
+    /** Haul's stops there, each with what to buy at it. */
+    stops?: readonly StationToBuyAt[];
     /** Find's last search, for "Find near here"; null for none. */
     search: string | null;
     /** Whether Haul has builds of the member's there. */
@@ -76,6 +83,11 @@
   }
 </script>
 
+{#snippet said()}
+  {#each facts as line (line)}<li>{line}</li>{/each}
+  {#if note}<li><NoteMark {note} /></li>{/if}
+{/snippet}
+
 <section
   class="map-card cut-main"
   aria-labelledby="map-card-name"
@@ -101,12 +113,28 @@
       onclick={onclose}><X aria-hidden="true" size={18} /></button
     >
   </header>
-  <ul>
-    {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
-    {#each distances as line (line)}<li>{line}</li>{/each}
-    {#each facts as line (line)}<li>{line}</li>{/each}
-    {#if note}<li><NoteMark {note} /></li>{/if}
-  </ul>
+  <div class="card-body">
+    <ul class="facts">
+      {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
+      {#each distances as line (line)}<li>{line}</li>{/each}
+      {#if !stops.length}{@render said()}{/if}
+    </ul>
+    {#each stops as one (one.market)}
+      <div class="stop" data-card-stop={one.stop}>
+        <h3><span>Stop {one.stop}</span> {one.name}</h3>
+        <p>
+          {fromArrival(one.arrivalLs)} · {padText(one.pad)}
+          <LongFlight ls={one.arrivalLs} />
+        </p>
+        <p class:careful={one.old}>{marketAge(one)}</p>
+        <GoodsToBuy goods={one.goods} label={`Buy at ${one.name}`} first={5} />
+      </div>
+    {/each}
+    <!-- What to buy comes before the rest that is said of the system. -->
+    {#if stops.length && (facts.length || note)}
+      <ul class="facts after">{@render said()}</ul>
+    {/if}
+  </div>
   <nav aria-label={`Where to go from ${system.name}`}>
     <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
       >System page</a
@@ -138,7 +166,12 @@
 </section>
 
 <style>
+  /* Never taller than the map: what it says scrolls between its name and
+     where to go from it. */
   .map-card {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
     width: min(21rem, calc(100% - 1.5rem));
     padding: 0.9rem 1rem 1rem;
     border: 1.5px solid var(--float-line);
@@ -184,12 +217,48 @@
     border-color: var(--accent);
     color: var(--text);
   }
-  ul {
+  .card-body {
+    min-height: 0;
     margin: 0.4rem 0 0.65rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .facts {
+    margin: 0;
     padding: 0;
     list-style: none;
     color: var(--text-muted);
     line-height: 1.5;
+  }
+  .facts.after {
+    margin-top: 0.5rem;
+  }
+  .stop {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.7rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--well-face);
+    font-size: 0.8rem;
+  }
+  h3 {
+    margin: 0;
+    color: var(--text);
+    font-size: 1rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  h3 span {
+    margin-right: 0.25rem;
+    color: var(--number);
+  }
+  .stop p {
+    margin: 0.1rem 0 0;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  .stop p.careful {
+    color: var(--warn);
   }
   nav {
     display: flex;

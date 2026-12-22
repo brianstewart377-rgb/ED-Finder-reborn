@@ -17,6 +17,7 @@ import {
   HAULER_HOLD_T,
   holdLine,
   isCovered,
+  isLongFlight,
   isHauler,
   typedFigures,
   countedIds,
@@ -25,6 +26,7 @@ import {
   fromArrival,
   isSplit,
   isStale,
+  lightSeconds,
   lightYears,
   groupTick,
   loadChoices,
@@ -53,9 +55,42 @@ import {
   tonnes,
   tripsText,
   shareDelivered,
+  shorterFlightsText,
 } from './haul';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
-import type { HaulTable } from '$lib/api/client';
+import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
+import type { HaulSellersAnswer, HaulTable } from '$lib/api/client';
+
+describe('a long flight in from the star', () => {
+  it('is long past 10,000 ls, and an unknown one is not called long or near', () => {
+    expect(isLongFlight(10_000)).toBe(false);
+    expect(isLongFlight(10_001)).toBe(true);
+    expect(isLongFlight(null)).toBe(false);
+    expect(fromArrival(undefined)).toContain('not known');
+  });
+
+  it('says what other stops would do about it, and nothing when none would', () => {
+    // The site's own answers (tests/test_haul_sellers.py).
+    const one = told.one_stop_more as unknown as HaulSellersAnswer;
+    expect(shorterFlightsText(one)).toBe(
+      'One more stop would avoid the 124,855 ls flight in, and all of them would be in Sol.',
+    );
+    const other = { ...one.shorter_flights!, stops: 1, furthest_ly: 83.57 };
+    expect(shorterFlightsText({ ...one, shorter_flights: other })).toBe(
+      'As many stops elsewhere would avoid the 124,855 ls flight in, and the furthest would be 83.6 ly away.',
+    );
+    expect(
+      shorterFlightsText({
+        ...one,
+        stops: [one.stops[0], one.stops[0], one.stops[0]],
+        shorter_flights: { ...other, stops: 2 },
+      }),
+    ).toMatch(/^Fewer stops elsewhere would avoid the 3 long flights in, /u);
+    expect(
+      shorterFlightsText(told.within_150 as unknown as HaulSellersAnswer),
+    ).toBeNull();
+  });
+});
 
 const utc = { locale: 'en-GB', timeZone: 'UTC' };
 const now = new Date('2025-04-11T15:00:00Z');
@@ -137,7 +172,8 @@ describe('the Haul page’s words and numbers', () => {
   it('says how far, how old and how big for where to buy', () => {
     expect(lightYears(0)).toBe('0 ly');
     expect(lightYears(82.54)).toBe('82.5 ly');
-    expect(fromArrival(null)).toBe('');
+    expect(fromArrival(null)).toBe('distance from the star not known');
+    expect(lightSeconds(null)).toBe('not known');
     expect(fromArrival(1234.4)).toBe('1,234 ls from the star');
     expect(padText('L')).toBe('large pad');
     expect(padText(null)).toBe('pad not known');

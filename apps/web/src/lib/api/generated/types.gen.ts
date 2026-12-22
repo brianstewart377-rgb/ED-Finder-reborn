@@ -2792,6 +2792,7 @@ export type HaulSellersAnswer = {
      * Stops
      */
     stops: Array<HaulStop>;
+    shorter_flights?: HaulShorterFlights | null;
     /**
      * Not Covered
      */
@@ -2814,6 +2815,27 @@ export type HaulSellersAnswer = {
     places?: {
         [key: string]: SystemPlace;
     };
+};
+
+/**
+ * HaulShorterFlights
+ *
+ * Stops that cover as much of every good with no flight in from the star longer than max_arrival_ls:
+ * one more of them, or as many but further away. "arrival" of that much finds them.
+ */
+export type HaulShorterFlights = {
+    /**
+     * Max Arrival Ls
+     */
+    max_arrival_ls: number;
+    /**
+     * Stops
+     */
+    stops: number;
+    /**
+     * Furthest Ly
+     */
+    furthest_ly: number;
 };
 
 /**

@@ -421,7 +421,7 @@
       padding-inline: 0.2rem;
     }
     .fit-load thead th {
-      font-size: 0.65rem;
+      font-size: 0.75rem;
     }
     .fit-load th[scope='row'] {
       padding-left: 0;

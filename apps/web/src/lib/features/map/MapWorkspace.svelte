@@ -81,6 +81,7 @@
   import {
     howMany,
     placeToBuyAt,
+    stopsAt,
     stopsOf,
     systemsToSee,
   } from '$lib/galaxy-map/where-to-buy';
@@ -1032,6 +1033,9 @@
                 system={pickedSystem}
                 from={measuredFrom}
                 facts={cardFacts}
+                stops={buying && on.buying
+                  ? stopsAt(buying, pickedSystem.id64)
+                  : []}
                 search={kept?.search ?? null}
                 haul={myColonies.every?.some(
                   (one) => one.id64 === pickedSystem.id64 && one.building > 0,
@@ -1205,9 +1209,11 @@
     position: absolute;
     top: 0.75rem;
     right: 0.75rem;
+    bottom: 0.75rem;
     left: 0.75rem;
     z-index: 3;
     display: flex;
+    align-items: flex-start;
     justify-content: flex-end;
     pointer-events: none;
   }
@@ -1249,8 +1255,10 @@
     }
     /* Under the middle, which is where the map puts the system. */
     .card-place {
-      top: auto;
+      /* Clear of the buttons that open the panel. */
+      top: 3.25rem;
       bottom: 0.5rem;
+      align-items: flex-end;
       right: 0.5rem;
       left: 0.5rem;
     }

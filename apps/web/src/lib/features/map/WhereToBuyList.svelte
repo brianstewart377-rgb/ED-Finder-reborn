@@ -16,7 +16,9 @@
     type StationToBuyAt,
     type WhereToBuy,
   } from '$lib/galaxy-map/where-to-buy';
+  import GoodsToBuy from '$lib/features/haul/GoodsToBuy.svelte';
   import { tonnes } from '$lib/features/haul/haul';
+  import LongFlight from '$lib/features/haul/LongFlight.svelte';
 
   let {
     buying,
@@ -64,7 +66,8 @@
   >
   <span class="system">{one.system}<CopyText text={one.system} /></span>
   <span class="where"
-    >{whereItIs(one)}<br /><span class:careful={one.old}
+    >{whereItIs(one)}
+    <LongFlight ls={one.arrivalLs} /><br /><span class:careful={one.old}
       >{marketAge(one, now)}</span
     >{#if !onMap(one)}<br />Not on the map: we do not know where it is{/if}</span
   >
@@ -77,15 +80,9 @@
         <span class="number" aria-hidden="true">{one.stop}</span>
         <div>
           {@render station(one)}
-          <ul class="goods" aria-label={`Buy at ${one.name}`}>
-            {#each one.goods as good (good.name)}
-              <li>
-                <span>{good.name}</span>
-                <b>{tonnes(good.tonnes)}</b>{#if good.short}
-                  <small>all it has</small>{/if}
-              </li>
-            {/each}
-          </ul>
+          <div class="goods">
+            <GoodsToBuy goods={one.goods} label={`Buy at ${one.name}`} />
+          </div>
         </div>
       </li>
     {/each}
@@ -213,25 +210,7 @@
     line-height: 1.45;
   }
   .goods {
-    margin-top: 0.3rem;
     font-size: 0.8rem;
-  }
-  .goods li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.4rem;
-    padding: 0.1rem 0;
-  }
-  .goods b {
-    margin-left: auto;
-    color: var(--number);
-    font-variant-numeric: tabular-nums;
-  }
-  .goods small {
-    flex-basis: 100%;
-    color: var(--warn);
-    text-align: right;
   }
   details {
     color: var(--text-muted);

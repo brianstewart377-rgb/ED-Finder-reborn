@@ -27,6 +27,7 @@ import {
 } from './__fixtures__/real-sites';
 import { goto } from '$app/navigation';
 import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
+import { rememberedOptions } from './haul';
 import { forgetStations, keptStations } from './kept-stations';
 import WhereToBuy from './WhereToBuyTestHost.svelte';
 
@@ -735,7 +736,7 @@ describe('where to buy', () => {
       );
     }
     // The station with too little for all of it is marked, the other is not.
-    const chips = [...inReach.querySelectorAll('.chip')];
+    const chips = [...inReach.querySelectorAll('.seller')];
     expect(chips.map((chip) => chip.classList.contains('short'))).toEqual([
       false,
       true,
@@ -749,7 +750,7 @@ describe('where to buy', () => {
     const none = screen.getByTestId(`haul-elsewhere-${nowhere.symbol}`);
     expect(none).toHaveTextContent('81 t');
     expect(none).toHaveTextContent('No station within 500 ly sells it');
-    expect(none.querySelector('.chip')).toBeNull();
+    expect(none.querySelector('.seller')).toBeNull();
   });
 
   it('still says where each good can be had when no station in reach sells anything', async () => {
@@ -965,6 +966,162 @@ describe('where to buy', () => {
     expect(await screen.findByTestId('haul-where-problem')).toHaveTextContent(
       'The site could not be reached. Try again in a minute.',
     );
+  });
+});
+
+describe('a long flight in from the star', () => {
+  // The site's own answers, looked for around Sol among real stations
+  // (tests/test_haul_sellers.py holds the file to the code).
+  const four = told.within_150 as unknown as HaulSellersAnswer;
+  const one = told.one_stop_more as unknown as HaulSellersAnswer;
+  const taken = told.one_stop_more_taken as unknown as HaulSellersAnswer;
+  const needsOf = (found: HaulSellersAnswer, more = 0): HaulTable => ({
+    ...needs,
+    goods: found.goods.map((good) => ({
+      symbol: good.symbol,
+      name: good.name,
+      required: good.to_buy + more,
+      provided: 0,
+      left: good.to_buy + more,
+      carrier: null,
+      to_buy: good.to_buy + more,
+    })),
+  });
+  const far = (station: HaulOffer) =>
+    (station.distance_to_arrival_ls ?? 0) > 10_000;
+  const marks = (within: Element) =>
+    within.querySelectorAll('[data-long-flight]').length;
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    vi.mocked(api.getHaulSellers).mockResolvedValue(four);
+  });
+  afterEach(() => cleanup());
+
+  it('is marked wherever such a station is offered, and nowhere else', async () => {
+    const [good] = four.goods;
+    const [away] = four.stops.filter((stop) => far(stop.station));
+    vi.mocked(api.getHaulSellers).mockResolvedValue({
+      ...four,
+      elsewhere: [
+        {
+          symbol: good.symbol,
+          name: good.name,
+          tonnes: 10,
+          within_ly: 150,
+          sellers: [away, four.stops[0]].map(({ station }) => ({
+            station,
+            price: 1,
+            supply: 10,
+            enough: true,
+          })),
+        },
+      ],
+    });
+    render(WhereToBuy, { marketId: SITE, needs: needsOf(four) });
+    await findStations();
+    const stops = [...screen.getByTestId('haul-stops').children];
+    expect(stops.map(marks)).toEqual([0, 0, 0, 1]);
+    expect(stops[3]).toHaveTextContent('124,809 ls from the star');
+    // How old each stop's market is, too.
+    for (const stop of stops) expect(stop).toHaveTextContent(/Market .+ old/u);
+    const others = screen.getByTestId(`haul-elsewhere-${good.symbol}`);
+    expect([...others.querySelectorAll('.seller')].map(marks)).toEqual([1, 0]);
+    const rows = four.stations.map(({ station }) => station);
+    expect(rows.some(far)).toBe(true);
+    expect(rows.every(far)).toBe(false);
+    for (const station of rows)
+      expect(
+        marks(screen.getByTestId(`haul-station-${station.market_id}`)),
+      ).toBe(far(station) ? 1 : 0);
+    expect(marks(screen.getByTestId('haul-sellers'))).toBe(
+      four.goods
+        .flatMap((one) => one.sellers)
+        .filter(({ station }) => far(station)).length,
+    );
+    // Nothing would avoid it here, so nothing is offered.
+    expect(screen.queryByTestId('haul-shorter-flights')).toBeNull();
+  });
+
+  it('says when a station’s distance is not known, and does not call it near', async () => {
+    const [stop, ...rest] = four.stops;
+    const unknown = { ...stop.station, distance_to_arrival_ls: null };
+    vi.mocked(api.getHaulSellers).mockResolvedValue({
+      ...four,
+      stops: [{ ...stop, station: unknown }, ...rest],
+      stations: four.stations.map((row) =>
+        row.station.market_id === unknown.market_id
+          ? { ...row, station: unknown }
+          : row,
+      ),
+    });
+    render(WhereToBuy, { marketId: SITE, needs: needsOf(four) });
+    await findStations();
+    expect(screen.getByTestId('haul-stops').children[0]).toHaveTextContent(
+      'distance from the star not known',
+    );
+    expect(
+      screen.getByTestId(`haul-station-${unknown.market_id}`),
+    ).toHaveTextContent('not known');
+  });
+
+  it('offers the stops that avoid it in one press, for this search only', async () => {
+    vi.mocked(api.getHaulSellers).mockResolvedValue(one);
+    render(WhereToBuy, { marketId: SITE, needs: needsOf(one) });
+    await fireEvent.click(screen.getByTestId('haul-pad-L'));
+    await fireEvent.click(screen.getByTestId('haul-reach-150'));
+    await findStations();
+    const offered = screen.getByTestId('haul-shorter-flights');
+    expect(offered).toHaveTextContent(
+      'One more stop would avoid the 124,855 ls flight in, and all of them would be in Sol.',
+    );
+    vi.mocked(api.getHaulSellers).mockResolvedValue(taken);
+    await fireEvent.click(
+      within(offered).getByRole('button', {
+        name: 'Show stops up to 10,000 ls',
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('haul-shorter-flights')).toBeNull(),
+    );
+    // As the answer was looked for, Sol and all, and with the limit.
+    expect(api.getHaulSellers).toHaveBeenLastCalledWith(SITE, {
+      pad: 'L',
+      reach: 150,
+      cheapestFirst: false,
+      hideOld: false,
+      onlyEnough: false,
+      noSurface: false,
+      maxArrivalLs: 10_000,
+      nearId64: one.near_id64,
+    });
+    expect(screen.getByTestId('haul-stops').children).toHaveLength(2);
+    expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
+      'within 10,000 ls of the star',
+    );
+    expect(marks(screen.getByTestId('haul-stops'))).toBe(0);
+    // The keyboard goes on from the new stops, and the box says the limit.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: 'Fewest stops' }),
+      ).toHaveFocus(),
+    );
+    expect(screen.getByTestId('haul-arrival')).toHaveValue('10000');
+    expect(rememberedOptions().maxArrivalLs).toBeNull();
+    expect(rememberedOptions().reach).toBe(150);
+  });
+
+  it('does not offer them once what is needed has changed', async () => {
+    vi.mocked(api.getHaulSellers).mockResolvedValue(one);
+    const { rerender } = render(WhereToBuy, {
+      marketId: SITE,
+      needs: needsOf(one),
+    });
+    await findStations();
+    expect(screen.getByTestId('haul-shorter-flights')).toBeTruthy();
+    await rerender({ marketId: SITE, needs: needsOf(one, 5) });
+    expect(screen.getByTestId('haul-where-stale')).toBeTruthy();
+    expect(screen.queryByTestId('haul-shorter-flights')).toBeNull();
   });
 });
 

@@ -1764,12 +1764,54 @@ describe('Where to buy on the map', () => {
     );
     expect(map.getSelection()?.id64).toBe(third.system_id64);
     const shown = await card(third.system_name!);
-    expect(shown).toHaveTextContent('Stop 3:');
+    expect(shown).toHaveTextContent('Stop 3');
     expect(shown).toHaveTextContent('Fruit and Vegetables 51 t');
     expect(shown).toHaveTextContent(/ ly from Sol/u);
     expect(address()).toBe(`/map?buy=${SITE}`);
     expect(api.getSystem).not.toHaveBeenCalled();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+  });
+
+  it('says which stop is a long flight from its star, and lists five of its goods until the rest are asked for', async () => {
+    aMember();
+    hand();
+    open(`/map?buy=${SITE}`);
+    await theMap();
+    await waitFor(() => expect(stops()).toBeVisible());
+    const { station, goods } = FAR.stops[3];
+    expect(station.distance_to_arrival_ls).toBe(124_809);
+    expect(goods).toHaveLength(9);
+    // In the list: that stop alone, with all nine.
+    expect(stops().querySelectorAll('[data-long-flight]')).toHaveLength(1);
+    expect(stop(4)).toHaveTextContent('124,809 ls');
+    expect(stop(4)).toHaveTextContent('A long flight in');
+    expect(within(stop(4)).getAllByRole('listitem')).toHaveLength(9);
+
+    await fireEvent.click(
+      stop(4).querySelector<HTMLElement>('[data-map-pick]')!,
+    );
+    // Found by what they are marked with: a search by role takes long here.
+    const here = (await card(station.system_name!)).querySelector(
+      '[data-card-stop="4"]',
+    )!;
+    expect(here.querySelector('[data-long-flight]')).toBeVisible();
+    expect(here).toHaveTextContent('124,809 ls from the star');
+    const buy = () =>
+      [...here.querySelectorAll('li')].map((good) =>
+        good.textContent!.replace(/\s+/gu, ' ').trim(),
+      );
+    const lines = goods.map(
+      (good) => `${good.name} ${good.tonnes.toLocaleString()} t`,
+    );
+    expect(buy()).toEqual(lines.slice(0, 5));
+    const more = here.querySelector('[data-more-goods]')!;
+    expect(more).toHaveTextContent('and 4 more');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(more);
+    expect(buy()).toEqual(lines);
+    expect(more).toHaveTextContent('Show fewer');
+    await fireEvent.click(more);
+    expect(buy()).toHaveLength(5);
   });
 
   it('is on when it comes from Haul, though it was left off, and stays off after that', async () => {
