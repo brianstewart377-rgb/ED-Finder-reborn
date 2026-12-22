@@ -2084,6 +2084,76 @@ export type HaulCarrier = {
 };
 
 /**
+ * HaulCarrierJump
+ *
+ * A jump that was asked for. Not that it was made.
+ */
+export type HaulCarrierJump = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Leaves At
+     */
+    leaves_at: string;
+};
+
+/**
+ * HaulCarrierPlace
+ */
+export type HaulCarrierPlace = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign: string;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    place?: SystemPlace | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly?: number | null;
+    jump?: HaulCarrierJump | null;
+};
+
+/**
+ * HaulCarriersAnswer
+ */
+export type HaulCarriersAnswer = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Carriers
+     */
+    carriers: Array<HaulCarrierPlace>;
+};
+
+/**
  * HaulClaim
  *
  * A system the member has claimed, and which of their commanders did.
@@ -2928,6 +2998,156 @@ export type JournalSystemsHistory = {
     bodies_on_record: {
         [key: string]: number;
     };
+};
+
+/**
+ * JournalTrip
+ */
+export type JournalTrip = {
+    /**
+     * Trip Id
+     */
+    trip_id: string;
+    /**
+     * Commander Id
+     */
+    commander_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day: string | null;
+};
+
+/**
+ * JournalTripDays
+ */
+export type JournalTripDays = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day?: string | null;
+};
+
+/**
+ * JournalTripFlown
+ */
+export type JournalTripFlown = {
+    trip: JournalTrip;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
+    /**
+     * Jumps
+     */
+    jumps: number;
+    /**
+     * Light Years
+     */
+    light_years: number;
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Bodies Scanned
+     */
+    bodies_scanned: number;
+    /**
+     * First Discoveries
+     */
+    first_discoveries: number;
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Earned Cr
+     */
+    earned_cr: number;
+    /**
+     * Route
+     */
+    route: Array<JournalTripStop>;
+    /**
+     * One In
+     */
+    one_in: number;
+};
+
+/**
+ * JournalTripNew
+ */
+export type JournalTripNew = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * First Day
+     */
+    first_day: string;
+    /**
+     * Last Day
+     */
+    last_day?: string | null;
+    /**
+     * Commander Id
+     */
+    commander_id: string;
+};
+
+/**
+ * JournalTripStop
+ */
+export type JournalTripStop = {
+    /**
+     * System Id64
+     */
+    system_id64: string | null;
+    /**
+     * System Name
+     */
+    system_name: string | null;
+    /**
+     * At
+     */
+    at: string | null;
+    position: JournalFlightPosition | null;
+    /**
+     * Joined
+     */
+    joined: boolean;
+};
+
+/**
+ * JournalTrips
+ */
+export type JournalTrips = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Trips
+     */
+    trips: Array<JournalTrip>;
 };
 
 /**
@@ -6883,6 +7103,156 @@ export type WithdrawJournalGalaxyContributionResponses = {
 
 export type WithdrawJournalGalaxyContributionResponse = WithdrawJournalGalaxyContributionResponses[keyof WithdrawJournalGalaxyContributionResponses];
 
+export type GetJournalTripsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Commander Id
+         */
+        commander_id: string;
+    };
+    url: '/api/v1/journal/trips';
+};
+
+export type GetJournalTripsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalTripsError = GetJournalTripsErrors[keyof GetJournalTripsErrors];
+
+export type GetJournalTripsResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalTrips;
+};
+
+export type GetJournalTripsResponse = GetJournalTripsResponses[keyof GetJournalTripsResponses];
+
+export type AddJournalTripData = {
+    body: JournalTripNew;
+    path?: never;
+    query?: never;
+    url: '/api/v1/journal/trips';
+};
+
+export type AddJournalTripErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddJournalTripError = AddJournalTripErrors[keyof AddJournalTripErrors];
+
+export type AddJournalTripResponses = {
+    /**
+     * Successful Response
+     */
+    201: JournalTrip;
+};
+
+export type AddJournalTripResponse = AddJournalTripResponses[keyof AddJournalTripResponses];
+
+export type RemoveJournalTripData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/journal/trips/{trip_id}';
+};
+
+export type RemoveJournalTripErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveJournalTripError = RemoveJournalTripErrors[keyof RemoveJournalTripErrors];
+
+export type RemoveJournalTripResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveJournalTripResponse = RemoveJournalTripResponses[keyof RemoveJournalTripResponses];
+
+export type GetJournalTripData = {
+    body?: never;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: {
+        /**
+         * Time Zone
+         */
+        time_zone?: string;
+    };
+    url: '/api/v1/journal/trips/{trip_id}';
+};
+
+export type GetJournalTripErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalTripError = GetJournalTripErrors[keyof GetJournalTripErrors];
+
+export type GetJournalTripResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalTripFlown;
+};
+
+export type GetJournalTripResponse = GetJournalTripResponses[keyof GetJournalTripResponses];
+
+export type ChangeJournalTripData = {
+    body: JournalTripDays;
+    path: {
+        /**
+         * Trip Id
+         */
+        trip_id: string;
+    };
+    query?: never;
+    url: '/api/v1/journal/trips/{trip_id}';
+};
+
+export type ChangeJournalTripErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChangeJournalTripError = ChangeJournalTripErrors[keyof ChangeJournalTripErrors];
+
+export type ChangeJournalTripResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalTrip;
+};
+
+export type ChangeJournalTripResponse = ChangeJournalTripResponses[keyof ChangeJournalTripResponses];
+
 export type ListPluginKeysData = {
     body?: never;
     path?: never;
@@ -7204,6 +7574,38 @@ export type GetHaulColoniesResponses = {
 };
 
 export type GetHaulColoniesResponse = GetHaulColoniesResponses[keyof GetHaulColoniesResponses];
+
+export type GetHaulCarriersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * To
+         *
+         * A system's number, to say how far each carrier is from it
+         */
+        to?: string | null;
+    };
+    url: '/api/v1/haul/carriers';
+};
+
+export type GetHaulCarriersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulCarriersError = GetHaulCarriersErrors[keyof GetHaulCarriersErrors];
+
+export type GetHaulCarriersResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulCarriersAnswer;
+};
+
+export type GetHaulCarriersResponse = GetHaulCarriersResponses[keyof GetHaulCarriersResponses];
 
 export type GetHaulSellersData = {
     body?: never;

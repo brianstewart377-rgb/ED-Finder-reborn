@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import keys
+from edfinder_api.haul import carrier_place, keys
 from edfinder_api.journal import store
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
 from edfinder_api.journal.event_contract import EXPLORATION_KINDS
@@ -154,6 +154,8 @@ async def send_plugin_journal(
                 except store.JournalQuotaExceededError as full:
                     raise HTTPException(429, "That is all ED-Finder takes in a day; the rest can follow") from full
                 kept, repeated = counts.events_inserted, counts.duplicates_skipped
+                # A carrier the member was aboard has arrived somewhere.
+                await carrier_place.take_arrivals(conn, account, events)
     if reasons:
         log.info("Plugin journal: %d of %d lines were not taken", len(reasons), len(body.events))
     return PluginJournalReceipt(received=len(body.events), kept=kept, repeated=repeated,

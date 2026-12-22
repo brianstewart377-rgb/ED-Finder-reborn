@@ -1,16 +1,25 @@
 <script lang="ts">
-  // What is in the page's "Your carrier" panel: the three ways to tell Haul
-  // what is on a carrier. Each is a job done once or now and then, so they are
+  // What is in the page's "Your carrier" panel: where it is, and the three ways
+  // to tell Haul what is on it. Each is a job done once or now and then, so they are
   // kept off the page, whose Carrier button says how things stand.
-  import type { CarrierLinkAnswer, HaulGood } from '$lib/api/client';
+  import type {
+    CarrierLinkAnswer,
+    HaulCarriersAnswer,
+    HaulGood,
+  } from '$lib/api/client';
   import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
+  import CarrierWhere from './CarrierWhere.svelte';
 
   let {
     goods,
     seen,
     link = $bindable(null),
     failed = $bindable(false),
+    carriers,
+    carriersFailed,
+    haulingTo,
+    oncarriers,
     onreturned,
     onsaved,
   }: {
@@ -21,12 +30,26 @@
     seen: boolean;
     link?: CarrierLinkAnswer | null;
     failed?: boolean;
+    /** Where the member's carriers are, or null until the site has said. */
+    carriers: HaulCarriersAnswer | null;
+    carriersFailed: boolean;
+    /** The name of the system the page is on. */
+    haulingTo: string | null;
+    /** Ask where they are again. */
+    oncarriers: () => void;
     onreturned: () => void;
     onsaved: () => void | Promise<void>;
   } = $props();
 </script>
 
 <div class="carrier-ways">
+  <CarrierWhere
+    answer={carriers}
+    failed={carriersFailed}
+    {haulingTo}
+    onretry={oncarriers}
+  />
+  <p class="ways">Tell Haul what is on it in any one of these ways:</p>
   <CarrierLinkBox bind:answer={link} bind:failed {onreturned} />
   <section data-testid="haul-carrier-edmc">
     <h3>From EDMC</h3>
@@ -58,8 +81,12 @@
     display: grid;
     gap: 0.75rem;
   }
-  /* Three ways, each on a plate of its own. */
-  .carrier-ways > :global(*) {
+  .ways {
+    margin-top: 0.4rem;
+    color: var(--text-muted);
+  }
+  /* Where it is, and the three ways, each on a plate of its own. */
+  .carrier-ways > :global(section) {
     padding: 0.85rem 1rem 1rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);

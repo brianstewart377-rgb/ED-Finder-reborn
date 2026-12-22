@@ -72,6 +72,30 @@ and the page starts from the one who moved last; unticked, none is sent and all
 are forgotten. If the plugin is on a second PC with the box ticked there, that PC
 goes on sending.
 
+## Tell ED-Finder where your fleet carrier is
+
+ED-Finder's Haul page and map can show which system your carrier is in, and how
+far it is from where you are hauling to. When you dock at your own carrier, or
+start the game docked there, ED-Finder knows it from the docking, which Haul
+gets anyway. When the carrier jumps without you, it does not, unless you switch
+this on:
+
+1. In EDMC open **File → Settings** and the **ED-Finder** tab.
+2. Tick **Tell ED-Finder where my fleet carrier is** and press **OK**.
+3. For where it is now, press **Send past journals**, or start the game again.
+
+- **What is sent:** the carrier's number, the system it is in and the time, when
+  the game starts and when the carrier arrives somewhere. And the jumps you ask
+  for (where to, and when it leaves) or call off. With your commander's Frontier
+  ID. A squadron's carrier is never sent.
+- **Who sees it:** Only you can see it, signed in to ED-Finder. The site keeps
+  the latest for each carrier and nothing older.
+- **How to stop:** untick the box and press **OK**. Nothing more is sent. The
+  last place stays, until you next dock at the carrier.
+
+The box is for every commander you play on this PC. ED-Finder knows a carrier as
+yours once you have opened Carrier Management in the game with EDMC running.
+
 ## Your next exobiology target
 
 EDMC's main window can show the best system near you to look for Stratum
@@ -162,8 +186,10 @@ two. From the game's Commander and LoadGame
 events only the time and the Frontier ID are sent, not your credits, ship or
 name. At the start of a session it sends whether you are docked, and where if you
 are. A docking names the station and its system: Haul needs that to know which
-site you are at. Which system you are in otherwise, and your exploration, are
-sent only if you switch them on, as above. Nothing is sent from the game's beta.
+site you are at. At your own fleet carrier it tells ED-Finder where the carrier
+is too. Which system you are in otherwise, where your carrier is when you are not
+docked at it, and your exploration, are sent only if you switch them on, as
+above. Nothing is sent from the game's beta.
 
 ### The goods on your fleet carrier
 

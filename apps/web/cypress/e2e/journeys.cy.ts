@@ -1399,6 +1399,27 @@ function aMemberOpensHaul(): void {
   cy.intercept('GET', '/api/v1/haul/carrier-link', {
     fixture: 'journeys/haul/carrier-link.json',
   });
+  // One of the two carriers, last seen in a system of the game's own journal
+  // line (tests/fixtures/haul/eddi-carrier-whereabouts.jsonl).
+  cy.intercept('GET', '/api/v1/haul/carriers*', {
+    ready: true,
+    carriers: [
+      {
+        carrier_id: '3700000011',
+        callsign: 'ABC-011',
+        commander_name: 'Test Commander One',
+        system_id64: '1694121347427',
+        system_name: 'HR 3635',
+        seen_at: new Date(AN_HOUR_AFTER - 2 * 3_600_000).toISOString(),
+        distance_ly: 612.4,
+        jump: {
+          system_id64: '3932277478106',
+          system_name: 'Shinrarta Dezhra',
+          leaves_at: new Date(AN_HOUR_AFTER + 900_000).toISOString(),
+        },
+      },
+    ],
+  });
   // Only the date is held: the page's own timers run as usual.
   cy.clock(AN_HOUR_AFTER, ['Date']);
   // The address Haul had until December 2026, which every member's EDMC
@@ -1652,6 +1673,10 @@ describe('What a member does on the Haul page', () => {
       .should('contain.text', 'Carrier: updated')
       .click();
     cy.get(panel).should('be.visible').contains('Your carrier');
+    cy.get('[data-testid=haul-carrier-where]')
+      .should('contain.text', 'HR 3635')
+      .and('contain.text', 'seen 2 hours ago')
+      .and('contain.text', 'Jumping to Shinrarta Dezhra at');
     // It keeps to the right: the names of the goods stay in view.
     cy.get(panel).should(($panel) => {
       const box = $panel[0].getBoundingClientRect();
@@ -2014,6 +2039,20 @@ describe('What a member does on the Map page', () => {
       request.reply({ sync_key: key, watchlist: [] });
     });
     aMembersNotes();
+    cy.intercept('GET', '/api/v1/haul/carriers*', {
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '3700000007',
+          callsign: 'AAA-000',
+          commander_name: 'Test Pilot',
+          system_id64: String(first.id64),
+          system_name: first.name,
+          seen_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+          place: { x: first.x, y: first.y, z: first.z },
+        },
+      ],
+    });
   }
 
   // fixtures/journeys/flight-log.json is what the site's own code says of a
@@ -2043,6 +2082,19 @@ describe('What a member does on the Map page', () => {
           const { pathname, searchParams } = new URL(request.url);
           const whose = searchParams.get('commander_id')!;
           request.reply(story.day[whose][pathname.split('/').pop()!]);
+        });
+      });
+      // The same flight's two trips, one inside the other
+      // (tests/test_journal_trips.py holds this file to the code).
+      cy.fixture('journeys/trips.json').then((named) => {
+        cy.intercept('GET', '/api/v1/journal/trips?*', (request) => {
+          const whose = new URL(request.url).searchParams.get('commander_id')!;
+          request.reply(named.trips[whose]);
+        });
+        cy.intercept('GET', /\/journal\/trips\/[0-9a-f-]{36}/u, (request) => {
+          request.reply(
+            named.trip[new URL(request.url).pathname.split('/').pop()!],
+          );
         });
       });
       cy.visit('/map', {
@@ -2090,9 +2142,29 @@ describe('What a member does on the Map page', () => {
         .contains('a', 'System page')
         .should('have.attr', 'href', '/system?system=630496135763');
       if (width < 900) openLog();
+
+      // Naming a trip from the day, and one that is there already.
+      cy.contains('button', 'Start a trip here').click();
+      cy.get('[data-trip-form]').should('be.visible');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('[data-trip-form] button', 'Cancel').click();
+      cy.contains('[data-flight-trip]', 'Carina, the long way').click();
+      cy.get('[data-trip-sums]')
+        .should('contain.text', '329')
+        .and('contain.text', 'First discoveries');
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('button', 'All trips').click();
+      cy.get('[data-trip]').should('have.length', 2);
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.contains('.kit-switch-row button', 'Days').click();
+      cy.get('[data-flight-sums]').should('contain.text', '72.9 M');
+
       cy.get('[data-flight-commander]').select('Second Pilot');
       cy.get('[data-flight-date]').should('contain.text', '30 Nov 2026');
-      cy.location('search').should('eq', '?log=2026-12-20');
+      cy.location('search').should('eq', '?log=latest');
     });
   }
 
@@ -2146,6 +2218,7 @@ describe('What a member does on the Map page', () => {
       cy.contains('[data-map-pick]', first.name).click();
       cy.get('[data-map-card]').within(() => {
         cy.contains('Your colony');
+        cy.contains('Your carrier · AAA-000, Test Pilot · seen 2 hours ago');
         cy.contains('a', 'Haul').should(
           'have.attr',
           'href',

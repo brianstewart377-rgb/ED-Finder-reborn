@@ -6,9 +6,10 @@ samples and sales are lines the game wrote, CHANGED to these places and times
 (tests/helpers/my_journal.py). There is no real jump in this repo, so a jump
 here is PUT TOGETHER: the fields the game writes, between two real systems.
 
-``read_day`` and ``read_days`` read the lines as the site does, without a
-database: the choosing that journal/flight_log.py leaves to PostgreSQL is
-written a second time here. tests/test_flight_log_database.py holds the two
+``read_day``, ``read_days`` and ``read_trip`` read the lines as the site does,
+without a database: the choosing that journal/flight_log.py and
+journal/trips.py leave to PostgreSQL is written a second time here.
+tests/test_flight_log_database.py and tests/test_journal_trips.py hold them
 together.
 """
 from __future__ import annotations
@@ -19,7 +20,8 @@ import uuid
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from edfinder_api.journal import flight_log
+from edfinder_api.exobiology.my_samples import SALES, sale_income
+from edfinder_api.journal import flight_log, trips
 from tests.helpers import exobiology_systems as galaxy, my_journal as j
 
 SYSTEMS = galaxy.records()
@@ -145,3 +147,31 @@ def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
             (one["system_id64"], one["body_id"]) for one in earlier if one["event_type"] == "Scan"))
     flight_log.fill_in(stops, known({stop.system_id64 or "" for stop in stops}))
     return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops)}
+
+
+def read_trip(lines: list[dict[str, Any]], first_day: str, last_day: str | None = None, zone: str = "UTC",
+              ) -> dict[str, Any]:
+    """What ``trips.one_trip`` gives for these journals, but whose it is."""
+    every = rows(lines)
+    on_it = [one for one in every if first_day <= local_day(one, zone).isoformat() <= (last_day or "9999")]
+    jumps = [one for one in on_it if one["event_type"] in flight_log.JUMPS]
+    before = [one for one in every if one["event_type"] in flight_log.JUMPS
+              and jumps and one["event_timestamp"] < jumps[0]["event_timestamp"]]
+    scans = [one for one in on_it if one["event_type"] == "Scan" and {"StarType", "PlanetClass"} & set(one["payload"])]
+
+    def body(row: dict[str, Any]) -> tuple[str, str]:
+        return row["system_id64"], row["body_id"]
+
+    known = {body(one) for one in every if one["event_type"] == "Scan" and on_it
+             and one["event_timestamp"] < on_it[0]["event_timestamp"]}
+    new = {body(one) for one in scans
+           if one["payload"].get("WasDiscovered") is False and one["payload"].get("WasMapped") is not True}
+    return {
+        "time_zone": zone,
+        **trips.sums_from(jumps, before[-1] if before else None),
+        "bodies_scanned": len({body(one) for one in scans}),
+        "first_discoveries": len(new - known),
+        "samples": sum(one["event_type"] == "ScanOrganic" and one["payload"]["ScanType"] == "Analyse"
+                       for one in on_it),
+        "earned_cr": sum(sale_income(one["event_type"], one["payload"]) for one in on_it if one["event_type"] in SALES),
+    }

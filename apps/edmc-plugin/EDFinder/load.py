@@ -33,6 +33,13 @@ fleet carrier's jump with you aboard, and at the start of a session. The site
 keeps the latest for each commander and nothing older, for you alone; untick
 the box and it is told to forget them.
 
+And only if you tick "Tell ED-Finder where my fleet carrier is" in the settings
+(it is not ticked to start with): the lines listed in ``CARRIER_WHERE``, cut down
+to the carrier's number, the system and the times. They say which system your
+carrier is in, when the game starts and when the carrier arrives, and which jump
+you have asked for or called off. The site keeps the latest for each carrier, for
+you alone.
+
 And only if you tick "Send my exploration to ED-Finder" in the settings (it is
 not ticked to start with): the lines listed in ``EXPLORED``, which are your
 jumps, scans, mapping, samples, sales of scans and samples, and deaths. Of each
@@ -72,7 +79,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -88,6 +95,9 @@ PLACE_SETTING = "edfinder_plugin_tell_system"
 # Whether the site may still hold a system this plugin sent: YES from the
 # moment the box is ticked until the site has said that it has forgotten.
 PLACE_HELD_SETTING = "edfinder_plugin_system_held"
+# Whether the member has ticked "Tell ED-Finder where my fleet carrier is": YES,
+# or anything else (nothing, to start with) for no.
+CARRIER_SETTING = "edfinder_plugin_tell_carrier"
 # Whether the member has ticked "Send my exploration to ED-Finder": YES, or
 # anything else (nothing, to start with) for no.
 EXPLORE_SETTING = "edfinder_plugin_send_exploration"
@@ -117,6 +127,9 @@ KINDS = frozenset({
     "CapiFleetCarrier",
 })
 CAPI_CARRIER = "CapiFleetCarrier"
+# These go to the same address, but only when the member has chosen that. The
+# site's list has them too.
+CARRIER_WHERE = frozenset({"CarrierLocation", "CarrierJumpRequest", "CarrierJumpCancelled"})
 
 # The exploration lines, sent only when the member has chosen that, and the
 # fields sent of each. The same fields as the Account page's upload sends
@@ -215,6 +228,9 @@ SLIM = {
     # A Location line also carries the system's factions, economies and position:
     # only what says where the ship is docked is sent.
     "Location": ("timestamp", "event", "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
+    "CarrierLocation": ("timestamp", "event", "CarrierID", "StarSystem", "SystemAddress"),
+    "CarrierJumpRequest": ("timestamp", "event", "CarrierID", "SystemName", "SystemAddress", "DepartureTime"),
+    "CarrierJumpCancelled": ("timestamp", "event", "CarrierID"),
 }
 # A ship that is not docked: that alone, and not which system it is in, which is
 # for the member to choose (PlaceChoice).
@@ -223,7 +239,8 @@ SLIM_NOT_DOCKED = ("timestamp", "event", "Docked")
 
 def slim(entry: dict) -> dict:
     """The entry as it is sent: Commander and LoadGame cut down to who and when,
-    Location to where the ship is docked."""
+    Location to where the ship is docked, and a carrier's lines to where it is and
+    where it is to go."""
     keep = SLIM.get(entry.get("event"))
     if keep is None:
         return entry
@@ -722,6 +739,27 @@ class PlaceChoice:
             self.config().set(PLACE_HELD_SETTING, "")
 
 
+def about_my_carrier(entry: dict) -> bool:
+    """A line that says where the member's own fleet carrier is or is to go. The
+    game writes the same lines for a squadron's carrier, which is not theirs."""
+    return entry.get("event") in CARRIER_WHERE and entry.get("CarrierType", "FleetCarrier") == "FleetCarrier"
+
+
+class CarrierChoice:
+    """The member's choice to tell ED-Finder where their fleet carrier is, as
+    EDMC keeps it on this PC, for every commander played on it. Off until the
+    box is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(CARRIER_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        self.config().set(CARRIER_SETTING, YES if on else "")
+
+
 class Sender:
     """Sends queued events to ED-Finder on its own thread.
 
@@ -739,11 +777,16 @@ class Sender:
     Exploration goes the same way, only while ``explore`` says so; with no
     ``explore`` it never does. It has a queue of its own, one batch a round,
     so that a member's whole past never holds up Haul's events.
+
+    Where the member's carrier is goes with Haul's events, but only while
+    ``carrier`` says so; with no ``carrier`` it never does.
     """
 
     def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
                  tell: Callable[[str], None], choice: Optional[PlaceChoice] = None,
-                 clock: Callable[[], float] = time.monotonic, explore: Optional[ExploreChoice] = None):
+                 clock: Callable[[], float] = time.monotonic, explore: Optional[ExploreChoice] = None,
+                 carrier: Optional[CarrierChoice] = None):
+        self.carrier = carrier
         self.post = post
         self.settings = settings
         self.tell = tell
@@ -811,7 +854,18 @@ class Sender:
         self.explore_problem = None
         self.explore_no_address = False
         self.exploring()
+        self.telling_carrier()
         self.wake.set()
+
+    def telling_carrier(self) -> bool:
+        """Whether the member has chosen to tell where their carrier is. When
+        not, what was waiting to say so is thrown away."""
+        if self.carrier is not None and self.carrier.on():
+            return True
+        with self.lock:
+            if any(item[2].get("event") in CARRIER_WHERE for item in self.items):
+                self.items = deque(item for item in self.items if item[2].get("event") not in CARRIER_WHERE)
+        return False
 
     def exploring(self) -> bool:
         """Whether the member has chosen to send their exploration. When not,
@@ -1221,7 +1275,8 @@ class Reader:
         if kind in ("Commander", "LoadGame") and isinstance(entry.get("FID"), str):
             self.fid = entry["FID"]
         queued = False
-        if kind in KINDS and self.fid and FID.fullmatch(self.fid):
+        wanted = kind in KINDS or (about_my_carrier(entry) and self.sender.telling_carrier())
+        if wanted and self.fid and FID.fullmatch(self.fid):
             self.sender.add(self.fid, slim(entry), self.docked)
             queued = True
         if self.live and self.fid and FID.fullmatch(self.fid):
@@ -1898,6 +1953,10 @@ def _explore_choice() -> ExploreChoice:
     return ExploreChoice(_config)
 
 
+def _carrier_choice() -> CarrierChoice:
+    return CarrierChoice(_config)
+
+
 def _target_choice() -> TargetChoice:
     return TargetChoice(_config)
 
@@ -2033,7 +2092,8 @@ def _journal_folder() -> Optional[Path]:
 
 def plugin_start3(plugin_dir: str) -> str:
     global _sender, _watcher, _follower, _target
-    _sender = Sender(_post, _settings, _tell, _choice(), explore=_explore_choice())
+    _sender = Sender(_post, _settings, _tell, _choice(), explore=_explore_choice(),
+                     carrier=_carrier_choice())
     _watcher = Watcher()
     _follower = Follower(_journal_folder, _sender)
     _target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice())
@@ -2111,6 +2171,13 @@ TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
     "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press OK: "
     "ED-Finder then forgets it.")
+TELL_CARRIER = "Tell ED-Finder where my fleet carrier is"
+TELL_CARRIER_MEANS = (
+    "Sends which system your fleet carrier is in, when the game starts and when the carrier arrives somewhere, and the "
+    "jumps you ask for or call off, for every commander you play on this PC. ED-Finder's Haul page and map show it. It "
+    "keeps the latest only, and only you can see it. For where it is now, press OK and then \"Send past journals\". To "
+    "stop, untick this and press OK: nothing more is sent, and the last place stays. Without this, ED-Finder knows "
+    "only where the carrier was when you last docked at it.")
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
     "Sends your jumps, scans, mapping, samples, your sales of scans and samples, and your deaths, every couple of "
@@ -2150,32 +2217,37 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         row=3, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 0))
     nb.Label(frame, text=TELL_PLACE_MEANS, justify=tk.LEFT, wraplength=520).grid(
         row=4, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    _ui["carrier_var"] = tk.IntVar(value=1 if _carrier_choice().on() else 0)
+    nb.Checkbutton(frame, text=TELL_CARRIER, variable=_ui["carrier_var"]).grid(
+        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+    nb.Label(frame, text=TELL_CARRIER_MEANS, justify=tk.LEFT, wraplength=520).grid(
+        row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["explore_var"] = tk.IntVar(value=1 if _explore_choice().on() else 0)
     nb.Checkbutton(frame, text=SEND_EXPLORATION, variable=_ui["explore_var"]).grid(
-        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(frame, text=SEND_EXPLORATION_MEANS, justify=tk.LEFT, wraplength=520).grid(
-        row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+        row=8, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     target = _target_choice()
     _ui["target_var"] = tk.IntVar(value=1 if target.on() else 0)
     _ui["range_var"] = tk.StringVar(value=target.typed(RANGE_SETTING))
     _ui["distance_var"] = tk.StringVar(value=target.typed(DISTANCE_SETTING))
     nb.Checkbutton(frame, text=SHOW_TARGET, variable=_ui["target_var"]).grid(
-        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+        row=9, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(frame, text=SHOW_TARGET_MEANS, justify=tk.LEFT, wraplength=520).grid(
-        row=8, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
-    nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=9, column=0, sticky=tk.W, padx=10)
-    nb.EntryMenu(frame, textvariable=_ui["range_var"]).grid(row=9, column=1, sticky=tk.EW, padx=10)
+        row=10, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=11, column=0, sticky=tk.W, padx=10)
+    nb.EntryMenu(frame, textvariable=_ui["range_var"]).grid(row=11, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="Look within, ly (empty: %d, at most %d)" % (DISTANCE_USUAL, DISTANCE_MAX)).grid(
-        row=10, column=0, sticky=tk.W, padx=10)
-    nb.EntryMenu(frame, textvariable=_ui["distance_var"]).grid(row=10, column=1, sticky=tk.EW, padx=10)
+        row=12, column=0, sticky=tk.W, padx=10)
+    nb.EntryMenu(frame, textvariable=_ui["distance_var"]).grid(row=12, column=1, sticky=tk.EW, padx=10)
     _ui["prefs_status"] = nb.Label(frame, text="")
     nb.Button(frame, text="Test connection", command=lambda: _test_connection(cmdr)).grid(
-        row=11, column=0, sticky=tk.W, padx=10, pady=6)
+        row=13, column=0, sticky=tk.W, padx=10, pady=6)
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
-        row=11, column=1, sticky=tk.W, padx=10, pady=6)
-    _ui["prefs_status"].grid(row=12, column=0, columnspan=2, sticky=tk.W, padx=10)
+        row=13, column=1, sticky=tk.W, padx=10, pady=6)
+    _ui["prefs_status"].grid(row=14, column=0, columnspan=2, sticky=tk.W, padx=10)
     nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
-        row=13, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
+        row=15, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
 
 
@@ -2195,10 +2267,12 @@ def _save_settings() -> None:
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
     """OK was pressed. Only this changes whether ED-Finder is told which
-    system you are in, is sent your exploration and is asked for your next
-    target; the tab's buttons leave all three as they were."""
+    system you are in and where your carrier is, is sent your exploration and is
+    asked for your next target; the tab's buttons leave all four as they were."""
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
+    if _ui.get("carrier_var") is not None:
+        _carrier_choice().choose(bool(_ui["carrier_var"].get()))
     if _ui.get("explore_var") is not None:
         _explore_choice().choose(bool(_ui["explore_var"].get()))
         _show_deaths_line()

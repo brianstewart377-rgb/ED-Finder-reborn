@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
+from edfinder_api.haul import carrier_place
 # Frozen 30-event allowlist — single source of truth is
 # edfinder_api.journal.event_contract.JOURNAL_EVENT_ALLOWLIST (Task 2).
 from edfinder_api.journal.event_contract import JOURNAL_EVENT_ALLOWLIST
@@ -415,6 +416,9 @@ async def create_verified_journal_import(
             result.events_inserted += counts.events_inserted
             result.duplicates_skipped += counts.duplicates_skipped
             result.events_filled += counts.events_filled
+            # A carrier the member was aboard has arrived somewhere.
+            await carrier_place.take_arrivals(
+                conn, user.account_id, [event for event in events if event['source_file'] in accepted])
             labels = []
             for event in events:
                 if event['source_file'] not in accepted or event['event_type'] not in ('Commander', 'LoadGame'):

@@ -13,6 +13,7 @@
     getHaulSellers,
     getHaulSellersTogether,
     type AutocompleteSystem,
+    type HaulCarrierPlace,
     type HaulOffer,
     type HaulPad,
     type HaulSellersAnswer,
@@ -20,6 +21,8 @@
   } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
+  import { parseId64 } from '$lib/domain/id64';
+  import { carrierName, carrierSystem } from './carrier-where';
   import {
     ARRIVAL_CHOICES,
     ageText,
@@ -52,11 +55,14 @@
     needs,
     counted = [],
     memory,
+    carriers = [],
   }: {
     marketId: number | null;
     needs: HaulTable;
     counted?: readonly number[];
     memory?: SearchMemory;
+    /** The member's own carriers, to search near one. */
+    carriers?: readonly HaulCarrierPlace[];
   } = $props();
 
   const together = $derived(marketId === null);
@@ -65,6 +71,11 @@
   );
   let options = $state<SearchOptions>(rememberedOptions());
   let near = $state<AutocompleteSystem | null>(null);
+  // The box reads what is chosen when it is made, so choosing a carrier's
+  // system for it makes it anew.
+  let nearPicks = $state(0);
+  // Only where the site knows the place can it search near it.
+  const placed = $derived(carriers.filter((one) => one.place));
   let answer = $state<HaulSellersAnswer | null>(kept?.answer ?? null);
   let searchedAt = $state<string | null>(kept?.searchedAt ?? null);
   let loading = $state(false);
@@ -117,6 +128,12 @@
       return 'The site could not be reached. Try again in a minute.';
     }
     return cause instanceof Error ? cause.message : String(cause);
+  }
+
+  function nearCarrier({ system_id64, place }: HaulCarrierPlace, name: string) {
+    if (!system_id64 || !place) return;
+    near = { id64: parseId64(system_id64), name, ...place };
+    nearPicks += 1;
   }
 
   async function find(): Promise<void> {
@@ -268,13 +285,34 @@
         </select>
       </label>
       <div class="where-near">
-        <ReferenceSystemCombobox
-          bind:selected={near}
-          inputId={`haul-near-${marketId ?? 'together'}`}
-          label={together
-            ? 'Search near (leave empty for the system of the newest build you are counting)'
-            : "Search near (leave empty for the build's system)"}
-        />
+        {#key nearPicks}
+          <ReferenceSystemCombobox
+            bind:selected={near}
+            inputId={`haul-near-${marketId ?? 'together'}`}
+            label={together
+              ? 'Search near (leave empty for the system of the newest build you are counting)'
+              : "Search near (leave empty for the build's system)"}
+          />
+        {/key}
+        {#if placed.length}
+          <div class="near-carriers">
+            {#each placed as carrier (carrier.carrier_id)}
+              {@const system = carrierSystem(carrier)}
+              {#if system}
+                <button
+                  type="button"
+                  class="secondary-button"
+                  aria-pressed={String(near?.id64) === carrier.system_id64}
+                  onclick={() => nearCarrier(carrier, system)}
+                  data-testid={`haul-near-carrier-${carrier.carrier_id}`}
+                  >Near {placed.length > 1
+                    ? carrierName(carrier)
+                    : 'your carrier'}, in {system}</button
+                >
+              {/if}
+            {/each}
+          </div>
+        {/if}
       </div>
       <label>
         <input
@@ -761,6 +799,18 @@
     display: block;
     min-height: 0;
     font-size: 0.78rem;
+  }
+  .near-carriers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+  }
+  .near-carriers button {
+    max-width: 100%;
+    margin: 0;
+    font-size: 0.8rem;
+    text-align: left;
   }
   .where-controls legend {
     float: left;

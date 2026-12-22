@@ -156,7 +156,8 @@ LINES_EACH, MINUTES_APART = 60_000, 10
 @pytest.fixture
 def long_records(database):  # noqa: F811
     """60,000 made-up lines for each of two commanders, over 416 days, one in
-    seven of a kind the log does not read. Taken away again afterwards."""
+    seven of a kind the log does not read. Each says what a scan of a planet
+    nobody had found says: a trip looks those up. Taken away again afterwards."""
     with database.transaction(force_rollback=True):
         database.execute("SET LOCAL session_replication_role = replica")
         database.execute(
@@ -167,7 +168,7 @@ def long_records(database):  # noqa: F811
                       (ARRAY['FSDJump', 'Scan', 'Scan', 'Scan', 'SAAScanComplete', 'FSDTarget', 'ScanOrganic'])
                           [mod(n, 7) + 1],
                       jsonb_build_object('SystemAddress', (1000 + n / 7)::text, 'BodyID', n::text),
-                      '{}', %s::timestamptz - n * %s * interval '1 minute', decode(repeat('00', 32), 'hex')
+                      '{"PlanetClass": "Icy body", "WasDiscovered": false}', %s::timestamptz - n * %s * interval '1 minute', decode(repeat('00', 32), 'hex')
                  FROM unnest(%s::uuid[]) account CROSS JOIN generate_series(1, %s) n""",
             (datetime(2026, 12, 21, tzinfo=timezone.utc), MINUTES_APART, [upload.MINE, upload.THEIRS], LINES_EACH))
         database.execute("ANALYZE v3_private.journal_event")

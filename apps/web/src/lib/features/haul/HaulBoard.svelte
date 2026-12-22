@@ -17,8 +17,10 @@
   } from '@lucide/svelte';
   import {
     getHaul,
+    getHaulCarriers,
     type CarrierLinkAnswer,
     type HaulAnswer,
+    type HaulCarriersAnswer,
     type HaulTable,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
@@ -133,6 +135,9 @@
   // Carrier button, which the panel gives the focus back to.
   let link = $state<CarrierLinkAnswer | null>(null);
   let linkFailed = $state(false);
+  // Where the member's carriers are, asked for when a panel that says so opens.
+  let carriers = $state.raw<HaulCarriersAnswer | null>(null);
+  let carriersFailed = $state(false);
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   // A system named in the address (Plan's "Open Haul" link) comes first.
@@ -291,6 +296,24 @@
       now.valueOf(),
     ),
   );
+
+  /** Where the carriers are, and how far from the system being looked at. What
+   * is known stays on the screen until the answer has come. */
+  async function askForCarriers(to: string | null): Promise<void> {
+    carriersFailed = false;
+    try {
+      const next = await getHaulCarriers(to);
+      // Another system may have been chosen meanwhile.
+      if (to === planKey) carriers = next;
+    } catch {
+      if (to === planKey) carriersFailed = true;
+    }
+  }
+  $effect(() => {
+    if (panel !== 'carrier' && panel !== 'where') return;
+    const to = planKey;
+    untrack(() => void askForCarriers(to));
+  });
 
   function shut(which: typeof panel): void {
     if (panel === which) panel = null;
@@ -459,6 +482,7 @@
     if (!authenticated) {
       wasAuthenticated = false;
       answer = null;
+      carriers = null;
       return;
     }
     if (!wasAuthenticated) {
@@ -1069,6 +1093,7 @@
           </p>
           {#key loadBuilds.map((build) => build.market_id).join(',')}
             <WhereToBuy
+              carriers={carriers?.carriers}
               marketId={null}
               needs={loadTable}
               counted={loadBuilds.map((build) => build.market_id)}
@@ -1079,6 +1104,7 @@
       {:else if table && somethingToBuy}
         {#key chosenBuild ? chosenBuild.market_id : 'together'}
           <WhereToBuy
+            carriers={carriers?.carriers}
             marketId={chosenBuild ? chosenBuild.market_id : null}
             needs={table}
             {counted}
@@ -1114,7 +1140,6 @@
     <SidePanel
       id="haul-carrier-panel"
       heading="Your carrier"
-      subtitle="Tell Haul what is on it. Any one of these is enough."
       early
       trigger={() =>
         document.querySelector<HTMLElement>('[data-testid=haul-carrier-open]')}
@@ -1127,6 +1152,10 @@
           answer.carrier_total_t !== undefined}
         bind:link
         bind:failed={linkFailed}
+        {carriers}
+        {carriersFailed}
+        haulingTo={planKey ? (active?.name ?? null) : null}
+        oncarriers={() => void askForCarriers(planKey)}
         onreturned={backFromFrontier}
         onsaved={() => refresh()}
       />

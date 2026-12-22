@@ -1,18 +1,25 @@
 <script lang="ts">
   // "Flight log", in the Map page's panel: one day of the member's own
-  // travels, its sums at the top and its stops in the order they were flown.
-  // The day's route is on the map while this is open; pressing a stop looks at
-  // it there.
+  // travels, its sums at the top and its stops in the order they were flown;
+  // or their named trips (./TripsLog.svelte). The route is on the map while this
+  // is open; pressing a stop looks at it there.
   import { tick } from 'svelte';
   import { resolve } from '$app/paths';
-  import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
-  import type { JournalFlightStop } from '$lib/api/client';
+  import {
+    CalendarDays,
+    ChevronLeft,
+    ChevronRight,
+    Flag,
+    Route,
+  } from '@lucide/svelte';
+  import type { JournalFlightStop, JournalTrip } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Select from '$lib/components/kit/Select.svelte';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { credits } from '$lib/features/exobiology/my-samples';
   import {
@@ -28,21 +35,33 @@
   } from '$lib/galaxy-map/flight-log';
   import { stellarPresentation } from '$lib/spatial/stellar-presentation';
   import type { FlightLog } from './flight-log.svelte';
+  import TripForm from './TripForm.svelte';
+  import TripsLog from './TripsLog.svelte';
+  import type { Trips } from './trips.svelte';
 
   /** How many stops the list opens with: a day can have hundreds. */
   const FIRST_STOPS = 60;
 
   let {
     log,
+    trips,
+    view,
+    trip,
     picked,
-    onday,
+    ongo,
     onpick,
     onwhole,
   }: {
     log: FlightLog;
+    trips: Trips;
+    view: 'days' | 'trips';
+    /** The number of the trip that is open. */
+    trip: string | null;
     /** The system whose card is open. */
     picked: string | null;
-    onday: (day: string) => void;
+    /** Go to a day, a trip, "trips" for the list or "latest" for the newest
+     *  day. */
+    ongo: (log: string) => void;
     onpick: (id64: string) => void;
     /** Show all of the day's route again; not given when there is no map. */
     onwhole?: () => void;
@@ -53,6 +72,10 @@
   let dateButton = $state<HTMLButtonElement>();
   /** The month the calendar was turned to, or null for the open day's. */
   let turnedTo = $state<string | null>(null);
+  /** The day a trip is being named from. */
+  let startingOn = $state<string | null>(null);
+  let startKey = $state<HTMLElement>();
+  let endFailed = $state(false);
   /** The day all the stops were asked for. */
   let allOf = $state<string | null>(null);
 
@@ -79,14 +102,37 @@
   async function pickDay(one: string): Promise<void> {
     calendarOpen = false;
     turnedTo = null;
-    onday(one);
+    ongo(one);
     await tick();
     dateButton?.focus({ preventScroll: true });
   }
 
   function chooseCommander(event: Event): void {
-    turnedTo = null;
+    turnedTo = startingOn = null;
+    // The trip that is open is the other commander's.
+    if (trip) ongo('trips');
     log.choose((event.currentTarget as HTMLSelectElement).value);
+  }
+
+  const tripsHere = $derived(log.open ? trips.on(log.open) : []);
+
+  async function stopNaming(): Promise<void> {
+    startingOn = null;
+    await tick();
+    startKey?.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  async function endHere(one: JournalTrip, day: string): Promise<void> {
+    endFailed = false;
+    try {
+      await trips.change(one.trip_id, {
+        name: one.name,
+        first_day: one.first_day,
+        last_day: day,
+      });
+    } catch {
+      endFailed = true;
+    }
   }
 
   /** Escape shuts the calendar before it shuts anything round it. */
@@ -148,6 +194,19 @@
         <a href={resolve('/account')}>Account page</a>.
       </p>
     {:else}
+      <Switch
+        label="Days or trips"
+        options={[
+          { value: 'days', text: 'Days' },
+          { value: 'trips', text: 'Trips' },
+        ]}
+        value={view}
+        onchange={(next) => ongo(next === 'trips' ? 'trips' : 'latest')}
+      />
+    {/if}
+    {#if log.open && view === 'trips'}
+      <TripsLog {trips} open={trip} days={log.days} {ongo} {onwhole} />
+    {:else if log.open}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="which-day" onkeydown={keydown}>
         <button
@@ -156,7 +215,7 @@
           disabled={!older}
           aria-label={older ? `Older: ${inFull(older)}` : 'No older day'}
           data-flight-older
-          onclick={() => older && onday(older)}
+          onclick={() => older && ongo(older)}
           ><ChevronLeft aria-hidden="true" size={18} /></button
         >
         <h2>
@@ -178,7 +237,7 @@
           disabled={!newer}
           aria-label={newer ? `Newer: ${inFull(newer)}` : 'No newer day'}
           data-flight-newer
-          onclick={() => newer && onday(newer)}
+          onclick={() => newer && ongo(newer)}
           ><ChevronRight aria-hidden="true" size={18} /></button
         >
         <div id={`${uid}-calendar`} class="calendar" hidden={!calendarOpen}>
@@ -220,6 +279,52 @@
           {/if}
         </div>
       </div>
+
+      {#if startingOn === log.open}
+        <TripForm
+          trip={{ first_day: log.open }}
+          action="Start trip"
+          onsave={async (next) => {
+            const made = await trips.add(next);
+            startingOn = null;
+            ongo(made.trip_id);
+          }}
+          oncancel={() => void stopNaming()}
+        />
+      {:else if trips.state === 'ready'}
+        <div class="on-trips" data-flight-trips>
+          {#each tripsHere as one (one.trip_id)}
+            <div class="on-trip">
+              <Route aria-hidden="true" size={16} />
+              <button
+                type="button"
+                class="its-name"
+                data-flight-trip={one.trip_id}
+                onclick={() => ongo(one.trip_id)}>{one.name}</button
+              >
+              {#if one.last_day === null}
+                {@const day = log.open}
+                <button
+                  type="button"
+                  class="quiet-button"
+                  aria-label={`End ${one.name} here`}
+                  data-flight-end={one.trip_id}
+                  onclick={() => void endHere(one, day)}>End here</button
+                >
+              {/if}
+            </div>
+          {/each}
+          <span bind:this={startKey}>
+            <Key onclick={() => (startingOn = log.open)} data-flight-start>
+              {#snippet icon()}<Flag aria-hidden="true" size={15} />{/snippet}
+              Start a trip here
+            </Key>
+          </span>
+          {#if endFailed}
+            <p role="alert">That could not be done just now. Try again.</p>
+          {/if}
+        </div>
+      {/if}
 
       {#if log.failed}
         <p role="alert">
@@ -392,6 +497,41 @@
   .step:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+  .flight-log > :global(.kit-switch-row) {
+    justify-self: start;
+  }
+  .on-trips {
+    display: grid;
+    justify-items: start;
+    gap: 0.5rem;
+  }
+  .on-trip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    justify-self: stretch;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+  }
+  .on-trip button {
+    margin: 0;
+    font-size: 0.82rem;
+  }
+  .on-trip .its-name {
+    justify-self: start;
+    min-height: 1.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font-size: 0.95rem;
+    font-weight: 650;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
   }
   .calendar {
     grid-column: 1 / -1;

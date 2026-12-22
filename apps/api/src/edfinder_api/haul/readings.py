@@ -31,7 +31,9 @@ have a size of their own.
 
 The member's own fleet carrier is kept from ``CarrierStats`` and
 ``CargoTransfer`` (haul/carrier.py, step 7), and from the game's own list of the
-goods on it, which the plugin sends as ``CapiFleetCarrier``.
+goods on it, which the plugin sends as ``CapiFleetCarrier``. Where it is comes
+from the dockings at it and, for members who have ticked the plugin's box for
+that, from the lines in ``CARRIER_WHERE`` (haul/carrier_place.py, migration 046).
 
 Each reading keeps the commander who was docked there, and each claim the one
 who made it, once migration 044 has added the columns. The same lines sent
@@ -60,7 +62,9 @@ DOCKED = "Docked"
 # line for a session that starts docked, so this is where that is known.
 LOCATION = "Location"
 LOADOUT = "Loadout"
-KINDS = frozenset({
+# Sent only by a member who has ticked "Tell ED-Finder where my fleet carrier is".
+CARRIER_WHERE = frozenset({"CarrierLocation", "CarrierJumpRequest", "CarrierJumpCancelled"})
+KINDS = CARRIER_WHERE | frozenset({
     DEPOT, DOCKED, LOCATION,
     "ColonisationContribution", "ColonisationSystemClaim", "ColonisationSystemClaimRelease",
     "ColonisationBeaconDeployed",
@@ -237,7 +241,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     ``journal_fid`` is the commander the plugin sent the batch as: the owner of
     any carrier the batch's status lines and carrier lists are about, and the
     one who claimed and docked where its other lines say."""
-    from . import carrier, claims, removed  # these take their helpers from this module
+    from . import carrier, carrier_place, claims, removed  # these take their helpers from this module
 
     outcome = Outcome(received=len(events))
     timed = []
@@ -257,6 +261,12 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     # When the member removed each build from their list; read at the batch's first list.
     gone: Optional[dict[int, datetime]] = None
     at_carrier = carrier.carrier_dock(docked_before)
+    # Where the batch's lines say the member's carriers are, and what they say of
+    # jumps. The docking before it was at a carrier that a status line in the
+    # batch may be the first to name.
+    places = [carrier_place.docked_at(docked_before, at_carrier)]
+    located: list[carrier_place.Seen] = []
+    jumps: list[carrier_place.Jump] = []
     # The member's carriers: those named before, and any a status line in this
     # batch names, wherever in the batch it comes.
     own = await carrier.known_ids(conn, account_id)
@@ -284,12 +294,29 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     transfer_keys: list[list[tuple[datetime, int, str]]] = []
     loadouts: list[tuple[datetime, int]] = []
     claims_table: Optional[bool] = None
+    where_kept = bool(own) and await carrier_place.ready(conn)
     # The commander to note on claims and readings; none before migration 044.
     whose = journal_fid if any(event["event"] in (DEPOT, claims.CLAIM) for _, _, event in timed) \
         and await claims.has_commander(conn) else None
     for moment, position, event in timed:
         kind = event["event"]
         if kind == carrier.CARRIER_STATS:
+            continue
+        if kind in CARRIER_WHERE:
+            try:
+                said = (carrier_place.located(event, moment) if kind == carrier_place.LOCATED
+                        else carrier_place.jump_of(event, moment))
+            except Refused as refused:
+                outcome.refused += 1
+                outcome.reasons.append("event %d: %s" % (position, refused))
+                continue
+            if said is None or not where_kept or said.carrier_id not in own:
+                outcome.left_for_later += 1
+            elif isinstance(said, carrier_place.Seen):
+                places.append(said)
+                located.append(said)
+            else:
+                jumps.append(said)
             continue
         if kind == claims.CLAIM:
             try:
@@ -359,6 +386,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             continue
         if kind in (DOCKED, LOCATION):
             at_carrier = carrier.carrier_dock(event)
+            places.append(carrier_place.docked_at(event, at_carrier))
             docked = site_of(event)
             if docked is not None:
                 await _name_earlier_readings(conn, account_id, docked)
@@ -390,6 +418,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.kept += 1
         else:
             outcome.repeated += 1
+    if where_kept:
+        await _keep_whereabouts(conn, account_id, own, places, jumps, located, outcome)
     for moment, carrier_id, goods in lists:
         if journal_fid is not None:
             await carrier.tag_owner(conn, account_id, carrier_id, journal_fid)
@@ -421,6 +451,27 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             outcome.repeated += 1
     outcome.reasons = outcome.reasons[:20]
     return outcome
+
+
+async def _keep_whereabouts(conn: Any, account_id: uuid.UUID, own: set[int], places: Sequence[Any],
+                            jumps: Sequence[Any], located: Sequence[Any], outcome: Outcome) -> None:
+    """Keep where the member's own carriers are and the jumps asked for: of
+    each carrier the newest of the batch, unless something as new is kept.
+    ``located`` is the ones of ``places`` with a line of their own to count; a
+    docking is not counted, here as elsewhere."""
+    from . import carrier_place
+
+    kept = []
+    for one in carrier_place.newest(one for one in places if one is not None and one.carrier_id in own):
+        if await carrier_place.keep_place(conn, account_id, one):
+            kept.append(one)
+    # The jumps come oldest first, so the last of each carrier is its newest.
+    for one in {one.carrier_id: one for one in jumps}.values():
+        if await carrier_place.keep_jump(conn, account_id, one):
+            kept.append(one)
+    counted = sum(1 for one in (*located, *jumps) if any(one is each for each in kept))
+    outcome.kept += counted
+    outcome.repeated += len(located) + len(jumps) - counted
 
 
 async def _keep_hold_size(conn: Any, account_id: uuid.UUID, size: int, moment: datetime) -> bool:

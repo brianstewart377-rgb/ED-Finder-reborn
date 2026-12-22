@@ -38,6 +38,13 @@
     flightOnCard,
     systemsOfDay,
   } from '$lib/galaxy-map/flight-log';
+  import {
+    systemsOfTrip,
+    tripAimKey,
+    tripDrawing,
+    tripInAddress,
+    tripOnCard,
+  } from '$lib/galaxy-map/trip';
   import GalaxyMap, { type MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
   import {
     MAP_LAYERS,
@@ -64,8 +71,10 @@
   import { leftToBrowser, mapHref } from './map-href';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
+  import { createMyCarriers } from './my-carriers.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
+  import { createTrips } from './trips.svelte';
 
   /** Must match the phone breakpoint in this component's styles. */
   const PHONE = '(max-width: 900px)';
@@ -103,10 +112,32 @@
       return null;
     }
   });
-  /** The flight log is open when the address has it: on a day, or the newest. */
+  /** The flight log is open when the address has it: on a day, the newest
+   *  ("latest"), the list of trips ("trips") or one of them, by its number. */
   const loggedDay = $derived(page.url.searchParams.get('log'));
   const logOpen = $derived(loggedDay !== null);
-  const flightLog = createFlightLog(() => ({ open: logOpen, day: loggedDay }));
+  const tripOpen = $derived(tripInAddress(loggedDay));
+  const logView = $derived(
+    tripOpen || loggedDay === 'trips' ? ('trips' as const) : ('days' as const),
+  );
+  const flightLog = createFlightLog(() => ({
+    open: logOpen,
+    day: loggedDay,
+    trips: logView === 'trips',
+  }));
+  const trips = createTrips(() => ({
+    open: logOpen,
+    commander: flightLog.commander,
+    timeZone: flightLog.timeZone,
+    // Its days are counted in the log's own zone, which comes with the log.
+    trip: flightLog.state === 'ready' ? tripOpen : null,
+  }));
+  // A trip that a link opened can be another of the member's commanders'.
+  $effect(() => {
+    const whose = trips.flown?.trip.commander_id;
+    if (whose && whose !== untrack(() => flightLog.commander))
+      flightLog.choose(whose);
+  });
   /** The system the map was on when the log was opened, to go back to. */
   let beforeLog: Id64 | null = null;
   /** Systems picked on this page: where they are is already known. */
@@ -129,6 +160,7 @@
   const myJourneys = createMyJourneys(() => on.journeys);
   const myColonies = createMyColonies(() => on);
   const myNotes = createMyNotes();
+  const myCarriers = createMyCarriers(() => on.carriers);
   /** None come for a map that could not start: then there is no waiting. */
   const starsOnTheWay = $derived(
     showing?.starsState === 'loading' && phase !== 'failed',
@@ -149,16 +181,21 @@
     showing,
     journeys: myJourneys.journeys,
     colonies: myColonies.colonies,
+    carriers: myCarriers.carriers,
     planned: myColonies.planned,
     been: beenHere.here,
   });
   const nowhere = $derived(
     mapData.colonies?.filter((colony) => colony.place === null) ?? [],
   );
+  const offTheMap = $derived(
+    mapData.carriers?.filter((carrier) => carrier.place === null) ?? [],
+  );
   const content = $derived(
     mapContent([
       // The day that is being read, before anything else on the map.
       ...(flightLog.flown ? [flightDrawing(flightLog.flown)] : []),
+      ...(trips.flown ? [tripDrawing(trips.flown)] : []),
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
         const drawing = on[layer.id] ? layer.draw(mapData) : null;
         return drawing ? [drawing] : [];
@@ -190,13 +227,24 @@
                 systemsOfDay(flightLog.flown),
                 onPhone() ? 1.6 : 1,
               )
-            : null,
+            : trips.flown
+              ? aimAtAll(
+                  tripAimKey(trips.flown.trip.trip_id),
+                  systemsOfTrip(trips.flown),
+                  onPhone() ? 1.6 : 1,
+                )
+              : null,
   );
 
   /** What the page was opened on, as the camera names it. */
   const openedOn = untrack(
     () =>
-      id ?? (loggedDay ? flightAimKey(loggedDay) : (resultsAim?.key ?? null)),
+      id ??
+      (tripOpen
+        ? tripAimKey(tripOpen)
+        : loggedDay
+          ? flightAimKey(loggedDay)
+          : (resultsAim?.key ?? null)),
   );
 
   // Where the map cannot start (or has not yet), the chosen system still has
@@ -218,7 +266,9 @@
   const cardFacts = $derived.by((): string[] => {
     if (!pickedSystem) return [];
     const that = pickedSystem.id64;
-    const flown = flightLog.flown && flightOnCard(flightLog.flown, that);
+    const flown = flightLog.flown
+      ? flightOnCard(flightLog.flown, that)
+      : trips.flown && tripOnCard(trips.flown, that);
     return [
       ...(flown ? [flown] : []),
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
@@ -229,6 +279,8 @@
   });
   /** What the map is on, in the page's header. */
   const facts = $derived.by((): string => {
+    if (logOpen && logView === 'trips')
+      return trips.flown ? `Trip · ${trips.flown.trip.name}` : 'Your trips';
     if (logOpen)
       return flightLog.open
         ? `Flight log · ${dayInWords(flightLog.open, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
@@ -326,18 +378,18 @@
     });
   }
 
-  /** Another day takes the place of this one: Back leaves the log. */
-  function openDay(day: string): void {
+  /** Another day or trip takes the place of this one: Back leaves the log. */
+  function goInLog(log: string): void {
     picked = null;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(mapHref(null, day), {
+    void goto(mapHref(null, log), {
       replaceState: true,
       keepFocus: true,
       noScroll: true,
     });
   }
 
-  /** All of Find's results, or the whole of the log's day. */
+  /** All of Find's results, or the whole of the log's day or trip. */
   function showAll(): void {
     if (onPhone()) panelOpen = false;
     if (id === null) {
@@ -434,8 +486,11 @@
       {#if logOpen}
         <FlightLog
           log={flightLog}
+          {trips}
+          view={logView}
+          trip={tripOpen}
           {picked}
-          onday={openDay}
+          ongo={goInLog}
           onpick={pickFromList}
           onwhole={phase === 'ready' ? showAll : undefined}
         />
@@ -488,8 +543,8 @@
         {#snippet signedOutHint()}
           {#if !$auth.loading && !$auth.authenticated && !$auth.error}
             <p class="layer-status signed-out" data-map-signed-out>
-              <a href={resolve('/account')}>Sign in</a> to see your colonies and where
-              you’ve been.
+              <a href={resolve('/account')}>Sign in</a> to see your colonies, your
+              carriers and where you’ve been.
             </p>
           {/if}
         {/snippet}
@@ -544,6 +599,45 @@
                         >{colonyNote(colony)} · not on the map: we do not know where
                         it is</span
                       >
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            {/if}
+          {:else if layer === 'carriers'}
+            {#if on.carriers}
+              <p class="layer-status" role="status" data-map-status="carriers">
+                {#if myCarriers.state === 'error'}
+                  Could not be read just now
+                  {@render retry(myCarriers.retry)}
+                {:else if myCarriers.state === 'loading'}
+                  Looking for your carriers…
+                {:else if myCarriers.state === 'not-ready'}
+                  Not ready on this site yet
+                {:else if !mapData.carriers?.length}
+                  None known yet. Open Carrier Management in the game with EDMC
+                  running.
+                {/if}
+              </p>
+              {#if offTheMap.length}
+                <ul
+                  class="nowhere"
+                  aria-label="Carriers that are not on the map"
+                >
+                  {#each offTheMap as carrier (carrier.id)}
+                    <li>
+                      {#if carrier.system}
+                        {carrier.system}<CopyText text={carrier.system} />
+                        <span
+                          >{[carrier.name, carrier.seen, carrier.jump]
+                            .filter((part) => part)
+                            .join(' · ')} · not on the map: we do not know where it
+                          is</span
+                        >
+                      {:else}
+                        {carrier.name}
+                        <span>Not seen yet. Dock at it with EDMC running.</span>
+                      {/if}
                     </li>
                   {/each}
                 </ul>
