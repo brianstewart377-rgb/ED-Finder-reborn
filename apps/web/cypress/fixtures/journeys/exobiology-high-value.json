@@ -114,7 +114,8 @@
               "basis": "signals",
               "sightings": null,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 4,
@@ -140,7 +141,8 @@
           },
           "landing": "yes",
           "record_at": "2025-10-18T22:08:48Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     },
@@ -175,7 +177,8 @@
               "basis": "signals",
               "sightings": null,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 5,
@@ -201,7 +204,8 @@
           },
           "landing": "yes",
           "record_at": "2024-11-25T06:52:03Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     },
@@ -236,7 +240,8 @@
               "basis": "genus_list",
               "sightings": null,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 2,
@@ -262,7 +267,8 @@
           },
           "landing": "yes",
           "record_at": "2025-03-25T21:42:51Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     },
@@ -297,7 +303,8 @@
               "basis": "genus_list",
               "sightings": null,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             },
             {
               "species_id": "cactoida-vermis",
@@ -310,7 +317,8 @@
               "basis": "genus_list",
               "sightings": 13347,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             },
             {
               "species_id": "tussock-virgam",
@@ -323,7 +331,8 @@
               "basis": "genus_list",
               "sightings": 13197,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 7,
@@ -349,7 +358,8 @@
           },
           "landing": "yes",
           "record_at": "2024-06-11T14:45:47Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     },
@@ -384,7 +394,8 @@
               "basis": "signals",
               "sightings": null,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 1,
@@ -410,7 +421,8 @@
           },
           "landing": "yes",
           "record_at": "2024-04-16T04:50:30Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     },
@@ -445,7 +457,8 @@
               "basis": "gravity",
               "sightings": null,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": null,
@@ -471,7 +484,8 @@
           },
           "landing": "yes",
           "record_at": "2023-12-23T10:10:26Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     },
@@ -506,7 +520,8 @@
               "basis": "signals",
               "sightings": 2208,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 4,
@@ -529,7 +544,8 @@
           "star": null,
           "landing": "yes",
           "record_at": "2024-11-25T05:29:28Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         },
         {
           "body_id": "468374455836448050",
@@ -548,7 +564,8 @@
               "basis": "signals",
               "sightings": 2208,
               "seen_at": null,
-              "counted": true
+              "counted": true,
+              "sampled_at": null
             }
           ],
           "biological_signals": 4,
@@ -571,7 +588,8 @@
           "star": null,
           "landing": "yes",
           "record_at": "2024-11-25T06:06:13Z",
-          "record_before_odyssey": false
+          "record_before_odyssey": false,
+          "sampled_at": null
         }
       ]
     }

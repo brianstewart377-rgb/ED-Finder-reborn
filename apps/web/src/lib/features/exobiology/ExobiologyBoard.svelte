@@ -33,12 +33,16 @@
     lastSeenLine,
     lifeText,
     millions,
+    offTheList,
+    onDay,
     openPlanets,
     payRange,
     searchedLine,
     shortBody,
+    showLeftOut,
     SPECIES,
     totalLine,
+    unsampled,
     worthTogether,
   } from './exobiology';
   import NextStop from './NextStop.svelte';
@@ -70,7 +74,7 @@
   let welcomed = false;
 
   const marks = $derived($exobiology.value.marks);
-  // Each system with its planets that are not marked.
+  // Each system with its planets that are neither marked nor sampled.
   const stops = $derived(
     (answer?.stops ?? []).map((stop) => ({
       stop,
@@ -78,11 +82,14 @@
     })),
   );
   const waiting = $derived(stops.filter(({ open }) => open.length > 0));
+  const planetsHere = $derived(stops.flatMap(({ stop }) => stop.targets));
+  const sampledHere = $derived(
+    planetsHere.filter((target) => target.sampled_at).length,
+  );
   const markedHere = $derived(
-    stops.reduce(
-      (sum, one) => sum + one.stop.targets.length - one.open.length,
-      0,
-    ),
+    planetsHere.length -
+      sampledHere -
+      stops.reduce((sum, { open }) => sum + open.length, 0),
   );
   const listed = $derived(showMarked ? stops : waiting);
   const rows = $derived(everyRow ? listed : listed.slice(0, FIRST_ROWS));
@@ -299,7 +306,7 @@
         ? `${SPECIES[0].name} is likely`
         : 'one of the best-paid species is likely or can grow'}.
     </p>
-  {:else if answer.total === 0}
+  {:else if answer.total === 0 && sampledHere === 0}
     <section class="identity-panel" data-testid="exo-empty">
       <h2>No likely planets here</h2>
       <p class="state-copy">
@@ -310,7 +317,11 @@
   {:else}
     <div class="exo-summary">
       <div>
-        <h2 data-testid="exo-total">{totalLine(answer)}</h2>
+        <h2 data-testid="exo-total">
+          {answer.total === 0
+            ? `You have sampled every likely planet within ${answer.radius_ly} ly of ${answer.start.name}`
+            : totalLine(answer)}
+        </h2>
         <p class="state-copy">
           {oneSpecies
             ? `${answer.looking_for.name} pays`
@@ -328,13 +339,13 @@
     </div>
 
     {#key answer}
-      <NextStop
-        stop={waiting[0]?.stop ?? null}
-        planets={waiting[0]?.open ?? []}
-        after={waiting[1]?.stop ?? null}
-        onmark={mark}
-        onundo={(planets) => mark(planets, null)}
-      />
+      {#if answer.total > 0}<NextStop
+          stop={waiting[0]?.stop ?? null}
+          planets={waiting[0]?.open ?? []}
+          after={waiting[1]?.stop ?? null}
+          onmark={mark}
+          onundo={(planets) => mark(planets, null)}
+        />{/if}
     {/key}
 
     {#if rows.length > 0}
@@ -389,7 +400,11 @@
                 {#if alone}
                   {@render planetName(stop, alone)}
                 {:else}
-                  <small>{planets.length} planets on one trip</small>
+                  <small
+                    >{planets.length === 1
+                      ? '1 planet left'
+                      : `${planets.length} planets on one trip`}</small
+                  >
                 {/if}
                 <span class="exo-narrow"
                   >{millions(
@@ -411,7 +426,7 @@
                 <small
                   >{stop.evidence !== 'known'
                     ? 'if it is there'
-                    : open.length === stop.targets.length
+                    : open.length > 0 && open.length === unsampled(stop).length
                       ? `${millions(stop.cr_per_hour, 0)} an hour`
                       : ''}</small
                 ></td
@@ -425,19 +440,15 @@
               >
               <td class="exo-wide exo-marks">
                 {#if open.length === 0}
-                  <span
-                    >{stop.targets.every(
-                      (target) => marks[target.body_id] === 'skip',
-                    )
-                      ? 'Skipped'
-                      : 'Done'}</span
-                  >
-                  <button
-                    type="button"
-                    class="secondary-button"
-                    aria-label={`Put ${stop.system.name} back on the list`}
-                    onclick={() => mark(stop.targets, null)}>Put back</button
-                  >
+                  <span>{offTheList(stop, marks)}</span>
+                  {#if unsampled(stop).length > 0}
+                    <button
+                      type="button"
+                      class="secondary-button"
+                      aria-label={`Put ${stop.system.name} back on the list`}
+                      onclick={() => mark(stop.targets, null)}>Put back</button
+                    >
+                  {/if}
                 {:else}
                   <button
                     type="button"
@@ -458,7 +469,8 @@
               {#each planets as target (target.body_id)}
                 <tr
                   class="exo-planet"
-                  class:exo-marked={marks[target.body_id] !== undefined}
+                  class:exo-marked={marks[target.body_id] !== undefined ||
+                    target.sampled_at}
                   data-testid="exo-planet"
                 >
                   <td></td>
@@ -489,10 +501,10 @@
           data-testid="exo-every-row">Show all {listed.length}</button
         >
       {/if}
-      {#if markedHere > 0}
+      {#if markedHere + sampledHere > 0}
         <label class="exo-show-marked">
           <input type="checkbox" bind:checked={showMarked} />
-          Show the {markedHere} you marked
+          {showLeftOut(markedHere, sampledHere)}
         </label>
       {/if}
     </div>
@@ -526,7 +538,11 @@
     onclick={() => (opened = { stop, target })}
     data-testid="exo-open">Planet {shortBody(target, stop.system.name)}</button
   >
-  {#if target.landing === 'old_record'}
+  {#if target.sampled_at}
+    <span class="exo-sampled" data-testid="exo-sampled"
+      >you sampled it on {onDay(target.sampled_at)}</span
+    >
+  {:else if target.landing === 'old_record'}
     <span class="exo-check">check you can land</span>
   {/if}
   {#if !oneSpecies}
@@ -535,13 +551,17 @@
 {/snippet}
 
 {#snippet chance(target: ExobiologyTarget)}
-  {chanceText(target.finds[0])}
-  {#if lifeText(target)}<small>{lifeText(target)}</small>{/if}
+  {#if !target.sampled_at}
+    {chanceText(target.finds[0])}
+    {#if lifeText(target)}<small>{lifeText(target)}</small>{/if}
+  {/if}
 {/snippet}
 
 {#snippet bonus(target: ExobiologyTarget)}
-  {@const badge = bonusBadge(target, now)}
-  <span class={['exo-badge', `exo-${badge.tone}`]}>{badge.text}</span>
+  {#if !target.sampled_at}
+    {@const badge = bonusBadge(target, now)}
+    <span class={['exo-badge', `exo-${badge.tone}`]}>{badge.text}</span>
+  {/if}
 {/snippet}
 
 <style>
@@ -658,6 +678,11 @@
     color: var(--warn);
     font-size: 0.8rem;
   }
+  .exo-sampled {
+    margin-left: 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
   .exo-table small {
     display: block;
     color: var(--text-muted);
@@ -745,7 +770,8 @@
       border-radius: var(--radius-sm);
       white-space: normal;
     }
-    .exo-check {
+    .exo-check,
+    .exo-sampled {
       display: block;
       margin-left: 0;
     }

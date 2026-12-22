@@ -1,0 +1,144 @@
+// The words and the shapes of "My samples". Every sum comes from the site
+// (apps/api/src/exobiology/my_samples.py); the only one made here is that of
+// the months the chart shows.
+import type {
+  ExobiologyHolding,
+  ExobiologyIncome,
+  ExobiologySample,
+} from '$lib/api/client';
+import { millions, onDay } from './exobiology';
+
+/** How many samples the list opens with. */
+export const FIRST_SAMPLES = 12;
+/** How many months the chart shows; the table has them all. */
+export const CHART_MONTHS = 12;
+
+const plain = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+
+/** 120186433 is "120 M", 2981833 "3.0 M", 65018 "65,018". */
+export function credits(amount: number): string {
+  if (amount < 100_000) return plain.format(amount);
+  return millions(amount, amount < 99_950_000 ? 1 : 0);
+}
+
+export function counted(number: number, one: string, more = `${one}s`): string {
+  return `${plain.format(number)} ${number === 1 ? one : more}`;
+}
+
+/** How fresh it is, and what that means. */
+export function freshLine(holding: ExobiologyHolding): string {
+  return holding.read_to
+    ? `From the journals you uploaded, up to ${onDay(holding.read_to)}. What you did after that is not in it.`
+    : 'You have uploaded no journals of this commander yet.';
+}
+
+/** The planet's own part of its name. */
+export function placeOf(sample: ExobiologySample): {
+  system: string;
+  planet: string;
+} {
+  const system = sample.system_name ?? `System number ${sample.system_id64}`;
+  const body = sample.body_name;
+  if (!body) return { system, planet: 'planet not named in your journals' };
+  if (body === sample.system_name) return { system, planet: '' };
+  return {
+    system,
+    planet: body.startsWith(`${system} `)
+      ? `Planet ${body.slice(system.length + 1)}`
+      : body,
+  };
+}
+
+/** What a sample is worth, and why, in two short parts. */
+export function worthOf(sample: ExobiologySample): {
+  amount: string;
+  why: string;
+} {
+  const { value_cr: value, value_with_bonus_cr: withBonus } = sample;
+  if (typeof value !== 'number' || typeof withBonus !== 'number')
+    return { amount: 'Not known', why: 'not in the sum' };
+  if (sample.scans < 3)
+    return {
+      amount: 'Nothing yet',
+      why: `${credits(sample.bonus === 'yes' ? withBonus : value)} once finished`,
+    };
+  return {
+    amount: credits(sample.worth_cr),
+    why: {
+      yes: 'with the first-time bonus',
+      no: 'no bonus left',
+      unknown: `or ${credits(withBonus)} with the bonus`,
+    }[sample.bonus],
+  };
+}
+
+export type Month = Readonly<{
+  /** "2026-01" */
+  key: string;
+  /** "Jan" */
+  short: string;
+  /** "January 2026" */
+  long: string;
+  samples: number;
+  scans: number;
+}>;
+
+const name = (style: 'short' | 'long') =>
+  new Intl.DateTimeFormat('en-GB', { month: style, timeZone: 'UTC' });
+const [shortName, longName] = [name('short'), name('long')];
+
+function month(key: string, income?: ExobiologyIncome): Month {
+  const [year, number] = key.split('-').map(Number);
+  const start = new Date(Date.UTC(year, number - 1, 1));
+  return {
+    key,
+    short: shortName.format(start).slice(0, 3),
+    long: `${longName.format(start)} ${year}`,
+    samples: income?.samples_cr ?? 0,
+    scans: income?.scans_cr ?? 0,
+  };
+}
+
+/** Every month with a sale, newest first. */
+export function everyMonth(income: readonly ExobiologyIncome[]): Month[] {
+  return income.map((one) => month(one.month, one)).reverse();
+}
+
+/** The last months up to the newest journal, those without a sale too. */
+export function lastMonths(holding: ExobiologyHolding): Month[] {
+  if (!holding.read_to) return [];
+  const end = new Date(holding.read_to);
+  const byKey = new Map(holding.income.map((one) => [one.month, one]));
+  return Array.from({ length: CHART_MONTHS }, (_, place) => {
+    const start = new Date(
+      Date.UTC(
+        end.getUTCFullYear(),
+        end.getUTCMonth() - CHART_MONTHS + 1 + place,
+        1,
+      ),
+    );
+    const key = start.toISOString().slice(0, 7);
+    return month(key, byKey.get(key));
+  });
+}
+
+/** The top of the chart: the next round number above the best month. */
+export function chartTop(months: readonly Month[]): number {
+  const best = Math.max(0, ...months.map((one) => one.samples + one.scans));
+  if (best === 0) return 1;
+  const size = 10 ** Math.floor(Math.log10(best));
+  return [1, 2, 4, 5, 10]
+    .map((step) => step * size)
+    .find((top) => top >= best)!;
+}
+
+/** A figure on the chart's scale: "50 M", "2.5 M". */
+export function axis(amount: number): string {
+  return credits(amount).replace(/\.0 M$/u, ' M');
+}
+
+/** What a column of the chart stands for. */
+export function monthLine(one: Month): string {
+  if (one.samples + one.scans === 0) return `${one.long}: nothing sold`;
+  return `${one.long}: ${credits(one.samples)} from samples, ${credits(one.scans)} from scans`;
+}

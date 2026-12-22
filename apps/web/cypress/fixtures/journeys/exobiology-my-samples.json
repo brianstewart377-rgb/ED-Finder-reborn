@@ -1,0 +1,258 @@
+{
+  "holdings": [
+    {
+      "commander": null,
+      "read_to": "2026-12-21T20:00:00Z",
+      "samples": [
+        {
+          "name": "Stratum Tectonicas",
+          "system_id64": "630496135763",
+          "system_name": "NGC 3324 Sector YU-P d5-18",
+          "body_name": "NGC 3324 Sector YU-P d5-18 D 4",
+          "scans": 3,
+          "scanned_at": "2026-12-18T20:05:00Z",
+          "value_cr": 19010800,
+          "value_with_bonus_cr": 95054000,
+          "bonus": "yes",
+          "worth_cr": 95054000
+        },
+        {
+          "name": "Osseus Spiralis",
+          "system_id64": "371145512106",
+          "system_name": "Bleia Eork YR-U c19-1",
+          "body_name": "Bleia Eork YR-U c19-1 3",
+          "scans": 3,
+          "scanned_at": "2026-11-30T12:30:00Z",
+          "value_cr": 2404700,
+          "value_with_bonus_cr": 12023500,
+          "bonus": "yes",
+          "worth_cr": 12023500
+        },
+        {
+          "name": "Frutexa Acus",
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "body_name": "NGC 3324 Sector WU-F c11-1 A 2",
+          "scans": 3,
+          "scanned_at": "2026-12-19T19:30:00Z",
+          "value_cr": 7774700,
+          "value_with_bonus_cr": 38873500,
+          "bonus": "no",
+          "worth_cr": 7774700
+        },
+        {
+          "name": "Concha Labiata",
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "body_name": "NGC 3324 Sector WU-F c11-1 A 3",
+          "scans": 3,
+          "scanned_at": "2026-12-21T19:30:00Z",
+          "value_cr": 2352400,
+          "value_with_bonus_cr": 11762000,
+          "bonus": "unknown",
+          "worth_cr": 2352400
+        }
+      ],
+      "samples_total": 4,
+      "samples_cr": 117204600,
+      "samples_with_bonus": 2,
+      "samples_bonus_unknown": 1,
+      "samples_without_price": 0,
+      "unfinished": [
+        {
+          "name": "Tussock Cultro",
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "body_name": "NGC 3324 Sector WU-F c11-1 A 3",
+          "scans": 2,
+          "scanned_at": "2026-12-21T20:00:00Z",
+          "value_cr": 1766600,
+          "value_with_bonus_cr": 8833000,
+          "bonus": "yes",
+          "worth_cr": 0
+        }
+      ],
+      "scans": {
+        "systems": 4,
+        "bodies": 6,
+        "mapped": 1,
+        "worth_cr": 2981833,
+        "complete": true
+      },
+      "total_cr": 120186433,
+      "last_death": null,
+      "income": [
+        {
+          "month": "2023-08",
+          "samples_cr": 991210500,
+          "scans_cr": 65018
+        },
+        {
+          "month": "2026-01",
+          "samples_cr": 2642096,
+          "scans_cr": 0
+        },
+        {
+          "month": "2026-05",
+          "samples_cr": 0,
+          "scans_cr": 3229186
+        },
+        {
+          "month": "2026-08",
+          "samples_cr": 57884300,
+          "scans_cr": 0
+        },
+        {
+          "month": "2026-10",
+          "samples_cr": 13350500,
+          "scans_cr": 3229186
+        },
+        {
+          "month": "2026-11",
+          "samples_cr": 11762000,
+          "scans_cr": 3229186
+        }
+      ]
+    },
+    {
+      "commander": "Test Pilot",
+      "read_to": "2026-12-21T20:00:00Z",
+      "samples": [
+        {
+          "name": "Stratum Tectonicas",
+          "system_id64": "630496135763",
+          "system_name": "NGC 3324 Sector YU-P d5-18",
+          "body_name": "NGC 3324 Sector YU-P d5-18 D 4",
+          "scans": 3,
+          "scanned_at": "2026-12-18T20:05:00Z",
+          "value_cr": 19010800,
+          "value_with_bonus_cr": 95054000,
+          "bonus": "yes",
+          "worth_cr": 95054000
+        },
+        {
+          "name": "Frutexa Acus",
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "body_name": "NGC 3324 Sector WU-F c11-1 A 2",
+          "scans": 3,
+          "scanned_at": "2026-12-19T19:30:00Z",
+          "value_cr": 7774700,
+          "value_with_bonus_cr": 38873500,
+          "bonus": "no",
+          "worth_cr": 7774700
+        },
+        {
+          "name": "Concha Labiata",
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "body_name": "NGC 3324 Sector WU-F c11-1 A 3",
+          "scans": 3,
+          "scanned_at": "2026-12-21T19:30:00Z",
+          "value_cr": 2352400,
+          "value_with_bonus_cr": 11762000,
+          "bonus": "unknown",
+          "worth_cr": 2352400
+        }
+      ],
+      "samples_total": 3,
+      "samples_cr": 105181100,
+      "samples_with_bonus": 1,
+      "samples_bonus_unknown": 1,
+      "samples_without_price": 0,
+      "unfinished": [
+        {
+          "name": "Tussock Cultro",
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "body_name": "NGC 3324 Sector WU-F c11-1 A 3",
+          "scans": 2,
+          "scanned_at": "2026-12-21T20:00:00Z",
+          "value_cr": 1766600,
+          "value_with_bonus_cr": 8833000,
+          "bonus": "yes",
+          "worth_cr": 0
+        }
+      ],
+      "scans": {
+        "systems": 3,
+        "bodies": 5,
+        "mapped": 1,
+        "worth_cr": 2965655,
+        "complete": true
+      },
+      "total_cr": 108146755,
+      "last_death": {
+        "at": "2026-09-03T20:00:00Z",
+        "ship_lost": false
+      },
+      "income": [
+        {
+          "month": "2023-08",
+          "samples_cr": 991210500,
+          "scans_cr": 65018
+        },
+        {
+          "month": "2026-01",
+          "samples_cr": 2642096,
+          "scans_cr": 0
+        },
+        {
+          "month": "2026-05",
+          "samples_cr": 0,
+          "scans_cr": 3229186
+        },
+        {
+          "month": "2026-08",
+          "samples_cr": 57884300,
+          "scans_cr": 0
+        },
+        {
+          "month": "2026-11",
+          "samples_cr": 11762000,
+          "scans_cr": 3229186
+        }
+      ]
+    },
+    {
+      "commander": "Second Pilot",
+      "read_to": "2026-11-30T12:30:00Z",
+      "samples": [
+        {
+          "name": "Osseus Spiralis",
+          "system_id64": "371145512106",
+          "system_name": "Bleia Eork YR-U c19-1",
+          "body_name": "Bleia Eork YR-U c19-1 3",
+          "scans": 3,
+          "scanned_at": "2026-11-30T12:30:00Z",
+          "value_cr": 2404700,
+          "value_with_bonus_cr": 12023500,
+          "bonus": "yes",
+          "worth_cr": 12023500
+        }
+      ],
+      "samples_total": 1,
+      "samples_cr": 12023500,
+      "samples_with_bonus": 1,
+      "samples_bonus_unknown": 0,
+      "samples_without_price": 0,
+      "unfinished": [],
+      "scans": {
+        "systems": 1,
+        "bodies": 1,
+        "mapped": 0,
+        "worth_cr": 16178,
+        "complete": true
+      },
+      "total_cr": 12039678,
+      "last_death": null,
+      "income": [
+        {
+          "month": "2026-10",
+          "samples_cr": 13350500,
+          "scans_cr": 3229186
+        }
+      ]
+    }
+  ]
+}

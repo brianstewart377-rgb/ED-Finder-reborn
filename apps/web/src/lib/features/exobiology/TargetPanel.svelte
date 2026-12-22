@@ -67,6 +67,9 @@
           {chanceReason(target, find)} It pays {millions(find.value_cr)}, or {millions(
             find.value_with_bonus_cr,
           )} with the bonus{find.counted ? '' : '; not in the worth below'}.
+          {#if find.sampled_at}You sampled it here on {onDay(
+              find.sampled_at,
+            )}.{/if}
         </dd>
       {/each}
       <dt>First-time bonus</dt>
@@ -121,47 +124,51 @@
     </dl>
   </section>
 
-  <section aria-labelledby="exo-before-landing">
-    <h3 id="exo-before-landing">Before you land</h3>
-    <ol data-testid="exo-checklist">
-      <li>Jump in and scan the whole system.</li>
-      {#if target.landing === 'old_record'}
+  {#if !target.sampled_at}<section aria-labelledby="exo-before-landing">
+      <h3 id="exo-before-landing">Before you land</h3>
+      <ol data-testid="exo-checklist">
+        <li>Jump in and scan the whole system.</li>
+        {#if target.landing === 'old_record'}
+          <li>
+            Check the system map says you can land. This record is too old to
+            know.
+          </li>
+        {/if}
+        {#if typeof target.finds[0].chance === 'number'}
+          <li>
+            Look at the planet's biological signals. Two or more is a very good
+            sign, one usually is not, and none means move on.
+          </li>
+        {:else}
+          <li>
+            Look at the planet's biological signals. With none, move on.
+            Otherwise map it: the map lists what grows there.
+          </li>
+        {/if}
         <li>
-          Check the system map says you can land. This record is too old to
-          know.
+          Land, and take three samples{counted.length > 1 ? ' of each' : ''} at least
+          {counted
+            .map((find) =>
+              counted.length > 1
+                ? `${find.sample_spacing_m} m (${find.genus})`
+                : `${find.sample_spacing_m} m`,
+            )
+            .join(', ')}
+          apart.
         </li>
-      {/if}
-      {#if typeof target.finds[0].chance === 'number'}
         <li>
-          Look at the planet's biological signals. Two or more is a very good
-          sign, one usually is not, and none means move on.
+          Sell them soon. Players report that the bonus goes to the first to
+          sell, not the first to land.
         </li>
-      {:else}
-        <li>
-          Look at the planet's biological signals. With none, move on. Otherwise
-          map it: the map lists what grows there.
-        </li>
-      {/if}
-      <li>
-        Land, and take three samples{counted.length > 1 ? ' of each' : ''} at least
-        {counted
-          .map((find) =>
-            counted.length > 1
-              ? `${find.sample_spacing_m} m (${find.genus})`
-              : `${find.sample_spacing_m} m`,
-          )
-          .join(', ')}
-        apart.
-      </li>
-      <li>
-        Sell them soon. Players report that the bonus goes to the first to sell,
-        not the first to land.
-      </li>
-    </ol>
-  </section>
+      </ol>
+    </section>{/if}
 
   <div class="exo-actions">
-    {#if mark}
+    {#if target.sampled_at}
+      <p class="exo-done">
+        Nothing is left for you to sample here, by the journals you uploaded.
+      </p>
+    {:else if mark}
       <button
         type="button"
         class="secondary-button"
@@ -229,6 +236,10 @@
     display: flex;
     gap: 0.75rem;
     margin-top: 1.5rem;
+  }
+  .exo-done {
+    margin: 0;
+    color: var(--text-muted);
   }
   @media (max-width: 600px) {
     dl {

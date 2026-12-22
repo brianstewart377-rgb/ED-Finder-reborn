@@ -1,0 +1,168 @@
+"""A member's journals for the tests of "My samples", made from real lines.
+
+Every line is one the game wrote (tests/fixtures/journal and
+tests/fixtures/eddn_bodies). Few real ones follow on from each other, so most
+are CHANGED: another time, another planet, and for a sample the species of a
+line of the real sale. ``changed`` says so wherever it is done. The planets are
+real ones of tests/fixtures/exobiology, and the two commanders are made up.
+
+``read_from`` reads the lines as the site does, without a database: what is
+kept of a line and its key by the site's own code, and the choosing that
+my_samples.py leaves to PostgreSQL written a second time here.
+tests/test_my_samples_database.py holds the two together.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import uuid
+from typing import Any
+
+from edfinder_api.exobiology import my_samples
+from edfinder_api.journal.event_contract import strip_payload
+from edfinder_api.journal.identity import event_identity
+from tests.helpers.eddn_bodies import LINES as BODY_LINES, line as body_line, written_at
+
+JOURNALS = Path(__file__).resolve().parents[1] / "fixtures/journal"
+LINES = [json.loads(text) for name in ("eddi-journal-samples.jsonl", "eddi-sales-scans-and-deaths.jsonl")
+         for text in (JOURNALS / name).read_text(encoding="utf-8").splitlines()]
+
+
+def real(event: str, at: str) -> dict[str, Any]:
+    """The one real line of this event whose time begins so."""
+    (found,) = [one for one in (*LINES, *BODY_LINES) if one["event"] == event and one["timestamp"].startswith(at)]
+    return found
+
+
+# 60 samples of a real sale, and a real one of two.
+BIG_SALE, SMALL_SALE = real("SellOrganicData", "2023"), real("SellOrganicData", "2026")
+SCANS_SOLD, OLD_SCANS_SOLD = real("MultiSellExplorationData", "2018"), real("SellExplorationData", "2016")
+DIED, REBUY, RECOVER = real("Died", "2021"), real("Resurrect", "2016"), real("Resurrect", "2026")
+PLANET, STAR = real("Scan", "2019-04-12T04:42"), real("Scan", "2019-04-12T04:49")
+MAPPED = real("SAAScanComplete", "2018")
+ANALYSED = body_line("ScanOrganic", ScanType="Analyse")
+
+FIRST, SECOND = uuid.UUID(int=101), uuid.UUID(int=102)
+NAMES = {FIRST: "Test Pilot", SECOND: "Second Pilot"}
+
+# Real planets, by the game's own numbers.
+YU_P_D4 = ("630496135763", 35, "NGC 3324 Sector YU-P d5-18", "D 4")
+WU_F_A2 = ("371145512098", 19, "NGC 3324 Sector WU-F c11-1", "A 2")
+WU_F_A3 = ("371145512098", 20, "NGC 3324 Sector WU-F c11-1", "A 3")
+YR_U_3 = ("371145512106", 4, "Bleia Eork YR-U c19-1", "3")
+
+
+def changed(line: dict[str, Any], at: str, **fields: Any) -> dict[str, Any]:
+    """The real line at another time and with other fields; None takes one
+    away."""
+    return {key: value for key, value in {**line, "timestamp": at, **fields}.items() if value is not None}
+
+
+def sold_entry(species: str) -> dict[str, Any]:
+    """What the real sale says of one sample of a species."""
+    return next(one for one in BIG_SALE["BioData"] if one["Species_Localised"] == species)
+
+
+def sampled(species: str, place: tuple, at: str, stage: str = "Analyse", logged: bool | None = None) -> dict[str, Any]:
+    """The real ``ScanOrganic`` line, CHANGED to another species, planet, time
+    and stage, and with ``WasLogged`` where a test gives it."""
+    names = {key: value for key, value in sold_entry(species).items() if key not in ("Value", "Bonus")}
+    return changed(ANALYSED, at, **names, ScanType=stage, SystemAddress=int(place[0]), Body=place[1], WasLogged=logged)
+
+
+def scanned(place: tuple, at: str, line: dict[str, Any] = PLANET, **fields: Any) -> dict[str, Any]:
+    """The real scan, CHANGED to another place and time."""
+    return changed(line, at, SystemAddress=int(place[0]), BodyID=place[1], StarSystem=place[2],
+                   BodyName=f"{place[2]} {place[3]}", **fields)
+
+
+def mapped(place: tuple, at: str, **fields: Any) -> dict[str, Any]:
+    return changed(MAPPED, at, SystemAddress=int(place[0]), BodyID=place[1], BodyName=f"{place[2]} {place[3]}", **fields)
+
+
+def sale(species: list[str], at: str) -> dict[str, Any]:
+    """The real sale, CHANGED to only some of its samples and another time."""
+    return changed(BIG_SALE, at, BioData=[sold_entry(one) for one in species])
+
+
+# The journey's member. The first commander has sold for months, died on foot
+# once, and is out in the black; the second has one sample on board.
+STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
+    FIRST: [
+        BIG_SALE,
+        changed(OLD_SCANS_SOLD, "2023-08-29T19:20:00Z"),
+        SMALL_SALE,
+        changed(SCANS_SOLD, "2026-05-02T18:00:00Z"),
+        sale(["Stratum Tectonicas", "Frutexa Acus"], "2026-08-14T20:10:00Z"),
+        scanned(YR_U_3, "2026-09-03T19:00:00Z", WasDiscovered=False, WasMapped=False),
+        sampled("Tubus Compagibus", YR_U_3, "2026-09-03T19:40:00Z", logged=False),
+        changed(DIED, "2026-09-03T20:00:00Z"),
+        changed(RECOVER, "2026-09-03T20:01:00Z"),
+        sale(["Concha Labiata"], "2026-11-20T21:00:00Z"),
+        changed(SCANS_SOLD, "2026-11-20T21:05:00Z"),
+        scanned((YU_P_D4[0], 2, YU_P_D4[2], "A"), "2026-12-18T19:00:00Z", STAR, WasDiscovered=False),
+        scanned(YU_P_D4, "2026-12-18T19:02:00Z", WasDiscovered=False, WasMapped=False,
+                TerraformState="Terraformable"),
+        mapped(YU_P_D4, "2026-12-18T19:20:00Z"),
+        sampled("Stratum Tectonicas", YU_P_D4, "2026-12-18T19:45:00Z", "Log", logged=False),
+        sampled("Stratum Tectonicas", YU_P_D4, "2026-12-18T19:55:00Z", "Sample", logged=False),
+        sampled("Stratum Tectonicas", YU_P_D4, "2026-12-18T20:05:00Z", logged=False),
+        scanned(WU_F_A2, "2026-12-19T19:02:00Z", WasMapped=False),
+        sampled("Frutexa Acus", WU_F_A2, "2026-12-19T19:30:00Z", logged=True),
+        scanned(WU_F_A3, "2026-12-21T19:02:00Z", WasMapped=False),
+        sampled("Concha Labiata", WU_F_A3, "2026-12-21T19:30:00Z"),
+        sampled("Tussock Cultro", WU_F_A3, "2026-12-21T19:50:00Z", "Log", logged=False),
+        sampled("Tussock Cultro", WU_F_A3, "2026-12-21T20:00:00Z", "Sample", logged=False),
+    ],
+    SECOND: [
+        sale(["Bacterium Aurasus", "Fungoida Setisis"], "2026-10-11T17:00:00Z"),
+        changed(SCANS_SOLD, "2026-10-11T17:05:00Z"),
+        scanned(YR_U_3, "2026-11-30T12:00:00Z"),
+        sampled("Osseus Spiralis", YR_U_3, "2026-11-30T12:30:00Z", logged=False),
+    ],
+}
+
+
+def row(line: dict[str, Any], commander: uuid.UUID = FIRST) -> dict[str, Any]:
+    """The line as ``EVENTS_SQL`` gives it."""
+    fields = {key: value for key, value in line.items() if key not in ("timestamp", "event")}
+    key = event_identity(line["event"], fields, bytes(32), event_timestamp=line["timestamp"])
+    return {"commander_id": commander, "event_type": line["event"], "event_timestamp": written_at(line),
+            "system_id64": key.get("SystemAddress"), "body_id": key.get("BodyID"),
+            "payload": {} if line["event"] == "Died" else strip_payload(line["event"], fields)[0]}
+
+
+def rows(lines: list[dict[str, Any]], commander: uuid.UUID = FIRST) -> list[dict[str, Any]]:
+    return sorted((row(one, commander) for one in lines), key=lambda one: one["event_timestamp"])
+
+
+def scan_row(line: dict[str, Any], commander: uuid.UUID = FIRST) -> dict[str, Any]:
+    """The line as ``SCANS_SQL`` gives it."""
+    return {"commander_id": commander, "system_id64": str(line["SystemAddress"]), "body_id": str(line["BodyID"]),
+            "scanned_at": written_at(line), "system_name": line["StarSystem"],
+            "planet_class": line.get("PlanetClass"), "terraform_state": line.get("TerraformState"),
+            "earth_masses": line.get("MassEM"), "star_type": line.get("StarType"),
+            "solar_masses": line.get("StellarMass"), "was_discovered": line.get("WasDiscovered"),
+            "was_mapped": line.get("WasMapped")}
+
+
+def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset()) -> my_samples.Read:
+    """What ``my_samples.read`` gives for these journals."""
+    carried = {commander: my_samples.carried(rows(lines, commander)) for commander, lines in story.items()}
+    scans, names = [], {}
+    for commander, lines in story.items():
+        mine, first, last = carried[commander], {}, {}
+        for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):
+            place = (str(one["SystemAddress"]), str(one["BodyID"]))
+            names[place] = (one["BodyName"], one["StarSystem"])
+            if one.get("ScanType") != "NavBeaconDetail":
+                first.setdefault(place, one)
+                last[place] = written_at(one)
+        for place, one in first.items():
+            sold = mine.sold.get(one["StarSystem"])
+            if last[place] > (mine.ship_lost_at or my_samples.BEFORE_ANY_JOURNAL) and (
+                    sold is None or sold < written_at(one)):
+                scans.append(scan_row(one, commander))
+    return my_samples.Read(
+        {one: NAMES[one] for one in story}, {one: max(map(written_at, lines)) for one, lines in story.items()},
+        carried, scans, names, lived_in)

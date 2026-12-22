@@ -655,3 +655,100 @@ describe('the words', () => {
     ).toBe('From the plugin, today.');
   });
 });
+
+describe('planets the member has sampled already', () => {
+  const WHEN = '2026-12-18T20:05:00Z';
+  /** The recorded answer, as it is for a member who has sampled ``these``. */
+  const withSampled = (...these: string[]): ExobiologyTargets => ({
+    ...real,
+    total: real.total - these.length,
+    stops: real.stops.map((stop) => ({
+      ...stop,
+      targets: stop.targets.map((target) =>
+        these.includes(target.body_id)
+          ? {
+              ...target,
+              sampled_at: WHEN,
+              finds: target.finds.map((find) => ({
+                ...find,
+                sampled_at: WHEN,
+              })),
+            }
+          : target,
+      ),
+    })),
+  });
+  const alone = real.stops.find((stop) => stop.targets.length === 1)!;
+  const box = () => screen.queryByRole('checkbox', { name: /^Show the/u });
+
+  it('leaves them out, and shows them with the day when asked', async () => {
+    asked.mockResolvedValue(withSampled(FIRST.targets[0].body_id));
+    await openAndSearch();
+    const planet = FIRST.targets[0].body_name.slice(
+      FIRST.system.name.length + 1,
+    );
+    const name = `Planet ${planet}, ${FIRST.system.name}: why this one`;
+    expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(rowsShown()[0]).toHaveTextContent('1 planet left');
+    // The trip's own worth is the site's, so its pay an hour still stands.
+    expect(rowsShown()[0]).toHaveTextContent('an hour');
+    expect(screen.getByTestId('exo-next')).not.toHaveTextContent(
+      `Planet ${planet}:`,
+    );
+    await fireEvent.click(screen.getByLabelText('Show the 1 you have sampled'));
+    expect(screen.getByTestId('exo-sampled')).toHaveTextContent(
+      'you sampled it on 18 December 2026',
+    );
+    // How likely it is, and the odds of the bonus, are no use to them now.
+    const line = screen.getByRole('button', { name }).closest('tr')!;
+    expect(line).not.toHaveTextContent(/%|Likely|Maybe/u);
+    await fireEvent.click(screen.getByRole('button', { name }));
+    const panel = within(screen.getByTestId('exo-panel'));
+    expect(panel.getByText(/Nothing is left for you to sample/u)).toBeVisible();
+    expect(panel.queryByTestId('exo-checklist')).toBeNull();
+    expect(panel.queryByRole('button', { name: 'Done' })).toBeNull();
+  });
+
+  it('says a system is sampled, with nothing to put back', async () => {
+    asked.mockResolvedValue(withSampled(alone.targets[0].body_id));
+    await openAndSearch();
+    await fireEvent.click(box()!);
+    await fireEvent.click(screen.getByTestId('exo-every-row'));
+    const row = rowsShown().find((one) =>
+      one.textContent?.includes(alone.system.name),
+    )!;
+    expect(row).toHaveTextContent('Sampled');
+    expect(within(row).queryByRole('button', { name: /Put/u })).toBeNull();
+  });
+
+  it('counts what is marked and what is sampled together', async () => {
+    asked.mockResolvedValue(withSampled(alone.targets[0].body_id));
+    await openAndSearch();
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Skip ${SECOND.system.name}` }),
+    );
+    expect(box()).toHaveAccessibleName(
+      `Show the ${SECOND.targets.length + 1} you marked or have sampled`,
+    );
+  });
+
+  it('says so when nothing is left near', async () => {
+    asked.mockResolvedValue({
+      ...withSampled(...PLANETS.map((target) => target.body_id)),
+      total: 0,
+      total_stops: 0,
+    });
+    await openAndSearchAllSampled();
+    expect(screen.getByTestId('exo-total')).toHaveTextContent(
+      'You have sampled every likely planet within 50 ly of Eta Carinae',
+    );
+    expect(screen.queryByTestId('exo-next')).toBeNull();
+    expect(box()).toBeInTheDocument();
+  });
+
+  async function openAndSearchAllSampled(): Promise<void> {
+    await open();
+    await search();
+    await screen.findByTestId('exo-total');
+  }
+});

@@ -1,0 +1,247 @@
+"""What PostgreSQL chooses for "My samples" (edfinder_api/exobiology/my_samples.py),
+for whom, and how it goes about it.
+
+The journals are sent through the site's own upload, as a member sends them.
+What is read back must be what the same lines give without a database
+(tests/helpers/my_journal.py), which is what tests/test_my_samples.py checks
+the rules on. The last part looks only at how PostgreSQL goes about the
+statements: its rows are made up, and no answer is checked on them.
+
+Runs on PostgreSQL 18 with every migration applied; needs
+RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
+"""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+import uuid
+
+import asyncpg
+import pytest
+
+from tests import test_journal_upload as upload  # noqa: E402 (sets the API's settings first)
+from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
+from edfinder_api.exobiology import my_samples  # noqa: E402
+from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
+from edfinder_api.routers import exobiology as route  # noqa: E402
+from tests.helpers import my_journal as j  # noqa: E402
+from tests.helpers.finder_seed import plan_nodes  # noqa: E402
+from tests.test_exobiology_database import leading_columns, plan  # noqa: E402
+
+pytestmark = pytest.mark.db
+
+SECOND_FID = "F1000003"
+FIDS = {j.FIRST: upload.MY_FID, j.SECOND: SECOND_FID}
+DAY = "2026-12-{:02}T12:00:00Z".format
+
+
+def on_a_pool(connection, work):
+    """Run ``work(pool)`` on connections set up as the running API's are."""
+    async def run():
+        pool = await upload.the_apis_own_pool(connection)
+        try:
+            return await work(pool)
+        finally:
+            await pool.close()
+    return asyncio.run(run())
+
+
+@pytest.fixture
+def site(database):  # noqa: F811
+    """The database, where the member has a second commander."""
+    async def link(pool):
+        async with pool.acquire() as connection, connection.transaction():
+            await associate_verified_commander(connection, account_id=upload.MINE, issuer=ISSUER, fid=SECOND_FID,
+                                               verified_at=datetime.now(timezone.utc))
+    on_a_pool(database, link)
+    return database
+
+
+def send(connection, story: dict, headers=None) -> None:
+    """Each commander's lines as one file, through the upload."""
+    async def scenario(client):
+        for commander, lines in story.items():
+            whose = {"timestamp": "2016-01-01T00:00:00Z", "event": "Commander", "FID": FIDS[commander],
+                     "Name": j.NAMES[commander]}
+            file, events = upload.as_the_page_sends_it(
+                [whose, *sorted(lines, key=j.written_at)], f"Journal.{FIDS[commander]}.01.log")
+            answer = await client.post(upload.UPLOAD, json=upload.upload(file, events), headers=headers or upload.me())
+            assert answer.status_code == 200 and answer.json()["held_files"] == [], answer.text
+    upload.through_the_routes(connection, scenario)
+
+
+def holdings(connection, account: uuid.UUID = upload.MINE) -> list[dict]:
+    async def work(pool):
+        async with pool.acquire() as one:
+            return await my_samples.read(one, account)
+    return route.my_samples_answer(on_a_pool(connection, work)).model_dump(mode="json")["holdings"]
+
+
+def expected(story: dict, **more) -> list[dict]:
+    return route.my_samples_answer(j.read_from(story, **more)).model_dump(mode="json")["holdings"]
+
+
+def of(name: str, found: list[dict]) -> dict:
+    return next(one for one in found if one["commander"] == name)
+
+
+def test_the_whole_story_is_read_as_it_was_written_and_by_the_member_alone(site):
+    send(site, j.STORY)
+    assert holdings(site) == expected(j.STORY)
+    theirs = holdings(site, upload.THEIRS)
+    assert len(theirs) == 1 and theirs[0]["total_cr"] == 0 and theirs[0]["read_to"] is None
+    assert theirs[0]["samples"] == theirs[0]["income"] == []
+
+
+# The scans one commander has left to sell: what happened, and how many bodies.
+SCANNED = j.scanned(j.WU_F_A2, DAY(1))
+ANOTHER = j.scanned(j.YR_U_3, DAY(2))
+SOLD = j.changed(j.SCANS_SOLD, DAY(5), Discovered=[{"SystemName": j.WU_F_A2[2], "NumBodies": 1}])
+
+
+@pytest.mark.parametrize("lines, bodies", [
+    ([SCANNED, ANOTHER], 2),
+    ([SCANNED, ANOTHER, SOLD], 1),
+    ([SCANNED, ANOTHER, j.changed(j.OLD_SCANS_SOLD, DAY(5), Systems=[j.YR_U_3[2]], Discovered=[])], 1),
+    # A body pays once: scanned again after the sale, it adds nothing. One not
+    # scanned before the sale does.
+    ([SCANNED, SOLD, j.scanned(j.WU_F_A2, DAY(6))], 0),
+    ([SCANNED, SOLD, j.scanned(j.WU_F_A3, DAY(6))], 1),
+    ([SCANNED, j.scanned(j.WU_F_A2, DAY(3), ScanType="Detailed")], 1),
+    ([j.scanned(j.WU_F_A2, DAY(1), ScanType="NavBeaconDetail")], 0),
+    # A ship lost, and a death on foot.
+    ([SCANNED, j.changed(j.DIED, DAY(3)), j.changed(j.REBUY, DAY(4)), j.scanned(j.YR_U_3, DAY(5))], 1),
+    ([SCANNED, j.changed(j.DIED, DAY(3)), j.changed(j.RECOVER, DAY(4)), j.scanned(j.YR_U_3, DAY(5))], 2),
+    ([SCANNED, j.changed(j.DIED, DAY(3)), j.changed(j.REBUY, DAY(4)), j.scanned(j.WU_F_A2, DAY(5))], 1),
+])
+def test_which_scans_are_not_sold_yet(site, lines, bodies):
+    # The second commander sold and lost nothing, and has one scan.
+    story = {j.FIRST: lines, j.SECOND: [j.scanned(j.WU_F_A2, DAY(1))]}
+    send(site, story)
+    found = holdings(site)
+    assert of("Test Pilot", found)["scans"]["bodies"] == bodies
+    assert of("Second Pilot", found)["scans"]["bodies"] == 1
+    assert found == expected(story)
+
+
+def test_people_living_there_take_the_bonus_away(site):
+    send(site, {j.FIRST: [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), logged=False)]})
+    mine = of("Test Pilot", holdings(site))["samples"]
+    assert [(one["bonus"], one["body_name"], one["system_name"]) for one in mine] == [("yes", None, None)]
+    site.execute(
+        """INSERT INTO v3_state.system_state (system_id64, name, x_ly, y_ly, z_ly, population, station_count,
+                                             construction_site_count, system_updated_at, content_hash, source)
+           VALUES (%s, 'x', 0, 0, 0, 1000, 1, 0, now(), 'test', 'test')""", (int(j.WU_F_A2[0]),))
+    try:
+        assert [one["bonus"] for one in of("Test Pilot", holdings(site))["samples"]] == ["no"]
+    finally:
+        site.execute("DELETE FROM v3_state.system_state")
+
+
+def test_scans_that_take_too_long_leave_the_samples(site, monkeypatch):
+    send(site, j.STORY)
+    monkeypatch.setattr(my_samples, "STATEMENT_TIMEOUT_MS", 1_000)
+    monkeypatch.setattr(my_samples, "SCANS_SQL", my_samples.SCANS_SQL.replace(
+        "SELECT bodies.*", "SELECT pg_sleep(20), bodies.*"))
+    found = holdings(site)
+    assert all(one["scans"] is None for one in found)
+    assert found[0]["samples"] == expected(j.STORY)[0]["samples"]
+
+
+def test_too_many_lines_are_refused_and_not_cut(site, monkeypatch):
+    send(site, j.STORY)
+    monkeypatch.setattr(my_samples, "EVENTS_MAX", 5)
+    with pytest.raises(my_samples.TooManyLines):
+        holdings(site)
+
+
+def test_only_a_finished_sample_of_the_member_counts_on_the_target_list(site):
+    send(site, {j.FIRST: [
+        j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(1), "Log"), j.sampled("Stratum Tectonicas", j.YU_P_D4, DAY(2)),
+        j.sampled("Frutexa Acus", j.WU_F_A2, DAY(3), "Sample")]})
+
+    async def work(pool):
+        async with pool.acquire() as one:
+            systems = [int(j.YU_P_D4[0]), int(j.WU_F_A2[0])]
+            return [await my_samples.sampled_in(one, upload.MINE, systems),
+                    await my_samples.sampled_in(one, upload.MINE, systems[1:]),
+                    await my_samples.sampled_in(one, upload.THEIRS, systems)]
+    assert on_a_pool(site, work) == [
+        {(int(j.YU_P_D4[0]), j.YU_P_D4[1]): {"stratum_07": datetime(2026, 12, 2, 12, tzinfo=timezone.utc)}}, {}, {}]
+
+
+# -- how it is read -------------------------------------------------------------------
+
+MEMBERS, LINES_EACH = 40, 600
+# More than twenty members would have after years: the table as a whole must
+# never be what is read.
+TABLE_ROWS = 20_000_000
+
+
+@pytest.fixture
+def many_members(database):  # noqa: F811
+    """Made-up lines of many members, with the statistics PostgreSQL would
+    have for a big table. Each line is about another system, so the forty the
+    test asks about are a small part of what a member has. Taken away again
+    afterwards."""
+    connection = database
+    with connection.transaction(force_rollback=True):
+        connection.execute("SET LOCAL session_replication_role = replica")
+        connection.execute(
+            """INSERT INTO v3_private.journal_event
+                   (journal_event_id, owner_account_id, owner_commander_id, private_import_id, journal_file_id,
+                    source_run_id, event_type, event_key, event_payload, event_timestamp, source_record_hash)
+               SELECT gen_random_uuid(), ('00000000-0000-0000-0000-' || lpad(m::text, 12, '0'))::uuid,
+                      ('00000000-0000-0000-0001-' || lpad(m::text, 12, '0'))::uuid, gen_random_uuid(),
+                      gen_random_uuid(), gen_random_uuid(),
+                      (ARRAY['Scan', 'Scan', 'Scan', 'FSDJump', 'ScanOrganic', 'SAAScanComplete', 'SellOrganicData',
+                             'Touchdown'])[1 + mod(n, 8)],
+                      jsonb_build_object('SystemAddress', n::text, 'BodyID', mod(n, 8)::text, 'n', n),
+                      '{}'::jsonb, timestamptz '2026-01-01' + n * interval '1 minute',
+                      decode(repeat('00', 32), 'hex')
+                 FROM generate_series(1, %s) m CROSS JOIN generate_series(1, %s) n""", (MEMBERS, LINES_EACH))
+        connection.execute("ANALYZE v3_private.journal_event")
+        for name, tuples, pages in connection.execute(
+                """SELECT c.relname, c.reltuples, pg_relation_size(c.oid) / current_setting('block_size')::int
+                     FROM pg_class c
+                    WHERE c.oid = 'v3_private.journal_event'::regclass
+                       OR c.oid IN (SELECT indexrelid FROM pg_index
+                                     WHERE indrelid = 'v3_private.journal_event'::regclass)""").fetchall():
+            grown = TABLE_ROWS / (MEMBERS * LINES_EACH)
+            connection.execute(
+                "SELECT pg_restore_relation_stats('schemaname', 'v3_private', 'relname', %s::text, "
+                "'relpages', %s::integer, 'reltuples', %s::real)", (name, int(pages), float(tuples * grown)))
+        yield connection
+
+
+@pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
+def test_only_the_members_own_rows_are_looked_into(many_members, mode):
+    account, commanders = uuid.UUID(int=7), [uuid.UUID("00000000-0000-0000-0001-000000000007")]
+    since = [my_samples.BEFORE_ANY_JOURNAL]
+    systems = [str(number) for number in range(1, 41)]
+    # Each statement, and the part of a line's key it goes by as well.
+    statements = [
+        (my_samples.EVENTS_SQL, [account, commanders, list(my_samples._EVENTS), my_samples.EVENTS_MAX + 1], ""),
+        (my_samples.READ_TO_SQL, [account, commanders], ""),
+        (my_samples.SCANS_SQL, [account, commanders, commanders, since, commanders, ["Sol"], since,
+                                my_samples.BODIES_MAX + 1], ""),
+        # By the system, or by the system and the body: there is an index for each.
+        (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
+        (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
+    ]
+    indexes = leading_columns(many_members, "v3_private.journal_event")
+    for statement, values, by in statements:
+        nodes = list(plan_nodes(plan(many_members, statement, values, mode)))
+        assert not [one for one in nodes if one["Node Type"] in ("Seq Scan", "Parallel Seq Scan")
+                    and one["Relation Name"] == "journal_event"], statement
+        used = [one for one in nodes if one.get("Index Name") in indexes]
+        assert used and {indexes[one["Index Name"]] for one in used} == {"owner_account_id"}, statement
+        assert all("owner_account_id" in one["Index Cond"] for one in used), statement
+        assert any(by in one["Index Cond"] for one in used), statement
+
+
+def test_a_statement_that_takes_too_long_is_ended(site, monkeypatch):
+    monkeypatch.setattr(my_samples, "STATEMENT_TIMEOUT_MS", 200)
+    monkeypatch.setattr(my_samples, "READ_TO_SQL", "SELECT pg_sleep(20), $1::uuid, $2::uuid[]")
+    with pytest.raises(asyncpg.exceptions.QueryCanceledError):
+        holdings(site)

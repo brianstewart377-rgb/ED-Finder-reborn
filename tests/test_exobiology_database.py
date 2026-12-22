@@ -180,6 +180,34 @@ def test_what_the_listener_saw_is_read_with_the_planets(galaxy):
     assert found.walks_recorded
 
 
+def test_what_the_member_has_sampled_is_read_with_the_planets_for_them_alone(galaxy):
+    """The key is the one the upload gives a real line of its kind."""
+    first, second = read(galaxy).planets[:2]
+    day = real.RECORDED - timedelta(days=9)
+
+    def sampled(planet: rules.Planet, stage: str) -> None:
+        with galaxy.connection.transaction():
+            galaxy.connection.execute("SET LOCAL session_replication_role = replica")
+            galaxy.connection.execute(
+                """INSERT INTO v3_private.journal_event
+                       (journal_event_id, owner_account_id, private_import_id, journal_file_id, source_run_id,
+                        event_type, event_key, event_payload, event_timestamp, source_record_hash)
+                   VALUES (%s, %s, %s, %s, %s, 'ScanOrganic', %s::jsonb, '{}', %s, %s)""",
+                (uuid.uuid4(), MINE, uuid.uuid4(), uuid.uuid4(), uuid.uuid4(),
+                 json.dumps({"SystemAddress": str(planet.system_id64), "BodyID": str(planet.frontier_body_id),
+                             "Species": "$Codex_Ent_Stratum_07_Name;", "ScanType": stage}), day, bytes(32)))
+
+    try:
+        sampled(first, "Analyse")
+        sampled(second, "Log")
+        assert read(galaxy).sampled == {first.body_pk: {"stratum_07": day}}
+        assert read(galaxy, account=THEIRS).sampled == {}
+    finally:
+        with galaxy.connection.transaction():
+            galaxy.connection.execute("SET LOCAL session_replication_role = replica")
+            galaxy.connection.execute("DELETE FROM v3_private.journal_event")
+
+
 def test_before_migration_042_the_page_works_from_the_galaxy_alone(galaxy):
     """The API's build can go live first: with the listener's tables away,
     everything else is read as it was."""
