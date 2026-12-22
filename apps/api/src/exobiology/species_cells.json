@@ -1,0 +1,140 @@
+{
+  "about": "Where the other high-value species have been found: for each, the kinds of planet players logged it on. A planet that matches is one it can grow on. How often it does has not been measured, so no chance is given anywhere.",
+  "grows_source": "Built on 21 December 2026 from sightings that players logged and Spansh lists (https://spansh.co.uk, landmark records from its bodies search), one for each species on each planet. No other tool's rules are in it. Each range is the 0.1th to the 99.9th percentile of the sightings, widened by 2% of that width at both ends, so a planet outside it may still have the species. Kinds of planet and volcanism are those seen often enough not to be a slip. Kinds of atmosphere with fewer than 5 sightings are left out as mislogged.",
+  "units": "Gravity in g, as the galaxy tables have it: metres a second squared divided by 9.807. Pressure in true atmospheres of 101,325 Pa: read the stored number through shared_contracts/surface_pressure.py. Temperature in kelvin, distance in light seconds from the arrival star, sulphur dioxide as a percentage of the atmosphere.",
+  "left_out": "Stratum Cucumisis: it is found only in some regions of the galaxy, and ED-Finder does not keep a system's region.",
+  "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same ten prices beside players' sightings (read on 22 December 2026).",
+  "code_source": "The game's own names: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
+  "sample_spacing_source": "The game's own minimum distance between samples: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicGenus.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
+  "species": [
+    {
+      "id": "cactoida-vermis",
+      "name": "Cactoida Vermis",
+      "genus": "Cactoida",
+      "genus_code": "Cactoid",
+      "species_code": "Cactoid_03",
+      "value_cr": 16202800,
+      "sample_spacing_m": 300,
+      "grows": [
+        {"atmosphere": "Water", "sightings": 13347, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0403207, 0.0629725], "temperature_k": [393.116, 450.895], "pressure_atm": [0.052979, 0.0995593], "volcanism": ["none", "water"]},
+        {"atmosphere": "Sulphur dioxide", "sightings": 37, "body_classes": ["Rocky body"], "gravity_g": [0.266639, 0.27536], "temperature_k": [159.093, 208.475], "pressure_atm": [0.000937816, 0.00844256], "volcanism": ["none", "metallic", "silicate", "rocky"]}
+      ]
+    },
+    {
+      "id": "clypeus-speculumi",
+      "name": "Clypeus Speculumi",
+      "genus": "Clypeus",
+      "genus_code": "Clypeus",
+      "species_code": "Clypeus_03",
+      "value_cr": 16202800,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": "Carbon dioxide", "sightings": 5221, "body_classes": ["Rocky body"], "gravity_g": [0.039496, 0.240303], "temperature_k": [189.892, 195.488], "pressure_atm": [0.0542864, 0.0994639], "volcanism": ["none"], "min_distance_ls": 2094.24},
+        {"atmosphere": "Water", "sightings": 1840, "body_classes": ["Rocky body"], "gravity_g": [0.0398845, 0.0541208], "temperature_k": [393.175, 452.268], "pressure_atm": [0.0545261, 0.0995257], "volcanism": ["none", "water"], "min_distance_ls": 2122.59}
+      ]
+    },
+    {
+      "id": "concha-biconcavis",
+      "name": "Concha Biconcavis",
+      "genus": "Concha",
+      "genus_code": "Conchas",
+      "species_code": "Conchas_04",
+      "value_cr": 19010800,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": "Nitrogen", "sightings": 1032, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0494208, 0.279037], "temperature_k": [42.5997, 53.0162], "pressure_atm": [0.000829369, 0.00910145], "volcanism": ["none"]}
+      ]
+    },
+    {
+      "id": "fonticulua-fluctus",
+      "name": "Fonticulua Fluctus",
+      "genus": "Fonticulua",
+      "genus_code": "Fonticulus",
+      "species_code": "Fonticulus_05",
+      "value_cr": 20000000,
+      "sample_spacing_m": 500,
+      "grows": [
+        {"atmosphere": "Oxygen", "sightings": 687, "body_classes": ["Icy body"], "gravity_g": [0.230657, 0.275691], "temperature_k": [142.847, 200.447], "pressure_atm": [0.0110668, 0.0807287], "volcanism": ["none", "water", "carbon dioxide"]}
+      ]
+    },
+    {
+      "id": "fonticulua-segmentatus",
+      "name": "Fonticulua Segmentatus",
+      "genus": "Fonticulua",
+      "genus_code": "Fonticulus",
+      "species_code": "Fonticulus_01",
+      "value_cr": 19010800,
+      "sample_spacing_m": 500,
+      "grows": [
+        {"atmosphere": "Neon-rich", "sightings": 2147, "body_classes": ["Icy body"], "gravity_g": [0.252033, 0.275647], "temperature_k": [56.9473, 73.9722], "pressure_atm": [0.000552661, 0.0406462], "volcanism": ["none", "nitrogen"]},
+        {"atmosphere": "Neon", "sightings": 19, "body_classes": ["Icy body"], "gravity_g": [0.258093, 0.27397], "temperature_k": [50.118, 56.172], "pressure_atm": [0.000986875, 0.00111179], "volcanism": ["none"]}
+      ]
+    },
+    {
+      "id": "fumerola-extremus",
+      "name": "Fumerola Extremus",
+      "genus": "Fumerola",
+      "genus_code": "Fumerolas",
+      "species_code": "Fumerolas_02",
+      "value_cr": 16202800,
+      "sample_spacing_m": 100,
+      "grows": [
+        {"atmosphere": "Methane", "sightings": 2208, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0420965, 0.128304], "temperature_k": [76.8149, 108.799], "pressure_atm": [0.0101473, 0.100262], "volcanism": ["silicate", "metallic", "rocky"]},
+        {"atmosphere": "Ammonia", "sightings": 273, "body_classes": ["Rocky body", "Rocky Ice world", "High metal content world"], "gravity_g": [0.0355825, 0.0815384], "temperature_k": [161.082, 177.006], "pressure_atm": [0.00166009, 0.0136685], "volcanism": ["silicate", "metallic", "rocky"]},
+        {"atmosphere": "Sulphur dioxide", "sightings": 173, "body_classes": ["Rocky body", "Rocky Ice world"], "gravity_g": [0.234661, 0.275419], "temperature_k": [146.59, 204.015], "pressure_atm": [0.0, 0.0579978], "volcanism": ["metallic", "silicate", "rocky"]},
+        {"atmosphere": "Argon", "sightings": 26, "body_classes": ["Rocky Ice world", "Rocky body", "High metal content world"], "gravity_g": [0.0448165, 0.278432], "temperature_k": [53.0443, 121.2], "pressure_atm": [0.0, 0.0808874], "volcanism": ["silicate", "rocky", "metallic"]}
+      ]
+    },
+    {
+      "id": "recepta-conditivus",
+      "name": "Recepta Conditivus",
+      "genus": "Recepta",
+      "genus_code": "Recepta",
+      "species_code": "Recepta_03",
+      "value_cr": 14313700,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": "Sulphur dioxide", "sightings": 4575, "body_classes": ["Icy body", "Rocky body", "Rocky Ice world", "High metal content world"], "gravity_g": [0.0421252, 0.279609], "temperature_k": [129.28, 274.8], "pressure_atm": [0.0, 0.100008], "volcanism": ["none", "water", "carbon dioxide", "nitrogen", "silicate", "metallic", "ammonia"], "min_sulphur_dioxide_pct": 68.1117},
+        {"atmosphere": "Carbon dioxide", "sightings": 154, "body_classes": ["Rocky body", "Icy body", "High metal content world"], "gravity_g": [0.0395484, 0.279488], "temperature_k": [149.883, 194.656], "pressure_atm": [2.86424e-05, 0.0984136], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.00264},
+        {"atmosphere": "Oxygen", "sightings": 25, "body_classes": ["Icy body"], "gravity_g": [0.237524, 0.272927], "temperature_k": [154.392, 170.254], "pressure_atm": [0.0193208, 0.0450329], "volcanism": ["none", "water"], "min_sulphur_dioxide_pct": 13.5332}
+      ]
+    },
+    {
+      "id": "recepta-deltahedronix",
+      "name": "Recepta Deltahedronix",
+      "genus": "Recepta",
+      "genus_code": "Recepta",
+      "species_code": "Recepta_02",
+      "value_cr": 16202800,
+      "sample_spacing_m": 150,
+      "grows": [
+        {"atmosphere": "Sulphur dioxide", "sightings": 2173, "body_classes": ["Rocky body", "Icy body", "High metal content world", "Rocky Ice world"], "gravity_g": [0.0396236, 0.279722], "temperature_k": [129.222, 273.68], "pressure_atm": [0.0, 0.0994476], "volcanism": ["none", "water", "carbon dioxide", "metallic", "silicate", "nitrogen", "methane", "ammonia", "rocky"], "min_sulphur_dioxide_pct": 74.8537},
+        {"atmosphere": "Carbon dioxide", "sightings": 730, "body_classes": ["Rocky body", "High metal content world", "Icy body"], "gravity_g": [0.0381406, 0.267212], "temperature_k": [148.333, 195.81], "pressure_atm": [0.00298096, 0.100459], "volcanism": ["none"], "min_sulphur_dioxide_pct": 1.0628}
+      ]
+    },
+    {
+      "id": "tussock-stigmasis",
+      "name": "Tussock Stigmasis",
+      "genus": "Tussock",
+      "genus_code": "Tussocks",
+      "species_code": "Tussocks_13",
+      "value_cr": 19010800,
+      "sample_spacing_m": 200,
+      "grows": [
+        {"atmosphere": "Sulphur dioxide", "sightings": 3842, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.037825, 0.279709], "temperature_k": [131.296, 167.893], "pressure_atm": [0.000856949, 0.00762218], "volcanism": ["none", "metallic", "silicate", "water"]}
+      ]
+    },
+    {
+      "id": "tussock-virgam",
+      "name": "Tussock Virgam",
+      "genus": "Tussock",
+      "genus_code": "Tussocks",
+      "species_code": "Tussocks_14",
+      "value_cr": 14313700,
+      "sample_spacing_m": 200,
+      "grows": [
+        {"atmosphere": "Water", "sightings": 13197, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0404535, 0.0629966], "temperature_k": [392.756, 450.869], "pressure_atm": [0.0519695, 0.0995744], "volcanism": ["none", "water"]}
+      ]
+    }
+  ]
+}
