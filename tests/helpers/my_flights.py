@@ -1,0 +1,147 @@
+"""A member's travels for the tests of the flight log.
+
+The systems, where they are, their stars and their bodies are real
+(tests/fixtures/exobiology). Who flew there, and when, is made up. The scans,
+samples and sales are lines the game wrote, CHANGED to these places and times
+(tests/helpers/my_journal.py). There is no real jump in this repo, so a jump
+here is PUT TOGETHER: the fields the game writes, between two real systems.
+
+``read_day`` and ``read_days`` read the lines as the site does, without a
+database: the choosing that journal/flight_log.py leaves to PostgreSQL is
+written a second time here. tests/test_flight_log_database.py holds the two
+together.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import math
+import uuid
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from edfinder_api.journal import flight_log
+from tests.helpers import exobiology_systems as galaxy, my_journal as j
+
+SYSTEMS = galaxy.records()
+BY_NAME = {one["name"]: one for one in SYSTEMS.values()}
+ETA, UU_F, JO_N = "Eta Carinae", "NGC 3324 Sector UU-F c11-4", "NGC 3324 Sector JO-N b21-1"
+YU_P, WU_F, YR_U = j.YU_P_D4[2], j.WU_F_A2[2], j.YR_U_3[2]
+HOME, AWAY = "NGC 3324 Sector UU-F c11-2", "NGC 3324 Sector WP-F c11-4"
+
+
+def place(name: str) -> tuple[float, float, float]:
+    coords = BY_NAME[name]["coords"]
+    return coords["x"], coords["y"], coords["z"]
+
+
+def at(name: str) -> dict[str, Any]:
+    return {"StarSystem": name, "SystemAddress": BY_NAME[name]["id64"]}
+
+
+def jump(start: str, end: str, when: str, **fields: Any) -> dict[str, Any]:
+    """PUT TOGETHER: a jump from one real system to another."""
+    return {"timestamp": when, "event": "FSDJump", **at(end), "StarPos": list(place(end)),
+            "JumpDist": round(math.dist(place(start), place(end)), 3), "FuelUsed": 1.9, "FuelLevel": 14.1, **fields}
+
+
+def carrier_jump(end: str, when: str) -> dict[str, Any]:
+    """PUT TOGETHER: a fleet carrier's jump, with the member aboard."""
+    return {"timestamp": when, "event": "CarrierJump", "Docked": True, **at(end), "StarPos": list(place(end))}
+
+
+def scan(name: str, body_id: int, when: str, **fields: Any) -> dict[str, Any]:
+    """The real scan of a star or a planet, CHANGED to a real body."""
+    body = next(one for one in BY_NAME[name]["bodies"] if one["bodyId"] == body_id)
+    line = j.STAR if body["type"] == "Star" else j.PLANET
+    return j.changed(line, when, **{**at(name), "BodyID": body_id, "BodyName": body["name"], **fields})
+
+
+def arrival(name: str, when: str, star: str, first: bool = False) -> dict[str, Any]:
+    """What the ship scans by itself on arriving: the star it arrives at."""
+    body = next(one for one in BY_NAME[name]["bodies"] if one.get("mainStar"))
+    return scan(name, body["bodyId"], when, DistanceFromArrivalLS=0.0, StarType=star, WasDiscovered=not first,
+                WasMapped=False)
+
+
+NEW = {"WasDiscovered": False, "WasMapped": False}
+
+# The first commander: a long evening, and shorter ones round it.
+STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
+    j.FIRST: [
+        jump(HOME, ETA, "2026-12-17T21:40:00Z"),
+        arrival(ETA, "2026-12-17T21:40:12Z", "B"),
+        jump(ETA, UU_F, "2026-12-17T21:52:00Z"),
+        arrival(UU_F, "2026-12-17T21:52:11Z", "K", first=True),
+        # The journal between these two was lost: the jump is from somewhere
+        # nearer than the last system it names.
+        jump(HOME, ETA, "2026-12-19T23:50:00Z"),
+        arrival(ETA, "2026-12-19T23:50:10Z", "B"),
+        jump(ETA, UU_F, "2026-12-20T18:58:00Z"),
+        arrival(UU_F, "2026-12-20T18:58:09Z", "K", first=True),
+        jump(UU_F, JO_N, "2026-12-20T19:06:00Z"),
+        jump(JO_N, YU_P, "2026-12-20T19:14:00Z"),
+        arrival(YU_P, "2026-12-20T19:14:12Z", "F", first=True),
+        *(scan(YU_P, body, f"2026-12-20T19:16:{body:02}Z", **NEW) for body in (4, 5, 31, 33, 34, 35, 37)),
+        j.mapped(j.YU_P_D4, "2026-12-20T19:31:00Z"),
+        j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-20T19:48:00Z", "Log", logged=False),
+        j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-20T19:53:00Z", "Sample", logged=False),
+        j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-12-20T19:59:00Z", logged=False),
+        jump(YU_P, WU_F, "2026-12-20T20:22:00Z"),
+        arrival(WU_F, "2026-12-20T20:22:08Z", "K"),
+        *(scan(WU_F, body, f"2026-12-20T20:24:{body:02}Z") for body in (19, 20)),
+        j.sampled("Frutexa Acus", j.WU_F_A2, "2026-12-20T20:41:00Z", logged=True),
+        j.sampled("Concha Labiata", j.WU_F_A3, "2026-12-20T21:02:00Z"),
+        jump(WU_F, YR_U, "2026-12-20T21:20:00Z"),
+        arrival(YR_U, "2026-12-20T21:20:09Z", "K"),
+        j.mapped(j.YR_U_3, "2026-12-20T21:33:00Z"),
+        carrier_jump(ETA, "2026-12-20T22:15:00Z"),
+        j.sale(["Stratum Tectonicas", "Frutexa Acus", "Concha Labiata"], "2026-12-20T22:21:00Z"),
+        j.changed(j.SCANS_SOLD, "2026-12-20T22:24:00Z"),
+    ],
+    j.SECOND: [
+        jump(AWAY, YU_P, "2026-11-30T12:00:00Z"),
+        scan(YU_P, 2, "2026-11-30T12:00:10Z"),
+        j.sale(["Bacterium Aurasus"], "2026-11-30T12:40:00Z"),
+    ],
+}
+
+
+def rows(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The lines the log is made of, as ``EVENTS_SQL`` gives them."""
+    return [one for one in j.rows(lines) if one["event_type"] in flight_log._EVENT_TYPES]
+
+
+def local_day(row: dict[str, Any], zone: str) -> dt.date:
+    return row["event_timestamp"].astimezone(ZoneInfo(zone)).date()
+
+
+def read_days(lines: list[dict[str, Any]], zone: str = "UTC") -> list[str]:
+    return [day.isoformat() for day in sorted({local_day(one, zone) for one in rows(lines)}, reverse=True)]
+
+
+def known(systems: set[str]) -> list[dict[str, Any]]:
+    """What the galaxy tables say of the systems it has."""
+    found = []
+    for one in SYSTEMS.values():
+        if str(one["id64"]) in systems:
+            star = next((body for body in one["bodies"] if body.get("mainStar")), {})
+            found.append({"id64": one["id64"], "name": one["name"], "spectral_class": star.get("spectralClass"),
+                          **{f"{axis}_ly": one["coords"][axis] for axis in "xyz"}})
+    return found
+
+
+def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
+             commander: uuid.UUID = j.FIRST) -> dict[str, Any]:
+    """What ``flight_log.one_day`` gives for these journals."""
+    every = rows(lines)
+    wanted = [one for one in every if local_day(one, zone).isoformat() == day]
+    stops = []
+    if wanted:
+        first_at = wanted[0]["event_timestamp"]
+        earlier = [one for one in every if one["event_timestamp"] < first_at]
+        jumps = [one for one in earlier if one["event_type"] in flight_log.JUMPS]
+        stops = flight_log.stops_from(wanted, jumps[-1] if jumps else None)
+        flight_log.only_first_scans(stops, frozenset(
+            (one["system_id64"], one["body_id"]) for one in earlier if one["event_type"] == "Scan"))
+    flight_log.fill_in(stops, known({stop.system_id64 or "" for stop in stops}))
+    return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops)}

@@ -1791,23 +1791,107 @@ describe('What a member does on the Map page', () => {
     );
   });
 
+  function aMemberOnTheMap() {
+    cy.intercept({ url: '/api/**' }, (request) => {
+      unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+      request.reply({ statusCode: 501, body: {} });
+    });
+    cy.intercept('GET', '/api/v1/auth/session', {
+      fixture: 'journeys/haul/session-member.json',
+    });
+    cy.intercept('GET', /^\/api\/v2\/watchlist\//u, (request) => {
+      const key = new URL(request.url).pathname.split('/').pop();
+      request.reply({ sync_key: key, watchlist: [] });
+    });
+  }
+
+  // fixtures/journeys/flight-log.json is what the site's own code says of a
+  // made-up flight between real systems (tests/test_flight_log.py holds the
+  // file to the code).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [1280, 800, 'hud'],
+    [390, 844, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`reads their flight log a day at a time, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOnTheMap();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.fixture('journeys/flight-log.json').then((story) => {
+        const newest = Object.keys(story.days)[0];
+        cy.intercept('GET', '/api/v1/journal/flight-log/days?*', (request) => {
+          const asked = new URL(request.url).searchParams.get('commander_id');
+          request.reply(story.days[asked ?? newest]);
+        });
+        cy.intercept('GET', /\/flight-log\/days\/\d/u, (request) => {
+          const { pathname, searchParams } = new URL(request.url);
+          const whose = searchParams.get('commander_id')!;
+          request.reply(story.day[whose][pathname.split('/').pop()!]);
+        });
+      });
+      cy.visit('/map', {
+        onBeforeLoad(page) {
+          withoutGraphics(page);
+          page.localStorage.setItem('ed-finder:look:v1', look);
+        },
+      });
+      const openLog = () =>
+        width < 900
+          ? cy.get('[data-map-log-show]').click()
+          : cy.contains('.kit-switch-row button', 'Flight log').click();
+      openLog();
+      cy.get('[data-flight-sums]').should('contain.text', '72.9 M');
+      cy.get('[data-flight-stop]').should('have.length', 7);
+      const itFits = () => {
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+            panel.clientWidth,
+          ),
+        );
+      };
+      itFits();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+
+      // Another day, by the calendar.
+      cy.get('[data-flight-date]').click();
+      itFits();
+      cy.checkA11y('#map-tools');
+      cy.get('[aria-label="17 December 2026"]').click();
+      cy.get('[data-flight-date]').should('contain.text', '17 Dec 2026');
+      cy.get('[data-flight-newer]').click().click();
+      cy.get('[data-flight-stop]').should('have.length', 7);
+
+      // A stop, its System page, and back to the same day.
+      cy.contains('[data-flight-stop]', 'YU-P d5-18').click();
+      cy.get('[data-map-card]')
+        .should('contain.text', '19:14, 8 first discoveries')
+        .contains('a', 'System page')
+        .should('have.attr', 'href', '/system?system=630496135763');
+      if (width < 900) openLog();
+      cy.get('[data-flight-commander]').select('Second Pilot');
+      cy.get('[data-flight-date]').should('contain.text', '30 Nov 2026');
+      cy.location('search').should('eq', '?log=2026-12-20');
+    });
+  }
+
   for (const [width, height] of [
     [1568, 1000],
     [390, 844],
   ] as const) {
     it(`looks through their colonies and what is still to scan, ${width} wide`, () => {
       cy.viewport(width, height);
-      cy.intercept({ url: '/api/**' }, (request) => {
-        unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
-        request.reply({ statusCode: 501, body: {} });
-      });
-      cy.intercept('GET', '/api/v1/auth/session', {
-        fixture: 'journeys/haul/session-member.json',
-      });
-      cy.intercept('GET', /^\/api\/v2\/watchlist\//u, (request) => {
-        const key = new URL(request.url).pathname.split('/').pop();
-        request.reply({ sync_key: key, watchlist: [] });
-      });
+      aMemberOnTheMap();
       cy.intercept('GET', '/api/v1/haul/colonies', {
         claims_known: true,
         planned: [],

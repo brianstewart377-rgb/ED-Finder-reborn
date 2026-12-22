@@ -1,9 +1,18 @@
 import { resolve } from '$app/paths';
 import { findHome, findOptions } from '$lib/features/explore/find-home';
 
-/** The Map tab, on one system where there is one. */
-export function mapHref(id64: string | null = null): string {
-  return id64 ? `${resolve('/map')}?system=${id64}` : resolve('/map');
+/**
+ * The Map tab, on one system where there is one, with its flight log open on
+ * a day where there is one ("latest" is the newest).
+ */
+export function mapHref(
+  id64: string | null = null,
+  log: string | null = null,
+): string {
+  const params = new URLSearchParams();
+  if (id64) params.set('system', id64);
+  if (log) params.set('log', log);
+  return params.size ? `${resolve('/map')}?${params}` : resolve('/map');
 }
 
 /**

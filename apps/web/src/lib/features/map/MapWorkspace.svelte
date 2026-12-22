@@ -11,12 +11,13 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { ArrowLeft, Layers, PanelLeftClose } from '@lucide/svelte';
+  import { ArrowLeft, Layers, PanelLeftClose, Route } from '@lucide/svelte';
   import { SOL_ID64, type AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
@@ -26,6 +27,14 @@
     keptResults,
     mapOpened,
   } from '$lib/features/explore/kept-results';
+  import {
+    aimAtAll,
+    dayInWords,
+    flightAimKey,
+    flightDrawing,
+    flightOnCard,
+    systemsOfDay,
+  } from '$lib/galaxy-map/flight-log';
   import GalaxyMap, { type MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
   import {
     MAP_LAYERS,
@@ -47,6 +56,8 @@
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { createBeenHere } from './been-here.svelte';
   import { createChosenSystem } from './chosen-system.svelte';
+  import FlightLog from './FlightLog.svelte';
+  import { createFlightLog } from './flight-log.svelte';
   import { leftToBrowser, mapHref } from './map-href';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
@@ -69,6 +80,7 @@
   // On a phone the panel would cover the map, so there it opens when asked.
   let panelOpen = $state(!onPhone());
   let showPanel = $state<HTMLButtonElement>();
+  let showLog = $state<HTMLButtonElement>();
   let hidePanel = $state<HTMLButtonElement>();
   /** The system whose card is open. */
   let picked = $state<string | null>(null);
@@ -88,6 +100,12 @@
       return null;
     }
   });
+  /** The flight log is open when the address has it: on a day, or the newest. */
+  const loggedDay = $derived(page.url.searchParams.get('log'));
+  const logOpen = $derived(loggedDay !== null);
+  const flightLog = createFlightLog(() => ({ open: logOpen, day: loggedDay }));
+  /** The system the map was on when the log was opened, to go back to. */
+  let beforeLog: Id64 | null = null;
   /** Systems picked on this page: where they are is already known. */
   let met = $state.raw<readonly MapSystem[]>(
     [askedForOnMap()].filter((one) => one !== null),
@@ -135,6 +153,8 @@
   );
   const content = $derived(
     mapContent([
+      // The day that is being read, before anything else on the map.
+      ...(flightLog.flown ? [flightDrawing(flightLog.flown)] : []),
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
         const drawing = on[layer.id] ? layer.draw(mapData) : null;
         return drawing ? [drawing] : [];
@@ -143,26 +163,10 @@
     ]),
   );
 
-  // All the results in one view, for the map opened on all of them. The far
-  // side of the ball around them just fills a view from twice its radius.
+  // All the results in one view, for the map opened on all of them.
   const resultsAim: MapAim | null = untrack(() => {
-    if (!kept?.systems.length || !on.results) return null;
-    const middle = (axis: 'x' | 'y' | 'z') => {
-      const along = kept.systems.map((one) => one[axis]);
-      return (Math.min(...along) + Math.max(...along)) / 2;
-    };
-    const cursor = [middle('x'), middle('y'), middle('z')] as const;
-    const reach = Math.max(
-      ...kept.systems.map((one) =>
-        Math.hypot(one.x - cursor[0], one.y - cursor[1], one.z - cursor[2]),
-      ),
-    );
-    return {
-      key: `results${kept.search}`,
-      cursor,
-      distance: Math.max(OPENING_DISTANCE_LY, Math.ceil(reach * 2.2)),
-      pick: null,
-    };
+    if (!kept || !on.results) return null;
+    return aimAtAll(`results${kept.search}`, kept.systems);
   });
   const aim = $derived<MapAim | null>(
     chosen
@@ -172,9 +176,23 @@
           distance: OPENING_DISTANCE_LY,
           pick: chosen.id64,
         }
-      : id === null
-        ? resultsAim
-        : null,
+      : id !== null
+        ? null
+        : !logOpen
+          ? resultsAim
+          : flightLog.flown
+            ? aimAtAll(
+                flightAimKey(flightLog.flown.day),
+                systemsOfDay(flightLog.flown),
+                onPhone() ? 1.6 : 1,
+              )
+            : null,
+  );
+
+  /** What the page was opened on, as the camera names it. */
+  const openedOn = untrack(
+    () =>
+      id ?? (loggedDay ? flightAimKey(loggedDay) : (resultsAim?.key ?? null)),
   );
 
   // Where the map cannot start (or has not yet), the chosen system still has
@@ -193,18 +211,24 @@
         }
       : null;
   });
-  const cardFacts = $derived(
-    pickedSystem
-      ? MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
-          const said = on[layer.id]
-            ? layer.tells(mapData, pickedSystem.id64)
-            : null;
-          return said ? [said] : [];
-        })
-      : [],
-  );
+  const cardFacts = $derived.by((): string[] => {
+    if (!pickedSystem) return [];
+    const that = pickedSystem.id64;
+    const flown = flightLog.flown && flightOnCard(flightLog.flown, that);
+    return [
+      ...(flown ? [flown] : []),
+      ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
+        const said = on[layer.id] ? layer.tells(mapData, that) : null;
+        return said ? [said] : [];
+      }),
+    ];
+  });
   /** What the map is on, in the page's header. */
   const facts = $derived.by((): string => {
+    if (logOpen)
+      return flightLog.open
+        ? `Flight log · ${dayInWords(flightLog.open, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
+        : 'Flight log';
     const words = [
       ...(chosen ? [`Around ${chosen.name}`] : []),
       ...(kept?.systems.length
@@ -239,7 +263,10 @@
       return;
     }
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(mapHref(system.id64), { keepFocus: true, noScroll: true });
+    void goto(mapHref(system.id64, loggedDay), {
+      keepFocus: true,
+      noScroll: true,
+    });
   }
 
   function goToSystem(hit: AutocompleteSystem): void {
@@ -282,17 +309,47 @@
     });
   }
 
-  function showAllResults(): void {
-    if (onPhone()) panelOpen = false;
-    if (id === null) galaxyMap?.centre();
+  /** Turn the panel to the flight log, or back to what the map was on. */
+  function turnTo(view: 'layers' | 'log'): void {
+    const log = view === 'log';
+    if (log === logOpen) return;
+    const system = log ? null : (id ?? beforeLog);
+    if (log) beforeLog = id;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    else void goto(mapHref(), { keepFocus: true, noScroll: true });
+    void goto(mapHref(system, log ? 'latest' : null), {
+      keepFocus: true,
+      noScroll: true,
+    });
+  }
+
+  /** Another day takes the place of this one: Back leaves the log. */
+  function openDay(day: string): void {
+    picked = null;
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    void goto(mapHref(null, day), {
+      replaceState: true,
+      keepFocus: true,
+      noScroll: true,
+    });
+  }
+
+  /** All of Find's results, or the whole of the log's day. */
+  function showAll(): void {
+    if (onPhone()) panelOpen = false;
+    if (id === null) {
+      galaxyMap?.centre();
+      return;
+    }
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    void goto(mapHref(null, loggedDay), { keepFocus: true, noScroll: true });
   }
 
   async function togglePanel(open: boolean): Promise<void> {
     panelOpen = open;
     await tick();
-    (open ? hidePanel : showPanel)?.focus({ preventScroll: true });
+    (open ? hidePanel : logOpen ? showLog : showPanel)?.focus({
+      preventScroll: true,
+    });
   }
 
   function switchLayer(which: MapLayerId | MapLookId): void {
@@ -338,217 +395,257 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main class="map-page" onkeydown={keydown}>
   <PageHeader title="Map" {facts} actions={kept ? back : undefined} />
-  <div class="map-stage" class:panel-hidden={!panelOpen}>
+  <div
+    class="map-stage"
+    class:panel-hidden={!panelOpen}
+    class:with-log={logOpen}
+  >
     <aside
       id="map-tools"
       class="kit-panel map-tools"
       aria-label="Map tools"
       hidden={!panelOpen}
     >
-      <button
-        bind:this={hidePanel}
-        type="button"
-        class="quiet-button hide"
-        aria-controls="map-tools"
-        aria-expanded="true"
-        data-map-panel-hide
-        onclick={() => void togglePanel(false)}
-        ><PanelLeftClose aria-hidden="true" size={15} /> Hide</button
-      >
-      <section aria-labelledby="map-go-title">
-        <h2 id="map-go-title">Go to a system</h2>
-        <SystemSearchBox
-          bind:query={typed}
-          onchoose={goToSystem}
-          onemptied={() => {}}
+      <div class="tools-top">
+        <Switch
+          label="What the panel shows"
+          options={[
+            { value: 'layers', text: 'Layers' },
+            { value: 'log', text: 'Flight log' },
+          ]}
+          value={logOpen ? 'log' : 'layers'}
+          onchange={turnTo}
         />
-        <div class="camera" role="group" aria-label="Map camera">
-          {#if chosen}
+        <button
+          bind:this={hidePanel}
+          type="button"
+          class="quiet-button hide"
+          aria-controls="map-tools"
+          aria-expanded="true"
+          data-map-panel-hide
+          onclick={() => void togglePanel(false)}
+          ><PanelLeftClose aria-hidden="true" size={15} /> Hide</button
+        >
+      </div>
+      {#if logOpen}
+        <FlightLog
+          log={flightLog}
+          {picked}
+          onday={openDay}
+          onpick={pickFromList}
+          onwhole={phase === 'ready' ? showAll : undefined}
+        />
+      {:else}
+        <section aria-labelledby="map-go-title">
+          <h2 id="map-go-title">Go to a system</h2>
+          <SystemSearchBox
+            bind:query={typed}
+            onchoose={goToSystem}
+            onemptied={() => {}}
+          />
+          <div class="camera" role="group" aria-label="Map camera">
+            {#if chosen}
+              <button
+                type="button"
+                class="quiet-button"
+                data-map-camera="chosen"
+                disabled={phase !== 'ready'}
+                onclick={() => {
+                  if (onPhone()) panelOpen = false;
+                  galaxyMap?.centre();
+                }}>Centre on {chosen.name}</button
+              >
+            {/if}
+            {#if resultsAim}
+              <button
+                type="button"
+                class="quiet-button"
+                data-map-camera="results"
+                disabled={phase !== 'ready'}
+                onclick={showAll}>All results</button
+              >
+            {/if}
             <button
               type="button"
               class="quiet-button"
-              data-map-camera="chosen"
+              data-map-camera="galaxy"
               disabled={phase !== 'ready'}
               onclick={() => {
                 if (onPhone()) panelOpen = false;
-                galaxyMap?.centre();
-              }}>Centre on {chosen.name}</button
+                galaxyMap?.wholeGalaxy();
+              }}>Whole galaxy</button
             >
-          {/if}
-          {#if resultsAim}
-            <button
-              type="button"
-              class="quiet-button"
-              data-map-camera="results"
-              disabled={phase !== 'ready'}
-              onclick={showAllResults}>All results</button
-            >
-          {/if}
-          <button
-            type="button"
-            class="quiet-button"
-            data-map-camera="galaxy"
-            disabled={phase !== 'ready'}
-            onclick={() => {
-              if (onPhone()) panelOpen = false;
-              galaxyMap?.wholeGalaxy();
-            }}>Whole galaxy</button
-          >
-        </div>
-      </section>
+          </div>
+        </section>
 
-      {#snippet retry(again: () => unknown)}
-        · <button type="button" onclick={() => again()}>Retry</button>
-      {/snippet}
-      {#snippet signedOutHint()}
-        {#if !$auth.loading && !$auth.authenticated && !$auth.error}
-          <p class="layer-status signed-out" data-map-signed-out>
-            <a href={resolve('/account')}>Sign in</a> to see your colonies and where
-            you’ve been.
-          </p>
-        {/if}
-      {/snippet}
-      {#snippet status(layer: MapLayerId, words: string)}
-        {#if layer === 'colonies' || layer === 'planned'}
-          {#if on[layer]}
-            <p class="layer-status" role="status" data-map-status={layer}>
-              {#if myColonies.state === 'error'}
-                {myColonies.notReady
-                  ? 'Not ready on this site yet'
-                  : 'Could not be read just now'}
-                {@render retry(myColonies.retry)}
-              {:else if myColonies.state === 'loading'}
-                Reading your colonies…
-              {:else if layer === 'colonies' && !mapData.colonies?.length}
-                None known yet. In EDMC, press Send past journals in the
-                ED-Finder plugin once.
-              {:else}
-                {words}
-              {/if}
-              {#if layer === 'colonies' && mapData.colonies?.length}
-                · <Term label="Good to know" help={COLONIES_LIMITS} />
-              {/if}
+        {#snippet retry(again: () => unknown)}
+          · <button type="button" onclick={() => again()}>Retry</button>
+        {/snippet}
+        {#snippet signedOutHint()}
+          {#if !$auth.loading && !$auth.authenticated && !$auth.error}
+            <p class="layer-status signed-out" data-map-signed-out>
+              <a href={resolve('/account')}>Sign in</a> to see your colonies and where
+              you’ve been.
             </p>
-            {#if layer === 'colonies' && !myColonies.claimsKnown && mapData.colonies?.length}
-              <p class="layer-status take-care" data-map-claims-unknown>
-                This may include other commanders’ systems. To fix it, press
-                Send past journals in the plugin once.
+          {/if}
+        {/snippet}
+        {#snippet status(layer: MapLayerId, words: string)}
+          {#if layer === 'colonies' || layer === 'planned'}
+            {#if on[layer]}
+              <p class="layer-status" role="status" data-map-status={layer}>
+                {#if myColonies.state === 'error'}
+                  {myColonies.notReady
+                    ? 'Not ready on this site yet'
+                    : 'Could not be read just now'}
+                  {@render retry(myColonies.retry)}
+                {:else if myColonies.state === 'loading'}
+                  Reading your colonies…
+                {:else if layer === 'colonies' && !mapData.colonies?.length}
+                  None known yet. In EDMC, press Send past journals in the
+                  ED-Finder plugin once.
+                {:else}
+                  {words}
+                {/if}
+                {#if layer === 'colonies' && mapData.colonies?.length}
+                  · <Term label="Good to know" help={COLONIES_LIMITS} />
+                {/if}
+              </p>
+              {#if layer === 'colonies' && !myColonies.claimsKnown && mapData.colonies?.length}
+                <p class="layer-status take-care" data-map-claims-unknown>
+                  This may include other commanders’ systems. To fix it, press
+                  Send past journals in the plugin once.
+                </p>
+              {/if}
+              {#if layer === 'colonies' && nowhere.length}
+                <ul
+                  class="nowhere"
+                  aria-label="Colonies that are not on the map"
+                >
+                  {#each nowhere as colony (colony.id64)}
+                    <li>
+                      {colony.name}<CopyText text={colony.name} />
+                      <span
+                        >{colonyNote(colony)} · not on the map: we do not know where
+                        it is</span
+                      >
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            {/if}
+          {:else if layer === 'been'}
+            {#if on.been}
+              <p class="layer-status" role="status" data-map-status="been">
+                {#if beenHere.state === 'error'}
+                  Your journals could not be read just now
+                  {@render retry(beenHere.retry)}
+                {:else if starsOnTheWay || beenHere.state === 'loading'}
+                  Reading your journals…
+                {:else if beenHere.state === 'nothing'}
+                  Choose a system, or search in Find first.
+                {:else if beenHere.here?.been.size === 0}
+                  None of these is in the journals you have uploaded.
+                  <a href={resolve('/account')}>Upload journals</a>
+                {:else}
+                  {words}
+                {/if}
               </p>
             {/if}
-            {#if layer === 'colonies' && nowhere.length}
-              <ul class="nowhere" aria-label="Colonies that are not on the map">
-                {#each nowhere as colony (colony.id64)}
-                  <li>
-                    {colony.name}<CopyText text={colony.name} />
-                    <span
-                      >{colonyNote(colony)} · not on the map: we do not know where
-                      it is</span
-                    >
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          {/if}
-        {:else if layer === 'been'}
-          {#if on.been}
-            <p class="layer-status" role="status" data-map-status="been">
-              {#if beenHere.state === 'error'}
-                Your journals could not be read just now
-                {@render retry(beenHere.retry)}
-              {:else if starsOnTheWay || beenHere.state === 'loading'}
-                Reading your journals…
-              {:else if beenHere.state === 'nothing'}
-                Choose a system, or search in Find first.
-              {:else if beenHere.here?.been.size === 0}
-                None of these is in the journals you have uploaded.
-                <a href={resolve('/account')}>Upload journals</a>
+          {:else if layer === 'journeys'}
+            <p
+              class="layer-status"
+              role="status"
+              aria-label="My journeys"
+              data-commander-history-count={myJourneys.state === 'ready'
+                ? myJourneys.count
+                : 0}
+              data-commander-history-state={myJourneys.state}
+            >
+              {#if myJourneys.state === 'checking'}
+                Checking your sign-in…
+              {:else if myJourneys.state === 'auth-error'}
+                Account check unavailable · <button
+                  type="button"
+                  onclick={() => void auth.bootstrap()}>Retry</button
+                >
+              {:else if myJourneys.state === 'signed-out'}
+                <a href={resolve('/account')}
+                  >Sign in and import your journals</a
+                >
+              {:else if myJourneys.state === 'summary-error'}
+                Journal import status unavailable · <button
+                  type="button"
+                  onclick={() => myJourneys.retrySummary()}>Retry</button
+                >
+              {:else if myJourneys.state === 'off'}
+                My journeys hidden
+              {:else if myJourneys.state === 'no-journals'}
+                No imported journals yet
+              {:else if myJourneys.state === 'loading'}
+                Reading imported journal visits…
+              {:else if myJourneys.state === 'error'}
+                My journeys unavailable · <button
+                  type="button"
+                  onclick={() => myJourneys.retryVisits()}>Retry</button
+                >
+              {:else if myJourneys.state === 'empty'}
+                No travel in your imported journals yet
               {:else}
-                {words}
+                {myJourneys.count.toLocaleString()} visited systems{myJourneys.truncated
+                  ? ' · your most recent'
+                  : ''}{myJourneys.haveLines
+                  ? ` · ${JOURNEY_LINES_IN_SHORT}`
+                  : ''}
               {/if}
             </p>
+            {#if $auth.authenticated}
+              <button
+                type="button"
+                class="secondary-button day-by-day"
+                data-map-day-by-day
+                onclick={() => turnTo('log')}
+                ><Route aria-hidden="true" size={15} /> Flight log, a day at a time</button
+              >
+            {/if}
+          {:else if layer === 'stars'}
+            <p
+              class="layer-status selection-status"
+              role="status"
+              data-map-showing={showing?.chosen.id64 ?? ''}
+              data-map-stars={showing?.starsState ?? ''}
+            >
+              {#if phase === 'failed'}
+                The galaxy map could not start on this device.
+              {:else if chosenSystem.lookingUp}
+                Looking up the system…
+              {:else if chosenSystem.nowhere}
+                We do not know where {chosenSystem.name} is, so it cannot be shown.
+              {:else if on.stars}
+                {words}
+              {/if}
+              {#if phase !== 'failed' && on.stars && showing?.starsState === 'failed'}
+                · <button
+                  type="button"
+                  onclick={() => chosenSystem.retryStars()}>Retry</button
+                >
+              {/if}
+            </p>
+          {:else if words}
+            <p class="layer-status">{words}</p>
           {/if}
-        {:else if layer === 'journeys'}
-          <p
-            class="layer-status"
-            role="status"
-            aria-label="My journeys"
-            data-commander-history-count={myJourneys.state === 'ready'
-              ? myJourneys.count
-              : 0}
-            data-commander-history-state={myJourneys.state}
-          >
-            {#if myJourneys.state === 'checking'}
-              Checking your sign-in…
-            {:else if myJourneys.state === 'auth-error'}
-              Account check unavailable · <button
-                type="button"
-                onclick={() => void auth.bootstrap()}>Retry</button
-              >
-            {:else if myJourneys.state === 'signed-out'}
-              <a href={resolve('/account')}>Sign in and import your journals</a>
-            {:else if myJourneys.state === 'summary-error'}
-              Journal import status unavailable · <button
-                type="button"
-                onclick={() => myJourneys.retrySummary()}>Retry</button
-              >
-            {:else if myJourneys.state === 'off'}
-              My journeys hidden
-            {:else if myJourneys.state === 'no-journals'}
-              No imported journals yet
-            {:else if myJourneys.state === 'loading'}
-              Reading imported journal visits…
-            {:else if myJourneys.state === 'error'}
-              My journeys unavailable · <button
-                type="button"
-                onclick={() => myJourneys.retryVisits()}>Retry</button
-              >
-            {:else if myJourneys.state === 'empty'}
-              No travel in your imported journals yet
-            {:else}
-              {myJourneys.count.toLocaleString()} visited systems{myJourneys.truncated
-                ? ' · your most recent'
-                : ''}{myJourneys.haveLines
-                ? ` · ${JOURNEY_LINES_IN_SHORT}`
-                : ''}
-            {/if}
-          </p>
-        {:else if layer === 'stars'}
-          <p
-            class="layer-status selection-status"
-            role="status"
-            data-map-showing={showing?.chosen.id64 ?? ''}
-            data-map-stars={showing?.starsState ?? ''}
-          >
-            {#if phase === 'failed'}
-              The galaxy map could not start on this device.
-            {:else if chosenSystem.lookingUp}
-              Looking up the system…
-            {:else if chosenSystem.nowhere}
-              We do not know where {chosenSystem.name} is, so it cannot be shown.
-            {:else if on.stars}
-              {words}
-            {/if}
-            {#if phase !== 'failed' && on.stars && showing?.starsState === 'failed'}
-              · <button type="button" onclick={() => chosenSystem.retryStars()}
-                >Retry</button
-              >
-            {/if}
-          </p>
-        {:else if words}
-          <p class="layer-status">{words}</p>
-        {/if}
-      {/snippet}
-      <MapLayersPanel
-        data={mapData}
-        {on}
-        {hidden}
-        signedIn={$auth.authenticated}
-        {signedOutHint}
-        {status}
-        onswitch={switchLayer}
-        onhide={hideGroup}
-        onpick={pickFromList}
-      />
+        {/snippet}
+        <MapLayersPanel
+          data={mapData}
+          {on}
+          {hidden}
+          signedIn={$auth.authenticated}
+          {signedOutHint}
+          {status}
+          onswitch={switchLayer}
+          onhide={hideGroup}
+          onpick={pickFromList}
+        />
+      {/if}
     </aside>
 
     <section
@@ -565,22 +662,39 @@
         {aim}
         looks={on}
         hidden={new Set(hidden)}
-        resume={untrack(() => mapLeftAtFor(id ?? resultsAim?.key ?? null))}
+        resume={mapLeftAtFor(openedOn)}
         onLeave={rememberMapLeftAt}
         onPick={(id64) => (picked = id64)}
       >
         {#snippet over()}
           {#if !panelOpen}
-            <button
-              bind:this={showPanel}
-              type="button"
-              class="quiet-button show"
-              aria-controls="map-tools"
-              aria-expanded="false"
-              data-map-panel-show
-              onclick={() => void togglePanel(true)}
-              ><Layers aria-hidden="true" size={15} /> Search and layers</button
-            >
+            <div class="show-panel">
+              <button
+                bind:this={showPanel}
+                type="button"
+                class="quiet-button show"
+                aria-controls="map-tools"
+                aria-expanded="false"
+                data-map-panel-show
+                onclick={() => {
+                  turnTo('layers');
+                  void togglePanel(true);
+                }}
+                ><Layers aria-hidden="true" size={15} /> Search and layers</button
+              >
+              <button
+                bind:this={showLog}
+                type="button"
+                class="quiet-button show"
+                aria-controls="map-tools"
+                aria-expanded="false"
+                data-map-log-show
+                onclick={() => {
+                  turnTo('log');
+                  void togglePanel(true);
+                }}><Route aria-hidden="true" size={15} /> Flight log</button
+              >
+            </div>
           {/if}
           {#if pickedSystem}
             <div class="card-place">
@@ -633,6 +747,10 @@
     min-width: 0;
     min-height: 0;
   }
+  /* A line of the log has a time, a star and what was done there. */
+  .map-stage.with-log {
+    grid-template-columns: 24.5rem minmax(0, 1fr);
+  }
   .map-stage.panel-hidden {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -660,11 +778,12 @@
     padding: 0.3rem 0.75rem;
     font-size: 0.8rem;
   }
-  /* In the line of the first heading. */
-  .hide {
-    position: absolute;
-    top: 0.7rem;
-    right: 0.9rem;
+  .tools-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.85rem;
   }
   .map-tools h2 {
     margin: 0 0 0.7rem;
@@ -725,11 +844,23 @@
     min-height: 0;
     padding: 0.35rem;
   }
-  .show {
+  .show-panel {
     position: absolute;
     top: 0.75rem;
     left: 0.75rem;
     z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .day-by-day {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.1rem;
+    margin: 0.5rem 0 0;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.8rem;
   }
   /* Only the card itself takes presses: the rest is the map's. */
   .card-place {
@@ -768,6 +899,7 @@
       font-size: 0.85rem;
     }
     .map-stage,
+    .map-stage.with-log,
     .map-stage.panel-hidden {
       grid-template-columns: minmax(0, 1fr);
     }

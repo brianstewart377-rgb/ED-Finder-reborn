@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import importlib
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import math
 from typing import Annotated, Any, Literal
 
@@ -38,6 +38,7 @@ MAX_EVENTS_PER_REQUEST = 50_000
 MAX_FILES_PER_IMPORT = 200
 MAX_FILE_EVENT_COUNT = 1_000_000
 SYSTEM_NUMBER = r'^(0|[1-9][0-9]{0,19})$'
+NOT_YOUR_COMMANDER = 'That is not one of your commanders.'
 
 
 class V1Model(BaseModel):
@@ -195,6 +196,65 @@ class JournalSystemsHistory(V1Model):
     bodies_on_record: dict[str, int]
 
 
+class JournalFlightCommander(V1Model):
+    commander_id: str
+    name: str
+
+
+class JournalFlightDays(V1Model):
+    # Every commander of the account, and the one these days are of. None when
+    # the account has none.
+    commanders: list[JournalFlightCommander]
+    commander_id: str | None
+    # The zone the days are counted in: the one asked for, or UTC when the
+    # site does not know that one.
+    time_zone: str
+    # The days with something in the log, newest first.
+    days: list[str]
+
+
+class JournalFlightPosition(V1Model):
+    x: float
+    y: float
+    z: float
+
+
+class JournalFlightStop(V1Model):
+    # None when the journals do not say where the member was.
+    system_id64: str | None
+    system_name: str | None
+    # The arrival, or with no arrival that day the first thing done there.
+    # None for where the day began, when nothing was done there.
+    at: str | None
+    came_by: Literal["jump", "carrier"] | None
+    distance_ly: float | None
+    position: JournalFlightPosition | None
+    star_class: str | None
+    # Whether the route comes here from the stop before it. False where some of
+    # the way is not in the journals.
+    joined: bool
+    # Bodies nobody had found before this commander.
+    first_discoveries: int = Field(ge=0)
+    bodies_scanned: int = Field(ge=0)
+    bodies_mapped: int = Field(ge=0)
+    # The species of each finished sample, by name.
+    samples: list[str]
+    sold_samples_cr: int = Field(ge=0)
+    sold_scans_cr: int = Field(ge=0)
+
+
+class JournalFlightDay(V1Model):
+    commander_id: str
+    time_zone: str
+    day: str
+    jumps: int = Field(ge=0)
+    light_years: float = Field(ge=0)
+    bodies_scanned: int = Field(ge=0)
+    earned_cr: int = Field(ge=0)
+    # In the order they were flown.
+    stops: list[JournalFlightStop]
+
+
 class GalaxyImpactSummary(V1Model):
     systems_discovered: int = Field(ge=0)
     bodies_scanned: int = Field(ge=0)
@@ -232,6 +292,8 @@ Limit = Annotated[int, Query(ge=1, le=1_000)]
 StationOffset = Annotated[int, Query(ge=0, le=100_000)]
 StationLimit = Annotated[int, Query(ge=1, le=100)]
 StationObservationLimit = Annotated[int, Query(ge=1, le=200)]
+# "Europe/London". Which ones there are is PostgreSQL's to say.
+TimeZone = Annotated[str, Query(pattern=r"^[A-Za-z][A-Za-z0-9_+/-]{0,63}$")]
 MarketIdFilter = Annotated[str | None, Query(pattern=r"^[0-9]{1,20}$")]
 
 
@@ -463,6 +525,61 @@ async def get_journal_systems_history(
     except (TimeoutError, asyncpg.QueryCanceledError) as exc:
         raise HTTPException(
             503, 'Your journals could not be read right now. Please try again.',
+            headers={'Cache-Control': 'private, no-store'},
+        ) from exc
+
+
+@router.get('/flight-log/days', response_model=JournalFlightDays, operation_id='getJournalFlightDays')
+@limiter.limit('60/minute')
+async def get_journal_flight_days(
+    request: Request,
+    response: Response,
+    time_zone: TimeZone = 'UTC',
+    commander_id: uuid.UUID | None = None,
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> JournalFlightDays:
+    """The days on which one of the signed-in account's commanders did
+    something the flight log shows. With no commander named, the one with the
+    newest day."""
+    from edfinder_api.journal import flight_log
+
+    user = await _require_user(request)
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        return JournalFlightDays(**await flight_log.days(pool, user.account_id, time_zone, commander_id))
+    except flight_log.NotTheirs as exc:
+        raise HTTPException(404, NOT_YOUR_COMMANDER, headers={'Cache-Control': 'private, no-store'}) from exc
+    except (TimeoutError, asyncpg.QueryCanceledError) as exc:
+        raise HTTPException(
+            503, 'Your flight log could not be read right now. Please try again.',
+            headers={'Cache-Control': 'private, no-store'},
+        ) from exc
+
+
+@router.get('/flight-log/days/{day}', response_model=JournalFlightDay, operation_id='getJournalFlightDay')
+@limiter.limit('120/minute')
+async def get_journal_flight_day(
+    request: Request,
+    response: Response,
+    day: date,
+    commander_id: uuid.UUID,
+    time_zone: TimeZone = 'UTC',
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> JournalFlightDay:
+    """Where one of the signed-in account's commanders went on one day, and
+    what they did there. A day with nothing has no stops."""
+    from edfinder_api.journal import flight_log
+
+    user = await _require_user(request)
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        return JournalFlightDay(**await flight_log.one_day(
+            pool, user.account_id, commander_id, day, time_zone, await current_generation_schema(pool)))
+    except flight_log.NotTheirs as exc:
+        raise HTTPException(404, NOT_YOUR_COMMANDER, headers={'Cache-Control': 'private, no-store'}) from exc
+    except (TimeoutError, asyncpg.QueryCanceledError) as exc:
+        raise HTTPException(
+            503, 'Your flight log could not be read right now. Please try again.',
             headers={'Cache-Control': 'private, no-store'},
         ) from exc
 

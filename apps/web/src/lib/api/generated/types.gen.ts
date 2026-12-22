@@ -2624,6 +2624,157 @@ export type JournalBodyFirsts = {
 };
 
 /**
+ * JournalFlightCommander
+ */
+export type JournalFlightCommander = {
+    /**
+     * Commander Id
+     */
+    commander_id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * JournalFlightDay
+ */
+export type JournalFlightDay = {
+    /**
+     * Commander Id
+     */
+    commander_id: string;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
+    /**
+     * Day
+     */
+    day: string;
+    /**
+     * Jumps
+     */
+    jumps: number;
+    /**
+     * Light Years
+     */
+    light_years: number;
+    /**
+     * Bodies Scanned
+     */
+    bodies_scanned: number;
+    /**
+     * Earned Cr
+     */
+    earned_cr: number;
+    /**
+     * Stops
+     */
+    stops: Array<JournalFlightStop>;
+};
+
+/**
+ * JournalFlightDays
+ */
+export type JournalFlightDays = {
+    /**
+     * Commanders
+     */
+    commanders: Array<JournalFlightCommander>;
+    /**
+     * Commander Id
+     */
+    commander_id: string | null;
+    /**
+     * Time Zone
+     */
+    time_zone: string;
+    /**
+     * Days
+     */
+    days: Array<string>;
+};
+
+/**
+ * JournalFlightPosition
+ */
+export type JournalFlightPosition = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
+};
+
+/**
+ * JournalFlightStop
+ */
+export type JournalFlightStop = {
+    /**
+     * System Id64
+     */
+    system_id64: string | null;
+    /**
+     * System Name
+     */
+    system_name: string | null;
+    /**
+     * At
+     */
+    at: string | null;
+    /**
+     * Came By
+     */
+    came_by: 'jump' | 'carrier' | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number | null;
+    position: JournalFlightPosition | null;
+    /**
+     * Star Class
+     */
+    star_class: string | null;
+    /**
+     * Joined
+     */
+    joined: boolean;
+    /**
+     * First Discoveries
+     */
+    first_discoveries: number;
+    /**
+     * Bodies Scanned
+     */
+    bodies_scanned: number;
+    /**
+     * Bodies Mapped
+     */
+    bodies_mapped: number;
+    /**
+     * Samples
+     */
+    samples: Array<string>;
+    /**
+     * Sold Samples Cr
+     */
+    sold_samples_cr: number;
+    /**
+     * Sold Scans Cr
+     */
+    sold_scans_cr: number;
+};
+
+/**
  * JournalSendAgain
  */
 export type JournalSendAgain = {
@@ -6306,6 +6457,79 @@ export type GetJournalSystemsHistoryResponses = {
 };
 
 export type GetJournalSystemsHistoryResponse = GetJournalSystemsHistoryResponses[keyof GetJournalSystemsHistoryResponses];
+
+export type GetJournalFlightDaysData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Time Zone
+         */
+        time_zone?: string;
+        /**
+         * Commander Id
+         */
+        commander_id?: string | null;
+    };
+    url: '/api/v1/journal/flight-log/days';
+};
+
+export type GetJournalFlightDaysErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalFlightDaysError = GetJournalFlightDaysErrors[keyof GetJournalFlightDaysErrors];
+
+export type GetJournalFlightDaysResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalFlightDays;
+};
+
+export type GetJournalFlightDaysResponse = GetJournalFlightDaysResponses[keyof GetJournalFlightDaysResponses];
+
+export type GetJournalFlightDayData = {
+    body?: never;
+    path: {
+        /**
+         * Day
+         */
+        day: string;
+    };
+    query: {
+        /**
+         * Commander Id
+         */
+        commander_id: string;
+        /**
+         * Time Zone
+         */
+        time_zone?: string;
+    };
+    url: '/api/v1/journal/flight-log/days/{day}';
+};
+
+export type GetJournalFlightDayErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalFlightDayError = GetJournalFlightDayErrors[keyof GetJournalFlightDayErrors];
+
+export type GetJournalFlightDayResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalFlightDay;
+};
+
+export type GetJournalFlightDayResponse = GetJournalFlightDayResponses[keyof GetJournalFlightDayResponses];
 
 export type GetV3JournalTravelHeatmapData = {
     body?: never;

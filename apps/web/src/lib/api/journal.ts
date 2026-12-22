@@ -13,6 +13,8 @@ import type { V3JournalImportRequest } from './generated';
 import {
   createVerifiedJournalImport,
   getJournalFilesToSendAgain,
+  getJournalFlightDay,
+  getJournalFlightDays,
   getJournalGalaxyImpact,
   getJournalSystemFirsts,
   getJournalSystemsHistory,
@@ -66,6 +68,37 @@ export const getSystemFirsts = async (id64: string, signal?: AbortSignal) =>
   (
     await getJournalSystemFirsts({
       path: { system_id64: id64 },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** The days one of the account's commanders has something on, newest first.
+ *  With no commander, the one with the newest day. */
+export const getFlightDays = async (
+  timeZone: string,
+  commanderId: string | null,
+  signal?: AbortSignal,
+) =>
+  (
+    await getJournalFlightDays({
+      query: { time_zone: timeZone, commander_id: commanderId },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** Where a commander went on one day ("2026-12-20"), and what they did. */
+export const getFlightDay = async (
+  day: string,
+  commanderId: string,
+  timeZone: string,
+  signal?: AbortSignal,
+) =>
+  (
+    await getJournalFlightDay({
+      path: { day },
+      query: { commander_id: commanderId, time_zone: timeZone },
       throwOnError: true,
       signal,
     })
