@@ -241,18 +241,18 @@ def test_walked_on_is_unknown_until_there_is_a_record_and_changes_only_its_plane
         assert after[state].walked == ranking.Walked(state, seen)
         assert {one.walked.state for other, one in now.items() if other != name} == {"unknown"}
     # A walk lowers the chance; it does not end it.
-    assert after["yes"].bonus.chance == 0.5 and after["no"].bonus.chance == pytest.approx(1, abs=0.001)
+    assert after["yes"].bonus.chance == 0.25 and after["no"].bonus.chance == pytest.approx(1, abs=0.002)
     assert after["yes"].pay_cr < listed[name].pay_cr < after["no"].pay_cr
 
 
 @pytest.mark.parametrize("group, days, visited, chance", [
     ("nothing_recent", 0, False, 1.0),
     # Half of two years: half of the way to 20 of 58, for somebody was there.
-    ("nothing_recent", 365.25, False, 1 - 0.5 * 21 / 60 * 0.5), ("recent_upload", 365.25, False, 1 - 0.5 * 21 / 60 * 0.5),
-    ("recent_upload", 730.5, False, 1 - 21 / 60 * 0.5), ("recent_upload", 4000, False, 1 - 21 / 60 * 0.5),
-    ("signals", 730.5, False, 1 - 19 / 36 * 0.5),
+    ("nothing_recent", 365.25, False, 1 - 0.5 * 21 / 60 * 0.75), ("recent_upload", 365.25, False, 1 - 0.5 * 21 / 60 * 0.75),
+    ("recent_upload", 730.5, False, 1 - 21 / 60 * 0.75), ("recent_upload", 4000, False, 1 - 21 / 60 * 0.75),
+    ("signals", 730.5, False, 1 - 19 / 36 * 0.75),
     # Mapped since it was seen free: no better than one with no record.
-    ("genus_list", 1, True, 1 - 8 / 13 * 0.5),
+    ("genus_list", 1, True, 1 - 8 / 13 * 0.75),
     # A clock that is a little ahead makes nothing better than certain.
     ("signals", -1, False, 1.0),
 ])
@@ -272,7 +272,8 @@ def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, g
     bonus = listed[name].bonus
     been = (walked + 1) / (of + 2)
     assert (bonus.basis, bonus.walked, bonus.of) == (group, walked, of)
-    assert bonus.chance == pytest.approx(1 - been + been * 0.5)
+    # Of those walked on, 1 in 4 still pays it.
+    assert bonus.chance == pytest.approx(1 - been + been * 0.25)
 
 
 def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
@@ -545,7 +546,7 @@ def test_nothing_seen_changes_nothing(found):
 def test_walked_on_or_free_as_the_listener_says(found, listed):
     day = NOW - timedelta(days=1)
     walked = told(found, MAPPED, flags=[flag(True, first=day, free=day - timedelta(days=9))])
-    assert (walked.walked, walked.bonus.chance) == (ranking.Walked("yes", day), 0.5)
+    assert (walked.walked, walked.bonus.chance) == (ranking.Walked("yes", day), 0.25)
     free = told(found, MAPPED, flags=[flag(False, free=day)])
     assert free.walked == ranking.Walked("no", day) and free.bonus.chance > 0.99
     # An app that does not say is not a "no".

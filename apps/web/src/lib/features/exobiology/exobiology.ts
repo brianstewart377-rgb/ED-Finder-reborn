@@ -161,7 +161,7 @@ export function chanceReason(
 
 /** What is known of the first-time bonus, in one or two sentences. */
 export function bonusReason(target: ExobiologyTarget): string {
-  const { basis, measured_walked: walked, measured } = target.bonus;
+  const { basis, chance, measured_walked: walked, measured } = target.bonus;
   if (basis === 'not_walked_on')
     return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}. ${
       target.walked.visited_since
@@ -169,7 +169,7 @@ export function bonusReason(target: ExobiologyTarget): string {
         : 'That counts for a little less each day, for two years.'
     }`;
   if (basis === 'walked_on')
-    return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there.`;
+    return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there: about 1 time in ${Math.round(1 / chance)}.`;
   const sign = {
     genus_list: 'Someone has mapped this planet or logged life on it.',
     signals: 'Its life has been counted, so someone has been close.',

@@ -8,8 +8,8 @@
   "bonus": {
     "multiplier": 5,
     "multiplier_source": "Frontier's notes for Update 14: the first-time bonus went from 2 to 5 times. 5 is the whole pay, the ordinary pay included.",
-    "if_walked": 0.5,
-    "if_walked_source": "A working figure, plausibly 0.1 to 0.6. Players report that the bonus goes to the first to sell the species from that planet, not to the first to walk there; Frontier has not said. Planets already walked on still paid it in 2 of 8 systems (6 of 14 samples) sold in 2026.",
+    "if_walked": 0.25,
+    "if_walked_source": "The chance that a planet somebody has walked on still pays the bonus: 1 in 4. Players report that the bonus goes to the first to sell the species from that planet, not to the first to walk there; Frontier has not said. Measured in what was sold in 2026: planets already walked on still paid it in 2 of 8 systems. It is counted by system and not by sample (6 of 14), because whoever walked on one planet of a system mostly did the others on the same visit, so samples from one system are not separate tries. Eight systems are few: the true figure can be anywhere from 0.07 to 0.59.",
     "recent_years": 2,
     "free_fades": "A record that nobody had walked on a planet is certain on the day (60 of 60 samples sold from such planets in 2026 paid the bonus). How fast planets are walked on after that has not been measured. So the worth fades evenly, over recent_years, down to that of a planet of the same group with no record: \"recent_upload\" at the least, because somebody was in the system. Where someone has mapped the planet or logged life on it since, it fades at once.",
     "free_fades_source": "The groups are the measured ones below. The even fading over two years is a working rule, because the group's own figure is about systems visited in the last two years.",

@@ -266,14 +266,14 @@ describe('the list', () => {
     ).toBeVisible();
     // The trip's worth together, and each planet's own.
     expect(rowsShown()[0]).toHaveTextContent('2 planets on one trip');
-    expect(rowsShown()[0]).toHaveTextContent('178 M 138 M an hour');
+    expect(rowsShown()[0]).toHaveTextContent('174 M 136 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(2);
     expect(planets[0]).toHaveTextContent('Planet D 4');
     expect(planets[0]).toHaveTextContent('97%');
     expect(planets[0]).toHaveTextContent('Likely');
-    expect(planets[0]).toHaveTextContent('89 M');
+    expect(planets[0]).toHaveTextContent('87 M');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
     expect(planets[0]).toHaveTextContent('check you can land');
@@ -281,7 +281,7 @@ describe('the list', () => {
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet 3 check you can land');
-    expect(alone).toHaveTextContent('89 M 131 M an hour');
+    expect(alone).toHaveTextContent('87 M 129 M an hour');
     await fireEvent.click(screen.getByTestId('exo-every-row'));
     expect(rowsShown()).toHaveLength(real.stops.length);
   });
@@ -324,7 +324,7 @@ describe('the list', () => {
     );
     await openAndSearch();
     expect(rowsShown()[0]).toHaveTextContent('1 planet');
-    expect(rowsShown()[0]).toHaveTextContent('89 M');
+    expect(rowsShown()[0]).toHaveTextContent('87 M');
     // The pay for an hour was for the whole trip.
     expect(rowsShown()[0]).not.toHaveTextContent('an hour');
     expect(screen.getByTestId('exo-next')).not.toHaveTextContent('Planet D 4');
@@ -363,7 +363,7 @@ describe('all the high-value species', () => {
     await searchForAll();
     const row = rowsShown()[stopAt('possible')];
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent('128 M if it is there');
+    expect(row).toHaveTextContent('111 M if it is there');
     expect(row).not.toHaveTextContent('an hour');
     const planet = within(
       row.closest<HTMLElement>('[data-testid=exo-stop]')!,
@@ -561,14 +561,14 @@ describe('the words', () => {
     );
     const walked = as({
       walked: { state: 'yes', seen_at },
-      bonus: { chance: 0.5, basis: 'walked_on' },
+      bonus: { chance: 0.25, basis: 'walked_on' },
     });
     expect(bonusBadge(walked, NOW)).toEqual({
       text: 'Walked on',
       tone: 'poor',
     });
     expect(bonusReason(walked)).toBe(
-      'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there.',
+      'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
       text: 'Seen free 2 days ago',
@@ -714,7 +714,7 @@ describe('the figures', () => {
     expect(
       leadingStops(everything(all)).map(({ what, figure }) => [what, figure]),
     ).toEqual([
-      ['Pays most', '187 M'],
+      ['Pays most', '156 M'],
       ['Best chance', '99%'],
       ['Nearest', '15.1 ly'],
     ]);
