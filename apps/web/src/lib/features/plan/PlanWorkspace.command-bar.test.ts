@@ -120,7 +120,7 @@ async function open(
   ontabchange = vi.fn(),
 ) {
   render(PlanWorkspaceTestHost, { systemId: SYSTEM, activeTab, ontabchange });
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   // Plan's check has answered, and Haul has the member's two sites here.
   await vi.waitFor(() => expect(bar()).toHaveTextContent(/T2 \+5|6 blocked/u));
   await vi.waitFor(() =>
@@ -239,11 +239,10 @@ describe('at a desk', () => {
         document.querySelector('header.plan-header')!.nextElementSibling,
       ).toBe(bar());
       expect(bar()).toHaveAccessibleName('Plan commands');
-      // The two views, Now / After the plan, the four side panels, then
+      // Build order, Now / After the plan, the other side panels, then
       // what to do with the plan.
       const names = [
-        'System layout',
-        'Build order',
+        'Build order (50) · 6 blocked',
         'Now',
         'After the plan',
         'Your sites (2)',
@@ -261,7 +260,7 @@ describe('at a desk', () => {
         expect(control).toHaveAccessibleName(names[index]),
       );
       const parts = within(bar());
-      expect(parts.getByRole('tablist', { name: 'Plan tasks' })).toBeVisible();
+      expect(parts.queryByRole('tab')).toBeNull();
       expect(parts.getByRole('group', { name: 'Points shown' })).toBeVisible();
       expect(parts.getByRole('group', { name: 'Side panels' })).toBeVisible();
       // The Summary is beside the plan: no Summary in short in the bar, and
@@ -271,7 +270,7 @@ describe('at a desk', () => {
         within(more()).queryByRole('button', { name: 'Port economies' }),
       ).toBeNull();
       expect(within(more()).queryByRole('button', { name: 'Now' })).toBeNull();
-      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(4);
+      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(5);
     },
     HEAVY,
   );
@@ -363,22 +362,26 @@ describe('at a desk', () => {
   );
 
   it(
-    'switches between the two views from the bar, by mouse and by the arrow keys',
+    'opens and closes Build order from the bar, with System layout always the page',
     async () => {
       windowWidth(1568);
       const ontabchange = await open();
-      const tabs = within(bar()).getAllByRole('tab');
-      await fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+      const button = within(bar()).getByRole('button', {
+        name: /^Build order/,
+      });
+      const layout = screen.getByRole('region', { name: 'System layout' });
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+      await fireEvent.click(button);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
       expect(ontabchange).toHaveBeenLastCalledWith('build-order');
-      expect(tabs[1]).toHaveFocus();
       expect(
-        screen.getByRole('tabpanel', { name: 'Build order' }),
+        screen.getByRole('complementary', { name: 'Build order' }),
       ).toBeVisible();
-      await fireEvent.click(tabs[0]);
+      expect(layout).toBeVisible();
+      await fireEvent.click(button);
       expect(ontabchange).toHaveBeenLastCalledWith('system-layout');
-      expect(
-        screen.getByRole('tabpanel', { name: 'System layout' }),
-      ).toBeVisible();
+      expect(screen.getByTestId('plan-panel-order')).not.toBeVisible();
+      expect(layout).toBeVisible();
     },
     HEAVY,
   );
@@ -391,8 +394,9 @@ describe('at a desk', () => {
       const stops = tabStops();
       const main = document.querySelector('main')!;
       const inMain = stops.filter((stop) => main.contains(stop));
-      expect(inMain.slice(0, 2).map((link) => link.textContent)).toEqual([
+      expect(inMain.slice(0, 3).map((link) => link.textContent)).toEqual([
         'Skip to bodies',
+        'Skip to build order',
         'Skip to Summary',
       ]);
       const firstOfBar = inMain.findIndex((stop) => bar().contains(stop));
@@ -404,8 +408,7 @@ describe('at a desk', () => {
         stop.closest('#plan-system-layout'),
       );
       expect(firstOfBar).toBe(lastOfTitle + 1);
-      // One stop for the two views (the arrow keys move between them).
-      expect(inMain[firstOfBar]).toHaveAccessibleName('System layout');
+      expect(inMain[firstOfBar]).toHaveAccessibleName(/^Build order/);
       expect(inMain[lastOfBar]).toHaveAccessibleName('More plan actions');
       expect(firstOfPlan).toBe(lastOfBar + 1);
     },
@@ -426,7 +429,7 @@ describe('at a desk', () => {
 
 describe('where the bar is short of room', () => {
   it(
-    'on a phone keeps to the two views, the Summary in short, Undo, Redo and More; the rest is in More',
+    'on a phone keeps to Build order, the Summary in short, Undo, Redo and More; the rest is in More',
     async () => {
       windowWidth(390);
       await open();
@@ -440,8 +443,7 @@ describe('where the bar is short of room', () => {
         document.querySelectorAll('[data-plan-summary-strip]'),
       ).toHaveLength(1);
       const names = [
-        'System layout',
-        'Build order',
+        /^Build order \(50\)/,
         /^Summary\s*Points after the plan:.*T2 \+5.*T3 \+6.*6 blocked.*Needs attention: 6/u,
         'Undo',
         'Redo',
@@ -638,7 +640,7 @@ describe('where the bar is short of room', () => {
 
 describe('going to a step from Review & export and the side panels', () => {
   it(
-    'opens a blocked step’s card from Review & export, where the member is, in System layout and in Build order, with Review closed first',
+    'opens a blocked step’s card from Review & export, where the member is, with Build order closed and open, with Review closed first',
     async () => {
       windowWidth(1568);
       const ontabchange = await open();
@@ -668,9 +670,9 @@ describe('going to a step from Review & export and the side panels', () => {
       // Review has gone, so that it does not cover the card or the tile.
       expect(review).not.toBeInTheDocument();
 
-      // In Build order the step is brought into view instead.
+      // With Build order open the step is brought into view instead.
       await fireEvent.click(
-        within(bar()).getByRole('tab', { name: 'Build order' }),
+        within(bar()).getByRole('button', { name: /^Build order/ }),
       );
       review = await openReview();
       ontabchange.mockClear();

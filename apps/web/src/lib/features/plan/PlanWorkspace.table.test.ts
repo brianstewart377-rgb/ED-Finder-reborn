@@ -72,7 +72,7 @@ function kept(): PlannerModel {
 }
 
 async function showTable(): Promise<HTMLElement> {
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   await fireEvent.click(
     within(
       await screen.findByRole('group', { name: 'Show the system as' }),
@@ -233,7 +233,7 @@ it(
   'brings the body list back for "Add a build here" on a body’s card, and opens its choices',
   async () => {
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-    await screen.findAllByRole('tab', { name: 'System layout' });
+    await screen.findAllByRole('region', { name: 'System layout' });
     const ref = real.sites[23].body_ref!;
     const name = await vi.waitFor(() => {
       const found = document.querySelector<HTMLElement>(

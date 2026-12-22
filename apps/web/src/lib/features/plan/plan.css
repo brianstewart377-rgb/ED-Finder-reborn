@@ -526,13 +526,8 @@
   gap: 0.35rem;
   margin-left: auto;
 }
-.plan-command-bar .plan-task-tabs[role='tablist'] {
-  flex-wrap: nowrap;
-  gap: 0.15rem;
-  padding: 0.15rem;
-}
 /* Compact at a desk; a finger still gets 44 px. */
-.plan-command-bar .plan-task-tabs [role='tab'],
+.plan-workspace .plan-command-bar > .plan-tool,
 .plan-command-bar .plan-tools .plan-tool,
 .plan-command-bar .plan-header-actions > button,
 .plan-command-bar .plan-more summary {
@@ -541,11 +536,8 @@
   font-size: 0.85rem;
   white-space: nowrap;
 }
-.plan-command-bar .plan-task-tabs [role='tab'] {
-  font-size: 0.9rem;
-}
 @media (pointer: coarse) {
-  .plan-command-bar .plan-task-tabs [role='tab'],
+  .plan-workspace .plan-command-bar > .plan-tool,
   .plan-command-bar .plan-tools .plan-tool,
   .plan-command-bar .plan-header-actions > button,
   .plan-command-bar .plan-more summary {
@@ -554,9 +546,6 @@
 }
 .plan-command-bar .plan-header-actions .plan-history-button {
   min-width: 2.5rem;
-}
-.plan-tab-count {
-  margin-left: 0.3em;
 }
 /* A word in short, for where the bar is short of room. */
 .plan-bar-short {
@@ -588,9 +577,9 @@
     padding-inline: 0.55rem;
   }
 }
-/* Under 1100 px the bar holds the two views, the Summary in short, Undo,
+/* Under 1100 px the bar holds Build order, the Summary in short, Undo,
    Redo, Review & export (not on a phone) and More, on one line: the Summary
-   in short takes the room that is left. The build order tab does not count
+   in short takes the room that is left. Build order's button does not count
    the blocked steps there, as the Summary in short does. */
 .plan-command-bar.compact {
   flex-wrap: nowrap;
@@ -612,8 +601,8 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-/* Then: the word "Summary"; what needs attention; the two views in short;
-   "Review" alone; the blocked steps. */
+/* Then: the word "Summary"; what needs attention; "Review" alone;
+   Build order in short; the blocked steps. */
 @container plan-bar (max-width: 66rem) {
   .plan-summary-strip.bar .plan-summary-strip-name {
     position: absolute;
@@ -634,8 +623,8 @@
     white-space: nowrap;
   }
 }
-@container plan-bar (max-width: 50rem) {
-  .plan-task-tabs .plan-bar-long {
+@container plan-bar (max-width: 40rem) {
+  .plan-order-button .plan-bar-long {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -643,7 +632,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .plan-task-tabs .plan-bar-short {
+  .plan-order-button .plan-bar-short {
     display: inline;
   }
 }
@@ -663,14 +652,7 @@
   }
 }
 /* The blocked steps in short, "✗ 6": the word goes, the ✗ and the number
-   stay, and a screen reader still hears "6 blocked". Narrower still (601
-   to about 630 px), the build order tab drops its count, as on a phone, to
-   leave the ✗ and the number room. */
-@container plan-bar (max-width: 37rem) {
-  .plan-command-bar.compact .plan-tab-count {
-    display: none;
-  }
-}
+   stay, and a screen reader still hears "6 blocked". */
 @container plan-bar (max-width: 40rem) {
   .plan-command-bar.compact:not(.phone) .plan-summary-strip-blocked-word {
     position: absolute;
@@ -687,17 +669,11 @@
   gap: 0.25rem;
   padding: 0.2rem;
 }
-.plan-command-bar.phone .plan-task-tabs[role='tablist'] {
-  gap: 0;
-  padding: 0.1rem;
-}
-.plan-command-bar.phone .plan-task-tabs [role='tab'] {
+.plan-command-bar.phone > .plan-order-button {
+  gap: 0.25rem;
   min-height: 44px;
-  padding-inline: 0.35rem;
-  font-size: 0.78rem;
-}
-.plan-command-bar.phone .plan-tab-count {
-  display: none;
+  padding-inline: 0.4rem;
+  font-size: 0.8rem;
 }
 .plan-command-bar.phone .plan-header-actions {
   gap: 0.2rem;
@@ -735,9 +711,6 @@
 @media (max-width: 400px) {
   .plan-command-bar.phone {
     gap: 0.15rem;
-  }
-  .plan-command-bar.phone .plan-task-tabs [role='tab'] {
-    padding-inline: 0.2rem;
   }
   .plan-command-bar.phone .plan-header-actions {
     gap: 0.1rem;
@@ -817,6 +790,30 @@
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
+}
+.plan-side-panel-actions {
+  display: flex;
+  gap: 0.35rem;
+  margin-right: auto;
+}
+.plan-side-panel-actions .plan-history-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 44px;
+}
+/* Build order is wider, for its columns of points: from 1400 px a row is one
+   line, and narrower two; on a phone the panel is the whole screen. */
+.plan-workspace {
+  --plan-order-width: 36rem;
+}
+.plan-side-panel.wide {
+  width: min(var(--plan-order-width), 100%);
+}
+/* A facility is chosen beside the body it goes on, which may be under the
+   edge of the open Build order: the choices go over the panel. */
+.plan-workspace:has(#plan-panel-order:not([hidden])) .facility-picker-dialog {
+  z-index: 65;
 }
 .plan-side-panel-close {
   min-height: 44px;
@@ -1301,6 +1298,9 @@
    (At 1400 px the plan keeps about 670 px, as at 1100 px with one column
    beside it.) */
 @media (min-width: 1400px) {
+  .plan-workspace {
+    --plan-order-width: 46rem;
+  }
   .plan-columns.with-card {
     grid-template-columns: minmax(0, 1fr) 22rem minmax(260px, 20rem);
   }
@@ -1312,6 +1312,22 @@
   align-content: start;
   gap: 1rem;
   min-width: 0;
+}
+/* With Build order open, the card stands beside its panel, at its left. */
+.plan-card-column.beside-order,
+.plan-aside.beside-order {
+  position: fixed;
+  z-index: 60;
+  top: 0;
+  right: var(--plan-order-width);
+  bottom: 0;
+  grid-auto-rows: max-content;
+  width: 22rem;
+  max-height: none;
+  padding: 0.5rem;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
 }
 /* The Summary in short: the points for the view it shows, the blocked
    steps and what needs attention, as one button that opens it. In the

@@ -186,7 +186,7 @@ it(
     );
     expect(screen.getByTestId('plan-panel-sites')).not.toBeVisible();
     // The step's card opens where the member is, as from the Summary, and
-    // its tile is chosen: the page does not switch to Build order.
+    // its tile is chosen: Build order does not open for it.
     expect(document.querySelector('[data-plan-site-card] h2')).toHaveFocus();
     expect(
       document.querySelector(
@@ -196,10 +196,7 @@ it(
     expect(
       document.querySelector(`[data-plan-tile="${model.sites[3].site_id}"]`),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('tab', { name: 'System layout' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByTestId('plan-panel-order')).not.toBeVisible();
   },
   HEAVY,
 );
@@ -217,7 +214,7 @@ it(
     const [newest] = [...sites].sort((a, b) =>
       b.read_at.localeCompare(a.read_at),
     );
-    await fireEvent.click(screen.getByRole('tab', { name: /Build order/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     // Haul has read sites here that are no step yet: the page says so.
     expect(await screen.findByTestId('plan-docked-notice')).toHaveTextContent(
       newest.site_name ?? '',
@@ -353,7 +350,7 @@ it(
     });
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     await screen.findByRole('button', { name: 'Your sites (2)' });
-    await fireEvent.click(screen.getByRole('tab', { name: /Build order/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     const step = model.sites[at];
     expect(
       await screen.findByTestId(`plan-real-site-${step.site_id}`),

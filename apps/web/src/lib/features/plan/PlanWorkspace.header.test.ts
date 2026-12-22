@@ -107,12 +107,17 @@ function kept(system = SYSTEM): PlannerModel {
 /** The page, once it has its bodies and catalogue. */
 async function openPage() {
   const view = render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   return view;
 }
 
-const undo = () => screen.getByRole('button', { name: 'Undo' });
-const redo = () => screen.getByRole('button', { name: 'Redo' });
+// The command bar's own; Build order's panel has the same two at its top.
+const inBar = (name: string) =>
+  within(
+    document.querySelector<HTMLElement>('.plan-header-actions')!,
+  ).getByRole('button', { name });
+const undo = () => inBar('Undo');
+const redo = () => inBar('Redo');
 const said = () =>
   document.querySelector('main > p.plan-sr-only[aria-live="polite"]')!;
 const balance = (tier: 2 | 3) =>
@@ -438,7 +443,7 @@ it(
     expect(undo().title).toMatch(/^Undo: Orbital slots on .+ set to 3$/);
     // The order, from Build order: a press of the step's handle gives Move
     // up.
-    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     const step = document.getElementById(`plan-step-${LAST.site_id}`)!;
     await fireEvent.click(
       within(step).getByRole('button', { name: /^Reorder / }),
@@ -465,7 +470,7 @@ it(
   'undoes and redoes a status and a name changed on a step’s card, one step each',
   async () => {
     await openPage();
-    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     const card = await openCard(LAST.site_id);
     await fireEvent.change(
       within(card).getByRole('combobox', { name: 'Status' }),
@@ -554,7 +559,7 @@ it(
     // quick: its star's orbital count raised one at a time, once more than
     // is kept.
     render(PlanWorkspaceTestHost, { systemId: LP_634_1 });
-    await screen.findAllByRole('tab', { name: 'System layout' });
+    await screen.findAllByRole('region', { name: 'System layout' });
     await fireEvent.click(
       document.querySelector(
         `[data-plan-body="${LP_634_1}"] [data-slot-kind="orbital"]`,
@@ -666,7 +671,7 @@ it(
 
     // "Docked? Build it": the link, and the step being built under the
     // site's name, are one step to undo.
-    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     await openCard(step.site_id);
     await fireEvent.click(
       await screen.findByTestId(`plan-docked-${step.site_id}`),

@@ -72,7 +72,7 @@ function mockWidth(wide: boolean) {
 
 /** The body's name in System layout, once the page has its data. */
 async function bodyName(ref: string): Promise<HTMLElement> {
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   const found = document.querySelector<HTMLElement>(
     `[data-plan-body="${ref}"] .body-name`,
   );
@@ -301,11 +301,11 @@ it(
 );
 
 it(
-  'goes back to System layout for "Add a build here" when the card is open over Build order',
+  'closes Build order for "Add a build here" when the card is open beside it',
   async () => {
     render(PlanWorkspaceTestHost, { systemId: SYSTEM });
     await fireEvent.click(await bodyName(WORLD_10_B));
-    await fireEvent.click(screen.getByRole('tab', { name: /^Build order/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     expect(bodyCard()).toHaveAccessibleName(
       'Selected body: Body 10 b · Icy body',
     );
@@ -313,10 +313,7 @@ it(
       within(bodyCard()!).getByRole('button', { name: 'Add a build here' }),
     );
     await tick();
-    expect(screen.getByRole('tab', { name: 'System layout' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByTestId('plan-panel-order')).not.toBeVisible();
     expect(document.querySelector('.facility-picker-dialog')).toBeVisible();
   },
   HEAVY,

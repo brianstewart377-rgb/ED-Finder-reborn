@@ -69,7 +69,6 @@
     onfilter,
     onselectsite,
     onmoveto,
-    hidden = false,
     onclose,
     realSites = null,
     joined = {},
@@ -94,7 +93,6 @@
     onselectsite: (id: string) => void;
     /** Moves a planned step to the place `toIndex`; false when it could not. */
     onmoveto: (id: string, toIndex: number) => boolean;
-    hidden?: boolean;
     onclose?: () => void;
     /** The member's real construction sites in this system, from Haul; null
      * for a visitor, and until they are known. With them, a step shows how
@@ -507,20 +505,29 @@
       flushSync();
     }
   }
-  /** Near the top or bottom of the window, the page scrolls on while dragging. */
+  /** Near the top or bottom of the side panel the list is in, the panel
+   * scrolls on while dragging: its top is under its Close bar, which stays
+   * there. */
   function scrollWhileDragging(): void {
     scrollFrame = 0;
     if (!drag) return;
-    const edge = 48;
-    const step =
-      lastY < edge
-        ? -Math.ceil((edge - lastY) / 4)
-        : lastY > window.innerHeight - edge
-          ? Math.ceil((lastY - window.innerHeight + edge) / 4)
-          : 0;
-    if (step) {
-      window.scrollBy(0, step);
-      follow(lastY);
+    const panel = list?.closest<HTMLElement>('.plan-side-panel');
+    if (panel) {
+      const edge = 48;
+      const box = panel.getBoundingClientRect();
+      const bar = panel.querySelector('.plan-side-panel-bar');
+      const top = box.top + (bar?.getBoundingClientRect().height ?? 0) + edge;
+      const bottom = box.bottom - edge;
+      const step =
+        lastY < top
+          ? -Math.ceil((top - lastY) / 4)
+          : lastY > bottom
+            ? Math.ceil((lastY - bottom) / 4)
+            : 0;
+      if (step) {
+        panel.scrollTop += step;
+        follow(lastY);
+      }
     }
     scrollFrame = requestAnimationFrame(scrollWhileDragging);
   }
@@ -578,12 +585,7 @@
 <div
   id="plan-build-order"
   class="plan-pane build-order-pane"
-  role="tabpanel"
-  tabindex="-1"
-  aria-labelledby="plan-tab-build-order"
   data-plan-build-order
-  {hidden}
-  inert={hidden}
 >
   <div class="pane-heading">
     <h2 id="plan-order-title" tabindex="-1">Build order</h2>
@@ -888,8 +890,10 @@
   {/if}
 </div>
 
+<!-- Before the side panel hears it, so that Escape puts the step back and
+     the panel stays open. -->
 <svelte:window
-  onkeydown={(event) => {
+  onkeydowncapture={(event) => {
     if (drag && event.key === 'Escape') {
       event.preventDefault();
       stopDrag();
@@ -905,7 +909,7 @@
     --change: 2.75rem;
     --cell: 2.75rem;
     --points: calc(2 * var(--change) + 2 * var(--cell) + 0.75rem);
-    --end: 6.5rem;
+    --end: 6rem;
     /* Handle, #, state, the build, "+1 T3 when finished", the result, the
        four figures, and the row's end ("In game: 62%"). The columns
        right of the build have fixed widths, so the figures line up down
@@ -1228,6 +1232,15 @@
       min-height: 2.25rem;
     }
   }
+  /* On one line but short of room, as in the side panel at a desk: what a
+     build being built will earn goes under its name, so neither is cut. */
+  @container build-order (max-width: 54rem) {
+    .step-later {
+      grid-column: 4 / 7;
+      grid-row: 2;
+      justify-self: start;
+    }
+  }
   /* Narrow: two lines a row. The name with what and where, and the result,
      on the first; the figures and the row's end on the second. */
   @container build-order (max-width: 42rem) {
@@ -1260,6 +1273,11 @@
     }
     .step-description {
       min-width: 0;
+    }
+    .step-later {
+      grid-column: 5;
+      grid-row: auto;
+      justify-self: end;
     }
     .step-awaiting {
       grid-column: 5 / -1;

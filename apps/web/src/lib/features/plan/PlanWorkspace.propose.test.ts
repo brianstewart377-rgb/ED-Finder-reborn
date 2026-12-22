@@ -164,11 +164,9 @@ it(
       ]),
     );
     expect(after.slots).toEqual(model.slots);
-    expect(
-      screen
-        .getAllByRole('tab', { name: 'Build order' })
-        .find((tab) => !tab.closest('[role="dialog"]')),
-    ).toHaveTextContent('(105)');
+    expect(document.getElementById('plan-tool-order')).toHaveTextContent(
+      '(105)',
+    );
     // The layouts were worked out for the plan as it was, and say so.
     expect(await screen.findByTestId('plan-propose-stale')).toBeInTheDocument();
     expect(screen.getByTestId('plan-propose-take')).toBeDisabled();

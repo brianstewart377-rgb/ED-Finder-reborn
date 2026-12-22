@@ -98,10 +98,10 @@ function signIn(): void {
 
 async function open(): Promise<void> {
   render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   // Plan's check has answered, and Haul has the member's two sites here.
   await vi.waitFor(() =>
-    expect(document.getElementById('plan-tab-build-order')).toHaveTextContent(
+    expect(document.getElementById('plan-tool-order')).toHaveTextContent(
       '(50)',
     ),
   );

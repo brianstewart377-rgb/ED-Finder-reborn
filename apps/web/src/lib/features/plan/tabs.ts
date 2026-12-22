@@ -1,9 +1,6 @@
-export const PLAN_TABS = [
-  { id: 'system-layout', label: 'System layout' },
-  { id: 'build-order', label: 'Build order' },
-] as const;
-
-export type PlanTab = (typeof PLAN_TABS)[number]['id'];
+/** What the Plan page's address says beside the system: `?tab=build-order` is
+ * the Build order panel open. (It was a tab once: old links still open it.) */
+export type PlanTab = 'system-layout' | 'build-order';
 
 /** Unknown or repeated values cannot select a task. The default needs no URL state. */
 export function readPlanTab(params: URLSearchParams): PlanTab {

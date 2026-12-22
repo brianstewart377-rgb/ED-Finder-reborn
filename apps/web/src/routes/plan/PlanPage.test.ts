@@ -83,21 +83,26 @@ afterEach(() => {
 });
 
 describe('Plan task URL integration', () => {
+  const panel = () => screen.getByTestId('plan-panel-order');
+
   it.each(['invalid', '', 'BUILD-ORDER'])('ignores tab=%s', async (tab) => {
     renderPage(`?system=42&tab=${tab}`);
     expect(
-      await screen.findByRole('tab', { name: 'System layout' }),
-    ).toHaveAttribute('aria-selected', 'true');
+      await screen.findByRole('region', { name: 'System layout' }),
+    ).toBeVisible();
+    expect(panel()).not.toBeVisible();
     expect(goto).not.toHaveBeenCalled();
   });
 
-  it('restores a linked task, writes URL state, and retains the mounted planner on history changes', async () => {
+  it('opens Build order for an old link, writes URL state, and retains the mounted planner on history changes', async () => {
     const host = renderPage('?system=42&tab=build-order&from=inspect#body');
-    const orderTab = await screen.findByRole('tab', { name: 'Build order' });
-    const panel = screen.getByRole('tabpanel', { name: 'Build order' });
+    const button = await screen.findByRole('button', { name: /^Build order/ });
+    const order = panel();
     const saved = get(colonyProjects).value;
-    expect(orderTab).toHaveAttribute('aria-selected', 'true');
-    await fireEvent.click(screen.getByRole('tab', { name: 'System layout' }));
+    expect(order).toBeVisible();
+    expect(screen.getByRole('region', { name: 'System layout' })).toBeVisible();
+    await fireEvent.click(screen.getByTestId('plan-panel-order-close'));
+    expect(order).not.toBeVisible();
     expect(mockedPage.url.searchParams.has('tab')).toBe(false);
     expect(mockedPage.url.searchParams.get('system')).toBe('42');
     expect(mockedPage.url.searchParams.get('from')).toBe('inspect');
@@ -109,26 +114,20 @@ describe('Plan task URL integration', () => {
       noScroll: true,
       state: { finderRequested: true },
     });
-    await fireEvent.keyDown(
-      screen.getByRole('tab', { name: 'System layout' }),
-      { key: 'ArrowRight' },
-    );
+    await fireEvent.click(button);
     expect(mockedPage.url.searchParams.get('tab')).toBe('build-order');
-    expect(screen.getByRole('tabpanel', { name: 'Build order' })).toBe(panel);
+    expect(panel()).toBe(order);
+    expect(order).toBeVisible();
     const calls = goto.mock.calls.length;
     mockedPage.url = new URL('http://localhost/plan?system=42');
     await tick();
-    expect(screen.getByRole('tab', { name: 'System layout' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(order).not.toBeVisible();
     expect(goto).toHaveBeenCalledTimes(calls);
     expect(get(colonyProjects).value).toEqual(saved);
     host.unmount();
     renderPage('?system=42&tab=build-order');
-    expect(
-      await screen.findByRole('tab', { name: 'Build order' }),
-    ).toHaveAttribute('aria-selected', 'true');
+    await screen.findByRole('button', { name: /^Build order/ });
+    expect(panel()).toBeVisible();
   });
 });
 
@@ -151,7 +150,7 @@ describe('choosing a system', () => {
     selectedSystem.set(parseId64('42'));
     const first = renderPage('');
     expect(
-      await screen.findByRole('tab', { name: 'System layout' }),
+      await screen.findByRole('region', { name: 'System layout' }),
     ).toBeInTheDocument();
     // The planner says how to get to another system.
     expect(
@@ -168,7 +167,7 @@ describe('choosing a system', () => {
         name: 'Your systems',
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'System layout' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'System layout' })).toBeNull();
     expect(get(selectedSystem).value).toBe('42');
   });
 
