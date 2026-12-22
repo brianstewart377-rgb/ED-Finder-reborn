@@ -50,6 +50,11 @@ first in the Summary, the key and every other panel slide in from the side
   most, on gauges and large numbers. Plan has a third view, Bodies | Line |
   Table: Line stands the planets on one line, with what is in orbit over each
   and what is on the ground under it.
+- **The map's region borders from the start** (22 December, the owner's
+  remark). The map hid them beyond 30,000 light years and opens at 60,000. Our
+  first change to a package, two numbers, kept as a patch
+  (`apps/web/patches/README.md`). Where the map cannot start, the page now says
+  what to try.
 
 ## Now: the ratings rebuild
 

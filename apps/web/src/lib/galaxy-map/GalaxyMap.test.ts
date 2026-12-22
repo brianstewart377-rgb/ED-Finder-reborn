@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -167,7 +167,13 @@ describe('starting the map', () => {
     expect(alert).toHaveTextContent(
       'The galaxy map could not start on this device.',
     );
+    expect(alert).toHaveTextContent(
+      'Close every window of the browser and open it again',
+    );
     expect(alert).toHaveTextContent('The rest of the site works without it.');
+    expect(
+      within(alert).getByRole('button', { name: 'Try again' }),
+    ).toBeVisible();
     // Its reason is passed on, without its pointer to its developers' notes.
     expect(alert).toHaveTextContent(
       'The browser reports "SwiftShader", which draws on the processor.',
@@ -178,6 +184,33 @@ describe('starting the map', () => {
     ).not.toBeNull();
     expect(fakeMaps[0].disposed).toBe(true);
     expect(fakeMaps[0].systemCount()).toBe(0);
+  });
+
+  it('blames the graphics card only when that is the reason', async () => {
+    failNextMap('Failed to fetch dynamically imported module');
+    render(GalaxyMap, { props: asGiven({ showing: found() }) });
+    const alert = await screen.findByRole('alert');
+    expect(alert).not.toHaveTextContent('graphics card');
+    expect(
+      within(alert).getByRole('button', { name: 'Try again' }),
+    ).toBeVisible();
+  });
+
+  it('draws the region borders from as far out as it opens', () => {
+    // The package as installed, with our patch (patches/README.md): as it is
+    // published the borders stop at 30,000 light years, and it opens at 60,000.
+    const code = readFileSync(
+      resolve(
+        process.cwd(),
+        'node_modules/@elite-dangerous-almanac/galaxy-map/dist/index.js',
+      ),
+      'utf8',
+    );
+    const opens = Number(code.match(/\bdistance: ([1-9][\de]*),/u)?.[1]);
+    const fade = code.match(/\bsi = ([\de]+), ci = ([\de]+),/u);
+    expect(opens).toBe(60_000);
+    expect(Number(fade?.[2])).toBeGreaterThan(opens);
+    expect(Number(fade?.[1])).toBeGreaterThan(Number(fade?.[2]));
   });
 
   it('hears its movement keys only while the pointer or the focus is on it', async () => {

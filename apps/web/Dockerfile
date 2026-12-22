@@ -15,6 +15,8 @@ RUN case "$BUILD_SHA" in \
 
 RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
 COPY apps/web/package.json apps/web/pnpm-lock.yaml apps/web/pnpm-workspace.yaml ./
+# The changes we make to a package (patches/README.md), which the install applies.
+COPY apps/web/patches/ ./patches/
 # The frozen graph contains a file: dependency on api-client, so its complete
 # package must exist at the repository-relative path while pnpm installs it.
 # shared:build also compiles both packages, in api-client -> planner-core order.
