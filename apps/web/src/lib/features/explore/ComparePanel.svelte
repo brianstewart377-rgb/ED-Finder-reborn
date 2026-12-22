@@ -21,7 +21,7 @@
     inPopout = false,
   }: {
     onOpenDetail?: (id64: Id64) => void;
-    /** Inside Explore's "Compare" pop-out, whose title names it. */
+    /** Inside Find's "Compare" pop-out, whose title names it. */
     inPopout?: boolean;
   } = $props();
   const { compare } = usePersistenceContext();
@@ -279,16 +279,13 @@
       <p class="compare-note">{note}</p>
     {/each}
     <p class="compare-note">
-      Each economy: what it adds up to at the body that suits it best, as on the
-      system's own page. Best values are labelled where at least two known
-      values differ. Shorter distances are better; higher "up to", slots and
-      counts are better.
+      Each economy is shown at its best body. "Best value" marks the winner in
+      each row.
     </p>
   {/if}
   <p class="compare-note">
-    Saved in this browser. The economies and room are read from Find's facts
-    each time; the rest is as saved at the time shown. Refresh reads the
-    economies again.
+    Saved in this browser. The economies and slots are read afresh each time;
+    the rest is as it was when saved.
   </p>
 </section>
 

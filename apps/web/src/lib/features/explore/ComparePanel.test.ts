@@ -294,7 +294,9 @@ describe('comparison panel', () => {
     expect(
       within(metricRow(/^Refinery$/)).getAllByRole('cell')[2],
     ).toHaveTextContent('No body suits it');
-    expect(metricRow(/Ground slots/)).toHaveTextContent('41 Best value');
+    expect(metricRow(/^Ground slots, whole system$/)).toHaveTextContent(
+      '41 Best value',
+    );
     // No colony types, scores or tiers, in the table or under the names.
     for (const gone of [
       /Best Colony Potential/,

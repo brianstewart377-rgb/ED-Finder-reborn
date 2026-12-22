@@ -100,8 +100,8 @@ describe("Compare with Find by economy: each system's economies side by side", (
       'Refinery',
       'Tourism',
       'Bodies known',
-      'Ground slots',
-      'Orbital slots',
+      'Ground slots, whole system',
+      'Orbital slots, whole system',
       'Distance from Sol',
     ]);
     // No colony types, scores or rows nothing is known for.
@@ -141,16 +141,12 @@ describe("Compare with Find by economy: each system's economies side by side", (
       '5 of 5',
       '11 of 11',
     ]);
-    expect(shown(entries, economiesOfAll, 'Ground slots')).toEqual([
-      '41',
-      '2',
-      '0',
-    ]);
-    expect(shown(entries, economiesOfAll, 'Orbital slots')).toEqual([
-      '46 to 62',
-      'Very uncertain',
-      '14 to 21',
-    ]);
+    expect(
+      shown(entries, economiesOfAll, 'Ground slots, whole system'),
+    ).toEqual(['41', '2', '0']);
+    expect(
+      shown(entries, economiesOfAll, 'Orbital slots, whole system'),
+    ).toEqual(['46 to 62', 'Very uncertain', '14 to 21']);
     expect(compareCsv(entries, economiesOfAll)).toContain(
       '"Extraction","7.4","1.6","0"',
     );
@@ -162,7 +158,11 @@ describe("Compare with Find by economy: each system's economies side by side", (
       [lpEntry.id64]: { state: 'unknown' },
       [lhsEntry.id64]: { state: 'unavailable' },
     });
-    for (const label of ['Agriculture', 'Bodies known', 'Ground slots'])
+    for (const label of [
+      'Agriculture',
+      'Bodies known',
+      'Ground slots, whole system',
+    ])
       expect(shown(entries, options, label)).toEqual([
         'Loading…',
         'No facts kept',

@@ -249,11 +249,11 @@ function economyRows(
         : `${known.bodies_known} of ${known.bodies_total}`;
     }),
     numeric(
-      'Ground slots',
+      'Ground slots, whole system',
       (entry) => room(entry)?.ground_slots,
       (value, entry) => (value === null ? missing(entry) : String(value)),
     ),
-    plain('Orbital slots', (entry) => {
+    plain('Orbital slots, whole system', (entry) => {
       const known = room(entry);
       if (!known) return missing(entry);
       return known.orbital_slots
