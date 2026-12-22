@@ -319,17 +319,14 @@
       {/each}
     </ul>
   {:else}
-    <p>
-      Re-authenticate to link your journal identity. A commander name alone is
-      not used to match logs.
-    </p>
+    <p>Sign in again to match your journals to your commander.</p>
     <button class="secondary-button" type="button" onclick={() => auth.signIn()}
       >Verify with Frontier</button
     >
   {/if}
   <p>
-    Files from unlinked commanders are held for review while your valid files
-    continue. Files with multiple commanders are held intact.
+    Files from commanders you have not linked, or with two commanders in one
+    file, are not imported.
   </p>
   {#if filesToSendAgain > 0}
     <p class="journal-send-again">
@@ -359,10 +356,7 @@
         : 'No files selected'}
     </span>
   </div>
-  <p class="state-copy">
-    Up to 2000 files, 32 MiB per file. Large selections upload in batches and
-    resume safely if interrupted.
-  </p>
+  <p class="state-copy">Up to 2,000 files. You can stop and carry on later.</p>
   <label class="journal-sharing-choice">
     <input type="checkbox" bind:checked={sharing} disabled={busy} />
     Share eligible discoveries on ED-Finder and with apps that use its galaxy data

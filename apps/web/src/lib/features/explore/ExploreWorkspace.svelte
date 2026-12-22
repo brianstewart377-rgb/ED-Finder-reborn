@@ -2,10 +2,9 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import { onDestroy, tick, untrack } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
-  import { ArrowRight, ChevronDown, CircleHelp, MapPin } from '@lucide/svelte';
-  import { findGuideSeen } from '$lib/persistence/stores';
+  import { ChevronRight, CircleHelp, MapPin } from '@lucide/svelte';
   import {
     ApiError,
     getSystem,
@@ -74,6 +73,8 @@
   import WatchlistPanel from './WatchlistPanel.svelte';
   import ComparePanel from './ComparePanel.svelte';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
+  import SidePanel from '$lib/components/SidePanel.svelte';
+  import Term from './Term.svelte';
   import SystemSearchBox from './SystemSearchBox.svelte';
   import { createFinderResults } from './finder-results.svelte';
 
@@ -112,27 +113,23 @@
   const effectiveRadius = $derived(economySearchRadius(viewState.radius));
   // The system-name box, which lives in a file of its own.
   let searchBox = $state<ReturnType<typeof SystemSearchBox>>();
-  // Saved systems and Compare open as pop-outs from the Finder panel, so
-  // they are in reach without leaving the results.
+  // Saved systems opens in the side panel, over the end of the results'
+  // lines. Compare sets up to six systems side by side, which needs more
+  // width than the panel has, so it is a pop-out.
   let savedOpen = $state(false);
   let compareOpen = $state(false);
   let savedTrigger = $state<HTMLButtonElement>();
-  // A result's details open as a pop-out when its line is chosen, over the
-  // end of the results' lines, so the list stays where it is.
+  // All there is to know of a result opens in the side panel when its line is
+  // chosen, over the end of the results' lines, so the list stays where it is.
   let detailsFor = $state<Id64 | null>(null);
   let detailsTrigger = $state<HTMLButtonElement>();
   let finderPanel = $state<HTMLElement>();
   let compareTrigger = $state<HTMLButtonElement>();
-  let resultsSection = $state<HTMLElement>();
   let stage = $state<HTMLDivElement>();
   let stageTop = $state(0);
   $effect(() => {
     const element = stage;
     if (!element) return;
-    // The selected-system bar above the page comes and goes with the
-    // selection, which moves the stage without a window resize.
-    void $selectedSystem.value;
-    void $selectedSystem.hydrated;
     // The results fill the window below the site header. The header wraps at
     // narrower widths, so measure where the stage starts in the document.
     const measure = () => {
@@ -214,31 +211,9 @@
   const countingMatches = $derived(finder.countingMatches);
   // The answer on screen: its rows carry their cards.
   const economyAnswer = $derived(displayedResults ?? null);
-  // The results whose details are open. A result's line says the most; its
-  // details open under it, one by one.
-  const openDetails = new SvelteSet<string>(
-    untrack(() => viewState.openDetails),
-  );
-  function toggleDetails(id64: string): void {
-    if (openDetails.has(id64)) openDetails.delete(id64);
-    else openDetails.add(id64);
-  }
-  // "How to read a result" opens over the page by itself the first time
-  // results of Find by economy are on screen in this browser; after that,
-  // only from its button.
-  findGuideSeen.hydrate();
+  // "How to read a result": only from its button.
   let guideOpen = $state(false);
-  let guideOffered = false;
-  $effect(() => {
-    if (guideOffered || !economyAnswer || systems.length === 0) return;
-    if (!$findGuideSeen.hydrated) return;
-    guideOffered = true;
-    if ($findGuideSeen.value !== 'seen') untrack(() => (guideOpen = true));
-  });
-  function closeGuide(): void {
-    guideOpen = false;
-    findGuideSeen.set('seen');
-  }
+  let guideTrigger = $state<HTMLButtonElement>();
   // Find by economy, in words: what is asked for, and where it looks.
   const economyAsked = $derived({
     economies: viewState.economyState.economies,
@@ -610,6 +585,9 @@
   // What is on screen is kept for the Map tab, which draws it, and for coming
   // back from there. See ./kept-results.ts.
   let onScreenIsKept = false;
+  // How far down the page was as the map was asked for. By the time this page
+  // is taken down the map may stand in its place, too short to be scrolled.
+  let leftAt: number | null = null;
   $effect(() => {
     onScreenIsKept = false;
     const answer = economyAnswer;
@@ -625,7 +603,6 @@
         systems: systems
           .map(chosenFromFind)
           .filter((system): system is MapSystem => system !== null),
-        openDetails: [...openDetails],
       },
       { key, data: answer, at: results.dataUpdatedAt },
     );
@@ -633,7 +610,10 @@
   });
   onDestroy(() => {
     if (onScreenIsKept)
-      keepPlace({ list: viewState.resultScrollTop, page: window.scrollY });
+      keepPlace({
+        list: viewState.resultScrollTop,
+        page: leftAt ?? window.scrollY,
+      });
   });
 
   $effect(() => {
@@ -696,7 +676,7 @@
       .join(' · ');
   }
 
-  /** A result's line was chosen: select it and show its details. */
+  /** A result's line was chosen: select it and open the panel about it. */
   function openResult(event: Event, system: ExploreSystem): void {
     selectResult(system);
     detailsTrigger = event.currentTarget as HTMLButtonElement;
@@ -733,6 +713,7 @@
       );
       await tick();
     }
+    leftAt = window.scrollY;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
     void goto(mapHref(system?.id64 ?? null));
   }
@@ -786,7 +767,6 @@
           bind:this={savedTrigger}
           type="button"
           class="quiet-button"
-          data-inspect-popout-trigger
           aria-haspopup="dialog"
           aria-expanded={savedOpen}
           aria-controls={savedOpen ? 'explore-saved-systems' : undefined}
@@ -806,17 +786,6 @@
         >
       </nav>
       <InspectPopout
-        id="explore-saved-systems"
-        title="Saved systems"
-        kind="saved"
-        open={savedOpen}
-        trigger={savedTrigger}
-        beside={finderPanel}
-        onclose={() => (savedOpen = false)}
-      >
-        <WatchlistPanel inPopout />
-      </InspectPopout>
-      <InspectPopout
         id="explore-compare-systems"
         title="Compare systems"
         kind="compare"
@@ -830,7 +799,6 @@
 
       <section class="finder-bar" aria-labelledby="finder-title">
         <div>
-          <p class="eyebrow">Discovery anchor</p>
           <h2 id="finder-title">Find systems near a known star</h2>
         </div>
         <SystemSearchBox
@@ -866,15 +834,19 @@
       {/if}
 
       <div class="search-distance">
-        <label class="search-radius" for="search-radius">
-          Within
+        <div class="search-radius">
+          <Term
+            label="Within"
+            help={`How far to look from the system you chose: up to ${ECONOMY_SEARCH_RADIUS_CAP_LY} LY. With none chosen, Find looks everywhere in reach.`}
+          />
           <select
             id="search-radius"
+            aria-label="Within"
             value={effectiveRadius}
             disabled={radiusDisabled}
             aria-describedby={radiusDisabled
               ? 'search-radius-disabled'
-              : 'search-radius-capped'}
+              : undefined}
             onchange={(event) =>
               commitRadius(Number(event.currentTarget.value))}
           >
@@ -887,25 +859,17 @@
               >
             {/each}
           </select>
-        </label>
-        {#if radiusDisabled}
-          <p id="search-radius-disabled" class="radius-hint">
-            Search radius works when you search near a system.
-          </p>
-        {:else}
-          <p id="search-radius-capped" class="radius-hint">
-            Find looks up to {ECONOMY_SEARCH_RADIUS_CAP_LY} LY from a system. With
-            no system chosen it looks everywhere in reach.
-          </p>
-        {/if}
-        <label class="search-radius" for="search-reach">
+          {#if radiusDisabled}
+            <span id="search-radius-disabled">Choose a system first.</span>
+          {/if}
+        </div>
+        <div class="search-radius">
           Up to
           <select
             id="search-reach"
             data-search-reach
             aria-label="Distance from inhabited space"
             value={viewState.reach}
-            aria-describedby="search-reach-hint"
             onchange={(event) => commitReach(Number(event.currentTarget.value))}
           >
             {#each REACH_OPTIONS as option (option)}
@@ -913,18 +877,17 @@
               >
             {/each}
           </select>
-          from inhabited space
-        </label>
-        <p id="search-reach-hint" class="radius-hint">
-          Every search keeps to systems this close to an inhabited system.
-        </p>
+          <Term
+            label="from inhabited space"
+            help="Every search keeps to systems this close to an inhabited system."
+          />
+        </div>
       </div>
     </section>
 
     <section
       id="explore-results"
       class="results-panel"
-      bind:this={resultsSection}
       aria-labelledby="results-title"
       aria-busy={viewState.hasResultsIntent && updatingResults}
     >
@@ -944,7 +907,7 @@
       {:else}
         <div class="panel-heading">
           <div>
-            <p class="eyebrow">Catalogue results</p>
+            <p class="eyebrow">Results</p>
             <h2 id="results-title">
               {economyHeading(economyAsked, anchor?.name ?? null)}
             </h2>
@@ -975,18 +938,16 @@
               type="button"
               class="secondary-button pill-action how-to-read"
               data-economy-key
+              data-inspect-popout-trigger
+              bind:this={guideTrigger}
               aria-haspopup="dialog"
-              onclick={() => (guideOpen = true)}
+              aria-expanded={guideOpen}
+              aria-controls={guideOpen ? 'find-guide' : undefined}
+              onclick={() => (guideOpen = !guideOpen)}
               ><CircleHelp aria-hidden="true" size={15} /> How to read a result</button
             >
           {/if}
         </div>
-        {#if guideOpen && economyAnswer}
-          <FindGuide
-            intro={keyWords(economyAnswer.economy)}
-            onclose={closeGuide}
-          />
-        {/if}
 
         <div role="status" aria-live="polite" class="ranking-status">
           {#if updatingResults}
@@ -994,10 +955,14 @@
               {displayedResults ? 'Updating… ' : ''}Searching systems…
             </p>
           {:else if currentResponse && displayedResults && !results.isError}
-            <span
+            <!-- How many there are is in the heading, for the eye. -->
+            <span class="sr-only"
               >{displayedResults.page.count}
               {displayedResults.page.count === 1 ? 'result' : 'results'} on this page.</span
             >
+            {#if systems.length > 0}
+              <span>Press a system to see why it is here.</span>
+            {/if}
           {/if}
         </div>
         {#if results.isError}
@@ -1043,7 +1008,6 @@
                 class="result-select"
                 type="button"
                 data-result-select
-                data-inspect-popout-trigger
                 aria-haspopup="dialog"
                 aria-pressed={$selectedSystem.value === system.id64}
                 onclick={(event) => openResult(event, system)}
@@ -1072,122 +1036,32 @@
                     /></span
                   >
                 {/if}
+                <ChevronRight
+                  aria-hidden="true"
+                  size={18}
+                  class="result-open"
+                />
               </button>
-              <div class="result-actions">
-                <button
-                  type="button"
-                  class="details-toggle secondary-button"
-                  data-details-toggle
-                  aria-expanded={openDetails.has(system.id64)}
-                  aria-controls={`economy-details-${system.id64}`}
-                  aria-label={`Details of ${system.name ?? system.id64}`}
-                  onclick={() => toggleDetails(system.id64)}
-                  >Details <ChevronDown
-                    aria-hidden="true"
-                    size={14}
-                    class="details-chevron"
-                  /></button
-                >
-                <button
-                  type="button"
-                  class="why-here secondary-button"
-                  data-why-here
-                  data-inspect-popout-trigger
-                  aria-haspopup="dialog"
-                  aria-label={`Why here? ${system.name ?? system.id64}`}
-                  onclick={(event) => openResult(event, system)}
-                  >Why here?</button
-                >
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
+              {#if chosenFromFind(system)}
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- mapHref resolves the Map route -->
                 <a
-                  class="inspect-link secondary-button"
-                  href={inspectHref(system.id64, page.url)}
-                  onclick={(event) => followInspect(event, system.id64)}
-                  aria-label={`System ${system.name ?? system.id64}`}
+                  class="result-map secondary-button"
+                  href={mapHref(system.id64)}
+                  data-result-map-open
+                  title="Show on map"
+                  onclick={(event) => void showOnMap(event, system)}
                 >
-                  System <ArrowRight aria-hidden="true" size={16} />
-                </a>
-                {#if chosenFromFind(system)}
-                  <a
-                    class="map-link secondary-button"
-                    href={mapHref(system.id64)}
-                    data-result-map-open
-                    onclick={(event) => void showOnMap(event, system)}
-                    aria-label={`Show on map: ${system.name ?? system.id64}`}
+                  <MapPin aria-hidden="true" size={16} />
+                  <span class="sr-only"
+                    >Show on map: {system.name ?? system.id64}</span
                   >
-                    <MapPin aria-hidden="true" size={14} /> Show on map
-                  </a>
-                {/if}
+                </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
-              </div>
-              {#if economyAnswer}
-                <!-- A result's details, when opened. -->
-                <div
-                  class="economy-details"
-                  id={`economy-details-${system.id64}`}
-                  hidden={!openDetails.has(system.id64)}
-                >
-                  {#if openDetails.has(system.id64)}
-                    <EconomyResultCard
-                      {system}
-                      context={economyAnswer.economy}
-                    />
-                    <div class="economy-details-actions">
-                      <SystemActions {system} />
-                    </div>
-                  {/if}
-                </div>
               {/if}
             </li>
           {/each}
         </ul>
       {/if}
-      <!-- The chosen result's details: a pop-out over the end of the
-           results' lines. Choosing another line shows that one instead. -->
-      <InspectPopout
-        id="explore-result-details"
-        title={`Why here? ${detailsSystem?.name ?? `System ${detailsSystem?.id64 ?? ''}`}`}
-        kind="result"
-        open={detailsSystem !== undefined}
-        trigger={detailsTrigger}
-        inside={resultsSection}
-        onclose={() => (detailsFor = null)}
-      >
-        {#if detailsSystem}
-          {@const system = detailsSystem}
-          <div class="result-popout" data-result-details={system.id64}>
-            <p class="result-popout-where">{resultWhere(system)}</p>
-            {#if economyAnswer}
-              {@const claimNote = claimNoteWords(system)}
-              {#if claimNote}
-                <p class="claim-note">{claimNote}</p>
-              {/if}
-              <EconomyWhy {system} context={economyAnswer.economy} />
-            {/if}
-            <div class="result-detail-actions">
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- mapHref and inspectHref resolve their routes -->
-              {#if chosenFromFind(system)}
-                <a
-                  class="map-link secondary-button"
-                  href={mapHref(system.id64)}
-                  onclick={(event) => void showOnMap(event, system)}
-                  ><MapPin aria-hidden="true" size={14} /> Show on map</a
-                >
-              {/if}
-              <a
-                class="inspect-link secondary-button"
-                href={inspectHref(system.id64, page.url)}
-                onclick={(event) => followInspect(event, system.id64)}
-              >
-                System <ArrowRight aria-hidden="true" size={16} />
-              </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
-            </div>
-            <!-- The line's own Pin, Compare and Watch are under the pop-out. -->
-            <SystemActions {system} />
-          </div>
-        {/if}
-      </InspectPopout>
       {#if displayedResults}
         <nav class="result-paging" aria-label="Result pages">
           <button
@@ -1241,6 +1115,83 @@
       {/if}
     </section>
   </div>
+  <InspectPopout
+    id="find-guide"
+    title="How to read a result"
+    kind="guide"
+    open={guideOpen && economyAnswer !== null}
+    trigger={guideTrigger}
+    onclose={() => (guideOpen = false)}
+  >
+    {#if economyAnswer}
+      <FindGuide intro={keyWords(economyAnswer.economy)} />
+    {/if}
+  </InspectPopout>
+  <SidePanel
+    id="explore-saved-systems"
+    heading="Saved systems"
+    width="wide"
+    open={savedOpen}
+    trigger={savedTrigger}
+    onclose={() => (savedOpen = false)}
+  >
+    <WatchlistPanel inPanel />
+  </SidePanel>
+  <!-- All about the chosen result. Choosing another line shows that one
+       instead, from its top. -->
+  {#if detailsSystem}
+    {@const system = detailsSystem}
+    {@const name = system.name ?? `System ${system.id64}`}
+    {#key system.id64}
+      <SidePanel
+        id="explore-result"
+        heading={`Why here? ${name}`}
+        subtitle={resultWhere(system)}
+        open
+        trigger={detailsTrigger}
+        onclose={() => (detailsFor = null)}
+      >
+        <div class="result-panel" data-result-details={system.id64}>
+          <div class="result-panel-actions">
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- mapHref and inspectHref resolve their routes -->
+            <nav aria-label={`Where to go from ${name}`}>
+              <a
+                class="secondary-button"
+                href={inspectHref(system.id64, page.url)}
+                onclick={(event) => followInspect(event, system.id64)}
+                >System page</a
+              >
+              <a
+                class="secondary-button"
+                href={resolve(`/build/plan?system=${system.id64}`)}>Plan here</a
+              >
+              {#if chosenFromFind(system)}
+                <a
+                  class="secondary-button"
+                  href={mapHref(system.id64)}
+                  onclick={(event) => void showOnMap(event, system)}
+                  >Show on map</a
+                >
+              {/if}
+            </nav>
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
+            <SystemActions {system} />
+          </div>
+          {#if economyAnswer}
+            {@const claimNote = claimNoteWords(system)}
+            {#if claimNote}
+              <p class="claim-note">{claimNote}</p>
+            {/if}
+            <EconomyWhy {system} context={economyAnswer.economy} />
+            <details data-result-numbers>
+              <summary>Details: the same numbers in a table</summary>
+              <EconomyResultCard {system} context={economyAnswer.economy} />
+            </details>
+          {/if}
+        </div>
+      </SidePanel>
+    {/key}
+  {/if}
 </main>
 
 <style>
@@ -1301,9 +1252,6 @@
     margin: 0;
     padding: 0.5rem 0.65rem 0.6rem;
   }
-  .finder-panel .finder-bar .eyebrow {
-    display: none;
-  }
   .finder-panel .finder-bar :global(h2) {
     margin: 0;
     font-size: 0.85rem;
@@ -1325,9 +1273,6 @@
     color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.5;
-  }
-  .search-distance .radius-hint {
-    margin: 0;
   }
   .explore-stage > .results-panel {
     grid-column: 2;
@@ -1362,7 +1307,7 @@
       width: calc(100% - 0.5rem);
       padding-top: 0.25rem;
     }
-    /* Phone: the page scrolls (no nested panel scroll). */
+    /* Phone: the page scrolls, and nothing in it does by itself. */
     .explore-stage {
       display: block;
       height: auto;
@@ -1378,7 +1323,7 @@
     }
     .results-panel .result-list {
       flex: none;
-      max-height: 70dvh;
+      overflow: visible;
     }
   }
   .result-paging {
@@ -1405,34 +1350,31 @@
     align-items: center;
     gap: 0.65rem 1.5rem;
   }
-  /* One result per line. The line is the result's select button, laid out
-     in the same columns as the headings above the list; its actions follow
-     at the end of the line, and the selected result's details span the
-     whole width under it. Narrow, the line stacks. */
+  /* One result per line: a button, which opens the panel about it, and the
+     way to the map. Narrow, the line stacks. */
   .results-panel {
     container-type: inline-size;
   }
   .result-list li {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--result-actions-width);
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 0 0.5rem;
   }
   .result-select {
     display: grid;
-    grid-template-columns:
-      minmax(9rem, 2.2fr) 5.5rem 8.5rem minmax(8rem, 2fr)
-      minmax(8rem, 2fr);
+    grid-template-columns: minmax(15rem, 1fr) auto minmax(12rem, 1.6fr) auto;
     align-items: center;
     gap: 0.25rem 1rem;
-    min-width: 0;
-    padding: 0.55rem 0.25rem 0.55rem 1rem;
-  }
-  .result-select {
     width: 100%;
+    min-width: 0;
+    padding: 0.55rem 0.5rem 0.55rem 1rem;
   }
-  .results-panel {
-    --result-actions-width: 29rem;
+  .result-select :global(.result-open) {
+    color: var(--text-dim);
+  }
+  .result-select:hover :global(.result-open) {
+    color: var(--text);
   }
   /* Room for the list: a compact heading and scope line above it. */
   .results-panel .panel-heading {
@@ -1482,99 +1424,59 @@
     white-space: nowrap;
   }
   .result-facts {
-    grid-column: 3 / -1;
     margin: 0;
     font-size: 0.85rem;
   }
-  .result-actions {
+  .result-map {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    min-height: 0;
+    margin-right: 0.5rem;
+    padding: 0;
+  }
+  /* The panel about the chosen result. */
+  .result-panel {
+    display: grid;
+    gap: 0.9rem;
+  }
+  .result-panel-actions,
+  .result-panel-actions nav {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.35rem;
-    padding: 0.35rem 0.75rem 0.35rem 0;
+    gap: 0.4rem;
   }
-  .result-list .inspect-link,
-  .result-list .map-link,
-  .result-list .details-toggle,
-  .result-list .why-here {
-    min-width: 0;
-    height: auto;
-    margin: 0;
-    padding: 0.3rem 0.7rem;
+  .result-panel-actions {
+    justify-content: space-between;
+  }
+  .result-panel-actions nav a {
+    min-height: 0;
+    padding: 0.35rem 0.65rem;
     font-size: 0.8rem;
   }
-  .details-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-  }
-  .details-toggle :global(.details-chevron) {
-    transition: transform 0.15s ease;
-  }
-  .details-toggle[aria-expanded='true'] :global(.details-chevron) {
-    transform: rotate(180deg);
-  }
-  .result-detail-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-  /* A result's details, in their pop-out. */
-  .result-popout {
-    display: grid;
-    gap: 0.75rem;
-  }
-  .result-popout :global(.ranking-facts) {
-    margin: 0;
-  }
-  .map-link,
-  .result-popout .inspect-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-  }
-  .result-popout-where {
-    margin: 0;
+  .result-panel summary {
+    cursor: pointer;
     color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+  .result-panel details > :global(.economy-card) {
+    margin-top: 0.5rem;
+    padding: 0 0 0 0.9rem;
+  }
+  .claim-note {
+    margin: 0;
+    color: var(--warn);
     font-size: 0.85rem;
   }
-  /* Not wide enough for the buttons at the end of the line: they go under
-     it, on the right, and the columns keep their line. */
-  @container (max-width: 66rem) {
-    .result-list li {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .result-select {
-      padding-bottom: 0.15rem;
-    }
-    .result-actions {
-      padding: 0 0.75rem 0.45rem 1rem;
-    }
-  }
   /* Narrow: the line stacks. */
-  @container (max-width: 44rem) {
+  @container (max-width: 52rem) {
     .result-select {
-      grid-template-columns: minmax(0, 1fr) auto;
-      padding-right: 1rem;
+      grid-template-columns: minmax(0, 1fr) auto auto;
     }
-    .result-select > :global(.line-types),
-    .result-select > :global(.line-bodies),
     .result-facts {
       grid-column: 1 / -1;
-    }
-    .result-actions {
-      justify-content: flex-start;
-      padding: 0 0.6rem 0.6rem;
-    }
-    /* All four on one line of a phone. */
-    .result-list .result-actions > :global(*) {
-      padding: 0.3rem 0.45rem;
-      font-size: 0.75rem;
-    }
-    .result-actions .map-link :global(svg) {
-      display: none;
+      grid-row: 2;
     }
   }
   .search-scope {
@@ -1597,40 +1499,6 @@
     align-items: center;
     gap: 0.35rem;
   }
-  /* A result of Find by economy: its line, then its card under the whole
-     line. The line's third part is the system's room in brief. */
-  .result-list li.economy-result {
-    align-items: start;
-  }
-  .result-list li.economy-result > .economy-details {
-    grid-column: 1 / -1;
-  }
-  /* Unless the list is narrow, a result of Find by economy is one line:
-     the system, its line in brief, and its buttons beside them. */
-  @container (min-width: 62rem) {
-    .result-list li.economy-result {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-    }
-    .result-list li.economy-result .result-select {
-      grid-template-columns: minmax(15rem, 1fr) auto minmax(12rem, 1.6fr);
-    }
-    .result-list li.economy-result .result-actions {
-      flex-wrap: nowrap;
-      padding: 0.35rem 0.75rem 0.35rem 0;
-    }
-  }
-  .economy-details-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    padding: 0 0.75rem 0.7rem 1rem;
-  }
-  .result-popout .claim-note {
-    margin: 0;
-    color: var(--warn);
-    font-size: 0.85rem;
-  }
   .search-radius {
     display: inline-flex;
     align-items: center;
@@ -1651,9 +1519,6 @@
   .search-radius select:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-  .radius-hint {
-    flex-basis: 100%;
   }
   .ranking-status,
   .result-paging {

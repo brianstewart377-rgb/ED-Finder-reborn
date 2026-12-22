@@ -1,18 +1,10 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
-  import { getSystemSummary, type SystemDetail } from '$lib/api/client';
-  import { queryClient, queryKeys } from '$lib/api/query';
   import { auth } from '$lib/auth/auth';
   import { parseId64, type Id64 } from '$lib/domain/id64';
-  import {
-    inspectHref,
-    navigateWithAnchor,
-  } from '$lib/features/explore/navigation';
   import { usePersistenceContext } from '$lib/persistence/context';
   import { hydrateApplicationStores } from '$lib/persistence/stores';
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
@@ -31,50 +23,6 @@
     } catch {
       return null;
     }
-  });
-
-  // The plan page shows the selected system's plan itself, so a bar offering
-  // "Open plan" has nothing to add there and only pushes the plan down. Haul's
-  // Plan | Haul switch leads to the same plan, and a bar appearing when a
-  // system is chosen there would move the page. The list of systems still gets
-  // it: asked for ("?choose"), or shown because the address names something
-  // that is not a system ("?system=junk").
-  const planShown = $derived(
-    page.url.pathname === '/build/haul' ||
-      (page.url.pathname === '/build/plan' &&
-        !page.url.searchParams.has('choose') &&
-        (page.url.searchParams.get('system') === null || detailId !== null)),
-  );
-  // The map has a card for the system picked on it, with the same links, and
-  // needs the whole window.
-  const barLeftOut = $derived(planShown || page.url.pathname === '/map');
-  // The bar above the other pages names the selected system, with one small
-  // request (or from Inspect's look-up, if it already has the system); until
-  // the name arrives, or if it cannot be had, the bar shows the id64.
-  const selectedName = createQuery(() => {
-    const id64 = $selectedSystem.value;
-    const known = id64
-      ? queryClient.getQueryData<SystemDetail>(queryKeys.system(id64))
-      : undefined;
-    return {
-      queryKey: queryKeys.systemSummary(id64),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        getSystemSummary(id64!, signal),
-      enabled:
-        persistenceReady &&
-        $selectedSystem.hydrated &&
-        id64 !== null &&
-        !barLeftOut,
-      initialData: known?.name
-        ? {
-            name: known.name,
-            loadedBodyCount: known.loadedBodyCount,
-            sourceBodyCount: known.sourceBodyCount,
-          }
-        : undefined,
-      staleTime: Infinity,
-      retry: 0,
-    };
   });
 
   const exploreSelection = $derived(page.url.pathname === '/find');
@@ -101,20 +49,6 @@
       selectedSystem.set(urlSelection);
   }
 
-  function followInspect(event: MouseEvent, id64: Id64): void {
-    if (
-      !exploreSelection ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    void navigateWithAnchor(inspectHref(id64, page.url));
-  }
-
   $effect(() => {
     if (persistenceReady) establishUrlSelection();
   });
@@ -138,24 +72,5 @@
 </script>
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value && !barLeftOut}
-  <aside class="context-chip" data-testid="selected-system-context">
-    Selected system <strong
-      >{selectedName.data?.name ?? $selectedSystem.value}</strong
-    >
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
-    <a
-      href={exploreSelection
-        ? inspectHref($selectedSystem.value, page.url)
-        : resolve(`/system?system=${$selectedSystem.value}`)}
-      onclick={(event) => followInspect(event, $selectedSystem.value!)}
-      >System</a
-    >
-    <!-- eslint-enable svelte/no-navigation-without-resolve -->
-    <a href={resolve(`/build/plan?system=${$selectedSystem.value}`)}
-      >Open plan</a
-    >
-  </aside>
-{/if}
 <div id="main-content" tabindex="-1">{@render children()}</div>
 {#if overlayId}<SystemOverlay id64={overlayId} />{/if}

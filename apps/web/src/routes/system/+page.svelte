@@ -192,12 +192,18 @@
   }
 
   @media (max-width: 700px) {
+    /* Two short rows, so that the system's name is on the first screen. */
+    .inspect-actions > a {
+      flex: 0 1 auto;
+    }
+
     .inspect-actions-end {
       flex: 1 1 100%;
+      gap: 0.5rem;
     }
 
     .inspect-actions-end a {
-      flex: 1 1 100%;
+      flex: 1 1 0;
     }
   }
 </style>

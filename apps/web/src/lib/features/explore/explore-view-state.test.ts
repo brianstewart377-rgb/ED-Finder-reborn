@@ -95,7 +95,6 @@ describe('Explore view lifetime', () => {
       hydratedAnchorIdentity: undefined,
       hydratedExploreUrl: undefined,
       comingBack: null,
-      openDetails: [],
       displayedResultsKey: null,
       hasMounted: false,
       resultScrollTop: 0,
@@ -135,7 +134,6 @@ describe('Explore view lifetime', () => {
       hydratedAnchorIdentity: anchor.id64,
       hydratedExploreUrl: '?near=9007199254740993',
       comingBack: { list: 320, page: 40 },
-      openDetails: [anchor.id64],
       displayedResultsKey,
       hasMounted: true,
     };
@@ -151,7 +149,6 @@ describe('Explore view lifetime', () => {
       resolvedAnchor: null,
       displayedResultsKey: null,
       comingBack: null,
-      openDetails: [],
       resultScrollTop: 0,
     });
     expect(localStorage.length).toBe(0);

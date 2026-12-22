@@ -3,6 +3,7 @@
   import { asset, resolve } from '$app/paths';
   import { ArrowUpRight } from '@lucide/svelte';
   import type { AutocompleteSystem } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import { economyLabel } from '$lib/features/explore/economy-words';
@@ -115,9 +116,10 @@
       <a class="open-explore" href={resolve(findHome())}
         >Or open Find without a reference system</a
       >
-      <p class="hero-note">
-        Look around freely. Sign in with Frontier when you need your commander
-        account.
+      <!-- Signed in there is nothing to say, but its room stays, so that the
+           page does not move. -->
+      <p class="hero-note" class:signed-in={$auth.authenticated}>
+        You can look around without signing in.
       </p>
     </div>
   </section>
@@ -317,6 +319,10 @@
     color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: 1.6;
+  }
+
+  .hero-note.signed-in {
+    visibility: hidden;
   }
 
   .home-steps,

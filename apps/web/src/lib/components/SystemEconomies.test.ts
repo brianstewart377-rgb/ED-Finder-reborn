@@ -52,9 +52,9 @@ async function table(
   return screen.findByRole('table', { name: 'Economies' });
 }
 
-/** Each row's cells, as read: economy, body, the three numbers, the rest. */
+/** Each economy's cells, as read: economy, up to, body, two numbers, the rest. */
 const rowsOf = (element: HTMLElement): string[][] =>
-  [...element.querySelectorAll('tbody tr')].map((row) =>
+  [...element.querySelectorAll('tbody [data-economy-row]')].map((row) =>
     [...row.children].map(
       (cell) => cell.textContent?.replace(/\s+/gu, ' ').trim() ?? '',
     ),
@@ -75,7 +75,7 @@ describe("Inspect's economies", () => {
       expect(rows).toHaveLength(7);
       shown.card.picks.forEach((pick, position) => {
         const numbers = pick.numbers[0]!;
-        const [economy, body, adds, starts, upTo] = rows[position]!;
+        const [economy, upTo, body, adds, starts] = rows[position]!;
         expect(economy.startsWith(economyLabel(pick.economies[0]!))).toBe(true);
         expect(economy.includes('level with'), `row ${position} level`).toBe(
           Boolean(position > 0 && pick.level_with_previous),
@@ -101,18 +101,18 @@ describe("Inspect's economies", () => {
     const rows = rowsOf(await table(SOL, sol()));
     expect(rows[0]).toEqual([
       'Extraction',
+      '7.4',
       'Persephone Icy body',
       '1.2',
       '1.4',
-      '7.4',
       'Industrial 1.0 (second)',
     ]);
     expect(rows[2]!.slice(0, 5)).toEqual([
       'Tourism level with High Tech',
+      '6.0',
       'Persephone Icy body',
       '1.2',
       '0.0',
-      '6.0',
     ]);
     expect(rows[1]![5]).toBe(
       'Extraction 1.4 (second), Industrial 1.0 (third or lower, incompatible)',
@@ -146,20 +146,47 @@ describe("Inspect's economies", () => {
     );
     expect(headings).toEqual([
       'Economy',
+      'Up to',
       'Best body',
       'Each facility adds',
       'Port starts with',
-      'Up to',
       'Also at that port',
     ]);
     for (const name of ['Each facility adds', 'Port starts with', 'Up to'])
       expect(
-        within(found).getByRole('button', { name: new RegExp(name, 'u') }),
+        within(within(found).getByRole('columnheader', { name })).getByRole(
+          'button',
+        ),
       ).toBeInTheDocument();
     const section = screen.getByRole('region', { name: 'Economies' });
     expect(section.querySelector('[data-economies-room]')).toHaveTextContent(
       /^Room: /u,
     );
+  });
+
+  it('has under each row what a narrow table leaves out of it', async () => {
+    const found = await table(SOL, sol());
+    const rows = rowsOf(found);
+    const rest = [
+      ...found.querySelectorAll<HTMLElement>('[data-economy-rest]'),
+    ];
+    expect(rest).toHaveLength(7);
+    rest.forEach((row, position) => {
+      const [, , , adds, starts, also] = rows[position]!;
+      const economy = economyLabel(row.dataset.economyRest!);
+      expect(
+        row.previousElementSibling,
+        'it is under its own row',
+      ).toHaveAttribute('data-economy-row', row.dataset.economyRest);
+      expect(row.querySelector('summary')).toHaveTextContent(
+        `More about ${economy}`,
+      );
+      expect(row.querySelector('details')).not.toHaveAttribute('open');
+      expect(
+        [...row.querySelectorAll('strong')].map((each) => each.textContent),
+      ).toEqual([adds, starts]);
+      expect(row.textContent?.replace(/\s+/gu, ' ')).toContain(also);
+    });
   });
 
   it('opens how each number is made up, without anything said of a place in a list', async () => {
@@ -178,9 +205,13 @@ describe("Inspect's economies", () => {
     const answer = lp6341();
     await table(LP_634_1, answer);
     const warned = answer.card.picks.some((pick) => pick.warnings.length > 0);
+    expect(warned).toBe(true);
+    const warning = document.querySelector('[data-economies-warning]')!;
+    // Before the numbers it is about, not under them.
     expect(
-      document.querySelectorAll('[data-economies-warning]').length > 0,
-    ).toBe(warned);
+      warning.compareDocumentPosition(screen.getByRole('table')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('says so where none of its bodies are known', async () => {

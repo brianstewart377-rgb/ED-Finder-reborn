@@ -70,11 +70,6 @@ function aSignedOutVisitor(): void {
 
 /** Suggestions are asked for from the second letter typed: "So", then "Sol". */
 function suggestionsForSol(): void {
-  // Sol is selected when it is searched near; the bar above the page asks
-  // for its name (recorded from the live site on 20 November 2026).
-  cy.intercept('GET', `/api/v1/systems/${SOL}`, {
-    fixture: 'journeys/sol-system.json',
-  });
   cy.intercept('GET', '/api/local/autocomplete?q=So&limit=10', {
     fixture: 'journeys/autocomplete-so.json',
   });
@@ -96,12 +91,6 @@ function theSystemsPageAnswers(): void {
   for (const [path, file] of answers) {
     cy.intercept('GET', path, { fixture: `journeys/lp-634-1/${file}.json` });
   }
-}
-
-/** "How to read a result" opens over the page on a first visit: shut it. */
-function shutTheGuide(): void {
-  cy.contains('[role=dialog] button', 'Got it').click();
-  cy.get('[role=dialog]').should('not.exist');
 }
 
 /**
@@ -219,7 +208,7 @@ describe('What a visitor does', () => {
     cy.location('pathname').should('eq', '/find');
     cy.location('search').should('eq', '?by=economy');
     cy.get('#finder-title').should('be.visible');
-    cy.contains('label', 'Economy').find('select').should('have.value', '');
+    cy.get('select[aria-label="Economy"]').should('have.value', '');
     cy.contains(
       'Choose an economy, or search for a system to see what is near it.',
     );
@@ -303,16 +292,15 @@ describe('What a visitor does', () => {
     // build, then the systems near the one chosen.
     visit('/find?page_size=10&by=economy');
     cy.wait('@economy');
-    shutTheGuide();
     cy.contains('h2', 'Most room to build').should('be.visible');
     searchNearSol();
     cy.wait('@economy');
     cy.contains('h2', 'Near Sol').should('be.visible');
 
     cy.get(`li[data-system-result="${LP_634_1}"]`).within(() => {
-      cy.contains('strong', 'LP 634-1');
-      cy.get('a[aria-label="System LP 634-1"]').click();
+      cy.contains('strong', 'LP 634-1').click();
     });
+    cy.get('#explore-result').contains('a', 'System page').click();
 
     cy.location('pathname').should('eq', '/system');
     cy.location('search').should('contain', `system=${LP_634_1}`);
@@ -329,7 +317,9 @@ describe('What a visitor does', () => {
       'aria-selected',
       'true',
     );
-    cy.get('table[aria-labelledby$="-economies"] tbody tr').then(($rows) => {
+    cy.get(
+      'table[aria-labelledby$="-economies"] tbody [data-economy-row]',
+    ).then(($rows) => {
       const rows = $rows
         .toArray()
         .map((row) =>
@@ -348,13 +338,17 @@ describe('What a visitor does', () => {
       ]);
       expect(rows[0]).to.deep.equal([
         'Industrial',
+        '2.6',
         'LP 634-1 1 a Icy body',
         '0.8',
         '1.0',
-        '2.6',
         'Nothing else at that port: a pure market.',
       ]);
-      expect(rows[1]!.slice(2, 5)).to.deep.equal(['1.2', '0.0', '2.4']);
+      expect([rows[1]![1], ...rows[1]!.slice(3, 5)]).to.deep.equal([
+        '2.4',
+        '1.2',
+        '0.0',
+      ]);
     });
     cy.contains('[data-economies-warning]', 'Take care: an Agriculture port');
     cy.contains('[data-economies-room]', 'Room:');
@@ -381,6 +375,55 @@ describe('What a visitor does', () => {
     cy.contains('No stations are recorded for this system.').should(
       'be.visible',
     );
+
+    // The page scrolls, and no box in it does: at a desk and on a phone, where
+    // the number people come for is on the screen with its economy and body.
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ] as const) {
+      cy.viewport(width, height);
+      for (const tab of ['Bodies', 'Overview']) {
+        cy.contains('[role=tab]', tab).click();
+        cy.get('[role=tabpanel]:visible').should(([panel]) => {
+          const win = panel.ownerDocument.defaultView!;
+          for (const box of [panel, ...panel.querySelectorAll('*')]) {
+            if (!/auto|scroll/u.test(win.getComputedStyle(box).overflowY))
+              continue;
+            expect(
+              box.scrollHeight - box.clientHeight,
+              `${tab} at ${width}: hidden in a box`,
+            ).to.be.at.most(1);
+          }
+          expect(
+            panel.ownerDocument.documentElement.scrollWidth,
+            'page width',
+          ).to.be.at.most(width);
+        });
+      }
+    }
+    cy.contains('h1', 'LP 634-1').should(([name]) => {
+      expect(
+        name.getBoundingClientRect().bottom +
+          name.ownerDocument.defaultView!.scrollY,
+        'the name is on the first screen',
+      ).to.be.lessThan(500);
+    });
+    cy.get('[data-economy-row=Industrial] > *:visible').should(($cells) => {
+      expect([...$cells].map((cell) => cell.textContent?.trim())[1]).to.equal(
+        '2.6',
+      );
+      expect($cells, 'columns on a phone').to.have.length(3);
+      expect(
+        $cells[2].getBoundingClientRect().right,
+        'the last column',
+      ).to.be.at.most(390);
+    });
+    cy.contains('summary', 'More about Industrial').click();
+    cy.contains('[data-economy-rest=Industrial]', 'Port starts with 1.0');
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.viewport(1440, 900);
 
     // And the way back leads to the same search, not to an empty Find;
     // the other way searches near LP 634-1 instead.
@@ -421,11 +464,6 @@ describe('What a visitor does', () => {
   it('finds the best systems for an economy, and is told why one is there', () => {
     findByEconomyAnswers();
     const HD_52057 = '168288845';
-    // Opening a result selects it, and the bar above the page asks for its
-    // name (recorded from the live site on 3 December 2026).
-    cy.intercept('GET', `/api/v1/systems/${HD_52057}`, {
-      fixture: 'journeys/hd-52057-system.json',
-    }).as('chosen');
     visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
 
@@ -437,13 +475,14 @@ describe('What a visitor does', () => {
     );
     cy.contains('Showing 10 of 1,000 (results 1–10)');
     cy.get('[data-system-result]').should('have.length', 10);
-    // The short guide opens over the page on a first visit, and shuts.
-    cy.get('[role=dialog]')
-      .should('contain.text', 'How to read a result')
-      .and('contain.text', 'Dotted words.');
-    cy.contains('[role=dialog] button', 'Got it').click();
-    cy.get('[role=dialog]').should('not.exist');
-    cy.contains('button', 'How to read a result').should('be.visible');
+    // Nothing opens by itself; the short guide is there to be asked for.
+    cy.get('[role=dialog]:visible').should('not.exist');
+    cy.contains('button', 'How to read a result').click();
+    cy.contains('.inspect-popout', 'In colour, the economy').should(
+      'be.visible',
+    );
+    cy.contains('[role=dialog]:visible button', 'Close').click();
+    cy.get('[role=dialog]:visible').should('not.exist');
     cy.get(`li[data-system-result="${HD_52057}"]`).within(() => {
       cy.contains('HD 52057');
       // One line: the economy, how far it goes, the body, the room.
@@ -451,42 +490,31 @@ describe('What a visitor does', () => {
         '[data-economy-summary]',
         'Refinery up to 9.8 at HD 52057 16 i · 51 bodies · 33 landable',
       );
-      cy.get('[data-economy-card]').should('not.exist');
-      cy.contains('button', 'Details').click();
-      cy.contains('Build at HD 52057 16 i, Rocky body');
-      cy.contains(
-        'HD 52057 16 i has room for 7 or more ground builds (predicted)',
-      );
-      cy.contains(
-        'the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
-      );
-      // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
-      cy.contains('tbody tr', 'Refinery').within(() => {
-        cy.get('td').should(($cells) => {
-          expect(
-            $cells.toArray().map((cell) => cell.textContent?.trim()),
-          ).to.deep.equal(['1.2', '1.4', '9.8']);
-        });
-      });
-      cy.contains('Nothing else at that port: a pure market.');
-      cy.contains('orbital slots probably 58 to 77 across these 51 bodies');
-      // A word's meaning, with the pointer on it.
-      cy.contains('th button', 'Up to').trigger('mouseenter');
-      cy.get('[role=tooltip]').should(
-        'contain.text',
-        'How far the economy can be built up here',
-      );
-      cy.contains('th button', 'Up to').trigger('mouseleave');
-      cy.get('[role=tooltip]').should('not.exist');
-      cy.contains('button', 'Why here?').click();
+      // Nothing else to press but the line and the map.
+      cy.get('button').should('have.length', 1);
+      cy.contains('a', 'Show on map');
+      cy.contains('strong', 'HD 52057').click();
     });
-    cy.wait('@chosen');
 
-    cy.get('[role=dialog]')
+    cy.get('[role=dialog]:visible')
       .should('have.length', 1)
-      .and('have.attr', 'aria-labelledby')
-      .then((id) => cy.get(`#${id}`).should('have.text', 'Why here? HD 52057'));
-    cy.get('[role=dialog]').within(() => {
+      .and('have.attr', 'aria-label', 'Why here? HD 52057');
+    // It is beside the list, which stays where it was, and usable.
+    cy.get('#explore-result').should(([panel]) => {
+      const row = panel.ownerDocument.querySelector('.result-list strong')!;
+      expect(row.getBoundingClientRect().right).to.be.lessThan(
+        panel.getBoundingClientRect().left,
+      );
+    });
+    cy.get('[role=dialog]:visible').within(() => {
+      // Where to go and what to keep are in view as it opens.
+      cy.contains('a', 'System page').should('be.visible');
+      cy.contains('a', 'Show on map').should('be.visible');
+      cy.contains('a', 'Plan here')
+        .should('be.visible')
+        .and('have.attr', 'href')
+        .and('contain', `system=${HD_52057}`);
+      cy.contains('button', 'Pin').should('be.visible');
       cy.contains('h3', 'Refinery at HD 52057 16 i');
       // The answer first: what to build, where, and the main reason.
       cy.contains(
@@ -514,11 +542,35 @@ describe('What a visitor does', () => {
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
       cy.contains('look for the flag in the system map');
-      cy.contains('a', 'Show on map');
-      cy.contains('a', 'System');
+      // The details are the last fold: the same numbers in a table.
+      cy.contains('summary', 'Details: ').click();
+      cy.contains('Build at HD 52057 16 i, Rocky body').should('be.visible');
+      cy.contains(
+        'HD 52057 16 i has room for 7 or more ground builds (predicted)',
+      );
+      // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
+      cy.contains('[data-economy-card] tbody tr', 'Refinery').within(() => {
+        cy.get('td').should(($cells) => {
+          expect(
+            $cells.toArray().map((cell) => cell.textContent?.trim()),
+          ).to.deep.equal(['1.2', '1.4', '9.8']);
+        });
+      });
+      cy.contains('Nothing else at that port: a pure market.');
+      cy.contains('orbital slots probably 58 to 77 across these 51 bodies');
+      // A word's meaning, with the pointer on it.
+      cy.contains('th button', 'Up to').trigger('mouseenter');
+      cy.get('[role=tooltip]').should(
+        'contain.text',
+        'How far the economy can be built up here',
+      );
+      cy.contains('th button', 'Up to').trigger('mouseleave');
+      cy.get('[role=tooltip]').should('not.exist');
     });
+    cy.injectAxe();
+    cy.checkA11y();
     cy.get('body').type('{esc}');
-    cy.get('[role=dialog]').should('not.exist');
+    cy.get('[role=dialog]:visible').should('not.exist');
     cy.location('search').should('include', `selected=${HD_52057}`);
   });
 
@@ -527,7 +579,6 @@ describe('What a visitor does', () => {
     suggestionsForSol();
     visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
-    shutTheGuide();
     searchNearSol();
     cy.wait('@economy');
 
@@ -560,14 +611,16 @@ describe('What a visitor does', () => {
       .should('contain.text', 'Col 285 Sector NU-C b27-10');
     // Each result of this order has one other economy, which sits second
     // and does no harm, and none below it.
-    cy.get('[data-details-toggle]').should('have.length', 10);
-    cy.get('[data-details-toggle]').each(($button) => {
-      cy.wrap($button).click();
-    });
-    cy.get('[data-system-result] .also').should(($lines) => {
-      expect($lines).to.have.length(10);
-      for (const line of $lines.toArray())
-        expect(line.textContent).to.match(/\(second\)\.\s*$/u);
+    // Shown one after another, in the same panel.
+    cy.get('[data-result-select]').should('have.length', 10);
+    cy.get('[data-result-select]').each(($line) => {
+      const name = $line.find('.result-title strong').text();
+      cy.wrap($line).click('left');
+      cy.get('#explore-result')
+        .should('have.attr', 'aria-label', `Why here? ${name}`)
+        .find('[data-economy-card] .also')
+        .invoke('text')
+        .should('match', /\(second\)\.\s*$/u);
     });
   });
 
@@ -584,7 +637,6 @@ describe('What a visitor does', () => {
     });
     visit('/find?page_size=10&by=economy');
     cy.wait('@economy');
-    shutTheGuide();
     searchNearSol();
     cy.wait('@economy');
     cy.contains('h2', 'Near Sol').should('be.visible');
@@ -650,6 +702,25 @@ describe('What a visitor does', () => {
           expect($list.scrollTop()).to.be.closeTo(scrolled!, 1);
         });
       });
+    // On a phone the page scrolls and not the list: it too is as it was.
+    cy.viewport(390, 844);
+    cy.get(`li[data-system-result="${id64}"]`)
+      .scrollIntoView()
+      .then(($row) => {
+        const { scrollY } = $row[0].ownerDocument.defaultView!;
+        expect(scrollY, 'the page is scrolled').to.be.greaterThan(500);
+        cy.wrap($row)
+          .contains('a', 'Show on map')
+          .click({ scrollBehavior: false });
+        cy.contains('button', 'Search and layers').click();
+        cy.contains('a', 'Back to results').click({ scrollBehavior: false });
+        cy.get(`li[data-system-result="${id64}"]`)
+          .contains('a', 'Show on map')
+          .should('have.focus');
+        cy.window().should((win) => {
+          expect(win.scrollY).to.be.closeTo(scrollY, 1);
+        });
+      });
     // Two searches were made, and coming back made no third.
     cy.get('@economy.all').should('have.length', 2);
   });
@@ -659,10 +730,9 @@ describe('What a visitor does', () => {
     suggestionsForSol();
     visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
-    shutTheGuide();
     searchNearSol();
     cy.wait('@economy');
-    cy.contains('label', 'Together with').find('select').select('Industrial');
+    cy.get('select[aria-label="Together with"]').select('Industrial');
     cy.wait('@economy');
 
     cy.contains('h2', 'Industrial + Refinery near Sol').should('be.visible');
@@ -675,10 +745,12 @@ describe('What a visitor does', () => {
     // The guide says what a pair's result names.
     cy.contains('button', 'How to read a result').click();
     cy.contains(
-      '[role=dialog]',
+      '.inspect-popout',
       'Each result names the one body that suits both economies best.',
-    );
-    shutTheGuide();
+    )
+      .contains('button', 'Close')
+      .click();
+    cy.get('[role=dialog]:visible').should('not.exist');
     cy.get('[data-system-result]')
       .first()
       .within(() => {
@@ -688,12 +760,18 @@ describe('What a visitor does', () => {
           '[data-economy-summary]',
           'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2',
         );
-        cy.contains('button', 'Details').click();
+        cy.get('[data-result-select]').click();
+      });
+    cy.get('#explore-result')
+      .contains('summary', 'Details: ')
+      .click()
+      .parents('#explore-result')
+      .within(() => {
         cy.contains('.kit-chip', 'Industrial + Refinery');
         cy.contains('Col 285 Sector GD-F b26-1');
         cy.contains('Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world');
         // The body's seven ground slots are shared out between the two.
-        cy.get('tbody tr').should(($lines) => {
+        cy.get('[data-economy-card] tbody tr').should(($lines) => {
           expect(
             $lines
               .toArray()

@@ -18,14 +18,15 @@
     toggleComparison,
     togglePin,
   } from './shortlist';
+  import Term from './Term.svelte';
   import { createWatchlistQuery } from './watchlist-query.svelte';
 
   type Sort = 'recent' | 'name' | 'distance';
   let {
-    inPopout = false,
+    inPanel = false,
   }: {
-    /** Inside Explore's "Saved systems" pop-out, whose title names it. */
-    inPopout?: boolean;
+    /** Inside Find's "Saved systems" side panel, whose title names it. */
+    inPanel?: boolean;
   } = $props();
   const { pins, compare } = usePersistenceContext();
   const watchlist = createWatchlistQuery();
@@ -135,15 +136,12 @@
 
 <section
   class="saved-systems"
-  class:in-popout={inPopout}
-  aria-labelledby={inPopout ? undefined : 'saved-systems-title'}
+  class:in-panel={inPanel}
+  aria-labelledby={inPanel ? undefined : 'saved-systems-title'}
 >
   <div class="saved-heading">
-    {#if !inPopout}<h2 id="saved-systems-title">Saved systems</h2>{/if}
-    <p>
-      Pins and comparison selections stay in this browser. Watched systems are
-      saved online using this browser's existing watchlist key.
-    </p>
+    {#if !inPanel}<h2 id="saved-systems-title">Saved systems</h2>{/if}
+    <p>Pins stay in this browser. Watched systems are saved online.</p>
   </div>
   {#if localError}<p role="alert">{localError}</p>{/if}
   {#if $pins.diagnostic}
@@ -154,7 +152,6 @@
   {/if}
 
   <section aria-labelledby="pinned-systems-title">
-    <p>Pin values reflect the capture time shown.</p>
     <header class="list-heading">
       <h3 id="pinned-systems-title">
         Pinned <span>({$pins.value.length})</span>
@@ -215,9 +212,12 @@
             ><tr
               ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
                 scope="col">Saved distance</th
-              ><th scope="col">Captured at</th><th scope="col">Links</th><th
-                scope="col">Actions</th
-              ></tr
+              ><th scope="col"
+                ><Term
+                  label="Captured at"
+                  help="Each pin shows the system as it was at this time."
+                /></th
+              ><th scope="col">Links</th><th scope="col">Actions</th></tr
             ></thead
           >
           <tbody>
@@ -457,24 +457,24 @@
     padding: 1rem 1.15rem;
   }
   /* In the pop-out, the pop-out is the panel. */
-  .saved-systems.in-popout {
+  .saved-systems.in-panel {
     border: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
   }
-  .in-popout .saved-heading,
-  .in-popout > section {
+  .in-panel .saved-heading,
+  .in-panel > section {
     padding-inline: 0;
   }
-  .in-popout .saved-heading {
+  .in-panel .saved-heading {
     padding-top: 0;
   }
-  .in-popout .saved-heading p {
+  .in-panel .saved-heading p {
     margin-top: 0;
   }
   /* The design kit's grip dots belong to the pop-out's own header only. */
-  .in-popout .list-heading::before {
+  .in-panel .list-heading::before {
     content: none;
   }
   .saved-systems > section {

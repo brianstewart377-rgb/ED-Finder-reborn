@@ -293,7 +293,7 @@ describe('design-kit action opt-in', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps autocomplete options soft while Inspect is a compact secondary pill', async () => {
+  it('keeps autocomplete options soft while the way to the map is a secondary pill', async () => {
     const anchor = {
       id64: parseId64('9007199254740993'),
       name: 'Achenar',
@@ -338,7 +338,7 @@ describe('design-kit action opt-in', () => {
     );
     const suggestion = await screen.findByRole('option', { name: /Achenar/ });
     expect(suggestion.matches('.suggestions > button')).toBe(true);
-    // A result's line opens its details in a pop-out: it is a pop-up button,
+    // A result's line opens the panel about it: it is a pop-up button,
     // drawn as the kit draws those, as on the live site.
     expect(row).toHaveAttribute('aria-haspopup', 'dialog');
     expect(getComputedStyle(row).borderRadius).toBe(
@@ -351,23 +351,19 @@ describe('design-kit action opt-in', () => {
       expect(computed.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     }
 
-    const inspect = within(results).getByRole('link', {
-      name: `System ${first.name}`,
+    const map = within(results).getByRole('link', {
+      name: `Show on map: ${first.name}`,
     });
-    expect(inspect).toHaveClass('inspect-link', 'secondary-button');
-    const inspectStyle = getComputedStyle(inspect);
-    expect(inspectStyle.borderRadius).toBe(resolveToken('--radius-pill'));
-    expect(inspectStyle.alignSelf).toBe('center');
-    expect(inspectStyle.height).toBe('auto');
-    expect(inspectStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(inspectStyle.backgroundImage).toBe('none');
-    expect(inspectStyle.borderTopColor).toBe('rgb(61, 165, 255)');
+    expect(map).toHaveClass('secondary-button');
+    const mapStyle = getComputedStyle(map);
+    expect(mapStyle.borderRadius).toBe(resolveToken('--radius-pill'));
+    expect(mapStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(mapStyle.backgroundImage).toBe('none');
+    expect(mapStyle.borderTopColor).toBe('rgb(61, 165, 255)');
     // Positive control: an opted-in action really receives the mounted kit CSS.
     expect(
       getComputedStyle(
-        within(results).getByRole('button', {
-          name: `Details of ${first.name}`,
-        }),
+        screen.getByRole('button', { name: 'How to read a result' }),
       ).borderRadius,
     ).toBe(resolveToken('--radius-pill'));
   });

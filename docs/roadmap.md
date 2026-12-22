@@ -36,6 +36,11 @@ Exobiology. Old addresses go to the new ones for good. Entries below from
 before that day use the old names. The map's layers are one list in the code
 (`apps/web/src/lib/galaxy-map/layers.ts`), made for the ones that come next.
 
+**Less on the page (22 December, the owner's wish).** A result in Find is one
+line to press; its panel at the side has "Why here?", the details and the ways
+on. The explanations in the form are tooltips. The bar with the selected system
+is gone from the whole site. No box scrolls inside the System page.
+
 ## Now: the ratings rebuild
 
 Find stops giving made-up scores. You pick what you want to build, one

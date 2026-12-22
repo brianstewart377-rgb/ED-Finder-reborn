@@ -58,8 +58,6 @@ export class ExploreViewState {
   // Set while the page is a coming back from the Map tab, until the list and
   // the page are scrolled to where they were.
   comingBack: KeptPlace | null = null;
-  // The rows that were open under their line then.
-  openDetails: readonly string[] = [];
   resultScrollTop = $state(0);
   hasMounted = false;
   // Retain only the displayed response identity; its immutable data stays in

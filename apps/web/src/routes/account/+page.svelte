@@ -14,7 +14,6 @@
       <p class="eyebrow">Your commander</p>
       <h1>Account</h1>
     </div>
-    <p>Manage the Frontier identities you use to sign in to ED-Finder.</p>
   </div>
   {#if $auth.loading}
     <p role="status">Loading your account…</p>
@@ -32,8 +31,8 @@
     <section class="identity-panel">
       <h2>Sign in to manage your account</h2>
       <p class="state-copy">
-        Use the sign-in button above to continue securely with Frontier. You can
-        use Find, System and Plan without signing in.
+        Use the button above. You can use Find, Map, System and Plan without
+        signing in.
       </p>
     </section>
   {/if}

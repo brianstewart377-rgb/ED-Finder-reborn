@@ -99,10 +99,8 @@ describe('ED-Finder V3 home and shell', () => {
       await screen.findByRole('button', { name: 'Sign in with Frontier' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'Look around freely. Sign in with Frontier when you need your commander account.',
-      ),
-    ).toBeInTheDocument();
+      screen.getByText('You can look around without signing in.'),
+    ).not.toHaveClass('signed-in');
     expect(mockedGetHealth).not.toHaveBeenCalled();
     expect(mockedAutocomplete).not.toHaveBeenCalled();
   });

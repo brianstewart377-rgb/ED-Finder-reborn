@@ -176,7 +176,6 @@ beforeEach(() => {
   queryClient.clear();
   localStorage.clear();
   sessionStorage.clear();
-  localStorage.setItem(PERSISTENCE_KEYS.findGuideSeen, 'seen');
   resetFakeMaps();
   forgetMapLeftAt();
   forgetKeptResults();
@@ -329,10 +328,7 @@ describe('Find’s results on the map, and back', () => {
 
   it('Back to results is the list just as it was, with nothing asked for again', async () => {
     const list = await findOpen();
-    // A row opened, the list scrolled, and the page too.
-    await fireEvent.click(
-      within(line(list, THIRD)).getByRole('button', { name: /^Details of/ }),
-    );
+    // The list scrolled, and the page too.
     const before = list.textContent;
     list.scrollTop = 256;
     await fireEvent.scroll(list);
@@ -354,6 +350,8 @@ describe('Find’s results on the map, and back', () => {
     expect(again.scrollTop).toBe(256);
     expect(window.scrollTo).toHaveBeenCalledWith(0, 40);
     expect(line(again, THIRD)).toHaveClass('selected');
+    // The list, and nothing over it.
+    expect(screen.queryByRole('dialog')).toBeNull();
     // The keyboard is on the link that was pressed.
     await waitFor(() =>
       expect(

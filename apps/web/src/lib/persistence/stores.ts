@@ -127,19 +127,8 @@ export const density = createPersistedStore({
   persistInitial: true,
 });
 /**
- * Whether this browser has seen Find's short guide, "How to read a result",
- * which opens by itself only until it has. Not part of the application
- * stores: nothing else reads it, and it is not synced with a profile.
- */
-export const findGuideSeen = createPersistedStore({
-  key: PERSISTENCE_KEYS.findGuideSeen,
-  initial: () => '',
-  codec: rawStringCodec(),
-  crossTab: CROSS_TAB,
-});
-/**
- * What the thin bar under each port in Plan's System layout shows. Like the
- * guide above, it is this browser's own choice: not synced with a profile.
+ * What the thin bar under each port in Plan's System layout shows. It is
+ * this browser's own choice: not synced with a profile.
  */
 export const planCharts = createPersistedStore({
   key: PERSISTENCE_KEYS.planCharts,

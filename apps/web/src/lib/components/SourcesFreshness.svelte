@@ -88,10 +88,7 @@
   kind="sources"
   onclose={() => (openedFor = null)}
 >
-  <p id={`${id}-help`} class="hint">
-    Each source has its own update history. The catalogue date applies only to
-    catalogue facts; it does not date Find's facts or observations.
-  </p>
+  <p id={`${id}-help`} class="hint">Each kind of data has its own date.</p>
   <dl class="source-products">
     <div data-source-product="canonical">
       <dt>Canonical catalogue</dt>

@@ -13,6 +13,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import Term from '$lib/features/explore/Term.svelte';
   import {
     RING_TILT,
     STATION_GLYPHS,
@@ -625,10 +626,12 @@
         Spin
       </label>
     {/if}
-    <p class="system-map-hint">
-      Drag to move, wheel or pinch to zoom. With the keyboard: Tab into the map,
-      then the arrow keys go from body to body.
-    </p>
+    <span class="system-map-hint">
+      <Term
+        label="How to move it"
+        help="Drag to move. Scroll or pinch to zoom. Keyboard: Tab into the map, then the arrow keys."
+      />
+    </span>
   </div>
   {#if spinNote}
     <p class="system-map-note" role="status">{spinNote}</p>

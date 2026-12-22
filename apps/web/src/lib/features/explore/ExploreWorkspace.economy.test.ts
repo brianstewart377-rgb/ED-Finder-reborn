@@ -112,8 +112,7 @@ function open(query: string, state: App.PageState = {}) {
   });
 }
 
-const GUIDE_SEEN = 'ed-finder:find-guide-seen:v1';
-/** What "How to read a result" says first, read from its pop-up, shut after. */
+/** What "How to read a result" says first, read from its pop-out, shut after. */
 async function guideIntro(): Promise<string> {
   await fireEvent.click(
     screen.getByRole('button', { name: 'How to read a result' }),
@@ -122,13 +121,23 @@ async function guideIntro(): Promise<string> {
     name: 'How to read a result',
   });
   const intro = said(guide.querySelector('.intro'));
-  await fireEvent.click(within(guide).getByRole('button', { name: 'Got it' }));
+  await fireEvent.click(within(guide).getByRole('button', { name: 'Close' }));
   return intro;
 }
 const said = (element: Element | null): string =>
   (element?.textContent ?? '').replace(/\s+/gu, ' ').trim();
 const results = () => screen.getByRole('list', { name: 'System results' });
 const rows = () => within(results()).getAllByRole('listitem');
+/** Presses a result's line, and gives the panel about it. */
+async function openPanel(row: HTMLElement): Promise<HTMLElement> {
+  const line = row.querySelector<HTMLElement>('.result-select')!;
+  // A real press puts the focus on the line first; the test's does not.
+  line.focus();
+  await fireEvent.click(line);
+  return screen.findByRole('dialog', {
+    name: `Why here? ${said(row.querySelector('.result-title strong'))}`,
+  });
+}
 const address = () => mockedPage.url.search;
 /** The searches the page has made, oldest first. */
 const asked = () =>
@@ -138,10 +147,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   queryClient.clear();
   localStorage.clear();
-  // "How to read a result" opens over the page on a first visit. These
-  // tests are of the page beneath it, so the guide counts as seen, except
-  // in the one test of the guide itself.
-  localStorage.setItem(GUIDE_SEEN, 'seen');
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -305,12 +310,6 @@ describe('Find by economy on the Explore page', () => {
         'Within 250 LY of Sol · Refinery ports with the fewest third economies first',
       ),
     ).toBeInTheDocument();
-    // The line under the picker says what that order is, and is not.
-    expect(
-      screen.getByText(
-        'Purest: the body whose port would have the fewest economies in third place or lower, where they can do harm. One other economy sits second and does none.',
-      ),
-    ).toBeInTheDocument();
     await waitFor(() =>
       expect(asked()).toEqual([
         RECORDED['refinery-near-sol'],
@@ -395,40 +394,77 @@ describe('Find by economy on the Explore page', () => {
         'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2 · 11 bodies · 7 landable pure pair',
       ),
     );
-    await fireEvent.click(
-      within(rows()[0]).getByRole('button', { name: /^Details of /u }),
-    );
+    const panel = await openPanel(rows()[0]);
     expect(
-      [...rows()[0].querySelectorAll('tbody tr th')].map((cell) => said(cell)),
+      [...panel.querySelectorAll('[data-economy-card] tbody tr th')].map(
+        (cell) => said(cell),
+      ),
     ).toEqual(['Industrial', 'Refinery']);
   });
 
-  it('opens "Why here?" beside a result, from its button or its line', async () => {
+  it('has on each line only what is needed to choose, and the way to the map', async () => {
     open('page_size=10&by=economy&economy=Refinery');
     await waitFor(() => expect(rows()).toHaveLength(10));
-    await fireEvent.click(
-      within(rows()[0]).getByRole('button', { name: 'Why here? HD 52057' }),
-    );
-    const dialog = await screen.findByRole('dialog', {
-      name: 'Why here? HD 52057',
-    });
+    for (const row of rows()) {
+      const name = said(row.querySelector('.result-title strong'));
+      // The line itself, which opens the panel.
+      const buttons = within(row).getAllByRole('button');
+      expect(buttons).toEqual([row.querySelector('.result-select')]);
+      expect(buttons[0]).toHaveAttribute('aria-haspopup', 'dialog');
+      // And one small icon, with a name.
+      const links = within(row).getAllByRole('link');
+      expect(links).toHaveLength(1);
+      expect(links[0]).toHaveAccessibleName(`Show on map: ${name}`);
+      expect(links[0].querySelector('svg')).not.toBeNull();
+    }
     expect(
-      within(dialog).getByRole('heading', {
-        name: 'Refinery at HD 52057 16 i',
-      }),
+      screen.getByText('Press a system to see why it is here.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens one side panel for a result: the answer first, then its details, and where to go', async () => {
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const panel = await openPanel(rows()[0]);
+    expect(panel).toHaveClass('side-panel');
+    expect(panel).toHaveAccessibleName('Why here? HD 52057');
+    expect(said(panel.querySelector('header p'))).toBe('B (Blue-White) Star');
+    expect(
+      within(panel).getByRole('heading', { name: 'Refinery at HD 52057 16 i' }),
     ).toBeInTheDocument();
-    expect(said(dialog)).toContain(
+    expect(said(panel)).toContain(
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
     );
-    // The pop-out is the result's: it selects the system, and offers the
-    // map and its page.
+    // The answer stands before the details, which are folded.
+    const verdict = panel.querySelector('[data-why-verdict]')!;
+    const card = panel.querySelector('[data-economy-card]')!;
+    expect(
+      verdict.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(verdict).toBeVisible();
+    expect(card).not.toBeVisible();
+    await fireEvent.click(within(panel).getByText(/^Details: /u));
+    expect(card).toBeVisible();
+    expect(said(card.querySelector('.build-at'))).toBe(
+      'Build at HD 52057 16 i, Rocky body',
+    );
+    // The panel is the result's: it selects the system, and has everything
+    // that can be done with it.
     const chosen = rows()[0].getAttribute('data-system-result');
     expect(address()).toContain(`selected=${chosen}`);
+    const go = within(panel).getByRole('navigation', {
+      name: 'Where to go from HD 52057',
+    });
     expect(
-      within(dialog).getByRole('link', { name: 'Show on map' }),
+      within(go).getByRole('link', { name: 'Show on map' }),
     ).toHaveAttribute('href', `/map?system=${chosen}`);
+    expect(within(go).getByRole('link', { name: 'Plan here' })).toHaveAttribute(
+      'href',
+      `/build/plan?system=${chosen}`,
+    );
     expect(
-      within(dialog).getByRole('link', { name: /System/u }),
+      within(go).getByRole('link', { name: 'System page' }),
     ).toHaveAttribute(
       'href',
       // Its page, with the way back to this search.
@@ -436,19 +472,38 @@ describe('Find by economy on the Explore page', () => {
         new RegExp(`^/system\\?system=${chosen}&from=.*by%3Deconomy`, 'u'),
       ),
     );
+    for (const name of ['Pin HD 52057', 'Compare HD 52057', 'Watch HD 52057'])
+      expect(within(panel).getByRole('button', { name })).toBeVisible();
     await fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close' }),
+      within(panel).getByRole('button', { name: 'Pin HD 52057' }),
     );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    // A result's line opens the same pop-out for that system.
-    const second = rows()[1];
-    await fireEvent.click(second.querySelector('.result-select')!);
     expect(
-      await screen.findByRole('dialog', {
-        name: `Why here? ${said(second.querySelector('.result-title strong'))}`,
-      }),
+      screen.getByRole('button', { name: 'Saved systems (1 pinned)' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows another result in the same place, and gives the keyboard back to its line', async () => {
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const [first, second] = rows();
+    await openPanel(first);
+    const panel = await openPanel(second);
+    expect(screen.getAllByRole('dialog')).toEqual([panel]);
+    expect(second).toHaveClass('selected');
+    expect(first).not.toHaveClass('selected');
+    const close = within(panel).getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+    await fireEvent.keyDown(close, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(second.querySelector('.result-select')).toHaveFocus();
+    // Saved systems takes its place: one panel at a time.
+    await openPanel(first);
+    await fireEvent.click(
+      screen.getByRole('button', { name: /^Saved systems/u }),
+    );
+    expect(
+      screen.getAllByRole('dialog').map((each) => each.getAttribute('id')),
+    ).toEqual(['explore-saved-systems']);
   });
 
   it('looks no further than 250 LY from a system, whatever radius was kept', async () => {
@@ -469,11 +524,6 @@ describe('Find by economy on the Explore page', () => {
         .filter((option) => (option as HTMLOptionElement).disabled)
         .map((option) => (option as HTMLOptionElement).value),
     ).toEqual(['500', '1000', '2000']);
-    expect(
-      screen.getByText(
-        'Find looks up to 250 LY from a system. With no system chosen it looks everywhere in reach.',
-      ),
-    ).toBeInTheDocument();
   });
 
   it('shows the systems with the most room when asked, two economies each', async () => {
@@ -497,11 +547,10 @@ describe('Find by economy on the Explore page', () => {
       'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3 · 122 bodies · 74 landable',
     );
     for (const row of rows().slice(0, 3)) {
-      await fireEvent.click(
-        within(row).getByRole('button', { name: /^Details of /u }),
-      );
+      const panel = await openPanel(row);
+      await fireEvent.click(within(panel).getByText(/^Details: /u));
       expect(
-        within(row).getAllByRole('table', {
+        within(panel).getAllByRole('table', {
           name: /^Its strongest economies Build at /u,
         }).length,
       ).toBeGreaterThan(0);
@@ -788,9 +837,7 @@ describe('Find by economy on the Explore page', () => {
     expect(screen.getByText('Counting the matches…')).toBeInTheDocument();
     // The cards are there meanwhile, and the next page can be asked for.
     expect(rows()).toHaveLength(10);
-    expect(
-      within(rows()[0]).getByRole('button', { name: /^Why here\?/u }),
-    ).toBeInTheDocument();
+    expect(rows()[0].querySelector('.result-select')).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     // The same search, told to wait for its count, once.
     await waitFor(() =>
@@ -805,92 +852,31 @@ describe('Find by economy on the Explore page', () => {
     expect(asked()).toHaveLength(2);
   });
 
-  it('opens a result’s details under it, and shuts them again', async () => {
+  it('opens "How to read a result" only from its button', async () => {
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
       anchor: SOL_ANCHOR,
     });
     await waitFor(() => expect(rows()).toHaveLength(10));
-    const [first, second] = rows();
-    const details = within(first).getByRole('button', {
-      name: 'Details of Col 285 Sector GD-F b26-1',
-    });
-    expect(details).toHaveAttribute('aria-expanded', 'false');
-    const panel = document.getElementById(
-      details.getAttribute('aria-controls')!,
-    )!;
-    expect(panel).not.toBeVisible();
-    await fireEvent.click(details);
-    expect(details).toHaveAttribute('aria-expanded', 'true');
-    expect(panel).toBeVisible();
-    expect(said(panel.querySelector('.build-at'))).toBe(
-      'Build at Col 285 Sector GD-F b26-1 2, Rocky Ice world',
-    );
-    // Pin, Compare and Watch are with the details; Inspect and "Why here?"
-    // stay on the line.
-    expect(
-      within(panel).getByRole('button', { name: /^Pin /u }),
-    ).toBeInTheDocument();
-    expect(
-      within(first).getByRole('link', { name: /^System / }),
-    ).toBeInTheDocument();
-    // One result's details open; the next one's stay shut.
-    expect(second.querySelector('[data-economy-card]')).toBeNull();
-    await fireEvent.click(details);
-    expect(details).toHaveAttribute('aria-expanded', 'false');
-    expect(first.querySelector('[data-economy-card]')).toBeNull();
-  });
-
-  it('opens "How to read a result" over the page once, and again from its button', async () => {
-    localStorage.removeItem(GUIDE_SEEN);
-    open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
-      anchor: SOL_ANCHOR,
-    });
-    await waitFor(() => expect(rows()).toHaveLength(10));
-    // The first time, it opens by itself, over the page.
-    const guide = await screen.findByRole('dialog', {
-      name: 'How to read a result',
-    });
-    expect(guide).toHaveAttribute('aria-modal', 'true');
-    expect(said(guide.querySelector('.intro'))).toBe(
-      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
-    );
-    expect(
-      [...guide.querySelectorAll('li strong')].map((lead) => said(lead)),
-    ).toEqual([
-      'The line.',
-      'Details',
-      'Why here?',
-      'Colours.',
-      'Dotted words.',
-    ]);
-    const gotIt = within(guide).getByRole('button', { name: 'Got it' });
-    await waitFor(() => expect(gotIt).toHaveFocus());
-    // It takes no room on the page itself: only its button is there.
+    // A first visit, and nothing is in the way.
+    expect(screen.queryByRole('dialog')).toBeNull();
     const button = screen.getByRole('button', {
       name: 'How to read a result',
     });
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');
-    await fireEvent.click(gotIt);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(localStorage.getItem('ed-finder:find-guide-seen:v1')).toContain(
-      'seen',
-    );
-    // Its button opens it again; Escape shuts it.
+    expect(button).toHaveAttribute('aria-expanded', 'false');
     await fireEvent.click(button);
-    expect(
-      await screen.findByRole('dialog', { name: 'How to read a result' }),
-    ).toBeInTheDocument();
+    const guide = await screen.findByRole('dialog', {
+      name: 'How to read a result',
+    });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    // The page beside it stays usable.
+    expect(guide).toHaveAttribute('aria-modal', 'false');
+    expect(said(guide.querySelector('.intro'))).toBe(
+      'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
+    );
+    expect(guide.querySelectorAll('li')).toHaveLength(4);
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // On the next visit, it does not open by itself.
-    cleanup();
-    open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
-      anchor: SOL_ANCHOR,
-    });
-    await waitFor(() => expect(rows()).toHaveLength(10));
-    expect(
-      screen.getByRole('button', { name: 'How to read a result' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(button).toHaveFocus();
   });
 });

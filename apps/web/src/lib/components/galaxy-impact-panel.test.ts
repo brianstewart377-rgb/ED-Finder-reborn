@@ -83,14 +83,21 @@ describe('Your Galaxy Impact', () => {
       ['Gas giants', '301'],
     ];
     for (const [label, count] of expected) {
-      const term = within(panel).getByText(label);
+      const term = within(panel).getByText(label).closest('dt')!;
       expect(term.tagName).toBe('DT');
       expect(term.nextElementSibling?.tagName).toBe('DD');
       expect(term.nextElementSibling).toHaveTextContent(count);
     }
     expect(panel).toHaveTextContent(/recorded/i);
-    expect(panel).toHaveTextContent(/first-discovery credit/i);
-    expect(panel).toHaveTextContent(/stars and planets/i);
+    // What a total counts is said on its own word.
+    const word = within(panel).getByRole('button', {
+      name: 'Systems discovered',
+    });
+    await fireEvent.mouseEnter(word);
+    expect(within(panel).getByRole('tooltip')).toHaveTextContent(
+      'not only the ones you were first to find',
+    );
+    await fireEvent.mouseLeave(word);
     expect(panel).not.toHaveTextContent(/facts|Planet ID|id64|schema/i);
     expect(api.getGalaxyImpact).toHaveBeenCalledWith(expect.any(AbortSignal));
   });

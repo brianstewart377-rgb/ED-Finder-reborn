@@ -314,7 +314,7 @@ export type SystemSummary = Readonly<{
 /**
  * A system's name and body counts, with one small request: the system route
  * alone, without its bodies, rings, stations or the generation fence
- * getSystem keeps. For a label (the selected-system bar) and for saying how
+ * getSystem keeps. For a label (System's list of systems looked at) and for saying how
  * much of a system is known, never for anything read with the bodies.
  */
 export async function getSystemSummary(
