@@ -99,12 +99,12 @@ describe('the carrier link box on the Haul page', () => {
     vi.mocked(api.startCarrierLink).mockResolvedValue(
       'https://auth.frontierstore.net/auth?state=abc',
     );
-    const go = show({ returnTo: '/haul' });
+    const go = show({ returnTo: '/build/haul' });
     await fireEvent.click(
       await screen.findByTestId('haul-carrier-link-button'),
     );
     await waitFor(() => expect(go).toHaveBeenCalled());
-    expect(api.startCarrierLink).toHaveBeenCalledWith('/haul', 3);
+    expect(api.startCarrierLink).toHaveBeenCalledWith('/build/haul', 3);
     expect(go).toHaveBeenCalledWith(
       'https://auth.frontierstore.net/auth?state=abc',
     );
@@ -359,12 +359,12 @@ describe('the carrier link box on the Haul page', () => {
 
     it('offers a Sign in again button, which comes back to the carrier panel', async () => {
       vi.mocked(api.getCarrierLink).mockResolvedValue(answer(stale));
-      const go = show({ returnTo: '/haul' });
+      const go = show({ returnTo: '/build/haul' });
       const hint = await screen.findByTestId('haul-carrier-link-fresh');
       expect(hint.textContent).toContain('sign in again first');
       await fireEvent.click(screen.getByTestId('haul-carrier-link-signin'));
       expect(go).toHaveBeenCalledWith(
-        '/api/v1/auth/frontier/login?return_to=%2Fhaul%3Fcarrier%3Dopen',
+        '/api/v1/auth/frontier/login?return_to=%2Fbuild%2Fhaul%3Fcarrier%3Dopen',
       );
     });
 

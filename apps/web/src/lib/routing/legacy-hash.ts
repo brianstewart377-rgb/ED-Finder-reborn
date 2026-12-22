@@ -1,7 +1,7 @@
 import { parseId64, type Id64 } from '$lib/domain/id64';
 
 export interface LegacyDestination {
-  pathname: '/explore' | '/inspect' | '/map' | '/plan' | '/review';
+  pathname: '/find' | '/map' | '/system' | '/build/plan' | '/review';
   search: string;
 }
 
@@ -39,15 +39,14 @@ function mapDestination(
 }
 
 /**
- * Explore showed the map until it had a tab of its own. An Explore address
- * with a system selected and no search in it opened the map on that system,
- * so it goes to the Map tab. Any search option makes it Find's own.
+ * Explore, as Find was called, showed the map until it had a tab of its own.
+ * An /explore address with a system selected and no search in it opened the
+ * map on that system, so it goes to the Map tab. Any search option makes it
+ * Find's own. (/find never showed the map, so its addresses stay as they are.)
  */
 export function oldMapLinkDestination(
-  pathname: string,
   search: string,
 ): LegacyDestination | null {
-  if (pathname !== '/explore') return null;
   const params = new URLSearchParams(search);
   // What an address without a search could still carry.
   const beside = ['selected', 'by', 'reach', 'radius', 'view'];
@@ -57,9 +56,8 @@ export function oldMapLinkDestination(
 }
 
 /**
- * Map the retired React hash vocabulary into the four canonical V3 journey
- * routes and the Map tab. Unknown legacy surfaces return to Explore; they never establish a
- * second route model.
+ * Map the retired React hash vocabulary into today's pages. Unknown legacy
+ * surfaces go to Review; they never establish a second route model.
  */
 export function legacyHashDestination(
   hash: string,
@@ -81,7 +79,7 @@ export function legacyHashDestination(
     (parts[1] === 'system' && host !== 'colony-planner')
   ) {
     const system = id(host === 'system' ? parts[1] : parts[2]);
-    return withQuery('/inspect', currentSearch, [['system', system]]);
+    return withQuery('/system', currentSearch, [['system', system]]);
   }
 
   if (host === 'colony-planner') {
@@ -94,7 +92,7 @@ export function legacyHashDestination(
       try {
         entries.push(['project', decodeURIComponent(parts[cursor + 1])]);
       } catch {
-        return withQuery('/plan', currentSearch, []);
+        return withQuery('/build/plan', currentSearch, []);
       }
       cursor += 2;
     }
@@ -105,13 +103,13 @@ export function legacyHashDestination(
     if (parts[cursor] === 'detail') {
       entries.push(['detail', id(parts[cursor + 1])]);
     }
-    return withQuery('/plan', currentSearch, entries);
+    return withQuery('/build/plan', currentSearch, entries);
   }
 
   if (host === 'finder' || host === 'search-tuning')
-    return withQuery('/explore', currentSearch, []);
+    return withQuery('/find', currentSearch, []);
   if (host === 'fc')
-    return withQuery('/plan', currentSearch, [['view', 'fleet-carrier']]);
+    return withQuery('/build/plan', currentSearch, [['view', 'fleet-carrier']]);
   return withQuery('/review', currentSearch, [['legacy', host]]);
 }
 

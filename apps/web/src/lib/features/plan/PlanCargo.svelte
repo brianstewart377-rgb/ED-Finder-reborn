@@ -85,7 +85,7 @@
     aria-labelledby={`${id}-title`}
     data-testid="plan-cargo"
   >
-    <h2 id={`${id}-title`}>Cargo to haul</h2>
+    <h2 id={`${id}-title`}>Cargo for planned builds</h2>
     {#if stale}<p class="plan-muted">
         Showing the results from before your last change.
       </p>{/if}
@@ -93,7 +93,7 @@
       <p class="plan-muted" data-testid="plan-cargo-none">
         No build in this plan is still waiting to be started, so there is no
         cargo to count. Sites being built are not counted here;
-        <a href={resolve('/haul')}>Haul</a> has what each of those still needs.
+        <a href={resolve('/build/haul')}>Haul</a> has what each of those still needs.
       </p>
     {:else}
       <div class:stale>
@@ -176,7 +176,7 @@
       <p class="plan-muted" data-testid="plan-cargo-source">
         Each figure is an estimate, from {cargo.source}: a real site asks a
         little more or less. Sites being built are not counted here;
-        <a href={resolve('/haul')}>Haul</a> has what each of those still needs.
+        <a href={resolve('/build/haul')}>Haul</a> has what each of those still needs.
       </p>
     {/if}
   </section>

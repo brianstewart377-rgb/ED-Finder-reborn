@@ -54,11 +54,13 @@ describe('the galaxy map’s library', () => {
   });
 
   it.each([
-    'routes/explore/+page.svelte',
+    'routes/find/+page.svelte',
     'routes/+layout.svelte',
     'routes/+page.svelte',
-    'routes/inspect/+page.svelte',
-    'routes/plan/+page.svelte',
+    'routes/system/+page.svelte',
+    'routes/build/+page.svelte',
+    'routes/build/plan/+page.svelte',
+    'routes/build/haul/+page.svelte',
   ])('is not loaded by %s, at once or later', (page) => {
     const loaded = everythingLoadedBy(page);
     // It did follow the page's imports.

@@ -20,7 +20,7 @@ import { ExploreViewState } from './explore-view-state.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
@@ -63,13 +63,13 @@ function mockFacadeDefaults(): void {
     url: {
       configurable: true,
       writable: true,
-      value: new URL('http://localhost/explore'),
+      value: new URL('http://localhost/find'),
     },
     state: { configurable: true, writable: true, value: {} },
   });
   mockedGoto.mockImplementation(async () => undefined);
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
-  mockedPage.url = new URL('http://localhost/explore');
+  mockedPage.url = new URL('http://localhost/find');
   // Find answers nothing until a test says otherwise: the live site's
   // answer to a search it found nothing for.
   vi.mocked(api.findByEconomy).mockResolvedValue(recordedNothing());
@@ -189,9 +189,7 @@ function renderEnabled(
   viewState?: ExploreViewState,
 ) {
   const query = asFindWritesIt(rawQuery);
-  const entries = [
-    { url: new URL(`http://localhost/explore?${query}`), state },
-  ];
+  const entries = [{ url: new URL(`http://localhost/find?${query}`), state }];
   let index = 0;
   mockedGoto.mockImplementation(
     async (destination: string | URL, options = {}) => {
@@ -247,7 +245,7 @@ function renderEnabled(
     },
     restore(query: string, restored: App.PageState = state) {
       mockedPage.url = new URL(
-        `http://localhost/explore?${asFindWritesIt(query)}`,
+        `http://localhost/find?${asFindWritesIt(query)}`,
       );
       mockedPage.state = restored;
     },
@@ -717,7 +715,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto).toHaveBeenCalledWith(
-      `/explore?${asFindWritesIt(`page_size=1&offset=2&view=cards&near=${anchorA.id64}`)}`,
+      `/find?${asFindWritesIt(`page_size=1&offset=2&view=cards&near=${anchorA.id64}`)}`,
       expect.objectContaining({
         replaceState: true,
         state: { anchor: anchorA, finderRequested: true },
@@ -771,7 +769,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     await screen.findByText(FIRST);
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto).toHaveBeenCalledWith(
-      `/explore?${asFindWritesIt('page_size=1&offset=999')}`,
+      `/find?${asFindWritesIt('page_size=1&offset=999')}`,
       expect.objectContaining({ replaceState: true }),
     );
     expect(
@@ -950,10 +948,10 @@ describe('ExploreWorkspace results, paging and selection', () => {
     const origin = mockedPage.url.searchParams.toString();
     mockedGoto.mockResolvedValueOnce(undefined);
     await fireEvent.click(
-      screen.getByRole('link', { name: `Inspect ${SECOND}` }),
+      screen.getByRole('link', { name: `System ${SECOND}` }),
     );
     const destination = new URL(mockedGoto.mock.lastCall![0], mockedPage.url);
-    expect(destination.pathname).toBe('/inspect');
+    expect(destination.pathname).toBe('/system');
     expect(destination.searchParams.get('from')).toBe(origin);
     expect(destination.searchParams.get('system')).toBe(rankedRows[1].id64);
     expect(mockedGoto.mock.lastCall![1].state.anchor).toEqual(anchorA);
@@ -1161,7 +1159,7 @@ describe('Explore shareable body search', () => {
       expect(within(row).getByText(label, { exact: true })).toBeInTheDocument();
       expect(row).not.toHaveTextContent(/Star star/i);
       expect(
-        within(row).getByRole('link', { name: `Inspect ${FIRST}` }),
+        within(row).getByRole('link', { name: `System ${FIRST}` }),
       ).toBeInTheDocument();
     },
   );

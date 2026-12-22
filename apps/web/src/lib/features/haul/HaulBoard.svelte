@@ -78,10 +78,13 @@
 
   let {
     system = null,
+    onpick,
   }: {
     /** The system number from the address (?system=), when there is one: the
      * system the page opens on instead of the one chosen last time. */
     system?: string | null;
+    /** Called when the member chooses another system. */
+    onpick?: (system: string) => void;
   } = $props();
 
   let answer = $state<HaulAnswer | null>(null);
@@ -374,6 +377,7 @@
   function pickSystem(key: string): void {
     systemKey = key;
     saveSystemKey(storage, key);
+    onpick?.(key);
     chosen = 'all';
   }
 
@@ -541,7 +545,7 @@
         {#if planKey}
           <a
             class="haul-plan-link"
-            href={resolve(`/plan?system=${planKey}`)}
+            href={resolve(`/build/plan?system=${planKey}`)}
             data-testid="haul-open-plan">Open the plan for this system</a
           >
         {/if}
@@ -559,7 +563,7 @@
                 >{counted.length} of {shown.length === 1
                   ? '1 build'
                   : `${shown.length} builds`}
-                · {tonnes(answer.together.left_t)} still needed</span
+                · {tonnes(answer.together.left_t)} still to deliver</span
               >
             </button>
           </li>
@@ -639,7 +643,7 @@
                         ></meter>
                         {percentDone(build.progress)}% done · {tonnes(
                           build.needs.left_t,
-                        )} still needed
+                        )} still to deliver
                       </span>
                       <small>{asOf(build.read_at)}</small>
                       {#if isStale(build.read_at, now)}
@@ -698,7 +702,8 @@
                 <thead>
                   <tr>
                     <th scope="col" class="haul-head-plain">Good</th>
-                    <th scope="col" class="haul-head-plain">Still needed</th>
+                    <th scope="col" class="haul-head-plain">Still to deliver</th
+                    >
                     {#if carrierColumn && splitCarriers.length > 0}
                       {#each splitCarriers as one, index (one.carrier_id)}
                         {@const room = carrierRoom(one)}
@@ -751,7 +756,7 @@
                             ><Check size={14} aria-hidden="true" />Covered</span
                           >{/if}</th
                       >
-                      <td class="haul-cell-needed" data-label="Still needed"
+                      <td class="haul-cell-needed" data-label="Still to deliver"
                         >{tonnes(good.left)}</td
                       >
                       {#if carrierColumn && splitCarriers.length > 0}
@@ -787,7 +792,7 @@
                           ><Check size={14} aria-hidden="true" />Delivered</span
                         ></th
                       >
-                      <td class="haul-cell-needed" data-label="Still needed"
+                      <td class="haul-cell-needed" data-label="Still to deliver"
                         >{tonnes(0)}</td
                       >
                       {#each carrierSlots as slot (slot)}<td></td>{/each}
@@ -800,7 +805,7 @@
                     <th scope="row">Total</th>
                     <td
                       class="haul-cell-needed"
-                      data-label="Still needed"
+                      data-label="Still to deliver"
                       data-testid="haul-left-total">{tonnes(table.left_t)}</td
                     >
                     {#each carrierSlots as slot (slot)}<td></td>{/each}
@@ -1227,7 +1232,7 @@
     color: var(--text-dim);
     font-size: 0.8rem;
     text-transform: uppercase;
-    /* A heading may wrap (a commander's name, "Still needed") so that a table
+    /* A heading may wrap (a commander's name, "Still to deliver") so that a table
        with a column for each carrier fits beside the list of builds. */
     white-space: normal;
     vertical-align: bottom;

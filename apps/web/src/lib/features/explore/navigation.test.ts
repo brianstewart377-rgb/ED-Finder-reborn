@@ -30,8 +30,8 @@ beforeEach(() => {
 
 describe('anchor-preserving SvelteKit navigation', () => {
   it('pushes with the current history state and retains focus and scroll', async () => {
-    await navigateWithAnchor('/explore?offset=1');
-    expect(mockedGoto).toHaveBeenCalledWith('/explore?offset=1', {
+    await navigateWithAnchor('/find?offset=1');
+    expect(mockedGoto).toHaveBeenCalledWith('/find?offset=1', {
       replaceState: false,
       state: mockedPage.state,
       keepFocus: true,
@@ -43,7 +43,7 @@ describe('anchor-preserving SvelteKit navigation', () => {
   it('reads the latest state for replacement instead of capturing an earlier anchor', async () => {
     const restored = { anchor: { ...anchor, name: 'Anchor B', x: 100 } };
     mockedPage.state = restored;
-    const destination = new URL('http://localhost/explore?offset=2');
+    const destination = new URL('http://localhost/find?offset=2');
     await navigateWithAnchor(destination, { replaceState: true });
     expect(mockedGoto).toHaveBeenCalledWith(destination, {
       replaceState: true,
@@ -56,13 +56,13 @@ describe('anchor-preserving SvelteKit navigation', () => {
   it('merges explicit anchor commits and clears without mutating earlier history', async () => {
     const prior = { anchor, retainedContext: 'keep' };
     mockedPage.state = prior;
-    await navigateWithAnchor('/explore', { state: { anchor: null } });
+    await navigateWithAnchor('/find', { state: { anchor: null } });
     expect(mockedGoto.mock.calls[0][1].state).toEqual({
       anchor: null,
       retainedContext: 'keep',
     });
     const next = { ...anchor, name: 'Anchor B', x: 100 };
-    await navigateWithAnchor('/explore?selected=9007199254740993', {
+    await navigateWithAnchor('/find?selected=9007199254740993', {
       state: { anchor: next },
     });
     expect(mockedGoto.mock.calls[1][1].state).toEqual({
@@ -74,11 +74,11 @@ describe('anchor-preserving SvelteKit navigation', () => {
 
   it('carries history state on the outbound Inspect navigation', async () => {
     const source = new URL(
-      'http://localhost/explore?archetype=flexible&min-tier=A&page_size=1&offset=2&selected=7&system=8&view=cards',
+      'http://localhost/find?archetype=flexible&min-tier=A&page_size=1&offset=2&selected=7&system=8&view=cards',
     );
     const href = inspectHref(anchor.id64, source);
     const url = new URL(href, source);
-    expect(url.pathname).toBe('/inspect');
+    expect(url.pathname).toBe('/system');
     expect(url.searchParams.get('system')).toBe('9007199254740993');
     expect(url.searchParams.get('from')).toBe(source.searchParams.toString());
     await navigateWithAnchor(href);

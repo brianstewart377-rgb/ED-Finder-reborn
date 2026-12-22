@@ -14,7 +14,7 @@ import { serializeExploreSearchParams } from '$lib/features/explore/search-state
 export function buildHomeSearchUrl(
   selected: Pick<AutocompleteSystem, 'id64'> | null | undefined,
   economy: string = '',
-): `/explore?${string}` | null {
+): `/find?${string}` | null {
   const id64 = selected?.id64;
   if (typeof id64 !== 'string' || id64.length > 20) return null;
   if (economy !== '' && !isEconomyName(economy)) return null;
@@ -33,5 +33,5 @@ export function buildHomeSearchUrl(
     { on: true, economies: isEconomyName(economy) ? [economy] : [] },
     search,
   );
-  return `/explore?${params.toString()}`;
+  return `/find?${params.toString()}`;
 }

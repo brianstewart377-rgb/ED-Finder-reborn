@@ -10,6 +10,7 @@
   import { auth } from '$lib/auth/auth';
   import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
+  import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import { colonyProjects, planFavourites } from '$lib/persistence/stores';
   import { HAUL_SITES_KEY, followsTheGame, loadJoined } from './haul-sites';
   import {
@@ -68,12 +69,15 @@
 
   let picked = $state<AutocompleteSystem | null>(null);
   $effect(() => {
-    if (picked) void goto(resolve(`/plan?system=${picked.id64}`));
+    if (picked) void goto(resolve(`/build/plan?system=${picked.id64}`));
   });
 </script>
 
 <main class="product-page plan-chooser">
-  <h1>Colony planner</h1>
+  <div class="plan-chooser-title">
+    <h1>Colony planner</h1>
+    <BuildSwitch on="plan" />
+  </div>
   {#if problem}<p role="alert">{problem}</p>{/if}
 
   <section aria-labelledby="plan-choose-any">
@@ -87,8 +91,8 @@
         />
       </div>
       <nav aria-label="Other ways to choose a system">
-        <a class="secondary-button" href={resolve(findHome())}>Explore</a>
-        <a class="secondary-button" href={resolve('/inspect')}>Inspect</a>
+        <a class="secondary-button" href={resolve(findHome())}>Find</a>
+        <a class="secondary-button" href={resolve('/system')}>System</a>
       </nav>
     </div>
   </section>
@@ -186,6 +190,13 @@
 </main>
 
 <style>
+  .plan-chooser-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
   /* Smaller than other pages' titles: the cards are what the page is for. */
   .plan-chooser h1 {
     margin: 0.5rem 0 0;

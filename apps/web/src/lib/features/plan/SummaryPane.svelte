@@ -371,7 +371,7 @@
               class:stale={stale && view === 'after_plan'}
               data-summary-haul="left"
             >
-              <dt>Still to haul</dt>
+              <dt>Cargo for planned builds</dt>
               {#if view === 'now'}<dd class="plan-muted">
                   counted for “Whole plan built” only
                 </dd>{:else if haulLeft.builds === 0}<dd>

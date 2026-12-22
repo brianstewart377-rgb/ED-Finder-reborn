@@ -35,7 +35,7 @@ import InspectPageTestHost from './InspectPageTestHost.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/inspect'),
+    url: new URL('http://localhost/system'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn(),
@@ -99,7 +99,7 @@ const listed = (title: string) =>
     .map((link) => [link.textContent, link.getAttribute('href')]);
 const link = (system: { id64: string; name: string }) => [
   system.name,
-  `/inspect?system=${system.id64}`,
+  `/system?system=${system.id64}`,
 ];
 async function noViolations(container: HTMLElement): Promise<void> {
   const results = await axe.run(container, {
@@ -158,7 +158,7 @@ describe('Inspect with no system chosen', () => {
       expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([]);
       expect(
         screen.getByRole('link', { name: 'Find systems by what you need' }),
-      ).toHaveAttribute('href', '/explore?by=economy');
+      ).toHaveAttribute('href', '/find?by=economy');
       expect(api.getSystem).not.toHaveBeenCalled();
       await noViolations(container);
     },
@@ -170,7 +170,7 @@ describe('Inspect with no system chosen', () => {
     await fireEvent.input(searchBox(), { target: { value: 'Sol' } });
     await fireEvent.click(await screen.findByRole('option', { name: 'Sol' }));
     await waitFor(() =>
-      expect(mockedGoto).toHaveBeenCalledWith(`/inspect?system=${SOL.id64}`),
+      expect(mockedGoto).toHaveBeenCalledWith(`/system?system=${SOL.id64}`),
     );
   });
 
@@ -292,7 +292,7 @@ describe('Inspect with an address that is no system of ours', () => {
       // The search it was opened from is still there to go back to.
       expect(
         screen.getByRole('link', { name: 'Back to results' }),
-      ).toHaveAttribute('href', '/explore?by=economy');
+      ).toHaveAttribute('href', '/find?by=economy');
       expect(
         screen.queryByRole('link', { name: 'Continue to Plan' }),
       ).toBeNull();

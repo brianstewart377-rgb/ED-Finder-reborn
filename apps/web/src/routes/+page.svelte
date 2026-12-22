@@ -38,13 +38,13 @@
     },
     {
       number: '02',
-      href: '/inspect',
+      href: '/system',
       label: 'Understand its potential',
-      detail: 'Inspect bodies, resources and rating evidence.',
+      detail: 'See its bodies, its stations and which economies suit it.',
     },
     {
       number: '03',
-      href: '/plan',
+      href: '/build',
       label: 'Plan your colony',
       detail: 'Choose sites, order builds and review your plan.',
     },
@@ -87,7 +87,7 @@
         class="home-find-form with-economy"
         aria-label="Find a system"
         method="get"
-        action={resolve('/explore')}
+        action={resolve('/find')}
         onsubmit={submit}
       >
         <ReferenceSystemCombobox
@@ -113,10 +113,10 @@
         {/if}
       </form>
       <a class="open-explore" href={resolve(findHome())}
-        >Or open Explore without a reference system</a
+        >Or open Find without a reference system</a
       >
       <p class="hero-note">
-        Explore freely. Sign in with Frontier when you need your commander
+        Look around freely. Sign in with Frontier when you need your commander
         account.
       </p>
     </div>
@@ -136,7 +136,7 @@
 <footer class="site-footer">
   <div class="footer-line">
     <span><strong>ED:FINDER</strong> · Your Elite Dangerous companion.</span>
-    <span>Explore. Discover. Make it yours.</span>
+    <span>Find. Build. Make it yours.</span>
   </div>
   <p class="frontier-credit">
     ED-Finder was created using assets and imagery from Elite Dangerous, with

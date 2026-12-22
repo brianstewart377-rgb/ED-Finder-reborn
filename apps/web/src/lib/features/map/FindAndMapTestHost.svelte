@@ -7,7 +7,7 @@
   import { queryClient } from '$lib/api/query';
   import AppShell from '$lib/components/AppShell.svelte';
   import { providePersistenceContext } from '$lib/persistence/context';
-  import FindPage from '../../../routes/explore/+page.svelte';
+  import FindPage from '../../../routes/find/+page.svelte';
   import MapPage from '../../../routes/map/+page.svelte';
 
   type TestPage = { url: URL; state: App.PageState };
@@ -25,6 +25,6 @@
 <QueryClientProvider client={queryClient}>
   <AppShell>
     {#if page.url.pathname === '/map'}<MapPage
-      />{:else if page.url.pathname === '/explore'}<FindPage />{/if}
+      />{:else if page.url.pathname === '/find'}<FindPage />{/if}
   </AppShell>
 </QueryClientProvider>

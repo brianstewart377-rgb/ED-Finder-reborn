@@ -114,7 +114,7 @@ describe("a system's real construction sites, beside its plan", () => {
     // The link opens Haul on this system, not on whichever was shown last.
     expect(
       within(panel).getByRole('link', { name: 'Open Haul' }),
-    ).toHaveAttribute('href', `/haul?system=${TWO_SITE_SYSTEM}`);
+    ).toHaveAttribute('href', `/build/haul?system=${TWO_SITE_SYSTEM}`);
   });
 
   it('says which step of the plan a site is, and offers to move the plan on', async () => {

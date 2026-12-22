@@ -21,7 +21,7 @@ import InspectPageTestHost from './InspectPageTestHost.svelte';
 
 const { mockedPage, mockedGoto, mockedReplaceState } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/inspect'),
+    url: new URL('http://localhost/system'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn(),
@@ -66,7 +66,7 @@ const anchor: ExploreAnchor = {
 
 function arriveFrom(source: string, state: App.PageState = {}): void {
   mockedPage.url = new URL(
-    inspectHref(inspectedId, new URL(`http://localhost/explore?${source}`)),
+    inspectHref(inspectedId, new URL(`http://localhost/find?${source}`)),
     'http://localhost',
   );
   mockedPage.state = state;
@@ -127,7 +127,7 @@ beforeEach(() => {
     url: {
       configurable: true,
       writable: true,
-      value: new URL(`http://localhost/inspect?system=${inspectedId}`),
+      value: new URL(`http://localhost/system?system=${inspectedId}`),
     },
     state: { configurable: true, writable: true, value: {} },
   });
@@ -201,7 +201,7 @@ describe('Inspect tab URL state', () => {
     async (value, wide) => {
       mockedPage.url.searchParams.set('tab', value);
       const { container } = renderInspect();
-      await screen.findByRole('tablist', { name: 'Inspect sections' });
+      await screen.findByRole('tablist', { name: 'System sections' });
       expect(
         container
           .querySelector('main.inspect-page')
@@ -317,11 +317,7 @@ describe('Inspect Explore navigation', () => {
       [...actions.querySelectorAll('a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual([
-      'Back to Explore',
-      'Search near this system',
-      'Continue to Plan',
-    ]);
+    ).toEqual(['Back to Find', 'Search near this system', 'Continue to Plan']);
     expect(
       actions.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -336,7 +332,7 @@ describe('Inspect Explore navigation', () => {
     await fireEvent.click(
       screen.getByRole('link', { name: 'Search near this system' }),
     );
-    expect(mockedPage.url.pathname).toBe('/explore');
+    expect(mockedPage.url.pathname).toBe('/find');
     expect(mockedPage.url.searchParams.getAll('near')).toEqual([inspectedId]);
     expect(mockedPage.url.searchParams.getAll('selected')).toEqual([
       inspectedId,
@@ -378,22 +374,23 @@ describe('Inspect Explore navigation', () => {
 
   it('opened with no search to go back to, offers Find by economy, as Find opens, and a search near the system', () => {
     render(InspectPageTestHost);
-    expect(
-      screen.getByRole('link', { name: 'Back to Explore' }),
-    ).toHaveAttribute('href', '/explore?by=economy');
+    expect(screen.getByRole('link', { name: 'Back to Find' })).toHaveAttribute(
+      'href',
+      '/find?by=economy',
+    );
     expect(
       screen.getByRole('link', { name: 'Search near this system' }),
     ).toHaveAttribute(
       'href',
-      `/explore?by=economy&near=${inspectedId}&selected=${inspectedId}`,
+      `/find?by=economy&near=${inspectedId}&selected=${inspectedId}`,
     );
   });
 
-  it.each(['Back to Explore'])(
+  it.each(['Back to Find'])(
     'opens Find by economy, with nothing asked yet, from %s with no search to go back to',
     async (action) => {
       const mounted = render(InspectPageTestHost);
-      const href = '/explore?by=economy';
+      const href = '/find?by=economy';
       expect(screen.getByRole('link', { name: action })).toHaveAttribute(
         'href',
         href,
@@ -425,13 +422,13 @@ describe('Inspect Explore navigation', () => {
       screen.getByRole('link', { name: 'Search near this system' }),
     ).toHaveAttribute(
       'href',
-      `/explore?by=economy&economy=HighTech+Tourism&near=${inspectedId}&selected=${inspectedId}`,
+      `/find?by=economy&economy=HighTech+Tourism&near=${inspectedId}&selected=${inspectedId}`,
     );
   });
 
   it('Back to results restores the search, page and anchor without selecting the inspected system', async () => {
     const source = 'page_size=1&offset=2&by=economy&economy=Refinery';
-    mockedPage.url = new URL(`http://localhost/explore?${source}`);
+    mockedPage.url = new URL(`http://localhost/find?${source}`);
     mockedPage.state = { anchor };
     const originalState = mockedPage.state;
     await navigateWithAnchor(inspectHref(inspectedId, mockedPage.url));

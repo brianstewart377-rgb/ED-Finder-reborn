@@ -834,7 +834,7 @@ describe('system unlocks and the haul', () => {
     ]);
     expect(screen.getByRole('heading', { name: 'Haul' })).toBeVisible();
     expect(words(haul('left'))).toEqual([
-      'Still to haul',
+      'Cargo for planned builds',
       'about 715,807 t (estimate) for 24 planned builds',
     ]);
     // No real site is linked to a step, so nothing is said of one.
@@ -850,7 +850,7 @@ describe('system unlocks and the haul', () => {
       'Exploration Hub',
     ]);
     expect(words(haul('left'))).toEqual([
-      'Still to haul',
+      'Cargo for planned builds',
       'counted for “Whole plan built” only',
     ]);
   });

@@ -13,52 +13,39 @@ afterEach(() => {
 });
 
 describe('WorkspaceHeader', () => {
-  // Explore opens on Find by economy, and is the current page on either
-  // Find.
+  // Find opens on Find by economy. Build is marked on each of its pages.
   it.each([
-    '/',
-    '/explore',
-    '/explore?by=economy',
-    '/map',
-    '/map?system=42',
-    '/inspect',
-    '/plan',
-    '/plan?system=42',
-    '/haul',
-    '/exobiology',
-  ])(
-    'shows the product journey and marks only the current page at %s',
-    (path) => {
-      page.url = new URL(path, 'http://localhost');
-      render(WorkspaceHeader);
+    ['/', null],
+    ['/find', 'Find'],
+    ['/find?by=economy', 'Find'],
+    ['/map', 'Map'],
+    ['/system', 'System'],
+    ['/system?system=42', 'System'],
+    ['/build', 'Build'],
+    ['/build/plan?system=42', 'Build'],
+    ['/build/haul', 'Build'],
+    ['/exobiology', 'Exobiology'],
+    ['/account', null],
+  ])('shows the menu and marks only the current page at %s', (path, marked) => {
+    page.url = new URL(path, 'http://localhost');
+    render(WorkspaceHeader);
 
-      const navigation = within(
-        screen.getByRole('navigation', { name: 'Product journey' }),
-      );
-      const links = navigation.getAllByRole('link');
-      expect(links.map((link) => link.textContent)).toEqual([
-        'Explore',
-        'Map',
-        'Inspect',
-        'Plan',
-        'Haul',
-        'Exobiology',
-      ]);
-      for (const [index, [pathname, href]] of [
-        ['/explore', '/explore?by=economy'],
-        ['/map', '/map'],
-        ['/inspect', '/inspect'],
-        ['/plan', '/plan'],
-        ['/haul', '/haul'],
-        ['/exobiology', '/exobiology'],
-      ].entries()) {
-        expect(links[index]).toHaveAttribute('href', href);
-        if (page.url.pathname === pathname) {
-          expect(links[index]).toHaveAttribute('aria-current', 'page');
-        } else {
-          expect(links[index]).not.toHaveAttribute('aria-current');
-        }
-      }
-    },
-  );
+    const links = within(
+      screen.getByRole('navigation', { name: 'Product journey' }),
+    ).getAllByRole('link');
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Find', '/find?by=economy'],
+      ['Map', '/map'],
+      ['System', '/system'],
+      ['Build', '/build'],
+      ['Exobiology', '/exobiology'],
+    ]);
+    expect(
+      links
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.textContent),
+    ).toEqual(marked ? [marked] : []);
+  });
 });

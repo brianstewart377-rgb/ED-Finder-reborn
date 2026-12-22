@@ -1,5 +1,5 @@
 .svelte-kit/
-build/
+/build/
 cypress/artifacts/
 src/lib/api/generated/
 pnpm-lock.yaml

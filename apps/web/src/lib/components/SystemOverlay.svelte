@@ -131,11 +131,11 @@
     >
     <SystemDetail {id64} />
     <div class="detail-actions">
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
       <a
         class="primary-button"
         href={inspectHref(id64, page.url)}
-        onclick={openInspect}>Open canonical Inspect</a
+        onclick={openInspect}>Open System</a
       >
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     </div>

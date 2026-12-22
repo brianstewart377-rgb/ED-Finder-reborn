@@ -185,7 +185,7 @@ describe('Explore view lifetime', () => {
 describe('Explore shareable view state', () => {
   it('follows router changes without submitting or serializing the draft query', () => {
     const location = writable<Page>({
-      url: new URL('http://localhost/explore'),
+      url: new URL('http://localhost/find'),
       state: {},
     });
     const reactiveLocation = fromStore(location);
@@ -199,7 +199,7 @@ describe('Explore shareable view state', () => {
     expect(view.serialize().toString()).toBe('by=economy');
     location.set({
       url: new URL(
-        'http://localhost/explore?near=42&radius=100&bodies=elw_count:1-',
+        'http://localhost/find?near=42&radius=100&bodies=elw_count:1-',
       ),
       state: {},
     });
@@ -207,7 +207,7 @@ describe('Explore shareable view state', () => {
     expect(view.radius).toBe(100);
     expect(view.bodyFilters).toEqual({ elw_count: { min: 1 } });
     expect(view.hasResultsIntent).toBe(true);
-    location.set({ url: new URL('http://localhost/explore'), state: {} });
+    location.set({ url: new URL('http://localhost/find'), state: {} });
     expect(view.nearId).toBeNull();
     expect(view.bodyFilters).toEqual({});
     expect(view.hasResultsIntent).toBe(false);
@@ -273,7 +273,7 @@ describe('Explore shareable view state', () => {
 
   it('retains validated anchor coordinates only while the URL still names the same anchor', () => {
     const location = writable<Page>({
-      url: new URL(`http://localhost/explore?near=${anchor.id64}`),
+      url: new URL(`http://localhost/find?near=${anchor.id64}`),
       state: {},
     });
     const reactiveLocation = fromStore(location);
@@ -292,18 +292,18 @@ describe('Explore shareable view state', () => {
     expect(view.resolveAnchor({ ...detail, id64: parseId64('42') })).toBeNull();
 
     location.set({
-      url: new URL('http://localhost/explore?near=42'),
+      url: new URL('http://localhost/find?near=42'),
       state: { anchor },
     });
     expect(view.resolveAnchor(undefined)).toBeNull();
     location.set({
-      url: new URL('http://localhost/explore?near=invalid'),
+      url: new URL('http://localhost/find?near=invalid'),
       state: { anchor },
     });
     expect(view.nearId).toBeNull();
     expect(view.resolveAnchor(undefined)).toBeNull();
     expect(view.resolveAnchor(detail)).toBeNull();
-    location.set({ url: new URL('http://localhost/explore'), state: {} });
+    location.set({ url: new URL('http://localhost/find'), state: {} });
     expect(view.resolveAnchor(undefined)).toBeNull();
   });
 

@@ -7,9 +7,9 @@ import {
 
 describe('legacy hash compatibility', () => {
   it.each([
-    ['#finder', '/explore', ''],
+    ['#finder', '/find', ''],
     ['#map', '/map', ''],
-    ['#system/9007199254740993', '/inspect', '?system=9007199254740993'],
+    ['#system/9007199254740993', '/system', '?system=9007199254740993'],
     [
       '#map/system/18446744073709551615',
       '/map',
@@ -17,7 +17,7 @@ describe('legacy hash compatibility', () => {
     ],
     ['#my-work', '/review', '?legacy=my-work'],
     ['#compare', '/review', '?legacy=compare'],
-    ['#fc', '/plan', '?view=fleet-carrier'],
+    ['#fc', '/build/plan', '?view=fleet-carrier'],
   ])('maps %s into the canonical journey', (hash, pathname, search) => {
     expect(legacyHashDestination(hash)).toEqual({ pathname, search });
   });
@@ -29,7 +29,7 @@ describe('legacy hash compatibility', () => {
         '?from=share',
       ),
     ).toEqual({
-      pathname: '/plan',
+      pathname: '/build/plan',
       search:
         '?from=share&system=18446744073709551615&project=a+b&mode=export&detail=9007199254740993',
     });
@@ -43,7 +43,7 @@ describe('legacy hash compatibility', () => {
     '#system/18446744073709551616',
   ])('drops unsafe id64 in %s', (hash) => {
     expect(legacyHashDestination(hash)).toEqual({
-      pathname: '/inspect',
+      pathname: '/system',
       search: '',
     });
   });
@@ -64,7 +64,7 @@ describe('legacy hash compatibility', () => {
     ).toBe(true);
     expect(replace).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith(
-      '/inspect?source=legacy&system=18446744073709551615',
+      '/system?source=legacy&system=18446744073709551615',
     );
   });
 
@@ -82,27 +82,26 @@ describe('Explore links from when the map was on Explore', () => {
     '?by=economy&selected=9007199254740993',
     '?selected=9007199254740993&by=economy&reach=500',
   ])('%s, a system and no search, opens the Map tab on it', (search) => {
-    expect(oldMapLinkDestination('/explore', search)).toEqual({
+    expect(oldMapLinkDestination(search)).toEqual({
       pathname: '/map',
       search: '?system=9007199254740993',
     });
   });
 
   it.each([
-    ['/explore', ''],
-    ['/explore', '?by=economy'],
+    '',
+    '?by=economy',
     // A search, with a line of it selected, is Find's own.
-    ['/explore', '?selected=42&near=42'],
-    ['/explore', '?selected=42&by=economy&economy=Refinery'],
-    ['/explore', '?selected=42&page_size=10'],
-    ['/explore', '?selected=42&bodies=elw_count:1-'],
+    '?selected=42&near=42',
+    '?selected=42&by=economy&economy=Refinery',
+    '?selected=42&page_size=10',
+    '?selected=42&bodies=elw_count:1-',
     // The old detail over Explore keeps its own address.
-    ['/explore', '?selected=42&system=43'],
+    '?selected=42&system=43',
     // No system a number could name.
-    ['/explore', '?selected=bad'],
-    ['/explore', '?selected=1&selected=2'],
-    ['/inspect', '?selected=42'],
-  ])('%s%s stays where it is', (pathname, search) => {
-    expect(oldMapLinkDestination(pathname, search)).toBeNull();
+    '?selected=bad',
+    '?selected=1&selected=2',
+  ])('"%s" is not one for the map', (search) => {
+    expect(oldMapLinkDestination(search)).toBeNull();
   });
 });

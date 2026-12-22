@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Inspect with no system to show: a search box, then the systems this
+  // The System page with no system to show: a search box, then the systems this
   // browser already knows the member cares about.
   import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
@@ -39,7 +39,7 @@
     );
   }
 
-  // The selected system is the last one looked at, here or in Explore. Only
+  // The selected system is the last one looked at, here or in Find. Only
   // its number is kept, so its name is asked for (the bar above every page
   // asks the same question, once for both). With no name it is left out.
   const selectedId = $derived($selectedSystem.value);
@@ -102,7 +102,7 @@
 
   let picked = $state<AutocompleteSystem | null>(null);
   $effect(() => {
-    if (picked) void goto(resolve(`/inspect?system=${picked.id64}`));
+    if (picked) void goto(resolve(`/system?system=${picked.id64}`));
   });
 
   let search: ReferenceSystemCombobox;
@@ -113,7 +113,7 @@
 </script>
 
 <section class="system-detail look-up" aria-labelledby="look-up-title">
-  <p class="eyebrow">Inspect</p>
+  <p class="eyebrow">System</p>
   <h1 id="look-up-title">
     {asked ? 'We couldn’t find that system.' : 'Look up a system'}
   </h1>
@@ -143,7 +143,7 @@
           <li>
             <a
               class="look-up-pick"
-              href={resolve(`/inspect?system=${pick.id64}`)}>{pick.name}</a
+              href={resolve(`/system?system=${pick.id64}`)}>{pick.name}</a
             >
           </li>
         {/each}

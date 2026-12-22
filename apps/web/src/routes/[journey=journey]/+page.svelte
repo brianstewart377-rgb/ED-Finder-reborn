@@ -3,9 +3,6 @@
   import { page } from '$app/state';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   const names: Record<string, string> = {
-    explore: 'Explore',
-    inspect: 'Inspect',
-    plan: 'Plan',
     review: 'Review / Export',
   };
   const title = $derived(names[page.params.journey ?? ''] ?? 'ED-Finder');

@@ -33,7 +33,7 @@
       <h2>Sign in to manage your account</h2>
       <p class="state-copy">
         Use the sign-in button above to continue securely with Frontier. You can
-        browse Explore and Inspect without signing in.
+        use Find, System and Plan without signing in.
       </p>
     </section>
   {/if}

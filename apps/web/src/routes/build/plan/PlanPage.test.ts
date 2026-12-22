@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
@@ -12,7 +18,7 @@ import PlanPageTestHost from './PlanPageTestHost.svelte';
 
 const { mockedPage, goto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/plan'),
+    url: new URL('http://localhost/build/plan'),
     state: {} as App.PageState,
   },
   goto: vi.fn(),
@@ -119,7 +125,7 @@ describe('Plan task URL integration', () => {
     expect(panel()).toBe(order);
     expect(order).toBeVisible();
     const calls = goto.mock.calls.length;
-    mockedPage.url = new URL('http://localhost/plan?system=42');
+    mockedPage.url = new URL('http://localhost/build/plan?system=42');
     await tick();
     expect(order).not.toBeVisible();
     expect(goto).toHaveBeenCalledTimes(calls);
@@ -155,7 +161,17 @@ describe('choosing a system', () => {
     // The planner says how to get to another system.
     expect(
       screen.getByRole('link', { name: 'Choose another system' }),
-    ).toHaveAttribute('href', '/plan?choose=1');
+    ).toHaveAttribute('href', '/build');
+    // Haul, from the switch, starts on this system.
+    const choice = screen.getByRole('navigation', { name: 'Plan or Haul' });
+    expect(within(choice).getByRole('link', { name: 'Plan' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(choice).getByRole('link', { name: 'Haul' })).toHaveAttribute(
+      'href',
+      '/build/haul?system=42',
+    );
     // The page's label is kept for screen readers only: the menu and the
     // breadcrumb already say which page this is, and the system's name is the
     // heading, so the label does not take a line of its own.

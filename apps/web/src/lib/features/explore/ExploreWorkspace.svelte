@@ -754,7 +754,7 @@
 </script>
 
 <svelte:head>
-  <title>Explore — ED-Finder V3</title>
+  <title>Find — ED-Finder</title>
   <meta
     name="description"
     content="Discover and inspect Elite Dangerous systems"
@@ -776,7 +776,7 @@
     >
       <header class="product-intro">
         <div>
-          <p class="eyebrow">Explore · Finder</p>
+          <p class="eyebrow">Find</p>
           <h1 id="explore-title">Chart a promising system.</h1>
         </div>
       </header>
@@ -1098,14 +1098,14 @@
                   onclick={(event) => openResult(event, system)}
                   >Why here?</button
                 >
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
                 <a
                   class="inspect-link secondary-button"
                   href={inspectHref(system.id64, page.url)}
                   onclick={(event) => followInspect(event, system.id64)}
-                  aria-label={`Inspect ${system.name ?? system.id64}`}
+                  aria-label={`System ${system.name ?? system.id64}`}
                 >
-                  Inspect <ArrowRight aria-hidden="true" size={16} />
+                  System <ArrowRight aria-hidden="true" size={16} />
                 </a>
                 {#if chosenFromFind(system)}
                   <a
@@ -1179,7 +1179,7 @@
                 href={inspectHref(system.id64, page.url)}
                 onclick={(event) => followInspect(event, system.id64)}
               >
-                Inspect <ArrowRight aria-hidden="true" size={16} />
+                System <ArrowRight aria-hidden="true" size={16} />
               </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </div>

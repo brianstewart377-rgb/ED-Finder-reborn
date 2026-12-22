@@ -16,7 +16,7 @@ import { ExploreViewState } from './explore-view-state.svelte';
 
 const { page, goto } = vi.hoisted(() => ({
   page: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
   goto: vi.fn(),

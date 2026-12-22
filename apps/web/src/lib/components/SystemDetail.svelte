@@ -432,13 +432,13 @@
     {selectionAnnouncement}
   </p>
   {#if detail.isPending}
-    <p class="eyebrow">Inspect</p>
+    <p class="eyebrow">System</p>
     <h1 id={headingId}>Loading system…</h1>
     <p class="state-copy" role="status">
       Retrieving catalogue detail for <code>{id64}</code>.
     </p>
   {:else if detail.isError}
-    <p class="eyebrow">Inspect</p>
+    <p class="eyebrow">System</p>
     <h1 id={headingId}>
       {notFound ? 'System not found' : 'System detail unavailable'}
     </h1>
@@ -469,7 +469,7 @@
       <p class="system-identity">ID64 <code>{detail.data.id64}</code></p>
     </div>
 
-    <div bind:this={tablist} role="tablist" aria-label="Inspect sections">
+    <div bind:this={tablist} role="tablist" aria-label="System sections">
       {#each INSPECT_TABS as item (item.value)}
         <button
           id={`${tabId}-tab-${item.value}`}

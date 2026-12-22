@@ -145,7 +145,7 @@ describe('shared system detail', () => {
     render(SystemDetailTestHost, { props: { id64: parseId64('10477373803') } });
 
     const tablist = await screen.findByRole('tablist', {
-      name: 'Inspect sections',
+      name: 'System sections',
     });
     const tabs = within(tablist).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([

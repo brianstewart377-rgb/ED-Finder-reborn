@@ -89,5 +89,5 @@ export function inspectHref(id64: Id64, source: URL): string {
     system: id64,
     from: source.searchParams.toString(),
   });
-  return `${resolve('/inspect')}?${params}`;
+  return `${resolve('/system')}?${params}`;
 }

@@ -28,7 +28,7 @@
   } from './carrier-link';
 
   let {
-    returnTo = '/haul',
+    returnTo = '/build/haul',
     search = typeof location === 'undefined' ? '' : location.search,
     now = () => Date.now(),
     go = (url: string) => location.assign(url),

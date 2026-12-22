@@ -71,7 +71,7 @@
   const backHref = $derived(exploreHref());
   // Back to the search Inspect was opened from; "results" only if there was one.
   const backLabel = $derived(
-    page.url.searchParams.get('from') ? 'Back to results' : 'Back to Explore',
+    page.url.searchParams.get('from') ? 'Back to results' : 'Back to Find',
   );
   const nearHref = $derived(systemId ? searchNearHref(systemId) : null);
 
@@ -85,7 +85,7 @@
       params.delete(name);
     params.set('near', id64);
     params.set('selected', id64);
-    return `${resolve('/explore')}?${from ? params : findOptions(params)}`;
+    return `${resolve('/find')}?${from ? params : findOptions(params)}`;
   }
 
   function followSearchNear(event: MouseEvent): void {
@@ -112,7 +112,7 @@
   function exploreHref(): string {
     const query = page.url.searchParams.get('from') ?? '';
     return query
-      ? `${resolve('/explore')}?${new URLSearchParams(query)}`
+      ? `${resolve('/find')}?${new URLSearchParams(query)}`
       : resolve(findHome());
   }
 
@@ -130,7 +130,7 @@
   }
 </script>
 
-<svelte:head><title>Inspect — ED-Finder V3</title></svelte:head>
+<svelte:head><title>System — ED-Finder</title></svelte:head>
 <WorkspaceHeader />
 <main
   class="inspect-page product-page"
@@ -138,9 +138,9 @@
 >
   {#if systemId && !notFound}
     <!-- The actions sit above the system card, as in the concept: Back to
-         Explore at the left, the forward actions at the right. -->
+         Find at the left, the forward actions at the right. -->
     <nav class="detail-actions inspect-actions" aria-label="System actions">
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves the Explore route -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves Find's page -->
       <a
         class="secondary-button"
         href={backHref}
@@ -151,8 +151,9 @@
           >Search near this system</a
         >
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
-        <a class="primary-button" href={resolve(`/plan?system=${systemId}`)}
-          >Continue to Plan</a
+        <a
+          class="primary-button"
+          href={resolve(`/build/plan?system=${systemId}`)}>Continue to Plan</a
         >
       </span>
     </nav>
@@ -165,7 +166,7 @@
   {:else}
     {#if page.url.searchParams.get('from')}
       <nav class="detail-actions inspect-actions" aria-label="System actions">
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves the Explore route -->
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves Find's page -->
         <a
           class="secondary-button"
           href={backHref}

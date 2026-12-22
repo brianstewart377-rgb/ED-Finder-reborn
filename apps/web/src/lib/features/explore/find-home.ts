@@ -8,8 +8,8 @@ import { serializeEconomySearchParams } from './economy-state';
  * 2026). The Find of colony types still answers at its own addresses, which
  * nothing in the app links to any more, until step 8 retires it.
  */
-export function findHome(): `/explore?${string}` {
-  return `/explore?${serializeEconomySearchParams({ on: true })}`;
+export function findHome(): `/find?${string}` {
+  return `/find?${serializeEconomySearchParams({ on: true })}`;
 }
 
 /**

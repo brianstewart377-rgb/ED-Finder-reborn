@@ -99,11 +99,12 @@
     {#each facts as line (line)}<li>{line}</li>{/each}
   </ul>
   <nav aria-label={`Where to go from ${system.name}`}>
-    <a class="secondary-button" href={resolve(`/inspect?system=${system.id64}`)}
+    <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
       >System page</a
     >
-    <a class="secondary-button" href={resolve(`/plan?system=${system.id64}`)}
-      >Plan here</a
+    <a
+      class="secondary-button"
+      href={resolve(`/build/plan?system=${system.id64}`)}>Plan here</a
     >
     <!-- eslint-disable svelte/no-navigation-without-resolve -- findNearHref resolves Find's address -->
     <a class="secondary-button" href={nearHref} onclick={findNear}

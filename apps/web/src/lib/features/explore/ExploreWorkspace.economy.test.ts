@@ -29,7 +29,7 @@ import { ExploreViewState } from './explore-view-state.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
@@ -70,9 +70,7 @@ const recordedOrNever: typeof api.findByEconomy = async (request) => {
 
 /** The page at an address, with a history that `goto` moves through. */
 function open(query: string, state: App.PageState = {}) {
-  const entries = [
-    { url: new URL(`http://localhost/explore?${query}`), state },
-  ];
+  const entries = [{ url: new URL(`http://localhost/find?${query}`), state }];
   let index = 0;
   mockedGoto.mockImplementation(
     async (destination: string | URL, options = {}) => {
@@ -161,7 +159,7 @@ beforeEach(() => {
     url: {
       configurable: true,
       writable: true,
-      value: new URL('http://localhost/explore'),
+      value: new URL('http://localhost/find'),
     },
     state: { configurable: true, writable: true, value: {} },
   });
@@ -430,12 +428,12 @@ describe('Find by economy on the Explore page', () => {
       within(dialog).getByRole('link', { name: 'Show on map' }),
     ).toHaveAttribute('href', `/map?system=${chosen}`);
     expect(
-      within(dialog).getByRole('link', { name: /Inspect/u }),
+      within(dialog).getByRole('link', { name: /System/u }),
     ).toHaveAttribute(
       'href',
       // Its page, with the way back to this search.
       expect.stringMatching(
-        new RegExp(`^/inspect\\?system=${chosen}&from=.*by%3Deconomy`, 'u'),
+        new RegExp(`^/system\\?system=${chosen}&from=.*by%3Deconomy`, 'u'),
       ),
     );
     await fireEvent.click(
@@ -560,7 +558,7 @@ describe('Find by economy on the Explore page', () => {
       expect(address()).toBe('?by=economy&economy=HighTech+Tourism'),
     );
     expect(mockedGoto).toHaveBeenCalledWith(
-      '/explore?by=economy&economy=HighTech+Tourism',
+      '/find?by=economy&economy=HighTech+Tourism',
       expect.objectContaining({ replaceState: true }),
     );
     await waitFor(() =>
@@ -833,7 +831,7 @@ describe('Find by economy on the Explore page', () => {
       within(panel).getByRole('button', { name: /^Pin /u }),
     ).toBeInTheDocument();
     expect(
-      within(first).getByRole('link', { name: /^Inspect / }),
+      within(first).getByRole('link', { name: /^System / }),
     ).toBeInTheDocument();
     // One result's details open; the next one's stay shut.
     expect(second.querySelector('[data-economy-card]')).toBeNull();

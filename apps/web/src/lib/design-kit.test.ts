@@ -20,7 +20,7 @@ import ExploreWorkspaceTestHost from '$lib/features/explore/ExploreWorkspaceTest
 
 const { mockedPage } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
 }));
@@ -302,7 +302,7 @@ describe('design-kit action opt-in', () => {
       z: 30,
     };
     mockedPage.url = new URL(
-      `http://localhost/explore?by=economy&near=${anchor.id64}`,
+      `http://localhost/find?by=economy&near=${anchor.id64}`,
     );
     mockedPage.state = { anchor };
     vi.mocked(api.getAuthSession).mockResolvedValue({
@@ -352,7 +352,7 @@ describe('design-kit action opt-in', () => {
     }
 
     const inspect = within(results).getByRole('link', {
-      name: `Inspect ${first.name}`,
+      name: `System ${first.name}`,
     });
     expect(inspect).toHaveClass('inspect-link', 'secondary-button');
     const inspectStyle = getComputedStyle(inspect);
@@ -372,7 +372,7 @@ describe('design-kit action opt-in', () => {
     ).toBe(resolveToken('--radius-pill'));
   });
 
-  it.each(['/', '/explore', '/inspect', '/plan'])(
+  it.each(['/', '/find', '/system', '/build/plan'])(
     'keeps the shared header action and active journey underline consistent on %s',
     async (pathname) => {
       mockedPage.url = new URL(`http://localhost${pathname}`);
@@ -399,10 +399,11 @@ describe('design-kit action opt-in', () => {
       expect(activeLinks).toHaveLength(pathname === '/' ? 0 : 1);
       if (pathname !== '/') {
         const activeLink = activeLinks[0];
-        // Explore's link opens Find by economy.
+        // Find's link opens Find by economy; Build's, its first page.
         expect(activeLink).toHaveAttribute(
           'href',
-          pathname === '/explore' ? '/explore?by=economy' : pathname,
+          { '/find': '/find?by=economy', '/build/plan': '/build' }[pathname] ??
+            pathname,
         );
         const activeStyle = getComputedStyle(activeLink);
         expect(activeStyle.textDecorationLine).toBe('underline');
@@ -413,7 +414,7 @@ describe('design-kit action opt-in', () => {
   );
 
   it.each([
-    ['home CTA', '<a class="primary-button" href="/explore">Explore</a>'],
+    ['home CTA', '<a class="primary-button" href="/find">Explore</a>'],
     ['Plan CTA', '<button class="primary-button">Start a plan</button>'],
     [
       'camera toolbar',

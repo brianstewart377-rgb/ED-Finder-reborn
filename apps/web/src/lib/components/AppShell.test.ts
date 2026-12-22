@@ -19,14 +19,14 @@ import { auth } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { recordedSystemEconomies } from '$lib/features/explore/economy-fixtures';
 import { selectedSystem } from '$lib/persistence/stores';
-import InspectPageTestHost from '../../routes/inspect/InspectPageTestHost.svelte';
+import InspectPageTestHost from '../../routes/system/InspectPageTestHost.svelte';
 import AppShellTestHost from './AppShellTestHost.svelte';
 
 type TestPage = { url: URL; state: App.PageState };
 const { navigation, mockedGoto } = vi.hoisted(() => ({
   navigation: {
     page: {
-      url: new URL('http://localhost/explore'),
+      url: new URL('http://localhost/find'),
       state: {} as App.PageState,
     },
   },
@@ -100,24 +100,9 @@ afterEach(() => {
 });
 
 describe('AppShell and the Map tab', () => {
-  const opened = (type: string) =>
-    vi
-      .spyOn(performance, 'getEntriesByType')
-      .mockReturnValue([{ type } as unknown as PerformanceEntry]);
   afterEach(() => {
     window.history.replaceState(null, '', '/');
     vi.restoreAllMocks();
-  });
-
-  it('takes an old Explore link to a system, with no search in it, to the Map tab', async () => {
-    window.history.replaceState(null, '', `/explore?selected=${selectedId}`);
-    opened('navigate');
-    mount(`/explore?selected=${selectedId}`);
-    await waitFor(() =>
-      expect(mockedGoto).toHaveBeenCalledWith(`/map?system=${selectedId}`, {
-        replaceState: true,
-      }),
-    );
   });
 
   it('takes the old #map address there too', async () => {
@@ -130,27 +115,25 @@ describe('AppShell and the Map tab', () => {
     );
   });
 
-  it.each(['reload', 'back_forward'])(
-    'leaves Find where it is on a %s with a system still selected',
-    async (type) => {
-      window.history.replaceState(null, '', `/explore?selected=${selectedId}`);
-      opened(type);
-      mount(`/explore?selected=${selectedId}`);
-      await screen.findByTestId('selected-system-context');
-      expect(mockedGoto).not.toHaveBeenCalled();
-    },
-  );
+  it('leaves Find where it is with a system still selected and its search cleared', async () => {
+    window.history.replaceState(null, '', `/find?selected=${selectedId}`);
+    mount(`/find?selected=${selectedId}`);
+    await screen.findByTestId('selected-system-context');
+    expect(mockedGoto).not.toHaveBeenCalled();
+  });
 
   it('has no bar about the system on the map: its card says the same', async () => {
     mount(`/map?system=${selectedId}`);
     await waitFor(() => expect(get(selectedSystem).value).toBe(selectedId));
     expect(screen.queryByTestId('selected-system-context')).toBeNull();
+    // Nor is its name asked for, to show nowhere.
+    expect(getSystemSummary).not.toHaveBeenCalled();
   });
 });
 
 describe('AppShell selection hydration', () => {
   it('hydrates a lossless passive selection without opening detail', async () => {
-    mount(`/explore?selected=${selectedId}`);
+    mount(`/find?selected=${selectedId}`);
     expect(
       await screen.findByTestId('selected-system-context'),
     ).toHaveTextContent(selectedId);
@@ -167,7 +150,7 @@ describe('AppShell selection hydration', () => {
       loadedBodyCount: 5,
       sourceBodyCount: 5,
     });
-    mount(`/explore?selected=${selectedId}`);
+    mount(`/find?selected=${selectedId}`);
     const chip = await screen.findByTestId('selected-system-context');
     await waitFor(() =>
       expect(chip).toHaveTextContent('Selected system LP 634-1'),
@@ -182,39 +165,50 @@ describe('AppShell selection hydration', () => {
 
   it('keeps the id64 in the bar when the name cannot be had', async () => {
     vi.mocked(getSystemSummary).mockRejectedValue(new Error('offline'));
-    mount(`/explore?selected=${selectedId}`);
+    mount(`/find?selected=${selectedId}`);
     const chip = await screen.findByTestId('selected-system-context');
     await waitFor(() => expect(getSystemSummary).toHaveBeenCalled());
     expect(chip).toHaveTextContent(`Selected system ${selectedId}`);
   });
 
   it("leaves the bar out on a system's plan, which already shows that system, but not on the list of plans", async () => {
-    mount(`/explore?selected=${selectedId}`);
+    mount(`/find?selected=${selectedId}`);
     await screen.findByTestId('selected-system-context');
-    restore(`/plan?system=${selectedId}`);
+    restore(`/build/plan?system=${selectedId}`);
     await waitFor(() =>
       expect(screen.queryByTestId('selected-system-context')).toBeNull(),
     );
     expect(screen.getByText('Shell content')).toBeInTheDocument();
-    restore('/plan?choose=1');
+    restore('/build');
+    await screen.findByTestId('selected-system-context');
+    // Haul has the Plan | Haul switch instead.
+    vi.mocked(getSystemSummary).mockClear();
+    restore(`/build/haul?system=${inspectedId}`);
+    await waitFor(() =>
+      expect(screen.queryByTestId('selected-system-context')).toBeNull(),
+    );
+    // Nor is its name asked for, to show nowhere.
+    expect(get(selectedSystem).value).toBe(inspectedId);
+    expect(getSystemSummary).not.toHaveBeenCalled();
+    restore('/build/plan?choose=1');
     await screen.findByTestId('selected-system-context');
     // With no system in the address the plan shown is the selected system's.
-    restore('/plan');
+    restore('/build/plan');
     await waitFor(() =>
       expect(screen.queryByTestId('selected-system-context')).toBeNull(),
     );
   });
 
   it('keeps the bar when the plan page lists the systems because the address names no real system', async () => {
-    mount(`/explore?selected=${selectedId}`);
+    mount(`/find?selected=${selectedId}`);
     await screen.findByTestId('selected-system-context');
     for (const junk of ['junk', '', '-5', '99999999999999999999999']) {
       // A real plan in between, so each junk address is a fresh change.
-      restore(`/plan?system=${selectedId}`);
+      restore(`/build/plan?system=${selectedId}`);
       await waitFor(() =>
         expect(screen.queryByTestId('selected-system-context')).toBeNull(),
       );
-      restore(`/plan?system=${junk}`);
+      restore(`/build/plan?system=${junk}`);
       expect(
         await screen.findByTestId('selected-system-context'),
       ).toHaveTextContent('Open plan');
@@ -223,14 +217,14 @@ describe('AppShell selection hydration', () => {
 
   it('opens explicit detail without creating a passive selection', async () => {
     selectedSystem.set(selectedId);
-    mount(`/explore?system=${inspectedId}`);
+    mount(`/find?system=${inspectedId}`);
     await screen.findByRole('dialog', { name: 'System Detail' });
     expect(get(selectedSystem).value).toBeNull();
     expect(screen.queryByTestId('selected-system-context')).toBeNull();
   });
 
   it('closes only system, and clearing selected leaves the independent overlay open', async () => {
-    const path = `/explore?archetype=flexible&selected=${selectedId}&system=${inspectedId}&view=cards`;
+    const path = `/find?archetype=flexible&selected=${selectedId}&system=${inspectedId}&view=cards`;
     mount(path, { anchor });
     await screen.findByRole('dialog', { name: 'System Detail' });
     expect(get(selectedSystem).value).toBe(selectedId);
@@ -261,9 +255,9 @@ describe('AppShell selection hydration', () => {
 
   it('rehydrates navigation and Back/Forward page URLs without writing history', async () => {
     const paths = [
-      `/explore?selected=${selectedId}`,
-      `/explore?selected=${inspectedId}`,
-      '/explore',
+      `/find?selected=${selectedId}`,
+      `/find?selected=${inspectedId}`,
+      '/find',
     ];
     mount(paths[0]);
     await waitFor(() => expect(get(selectedSystem).value).toBe(selectedId));
@@ -288,37 +282,37 @@ describe('AppShell selection hydration', () => {
     'fails closed on %s without falling back to the overlay id',
     async (query) => {
       selectedSystem.set(selectedId);
-      mount(`/explore?${query}&system=${inspectedId}`);
+      mount(`/find?${query}&system=${inspectedId}`);
       await screen.findByRole('dialog', { name: 'System Detail' });
       expect(get(selectedSystem).value).toBeNull();
     },
   );
 
   it('retains the existing detail selection contract on other routes', async () => {
-    mount(`/inspect?system=${inspectedId}&selected=${selectedId}`);
+    mount(`/system?system=${inspectedId}&selected=${selectedId}`);
     expect(
       await screen.findByTestId('selected-system-context'),
     ).toHaveTextContent(inspectedId);
     expect(screen.queryByRole('dialog')).toBeNull();
-    restore('/plan');
+    restore('/build/plan');
     await waitFor(() => expect(get(selectedSystem).value).toBe(inspectedId));
-    restore('/explore');
+    restore('/find');
     await waitFor(() => expect(get(selectedSystem).value).toBeNull());
   });
 
   it('round trips the Explore query and current anchor through the context chip Inspect link', async () => {
     const shell = mount(
-      `/explore?archetype=flexible&min-tier=A&page_size=1&offset=2&selected=${selectedId}`,
+      `/find?archetype=flexible&min-tier=A&page_size=1&offset=2&selected=${selectedId}`,
       { anchor },
     );
     const chip = await screen.findByTestId('selected-system-context');
-    const link = within(chip).getByRole('link', { name: 'Inspect' });
+    const link = within(chip).getByRole('link', { name: 'System' });
     const origin = navigation.page.url.searchParams.toString();
     const destination = new URL(
       link.getAttribute('href')!,
       navigation.page.url,
     );
-    expect(destination.pathname).toBe('/inspect');
+    expect(destination.pathname).toBe('/system');
     expect(destination.searchParams.get('from')).toBe(origin);
     expect(destination.searchParams.get('system')).toBe(selectedId);
     const currentAnchor = { ...anchor, x: 99 };

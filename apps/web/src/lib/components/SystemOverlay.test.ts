@@ -27,7 +27,7 @@ import SystemOverlayTestHost from './SystemOverlayTestHost.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/explore?system=42&view=cards#section'),
+    url: new URL('http://localhost/find?system=42&view=cards#section'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
@@ -68,7 +68,7 @@ beforeEach(() => {
     url: {
       configurable: true,
       writable: true,
-      value: new URL('http://localhost/explore?system=42&view=cards#section'),
+      value: new URL('http://localhost/find?system=42&view=cards#section'),
     },
     state: { configurable: true, writable: true, value: {} },
   });
@@ -134,7 +134,7 @@ describe('SystemOverlay', () => {
 
     await fireEvent.keyDown(window, { key: 'Escape' });
 
-    expect(mockedGoto).toHaveBeenCalledWith('/explore?view=cards#section', {
+    expect(mockedGoto).toHaveBeenCalledWith('/find?view=cards#section', {
       replaceState: true,
       state: mockedPage.state,
       keepFocus: true,
@@ -172,7 +172,7 @@ describe('SystemOverlay', () => {
     await fireEvent.keyDown(trigger, { key: 'Escape' });
 
     expect(mockedGoto).toHaveBeenCalledOnce();
-    expect(mockedGoto).toHaveBeenCalledWith('/explore?view=cards#section', {
+    expect(mockedGoto).toHaveBeenCalledWith('/find?view=cards#section', {
       replaceState: true,
       state: mockedPage.state,
       keepFocus: true,
@@ -206,7 +206,7 @@ describe('SystemOverlay', () => {
 
   it('carries the originating query and anchor into canonical Inspect', async () => {
     mockedPage.url = new URL(
-      'http://localhost/explore?archetype=manufacturing_hub&min-tier=A&page_size=1&offset=2&selected=24&system=42',
+      'http://localhost/find?archetype=manufacturing_hub&min-tier=A&page_size=1&offset=2&selected=24&system=42',
     );
     mockedPage.state = {
       anchor: {
@@ -218,9 +218,9 @@ describe('SystemOverlay', () => {
       },
     };
     render(SystemOverlayTestHost, { props: { id64: '42' as Id64 } });
-    const link = screen.getByRole('link', { name: 'Open canonical Inspect' });
+    const link = screen.getByRole('link', { name: 'Open System' });
     const destination = new URL(link.getAttribute('href')!, mockedPage.url);
-    expect(destination.pathname).toBe('/inspect');
+    expect(destination.pathname).toBe('/system');
     expect(destination.searchParams.get('system')).toBe('42');
     expect(destination.searchParams.get('from')).toBe(
       mockedPage.url.searchParams.toString(),
@@ -275,7 +275,7 @@ describe('SystemOverlay', () => {
     render(ExploreWorkspaceTestHost, {
       initialPage: {
         url: new URL(
-          'http://localhost/explore?selected=24&by=economy&view=cards#section',
+          'http://localhost/find?selected=24&by=economy&view=cards#section',
         ),
         state,
       },
@@ -332,7 +332,7 @@ describe('SystemOverlay', () => {
     overlay.unmount();
 
     expect(mockedGoto).toHaveBeenLastCalledWith(
-      '/explore?selected=24&by=economy&view=cards&near=24#section',
+      '/find?selected=24&by=economy&view=cards&near=24#section',
       {
         replaceState: true,
         state: { ...state, finderRequested: false },

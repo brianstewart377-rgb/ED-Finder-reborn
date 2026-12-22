@@ -186,18 +186,17 @@ describe('What a visitor does', () => {
           .toArray()
           .map((link) => [link.textContent?.trim(), link.getAttribute('href')]),
       ).to.deep.equal([
-        ['Explore', '/explore?by=economy'],
+        ['Find', '/find?by=economy'],
         ['Map', '/map'],
-        ['Inspect', '/inspect'],
-        ['Plan', '/plan'],
-        ['Haul', '/haul'],
+        ['System', '/system'],
+        ['Build', '/build'],
         ['Exobiology', '/exobiology'],
       ]);
     });
     cy.get('a.journey-step').then(($steps) => {
       expect(
         $steps.toArray().map((step) => step.getAttribute('href')),
-      ).to.deep.equal(['/explore?by=economy', '/inspect', '/plan']);
+      ).to.deep.equal(['/find?by=economy', '/system', '/build']);
     });
     // The search box on the home page leads into Find by economy, with an
     // economy to choose beside the system.
@@ -216,8 +215,8 @@ describe('What a visitor does', () => {
         'Tourism',
       ]);
     });
-    cy.contains('a', 'Or open Explore without a reference system').click();
-    cy.location('pathname').should('eq', '/explore');
+    cy.contains('a', 'Or open Find without a reference system').click();
+    cy.location('pathname').should('eq', '/find');
     cy.location('search').should('eq', '?by=economy');
     cy.get('#finder-title').should('be.visible');
     cy.contains('label', 'Economy').find('select').should('have.value', '');
@@ -226,13 +225,77 @@ describe('What a visitor does', () => {
     );
   });
 
+  it('opens a page by the address it used to have, and goes back in one press', () => {
+    theSystemsPageAnswers();
+    visit('/');
+    cy.contains('h1', 'Find your next').should('be.visible');
+    cy.window().then((win) =>
+      win.location.assign(`/inspect?tab=stations&system=${LP_634_1}`),
+    );
+    cy.contains('h1', 'LP 634-1');
+    cy.location('pathname').should('eq', '/system');
+    cy.location('search').should('eq', `?tab=stations&system=${LP_634_1}`);
+    cy.go('back');
+    cy.contains('h1', 'Find your next').should('be.visible');
+    cy.location('pathname').should('eq', '/');
+
+    // What stood behind the # comes along: the oldest links kept the system
+    // there, and it is read on the new page.
+    cy.window().then((win) =>
+      win.location.assign(`/plan?tab=bodies#system/${LP_634_1}`),
+    );
+    cy.contains('h1', 'LP 634-1');
+    cy.location('pathname').should('eq', '/system');
+    cy.location('search').should('eq', `?tab=bodies&system=${LP_634_1}`);
+    cy.location('hash').should('eq', '');
+  });
+
+  it('opens Build on a phone: five menu items in one row, and Plan first', () => {
+    cy.viewport(390, 844);
+    visit('/');
+    cy.contains('header nav a', 'Build').click();
+    cy.location('pathname').should('eq', '/build');
+    cy.contains('header nav a', 'Build').should(
+      'have.attr',
+      'aria-current',
+      'page',
+    );
+    cy.get('header nav a').should(($links) => {
+      const boxes = [...$links].map((link) => link.getBoundingClientRect());
+      expect(boxes.length, 'menu items').to.equal(5);
+      expect(
+        new Set(boxes.map((box) => Math.round(box.top))).size,
+        'rows',
+      ).to.equal(1);
+      expect(boxes[0].left, 'left edge').to.be.at.least(0);
+      expect(boxes[4].right, 'right edge').to.be.at.most(390);
+    });
+    cy.contains('h1', 'Colony planner').should('be.visible');
+    cy.get('nav[aria-label="Plan or Haul"] a[aria-current=page]').should(
+      'have.text',
+      'Plan',
+    );
+    cy.window().then((win) =>
+      expect(
+        win.document.documentElement.scrollWidth,
+        'page width',
+      ).to.be.at.most(390),
+    );
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.contains('nav[aria-label="Plan or Haul"] a', 'Haul').click();
+    cy.location('pathname').should('eq', '/build/haul');
+    cy.contains('h2', 'Sign in to see your builds').should('be.visible');
+    cy.checkA11y();
+  });
+
   it('opens one of the systems found, and reads its bodies and stations', () => {
     findByEconomyAnswers();
     suggestionsForSol();
     theSystemsPageAnswers();
     // With no economy, Find first shows the systems with the most room to
     // build, then the systems near the one chosen.
-    visit('/explore?page_size=10&by=economy');
+    visit('/find?page_size=10&by=economy');
     cy.wait('@economy');
     shutTheGuide();
     cy.contains('h2', 'Most room to build').should('be.visible');
@@ -242,10 +305,10 @@ describe('What a visitor does', () => {
 
     cy.get(`li[data-system-result="${LP_634_1}"]`).within(() => {
       cy.contains('strong', 'LP 634-1');
-      cy.get('a[aria-label="Inspect LP 634-1"]').click();
+      cy.get('a[aria-label="System LP 634-1"]').click();
     });
 
-    cy.location('pathname').should('eq', '/inspect');
+    cy.location('pathname').should('eq', '/system');
     cy.location('search').should('contain', `system=${LP_634_1}`);
     cy.get('h1').should('contain.text', 'LP 634-1');
     cy.contains(`ID64 ${LP_634_1}`);
@@ -313,11 +376,11 @@ describe('What a visitor does', () => {
       'be.visible',
     );
 
-    // And the way back leads to the same search, not to an empty Explore;
+    // And the way back leads to the same search, not to an empty Find;
     // the other way searches near LP 634-1 instead.
     cy.contains('a', 'Back to results')
       .should('have.attr', 'href')
-      .and('match', /^\/explore\?/u)
+      .and('match', /^\/find\?/u)
       .and('contain', `near=${SOL}`);
     cy.contains('a', 'Search near this system')
       .should('have.attr', 'href')
@@ -334,7 +397,7 @@ describe('What a visitor does', () => {
       headers: { 'retry-after': '2' },
       body: { detail: 'Server busy, try again shortly' },
     }).as('economy');
-    visit('/explore?by=economy');
+    visit('/find?by=economy');
     searchNearSol();
     cy.wait('@economy');
 
@@ -357,7 +420,7 @@ describe('What a visitor does', () => {
     cy.intercept('GET', `/api/v1/systems/${HD_52057}`, {
       fixture: 'journeys/hd-52057-system.json',
     }).as('chosen');
-    visit('/explore?page_size=10&by=economy&economy=Refinery');
+    visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
 
     cy.contains('h2', 'Best for Refinery').should('be.visible');
@@ -446,7 +509,7 @@ describe('What a visitor does', () => {
       cy.contains('either it has none, or nobody has scanned it');
       cy.contains('look for the flag in the system map');
       cy.contains('a', 'Show on map');
-      cy.contains('a', 'Inspect');
+      cy.contains('a', 'System');
     });
     cy.get('body').type('{esc}');
     cy.get('[role=dialog]').should('not.exist');
@@ -456,7 +519,7 @@ describe('What a visitor does', () => {
   it('finds an economy near a system, strongest first and then purest first', () => {
     findByEconomyAnswers();
     suggestionsForSol();
-    visit('/explore?page_size=10&by=economy&economy=Refinery');
+    visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
     shutTheGuide();
     searchNearSol();
@@ -513,7 +576,7 @@ describe('What a visitor does', () => {
       headers: { 'retry-after': '2' },
       body: { detail: 'Server busy, try again shortly' },
     });
-    visit('/explore?page_size=10&by=economy');
+    visit('/find?page_size=10&by=economy');
     cy.wait('@economy');
     shutTheGuide();
     searchNearSol();
@@ -572,7 +635,7 @@ describe('What a visitor does', () => {
         cy.viewport(1440, 900);
 
         cy.contains('a', 'Back to results').click();
-        cy.location('pathname').should('eq', '/explore');
+        cy.location('pathname').should('eq', '/find');
         cy.get(`li[data-system-result="${id64}"]`)
           .should('have.class', 'selected')
           .contains('a', 'Show on map')
@@ -588,7 +651,7 @@ describe('What a visitor does', () => {
   it('finds one body for two economies together', () => {
     findByEconomyAnswers();
     suggestionsForSol();
-    visit('/explore?page_size=10&by=economy&economy=Refinery');
+    visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
     shutTheGuide();
     searchNearSol();
@@ -660,7 +723,7 @@ describe('What a visitor does', () => {
     cy.intercept('POST', '/api/v1/plan/evaluate', {
       fixture: 'journeys/lp-634-1/plan-port-start.json',
     });
-    visit(`/plan?system=${LP_634_1}`);
+    visit(`/build/plan?system=${LP_634_1}`);
 
     cy.contains('h1', 'LP 634-1');
     // One command bar under the title: Build order, Built so far / Whole plan built
@@ -858,7 +921,10 @@ function aMemberOpensHaul(): void {
   });
   // Only the date is held: the page's own timers run as usual.
   cy.clock(AN_HOUR_AFTER, ['Date']);
+  // The address Haul had until December 2026, which every member's EDMC
+  // plugin still opens.
   cy.visit('/haul', { onBeforeLoad: withoutGraphics });
+  cy.location('pathname').should('eq', '/build/haul');
   cy.wait('@haul');
   cy.get('[data-testid=haul-table]').should('be.visible');
 }
@@ -891,7 +957,7 @@ describe('What a member does on the Haul page', () => {
         Math.round(head.getBoundingClientRect().top),
       );
       expect(new Set(tops).size, 'heading rows').to.equal(1);
-      // Good, Still needed, a carrier each, Still to buy. (No ship's hold
+      // Good, Still to deliver, a carrier each, Still to buy. (No ship's hold
       // is known in this answer, so there is no column for it.)
       expect($heads.length, 'columns').to.equal(5);
     });
@@ -1383,7 +1449,7 @@ function aMemberOpensThePlan(
     request.reply({ sites: sites() }),
   ).as('sites');
   cy.clock(AN_HOUR_AFTER, ['Date']);
-  visit(`/plan?system=${LP_634_1}`);
+  visit(`/build/plan?system=${LP_634_1}`);
   cy.contains('h1', 'LP 634-1');
   cy.wait('@sites');
 }
@@ -1599,6 +1665,50 @@ describe('What a member does on the Plan page', () => {
         'questions the page asked that this journey has no answer for',
       ).to.deep.equal([]),
     );
+  });
+
+  it('goes from the plan to Haul and back, on the same system both ways', () => {
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const [newest, older] = answer.builds;
+      aMemberOpensThePlan(() => []);
+      // The older of the two builds is put in this system: Haul would open on
+      // the other one's if it were not told.
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+        ...answer,
+        builds: [
+          newest,
+          { ...older, system_id64: LP_634_1, system_name: 'LP 634-1' },
+        ],
+      });
+      cy.intercept('GET', '/api/v1/plugin/keys', { body: [] });
+      cy.intercept('GET', '/api/v1/haul/carrier-link', {
+        fixture: 'journeys/haul/carrier-link.json',
+      });
+      const choice = (name: string) =>
+        cy.contains('nav[aria-label="Plan or Haul"] a', name);
+
+      choice('Haul').click();
+      cy.location('pathname').should('eq', '/build/haul');
+      cy.get('[data-testid=haul-system-select]').should('have.value', LP_634_1);
+      choice('Haul').should('have.attr', 'aria-current', 'page');
+      choice('Plan').click();
+      cy.contains('h1', 'LP 634-1');
+      cy.location('pathname').should('eq', '/build/plan');
+      cy.location('search').should('eq', `?system=${LP_634_1}`);
+
+      // Another system, chosen in Haul, is the one Plan would open. Choosing
+      // it is not a step in the history: back is the plan just left.
+      choice('Haul').click();
+      cy.get('[data-testid=haul-system-select]').select(newest.system_id64);
+      cy.location('search').should('eq', `?system=${newest.system_id64}`);
+      choice('Plan').should(
+        'have.attr',
+        'href',
+        `/build/plan?system=${newest.system_id64}`,
+      );
+      cy.go('back');
+      cy.contains('h1', 'LP 634-1');
+    });
   });
 
   it('plans a port, places it in the game, and says on its card which site it is with "Docked? Build it"', () => {

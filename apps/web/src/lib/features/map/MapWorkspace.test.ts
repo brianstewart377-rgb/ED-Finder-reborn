@@ -69,7 +69,7 @@ const ANSWER = recorded('refinery-near-sol');
 const ROWS = ANSWER.results;
 const THIRD = ROWS[2];
 const SOL = { id64: SOL_REFERENCE.id64, name: 'Sol', x: 0, y: 0, z: 0 };
-const NEAR_SOL = `/explore?page_size=10&by=economy&economy=Refinery&near=${SOL.id64}`;
+const NEAR_SOL = `/find?page_size=10&by=economy&economy=Refinery&near=${SOL.id64}`;
 // The live site's real answer for the 30 ly box around Sol on 13 Nov 2026
 // (see the fixture's own note), as the API client hands it on.
 const SOL_BOX: api.CatalogueViewportResponse = {
@@ -433,7 +433,7 @@ describe('Find’s results on the map, and back', () => {
     'not json',
     '{}',
     '{"pathname":"//elsewhere.test/","search":"","title":"x","systems":[]}',
-    '{"pathname":"/explore","search":"","title":"x","systems":[{"id64":"1"}]}',
+    '{"pathname":"/find","search":"","title":"x","systems":[{"id64":"1"}]}',
   ])(
     'opens as if there were none where the tab holds rubbish: %s',
     async (raw) => {
@@ -546,7 +546,7 @@ describe('the Map tab by itself', () => {
     first.land();
     await tick();
     first.playerMovesTo({ cursor: [100, 20, 300], distance: 400, yaw: 25 });
-    await mockedGoto('/explore?by=economy');
+    await mockedGoto('/find?by=economy');
     expect(first.disposed).toBe(true);
     back();
     const second = await theMap(1);
@@ -571,7 +571,7 @@ describe('the Map tab by itself', () => {
     const shown = await card('Sol');
     expect(
       within(shown).getByRole('link', { name: 'System page' }),
-    ).toHaveAttribute('href', `/inspect?system=${SOL.id64}`);
+    ).toHaveAttribute('href', `/system?system=${SOL.id64}`);
     expect(screen.getByRole('button', { name: 'Whole galaxy' })).toBeDisabled();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
   });
@@ -645,11 +645,11 @@ describe('the card of a system pressed on the map', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['System page', `/inspect?system=${ALPHA.id64}`],
-      ['Plan here', `/plan?system=${ALPHA.id64}`],
+      ['System page', `/system?system=${ALPHA.id64}`],
+      ['Plan here', `/build/plan?system=${ALPHA.id64}`],
       [
         'Find near here',
-        `/explore?by=economy&near=${ALPHA.id64}&selected=${ALPHA.id64}`,
+        `/find?by=economy&near=${ALPHA.id64}&selected=${ALPHA.id64}`,
       ],
     ]);
   });
