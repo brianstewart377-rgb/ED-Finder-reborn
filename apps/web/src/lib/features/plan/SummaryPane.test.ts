@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/svelte';
 import axe from 'axe-core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   PlanBodiesV1,
   PlanCargoV1,
@@ -23,6 +23,7 @@ import SummaryPane from './SummaryPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
 import realPlan from './__fixtures__/plan-propose-real.json';
 import realCheck from './__fixtures__/plan-stats-real.json';
+import weightedCheck from './__fixtures__/plan-stats-weighted-real.json';
 import changedPlans from './__fixtures__/plan-attention-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { resolvePlanLocations } from './locations';
@@ -270,6 +271,112 @@ describe('system stats', () => {
 
   it('can be read with assistive technology', async () => {
     withRealCheck(realEvaluation(), 'after_plan');
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
+  });
+});
+
+describe('the experimental weighting of the system stats', () => {
+  const STORED = 'ed-finder:plan-stats-weighting:v1';
+  const NAME = 'Apply the first-port bonus and later-build reduction';
+  const PLAIN = [`${MINUS}6`, '+133', '+117', '+95', '+81'];
+  // The route's own answer, whose figures are checked in
+  // tests/test_plan_stats.py.
+  const WEIGHTED = [`${MINUS}5.4`, '+101.1', '+87.75', '+76', '+74.4'];
+  const WEIGHTED_NOW = [`${MINUS}3.6`, '+52.35', '+33', '+22.4', '+34.8'];
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+  function weightedEvaluation(): PlanEvaluationV1 {
+    return {
+      ...realEvaluation(),
+      stats_weighted: structuredClone(weightedCheck.stats_weighted),
+    };
+  }
+  const shown = (container: HTMLElement) =>
+    statRows(container).map((row) => row.shown);
+  const note = (container: HTMLElement) =>
+    container
+      .querySelector('[data-plan-stats-note]')!
+      .textContent!.replace(/\s+/gu, ' ')
+      .trim();
+
+  it('is on by default, marked Experimental, and says what is not confirmed', async () => {
+    const { container, rerender } = withRealCheck(
+      weightedEvaluation(),
+      'after_plan',
+    );
+    const box = screen.getByRole('checkbox', { name: NAME });
+    expect(box).toBeChecked();
+    expect(screen.getByText('Experimental')).toBeVisible();
+    expect(box).toHaveAccessibleDescription(
+      "Experimental The percentages are Frontier's, but which build counts as the first is not confirmed. Here it is the first one counted in the build order, of any kind.",
+    );
+    expect(shown(container)).toEqual(WEIGHTED);
+    await rerender({ view: 'now' });
+    expect(shown(container)).toEqual(WEIGHTED_NOW);
+    expect(localStorage.getItem(STORED)).toBeNull();
+  });
+
+  it('switches the figures, the bars and the note between the two answers', async () => {
+    const { container } = withRealCheck(weightedEvaluation(), 'after_plan');
+    const box = screen.getByRole('checkbox', { name: NAME });
+    const width = () => parseFloat(statRows(container)[1].bar!.width);
+    expect(width()).toBeCloseTo(
+      (weightedCheck.stats_weighted.after_plan.tech_level / 133) * 100,
+    );
+    expect(note(container)).toBe(
+      "Each build's figures with its percentage applied, then added up. A build's own card shows its figures without it. They are from the facility data sheet (Colonization Construction v3, by DaftMav). Population and the system score are not worked out yet.",
+    );
+    await fireEvent.click(box);
+    expect(box).not.toBeChecked();
+    expect(shown(container)).toEqual(PLAIN);
+    expect(width()).toBe(100);
+    expect(note(container)).toBe(
+      "Each build's figures added up, from the facility data sheet (Colonization Construction v3, by DaftMav). Population and the system score are not worked out yet.",
+    );
+    await fireEvent.click(box);
+    expect(shown(container)).toEqual(WEIGHTED);
+  });
+
+  it('remembers the choice in this browser', async () => {
+    const first = withRealCheck(weightedEvaluation(), 'after_plan');
+    await fireEvent.click(screen.getByRole('checkbox', { name: NAME }));
+    expect(localStorage.getItem(STORED)).toBe('off');
+    first.unmount();
+    const second = withRealCheck(weightedEvaluation(), 'after_plan');
+    const box = screen.getByRole('checkbox', { name: NAME });
+    expect(box).not.toBeChecked();
+    expect(shown(second.container)).toEqual(PLAIN);
+    await fireEvent.click(box);
+    expect(localStorage.getItem(STORED)).toBe('on');
+  });
+
+  it('starts from what the browser holds, and is on where that is not a choice', () => {
+    localStorage.setItem(STORED, 'off');
+    const { container, unmount } = withRealCheck(
+      weightedEvaluation(),
+      'after_plan',
+    );
+    expect(shown(container)).toEqual(PLAIN);
+    unmount();
+    localStorage.setItem(STORED, 'perhaps');
+    withRealCheck(weightedEvaluation(), 'after_plan');
+    expect(screen.getByRole('checkbox', { name: NAME })).toBeChecked();
+  });
+
+  it('shows the plain sums and no choice when the check sends no weighted ones', () => {
+    // As an older release does, though the choice is on.
+    const { container } = withRealCheck(realEvaluation(), 'after_plan');
+    expect(shown(container)).toEqual(PLAIN);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText('Experimental')).toBeNull();
+    expect(note(container)).toMatch(/^Each build's figures added up, from/);
+  });
+
+  it('has no accessibility problems, on or off', async () => {
+    withRealCheck(weightedEvaluation(), 'after_plan');
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
+    await fireEvent.click(screen.getByRole('checkbox', { name: NAME }));
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 });

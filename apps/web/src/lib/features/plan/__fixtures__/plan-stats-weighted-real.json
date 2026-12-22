@@ -1,0 +1,35 @@
+{
+  "source": "The two parts about the system's stats in the answer of Plan's own check (POST /api/v1/plan/evaluate, the route in apps/api/src/routers/plan.py, run locally on 22 December 2026) to the request in plan-propose-real.json (request.plan), the same real plan as plan-stats-real.json. That recording is older than the experimental weighting and has no stats_weighted; its stats are the same as these.",
+  "stats": {
+    "now": {
+      "security": -4.0,
+      "tech_level": 68.0,
+      "wealth": 44.0,
+      "standard_of_living": 28.0,
+      "development_level": 37.0
+    },
+    "after_plan": {
+      "security": -6.0,
+      "tech_level": 133.0,
+      "wealth": 117.0,
+      "standard_of_living": 95.0,
+      "development_level": 81.0
+    }
+  },
+  "stats_weighted": {
+    "now": {
+      "security": -3.6,
+      "tech_level": 52.35,
+      "wealth": 33.0,
+      "standard_of_living": 22.4,
+      "development_level": 34.8
+    },
+    "after_plan": {
+      "security": -5.4,
+      "tech_level": 101.1,
+      "wealth": 87.75,
+      "standard_of_living": 76.0,
+      "development_level": 74.4
+    }
+  }
+}

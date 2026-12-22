@@ -8,6 +8,7 @@ import {
   planChartsCodec,
   planHideEmptyBodiesCodec,
   planSchematicCodec,
+  planStatsWeightingCodec,
   planSystemViewCodec,
   exobiologyCodec,
   expansionPlansCodec,
@@ -175,6 +176,17 @@ export const exobiology = createPersistedStore<ExobiologyChoices>({
   key: PERSISTENCE_KEYS.exobiology,
   initial: () => ({ jumpRange: '', distance: null, marks: {} }),
   codec: exobiologyCodec,
+  crossTab: CROSS_TAB,
+});
+/**
+ * Whether Plan's Summary shows the system's stats with the experimental
+ * weighting of the first port and of later builds. On until this browser
+ * turns it off, as on Raven Colonial.
+ */
+export const planStatsWeighting = createPersistedStore({
+  key: PERSISTENCE_KEYS.planStatsWeighting,
+  initial: () => 'on',
+  codec: planStatsWeightingCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

@@ -12,6 +12,7 @@
   import { locationLabel, type PlannerLocation } from './locations';
   import { attentionCount, attentionItems } from './attention';
   import { facilityName } from './facility-names';
+  import { planStatsWeighting } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
   import { signedPoints } from './header';
   import {
@@ -77,9 +78,23 @@
     joined?: JoinedSites;
   } = $props();
   const totals = $derived(evaluation?.[view]);
-  // An older API sends no stats; then the block is not shown.
-  const stats = $derived(evaluation?.stats?.[view]);
-  const scale = $derived(evaluation?.stats ? statScale(evaluation.stats) : 0);
+  // Whether the experimental weighting is applied: this browser's choice.
+  planStatsWeighting.hydrate();
+  const weightedStats = $derived(evaluation?.stats_weighted ?? null);
+  const weightingOn = $derived(
+    !!weightedStats && $planStatsWeighting.value !== 'off',
+  );
+  // An older API sends no stats; then the block is not shown. One that sends
+  // no weighted answer has the plain sums shown, with no choice.
+  const stats = $derived(
+    evaluation?.stats &&
+      (weightingOn && weightedStats ? weightedStats : evaluation.stats)[view],
+  );
+  const scale = $derived(
+    evaluation?.stats
+      ? statScale(evaluation.stats, ...(weightedStats ? [weightedStats] : []))
+      : 0,
+  );
   const attention = $derived(
     attentionItems({ model, bodies, facilities, evaluation, view, systemName }),
   );
@@ -231,10 +246,39 @@
               </div>
             {/each}
           </dl>
-          <p class="plan-muted">
-            Each build's figures added up, from the facility data sheet
-            (Colonization Construction v3, by DaftMav). Population and the
-            system score are not worked out yet.
+          {#if weightedStats}<div class="stats-weighting">
+              <div class="stats-weighting-choice">
+                <label
+                  ><input
+                    type="checkbox"
+                    checked={weightingOn}
+                    aria-describedby="plan-weighting-mark plan-weighting-note"
+                    data-plan-stats-weighting
+                    onchange={(event) =>
+                      planStatsWeighting.set(
+                        event.currentTarget.checked ? 'on' : 'off',
+                      )}
+                  />
+                  <span
+                    >Apply the first-port bonus and later-build reduction</span
+                  ></label
+                >
+                <span id="plan-weighting-mark" class="experimental-mark"
+                  >Experimental</span
+                >
+              </div>
+              <p id="plan-weighting-note" class="plan-muted">
+                The percentages are Frontier's, but which build counts as the
+                first is not confirmed. Here it is the first one counted in the
+                build order, of any kind.
+              </p>
+            </div>{/if}
+          <p class="plan-muted" data-plan-stats-note>
+            {#if weightingOn}Each build's figures with its percentage applied,
+              then added up. A build's own card shows its figures without it.
+              They are{:else}Each build's figures added up,{/if} from the facility
+            data sheet (Colonization Construction v3, by DaftMav). Population and
+            the system score are not worked out yet.
           </p>
         </div>{/if}
     {:else if model.sites.length}<p class="plan-empty">
@@ -498,6 +542,43 @@
   .plan-stats p {
     margin: 0;
     font-size: 0.75rem;
+  }
+  /* The experimental weighting: a small choice under the figures it changes. */
+  .stats-weighting {
+    margin: 0.5rem 0;
+  }
+  .stats-weighting-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    margin-bottom: 0.2rem;
+  }
+  .stats-weighting label {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    min-height: 1.5rem;
+    font-size: 0.8rem;
+    line-height: 1.3;
+    cursor: pointer;
+  }
+  .stats-weighting input {
+    flex: none;
+    width: 1rem;
+    min-height: 0;
+    height: 1rem;
+    margin: 0.05rem 0 0;
+    padding: 0;
+    accent-color: var(--neon);
+  }
+  .experimental-mark {
+    border: 1px solid var(--warn);
+    border-radius: var(--radius-pill);
+    padding: 0 0.45rem;
+    color: var(--warn);
+    font-size: 0.7rem;
+    line-height: 1.5;
   }
   /* System unlocks and the haul: small type, like the stats above them. */
   .summary-extras {

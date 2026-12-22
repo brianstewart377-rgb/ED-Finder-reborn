@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanEvaluationV1 } from '$lib/api';
 import real from './__fixtures__/plan-stats-real.json';
+import weighted from './__fixtures__/plan-stats-weighted-real.json';
 import {
   STAT_ROWS,
   signedStat,
@@ -20,14 +21,17 @@ describe('how a system stat is written', () => {
     expect(signedStat(-0)).toBe('0');
   });
 
-  it('gives one decimal place only when a figure is not whole', () => {
+  it('gives decimal places only when a figure is not whole, and two at most', () => {
     // How a number is written, not a figure of the game's.
     expect(signedStat(2.5)).toBe('+2.5');
-    expect(signedStat(-12.25)).toBe('\u221212.3');
-    expect(signedStat(12.25)).toBe('+12.3');
-    expect(signedStat(3.04)).toBe('+3');
-    expect(signedStat(-0.04)).toBe('0');
-    expect(statDirection(-0.04)).toBeNull();
+    expect(signedStat(-12.25)).toBe('\u221212.25');
+    expect(signedStat(12.25)).toBe('+12.25');
+    expect(signedStat(0.125)).toBe('+0.13');
+    expect(signedStat(-0.125)).toBe('\u22120.13');
+    expect(signedStat(3.004)).toBe('+3');
+    expect(signedStat(-0.004)).toBe('0');
+    expect(statDirection(-0.004)).toBeNull();
+    expect(statDirection(-0.05)).toBe('minus');
   });
 });
 
@@ -59,6 +63,12 @@ describe('the bars of the system stats', () => {
     );
     expect(statDirection(stats.after_plan.security)).toBe('minus');
     expect(statDirection(stats.after_plan.wealth)).toBe('plus');
+  });
+
+  it('keeps the same scale with the weighting on and off', () => {
+    // The largest of the two answers together is still the plain 133.
+    expect(statScale(weighted.stats, weighted.stats_weighted)).toBe(133);
+    expect(statScale(weighted.stats_weighted)).toBeLessThan(133);
   });
 
   it('draws no bar at all where every figure is 0', () => {
