@@ -172,7 +172,7 @@ def test_a_build_is_listed_under_the_claimer_though_the_other_commander_hauls(bo
     assert [(one["market_id"], one["journal_fid"]) for one in page["builds"]] == [(ship, MY_FID)]
     # Plan is given the other site too, in a system nobody on the account claimed: whoever docked.
     assert {one["market_id"]: one["journal_fid"] for one in sites["sites"]} == {ship: MY_FID, site: SECOND_FID}
-    assert sites["claims"] == [{"system_id64": str(CLAIMED), "journal_fid": MY_FID}]
+    assert [(one["system_id64"], one["journal_fid"]) for one in sites["claims"]] == [(str(CLAIMED), MY_FID)]
     assert [one["journal_fids"] for one in map_["colonies"]] == [[MY_FID]]
     # With the claimer not known it is nobody's, not the hauler's.
     assert [one["journal_fid"] for one in page_unknown["builds"]] == [None]
