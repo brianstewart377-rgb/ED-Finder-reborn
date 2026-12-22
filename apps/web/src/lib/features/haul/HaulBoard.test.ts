@@ -21,6 +21,7 @@ import { auth, type AuthState } from '$lib/auth/auth';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { CONSENT_LINE } from './carrier-link';
 import { tripsText } from './haul';
+import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
@@ -336,15 +337,42 @@ describe('the Haul page', () => {
     );
   });
 
+  it('says at the top how far along and how much is left, for all builds and then for one', async () => {
+    const answer = journey as unknown as HaulAnswer;
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    render(HaulBoard);
+    const now = await screen.findByTestId('haul-now');
+    expect(now).toHaveTextContent('57% done');
+    expect(now).toHaveTextContent(
+      `Still to buy ${answer.together.to_buy_t.toLocaleString()} t`,
+    );
+    expect(now).toHaveTextContent('540 t is on your carriers');
+    const [build] = answer.builds;
+    await showSystemOf(build);
+    await fireEvent.click(screen.getByTestId(`haul-build-${build.market_id}`));
+    expect(now).toHaveTextContent(`${build.site_name}, ${build.system_name}`);
+    expect(now).toHaveTextContent('24% done');
+    expect(
+      screen.getByRole('region', { name: `Goods for ${build.site_name}` }),
+    ).toContainElement(screen.getByTestId('haul-table'));
+    // Each good says how much of it is there, for its bar.
+    const steel = build.needs.goods.find((good) => good.symbol === 'steel')!;
+    expect(screen.getByRole('rowheader', { name: 'Steel' })).toHaveAttribute(
+      'title',
+      `${steel.provided.toLocaleString()} t of ${steel.required.toLocaleString()} t delivered`,
+    );
+  });
+
   it('has a cart button for where to buy at the top, for the builds being counted, with no build chosen', async () => {
     const answer = oneRecentOneOld();
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     await screen.findByTestId('haul-table');
     const button = screen.getByTestId('haul-where-open');
-    // It sits in the bar with Refresh, not among the goods, and has the cart.
+    // It sits in the bar at the top, not among the goods, and has the cart.
+    expect(button.closest('.haul-bar')).not.toBeNull();
     expect(button.closest('.haul-bar')).toBe(
-      screen.getByTestId('haul-refresh').closest('.haul-bar'),
+      screen.getByTestId('haul-fit-open').closest('.haul-bar'),
     );
     expect(button.querySelector('svg')).not.toBeNull();
     expect(button).toHaveTextContent('Where to buy');

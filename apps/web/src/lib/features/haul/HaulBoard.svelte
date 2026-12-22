@@ -5,7 +5,7 @@
   // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
@@ -24,6 +24,11 @@
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import BigNumber from '$lib/components/kit/BigNumber.svelte';
+  import Gauge from '$lib/components/kit/Gauge.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
+  import Panel from '$lib/components/kit/Panel.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
@@ -57,6 +62,7 @@
     pluginLine,
     saveChoices,
     saveSystemKey,
+    shareDelivered,
     showsCarrier,
     siteType,
     STALE_AFTER_DAYS,
@@ -78,11 +84,14 @@
 
   let {
     system = null,
+    switches,
     onpick,
   }: {
     /** The system number from the address (?system=), when there is one: the
      * system the page opens on instead of the one chosen last time. */
     system?: string | null;
+    /** The page's own switches, in its header: Plan | Haul. */
+    switches?: Snippet;
     /** Called when the member chooses another system. */
     onpick?: (system: string) => void;
   } = $props();
@@ -115,7 +124,6 @@
   // Carrier button, which the panel gives the focus back to.
   let link = $state<CarrierLinkAnswer | null>(null);
   let linkFailed = $state(false);
-  let carrierButton = $state<HTMLButtonElement>();
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   // A system named in the address (Plan's "Open Haul" link) comes first.
@@ -195,6 +203,27 @@
   );
   const loadTable = $derived(
     loadBuilds.length > 0 ? togetherTable(loadBuilds) : null,
+  );
+  // How far along what is being looked at is, as a whole percentage: the
+  // game's own share for one build; for the builds being counted, the tonnes
+  // delivered out of all they ask for.
+  const done = $derived(
+    chosenBuild
+      ? percentDone(chosenBuild.progress)
+      : table
+        ? shareDelivered(table)
+        : null,
+  );
+  const goodsTitle = $derived(
+    chosenBuild
+      ? `Goods for ${buildNames(chosenBuild).site}`
+      : counted.length === 1
+        ? 'Goods for 1 build'
+        : `Goods for ${counted.length} builds`,
+  );
+  const aboardT = $derived(table ? table.left_t - table.to_buy_t : 0);
+  const carrierWord = $derived(
+    splitCarriers.length > 1 ? 'carriers' : 'carrier',
   );
   const whereTitle = $derived(
     chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
@@ -399,6 +428,78 @@
   });
 </script>
 
+{#snippet status()}
+  {#if $auth.authenticated && answer}
+    <div class="haul-status">
+      <span
+        class="haul-plugin"
+        class:haul-plugin-quiet={plugin.quiet}
+        data-testid="haul-plugin-line"
+        ><Term
+          label="Plugin"
+          help="When ED-Finder's plugin for EDMC last sent something. Haul only learns what happens while the game and EDMC are running."
+        />: {plugin.text}</span
+      >
+      <span data-testid="haul-hold"
+        ><Term label="Hold" help={hold.help} />: {hold.text}</span
+      >
+      <button
+        type="button"
+        class="haul-text-button"
+        onclick={() => void refresh()}
+        disabled={loading}
+        data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
+      >
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet actions()}
+  <div class="haul-bar">
+    <Key
+      class={carrier.needsYou ? 'haul-carrier-needs-you' : undefined}
+      aria-expanded={panel === 'carrier'}
+      onclick={() => (panel = 'carrier')}
+      data-testid="haul-carrier-open"
+    >
+      {#snippet icon()}<Container size={17} aria-hidden="true" />{/snippet}
+      Carrier: {carrier.text}
+    </Key>
+    <Key
+      aria-expanded={panel === 'fit'}
+      title="Which whole sites one load of a carrier could finish"
+      onclick={() => (panel = 'fit')}
+      data-testid="haul-fit-open"
+    >
+      {#snippet icon()}<PackageCheck size={17} aria-hidden="true" />{/snippet}
+      Fill a carrier
+    </Key>
+    <Key
+      kind="main"
+      aria-expanded={panel === 'where'}
+      aria-label={`Where to buy for ${whereTitle}`}
+      title={somethingToBuy
+        ? `Where to buy what ${chosenBuild ? 'this build' : 'the builds you are counting'} still need${chosenBuild ? 's' : ''}`
+        : 'Nothing is left to buy'}
+      disabled={!somethingToBuy}
+      onclick={() => {
+        loadMarkets = null;
+        panel = 'where';
+      }}
+      data-testid="haul-where-open"
+    >
+      {#snippet icon()}<ShoppingCart size={19} aria-hidden="true" />{/snippet}
+      Where to buy
+    </Key>
+  </div>
+{/snippet}
+
+<PageHeader
+  title="Haul"
+  facts={status}
+  {switches}
+  actions={$auth.authenticated && builds.length > 0 ? actions : undefined}
+/>
 {#if $auth.loading}
   <p role="status">Loading your account…</p>
 {:else if !$auth.authenticated}
@@ -420,82 +521,6 @@
     <p aria-live="polite">Loading your builds…</p>
   {/if}
 {:else}
-  <div class="haul-bar">
-    <div class="haul-status">
-      <p class="state-copy">
-        <span
-          class="haul-plugin"
-          class:haul-plugin-quiet={plugin.quiet}
-          data-testid="haul-plugin-line"
-          ><Term
-            label="Plugin"
-            help="When ED-Finder's plugin for EDMC last sent something. Haul only learns what happens while the game and EDMC are running."
-          />: {plugin.text}</span
-        >
-        <span data-testid="haul-hold"
-          ><Term label="Hold" help={hold.help} />: {hold.text}</span
-        >
-      </p>
-      {#if builds.length > 0 && answer.claims_known === false}
-        <p class="state-copy" data-testid="haul-claims-unknown">
-          This list may include other commanders' sites. To fix it, press Send
-          past journals in the plugin once.
-        </p>
-      {/if}
-    </div>
-    <div class="haul-bar-actions">
-      {#if builds.length > 0}
-        <button
-          type="button"
-          class="primary-button haul-bar-button"
-          aria-expanded={panel === 'where'}
-          aria-label={`Where to buy for ${whereTitle}`}
-          title={somethingToBuy
-            ? `Where to buy what ${chosenBuild ? 'this build' : 'the builds you are counting'} still need${chosenBuild ? 's' : ''}`
-            : 'Nothing is left to buy'}
-          disabled={!somethingToBuy}
-          onclick={() => {
-            loadMarkets = null;
-            panel = 'where';
-          }}
-          data-testid="haul-where-open"
-        >
-          <ShoppingCart size={18} aria-hidden="true" />
-          Where to buy
-        </button>
-        <button
-          type="button"
-          class="secondary-button haul-bar-button"
-          aria-expanded={panel === 'fit'}
-          title="Which whole sites one load of a carrier could finish"
-          onclick={() => (panel = 'fit')}
-          data-testid="haul-fit-open"
-        >
-          <PackageCheck size={18} aria-hidden="true" />
-          Fill a carrier
-        </button>
-        <button
-          type="button"
-          class="secondary-button haul-bar-button"
-          class:haul-carrier-needs-you={carrier.needsYou}
-          aria-expanded={panel === 'carrier'}
-          bind:this={carrierButton}
-          onclick={() => (panel = 'carrier')}
-          data-testid="haul-carrier-open"
-        >
-          <Container size={18} aria-hidden="true" />
-          Carrier: {carrier.text}
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="secondary-button"
-        onclick={() => void refresh()}
-        disabled={loading}
-        data-testid="haul-refresh">{loading ? 'Refreshing…' : 'Refresh'}</button
-      >
-    </div>
-  </div>
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
@@ -521,6 +546,93 @@
     <PluginKeysPanel />
   {:else}
     <div class="haul-layout" {@attach fitToWindow}>
+      {#if table}
+        <section
+          class="kit-panel haul-now"
+          aria-labelledby="haul-needs-heading"
+          data-testid="haul-now"
+        >
+          {#if done !== null && (chosenBuild || counted.length > 0)}
+            <Gauge value={done} max={100} text={`${done}%`} label="done" />
+          {/if}
+          <div class="haul-about">
+            <h2 id="haul-needs-heading">
+              {chosenBuild
+                ? buildTitle(chosenBuild)
+                : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
+                  text={chosenBuild.system_name}
+                />{/if}
+            </h2>
+            <p>
+              {#if chosenBuild}
+                The game's own list from your last docking there, {asOf(
+                  chosenBuild.read_at,
+                )}.
+              {:else}
+                The builds you have ticked, added up. What is on your carrier is
+                counted once.
+              {/if}
+            </p>
+            {#if table.goods.length > 0}
+              <p data-testid="haul-trips">
+                {#if ownHolds.length > 0}
+                  {#each ownHolds as one, index (index)}
+                    {@const count = tripsAtHold(table.left_t, one.hold_size_t)}
+                    {#if !isHauler(one.hold_size_t)}<span
+                        class="haul-own-trips"
+                        data-testid="haul-own-trips"
+                        >{commanderName(one)}: no trips counted yet, as only a {tonnes(
+                          one.hold_size_t,
+                        )} ship has been seen. Press Send past journals in the plugin,
+                        or fly a ship with a hold of {tonnes(HAULER_HOLD_T)} or more.{index <
+                        ownHolds.length - 1
+                          ? ' '
+                          : ''}</span
+                      >{:else if count !== null}<span
+                        class="haul-own-trips"
+                        data-testid="haul-own-trips"
+                        >Carried by {commanderName(one)} alone: about {tripsText(
+                          count,
+                        )} (hold {tonnes(one.hold_size_t)}).{index <
+                        ownHolds.length - 1
+                          ? ' '
+                          : ''}</span
+                      >{/if}
+                  {/each}
+                {:else if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
+                  About {tripsText(table.trips)} at your hold of {tonnes(
+                    answer.hold_size_t,
+                  )}.
+                {:else}
+                  To see trips, fly a cargo ship with EDMC running.
+                {/if}
+              </p>
+            {/if}
+          </div>
+          {#if table.goods.length > 0}
+            <div class="haul-numbers">
+              {#if buyColumn}
+                <BigNumber
+                  label="Still to buy"
+                  value={table.to_buy_t}
+                  format={(figure) => tonnes(figure)}
+                  note={aboardT > 0
+                    ? `${tonnes(aboardT)} is on your ${carrierWord}`
+                    : `None is on your ${carrierWord}`}
+                />
+              {/if}
+              <BigNumber
+                label="Still to deliver"
+                value={table.left_t}
+                format={(figure) => tonnes(figure)}
+                note={table.goods.length === 1
+                  ? '1 good'
+                  : `${table.goods.length} goods`}
+              />
+            </div>
+          {/if}
+        </section>
+      {/if}
       <nav class="haul-builds" aria-label="Your builds">
         {#if groups.length > 1}
           <label class="haul-system-pick">
@@ -542,13 +654,6 @@
             </select>
           </label>
         {/if}
-        {#if planKey}
-          <a
-            class="haul-plan-link"
-            href={resolve(`/build/plan?system=${planKey}`)}
-            data-testid="haul-open-plan">Open the plan for this system</a
-          >
-        {/if}
         <ul>
           <li>
             <button
@@ -563,7 +668,7 @@
                 >{counted.length} of {shown.length === 1
                   ? '1 build'
                   : `${shown.length} builds`}
-                · {tonnes(answer.together.left_t)} still to deliver</span
+                · {tonnes(answer.together.left_t)} left to bring</span
               >
             </button>
           </li>
@@ -630,27 +735,28 @@
                       onclick={() => (chosen = build.market_id)}
                       data-testid={`haul-build-${build.market_id}`}
                     >
-                      <strong>{names.site}</strong>
-                      {#if siteType(build.site_type)}<span
-                          >{siteType(build.site_type)}</span
-                        >{/if}
-                      <span class="haul-progress">
-                        <meter
-                          min="0"
-                          max="100"
-                          value={percentDone(build.progress)}
-                          aria-label={`${names.site}: share done`}
-                        ></meter>
-                        {percentDone(build.progress)}% done · {tonnes(
-                          build.needs.left_t,
-                        )} still to deliver
-                      </span>
-                      <small>{asOf(build.read_at)}</small>
-                      {#if isStale(build.read_at, now)}
-                        <small class="haul-stale" data-testid="haul-stale"
-                          >Not read for over {STALE_AFTER_DAYS} days: it may be finished.</small
+                      <Gauge
+                        value={percentDone(build.progress)}
+                        max={100}
+                        text={`${percentDone(build.progress)}%`}
+                        label="done"
+                      />
+                      <span class="haul-build-words">
+                        <strong>{names.site}</strong>
+                        {#if siteType(build.site_type)}<span
+                            >{siteType(build.site_type)}</span
+                          >{/if}
+                        <span class="haul-build-left"
+                          >{tonnes(build.needs.left_t)} left to bring</span
                         >
-                      {/if}
+                        <small>{asOf(build.read_at)}</small>
+                        {#if isStale(build.read_at, now)}
+                          <small class="haul-stale" data-testid="haul-stale"
+                            >Not read for over {STALE_AFTER_DAYS} days: it may be
+                            finished.</small
+                          >
+                        {/if}
+                      </span>
                     </button>
                     <!-- For a site demolished in the game: on its own card,
                          where the member sees it, and not inside the card's
@@ -666,26 +772,22 @@
             </li>
           {/each}
         </ul>
+        {#if planKey}
+          <a
+            class="haul-plan-link"
+            href={resolve(`/build/plan?system=${planKey}`)}
+            data-testid="haul-open-plan">Open the plan for this system</a
+          >
+        {/if}
+        {#if answer.claims_known === false}
+          <p class="haul-notice" data-testid="haul-claims-unknown">
+            This list may include other commanders' sites. To fix it, press Send
+            past journals in the plugin once.
+          </p>
+        {/if}
       </nav>
       {#if table}
-        <section class="haul-needs" aria-labelledby="haul-needs-heading">
-          <h2 id="haul-needs-heading">
-            {chosenBuild
-              ? buildTitle(chosenBuild)
-              : 'Builds you are counting'}{#if chosenBuild?.system_name}<CopyText
-                text={chosenBuild.system_name}
-              />{/if}
-          </h2>
-          <p class="state-copy">
-            {#if chosenBuild}
-              The game's own list from your last docking there, {asOf(
-                chosenBuild.read_at,
-              )}.
-            {:else}
-              The builds you have ticked on the left, added up. What is on your
-              carrier is counted once.
-            {/if}
-          </p>
+        <Panel title={goodsTitle} class="haul-needs">
           {#if table.goods.length === 0}
             <p class="state-copy" data-testid="haul-nothing-to-add">
               {#if !chosenBuild && counted.length === 0}
@@ -745,7 +847,12 @@
                         !isSplit(good, splitCarriers)}
                       class:haul-row-split={isSplit(good, splitCarriers)}
                     >
-                      <th scope="row"
+                      <th
+                        scope="row"
+                        title={`${tonnes(good.provided)} of ${tonnes(good.required)} delivered`}
+                        style:--share={good.required > 0
+                          ? good.provided / good.required
+                          : 0}
                         >{good.name ??
                           good.symbol}{#if isSplit(good, splitCarriers)}<span
                             class="haul-mark haul-mark-split"
@@ -835,39 +942,6 @@
                   the site has all of it, so the row is struck through.{/if}
               </p>
             {/if}
-            <p class="state-copy" data-testid="haul-trips">
-              {#if ownHolds.length > 0}
-                {#each ownHolds as one, index (index)}
-                  {@const count = tripsAtHold(table.left_t, one.hold_size_t)}
-                  {#if !isHauler(one.hold_size_t)}<span
-                      class="haul-own-trips"
-                      data-testid="haul-own-trips"
-                      >{commanderName(one)}: no trips counted yet, as only a {tonnes(
-                        one.hold_size_t,
-                      )} ship has been seen. Press Send past journals in the plugin,
-                      or fly a ship with a hold of {tonnes(HAULER_HOLD_T)} or more.{index <
-                      ownHolds.length - 1
-                        ? ' '
-                        : ''}</span
-                    >{:else if count !== null}<span
-                      class="haul-own-trips"
-                      data-testid="haul-own-trips"
-                      >Carried by {commanderName(one)} alone: about {tripsText(
-                        count,
-                      )} (hold {tonnes(one.hold_size_t)}).{index <
-                      ownHolds.length - 1
-                        ? ' '
-                        : ''}</span
-                    >{/if}
-                {/each}
-              {:else if table.trips !== null && table.trips !== undefined && answer.hold_size_t}
-                About {tripsText(table.trips)} at your hold of {tonnes(
-                  answer.hold_size_t,
-                )}.
-              {:else}
-                To see trips, fly a cargo ship with EDMC running.
-              {/if}
-            </p>
           {/if}
           {#if note || (!carrierColumn && table.goods.length > 0)}
             <p class="state-copy" data-testid="haul-carrier-note">
@@ -882,7 +956,7 @@
               {/if}
             </p>
           {/if}
-        </section>
+        </Panel>
       {/if}
     </div>
     <SidePanel
@@ -960,7 +1034,8 @@
       heading="Your carrier"
       subtitle="Tell Haul what is on it. Any one of these is enough."
       early
-      trigger={carrierButton}
+      trigger={() =>
+        document.querySelector<HTMLElement>('[data-testid=haul-carrier-open]')}
       open={panel === 'carrier'}
       onclose={() => shut('carrier')}
     >
@@ -984,43 +1059,22 @@
 <style>
   .haul-bar {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-  .haul-bar-actions {
-    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    flex-wrap: wrap;
   }
-  .haul-bar-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  /* One commander's trips: side by side when there is room, and one under
-     the other when there is not. */
-  .haul-own-trips {
-    display: inline-block;
-    margin-right: 0.75rem;
-  }
-  /* The buttons have the room they need first: the words can wrap. */
   .haul-status {
-    display: grid;
-    flex: 1 1 20rem;
-    gap: 0.35rem;
-    font-size: 0.9rem;
-  }
-  .haul-status p {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem 1.5rem;
-    margin: 0;
+    align-items: center;
+    gap: 0.35rem 1.25rem;
+  }
+  .haul-plugin-quiet,
+  .haul-stale {
+    color: var(--warn);
   }
   /* More than the edge: it says "needs you" too. */
-  .haul-bar .haul-carrier-needs-you {
+  .haul-bar :global(.haul-carrier-needs-you) {
     border-color: var(--warn);
     color: var(--warn);
   }
@@ -1038,50 +1092,33 @@
   .haul-text-button:focus-visible {
     color: var(--neon-hi);
   }
-  .haul-setup {
-    margin-block: 1.5rem 1rem;
-  }
-  .haul-setup summary {
-    cursor: pointer;
-    color: var(--accent);
-    margin-bottom: 0.5rem;
-  }
-  .haul-system-pick {
-    display: grid;
-    gap: 0.25rem;
-    margin-bottom: 0.6rem;
-  }
-  .haul-system-pick span {
-    color: var(--text-dim);
+  .haul-notice {
+    margin: 0.9rem 0 0;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--badge-line);
+    border-radius: var(--radius);
+    background: var(--badge-face);
+    color: var(--badge-text);
     font-size: 0.8rem;
+    line-height: 1.5;
   }
-  .haul-system-pick select {
-    width: 100%;
-    padding: 0.5rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-  }
-  /* The navigation's own link colour is dim grey; this one has to read as a link. */
-  .haul-plan-link {
-    display: block;
-    margin: 0.2rem 0 0.9rem;
-    color: var(--neon);
-    font-size: 0.9rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-  }
-  .haul-plan-link:hover,
-  .haul-plan-link:focus-visible {
-    color: var(--neon-hi);
-  }
+
+  /* The builds at the left; the figures, then the goods, beside them. */
   .haul-layout {
     display: grid;
-    grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1rem;
     align-items: start;
+  }
+  .haul-builds {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    display: block;
+  }
+  .haul-now,
+  .haul-layout > :global(.haul-needs) {
+    grid-column: 2;
   }
   /* At a desk the list of builds keeps its place while the goods table
      scrolls with the page, and scrolls on its own when it is longer than the
@@ -1100,35 +1137,100 @@
       scrollbar-width: thin;
       scrollbar-color: var(--line-strong) transparent;
       margin: -0.3rem 0 0 -0.3rem;
-      padding: 0.3rem 0.45rem 0.3rem 0.3rem;
+      padding: 0.3rem 0.45rem 0.6rem 0.3rem;
     }
   }
+
+  /* What is being looked at, on instruments: how far along, and how much. */
+  .haul-now {
+    --gauge-size: 9.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    padding: 0.85rem 1.1rem;
+  }
+  .haul-about {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .haul-about p {
+    margin: 0.35rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+  .haul-about p[data-testid='haul-trips'] {
+    color: var(--text);
+  }
+  h2 {
+    margin: 0;
+    color: var(--title);
+    font-size: 1.55rem;
+    line-height: 1.15;
+  }
+  .haul-numbers {
+    display: grid;
+    grid-auto-columns: minmax(12.5rem, 1fr);
+    grid-auto-flow: column;
+    gap: 0.75rem;
+  }
+  /* One commander's trips: side by side when there is room, and one under
+     the other when there is not. */
+  .haul-own-trips {
+    display: inline-block;
+    margin-right: 0.75rem;
+  }
+
   .haul-builds ul {
     display: grid;
-    gap: 0.6rem;
+    gap: 0.7rem;
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  .haul-row {
-    position: relative;
+  .haul-system-pick {
+    display: grid;
+    gap: 0.3rem;
+    margin-bottom: 0.7rem;
+    color: var(--text-muted);
+    font-size: 0.78rem;
   }
-  .haul-row .haul-build {
-    padding-right: 2.75rem;
+  .haul-system-pick select {
+    width: 100%;
+    min-height: 2.6rem;
+    padding: 0 0.7rem;
+    font-size: 0.9rem;
   }
+  /* The navigation's own link colour is dim grey; this one has to read as a link. */
+  .haul-plan-link {
+    display: inline-block;
+    margin: 0.9rem 0 0 0.35rem;
+    color: var(--neon);
+    font-size: 0.85rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .haul-plan-link:hover,
+  .haul-plan-link:focus-visible {
+    color: var(--neon-hi);
+  }
+
+  /* A system: a metal plate, with each of its builds sunk into it. */
   .haul-system {
+    --text-muted: var(--text-on-plate);
     display: grid;
     gap: 0.5rem;
     padding: 0.5rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
+    border: 1.5px solid var(--tile-line);
+    border-radius: var(--radius-lg);
+    background: var(--tile-face);
+    background-origin: border-box;
+    box-shadow: var(--shadow-tile);
   }
   .haul-system-builds {
     display: grid;
     gap: 0.5rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
   .haul-system-count {
     display: flex;
@@ -1138,32 +1240,95 @@
     padding: 0.2rem 0.4rem;
     cursor: pointer;
   }
+  .haul-system-count strong {
+    font-family: var(--font-hud);
+    font-size: 1.1rem;
+  }
   .haul-system-count small {
     display: block;
     color: var(--text-muted);
+    font-size: 0.78rem;
   }
-  .haul-system-count input {
-    width: 1.1rem;
-    height: 1.1rem;
+  .haul-builds input[type='checkbox'] {
+    width: 1.15rem;
+    height: 1.15rem;
     cursor: pointer;
+  }
+  .haul-row {
+    position: relative;
   }
   .haul-count {
     position: absolute;
+    z-index: 1;
     top: 0.75rem;
     right: 0.9rem;
     display: flex;
     cursor: pointer;
   }
-  .haul-count input {
-    width: 1.1rem;
-    height: 1.1rem;
+
+  /* A build is one press: the figures beside it are then about it. */
+  .haul-build {
+    --gauge-size: 5.4rem;
+    display: grid;
+    gap: 0.2rem;
+    width: 100%;
+    padding: 0.75rem 0.9rem;
+    border: 1.5px solid var(--field-line);
+    border-radius: var(--radius);
+    background: var(--well-face);
+    background-origin: border-box;
+    box-shadow: var(--shadow-well);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
     cursor: pointer;
+    transition:
+      border-color 0.16s var(--ease),
+      box-shadow 0.16s var(--ease),
+      transform 0.16s var(--ease);
   }
-  .haul-stale {
-    color: var(--warn, var(--text-muted));
+  .haul-build:is(:hover, :focus-visible) {
+    border-color: var(--key-line-lit);
   }
-  .haul-plugin-quiet {
-    color: var(--warn, var(--text-muted));
+  .haul-build:active {
+    transform: scale(0.985);
+  }
+  .haul-build[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--number-face);
+    background-origin: border-box;
+    box-shadow: var(--line-glow);
+  }
+  .haul-row .haul-build {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.6rem 2.6rem 0.6rem 0.7rem;
+  }
+  .haul-build strong {
+    font-family: var(--font-hud);
+    font-size: 1.1rem;
+    line-height: 1.15;
+  }
+  .haul-build span,
+  .haul-build small {
+    color: var(--text-muted);
+  }
+  .haul-build-words {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .haul-build .haul-build-left {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+  }
+  .haul-build small {
+    font-size: 0.75rem;
+  }
+  .haul-build .haul-stale {
+    color: var(--warn);
   }
   .sr-only {
     position: absolute;
@@ -1176,134 +1341,229 @@
     white-space: nowrap;
     border: 0;
   }
-  .haul-build {
-    display: grid;
-    gap: 0.25rem;
-    width: 100%;
-    padding: 0.8rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .haul-build[aria-pressed='true'] {
-    border-color: var(--accent);
-    background: var(--panel-raised);
-  }
-  .haul-build span,
-  .haul-build small {
-    color: var(--text-muted);
-  }
-  .haul-progress {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .haul-progress meter {
-    width: 5rem;
-  }
-  .haul-needs h2 {
-    margin: 0 0 0.25rem;
-    font-size: clamp(1.2rem, 2.2vw, 1.8rem);
-  }
+
+  /* The goods: a bar for how much of each has been delivered, and its figures
+     in columns of their own. */
   .haul-table-scroll {
     overflow-x: auto;
+  }
+  /* The columns' names stand beside the panel's own. */
+  @media (min-width: 761px) {
+    .haul-table-scroll {
+      margin-top: -1.9rem;
+    }
   }
   .haul-table {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
   }
   .haul-table th,
   .haul-table td {
-    padding: 0.45rem 0.6rem;
+    padding: 0.42rem 0.75rem;
     border-bottom: 1px solid var(--line);
     text-align: right;
     white-space: nowrap;
+  }
+  .haul-table tr > :first-child {
+    padding-left: 0.25rem;
+  }
+  .haul-table tr > :last-child {
+    padding-right: 0.25rem;
   }
   .haul-table th[scope='row'],
   .haul-table thead th:first-child {
     text-align: left;
   }
+  .haul-table tbody th {
+    --names: 14.5rem;
+    position: relative;
+    width: 100%;
+    min-width: calc(var(--names) + 5rem);
+    font-weight: 500;
+  }
+  .haul-table tbody th::after {
+    content: '';
+    position: absolute;
+    inset: calc(50% - 0.28rem) 0.75rem auto var(--names);
+    height: 0.56rem;
+    border-radius: var(--bar-radius);
+    background:
+      var(--bar-face) 0 / calc(var(--share, 0) * 100%) 100% no-repeat,
+      var(--bar-rest);
+    mask-image: var(--bar-cut);
+  }
+  .haul-table tbody tr:hover {
+    background: var(--neon-soft);
+  }
   .haul-table thead th {
-    color: var(--text-dim);
-    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
     /* A heading may wrap (a commander's name, "Still to deliver") so that a table
        with a column for each carrier fits beside the list of builds. */
     white-space: normal;
     vertical-align: bottom;
+  }
+  .haul-table thead .haul-head-plain {
+    white-space: nowrap;
+  }
+  .haul-carrier-head {
+    min-width: 8.75rem;
+  }
+  .haul-cell-needed {
+    font-weight: 650;
+  }
+  .haul-cell-carrier {
+    color: var(--text-muted);
+  }
+  .haul-cell-carrier.haul-cell-none {
+    color: var(--text-dim);
+  }
+  .haul-cell-buy {
+    color: var(--neon);
+    font-weight: 700;
   }
   .haul-mark {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
     margin-inline: 0.5rem 0;
-    padding: 0.05rem 0.5rem;
-    border-radius: 6px;
-    font-size: 0.75rem;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
     font-weight: 600;
     text-decoration: none;
+  }
+  .haul-legend {
+    margin: 0.75rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    line-height: 1.7;
   }
   .haul-legend .haul-mark {
     margin-inline: 0 0.25rem;
   }
   .haul-mark-covered {
-    color: var(--ok);
-    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    border-color: var(--badge-good-line);
+    background: var(--badge-good-face);
+    color: var(--badge-good-text);
   }
   .haul-mark-delivered {
-    color: var(--text-muted);
-    background: color-mix(in srgb, var(--text-muted) 16%, transparent);
+    border-color: var(--badge-quiet-line);
+    background: var(--badge-quiet-face);
+    color: var(--badge-quiet-text);
   }
   .haul-mark-split {
-    color: var(--warn, var(--text-muted));
-    background: color-mix(
-      in srgb,
-      var(--warn, var(--text-muted)) 14%,
-      transparent
-    );
-  }
-  .haul-row-split th[scope='row'] {
-    box-shadow: inset 3px 0 0 var(--warn, var(--text-muted));
+    border-color: var(--badge-line);
+    background: var(--badge-face);
+    color: var(--badge-text);
   }
   .haul-carrier-sub {
     display: block;
     font-weight: 400;
-    font-size: 0.8em;
     color: var(--text-muted);
   }
-  /* The room a carrier has left: a figure with a unit, so it keeps its
-     lower-case "t" instead of the heading's capitals. */
   .haul-carrier-room {
     display: block;
     font-weight: 600;
-    font-size: 0.9em;
-    text-transform: none;
-    color: var(--text-muted);
+    color: var(--text);
+  }
+  .haul-row-split th[scope='row'] {
+    box-shadow: inset 3px 0 0 var(--warn);
   }
   .haul-row-covered th[scope='row'] {
     box-shadow: inset 3px 0 0 var(--ok);
   }
+  :is(.haul-row-split, .haul-row-covered) th[scope='row'] {
+    padding-left: 0.6rem;
+  }
   .haul-row-delivered th,
   .haul-row-delivered td {
-    color: var(--text-muted);
+    color: var(--text-dim);
     text-decoration: line-through;
   }
-  .haul-table tfoot th,
-  .haul-table tfoot td {
+  .haul-table tfoot :is(th, td) {
+    border-bottom: 0;
     font-weight: 700;
-    border-bottom: none;
+  }
+  .haul-setup {
+    margin-block: 1.5rem 1rem;
+  }
+  .haul-setup summary {
+    width: fit-content;
+    margin-bottom: 0.5rem;
+    color: var(--neon);
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+
+  @media (max-width: 1400px) {
+    .haul-now {
+      --gauge-size: 7.5rem;
+      --big-number-size: 2.5rem;
+      gap: 0.75rem 1.1rem;
+      padding-inline: 0.8rem;
+    }
+    .haul-about {
+      flex-basis: 13rem;
+    }
+    .haul-numbers {
+      grid-auto-columns: minmax(10.25rem, 1fr);
+      gap: 0.6rem;
+    }
+    h2 {
+      font-size: 1.3rem;
+    }
+  }
+  @media (max-width: 760px) {
+    .haul-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+    }
+    .haul-builds,
+    .haul-now,
+    .haul-layout > :global(.haul-needs) {
+      grid-row: auto;
+      grid-column: 1;
+    }
+    .haul-numbers {
+      width: 100%;
+      grid-auto-columns: minmax(0, 1fr);
+    }
   }
   /* On a phone six columns do not fit, and "Still to buy" was the one pushed
-     off the side. So each good becomes a card: its name, then its figures
-     three to a line, each under its column's name (the cell's data-label),
-     with "Still to buy" second instead of last. A carrier or a hold with
-     none of the good is left out of its card, so most cards are two lines.
-     The table's own headings are put away, except the carriers', which say
-     whose each is and its room. */
+     off the side. So each good becomes a card: its name, how much of it has
+     been delivered, then its figures three to a line, each under its column's
+     name (the cell's data-label), with "Still to buy" second instead of last.
+     A carrier with none of the good is left out of its card, so most cards are
+     two lines. The table's own headings are put away, except the carriers',
+     which say whose each is and its room. */
   @media (max-width: 640px) {
+    .haul-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      width: 100%;
+    }
+    .haul-bar :global(.kit-key:not(.main)) {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.78rem;
+      white-space: normal;
+    }
+    .haul-bar :global(.kit-key.main) {
+      grid-row: 1;
+      grid-column: 1 / -1;
+    }
+    .haul-now {
+      --gauge-size: 6.5rem;
+      --big-number-size: 1.95rem;
+      gap: 0.75rem;
+    }
+    .haul-about {
+      flex-basis: 9rem;
+    }
     .haul-table,
     .haul-table thead,
     .haul-table tbody,
@@ -1331,16 +1591,16 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0.3rem 0.6rem;
-      padding: 0.6rem 0 0.6rem 0.6rem;
+      padding: 0.6rem 0;
       border-bottom: 1px solid var(--line);
     }
     .haul-table tfoot tr {
       border-bottom: none;
     }
-    .haul-table tbody th,
-    .haul-table tbody td,
-    .haul-table tfoot th,
-    .haul-table tfoot td {
+    .haul-table tbody :is(th, td),
+    .haul-table tfoot :is(th, td) {
+      width: auto;
+      min-width: 0;
       padding: 0;
       border-bottom: none;
       text-align: left;
@@ -1349,10 +1609,21 @@
     .haul-table th[scope='row'] {
       grid-column: 1 / -1;
     }
+    .haul-table tbody th[scope='row'] {
+      padding-bottom: 0.75rem;
+      font-weight: 650;
+    }
+    .haul-table tbody th::after {
+      inset: auto 0 0.1rem;
+      height: 0.4rem;
+    }
+    .haul-row-delivered th::after {
+      display: none;
+    }
     .haul-table td[data-label]::before {
       content: attr(data-label);
       display: block;
-      color: var(--text-dim);
+      color: var(--text-muted);
       font-size: 0.72rem;
       font-weight: 400;
       line-height: 1.25;
@@ -1371,45 +1642,35 @@
     .haul-table .haul-row-delivered td {
       display: none;
     }
+    .haul-table .haul-row-delivered th[scope='row'] {
+      padding-bottom: 0;
+    }
     .haul-cell-needed {
       order: 1;
     }
     .haul-cell-buy {
       order: 2;
-      font-weight: 700;
     }
     .haul-cell-carrier {
       order: 4;
     }
     /* The mark down the side belongs to the whole card now. */
-    .haul-row-covered th[scope='row'],
-    .haul-row-split th[scope='row'] {
+    :is(.haul-row-covered, .haul-row-split) th[scope='row'] {
       box-shadow: none;
+    }
+    .haul-table tr:is(.haul-row-covered, .haul-row-split) {
+      padding-left: 0.6rem;
     }
     .haul-table tr.haul-row-covered {
       box-shadow: inset 3px 0 0 var(--ok);
     }
     .haul-table tr.haul-row-split {
-      box-shadow: inset 3px 0 0 var(--warn, var(--text-muted));
+      box-shadow: inset 3px 0 0 var(--warn);
     }
   }
-  @media (max-width: 760px) {
-    .haul-table th,
-    .haul-table td {
-      padding: 0.45rem 0.35rem;
-    }
-    .haul-table th[scope='row'] {
-      white-space: normal;
-    }
-    .haul-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .haul-bar {
-      flex-direction: column;
-      align-items: flex-start;
-    }
-    .haul-status {
-      flex: none;
+  @media (prefers-reduced-motion: reduce) {
+    .haul-build {
+      transition: none;
     }
   }
 </style>
