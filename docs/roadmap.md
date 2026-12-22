@@ -46,9 +46,11 @@ first in the Summary, the key and every other panel slide in from the side
   brushed steel, what everyone starts with) and HUD (orange lines on black),
   chosen by a switch in the header and kept in the browser. Colours, metal,
   corners, letters and logo change; nothing moves. `docs/look.md` is the
-  guide, and the shared parts are in `lib/components/kit`. Still to come: Plan
-  rebuilt on them with a third view, Bodies | Line | Table; then Find and
-  Exobiology; then Haul, System, Map and Account.
+  guide, and the shared parts are in `lib/components/kit`. Rebuilt on
+  them since: Haul, the Build cards, System, the Map page's panels, Account,
+  and a page for an address that is not there. Each opens on what matters
+  most, on gauges and large numbers. Still to come: Plan, with a third view,
+  Bodies | Line | Table; Find and Exobiology.
 
 ## Now: the ratings rebuild
 

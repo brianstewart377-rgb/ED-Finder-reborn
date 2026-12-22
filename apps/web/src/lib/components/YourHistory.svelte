@@ -41,7 +41,7 @@
   );
 </script>
 
-<section class="your-history" aria-labelledby={uid} data-your-history>
+<section class="kit-panel your-history" aria-labelledby={uid} data-your-history>
   <h2 id={uid}>Your history here</h2>
   {#if history.visits === 0}
     <p>{NOT_IN_JOURNALS}.</p>
@@ -65,11 +65,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.25rem 1rem;
-    margin-bottom: 1rem;
-    padding: 0.6rem 0.9rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-sunken);
+    padding: 0.8rem 1.1rem 0.9rem;
     font-size: 0.9rem;
   }
   h2,
@@ -78,7 +74,8 @@
     margin: 0;
   }
   h2 {
-    font-size: 0.95rem;
+    font-size: 1.25rem;
+    line-height: 1.15;
   }
   ul {
     display: flex;

@@ -744,6 +744,19 @@ export function togetherTable(builds: readonly HaulBuild[]): HaulTable {
   };
 }
 
+/** The share of all that a table's builds ask for that has been delivered, as a
+ * whole percentage, never rounded up; null when the site did not say which
+ * goods are finished, or when nothing is asked for. */
+export function shareDelivered(table: HaulTable): number | null {
+  if (!table.delivered) return null;
+  const goods = [...table.goods, ...table.delivered];
+  const asked = goods.reduce((sum, good) => sum + good.required, 0);
+  if (asked === 0) return null;
+  return percentDone(
+    goods.reduce((sum, good) => sum + good.provided, 0) / asked,
+  );
+}
+
 /** Whether what a build still needs has changed since a search: a good
  * added or gone, or a different amount still to buy. */
 export function needsChanged(

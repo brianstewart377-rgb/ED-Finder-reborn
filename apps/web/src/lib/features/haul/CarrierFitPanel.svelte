@@ -283,7 +283,8 @@
   }
   .fit h3 {
     margin: 0.4rem 0 0;
-    font-size: 1rem;
+    color: var(--heading);
+    font-size: 1.15rem;
   }
   .fit p {
     margin: 0;
@@ -312,16 +313,9 @@
     align-items: center;
     gap: 0.4rem;
   }
-  /* The chosen carrier: a tick, a filled button and a thicker edge, also while
-     the pointer is on it. */
-  .fit .fit-carriers button[aria-pressed='true'] {
-    border-color: var(--accent);
-    background: var(--panel-raised);
-    box-shadow: inset 0 0 0 1px var(--accent);
-    color: var(--text);
-  }
   .fit-carriers small {
-    color: var(--text-muted);
+    color: inherit;
+    font-weight: 400;
   }
   .fit-room {
     color: var(--text-muted);
@@ -330,12 +324,19 @@
     color: var(--text);
   }
   .fit-result {
-    padding: 0.75rem 1rem;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--ok);
-    border-radius: var(--radius-sm);
-    background: var(--panel-raised);
+    padding: 0.85rem 1.1rem;
+    border: 1px solid var(--number-line);
+    border-radius: var(--radius);
+    background: var(--number-face);
+    box-shadow: var(--shadow-well);
     font-size: 1.05rem;
+  }
+  .fit-result strong {
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.7rem;
+    line-height: 1;
+    text-shadow: var(--number-glow);
   }
   .fit-sites {
     display: grid;
@@ -351,13 +352,14 @@
     gap: 0.25rem 0.75rem;
     padding: 0.55rem 0.8rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius);
+    background: var(--row-face);
   }
   .fit-in li {
     border-left: 3px solid var(--ok);
   }
   .fit-out li {
-    border-left: 3px solid var(--warn, var(--text-muted));
+    border-left: 3px solid var(--warn);
   }
   .fit-meta,
   .fit-why {
@@ -368,9 +370,10 @@
   }
   .fit-mark {
     padding: 0.05rem 0.5rem;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--ok) 14%, transparent);
-    color: var(--ok);
+    border: 1px solid var(--badge-good-line);
+    border-radius: var(--radius-pill);
+    background: var(--badge-good-face);
+    color: var(--badge-good-text);
     font-size: 0.75rem;
     font-weight: 600;
   }
@@ -380,6 +383,11 @@
   .fit-load {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .fit-load td strong {
+    color: var(--neon);
   }
   .fit-load th,
   .fit-load td {
@@ -421,8 +429,9 @@
     }
   }
   .fit-how summary {
+    width: fit-content;
     cursor: pointer;
-    color: var(--accent);
+    color: var(--neon);
   }
   .fit-how p {
     margin-top: 0.5rem;

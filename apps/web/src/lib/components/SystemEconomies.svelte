@@ -124,7 +124,7 @@
 {/snippet}
 
 <section
-  class="system-economies"
+  class="kit-panel system-economies"
   aria-labelledby={`${headingId}-economies`}
   aria-busy={economies.isPending && active}
 >
@@ -193,7 +193,12 @@
                 {@render economyName(pick.economies[0])}
                 {#if level}<span class="level">{level}</span>{/if}
               </th>
-              <td class="number up-to">{amount(numbers.ground_part)}</td>
+              <td
+                class="number up-to"
+                style:--share={numbers.ground_part /
+                  Math.max(10, picks[0].numbers[0].ground_part)}
+                >{amount(numbers.ground_part)}</td
+              >
               <td>
                 <span class="body-name">{pick.body.name}</span>
                 <span class="body-kind">{bodyKindWords(pick.body)}</span>
@@ -269,10 +274,12 @@
     display: grid;
     gap: 0.5rem;
     min-width: 0;
+    padding: 0.9rem 1.1rem 1rem;
   }
   .system-economies h2 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1.25rem;
+    line-height: 1.15;
   }
   .system-economies p {
     margin: 0;
@@ -297,10 +304,10 @@
   }
   .economies th,
   .economies td {
-    padding: 0.3rem 0.9rem 0.3rem 0;
+    padding: 0.4rem 0.9rem 0.4rem 0;
     border-bottom: 1px solid var(--line);
     text-align: left;
-    vertical-align: baseline;
+    vertical-align: middle;
   }
   .economies thead th {
     color: var(--text-muted);
@@ -316,9 +323,36 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .up-to {
-    color: var(--text);
+  .economies tbody tr:not(.rest):hover {
+    background: var(--neon-soft);
+  }
+  .economy {
+    font-family: var(--font-hud);
+    font-size: 1.1rem;
     font-weight: 700;
+  }
+  /* The number people come for, and a bar to compare it by. */
+  .up-to {
+    position: relative;
+    min-width: 13rem;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .up-to::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 0.28rem);
+    right: 1.6rem;
+    left: 2.7rem;
+    height: 0.56rem;
+    border-radius: var(--bar-radius);
+    background:
+      var(--bar-face) 0 / calc(var(--share, 0) * 100%) 100% no-repeat,
+      var(--bar-rest);
+    mask-image: var(--bar-cut);
   }
   .body-name {
     display: block;
@@ -363,6 +397,12 @@
     .body-name {
       white-space: normal;
     }
+    .up-to {
+      min-width: 0;
+    }
+    .up-to::after {
+      display: none;
+    }
   }
   /* The guide's four colours for an economy in third place or lower, as on
      Find's results. The words beside the dot say the same, so the colour is
@@ -389,8 +429,12 @@
   .other[data-compatibility='red']::before {
     background: var(--danger);
   }
-  .take-care {
-    color: var(--warn);
+  .system-economies .take-care {
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--badge-line);
+    border-radius: var(--radius);
+    background: var(--badge-face);
+    color: var(--badge-text);
   }
   .how summary {
     cursor: pointer;

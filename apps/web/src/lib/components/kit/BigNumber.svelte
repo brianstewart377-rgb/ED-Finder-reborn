@@ -71,10 +71,11 @@
   strong {
     color: var(--number);
     font-family: var(--font-hud);
-    font-size: 3.4rem;
+    font-size: var(--big-number-size, 3.4rem);
     font-variant-numeric: tabular-nums;
     font-weight: 700;
     line-height: 0.92;
+    white-space: nowrap;
     text-shadow: var(--number-glow);
   }
   i {

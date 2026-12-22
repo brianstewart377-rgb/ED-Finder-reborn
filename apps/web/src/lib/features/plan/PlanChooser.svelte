@@ -11,6 +11,7 @@
   import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import { colonyProjects, planFavourites } from '$lib/persistence/stores';
   import { HAUL_SITES_KEY, followsTheGame, loadJoined } from './haul-sites';
   import {
@@ -73,32 +74,67 @@
   });
 </script>
 
+{#snippet facts()}
+  {#if systems.length > 0}
+    <div data-testid="plan-choose-totals">
+      <ul aria-label="Totals of the systems shown">
+        <li>
+          <strong>{shown.length}</strong>
+          {shown.length === 1 ? 'system' : 'systems'}
+        </li>
+        <li>
+          <PlanIcon kind="complete" /> <strong>{totals.complete}</strong> finished
+        </li>
+        <li>
+          <PlanIcon kind="building" /> <strong>{totals.building}</strong> being built
+        </li>
+        <li>
+          <PlanIcon kind="planned" /> <strong>{totals.planned}</strong> planned
+        </li>
+      </ul>
+    </div>
+  {/if}
+{/snippet}
+{#snippet switches()}<BuildSwitch on="plan" />{/snippet}
+
 <main class="product-page plan-chooser">
-  <div class="plan-chooser-title">
-    <h1>Colony planner</h1>
-    <BuildSwitch on="plan" />
-  </div>
+  <PageHeader title="Colony planner" {facts} {switches} />
   {#if problem}<p role="alert">{problem}</p>{/if}
 
-  <section aria-labelledby="plan-choose-any">
+  <section class="kit-panel plan-choose-any" aria-labelledby="plan-choose-any">
     <h2 id="plan-choose-any">Plan any system</h2>
-    <div class="plan-choose-row">
-      <div class="plan-choose-search">
-        <ReferenceSystemCombobox
-          bind:selected={picked}
-          inputId="plan-choose-system"
-          label="System name"
-        />
-      </div>
-      <nav aria-label="Other ways to choose a system">
-        <a class="secondary-button" href={resolve(findHome())}>Find</a>
-        <a class="secondary-button" href={resolve('/system')}>System</a>
-      </nav>
+    <div class="plan-choose-search">
+      <ReferenceSystemCombobox
+        bind:selected={picked}
+        inputId="plan-choose-system"
+        label="System name"
+      />
     </div>
+    <nav aria-label="Other ways to choose a system">
+      <a class="secondary-button" href={resolve(findHome())}>Find</a>
+      <a class="secondary-button" href={resolve('/system')}>System</a>
+    </nav>
   </section>
 
   <section aria-labelledby="plan-choose-yours">
-    <h2 id="plan-choose-yours">Your systems</h2>
+    <div class="plan-choose-bar">
+      <h2 id="plan-choose-yours">Your systems</h2>
+      {#if systems.length > 0}
+        <div class="plan-choose-only">
+          <span id="plan-choose-only-label">Favourites only</span>
+          <button
+            type="button"
+            class="kit-switch"
+            role="switch"
+            aria-checked={favourites.only}
+            aria-labelledby="plan-choose-only-label"
+            onclick={() =>
+              planFavourites.set({ ...favourites, only: !favourites.only })}
+            bind:this={onlySwitch}
+          ></button>
+        </div>
+      {/if}
+    </div>
     {#if $auth.loading}
       <p role="status">Loading your account…</p>
     {:else if !$auth.authenticated}
@@ -130,37 +166,6 @@
     {/if}
 
     {#if systems.length > 0}
-      <div class="plan-choose-bar" data-testid="plan-choose-totals">
-        <ul aria-label="Totals of the systems shown">
-          <li>
-            <strong>{shown.length}</strong>
-            {shown.length === 1 ? 'system' : 'systems'}
-          </li>
-          <li>
-            <PlanIcon kind="complete" /> <strong>{totals.complete}</strong> finished
-          </li>
-          <li>
-            <PlanIcon kind="building" /> <strong>{totals.building}</strong> being
-            built
-          </li>
-          <li>
-            <PlanIcon kind="planned" /> <strong>{totals.planned}</strong> planned
-          </li>
-        </ul>
-        <div class="plan-choose-only">
-          <span id="plan-choose-only-label">Favourites only</span>
-          <button
-            type="button"
-            class="kit-switch"
-            role="switch"
-            aria-checked={favourites.only}
-            aria-labelledby="plan-choose-only-label"
-            onclick={() =>
-              planFavourites.set({ ...favourites, only: !favourites.only })}
-            bind:this={onlySwitch}
-          ></button>
-        </div>
-      </div>
       {#if shown.length > 0}
         <ul
           class="plan-choose-grid"
@@ -190,45 +195,43 @@
 </main>
 
 <style>
-  .plan-chooser-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+  h2 {
+    margin: 0;
+    font-size: 1.35rem;
   }
-  /* Smaller than other pages' titles: the cards are what the page is for. */
-  .plan-chooser h1 {
-    margin: 0.5rem 0 0;
-    font-size: clamp(1.7rem, 3vw, 2.6rem);
-  }
-  .plan-chooser section {
-    margin-top: 1.5rem;
-  }
-  .plan-chooser h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.05rem;
-  }
-  .plan-chooser ul {
+  ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .plan-choose-row {
+  .plan-chooser [data-testid='plan-choose-totals'] ul {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
-    gap: 0.75rem 1rem;
+    gap: 0.25rem 1.25rem;
+    font-variant-numeric: tabular-nums;
+  }
+  /* One line: any system by its name, or the two pages that find one. */
+  .plan-choose-any {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1.25rem;
+    margin-bottom: 1.25rem;
+    padding: 0.7rem 1rem;
+  }
+  .plan-choose-any nav {
+    gap: 0.5rem;
   }
   .plan-choose-search {
     flex: 1 1 16rem;
-    max-width: 28rem;
+    max-width: 34rem;
   }
   .plan-choose-failed {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
   }
   .plan-choose-failed p {
     margin: 0;
@@ -239,22 +242,17 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem 1.5rem;
-    margin: 0.75rem 0;
-  }
-  .plan-choose-bar ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
-    font-variant-numeric: tabular-nums;
+    margin: 0 0.35rem 0.75rem;
   }
   .plan-choose-only {
     display: flex;
     align-items: center;
     gap: 0.6rem;
+    font-size: 0.9rem;
   }
   .plan-choose-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr));
     gap: 1rem;
   }
 </style>

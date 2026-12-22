@@ -12,20 +12,23 @@
   import { ApiError, evaluateV3Plan, listV3PlanBodies } from '$lib/api';
   import { queryKeys } from '$lib/api/query';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Badge from '$lib/components/kit/Badge.svelte';
+  import Gauge from '$lib/components/kit/Gauge.svelte';
+  import StatBar from '$lib/components/kit/StatBar.svelte';
   import { planStatsWeighting } from '$lib/persistence/stores';
+  import { attentionCount, attentionItems } from './attention';
   import { signedPoints } from './header';
   import { planKey } from './history';
   import { toPlanRequest } from './model';
-  import { systemLabel, type SystemOverview } from './overview';
+  import {
+    finishedShare,
+    systemLabel,
+    type BuildingSite,
+    type SystemOverview,
+  } from './overview';
   import PlanIcon from './PlanIcon.svelte';
   import { askPolitely } from './polite-queue';
-  import {
-    STAT_ROWS,
-    signedStat,
-    statBarPercent,
-    statDirection,
-    statScale,
-  } from './stats-presentation';
+  import { STAT_ROWS, signedStat, statScale } from './stats-presentation';
 
   let {
     system,
@@ -44,6 +47,8 @@
   /** How long a card is on the screen before its figures are asked for. */
   const SETTLED_MS = 250;
   const KEPT_MS = 10 * 60_000;
+  /** How many sites being built, and things to put right, a card names. */
+  const NAMED = 3;
   const uid = $props.id();
   const client = useQueryClient();
 
@@ -87,7 +92,11 @@
           staleTime: KEPT_MS,
           retry: false,
         });
-        return evaluateV3Plan(toPlanRequest(asked, bodies), signal);
+        const checked = await evaluateV3Plan(
+          toPlanRequest(asked, bodies),
+          signal,
+        );
+        return { checked, bodies };
       }, signal);
     },
     enabled: seen && ready && plan !== null,
@@ -95,17 +104,35 @@
     gcTime: KEPT_MS,
     retry: false,
   }));
-  const points = $derived(figures.data?.now);
+  const checked = $derived(figures.data?.checked);
+  const points = $derived(checked?.now);
   // The same choice as the Summary's: the experimental weighting, where the
   // API sends it, unless this browser turned it off.
   planStatsWeighting.hydrate();
   const answer = $derived(
-    ($planStatsWeighting.value !== 'off'
-      ? figures.data?.stats_weighted
-      : null) ?? figures.data?.stats,
+    ($planStatsWeighting.value !== 'off' ? checked?.stats_weighted : null) ??
+      checked?.stats,
   );
   const stats = $derived(answer?.now);
   const scale = $derived(answer ? statScale(answer) : 0);
+  // What Plan's own list says needs the member, without the names, which need
+  // the catalogue: each thing in a few words with how many builds it is about.
+  const attention = $derived(
+    plan && figures.data
+      ? attentionItems({
+          model: plan,
+          bodies: figures.data.bodies,
+          facilities: [],
+          evaluation: figures.data.checked,
+          view: 'now',
+        })
+      : [],
+  );
+  const needing = $derived(attentionCount(attention));
+  const finished = $derived(plan ? finishedShare(system.counts) : null);
+  const percent = (progress: number): number =>
+    Math.floor(Math.min(1, Math.max(0, progress)) * 100 + 1e-9);
+
   /** Plan's check read the plan and found something in it to put right. */
   const refused = $derived(
     figures.error instanceof ApiError && figures.error.status === 400,
@@ -126,10 +153,37 @@
 </script>
 
 {#snippet tierPoints(tier: 2 | 3, value: number)}
-  <span class="card-tier" class:short={value < 0}
-    >T{tier}
-    {signedPoints(value)}{#if value < 0}&nbsp;short{/if}</span
-  >
+  <p class="card-tier" class:short={value < 0}>
+    <span>T{tier}</span>
+    <strong>{signedPoints(value)}</strong>
+    <small>{value < 0 ? 'short' : 'so far'}</small>
+  </p>
+{/snippet}
+
+{#snippet beingBuilt(sites: BuildingSite[], gauges: boolean)}
+  {#if sites.length}
+    <ul class="card-building" class:gauges aria-label="Being built">
+      {#each sites.slice(0, NAMED) as site (site.market_id)}
+        {@const share = percent(site.progress)}
+        <li>
+          {#if gauges}<Gauge
+              value={share}
+              max={100}
+              text={`${share}%`}
+              label={site.name}
+            />{:else}<StatBar
+              label={site.name}
+              value={share}
+              max={100}
+              text={`${share}%`}
+            />{/if}
+        </li>
+      {/each}
+      {#if sites.length > NAMED}<li class="card-muted">
+          and {sites.length - NAMED} more
+        </li>{/if}
+    </ul>
+  {/if}
 {/snippet}
 
 <article
@@ -164,6 +218,29 @@
     </button>
   </div>
 
+  {#if plan}
+    <div class="card-top">
+      {#if finished !== null}
+        <Gauge
+          value={finished}
+          max={100}
+          text={`${finished}%`}
+          label="finished"
+        />
+      {/if}
+      {#if points}
+        <div class="card-points" data-card-points>
+          {@render tierPoints(2, points.t2)}
+          {@render tierPoints(3, points.t3)}
+        </div>
+      {:else if !figures.isError}
+        <p class="card-muted" data-card-waiting>Working out the points…</p>
+      {/if}
+    </div>
+  {:else}
+    {@render beingBuilt(system.building, true)}
+  {/if}
+
   <ul class="card-counts" aria-label="Builds">
     {#each COUNTS as [key, words] (key)}
       <!-- With no plan, Haul knows only the sites the member has docked at:
@@ -183,31 +260,41 @@
   {#if plan}
     <div class="card-figures" aria-busy={figures.isFetching}>
       {#if points}
-        <p class="card-points" data-card-points>
-          <span class="card-muted">Points so far</span>
-          {@render tierPoints(2, points.t2)}
-          <span aria-hidden="true">·</span>
-          {@render tierPoints(3, points.t3)}
-        </p>
+        <div class="card-attention" data-card-attention>
+          {#if needing}
+            <Badge tone="bad"
+              >{needing} {needing === 1 ? 'needs' : 'need'} attention</Badge
+            >
+            <ul>
+              {#each attention.slice(0, NAMED) as item (item.key)}
+                <li>
+                  {item.pills.length
+                    ? `${item.message.replace(/:$/, '')}: ${item.pills.length}`
+                    : item.message}
+                </li>
+              {/each}
+              {#if attention.length > NAMED}<li>
+                  and {attention.length - NAMED} more in the plan
+                </li>{/if}
+            </ul>
+          {:else}
+            <Badge tone="good">Nothing needs attention</Badge>
+          {/if}
+        </div>
         {#if stats}<dl
             class="card-stats"
             aria-label="System stats, built so far"
           >
             {#each STAT_ROWS as [key, name] (key)}
-              {@const value = stats[key]}
-              {@const direction = statDirection(value)}
               <div data-card-stat={key}>
                 <dt>{name}</dt>
                 <dd>
-                  <span class="stat-track" aria-hidden="true"
-                    >{#each ['minus', 'plus'] as const as half (half)}<span
-                        class={`stat-half ${half}`}
-                        >{#if direction === half}<span
-                            class="stat-bar"
-                            style:width={`${statBarPercent(value, scale)}%`}
-                          ></span>{/if}</span
-                      >{/each}</span
-                  ><span class="stat-value">{signedStat(value)}</span>
+                  <Gauge
+                    kind="balance"
+                    value={stats[key]}
+                    max={scale}
+                    text={signedStat(stats[key])}
+                  />
                 </dd>
               </div>
             {/each}
@@ -224,14 +311,13 @@
             aria-label={`Try again: ${label}`}
             onclick={() => void figures.refetch()}>Try again</button
           >{/if}
-      {:else}
-        <p class="card-muted" data-card-waiting>Working out the points…</p>
       {/if}
       {#if system.notInPlan}<p class="card-muted" data-card-not-in-plan>
           {system.notInPlan === 1
             ? '1 of your sites here is not in the plan, so the points and stats leave it out.'
             : `${system.notInPlan} of your sites here are not in the plan, so the points and stats leave them out.`}
         </p>{/if}
+      {@render beingBuilt(system.building, false)}
     </div>
   {:else}
     <div class="card-figures" data-card-no-plan>
@@ -252,12 +338,18 @@
 
 <style>
   .system-card {
+    --gauge-size: 6.2rem;
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.7rem;
     min-width: 0;
     height: 100%;
     padding: 0.85rem 1rem;
+    transition: box-shadow 0.18s var(--ease);
+  }
+  .system-card:has(h3 a:is(:hover, :focus-visible)) {
+    box-shadow: var(--shadow-frame), var(--line-glow);
   }
   .card-head {
     display: flex;
@@ -267,16 +359,33 @@
   .card-head h3 {
     min-width: 0;
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1.3rem;
     line-height: 1.5rem;
     overflow-wrap: anywhere;
   }
   .card-head h3 a {
-    color: var(--neon-hi);
+    color: var(--title);
     text-decoration: none;
   }
-  .card-head h3 a:is(:hover, :focus-visible) {
-    text-decoration: underline;
+  /* The whole card opens the plan; what else can be pressed lies over that. */
+  .card-head h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+  }
+  .card-head h3 a:focus-visible {
+    outline: none;
+  }
+  .card-head h3 a:focus-visible::after {
+    outline: 3px solid var(--focus);
+  }
+  .card-head > :global(.copy-text),
+  .card-star,
+  .card-again,
+  .card-open {
+    position: relative;
+    z-index: 1;
   }
   .card-star {
     display: inline-grid;
@@ -291,6 +400,7 @@
     background: none;
     color: var(--text-muted);
     cursor: pointer;
+    transition: transform 0.16s var(--ease);
   }
   .card-star.on {
     color: var(--warn);
@@ -299,40 +409,101 @@
   .card-star:focus-visible {
     border-color: var(--accent);
   }
+  .card-star:active {
+    transform: scale(0.88);
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+  .card-points {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .card-tier {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 0 0.5rem;
+    margin: 0;
+    padding: 0.45rem 0.65rem 0.5rem;
+    border: 1px solid var(--number-line);
+    border-radius: var(--radius);
+    background: var(--number-face);
+    box-shadow: var(--shadow-well);
+  }
+  .card-tier span {
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+  .card-tier strong {
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 2.1rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1;
+    text-align: right;
+    text-shadow: var(--number-glow);
+  }
+  .card-tier small {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    text-align: right;
+  }
+  .card-tier.short :is(strong, small) {
+    color: var(--danger);
+  }
+  .card-counts,
+  .card-building,
+  .card-attention ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.82rem;
+  }
   .card-counts {
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem 0.9rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
+  }
+  .card-building {
+    --stat-bar-name: minmax(6rem, 10rem);
+    display: grid;
+    gap: 0.35rem;
+  }
+  /* With no plan, what is being built is what the card is about. */
+  .card-building.gauges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: 0.5rem 0.9rem;
   }
   .card-figures {
     display: grid;
-    gap: 0.5rem;
+    gap: 0.7rem;
   }
   .card-figures p,
   .card-changed {
     margin: 0;
-    font-size: 0.85rem;
-    line-height: 1.4;
+    font-size: 0.82rem;
+    line-height: 1.45;
   }
   .card-muted {
     color: var(--text-muted);
   }
-  .card-points {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .card-tier {
-    font-weight: 600;
-  }
-  .card-tier.short {
-    color: var(--danger);
+  .card-attention ul {
+    display: grid;
+    gap: 0.2rem;
+    margin-top: 0.4rem;
+    line-height: 1.4;
   }
   .card-open,
   .card-again {
@@ -344,62 +515,32 @@
     margin-top: auto;
     font-size: 0.75rem;
   }
-  /* The five stats, drawn as the Summary draws them: a bar to the right for
-     plus and to the left for minus, all on one scale, and the figure. */
+  /* The five stats on small instruments, all on one scale. */
   .card-stats {
+    --gauge-size: 100%;
     display: grid;
-    gap: 0.3rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
     margin: 0;
-    font-size: 0.8rem;
   }
   .card-stats > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 50%);
-    align-items: center;
-    gap: 0.5rem;
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
   }
   .card-stats dt {
     color: var(--text-muted);
+    font-size: 0.68rem;
+    line-height: 1.2;
+    text-align: center;
   }
   .card-stats dd {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
     margin: 0;
   }
-  .stat-track {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 4rem;
-    height: 0.55rem;
-    border-radius: var(--radius-pill);
-    background: var(--panel-sunken);
-  }
-  .stat-half {
-    display: flex;
-    flex: 1 1 0;
-  }
-  .stat-half.minus {
-    justify-content: flex-end;
-  }
-  .stat-half.plus {
-    border-left: 1px solid var(--line-strong);
-  }
-  .stat-bar {
-    min-width: 2px;
-    height: 100%;
-  }
-  .minus .stat-bar {
-    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-    background: var(--danger);
-  }
-  .plus .stat-bar {
-    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-    background: var(--ok);
-  }
-  .stat-value {
-    min-width: 2.8rem;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+  @media (prefers-reduced-motion: reduce) {
+    .system-card,
+    .card-star {
+      transition: none;
+    }
   }
 </style>

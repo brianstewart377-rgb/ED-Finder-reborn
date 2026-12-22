@@ -657,13 +657,14 @@
 <style>
   .where-to-buy h3 {
     margin: 0 0 0.4rem;
+    color: var(--heading);
+    font-size: 1.15rem;
   }
   /* The answers (the fewest stops, the stations) are headings at the same
      level as "Still to buy", straight under the panel's own heading, so no
      level is skipped; they keep the size they had as level-four headings. */
   .where-to-buy .result-heading {
-    margin-top: 1.25rem;
-    font-size: 1rem;
+    margin-top: 1.4rem;
   }
   .buying {
     margin-bottom: 1rem;
@@ -687,36 +688,47 @@
     align-items: baseline;
     gap: 0.4rem;
     padding: 0.15rem 0.6rem;
-    border: 1px solid var(--accent);
+    border: 1px solid var(--number-line);
     border-radius: var(--radius-pill);
-    background: var(--panel-raised);
+    background: var(--number-face);
+    font-size: 0.85rem;
     white-space: nowrap;
   }
   .chip strong {
+    color: var(--neon);
     font-variant-numeric: tabular-nums;
   }
   .chip small {
     color: var(--text-muted);
     font-size: 0.8rem;
   }
-  .chip.short {
+  .chip.short,
+  .chip.short strong {
     border-color: var(--line);
+    background: none;
     color: var(--text-muted);
   }
   .where-criteria {
     margin-bottom: 1rem;
   }
   .where-criteria summary {
+    width: fit-content;
     cursor: pointer;
-    color: var(--accent);
+    color: var(--neon);
     margin-bottom: 0.6rem;
   }
+  /* What to look for, sunk into the panel, with its one main key last. */
   .where-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem 1.25rem;
+    gap: 0.75rem 1.4rem;
     margin-bottom: 0.75rem;
+    padding: 0.85rem 1rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--well-face);
+    font-size: 0.85rem;
   }
   .where-controls fieldset {
     display: flex;
@@ -726,24 +738,69 @@
     margin: 0;
     padding: 0;
   }
+  .where-controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    cursor: pointer;
+  }
+  .where-controls input[type='checkbox'] {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .where-controls select {
+    min-height: 2.6rem;
+    padding: 0 0.7rem;
+  }
   .where-near {
     flex: 1 1 18rem;
     max-width: 28rem;
+  }
+  .where-near :global(label) {
+    display: block;
+    min-height: 0;
+    font-size: 0.78rem;
   }
   .where-controls legend {
     float: left;
     margin-right: 0.35rem;
     color: var(--text-muted);
   }
-  .where-controls button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
+  .where-controls .primary-button {
+    margin-left: auto;
   }
   .haul-stops {
     display: grid;
-    gap: 0.7rem;
+    gap: 0.5rem;
     margin: 0;
-    padding-left: 1.4rem;
+    padding: 0;
+    counter-reset: stop;
+    list-style: none;
+  }
+  /* Each stop on a plate of its own, with its number on it. */
+  .haul-stops > li {
+    position: relative;
+    padding: 0.7rem 0.9rem 0.8rem 3.2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--row-face);
+    counter-increment: stop;
+  }
+  .haul-stops > li::before {
+    content: counter(stop);
+    position: absolute;
+    top: 0.45rem;
+    left: 1rem;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .stop-head strong {
+    font-family: var(--font-hud);
+    font-size: 1.1rem;
   }
   .haul-elsewhere {
     display: grid;
@@ -789,13 +846,11 @@
     display: flex;
     gap: 0.35rem;
   }
-  .stations-head button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
   .haul-stations {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
   }
   .haul-stations th,
   .haul-stations td {
@@ -844,11 +899,13 @@
     font-weight: 600;
   }
   .old {
-    opacity: 0.55;
+    opacity: 0.78;
   }
   .haul-sellers {
     width: 100%;
     border-collapse: collapse;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
   }
   .haul-sellers th,
   .haul-sellers td {

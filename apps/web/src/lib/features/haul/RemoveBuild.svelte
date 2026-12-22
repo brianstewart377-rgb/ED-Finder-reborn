@@ -116,7 +116,7 @@
       >
       <button
         type="button"
-        class="secondary-button haul-remove-yes"
+        class="kit-key danger haul-remove-yes"
         disabled={removing}
         onclick={() => void remove()}
         data-testid="haul-remove-yes"
@@ -160,9 +160,9 @@
     gap: 0.5rem;
     margin-top: 0.35rem;
     padding: 0.7rem 0.9rem;
-    border: 1px solid var(--danger);
-    border-radius: var(--radius-sm);
-    background: var(--panel-raised);
+    border: 1px solid var(--danger-line);
+    border-radius: var(--radius);
+    background: var(--panel-sunken);
   }
   .haul-remove p {
     margin: 0;
@@ -177,7 +177,7 @@
     gap: 0.5rem;
   }
   .haul-remove-yes {
-    border-color: var(--danger);
-    color: var(--danger);
+    min-height: 2.7rem;
+    padding: 0.65rem 1rem;
   }
 </style>

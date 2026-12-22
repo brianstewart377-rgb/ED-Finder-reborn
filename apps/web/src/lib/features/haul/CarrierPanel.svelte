@@ -56,12 +56,19 @@
 <style>
   .carrier-ways {
     display: grid;
-    gap: 1.5rem;
+    gap: 0.75rem;
+  }
+  /* Three ways, each on a plate of its own. */
+  .carrier-ways > :global(*) {
+    padding: 0.85rem 1rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--row-face);
   }
   .carrier-ways :global(h3) {
     margin: 0 0 0.5rem;
-    font-size: 1rem;
-    font-weight: 650;
+    color: var(--heading);
+    font-size: 1.15rem;
   }
   ol {
     display: grid;

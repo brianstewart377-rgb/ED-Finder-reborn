@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, type Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { auth } from '$lib/auth/auth';
@@ -22,6 +22,16 @@
     uploadJournalBatches,
     type CommittedBatch,
   } from '$lib/journal/uploader';
+
+  let {
+    first,
+    beside,
+  }: {
+    /** What comes before the journals, in the same column. */
+    first?: Snippet;
+    /** What stands beside them, first in its column. */
+    beside?: Snippet;
+  } = $props();
 
   let commanders = $state<VerifiedCommanderResponse[]>([]);
   let selected = $state<FileList | undefined>();
@@ -226,7 +236,7 @@
         return;
       }
       status = result.failed.length
-        ? `Import finished — ${result.failed.length} batch${result.failed.length === 1 ? '' : 'es'} need a retry. Re-import to continue; saved events are skipped.`
+        ? `Import finished: ${result.failed.length} batch${result.failed.length === 1 ? '' : 'es'} need a retry. Re-import to continue; saved events are skipped.`
         : 'Import finished';
       if (contributeThisImport && committed.length) {
         const pending = new SvelteMap(
@@ -307,163 +317,218 @@
   });
 </script>
 
-<section class="identity-panel" aria-labelledby="journal-account-title">
-  <p class="eyebrow">Your exploration</p>
-  <h2 id="journal-account-title">Commanders and journals</h2>
-  {#if commanders.length}
-    <ul>
-      {#each commanders as commander (commander.commander_id)}
-        <li>
-          {commander.commander_name} · {commander.journal_fid} · Verified with Frontier
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <p>Sign in again to match your journals to your commander.</p>
-    <button class="secondary-button" type="button" onclick={() => auth.signIn()}
-      >Verify with Frontier</button
-    >
-  {/if}
-  <p>
-    Files from commanders you have not linked, or with two commanders in one
-    file, are not imported.
-  </p>
-  {#if filesToSendAgain > 0}
-    <p class="journal-send-again">
-      ED-Finder now keeps more from each journal, such as whether anyone had
-      walked on a body before you: send your {filesToSendAgain === 1
-        ? 'older file'
-        : `${filesToSendAgain.toLocaleString('en-GB')} older files`} once more to
-      add it.
-    </p>
-  {/if}
-  <div class="journal-file-select">
-    <input
-      id="journal-files"
-      class="journal-file-input"
-      type="file"
-      multiple
-      accept=".log,.jsonl"
-      bind:files={selected}
-      disabled={busy}
-    />
-    <label for="journal-files" class="secondary-button" class:is-disabled={busy}
-      >Select journal logs</label
-    >
-    <span class="state-copy journal-file-status" aria-live="polite">
-      {selected?.length
-        ? `${selected.length} file${selected.length === 1 ? '' : 's'} selected`
-        : 'No files selected'}
-    </span>
-  </div>
-  <p class="state-copy">Up to 2,000 files. You can stop and carry on later.</p>
-  <label class="journal-sharing-choice">
-    <input type="checkbox" bind:checked={sharing} disabled={busy} />
-    Share eligible discoveries on ED-Finder and with apps that use its galaxy data
-  </label>
-  <p class="state-copy">
-    Optional and separate from research sharing. Names, credits and your private
-    history stay private. Shared observations need review before publication.
-    Withdrawal stops future use; discoveries already published may remain until
-    the galaxy catalogue is updated.
-  </p>
-  <div class="identity-panel-heading">
-    <button
-      class="primary-button"
-      type="button"
-      disabled={busy || !selected?.length}
-      onclick={() => void upload()}>Import journals</button
-    >
-    {#if busy && operation}<button
-        class="quiet-button"
-        type="button"
-        onclick={() => operation?.abort()}>Stop import</button
-      >{/if}
-    {#if sharingPending.length && !busy}<button
-        class="secondary-button"
-        type="button"
-        onclick={() => void shareSavedImports()}
-        >Retry sharing saved import</button
-      >{/if}
-  </div>
-  <p role="status">{status}</p>
-  {#if heldSummary}<p role="alert">{heldSummary}</p>{/if}
-  {#if error}<p role="alert">{error}</p>
-    <button
-      type="button"
-      class="quiet-button"
-      disabled={busy}
-      onclick={() => void refresh()}>Refresh account</button
-    >
-  {/if}
-  {#if receipt}
-    <p>
-      {receipt.events_inserted} events saved · {receipt.duplicates_skipped} duplicate
-      events · {receipt.files_skipped} previously imported files
-      {#if receipt.events_filled}· {receipt.events_filled} older events filled in{/if}
-    </p>
-    <ul>
-      {#each receipt.held_files as file, index (index)}<li>
-          {file.name}: {file.reason.replaceAll('_', ' ')}
-        </li>{/each}
-    </ul>
-  {/if}
-  {#if warnings.length}<ul>
-      {#each warnings as warning, index (index)}<li>
-          {warning.name}: {warning.reason}
-        </li>{/each}
-    </ul>{/if}
-</section>
-
-<GalaxyImpactPanel {accountId} />
-
-<details class="identity-panel galaxy-sharing">
-  <summary>Manage galaxy sharing</summary>
-  {#if !contributions.length}<p>
-      No observations shared on this page. Sharing is optional and does not
-      change your impact totals.
-    </p>{/if}
-  <ul>
-    {#each contributions as contribution, index (contribution.contribution_id)}
-      <li>
-        Observation {page * 50 + index + 1} · Shared on {formatSharedDate(
-          contribution.offered_at,
-        )}
-        · {sharingStatus(contribution.contribution_state)}
-        {#if contribution.used_in_generation}
-          · Prepared for a galaxy update{/if}
-        {#if contribution.contribution_state !== 'WITHDRAWN'}
-          <button
+<!-- What a member comes to do is at the left, in the order they need it; who
+     they sign in as and what they have shared stand beside it. -->
+<div class="account-parts">
+  <div class="account-do">
+    {@render first?.()}
+    <section class="identity-panel" aria-labelledby="journal-account-title">
+      <h2 id="journal-account-title">Commanders and journals</h2>
+      {#if commanders.length}
+        <ul class="identity-list">
+          {#each commanders as commander (commander.commander_id)}
+            <li>
+              {commander.commander_name} · {commander.journal_fid} · Verified with
+              Frontier
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p>Sign in again to match your journals to your commander.</p>
+        <button
+          class="secondary-button"
+          type="button"
+          onclick={() => auth.signIn()}>Verify with Frontier</button
+        >
+      {/if}
+      <p>
+        Files from commanders you have not linked, or with two commanders in one
+        file, are not imported.
+      </p>
+      {#if filesToSendAgain > 0}
+        <p class="journal-send-again">
+          ED-Finder now keeps more from each journal, such as whether anyone had
+          walked on a body before you: send your {filesToSendAgain === 1
+            ? 'older file'
+            : `${filesToSendAgain.toLocaleString('en-GB')} older files`} once more
+          to add it.
+        </p>
+      {/if}
+      <div class="journal-file-select">
+        <input
+          id="journal-files"
+          class="journal-file-input"
+          type="file"
+          multiple
+          accept=".log,.jsonl"
+          bind:files={selected}
+          disabled={busy}
+        />
+        <label
+          for="journal-files"
+          class="secondary-button"
+          class:is-disabled={busy}>Select journal logs</label
+        >
+        <span class="state-copy journal-file-status" aria-live="polite">
+          {selected?.length
+            ? `${selected.length} file${selected.length === 1 ? '' : 's'} selected`
+            : 'No files selected'}
+        </span>
+      </div>
+      <p class="state-copy">
+        Up to 2,000 files. You can stop and carry on later.
+      </p>
+      <label class="journal-sharing-choice">
+        <input type="checkbox" bind:checked={sharing} disabled={busy} />
+        Share eligible discoveries on ED-Finder and with apps that use its galaxy
+        data
+      </label>
+      <p class="state-copy">
+        Optional and separate from research sharing. Names, credits and your
+        private history stay private. Shared observations need review before
+        publication. Withdrawal stops future use; discoveries already published
+        may remain until the galaxy catalogue is updated.
+      </p>
+      <div class="identity-panel-heading">
+        <button
+          class="primary-button"
+          type="button"
+          disabled={busy || !selected?.length}
+          onclick={() => void upload()}>Import journals</button
+        >
+        {#if busy && operation}<button
             class="quiet-button"
             type="button"
-            aria-label={`Withdraw sharing for observation ${page * 50 + index + 1}`}
-            disabled={busy}
-            onclick={() => void withdraw(contribution.contribution_id)}
-            >Withdraw sharing</button
-          >
-        {/if}
-      </li>
-    {/each}
-  </ul>
-  <button
-    class="quiet-button"
-    type="button"
-    disabled={busy || page === 0}
-    onclick={() => void changePage(-1)}>Previous</button
-  >
-  <button
-    class="quiet-button"
-    type="button"
-    disabled={busy || contributions.length < 50}
-    onclick={() => void changePage(1)}>Next</button
-  >
-</details>
+            onclick={() => operation?.abort()}>Stop import</button
+          >{/if}
+        {#if sharingPending.length && !busy}<button
+            class="secondary-button"
+            type="button"
+            onclick={() => void shareSavedImports()}
+            >Retry sharing saved import</button
+          >{/if}
+      </div>
+      <p role="status">{status}</p>
+      {#if heldSummary}<p role="alert">{heldSummary}</p>{/if}
+      {#if error}<p role="alert">{error}</p>
+        <button
+          type="button"
+          class="quiet-button"
+          disabled={busy}
+          onclick={() => void refresh()}>Refresh account</button
+        >
+      {/if}
+      {#if receipt}
+        <p>
+          {receipt.events_inserted} events saved · {receipt.duplicates_skipped} duplicate
+          events · {receipt.files_skipped} previously imported files
+          {#if receipt.events_filled}· {receipt.events_filled} older events filled
+            in{/if}
+        </p>
+        <ul>
+          {#each receipt.held_files as file, index (index)}<li>
+              {file.name}: {file.reason.replaceAll('_', ' ')}
+            </li>{/each}
+        </ul>
+      {/if}
+      {#if warnings.length}<ul>
+          {#each warnings as warning, index (index)}<li>
+              {warning.name}: {warning.reason}
+            </li>{/each}
+        </ul>{/if}
+    </section>
+  </div>
+  <div class="account-beside">
+    {@render beside?.()}
+    <GalaxyImpactPanel {accountId} />
+
+    <details class="identity-panel galaxy-sharing">
+      <summary>Manage galaxy sharing</summary>
+      {#if !contributions.length}<p>
+          No observations shared on this page. Sharing is optional and does not
+          change your impact totals.
+        </p>{/if}
+      <ul>
+        {#each contributions as contribution, index (contribution.contribution_id)}
+          <li>
+            Observation {page * 50 + index + 1} · Shared on {formatSharedDate(
+              contribution.offered_at,
+            )}
+            · {sharingStatus(contribution.contribution_state)}
+            {#if contribution.used_in_generation}
+              · Prepared for a galaxy update{/if}
+            {#if contribution.contribution_state !== 'WITHDRAWN'}
+              <button
+                class="quiet-button"
+                type="button"
+                aria-label={`Withdraw sharing for observation ${page * 50 + index + 1}`}
+                disabled={busy}
+                onclick={() => void withdraw(contribution.contribution_id)}
+                >Withdraw sharing</button
+              >
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <button
+        class="quiet-button"
+        type="button"
+        disabled={busy || page === 0}
+        onclick={() => void changePage(-1)}>Previous</button
+      >
+      <button
+        class="quiet-button"
+        type="button"
+        disabled={busy || contributions.length < 50}
+        onclick={() => void changePage(1)}>Next</button
+      >
+    </details>
+  </div>
+</div>
 
 <style>
-  .galaxy-sharing summary {
+  .account-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+    align-items: start;
+    gap: 1rem;
+  }
+  .account-do,
+  .account-beside {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+  @media (max-width: 1000px) {
+    .account-parts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  p {
+    margin: 0.5rem 0;
+    line-height: 1.5;
+  }
+  .journal-sharing-choice {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    margin-top: 1rem;
     cursor: pointer;
-    font-size: 1.25rem;
+  }
+  .galaxy-sharing ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0.75rem 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.88rem;
+  }
+  .galaxy-sharing summary {
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-size: 1.35rem;
     font-weight: 700;
+    cursor: pointer;
   }
   .journal-send-again {
     margin-bottom: 0.75rem;

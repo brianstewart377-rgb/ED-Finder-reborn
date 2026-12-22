@@ -351,14 +351,14 @@ describe('What a visitor does', () => {
   it('opens Build on a phone: five menu items in one row, and Plan first', () => {
     cy.viewport(390, 844);
     visit('/');
-    cy.contains('header nav a', 'Build').click();
+    cy.contains('.workspace-header nav a', 'Build').click();
     cy.location('pathname').should('eq', '/build');
-    cy.contains('header nav a', 'Build').should(
+    cy.contains('.workspace-header nav a', 'Build').should(
       'have.attr',
       'aria-current',
       'page',
     );
-    cy.get('header nav a').should(($links) => {
+    cy.get('.workspace-header nav a').should(($links) => {
       const boxes = [...$links].map((link) => link.getBoundingClientRect());
       expect(boxes.length, 'menu items').to.equal(5);
       expect(

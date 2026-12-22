@@ -52,7 +52,10 @@ import {
   togetherTable,
   tonnes,
   tripsText,
+  shareDelivered,
 } from './haul';
+import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
+import type { HaulTable } from '$lib/api/client';
 
 const utc = { locale: 'en-GB', timeZone: 'UTC' };
 const now = new Date('2025-04-11T15:00:00Z');
@@ -759,5 +762,38 @@ describe("trips at each of the member's commanders' own holds", () => {
     expect(tripsAtHold(0, 257)).toBe(0);
     expect(tripsAtHold(100, 0)).toBeNull();
     expect(tripsAtHold(100, -5)).toBeNull();
+  });
+});
+
+describe('the share of the builds that has been delivered', () => {
+  // The game's own share for each of these two real sites is in the answer.
+  it.each(journey.builds.map((build) => [build.site_name, build] as const))(
+    'is what the game says for %s',
+    (_, build) => {
+      expect(shareDelivered(build.needs as HaulTable)).toBe(
+        percentDone(build.progress),
+      );
+    },
+  );
+
+  it('lies between the two for both together', () => {
+    const [one, two] = journey.builds.map((build) =>
+      percentDone(build.progress),
+    );
+    const both = shareDelivered(journey.together as HaulTable)!;
+    expect(both).toBeGreaterThan(Math.min(one, two));
+    expect(both).toBeLessThan(Math.max(one, two));
+  });
+
+  it('is not said when the site names no finished goods, or nothing is asked for', () => {
+    expect(
+      shareDelivered({
+        ...journey.together,
+        delivered: undefined,
+      } as HaulTable),
+    ).toBeNull();
+    expect(
+      shareDelivered({ goods: [], delivered: [], left_t: 0, to_buy_t: 0 }),
+    ).toBeNull();
   });
 });

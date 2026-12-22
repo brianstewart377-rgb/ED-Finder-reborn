@@ -22,27 +22,11 @@
   }
 </script>
 
-<svelte:head><title>Haul — ED-Finder</title></svelte:head>
+<svelte:head><title>Haul · ED-Finder</title></svelte:head>
 <WorkspaceHeader />
-<main class="product-page haul-page">
-  <div class="haul-title">
-    <h1>Haul</h1>
-    <BuildSwitch on="haul" system={isId64(system) ? system : null} />
-  </div>
-  <HaulBoard {system} onpick={follow} />
+{#snippet switches()}
+  <BuildSwitch on="haul" system={isId64(system) ? system : null} />
+{/snippet}
+<main class="product-page">
+  <HaulBoard {system} {switches} onpick={follow} />
 </main>
-
-<style>
-  .haul-title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    margin-bottom: 0.75rem;
-  }
-  h1 {
-    margin: 0.5rem 0 0;
-    font-size: clamp(1.7rem, 3vw, 2.6rem);
-  }
-</style>
