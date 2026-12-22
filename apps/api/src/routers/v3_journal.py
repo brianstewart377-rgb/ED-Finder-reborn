@@ -29,6 +29,7 @@ from edfinder_api.deps import get_pool
 # Frozen 30-event allowlist — single source of truth is
 # edfinder_api.journal.event_contract.JOURNAL_EVENT_ALLOWLIST (Task 2).
 from edfinder_api.journal.event_contract import JOURNAL_EVENT_ALLOWLIST
+from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/journal", tags=["v3-journal"])
 
@@ -36,6 +37,7 @@ router = APIRouter(prefix="/api/v1/journal", tags=["v3-journal"])
 MAX_EVENTS_PER_REQUEST = 50_000
 MAX_FILES_PER_IMPORT = 200
 MAX_FILE_EVENT_COUNT = 1_000_000
+SYSTEM_NUMBER = r'^(0|[1-9][0-9]{0,19})$'
 
 
 class V1Model(BaseModel):
@@ -138,6 +140,16 @@ class JournalBodyFact(V1Model):
     scanned_at: str
 
 
+class JournalBodyDone(V1Model):
+    # What the member's journals show them doing there. False is "not in the
+    # journals", never "no".
+    scanned: bool
+    mapped: bool
+    landed: bool
+    # The species of which all three samples were taken, by name.
+    sampled: list[str]
+
+
 class JournalBodyFirsts(V1Model):
     frontier_body_id: str
     body_name: str | None
@@ -145,12 +157,42 @@ class JournalBodyFirsts(V1Model):
     discovered: JournalBodyFact | None
     mapped: JournalBodyFact | None
     walked: JournalBodyFact | None
+    done: JournalBodyDone
 
 
 class JournalSystemFirsts(V1Model):
     system_id64: str
+    # 0, and no dates, when the member's journals do not mention the system.
+    visits: int = Field(ge=0)
+    first_visited_at: str | None
+    last_visited_at: str | None
+    # The game's own line said that every body had been found.
+    every_body_scanned: bool
     # Only the bodies the member's journals mention.
     bodies: list[JournalBodyFirsts]
+
+
+class JournalSystemsAsked(V1Model):
+    systems: list[Annotated[str, Field(pattern=SYSTEM_NUMBER)]] = Field(min_length=1, max_length=500)
+
+
+class JournalSystemHistory(V1Model):
+    system_id64: str
+    visits: int = Field(ge=1)
+    first_visited_at: str
+    last_visited_at: str
+    # Stars and planets, not belts.
+    bodies_scanned: int = Field(ge=0)
+    # The game's own line said that every body had been found.
+    every_body_scanned: bool
+
+
+class JournalSystemsHistory(V1Model):
+    # Only the systems the member's journals mention.
+    systems: list[JournalSystemHistory]
+    # How many bodies the site knows of, by the system's number, for each
+    # system asked about that it has.
+    bodies_on_record: dict[str, int]
 
 
 class GalaxyImpactSummary(V1Model):
@@ -399,24 +441,48 @@ async def get_journal_files_to_send_again(
 async def get_journal_system_firsts(
     request: Request,
     response: Response,
-    system_id64: Annotated[str, Path(pattern=r'^(0|[1-9][0-9]{0,19})$')],
+    system_id64: Annotated[str, Path(pattern=SYSTEM_NUMBER)],
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> JournalSystemFirsts:
-    """What the signed-in account's own journals say of who had discovered,
-    mapped and walked on each body of one system."""
+    """What the signed-in account's own journals say of one system: when they
+    were there, what they did at each body, and who had been there first."""
     from edfinder_api.journal.firsts import system_firsts
 
     user = await _require_user(request)
     response.headers['Cache-Control'] = 'private, no-store'
     try:
-        bodies = await system_firsts(pool, user.account_id, system_id64)
+        found = await system_firsts(pool, user.account_id, system_id64)
     except (TimeoutError, asyncpg.QueryCanceledError) as exc:
         raise HTTPException(
             503, 'Your journals could not be read right now. Please try again.',
             headers={'Cache-Control': 'private, no-store'},
         ) from exc
-    return JournalSystemFirsts(
-        system_id64=system_id64, bodies=[JournalBodyFirsts(**body) for body in bodies])
+    return JournalSystemFirsts(system_id64=system_id64, **found)
+
+
+# A question, not a change: it is a POST only because 500 numbers do not fit an
+# address.
+@router.post('/systems/history', response_model=JournalSystemsHistory, operation_id='getJournalSystemsHistory')
+@limiter.limit('120/minute')
+async def get_journal_systems_history(
+    request: Request,
+    response: Response,
+    body: JournalSystemsAsked,
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> JournalSystemsHistory:
+    """What the signed-in account's own journals say of up to 500 systems."""
+    from edfinder_api.journal.history import systems_history
+
+    user = await _require_user(request)
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        return JournalSystemsHistory(**await systems_history(
+            pool, user.account_id, body.systems, await current_generation_schema(pool)))
+    except (TimeoutError, asyncpg.QueryCanceledError) as exc:
+        raise HTTPException(
+            503, 'Your journals could not be read right now. Please try again.',
+            headers={'Cache-Control': 'private, no-store'},
+        ) from exc
 
 
 @router.get('/travel-heatmap', response_model=V3TravelHeatmapResponse,

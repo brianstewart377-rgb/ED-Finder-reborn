@@ -51,7 +51,8 @@ def test_a_line_without_the_field_does_not_gain_it():
 
 def said(event: str, day: int, *, body: str = '13', **fields) -> dict:
     """One row as the database gives it, on a day of March 2023."""
-    row = dict.fromkeys(('body_name', 'discovered', 'mapped', 'walked', 'on_planet', 'on_station'))
+    row = dict.fromkeys(('body_name', 'discovered', 'mapped', 'walked', 'on_planet', 'on_station', 'scan_type',
+                         'species'))
     return {**row, 'event_type': event, 'event_timestamp': datetime(2023, 3, day, tzinfo=UTC), 'body_id': body,
             **fields}
 
@@ -76,6 +77,7 @@ def test_the_real_scan_was_discovered_not_mapped_and_does_not_say_who_walked():
         'discovered': {'state': 'already', 'scanned_at': '2023-03-25T00:00:00+00:00'},
         'mapped': {'state': 'nobody_yet', 'scanned_at': '2023-03-25T00:00:00+00:00'},
         'walked': None,
+        'done': {'scanned': True, 'mapped': False, 'landed': False, 'sampled': []},
     }
 
 
