@@ -239,6 +239,12 @@ describe('What a visitor does', () => {
     cy.contains('h1', 'Find your next').should('be.visible');
     cy.location('pathname').should('eq', '/');
 
+    // The keyboard's way past the menu stays on the page.
+    cy.contains('a', 'Skip to main content').focus().click();
+    cy.focused().should('have.id', 'main-content');
+    cy.location('pathname').should('eq', '/');
+    cy.contains('h1', 'Find your next').should('be.visible');
+
     // What stood behind the # comes along: the oldest links kept the system
     // there, and it is read on the new page.
     cy.window().then((win) =>

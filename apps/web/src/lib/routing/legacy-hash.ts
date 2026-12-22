@@ -63,7 +63,8 @@ export function legacyHashDestination(
   hash: string,
   currentSearch = '',
 ): LegacyDestination | null {
-  if (!hash) return null;
+  // "Skip to main content" is a place on the page, not an old address.
+  if (!hash || hash === '#main-content') return null;
   const parts = hash.replace(/^#\/?/u, '').split('/').filter(Boolean);
   const host = parts[0] ?? 'finder';
 

@@ -131,6 +131,20 @@ describe('AppShell and the Map tab', () => {
   });
 });
 
+describe('Skip to main content', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('goes to the page’s content, and to no other page', async () => {
+    mount(`/system?system=${selectedId}`);
+    const link = screen.getByRole('link', { name: 'Skip to main content' });
+    const target = link.getAttribute('href')!;
+    expect(document.querySelector(target)).toHaveTextContent('Shell content');
+    window.history.replaceState(null, '', target);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    expect(mockedGoto).not.toHaveBeenCalled();
+  });
+});
+
 describe('AppShell selection hydration', () => {
   it('hydrates a lossless passive selection without opening detail', async () => {
     mount(`/find?selected=${selectedId}`);

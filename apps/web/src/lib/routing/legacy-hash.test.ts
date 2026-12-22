@@ -48,6 +48,17 @@ describe('legacy hash compatibility', () => {
     });
   });
 
+  it('leaves "Skip to main content" on the page it is on', () => {
+    const replace = vi.fn();
+    expect(
+      applyLegacyHash(
+        { hash: '#main-content', search: '?system=42' } as Location,
+        replace,
+      ),
+    ).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('is inactive after replacement and otherwise replaces exactly once', () => {
     const replace = vi.fn();
     expect(applyLegacyHash({ hash: '', search: '' } as Location, replace)).toBe(
