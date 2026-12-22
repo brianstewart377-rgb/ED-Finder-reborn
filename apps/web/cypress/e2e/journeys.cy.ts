@@ -183,6 +183,13 @@ describe('What a visitor does', () => {
       theSystemsPageAnswers();
       visit('/');
       cy.contains('h1', 'Find your next').should('be.visible');
+      cy.window().should((win) => {
+        const [page] = win.performance.getEntriesByType(
+          'navigation',
+        ) as PerformanceNavigationTiming[];
+        expect(page.loadEventEnd, 'loaded').to.be.greaterThan(0);
+        expect(win.performance.now() - page.loadEventEnd).to.be.greaterThan(100);
+      });
       note('home');
       cy.window().then((win) => {
         const nav = win.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
