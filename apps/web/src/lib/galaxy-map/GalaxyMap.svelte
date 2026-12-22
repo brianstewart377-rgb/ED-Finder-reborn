@@ -419,8 +419,8 @@
             {#if noCard}Your browser would not give it the graphics card. Close
               every window of the browser and open it again: that is often all
               it needs. If not, check in the browser's settings that hardware
-              acceleration is on.
-            {/if}The rest of the site works without it.
+              acceleration is on.{' '}{/if}The rest of the site works without
+            it.
           </p>
           <Key onclick={() => location.reload()}>Try again</Key>
           {#if problem}<p class="galaxy-map-problem">{problem}</p>{/if}

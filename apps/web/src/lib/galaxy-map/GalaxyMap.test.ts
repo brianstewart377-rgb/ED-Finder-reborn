@@ -170,7 +170,9 @@ describe('starting the map', () => {
     expect(alert).toHaveTextContent(
       'Close every window of the browser and open it again',
     );
-    expect(alert).toHaveTextContent('The rest of the site works without it.');
+    expect(alert).toHaveTextContent(
+      'acceleration is on. The rest of the site works without it.',
+    );
     expect(
       within(alert).getByRole('button', { name: 'Try again' }),
     ).toBeVisible();
