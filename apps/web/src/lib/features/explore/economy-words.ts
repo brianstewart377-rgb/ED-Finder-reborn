@@ -3,8 +3,9 @@
  *
  * Pure: every sentence is made here from the API's answer, so that the
  * components only lay the words out, and so that the words can be tested
- * without a page. Nothing here works a number out: the numbers are the
- * API's (the planner's own code), and are only written down.
+ * without a page. No game number is worked out here: they are the API's (the
+ * planner's own code), and are only written down. The one sum of the page's
+ * own is an average, the ground slots of a system over its landable bodies.
  *
  * `tests/test_find_card.py` holds this file to the API: every kind of body,
  * every bonus and penalty of the rulebook and every facility a card can name
@@ -36,6 +37,10 @@ export function inWords(items: readonly string[], last = 'or'): string {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]}`;
 }
+
+/** A sentence of words that stand in the middle of one: "Not known …". */
+export const sentence = (words: string): string =>
+  `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
 
 /** A game number as the guide writes it: 1.2, 6.0, 0.05. */
 export function amount(value: number): string {
@@ -98,22 +103,30 @@ export const bodyKindWords = (
   body: Pick<EconomyCardBody, 'kind' | 'body_class'>,
 ): string => body.body_class ?? BODY_KIND_WORDS[body.kind] ?? body.kind;
 
-/** "5 ground slots (predicted)", or why there are none to count. */
+/** "6 ground builds", "1 ground build", "7 or more ground builds". */
+const groundBuilds = (count: number, orMore: boolean): string =>
+  `${whole(count)}${orMore ? ' or more' : ''} ground ${count === 1 && !orMore ? 'build' : 'builds'}`;
+
+/**
+ * "Sol 3 has room for 5 ground builds (predicted)", or why there are none to
+ * count. The body is always named: a number of slots alone was read as the
+ * whole system's, and the system's as one body's.
+ */
 export function groundSlotsWords(
   body: Pick<
     EconomyCardBody,
-    'kind' | 'is_landable' | 'ground_slots' | 'ground_slots_at_limit'
+    'name' | 'kind' | 'is_landable' | 'ground_slots' | 'ground_slots_at_limit'
   >,
 ): string {
+  const { name } = body;
   if (body.is_landable !== true) {
     if (isStar(body) || body.kind === 'gas_giant' || body.is_landable === false)
-      return 'nothing to land on';
-    return 'not known whether it can be landed on';
+      return `${name} has nothing to land on`;
+    return `not known whether ${name} can be landed on`;
   }
-  if (body.ground_slots == null) return 'ground slots not predicted';
-  if (body.ground_slots_at_limit)
-    return `${body.ground_slots} or more ground slots (predicted)`;
-  return `${body.ground_slots} ground ${body.ground_slots === 1 ? 'slot' : 'slots'} (predicted)`;
+  if (body.ground_slots == null)
+    return `room for ground builds at ${name} not predicted`;
+  return `${name} has room for ${groundBuilds(body.ground_slots, body.ground_slots_at_limit)} (predicted)`;
 }
 
 /** "1,234 ls from the arrival star"; nothing where it is not on record. */
@@ -182,6 +195,10 @@ export function itemSum(item: EconomyCardItem, base: string): string {
     ? `${sum}; raised to ${amount(item.value)}, the least a link can be`
     : sum;
 }
+
+/** What "the link" is, where the full sums speak of it. */
+export const LINK_WORDS =
+  'The "link" is what a facility gives to a port on the same body.';
 
 /** What the first part of each kind of number is. */
 export const BASE_WORDS = {
@@ -252,7 +269,7 @@ export function groundSum(numbers: EconomyCardNumbers): string | null {
  * the body has no ground slot to share.
  */
 export function sharesWords(
-  pick: Pick<EconomyCardPick, 'numbers'>,
+  pick: Pick<EconomyCardPick, 'body' | 'numbers'>,
 ): string | null {
   if (pick.numbers.length < 2) return null;
   if (!pick.numbers.some((numbers) => numbers.ground_slots_used > 0))
@@ -261,7 +278,7 @@ export function sharesWords(
     (numbers) =>
       `${numbers.ground_slots_used} for ${economyLabel(numbers.economy)}`,
   );
-  return `Its ground slots are shared out: ${shares.join(', ')}.`;
+  return `The ground slots of ${pick.body.name} are shared out: ${shares.join(', ')}.`;
 }
 
 /**
@@ -510,15 +527,28 @@ export function roomBrief(room: EconomyCardRoom): string {
   return `${bodies} · ${whole(room.landable_bodies)} landable`;
 }
 
-/** Ground slots in the whole system, or on as much of it as is known. */
+/**
+ * Room on the ground in the whole system, or on as much of it as is known:
+ * every landable body's slots together, said as that, with how many bodies
+ * share them and the average.
+ */
 export function systemGroundWords(room: EconomyCardRoom): string {
   const all = allBodiesKnown(room);
   if (room.landable_bodies === 0)
     return all
       ? 'nothing to land on in the system'
       : 'nothing to land on among its known bodies';
-  return `${whole(room.ground_slots)}${room.ground_slots_at_limit ? ' or more' : ''} ground ${room.ground_slots === 1 && !room.ground_slots_at_limit ? 'slot' : 'slots'} predicted ${all ? 'in the system' : 'on its known bodies'}`;
+  const has = `${all ? 'the whole system has' : 'the bodies known so far have'} room for ${groundTotalWords(room)}`;
+  if (room.landable_bodies === 1)
+    return `${has}, all on the one landable body (predicted)`;
+  const each = room.ground_slots / room.landable_bodies;
+  return `${has} in total, across ${whole(room.landable_bodies)} landable bodies (${each < 1 ? 'fewer than 1' : `about ${whole(Math.round(each))}`} each, predicted)`;
 }
+
+/** "81 or more ground builds": the system's, all its bodies together. */
+export const groundTotalWords = (
+  room: Pick<EconomyCardRoom, 'ground_slots' | 'ground_slots_at_limit'>,
+): string => groundBuilds(room.ground_slots, room.ground_slots_at_limit);
 
 /** The orbital-slot range for the whole system, or why there is none. */
 export function orbitalWords(room: EconomyCardRoom): string {
@@ -548,18 +578,15 @@ export function roomWords(room: EconomyCardRoom): string {
 }
 
 /**
- * "Why here?": how many of the known bodies can be landed on, and the ground
- * slots predicted on them. The prediction is this site's, as the System Map
- * says of it.
+ * "Why here?": the ground slots predicted on the bodies that can be landed
+ * on. The prediction is this site's, as the System Map says of it.
  */
 export function landableWords(room: EconomyCardRoom): string {
-  const one = room.bodies_known === 1;
   if (room.landable_bodies === 0)
-    return one ? 'It cannot be landed on.' : 'None of them can be landed on.';
-  const which = one
-    ? 'It can be landed on'
-    : `${whole(room.landable_bodies)} of them can be landed on`;
-  return `${which}; ${systemGroundWords(room)}. The prediction is this site's; the game is the only sure source.`;
+    return room.bodies_known === 1
+      ? 'It cannot be landed on.'
+      : 'None of them can be landed on.';
+  return `${sentence(systemGroundWords(room))} The prediction is this site's; the game is the only sure source.`;
 }
 
 /** What put a system below the one before it, where the rules call them equal. */
@@ -725,7 +752,7 @@ export const HELP = {
     "How far the economy can be built up here: the port's start, plus a facility on every ground slot of the body. Facilities in orbit add more, but nobody knows how many orbital slots a body has until it is checked in game.",
   up_to_pair:
     "How far each economy can be built up here: the port's start, plus a facility on each ground slot that economy is given. The body's ground slots are shared out between the two.",
-  room: 'How much there is to build on in the whole system: the ground slots predicted on its bodies, and a likely range of orbital slots.',
+  room: 'How much there is to build on in the whole system, not at one body: the ground slots predicted on all its landable bodies, added up, and a likely range of orbital slots.',
 } as const;
 
 /**
@@ -746,7 +773,7 @@ export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
   {
     lead: 'Why here?',
     words:
-      "shows how every number is made up. At its foot are the guide's rules behind them, each with its page in the guide.",
+      "says what to build and why, and what to watch out for. Open a line at its foot for more: other ways to build, the room in the system, and the guide's rules, each with its page.",
   },
   {
     lead: 'Colours.',
@@ -844,6 +871,290 @@ export const ORDER_HELP = {
   ground_slots:
     'No economy: the systems with the most ground slots, each with its two strongest economies.',
 } as const;
+
+// -- "Why here?": its answer in short ------------------------------------------------------------
+
+/**
+ * What the numbers mean (RB-0012: an economy a port takes from its body is
+ * 1.0, which the guide writes as 100%; more is added on top of that).
+ */
+export const NUMBER_WORDS =
+  "The numbers are the economy's strength in your port. 1.0 is 100% in game.";
+
+/** Each bonus and penalty in a word or two, for a chip. */
+export const CONDITION_BRIEF: Readonly<Record<string, string>> = {
+  on_or_orbiting_body_with_organics: 'biological signals',
+  on_or_orbiting_body_with_geologicals: 'geological signals',
+  on_or_orbiting_body_with_volcanism: 'volcanism',
+  on_or_orbiting_icy_body: 'icy body',
+  on_or_orbiting_rocky_ice_body: 'rocky ice body',
+  on_or_orbiting_terraformable_body: 'terraformable body',
+  on_or_orbiting_planet_tidally_locked_to_star: 'tidally locked',
+  on_moon_tidally_locked_to_planet_tidally_locked_to_star:
+    'tidally locked moon',
+  orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star:
+    'tidally locked moon',
+  orbiting_ammonia_world: 'ammonia world',
+  orbiting_earth_like_world: 'Earth-like world',
+  orbiting_water_world: 'water world',
+  system_low_or_depleted_resources: 'poor reserves',
+  system_major_or_pristine_resources: 'rich reserves',
+  system_with_black_hole: 'black hole',
+  system_with_neutron_star: 'neutron star',
+  system_with_white_dwarf: 'white dwarf',
+};
+
+export const conditionBrief = (condition: string): string =>
+  CONDITION_BRIEF[condition] ?? conditionWords(condition);
+
+/**
+ * The way of adding to the port that the short answer speaks of: the one on
+ * the ground where ground slots are counted, or else the best one.
+ */
+export function mainWay(numbers: EconomyCardNumbers): EconomyCardWay | null {
+  const onGround =
+    numbers.ground_slots_used > 0
+      ? numbers.ways.find((way) => way.where === 'surface')
+      : undefined;
+  return onGround ?? numbers.ways.find((way) => way.best) ?? null;
+}
+
+const withArticle = (name: string): string =>
+  `${/^[aeiou]/iu.test(name) ? 'an' : 'a'} ${name}`;
+
+/** What to build for one economy: "a Refinery hub". */
+function toBuild(numbers: EconomyCardNumbers, way: EconomyCardWay): string {
+  const [first] = way.facility_ids;
+  return withArticle(
+    first
+      ? facilityWords([first])
+      : `small ${economyLabel(numbers.economy)} port`,
+  );
+}
+
+/** The verdict's first sentence: what to build, and where. */
+export function buildWords(
+  pick: Pick<EconomyCardPick, 'body' | 'numbers'>,
+): string {
+  const shared = pick.numbers.length > 1;
+  const ground: string[] = [];
+  const orbit: string[] = [];
+  for (const numbers of pick.numbers) {
+    const way = mainWay(numbers);
+    if (!way) continue;
+    const thing = toBuild(numbers, way);
+    const slots = numbers.ground_slots_used;
+    if (way.where !== 'surface') orbit.push(thing);
+    else if (shared) ground.push(`${thing} on ${slots} of its ground slots`);
+    else
+      ground.push(
+        slots === 1
+          ? `${thing} on its 1 ground slot`
+          : `${thing} on each of its ${slots} ground slots`,
+      );
+  }
+  if (orbit.length) ground.push(`${inWords(orbit, 'and')} in orbit there`);
+  const port = `Build your port at ${pick.body.name}`;
+  return ground.length
+    ? `${port}, and put ${inWords(ground, 'and')}.`
+    : `${port}.`;
+}
+
+/** The verdict's second sentence: the main reason. */
+export function reasonWords(pick: Pick<EconomyCardPick, 'numbers'>): string {
+  const reasons = pick.numbers.map((numbers) => {
+    const modifiers = mainWay(numbers)?.modifiers ?? [];
+    const named = (good: boolean) =>
+      inWords(
+        modifiers
+          .filter((modifier) => modifier.delta > 0 === good)
+          .map((modifier) =>
+            // "Tidally locked" on a chip is "the tidal lock" in a sentence.
+            conditionBrief(modifier.condition).replace(
+              /^tidally locked$/u,
+              'tidal lock',
+            ),
+          ),
+        'and',
+      );
+    const bonus = named(true);
+    const penalty = named(false);
+    const gets = [
+      bonus && `a bonus for the ${bonus}`,
+      penalty && `a penalty for the ${penalty}`,
+    ].filter(Boolean);
+    return gets.length ? `gets ${gets.join(', but ')}` : '';
+  });
+  if (reasons.every((reason) => reason === reasons[0])) {
+    if (reasons[0]) return `Each one ${reasons[0]}.`;
+    if (pick.numbers.every((numbers) => numbers.port_start))
+      return `The body itself gives a port ${inWords(
+        pick.numbers.map((numbers) => economyLabel(numbers.economy)),
+        'and',
+      )}.`;
+    return 'No bonus or penalty is on record there.';
+  }
+  return `${pick.numbers
+    .map(
+      (numbers, index) =>
+        `${economyLabel(numbers.economy)} ${reasons[index] || 'gets no bonus'}`,
+    )
+    .join('; ')}.`;
+}
+
+/** What "each" is, where nothing on the ground is counted. */
+export const WAY_EACH: Readonly<Record<EconomyCardWay['where'], string>> = {
+  orbital: 'facility in orbit',
+  surface: 'facility on the ground',
+  nested: 'small port in orbit',
+};
+
+/** One short line of "Good to know" or "Watch out". */
+export interface WhyPoint {
+  readonly key: string;
+  readonly words: string;
+  /** Of the body, so the same for every economy there: said once. */
+  readonly ofBody: boolean;
+}
+
+/** Another economy at the port: what it means, and whether to watch it. */
+function otherPoint(other: EconomyCardOtherEconomy): {
+  words: string;
+  care: boolean;
+} {
+  const named = `${economyLabel(other.economy)} ${amount(other.value)}`;
+  const worst = other.place === 'second' ? null : worstColour(other);
+  if (other.place === 'second')
+    return {
+      words: `${named} comes too, in second place: no harm.`,
+      care: false,
+    };
+  if (!worst)
+    return {
+      words: `${named} comes too, ${PLACE_WORDS[other.place]}.`,
+      care: false,
+    };
+  const against = inWords(
+    other.marks
+      .filter((mark) => mark.colour === worst)
+      .map((mark) => economyLabel(mark.against)),
+    'and',
+  );
+  const how = {
+    green: 'gets on well with',
+    yellow: 'gets on fairly well with',
+    orange: 'gets on badly with',
+    red: 'does not get on with',
+  }[worst];
+  const care = worst === 'orange' || worst === 'red';
+  // Level with another there: one of them sits second, and does no harm.
+  const unless =
+    care && other.place === 'second_or_lower' ? ', unless it sits second' : '';
+  return {
+    words: `${named} comes too: it ${how} ${against}${unless}.`,
+    care,
+  };
+}
+
+/** "Good to know", a line each. */
+export function goodToKnow(pick: EconomyCardPick): WhyPoint[] {
+  const points: WhyPoint[] = [];
+  if (!pick.also_at_that_port.length)
+    points.push({
+      key: 'pure',
+      words: 'No other economy gets into that port.',
+      ofBody: false,
+    });
+  for (const other of pick.also_at_that_port) {
+    const { words, care } = otherPoint(other);
+    if (!care) points.push({ key: other.economy, words, ofBody: false });
+  }
+  if (pick.body.has_rings)
+    points.push({
+      key: 'rings',
+      words: 'It has rings or a belt: room for an asteroid base.',
+      ofBody: true,
+    });
+  if (pick.numbers.some((numbers) => numbers.ground_slots_used > 0))
+    points.push({
+      key: 'orbit',
+      words: 'Facilities in orbit add more. The game shows how many fit.',
+      ofBody: true,
+    });
+  const [people] = pick.population;
+  if (people)
+    points.push({
+      key: 'people',
+      words: `A ${people.port} port at such a body grew to about ${peopleWords(people.people)} people in a year.`,
+      ofBody: true,
+    });
+  return points;
+}
+
+/** The guide's bugs, a line each; the whole of it is `warningWords`. */
+const WARNING_BRIEF: Readonly<Record<string, string>> = {
+  orbit_drift_star: 'Sites in orbit can move out of reach (a game bug).',
+  orbit_drift_pair:
+    'One of a pair of bodies: sites in orbit can move out of reach (a game bug).',
+  planetary_farm_port_bug:
+    'A farm port on the ground can produce nothing (a game bug). In orbit is safe.',
+};
+
+/** "Watch out", a line each: warnings, clashes, and what is not known. */
+export function watchOut(pick: EconomyCardPick): WhyPoint[] {
+  const points: WhyPoint[] = pick.warnings.map((warning) => ({
+    key: warning,
+    words: WARNING_BRIEF[warning] ?? warningWords(warning, pick),
+    ofBody: warning !== 'planetary_farm_port_bug',
+  }));
+  for (const other of pick.also_at_that_port) {
+    const { words, care } = otherPoint(other);
+    if (care) points.push({ key: other.economy, words, ofBody: false });
+  }
+  const { body } = pick;
+  if (body.is_landable === true && body.ground_slots == null)
+    points.push({
+      key: 'slots',
+      words: 'Its ground slots could not be predicted: none is counted.',
+      ofBody: true,
+    });
+  if (body.is_landable == null && !isStar(body) && body.kind !== 'gas_giant')
+    points.push({
+      key: 'landable',
+      words: 'It is not known whether it can be landed on.',
+      ofBody: true,
+    });
+  for (const unknown of pick.unknowns) {
+    if (unknown === 'reserve') {
+      const ranges = pick.numbers.flatMap((numbers) => {
+        const range = numbers.if_reserve;
+        if (!range) return [];
+        const name =
+          pick.numbers.length > 1 ? `${economyLabel(numbers.economy)} ` : '';
+        return `${name}up to ${amount(range.low.ground_part)} at worst, ${amount(range.high.ground_part)} at best`;
+      });
+      points.push({
+        key: unknown,
+        words: `Reserves are not known${ranges.length ? `: ${ranges.join('; ')}` : ''}.`,
+        ofBody: false,
+      });
+    } else
+      points.push({
+        key: unknown,
+        words:
+          UNKNOWN_BRIEF[unknown] ??
+          `Not known, so not counted: ${unknownName(unknown)}.`,
+        ofBody: true,
+      });
+  }
+  return points;
+}
+
+const UNKNOWN_BRIEF: Readonly<Record<string, string>> = {
+  signals: 'No signals are on record. Scan it before you build.',
+  volcanism: 'Volcanism is not known, so it is counted as none.',
+  tidal_lock: 'Tidal lock is not known. Locked would be worse for farms.',
+};
 
 /** A rule as "Why here?" lists it. */
 export function ruleWords(rule: EconomyRule): string {

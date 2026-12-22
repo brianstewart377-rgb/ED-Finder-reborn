@@ -424,7 +424,7 @@ describe('cards checked by hand', () => {
       'Build at HD 52057 16 i, Rocky body',
     );
     expect(said(card.querySelector('.body-facts'))).toBe(
-      '7 or more ground slots (predicted) · 5,921 ls from the arrival star',
+      'HD 52057 16 i has room for 7 or more ground builds (predicted) · 5,921 ls from the arrival star',
     );
     // A rocky body gives a port Refinery 1.0; good reserves add 0.4 to it
     // and to a hub's 0.8. Seven ground slots: 1.4 + 7 × 1.2.
@@ -434,7 +434,7 @@ describe('cards checked by hand', () => {
     );
     // 51 bodies: (11 × 51 + 25) / 10 and (14 × 51 + 60) / 10, rounded down.
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 81 or more ground slots predicted in the system; orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
+      'Room: the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game.',
     );
     // No signals on record there, which the card leaves to "Why here?".
     expect(card.querySelector('[data-card-unknown]')).toBeNull();
@@ -447,7 +447,7 @@ describe('cards checked by hand', () => {
       'Build at HIP 40136 A 4, High metal content world',
     );
     expect(said(card.querySelector('.body-facts'))).toBe(
-      '6 ground slots (predicted) · 1,115 ls from the arrival star',
+      'HIP 40136 A 4 has room for 6 ground builds (predicted) · 1,115 ls from the arrival star',
     );
     // Biological signals give the port Agriculture 1.0 and add 0.4 to it
     // and to a large farm settlement's 0.8: 1.4 + 6 × 1.2.
@@ -471,7 +471,7 @@ describe('cards checked by hand', () => {
       "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.",
     ]);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 38 ground slots predicted in the system; orbital slots probably 33 to 45 across these 28 bodies; check each body in game.',
+      'Room: the whole system has room for 38 ground builds in total, across 19 landable bodies (about 2 each, predicted); orbital slots probably 33 to 45 across these 28 bodies; check each body in game.',
     );
   });
 
@@ -491,13 +491,13 @@ describe('cards checked by hand', () => {
       ['Refinery', '1.2', '1.4', '6.2'],
     ]);
     expect(said(card.querySelector('[data-card-shares]'))).toBe(
-      'Its ground slots are shared out: 3 for Industrial, 4 for Refinery.',
+      'The ground slots of Col 285 Sector GD-F b26-1 2 are shared out: 3 for Industrial, 4 for Refinery.',
     );
     expect(said(card.querySelector('.also'))).toBe(
       'Nothing else at that port: a pure pair.',
     );
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 15 or more ground slots predicted in the system; orbital slots probably 14 to 21 across these 11 bodies; check each body in game.',
+      'Room: the whole system has room for 15 or more ground builds in total, across 7 landable bodies (about 2 each, predicted); orbital slots probably 14 to 21 across these 11 bodies; check each body in game.',
     );
   });
 
@@ -508,7 +508,7 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         "Build at Teegarden's star 2, Icy body",
-        '5 ground slots (predicted) · 500 ls from the arrival star',
+        "Teegarden's star 2 has room for 5 ground builds (predicted) · 500 ls from the arrival star",
       ],
     ]);
     expect(numbers(card)).toEqual([
@@ -517,7 +517,7 @@ describe('cards checked by hand', () => {
     ]);
     expect(card.querySelector('[data-card-also-level]')).toBeNull();
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 19 ground slots predicted in the system; orbital slots probably 11 to 17 across these 8 bodies; check each body in game.',
+      'Room: the whole system has room for 19 ground builds in total, across 7 landable bodies (about 3 each, predicted); orbital slots probably 11 to 17 across these 8 bodies; check each body in game.',
     );
   });
 
@@ -528,7 +528,7 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Charick Drift A, White Dwarf (DC) Star',
-        "nothing to land on · the system's main star",
+        "Charick Drift A has nothing to land on · the system's main star",
       ],
     ]);
     expect(numbers(card)).toEqual([
@@ -558,11 +558,11 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Hermitage 4 a, Icy body',
-        '2 ground slots (predicted) · 1,166 ls from the arrival star',
+        'Hermitage 4 a has room for 2 ground builds (predicted) · 1,166 ls from the arrival star',
       ],
       [
         'Build at Hermitage 1 a, Icy body',
-        '3 ground slots (predicted) · 158 ls from the arrival star',
+        'Hermitage 1 a has room for 3 ground builds (predicted) · 158 ls from the arrival star',
       ],
     ]);
     expect(
@@ -577,7 +577,7 @@ describe('cards checked by hand', () => {
     ]);
     expect(card.querySelector('[data-card-also-level]')).toBeNull();
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 7 ground slots predicted in the system; orbital slots probably 12 to 18 across these 9 bodies; check each body in game.',
+      'Room: the whole system has room for 7 ground builds in total, across 3 landable bodies (about 2 each, predicted); orbital slots probably 12 to 18 across these 9 bodies; check each body in game.',
     );
   });
 
@@ -595,7 +595,7 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Eol Prou GG-Y f32 B 5, Ammonia world',
-        'nothing to land on · 19,280 ls from the arrival star',
+        'Eol Prou GG-Y f32 B 5 has nothing to land on · 19,280 ls from the arrival star',
       ],
     ]);
     // Orbiting an ammonia world adds 0.4 to both; the system's black hole
@@ -620,7 +620,7 @@ describe('cards checked by hand', () => {
       'Take care in orbit: Eol Prou GG-Y f32 B 5 is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.',
     ]);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 48 ground slots predicted in the system; orbital slots probably 47 to 63 across these 41 bodies; check each body in game.',
+      'Room: the whole system has room for 48 ground builds in total, across 25 landable bodies (about 2 each, predicted); orbital slots probably 47 to 63 across these 41 bodies; check each body in game.',
     );
   });
 
@@ -629,7 +629,7 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Eol Prou PX-U e2-1579 B 1, Water world',
-        'nothing to land on · 5,453 ls from the arrival star',
+        'Eol Prou PX-U e2-1579 B 1 has nothing to land on · 5,453 ls from the arrival star',
       ],
     ]);
     // 0.8 for the link and four bonuses of 0.4: the water world orbited, and
@@ -653,12 +653,12 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Floarps AA-A g17 A, Black Hole',
-        "nothing to land on · the system's main star",
+        "Floarps AA-A g17 A has nothing to land on · the system's main star",
       ],
     ]);
     // The game's count of its bodies is not on record: 59 are known.
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 54 ground slots predicted on its known bodies; orbital slots probably 67 to 88 across these 59 bodies; check each body in game.',
+      'Room: the bodies known so far have room for 54 ground builds in total, across 41 landable bodies (about 1 each, predicted); orbital slots probably 67 to 88 across these 59 bodies; check each body in game.',
     );
   });
 
@@ -667,7 +667,7 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Eol Prou WY-P c6-0 B 5, High metal content world',
-        '6 ground slots (predicted) · 268,261 ls from the arrival star',
+        'Eol Prou WY-P c6-0 B 5 has room for 6 ground builds (predicted) · 268,261 ls from the arrival star',
       ],
     ]);
     // Biological signals: 1.0 from them and 0.4 more; 6 farms at 0.8 + 0.4.
@@ -681,7 +681,7 @@ describe('cards checked by hand', () => {
       ),
     ).toEqual([null, 'red']);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
-      'Room: 87 ground slots predicted on its known bodies; orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
+      'Room: the bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted); orbital slots probably 58 to 77 across these 51 bodies; check each body in game. Only 51 of its 56 bodies are known, so it may be better than this.',
     );
   });
 
@@ -690,7 +690,7 @@ describe('cards checked by hand', () => {
     expect(where(card)).toEqual([
       [
         'Build at Hypoae Ain RM-Z c27-18 A 3, High metal content world',
-        '6 ground slots (predicted) · 76 ls from the arrival star',
+        'Hypoae Ain RM-Z c27-18 A 3 has room for 6 ground builds (predicted) · 76 ls from the arrival star',
       ],
     ]);
     // Each counts all six ground slots: 1.8 + 6 × 1.6, and 1.4 + 6 × 1.2.

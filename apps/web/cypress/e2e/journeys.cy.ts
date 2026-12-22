@@ -391,7 +391,12 @@ describe('What a visitor does', () => {
       cy.get('[data-economy-card]').should('not.exist');
       cy.contains('button', 'Details').click();
       cy.contains('Build at HD 52057 16 i, Rocky body');
-      cy.contains('7 or more ground slots (predicted)');
+      cy.contains(
+        'HD 52057 16 i has room for 7 or more ground builds (predicted)',
+      );
+      cy.contains(
+        'the whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
+      );
       // Each facility adds 1.2, a port starts with 1.4, up to 9.8.
       cy.contains('tbody tr', 'Refinery').within(() => {
         cy.get('td').should(($cells) => {
@@ -420,7 +425,18 @@ describe('What a visitor does', () => {
       .then((id) => cy.get(`#${id}`).should('have.text', 'Why here? HD 52057'));
     cy.get('[role=dialog]').within(() => {
       cy.contains('h3', 'Refinery at HD 52057 16 i');
-      // Each number, as it is made up, with the guide's page.
+      // The answer first: what to build, where, and the main reason.
+      cy.contains(
+        '[data-why-verdict]',
+        'Build your port at HD 52057 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves.',
+      ).should('be.visible');
+      cy.contains('[data-chip=bonus]', '+0.4 rich reserves').should(
+        'be.visible',
+      );
+      // Each number, as it is made up, is in a fold, shut to begin with.
+      cy.contains('[data-way]', 'On the ground: 1.2.').should('not.be.visible');
+      cy.contains('summary', 'Other ways to build').click();
+      cy.contains('[data-way]', 'On the ground: 1.2.').should('be.visible');
       cy.contains(
         'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Refinery hub.',
       );
@@ -428,6 +444,10 @@ describe('What a visitor does', () => {
         'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
       );
       cy.contains("Up to 9.8: the port's 1.4, plus 7 × 1.2");
+      cy.contains('summary', 'Room in the whole system').click();
+      cy.contains(
+        'The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted)',
+      ).should('be.visible');
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
       cy.contains('look for the flag in the system map');
@@ -542,7 +562,7 @@ describe('What a visitor does', () => {
           ]);
         });
         cy.contains(
-          'Its ground slots are shared out: 3 for Industrial, 4 for Refinery.',
+          'The ground slots of Col 285 Sector GD-F b26-1 2 are shared out: 3 for Industrial, 4 for Refinery.',
         );
         cy.contains('Nothing else at that port: a pure pair.');
       });
