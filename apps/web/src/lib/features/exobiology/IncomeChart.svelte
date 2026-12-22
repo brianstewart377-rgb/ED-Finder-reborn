@@ -151,7 +151,7 @@
     border-radius: 2px;
   }
   .samples {
-    background: var(--neon);
+    background: var(--cool);
   }
   .scans {
     background: var(--accent);

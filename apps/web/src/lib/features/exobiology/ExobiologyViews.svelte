@@ -77,36 +77,16 @@
 {/if}
 
 <style>
-  /* As the tabs of a system's page. */
+  /* Painted by the kit, as the tabs of a system's page are. */
   [role='tablist'] {
     display: flex;
-    gap: 0.4rem;
+    gap: 0.15rem;
+    width: fit-content;
+    max-width: 100%;
     margin-bottom: 1.25rem;
-    padding-bottom: 0.45rem;
-    border-bottom: 1px solid var(--line);
   }
   [role='tab'] {
-    padding: 0.6rem 0.85rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    font-family: var(--font-hud);
-    cursor: pointer;
-  }
-  [role='tab'][aria-selected='true'] {
-    color: inherit;
-    box-shadow: inset 0 -2px var(--accent);
-  }
-  [role='tab']:hover {
-    color: inherit;
-  }
-  [role='tab']:not([aria-selected='true']):hover {
-    box-shadow: inset 0 -2px var(--line-strong);
-  }
-  [role='tab']:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
+    min-height: 2.5rem;
+    padding: 0 1rem;
   }
 </style>

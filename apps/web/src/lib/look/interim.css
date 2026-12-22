@@ -49,14 +49,17 @@
   background: var(--number-face);
 }
 /* Exobiology's next stop and its list. */
-#main-content .exo-next {
+#main-content :is(.exo-next, section.lose) {
   border: var(--bezel) solid transparent;
   border-radius: var(--radius-frame);
   corner-shape: var(--shape-frame);
   background: var(--frame-face);
   box-shadow: var(--shadow-frame);
 }
-#main-content .exo-table {
+#main-content section.lose {
+  padding: 0.9rem 1rem 1rem;
+}
+#main-content :is(.exo-table, table.samples) {
   border-radius: var(--radius);
   background: var(--well-face);
   box-shadow: var(--shadow-screen-flat);
