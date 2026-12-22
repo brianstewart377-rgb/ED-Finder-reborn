@@ -210,7 +210,7 @@ def many_members(database):  # noqa: F811
             grown = TABLE_ROWS / (MEMBERS * LINES_EACH)
             connection.execute(
                 "SELECT pg_restore_relation_stats('schemaname', 'v3_private', 'relname', %s::text, "
-                "'relpages', %s::integer, 'reltuples', %s::real)", (name, int(pages * grown), float(tuples * grown)))
+                "'relpages', %s::integer, 'reltuples', %s::real)", (name, int(pages), float(tuples * grown)))
         yield connection
 
 
