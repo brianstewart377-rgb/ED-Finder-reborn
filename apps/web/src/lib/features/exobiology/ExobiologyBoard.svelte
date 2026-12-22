@@ -1,14 +1,15 @@
 <script lang="ts">
-  // The Exobiology page: the planets near a system where a valuable species
-  // is likely, best credits an hour first. The list says only what is needed
-  // to choose; the rest is one press away, in the panel (TargetPanel).
+  // The Exobiology page: the systems near one where a valuable species is
+  // likely, best credits an hour first, each with its planets. The list says
+  // only what is needed to choose; the rest is one press away, in the panel
+  // (TargetPanel).
   import { onDestroy, onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
-  import { Copy } from '@lucide/svelte';
   import {
     getExobiologyLastSeen,
     getExobiologyTargets,
     type AutocompleteSystem,
+    type ExobiologyStop,
     type ExobiologyTarget,
     type ExobiologyTargets,
   } from '$lib/api/client';
@@ -21,6 +22,8 @@
   import { exobiology } from '$lib/persistence/stores';
   import {
     bonusBadge,
+    chanceText,
+    countedNames,
     DISTANCES,
     FIRST_ROWS,
     JUMP_RANGE_MAX,
@@ -28,14 +31,17 @@
     jumpRange,
     jumpsText,
     lastSeenLine,
+    lifeText,
     millions,
-    openTargets,
-    percent,
+    openPlanets,
+    payRange,
     searchedLine,
     shortBody,
     SPECIES,
     totalLine,
+    worthTogether,
   } from './exobiology';
+  import NextStop from './NextStop.svelte';
   import TargetPanel from './TargetPanel.svelte';
 
   // The search, as the member has it.
@@ -48,23 +54,40 @@
   let problems = $state<{ start?: string; range?: string }>({});
 
   let answer = $state<ExobiologyTargets | null>(null);
+  // When it came: how long ago things were seen is said from then.
+  let now = $state.raw(new Date());
   let loading = $state(false);
   let failed = $state<string | null>(null);
-  let opened = $state<ExobiologyTarget | null>(null);
+  let opened = $state.raw<{
+    stop: ExobiologyStop;
+    target: ExobiologyTarget;
+  } | null>(null);
   let everyRow = $state(false);
   let showMarked = $state(false);
-  let copied = $state('');
 
   let generation = 0;
   let asking: AbortController | null = null;
   let welcomed = false;
 
   const marks = $derived($exobiology.value.marks);
-  const waiting = $derived(openTargets(answer?.targets ?? [], marks));
-  const markedHere = $derived((answer?.targets.length ?? 0) - waiting.length);
-  const listed = $derived(showMarked ? (answer?.targets ?? []) : waiting);
+  // Each system with its planets that are not marked.
+  const stops = $derived(
+    (answer?.stops ?? []).map((stop) => ({
+      stop,
+      open: openPlanets(stop, marks),
+    })),
+  );
+  const waiting = $derived(stops.filter(({ open }) => open.length > 0));
+  const markedHere = $derived(
+    stops.reduce(
+      (sum, one) => sum + one.stop.targets.length - one.open.length,
+      0,
+    ),
+  );
+  const listed = $derived(showMarked ? stops : waiting);
   const rows = $derived(everyRow ? listed : listed.slice(0, FIRST_ROWS));
-  const next = $derived(waiting[0] ?? null);
+  const oneSpecies = $derived(answer?.looking_for.species.length === 1);
+  const pays = $derived(answer ? payRange(answer) : null);
 
   onMount(() => {
     exobiology.hydrate();
@@ -165,6 +188,7 @@
       );
       if (mine !== generation) return;
       answer = found;
+      now = new Date();
       everyRow = false;
       opened = null;
     } catch (cause) {
@@ -176,27 +200,27 @@
     loading = false;
   }
 
-  /** Marks a planet, or takes its mark off. */
-  function mark(target: ExobiologyTarget, as: ExobiologyMark | null): void {
+  /** Marks planets, or takes their marks off. */
+  function mark(
+    targets: readonly ExobiologyTarget[],
+    as: ExobiologyMark | null,
+  ): void {
     // Read again first: another tab may have marked something.
     const kept = exobiology.read().value;
+    const these = new Set(targets.map((target) => target.body_id));
     const others = Object.fromEntries(
-      Object.entries(kept.marks).filter(([body]) => body !== target.body_id),
+      Object.entries(kept.marks).filter(([body]) => !these.has(body)),
     );
     exobiology.set({
       ...kept,
-      marks: as === null ? others : { ...others, [target.body_id]: as },
+      marks:
+        as === null
+          ? others
+          : {
+              ...others,
+              ...Object.fromEntries([...these].map((body) => [body, as])),
+            },
     });
-  }
-
-  async function copyNext(name: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(name);
-      copied = `Copied ${name}`;
-    } catch {
-      copied =
-        'Copying did not work here: select the name and copy it by hand.';
-    }
   }
 </script>
 
@@ -271,7 +295,9 @@
   {:else if answer === null}
     <p class="state-copy" data-testid="exo-before">
       Say where you are and how far you jump, and ED-Finder lists the planets
-      nearby where {SPECIES.find((one) => one.id === species)?.name} is likely.
+      nearby where {species === SPECIES[0].id
+        ? `${SPECIES[0].name} is likely`
+        : 'one of the best-paid species is likely or can grow'}.
     </p>
   {:else if answer.total === 0}
     <section class="identity-panel" data-testid="exo-empty">
@@ -286,61 +312,63 @@
       <div>
         <h2 data-testid="exo-total">{totalLine(answer)}</h2>
         <p class="state-copy">
-          {answer.species.name} pays {millions(answer.species.value_cr)}, or
-          {millions(answer.species.value_with_bonus_cr)} with the
+          {oneSpecies
+            ? `${answer.looking_for.name} pays`
+            : `These ${answer.looking_for.species.length} species pay`}
+          {pays?.alone}, or {pays?.bonus} with the
           <Term
             label="first-time bonus"
-            help="Paid to the first commander to sell this species from that planet. It is gone in systems people live in, so those are left out."
+            help="Paid to the first commander to sell a species from that planet. It is gone in systems people live in, so those are left out."
           />.
         </p>
         {#if searchedLine(answer)}
           <p class="state-copy" data-testid="exo-cut">{searchedLine(answer)}</p>
         {/if}
       </div>
-      {#if next}
-        <div class="exo-next" data-testid="exo-next">
-          <span>Next: <strong>{next.system.name}</strong></span>
-          <button
-            type="button"
-            class="primary-button exo-copy"
-            onclick={() => void copyNext(next.system.name)}
-          >
-            <Copy size={16} aria-hidden="true" /> Copy next target
-          </button>
-          <span class="exo-said" role="status">{copied}</span>
-        </div>
-      {/if}
     </div>
 
-    {#if waiting.length === 0}
-      <p class="state-copy" data-testid="exo-all-marked">
-        You have marked every target here. Move on and search again.
-      </p>
-    {/if}
+    {#key answer}
+      <NextStop
+        stop={waiting[0]?.stop ?? null}
+        planets={waiting[0]?.open ?? []}
+        after={waiting[1]?.stop ?? null}
+        onmark={mark}
+        onundo={(planets) => mark(planets, null)}
+      />
+    {/key}
+
     {#if rows.length > 0}
       <table class="exo-table" data-testid="exo-table">
         <caption class="exo-hidden">{totalLine(answer)}, best first</caption>
         <thead>
           <tr>
             <th scope="col"><span class="exo-hidden">Place</span></th>
-            <th scope="col">System and planet</th>
+            <th scope="col">System and planets</th>
             <th scope="col"
               ><Term
                 label="Chance"
-                help="How often planets like this one have the species."
+                help={oneSpecies
+                  ? 'How often planets like this one have the species.'
+                  : 'A percentage is how often planets like this one have Stratum Tectonicas. For the others nobody has measured that. "Can grow" means players have found the species on planets of this kind, and no more.'}
               /></th
             >
             <th scope="col" class="exo-wide"
               ><Term
                 label="Worth about"
-                help="The pay to expect, with both chances counted: that the species is there, and that the bonus is. The list goes by the pay for each hour, trip and landing included. That is a rough guide and on the high side. A long shot can rank high: you scan first, and land only if there is life."
+                help={`The pay to expect, with the odds of the species and of the bonus counted. Planets of one system are one trip, and the list goes by the trip's pay for each hour. That is a rough guide and on the high side. ${
+                  oneSpecies
+                    ? 'A long shot can rank high: you scan first, and land only if there is life.'
+                    : 'First come systems where a species is known to be there or its chance is measured; then those where one can grow and there is life; then those where nobody has counted the life. Of several species that can grow on a planet only the best paid counts, unless they are known to be there.'
+                }`}
               /></th
             >
             <th scope="col" class="exo-wide">Jumps</th>
             <th scope="col"
               ><Term
                 label="Bonus"
-                help="Whether the first-time bonus is probably still there. These are odds: ED-Finder has no record yet of who has walked where."
+                help={answer.walks_recorded
+                  ? 'Whether the first-time bonus is probably still there. "Walked on" and "Seen free" come from what players reported. The others are odds: nobody has said who has walked there.'
+                  : 'Whether the first-time bonus is probably still there. These are odds: ED-Finder has no record yet of who has walked where.'}
               /></th
             >
             <th scope="col" class="exo-wide"
@@ -348,76 +376,108 @@
             >
           </tr>
         </thead>
-        <tbody>
-          {#each rows as target (target.body_id)}
-            {@const badge = bonusBadge(target)}
-            {@const marked = marks[target.body_id]}
-            <tr class:exo-marked={marked !== undefined} data-testid="exo-row">
-              <td class="exo-rank">{target.rank}</td>
-              <th scope="row">
+        {#each rows as { stop, open } (stop.system.id64)}
+          {@const planets = showMarked ? stop.targets : open}
+          {@const alone = stop.targets.length === 1 ? stop.targets[0] : null}
+          <tbody data-testid="exo-stop">
+            <tr class:exo-marked={open.length === 0} data-testid="exo-row">
+              <td class="exo-rank">{stop.rank}</td>
+              <th scope="rowgroup">
                 <span class="exo-system"
-                  >{target.system.name}<CopyText
-                    text={target.system.name}
-                  /></span
+                  >{stop.system.name}<CopyText text={stop.system.name} /></span
                 >
-                <button
-                  type="button"
-                  class="exo-open"
-                  aria-expanded={opened?.body_id === target.body_id}
-                  aria-label={`Planet ${shortBody(target)}, ${target.system.name}: why this one`}
-                  onclick={() => (opened = target)}
-                  data-testid="exo-open">Planet {shortBody(target)}</button
-                >
-                {#if target.landing === 'old_record'}
-                  <span class="exo-check">check you can land</span>
+                {#if alone}
+                  {@render planetName(stop, alone)}
+                {:else}
+                  <small>{planets.length} planets on one trip</small>
                 {/if}
                 <span class="exo-narrow"
-                  >{millions(target.expected_cr, 0)} · {jumpsText(
-                    target.jumps,
+                  >{millions(
+                    worthTogether(stop, open.length ? open : stop.targets),
+                    0,
+                  )}{stop.evidence === 'known' ? '' : ' if it is there'} · {jumpsText(
+                    stop.jumps,
                   )}</span
                 >
               </th>
-              <td class="exo-number">{percent(target.species.chance)}</td>
+              <td class="exo-number"
+                >{#if alone}{@render chance(alone)}{/if}</td
+              >
               <td class="exo-number exo-wide"
-                >{millions(target.expected_cr, 0)}
-                <small>{millions(target.cr_per_hour, 0)} an hour</small></td
-              >
-              <td class="exo-wide"
-                >{jumpsText(target.jumps)}
-                <small>{target.distance_ly} ly</small></td
-              >
-              <td
-                ><span class={['exo-badge', `exo-${badge.tone}`]}
-                  >{badge.text}</span
+                >{millions(
+                  worthTogether(stop, open.length ? open : stop.targets),
+                  0,
+                )}
+                <small
+                  >{stop.evidence !== 'known'
+                    ? 'if it is there'
+                    : open.length === stop.targets.length
+                      ? `${millions(stop.cr_per_hour, 0)} an hour`
+                      : ''}</small
                 ></td
               >
+              <td class="exo-wide"
+                >{jumpsText(stop.jumps)}
+                <small>{stop.distance_ly} ly</small></td
+              >
+              <td
+                >{#if alone}{@render bonus(alone)}{/if}</td
+              >
               <td class="exo-wide exo-marks">
-                {#if marked}
-                  <span>{marked === 'done' ? 'Done' : 'Skipped'}</span>
+                {#if open.length === 0}
+                  <span
+                    >{stop.targets.every(
+                      (target) => marks[target.body_id] === 'skip',
+                    )
+                      ? 'Skipped'
+                      : 'Done'}</span
+                  >
                   <button
                     type="button"
                     class="secondary-button"
-                    aria-label={`Put ${target.body_name} back on the list`}
-                    onclick={() => mark(target, null)}>Put back</button
+                    aria-label={`Put ${stop.system.name} back on the list`}
+                    onclick={() => mark(stop.targets, null)}>Put back</button
                   >
                 {:else}
                   <button
                     type="button"
                     class="secondary-button"
-                    aria-label={`Done with ${target.body_name}`}
-                    onclick={() => mark(target, 'done')}>Done</button
+                    aria-label={`Done with ${stop.system.name}`}
+                    onclick={() => mark(open, 'done')}>Done</button
                   >
                   <button
                     type="button"
                     class="secondary-button"
-                    aria-label={`Skip ${target.body_name}`}
-                    onclick={() => mark(target, 'skip')}>Skip</button
+                    aria-label={`Skip ${stop.system.name}`}
+                    onclick={() => mark(open, 'skip')}>Skip</button
                   >
                 {/if}
               </td>
             </tr>
-          {/each}
-        </tbody>
+            {#if !alone}
+              {#each planets as target (target.body_id)}
+                <tr
+                  class="exo-planet"
+                  class:exo-marked={marks[target.body_id] !== undefined}
+                  data-testid="exo-planet"
+                >
+                  <td></td>
+                  <th scope="row">{@render planetName(stop, target)}</th>
+                  <td class="exo-number">{@render chance(target)}</td>
+                  <td class="exo-number exo-wide"
+                    >{millions(target.pay_cr, 0)}
+                    {#if stop.evidence === 'known' && target.evidence !== 'known'}<small
+                        >if it is there</small
+                      >{/if}</td
+                  >
+                  <td class="exo-wide"></td>
+                  <td>{@render bonus(target)}</td>
+                  <td class="exo-wide"></td>
+                </tr>
+              {/each}
+            {/if}
+          </tbody>
+        {/each}
       </table>
     {/if}
     <div class="exo-more">
@@ -440,20 +500,49 @@
 {/if}
 
 {#if opened && answer}
-  {@const shown = opened}
-  {#key shown.body_id}
+  {@const { stop, target } = opened}
+  {#key target.body_id}
     <TargetPanel
-      target={shown}
-      {answer}
-      mark={marks[shown.body_id] ?? null}
+      {target}
+      {stop}
+      {now}
+      start={answer.start.name}
+      mark={marks[target.body_id] ?? null}
       onmark={(as) => {
-        mark(shown, as);
+        mark([target], as);
         opened = null;
       }}
       onclose={() => (opened = null)}
     />
   {/key}
 {/if}
+
+{#snippet planetName(stop: ExobiologyStop, target: ExobiologyTarget)}
+  <button
+    type="button"
+    class="exo-open"
+    aria-expanded={opened?.target.body_id === target.body_id}
+    aria-label={`Planet ${shortBody(target, stop.system.name)}, ${stop.system.name}: why this one`}
+    onclick={() => (opened = { stop, target })}
+    data-testid="exo-open">Planet {shortBody(target, stop.system.name)}</button
+  >
+  {#if target.landing === 'old_record'}
+    <span class="exo-check">check you can land</span>
+  {/if}
+  {#if !oneSpecies}
+    <small>{countedNames(target)}</small>
+  {/if}
+{/snippet}
+
+{#snippet chance(target: ExobiologyTarget)}
+  {chanceText(target.finds[0])}
+  {#if lifeText(target)}<small>{lifeText(target)}</small>{/if}
+{/snippet}
+
+{#snippet bonus(target: ExobiologyTarget)}
+  {@const badge = bonusBadge(target, now)}
+  <span class={['exo-badge', `exo-${badge.tone}`]}>{badge.text}</span>
+{/snippet}
 
 <style>
   .exo-search {
@@ -520,23 +609,6 @@
     right: 0;
     left: auto;
   }
-  .exo-next {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-  }
-  .exo-copy {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .exo-said:not(:empty) {
-    flex-basis: 100%;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    text-align: right;
-  }
   .exo-table {
     width: 100%;
     border-collapse: collapse;
@@ -552,6 +624,16 @@
   .exo-table thead th {
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+  /* The planets of one system stand together under its name. */
+  .exo-table tr:has(+ .exo-planet) > * {
+    border-bottom: 0;
+  }
+  .exo-planet > * {
+    padding-top: 0.15rem;
+  }
+  .exo-planet th {
+    padding-left: 1.75rem;
   }
   .exo-rank {
     width: 2rem;
@@ -618,7 +700,8 @@
     font-size: 0.8rem;
   }
   .exo-marked .exo-system,
-  .exo-marked .exo-rank {
+  .exo-marked .exo-rank,
+  .exo-marked .exo-open {
     color: var(--text-muted);
     text-decoration: line-through;
   }

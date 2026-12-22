@@ -2,7 +2,7 @@
   // One target, in the page's side panel: why it is on the list, and what to
   // check before landing on it.
   import { resolve } from '$app/paths';
-  import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
+  import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
@@ -10,43 +10,49 @@
     bonusBadge,
     bonusReason,
     chanceReason,
+    chanceText,
     jumpsText,
     millions,
     onDay,
-    percent,
     starReason,
   } from './exobiology';
 
   let {
     target,
-    answer,
+    stop,
+    start,
+    now,
     mark,
     onmark,
     onclose,
   }: {
     target: ExobiologyTarget;
-    answer: ExobiologyTargets;
+    stop: ExobiologyStop;
+    /** The system searched around. */
+    start: string;
+    now: Date;
     mark: ExobiologyMark | null;
     onmark: (as: ExobiologyMark | null) => void;
     onclose: () => void;
   } = $props();
 
-  const genus = $derived(answer.species.name.split(' ')[0]);
+  const counted = $derived(target.finds.filter((find) => find.counted));
+  const others = $derived(stop.targets.length - 1);
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
 </script>
 
 <SidePanel
   id="exo-panel"
   heading={target.body_name}
-  subtitle={`${jumpsText(target.jumps)}, ${target.distance_ly} ly from ${answer.start.name}`}
+  subtitle={`${jumpsText(stop.jumps)}, ${stop.distance_ly} ly from ${start}`}
   label={`Why ${target.body_name}`}
   width="wide"
   open
   {onclose}
 >
   <p class="exo-links">
-    <span>{target.system.name}<CopyText text={target.system.name} /></span>
-    <a href={resolve(`/inspect?system=${target.system.id64}`)}
+    <span>{stop.system.name}<CopyText text={stop.system.name} /></span>
+    <a href={resolve(`/inspect?system=${stop.system.id64}`)}
       >Open the system's page</a
     >
   </p>
@@ -54,18 +60,24 @@
   <section aria-labelledby="exo-why">
     <h3 id="exo-why">Why this one</h3>
     <dl>
-      <dt>{answer.species.name}</dt>
-      <dd>
-        <strong>{percent(target.species.chance)}</strong>
-        {chanceReason(target, genus)}
-      </dd>
+      {#each target.finds as find (find.species_id)}
+        <dt>{find.name}</dt>
+        <dd>
+          <strong>{chanceText(find)}</strong>
+          {chanceReason(target, find)} It pays {millions(find.value_cr)}, or {millions(
+            find.value_with_bonus_cr,
+          )} with the bonus{find.counted ? '' : '; not in the worth below'}.
+        </dd>
+      {/each}
       <dt>First-time bonus</dt>
       <dd>
-        <strong>{bonusBadge(target).text}</strong>
+        <strong>{bonusBadge(target, now).text}</strong>
         {bonusReason(target)}
       </dd>
-      <dt>Star</dt>
-      <dd>{starReason(target)}</dd>
+      {#if target.star}
+        <dt>Star</dt>
+        <dd>{starReason(target)}</dd>
+      {/if}
       <dt>Planet</dt>
       <dd>
         {target.gravity_g.toFixed(2)} g, {Math.round(target.temperature_k)} K, {target.atmosphere.toLowerCase()}
@@ -73,22 +85,31 @@
             'en-GB',
           )} ls from the arrival star{/if}
       </dd>
-      <dt>Pay and time</dt>
+      <dt>Worth</dt>
       <dd>
-        {millions(answer.species.value_cr)}, or {millions(
-          answer.species.value_with_bonus_cr,
-        )} with the bonus. About {Math.round(target.minutes)} minutes on average,
-        the trip there included: roughly {millions(target.cr_per_hour, 0)} an hour.
-        That is a rough guide and on the high side; use it to compare targets.
+        About {millions(target.pay_cr, 0)}, the odds of the bonus counted{target.evidence ===
+        'known'
+          ? ''
+          : `, if ${counted[0].name} is there`}.
+        {#if target.finds.length > counted.length}
+          {target.evidence === 'known'
+            ? 'What only can grow here adds nothing.'
+            : 'Where several can grow, only the best paid counts.'}
+        {/if}
       </dd>
-      {#if target.also_here > 0}
-        <dt>Same system</dt>
-        <dd>
-          {target.also_here === 1
-            ? '1 more target'
-            : `${target.also_here} more targets`} on the same trip.
-        </dd>
-      {/if}
+      <dt>The trip</dt>
+      <dd>
+        {#if others > 0}
+          {others === 1 ? '1 more planet' : `${others} more planets`} in this system,
+          on the same trip.
+        {/if}
+        About {Math.round(stop.minutes)} minutes{stop.evidence === 'known'
+          ? ' on average'
+          : ', if you land'}, the way there included{#if stop.evidence === 'known'}:
+          roughly
+          {millions(stop.cr_per_hour, 0)} an hour. That is a rough guide and on the
+          high side; use it to compare{/if}.
+      </dd>
       {#if target.record_at}
         <dt>Last reported</dt>
         <dd>
@@ -110,13 +131,27 @@
           know.
         </li>
       {/if}
+      {#if typeof target.finds[0].chance === 'number'}
+        <li>
+          Look at the planet's biological signals. Two or more is a very good
+          sign, one usually is not, and none means move on.
+        </li>
+      {:else}
+        <li>
+          Look at the planet's biological signals. With none, move on. Otherwise
+          map it: the map lists what grows there.
+        </li>
+      {/if}
       <li>
-        Look at the planet's biological signals. Two or more is a very good
-        sign, one usually is not, and none means move on.
-      </li>
-      <li>
-        Land, and take three samples at least {answer.species.sample_spacing_m}
-        m apart.
+        Land, and take three samples{counted.length > 1 ? ' of each' : ''} at least
+        {counted
+          .map((find) =>
+            counted.length > 1
+              ? `${find.sample_spacing_m} m (${find.genus})`
+              : `${find.sample_spacing_m} m`,
+          )
+          .join(', ')}
+        apart.
       </li>
       <li>
         Sell them soon. Players report that the bonus goes to the first to sell,
