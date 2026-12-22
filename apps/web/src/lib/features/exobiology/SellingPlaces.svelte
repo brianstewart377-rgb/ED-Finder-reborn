@@ -1,0 +1,128 @@
+<script lang="ts">
+  // Under "At risk": the nearest station that buys the samples and the scans,
+  // with all it takes to go there.
+  import type {
+    ExobiologyHolding,
+    ExobiologySellingStation,
+    ExobiologyWhereToSell,
+  } from '$lib/api/client';
+  import CopyText from '$lib/components/CopyText.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
+  import { mapHref } from '$lib/features/map/map-href';
+  import { onDay } from './exobiology';
+  import { measuredFrom, nothingKnown, stationFacts, toSell } from './selling';
+
+  let {
+    holding,
+    where,
+  }: { holding: ExobiologyHolding; where: ExobiologyWhereToSell } = $props();
+
+  const parts = $derived(toSell(holding, where));
+  const from = $derived(measuredFrom(where));
+</script>
+
+{#snippet station(one: ExobiologySellingStation, service: string)}
+  <strong>{one.name}</strong>
+  <span class="system"
+    >{one.system.name}<CopyText text={one.system.name} /></span
+  >
+  <small>{stationFacts(one)}</small>
+  <small>{service} seen on {onDay(one.seen_at)}</small>
+{/snippet}
+
+{#if parts.length > 0}
+  <section aria-labelledby="exo-sell" data-testid="exo-sell">
+    <h3 id="exo-sell">
+      <Term
+        label="Nearest place to sell"
+        help="In a straight line, from the stations players last reported. Fleet carriers and megaships are left out, because they move. Check in the game before a long way."
+      />
+    </h3>
+    {#each parts as part (part.what)}
+      <div class="part" data-testid="exo-sell-part">
+        <p class="what">{part.what}</p>
+        {#if part.places.nearest}
+          {@const nearest = part.places.nearest}
+          <div class="station">
+            {@render station(nearest, part.service)}
+          </div>
+          <Key
+            href={mapHref(nearest.system.id64)}
+            aria-label={`Show ${nearest.system.name} on the map`}
+            >Show on map</Key
+          >
+          {#if part.places.large_pad}
+            <div class="station" data-testid="exo-sell-large">
+              <small>With a large pad for certain</small>
+              {@render station(part.places.large_pad, part.service)}
+            </div>
+          {/if}
+        {:else}
+          <p class="none">{nothingKnown(where)}</p>
+        {/if}
+      </div>
+    {/each}
+    {#if from}<small>{from}</small>{/if}
+  </section>
+{/if}
+
+<style>
+  section {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--well-face);
+    box-shadow: var(--shadow-well);
+  }
+  h3,
+  p {
+    margin: 0;
+  }
+  h3 {
+    font-size: 0.95rem;
+  }
+  .part {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+  }
+  .part + .part {
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--line);
+  }
+  .what {
+    flex-basis: 100%;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+  }
+  .station {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+  .station strong {
+    color: var(--text);
+    font-family: var(--font-hud);
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+  .system {
+    display: flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+    font-size: 0.88rem;
+  }
+  small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+  .none {
+    font-size: 0.88rem;
+  }
+</style>
