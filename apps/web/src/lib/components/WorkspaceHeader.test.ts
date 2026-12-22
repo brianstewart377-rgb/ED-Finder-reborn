@@ -23,6 +23,7 @@ describe('WorkspaceHeader', () => {
     '/plan',
     '/plan?system=42',
     '/haul',
+    '/exobiology',
   ])(
     'shows the product journey and marks only the current page at %s',
     (path) => {
@@ -38,12 +39,14 @@ describe('WorkspaceHeader', () => {
         'Inspect',
         'Plan',
         'Haul',
+        'Exobiology',
       ]);
       for (const [index, [pathname, href]] of [
         ['/explore', '/explore?by=economy'],
         ['/inspect', '/inspect'],
         ['/plan', '/plan'],
         ['/haul', '/haul'],
+        ['/exobiology', '/exobiology'],
       ].entries()) {
         expect(links[index]).toHaveAttribute('href', href);
         if (page.url.pathname === pathname) {

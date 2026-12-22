@@ -27,6 +27,7 @@ export const PERSISTENCE_KEYS = {
   planSystemView: 'ed-finder:plan-system-view:v1',
   planHideEmptyBodies: 'ed-finder:plan-hide-empty-bodies:v1',
   planSchematic: 'ed-finder:plan-schematic:v1',
+  exobiology: 'ed-finder:exobiology:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -50,6 +51,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planSystemView,
   PERSISTENCE_KEYS.planHideEmptyBodies,
   PERSISTENCE_KEYS.planSchematic,
+  PERSISTENCE_KEYS.exobiology,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1088,6 +1090,31 @@ export const selectedRouteCodec = jsonCodec<{
     state: { ...value.state, selectedRouteId: value.state.selectedRouteId },
     version: 0,
   } as { state: { selectedRouteId: string | null }; version: number };
+});
+
+export type ExobiologyMark = 'done' | 'skip';
+
+/** What this browser remembers for the Exobiology page: the jump range and
+ * distance typed last, and the planets marked done or skipped, by number. */
+export interface ExobiologyChoices {
+  jumpRange: string;
+  distance: number | null;
+  marks: Record<string, ExobiologyMark>;
+}
+
+export const exobiologyCodec = jsonCodec<ExobiologyChoices>((value) => {
+  if (!isRecord(value)) return null;
+  const marks: Record<string, ExobiologyMark> = {};
+  for (const [body, mark] of Object.entries(
+    isRecord(value.marks) ? value.marks : {},
+  ))
+    if (/^\d{1,19}$/u.test(body) && (mark === 'done' || mark === 'skip'))
+      marks[body] = mark;
+  return {
+    jumpRange: typeof value.jumpRange === 'string' ? value.jumpRange : '',
+    distance: finiteNumberOrNull(value.distance),
+    marks,
+  };
 });
 
 export const id64StringCodec: Codec<Id64> = {

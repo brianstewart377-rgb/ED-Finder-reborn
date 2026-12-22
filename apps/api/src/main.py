@@ -73,6 +73,7 @@ from edfinder_api.routers.plugin_events import router as plugin_events_router
 from edfinder_api.routers.plugin_download import router as plugin_download_router
 from edfinder_api.routers.haul import router as haul_router
 from edfinder_api.routers.carrier_link import router as carrier_link_router
+from edfinder_api.routers.exobiology import router as exobiology_router
 from edfinder_api.share_router import router as share_router
 
 # ---------------------------------------------------------------------------
@@ -345,6 +346,7 @@ app.include_router(plugin_events_router)
 app.include_router(plugin_download_router)
 app.include_router(haul_router)
 app.include_router(carrier_link_router)
+app.include_router(exobiology_router)
 
 
 # ---------------------------------------------------------------------------
