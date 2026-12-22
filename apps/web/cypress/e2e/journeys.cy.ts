@@ -700,6 +700,25 @@ describe('What a visitor does', () => {
           expect($list.scrollTop()).to.be.closeTo(scrolled!, 1);
         });
       });
+    // On a phone the page scrolls and not the list: it too is as it was.
+    cy.viewport(390, 844);
+    cy.get(`li[data-system-result="${id64}"]`)
+      .scrollIntoView()
+      .then(($row) => {
+        const { scrollY } = $row[0].ownerDocument.defaultView!;
+        expect(scrollY, 'the page is scrolled').to.be.greaterThan(500);
+        cy.wrap($row)
+          .contains('a', 'Show on map')
+          .click({ scrollBehavior: false });
+        cy.contains('button', 'Search and layers').click();
+        cy.contains('a', 'Back to results').click({ scrollBehavior: false });
+        cy.get(`li[data-system-result="${id64}"]`)
+          .contains('a', 'Show on map')
+          .should('have.focus');
+        cy.window().should((win) => {
+          expect(win.scrollY).to.be.closeTo(scrollY, 1);
+        });
+      });
     // Two searches were made, and coming back made no third.
     cy.get('@economy.all').should('have.length', 2);
   });

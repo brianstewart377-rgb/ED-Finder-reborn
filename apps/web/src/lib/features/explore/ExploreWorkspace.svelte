@@ -585,6 +585,9 @@
   // What is on screen is kept for the Map tab, which draws it, and for coming
   // back from there. See ./kept-results.ts.
   let onScreenIsKept = false;
+  // How far down the page was as the map was asked for. By the time this page
+  // is taken down the map may stand in its place, too short to be scrolled.
+  let leftAt: number | null = null;
   $effect(() => {
     onScreenIsKept = false;
     const answer = economyAnswer;
@@ -607,7 +610,10 @@
   });
   onDestroy(() => {
     if (onScreenIsKept)
-      keepPlace({ list: viewState.resultScrollTop, page: window.scrollY });
+      keepPlace({
+        list: viewState.resultScrollTop,
+        page: leftAt ?? window.scrollY,
+      });
   });
 
   $effect(() => {
@@ -707,6 +713,7 @@
       );
       await tick();
     }
+    leftAt = window.scrollY;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
     void goto(mapHref(system?.id64 ?? null));
   }
