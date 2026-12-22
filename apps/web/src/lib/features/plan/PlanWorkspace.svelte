@@ -70,6 +70,7 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import PlanCargo from './PlanCargo.svelte';
   import PlanCopies from './PlanCopies.svelte';
@@ -666,10 +667,33 @@
     }
   });
 
+  /**
+   * Keeps what was pressed where it is on the screen while a card opens or
+   * closes beside it: the plan is then narrower or wider, its cards are laid
+   * out again, and the build just pressed would otherwise move away.
+   */
+  async function holdInPlace(
+    selector: string,
+    change: () => void | Promise<void>,
+  ): Promise<void> {
+    const find = () => document.querySelector<HTMLElement>(selector);
+    const before = find()?.getBoundingClientRect().top;
+    await change();
+    if (before === undefined || typeof requestAnimationFrame === 'undefined')
+      return;
+    // The cards are measured and laid out over the next two frames.
+    for (let frame = 0; frame < 3 && active; frame += 1) {
+      const moved = (find()?.getBoundingClientRect().top ?? before) - before;
+      if (Math.abs(moved) > 1) window.scrollBy({ top: moved });
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  }
+
   /** A tile opens its site's card, and pressing it again closes the card. */
   function toggleCard(id: string): void {
-    if (cardSite === id) closeCard();
-    else void showCard(id, 'page');
+    void holdInPlace(`[data-plan-tile="${CSS.escape(id)}"]`, () =>
+      cardSite === id ? closeCard() : showCard(id, 'page'),
+    );
   }
 
   /** To the open card's name: its own heading in its column, or the heading
@@ -696,8 +720,9 @@
    * the card. */
   function toggleBodyCard(ref: string): void {
     selectedBody = ref;
-    if (cardBodyRef === ref) void closeCard();
-    else void showBodyCard(ref);
+    void holdInPlace(`[data-plan-body="${CSS.escape(ref)}"]`, () =>
+      cardBodyRef === ref ? closeCard() : showBodyCard(ref),
+    );
   }
 
   async function showBodyCard(ref: string): Promise<void> {
@@ -1812,71 +1837,76 @@
       <a href="#plan-summary-title" onclick={skipToSummary}>Skip to Summary</a>
     </div>
   {/if}
-  <header class="plan-header">
-    <nav aria-label="Planner breadcrumbs">
-      <a href={resolve(findHome())}>Find</a><span aria-hidden="true">›</span><a
-        href={resolve(`/system?system=${systemId}`)}>System</a
-      ><span aria-hidden="true">›</span><span aria-current="page">Build</span>
-    </nav>
-    <div class="plan-title">
-      <div>
-        <p class="eyebrow plan-sr-only">Colony planner</p>
-        <div class="plan-title-name">
-          <h1>{systemName}</h1>
-          {#if nameKnown}<CopyText text={systemName} />{/if}
-        </div>
-        {#if balance || slotSums}<p
-            class="plan-title-figures"
-            data-plan-title-figures
-          >
-            {#if balance}<span class="plan-balance" class:stale>
-                <span class="plan-sr-only"
-                  >{view === 'now'
-                    ? 'Points built so far:'
-                    : 'Points with the whole plan built:'}</span
-                >
-                {#each TIERS as tier (tier)}
-                  {@const value = tier === 2 ? balance.t2 : balance.t3}
-                  <span
-                    class="plan-chip plan-balance-tier"
-                    class:short={value < 0}
-                    data-plan-balance={tier}
-                    title={`Tier ${tier} points ${
-                      view === 'now'
-                        ? 'built so far'
-                        : 'with the whole plan built'
-                    }: ${signedPoints(value)}${
-                      value < 0 ? `, short by ${-value}` : ''
-                    }`}
-                    >T{tier}
-                    {signedPoints(value)}{#if value < 0}<span
-                        class="plan-sr-only">&nbsp;short</span
-                      >{/if}</span
+  <!-- What the page is about: the system's name, then the plan in one line. -->
+  <div class="plan-header">
+    <p class="plan-sr-only">Colony planner</p>
+    <PageHeader title={systemName} system={nameKnown}>
+      {#snippet facts()}
+        <div class="plan-facts">
+          {#if balance || slotSums}<p
+              class="plan-title-figures"
+              data-plan-title-figures
+            >
+              {#if balance}<span class="plan-balance" class:stale>
+                  <span class="plan-sr-only"
+                    >{view === 'now'
+                      ? 'Points built so far:'
+                      : 'Points with the whole plan built:'}</span
                   >
-                {/each}
-              </span>{/if}
-            {#if slotSums}{#each SLOT_KINDS as kind (kind)}<span
-                  class="plan-slot-total"
-                  data-plan-slot-total={kind}
-                  title={slotTotalTitle(kind, slotSums[kind])}
-                  >{slotTotalText(kind, slotSums[kind])}</span
-                >{/each}{/if}
-          </p>{/if}
-        <p class="plan-muted plan-title-line">
-          <span
-            >ID64 <code>{systemId}</code><CopyText
-              text={systemId}
-              what="ID64"
-            /> · Kept in this browser</span
-          >
-          <a class="plan-change-system" href={resolve('/build')}
-            >Choose another system</a
-          >
-        </p>
-      </div>
-      <BuildSwitch on="plan" system={systemId} />
-    </div>
-  </header>
+                  {#each TIERS as tier (tier)}
+                    {@const value = tier === 2 ? balance.t2 : balance.t3}
+                    <span
+                      class="plan-chip plan-balance-tier"
+                      class:short={value < 0}
+                      data-plan-balance={tier}
+                      title={`Tier ${tier} points ${
+                        view === 'now'
+                          ? 'built so far'
+                          : 'with the whole plan built'
+                      }: ${signedPoints(value)}${
+                        value < 0 ? `, short by ${-value}` : ''
+                      }`}
+                      >T{tier}
+                      {signedPoints(value)}{#if value < 0}<span
+                          class="plan-sr-only">&nbsp;short</span
+                        >{/if}</span
+                    >
+                  {/each}
+                </span>{/if}
+              {#if slotSums}{#each SLOT_KINDS as kind (kind)}<span
+                    class="plan-slot-total"
+                    data-plan-slot-total={kind}
+                    title={slotTotalTitle(kind, slotSums[kind])}
+                    >{slotTotalText(kind, slotSums[kind])}</span
+                  >{/each}{/if}
+            </p>{/if}
+          <p class="plan-title-line">
+            <span
+              >ID64 <code>{systemId}</code><CopyText
+                text={systemId}
+                what="ID64"
+              /></span
+            >
+            <span title="Export plan, in More, makes a file to keep"
+              >Kept in this browser</span
+            >
+            <a class="plan-change-system" href={resolve('/build')}
+              >Choose another system</a
+            >
+          </p>
+        </div>
+      {/snippet}
+      {#snippet switches()}
+        <nav class="plan-crumbs" aria-label="Planner breadcrumbs">
+          <a href={resolve(findHome())}>Find</a><span aria-hidden="true">›</span
+          ><a href={resolve(`/system?system=${systemId}`)}>System</a><span
+            aria-hidden="true">›</span
+          ><span aria-current="page">Build</span>
+        </nav>
+        <BuildSwitch on="plan" system={systemId} />
+      {/snippet}
+    </PageHeader>
+  </div>
   <!-- One row of commands under the title, as on Raven Colonial, that stays
        at the top of the window while the plan scrolls: Build order, Built so
        far or Whole plan built, the other side panels, then what to do with
@@ -2252,6 +2282,7 @@
         {locations}
         {systemName}
         {evaluation}
+        {view}
         {stale}
         {selectedBody}
         {selectedSite}

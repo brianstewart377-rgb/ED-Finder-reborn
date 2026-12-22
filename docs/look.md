@@ -74,6 +74,3 @@ Find and Exobiology share four more, in `lib/features/explore`: `SearchStage`
 (the search at the left, what it found beside it), `SystemTile` in a `FoundList`
 (one system, with its star, its gauge and its keys; the best one is large) and
 `AmongThese` (the ones to look at first).
-
-`lib/look/interim.css` dresses the pages that are not rebuilt yet. When a page
-is rebuilt, take its lines out.

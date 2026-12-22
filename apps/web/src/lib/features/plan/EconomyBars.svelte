@@ -6,6 +6,7 @@
   } from '$lib/api';
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import type { PlannerModel } from './model';
+  import Badge from '$lib/components/kit/Badge.svelte';
   import EconomyBar from './EconomyBar.svelte';
   import {
     ECONOMY_CHANGE_THRESHOLD,
@@ -175,8 +176,8 @@
         >
           <h3 id={`${id}-${site.site_id}`}>
             {siteNames[site.site_id]}
-            {#if model.sites[0]?.site_id === site.site_id}<span class="primary"
-                >Primary Port</span
+            {#if model.sites[0]?.site_id === site.site_id}<Badge
+                >Primary Port</Badge
               >{/if}
           </h3>
           <div class="economy-views">
@@ -227,8 +228,8 @@
     align-items: baseline;
     flex-wrap: wrap;
     gap: 0.6rem;
-    margin: 0;
-    font-size: 0.95rem;
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
   }
   .muted {
     color: var(--text-muted, var(--muted));
@@ -246,22 +247,17 @@
     margin: 0;
     padding-left: 1.1rem;
   }
-  .primary {
-    border: 1px solid var(--line);
-    border-radius: 0.3rem;
-    padding: 0.15rem 0.35rem;
-    font-size: 0.75rem;
-    font-weight: normal;
-  }
   .economy-ports {
     display: grid;
     margin-top: 0.75rem;
-    gap: 1rem;
+    gap: 0.75rem;
   }
   .economy-port {
     min-width: 0;
-    padding-top: 1rem;
-    border-top: 1px solid var(--line);
+    padding: 0.7rem 0.8rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--row-face);
   }
   .economy-views {
     display: grid;

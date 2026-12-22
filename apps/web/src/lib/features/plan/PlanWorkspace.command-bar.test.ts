@@ -235,9 +235,9 @@ describe('at a desk', () => {
       windowWidth(1568);
       await open();
       // Straight under the title, before anything of the plan.
-      expect(
-        document.querySelector('header.plan-header')!.nextElementSibling,
-      ).toBe(bar());
+      expect(document.querySelector('.plan-header')!.nextElementSibling).toBe(
+        bar(),
+      );
       expect(bar()).toHaveAccessibleName('Plan commands');
       // Build order, Built so far / Whole plan built, the other side panels, then
       // what to do with the plan.
@@ -335,7 +335,7 @@ describe('at a desk', () => {
       const label = () =>
         summary()!.querySelector('[data-summary-view]')!.textContent;
       const points = () =>
-        summary()!.querySelector('[data-summary-points] dd')!.textContent;
+        summary()!.querySelector('[data-summary-tier="3"] .said')!.textContent;
       const charts = () =>
         [
           ...document.querySelectorAll<HTMLElement>(
@@ -344,7 +344,7 @@ describe('at a desk', () => {
         ].map((chart) => chart.getAttribute('aria-label')!);
       expect(after).toHaveAttribute('aria-pressed', 'true');
       expect(label()).toBe('Whole plan built');
-      expect(points()).toMatch(/T3\s+\+6/u);
+      expect(points()).toBe('+6');
       expect(charts().length).toBeGreaterThan(0);
       expect(
         charts().every((chart) =>
@@ -357,7 +357,7 @@ describe('at a desk', () => {
       expect(after).toHaveAttribute('aria-pressed', 'false');
       // The real plan is 12 Tier 3 points short now.
       expect(label()).toBe('Built so far');
-      expect(points()).toMatch(/T3\s+\u221212/u);
+      expect(points()).toBe('\u221212');
       expect(document.querySelector('[data-plan-balance="3"]')).toHaveClass(
         'short',
       );
@@ -375,7 +375,7 @@ describe('at a desk', () => {
       await fireEvent.click(after);
       expect(economy()).toHaveTextContent('Economy · Whole plan built');
       expect(label()).toBe('Whole plan built');
-      expect(points()).toMatch(/T3\s+\+6/u);
+      expect(points()).toBe('+6');
     },
     HEAVY,
   );
@@ -419,7 +419,7 @@ describe('at a desk', () => {
       const firstOfBar = inMain.findIndex((stop) => bar().contains(stop));
       const lastOfBar = inMain.findLastIndex((stop) => bar().contains(stop));
       const lastOfTitle = inMain.findLastIndex((stop) =>
-        stop.closest('header.plan-header'),
+        stop.closest('.plan-header'),
       );
       const firstOfPlan = inMain.findIndex((stop) =>
         stop.closest('#plan-system-layout'),

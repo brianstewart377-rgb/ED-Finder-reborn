@@ -9,6 +9,7 @@ export interface SchematicItem {
   name: string;
   kind: 'star' | 'body' | 'belt';
   radius_km: number | null;
+  ringed: boolean;
   /** Moons are not drawn; the count is shown as a note. */
   moons: number;
   /** Planned or built sites here, including sites on its moons. */
@@ -73,6 +74,7 @@ export function buildSchematic(
             ? 'star'
             : 'body',
       radius_km: node.radius_km,
+      ringed: node.has_rings,
       moons: 0,
       builds: 0,
       marker: null,

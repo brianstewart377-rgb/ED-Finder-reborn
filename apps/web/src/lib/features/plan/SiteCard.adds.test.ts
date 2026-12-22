@@ -52,21 +52,18 @@ function adds(): HTMLElement {
   return screen.getByRole('region', { name: 'What it adds' });
 }
 
-/** Each stat row: its name, its figure, and which half of the track has a
- * bar and how wide. */
+/** Each stat's gauge: its name, its figure, and which side of nothing its
+ * needle is on and how far over. */
 function statRows() {
   return [...adds().querySelectorAll<HTMLElement>('[data-plan-site-stat]')].map(
     (row) => {
-      const minus = row.querySelector<HTMLElement>(
-        '.stat-half.minus .stat-bar',
-      );
-      const plus = row.querySelector<HTMLElement>('.stat-half.plus .stat-bar');
-      const bar = minus ?? plus;
+      const gauge = row.querySelector<HTMLElement>('figure')!;
+      const share = Number(gauge.style.getPropertyValue('--v'));
       return {
-        name: row.querySelector('dt')?.textContent?.trim(),
-        value: row.querySelector('.stat-value')?.textContent?.trim(),
-        side: minus && !plus ? 'minus' : plus && !minus ? 'plus' : 'both',
-        width: Number.parseFloat(bar?.style.width ?? 'NaN'),
+        name: gauge.querySelector('figcaption')?.textContent?.trim(),
+        value: gauge.querySelector('strong')?.textContent?.trim(),
+        side: share < 0 ? 'minus' : 'plus',
+        width: Math.abs(share) * 100,
       };
     },
   );
@@ -304,7 +301,7 @@ describe('a demolished site and a blocked step', () => {
       'Its figures still count in “Whole plan built” while this step is blocked, as its economy does. Its construction points do not.',
     );
     expect(note).toBeVisible();
-    const figures = adds().querySelector('dl')!;
+    const figures = adds().querySelector('figure')!;
     expect(
       figures.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();

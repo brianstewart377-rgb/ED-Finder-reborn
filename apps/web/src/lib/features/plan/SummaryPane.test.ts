@@ -167,19 +167,19 @@ it('says beside its heading which figures it shows, and leaves the choice to the
   expect(label).toHaveTextContent('Built so far');
 });
 
-/** Each row's name, its figure as written, and where its bar is drawn. */
+/** Each gauge's name, its figure as written, and which way and how far its
+ * needle goes: the share of the scale that both its drawings are given. */
 function statRows(container: HTMLElement) {
   return [...container.querySelectorAll('[data-plan-stat]')].map((row) => {
-    const bar = row.querySelector<HTMLElement>('.stat-bar');
+    const gauge = row.querySelector<HTMLElement>('figure')!;
+    const share = Number(gauge.style.getPropertyValue('--v'));
     return {
-      name: row.querySelector('dt')?.textContent,
-      shown: row.querySelector('dd')?.textContent?.trim(),
-      bar: bar
+      name: gauge.querySelector('figcaption')?.textContent,
+      shown: gauge.querySelector('strong')?.textContent,
+      bar: share
         ? {
-            way: bar.parentElement!.classList.contains('plus')
-              ? 'right'
-              : 'left',
-            width: bar.style.width,
+            way: share > 0 ? 'right' : 'left',
+            width: `${Math.abs(share) * 100}%`,
           }
         : null,
     };
@@ -255,9 +255,9 @@ describe('system stats', () => {
       { way: 'right', width: share(28) },
       { way: 'right', width: share(37) },
     ]);
-    // The bars are drawn for the eye only; the figure is what is read out.
-    for (const track of container.querySelectorAll('.stat-track'))
-      expect(track).toHaveAttribute('aria-hidden', 'true');
+    // The dials are drawn for the eye only; the figure is what is read out.
+    for (const drawing of container.querySelectorAll('[data-plan-stat] svg'))
+      expect(drawing).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('greys the stats with the points while a newer check is awaited', () => {
@@ -275,9 +275,9 @@ describe('system stats', () => {
     expect(container.querySelector('[data-plan-stats]')).toBeNull();
     expect(screen.queryByText(/facility data sheet/)).toBeNull();
     // The points are shown as before.
-    expect(document.querySelector('[data-summary-tier="2"]')).toHaveTextContent(
-      /^T2 \+5$/,
-    );
+    expect(
+      document.querySelector('[data-summary-tier="2"] .said'),
+    ).toHaveTextContent(/^\+5$/);
   });
 
   it('can be read with assistive technology', async () => {
@@ -316,7 +316,12 @@ describe('the experimental weighting of the system stats', () => {
     const why =
       "The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.";
     expect(box).toHaveAccessibleDescription(`Experimental ${why}`);
-    expect(await helpFor('Experimental')).toBe(why);
+    expect(await helpFor('Experimental')).toBe(
+      `${why} Turn this off under About these figures.`,
+    );
+    expect(box.closest('details')!.querySelector('summary')).toHaveTextContent(
+      'About these figures',
+    );
     expect(shown(container)).toEqual(WEIGHTED);
     await rerender({ view: 'now' });
     expect(shown(container)).toEqual(WEIGHTED_NOW);
@@ -606,7 +611,7 @@ describe('needs attention', () => {
 });
 
 describe('the points, the port costs and the counts', () => {
-  it('shows the points on one line for the view, as the check sends them, and says when a tier is short', async () => {
+  it('shows the points of each tier for the view, as the check sends them, and says when a tier is short', async () => {
     const { container, rerender } = withRealCheck(
       realEvaluation(),
       'after_plan',
@@ -614,37 +619,54 @@ describe('the points, the port costs and the counts', () => {
     const points = container.querySelector<HTMLElement>(
       '[data-summary-points]',
     )!;
-    expect(within(points).getByText('Points')).toBeVisible();
-    expect(shownText(points.querySelector('dd')!)).toBe('T2 +5 · T3 +6');
+    // What is read out: the figure on the screen counts up to it.
+    const said = () =>
+      [...points.querySelectorAll('[data-summary-tier]')].map(
+        (tier) =>
+          `${tier.querySelector('.name')!.textContent} ${tier.querySelector('.said')!.textContent}`,
+      );
+    expect(said()).toEqual(['T2 +5', 'T3 +6']);
     expect(points.querySelector('.negative')).toBeNull();
     // The real plan as it stands now is 12 Tier 3 points short.
     await rerender({ view: 'now' });
     const t3 = points.querySelector<HTMLElement>('[data-summary-tier="3"]')!;
-    expect(shownText(points.querySelector('dd')!)).toBe('T2 +1 · T3 \u221212');
+    expect(said()).toEqual(['T2 +1', 'T3 \u221212']);
     expect(t3).toHaveClass('negative');
-    expect(t3).toHaveTextContent('T3 \u221212 short');
+    expect(t3).toHaveTextContent('12 short. Next port 18');
     expect(points.querySelector('[data-summary-tier="2"]')).not.toHaveClass(
       'negative',
     );
   });
 
-  it('keeps the next port costs and the counts, without the big Tier 2 and Tier 3 boxes', () => {
+  it('says under each tier what its next port costs, and counts the steps by how they stand', () => {
     const { container } = withRealCheck(realEvaluation(), 'after_plan');
-    // The title row shows the balance: no second, bigger copy of it here.
-    expect(container.querySelector('.plan-totals')).toBeNull();
-    expect(screen.queryByText('Deficit')).toBeNull();
     expect(
-      screen.getByText('Next Tier 2 port cost').nextElementSibling,
-    ).toHaveTextContent(/^7 T2$/);
-    expect(
-      screen.getByText('Next Tier 3 port cost').nextElementSibling,
-    ).toHaveTextContent(/^18 T3$/);
+      [2, 3].map(
+        (tier) =>
+          container
+            .querySelector(`[data-summary-tier="${tier}"]`)!
+            .querySelector('small')!.textContent,
+      ),
+    ).toEqual(['Next port 7', 'Next port 18']);
     expect(
       container
         .querySelector('.summary-results')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim(),
     ).toBe('18 OK 6 Blocked 0 Needs info');
+  });
+
+  it('goes from the count of blocked steps to what blocks them, and is no button when nothing is blocked', async () => {
+    withRealCheck(realEvaluation(), 'after_plan');
+    await fireEvent.click(screen.getByRole('button', { name: '6 Blocked' }));
+    expect(
+      screen.getByRole('heading', { name: 'Needs attention (6)' }),
+    ).toHaveFocus();
+    cleanup();
+    const clear = realEvaluation();
+    clear.summary.BLOCKED = 0;
+    withRealCheck(clear, 'after_plan');
+    expect(screen.queryByRole('button', { name: /Blocked/ })).toBeNull();
   });
 
   it('keeps the rules release out of sight until asked for, in plain words', async () => {
@@ -821,15 +843,16 @@ describe('system unlocks and the haul', () => {
 
   it('folds what the builds counted after the plan unlock, with how many, at the foot of the Summary', async () => {
     const { container, unlocks, haul } = extras('after_plan');
-    // What may need the member first, then what is only to be read.
+    // The figures, which the count of blocked steps leads on from; what may
+    // need the member; then what is only to be read.
     expect(
       screen
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent!.replace(/\s+/g, ' ').trim()),
     ).toEqual([
+      'System stats',
       'Needs attention (6)',
       'Building now',
-      'System stats',
       'System unlocks (9)',
       'Haul',
     ]);

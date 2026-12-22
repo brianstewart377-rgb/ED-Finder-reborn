@@ -36,6 +36,7 @@
   import { facilityName } from './facility-names';
   import { planKey } from './history';
   import { withLayout } from './layouts';
+  import { buildEconomy, economyColour } from './economy-presentation';
   import PlanIcon from './PlanIcon.svelte';
   import {
     earnsWhenFinished,
@@ -62,6 +63,7 @@
     bodies,
     systemName,
     evaluation,
+    view = 'after_plan',
     stale,
     selectedBody,
     selectedSite,
@@ -83,6 +85,8 @@
     bodies?: PlanBodiesV1;
     systemName: string;
     evaluation: PlanEvaluationV1 | null;
+    /** Built so far or Whole plan built: a port's colour follows it. */
+    view?: 'now' | 'after_plan';
     stale: boolean;
     selectedBody: string | null;
     selectedSite: string | null;
@@ -133,6 +137,17 @@
   const steps = $derived(
     new Map(evaluation?.steps.map((step) => [step.site_id, step]) ?? []),
   );
+  /** The economy each build is drawn in, as on its tile. */
+  function colourOf(site: PlannerSite): string {
+    const port = evaluation?.economies[view].find(
+      (item) => item.site_id === site.site_id,
+    );
+    const economy = buildEconomy(
+      facilityById.get(site.facility_id),
+      port?.economies ?? [],
+    );
+    return economyColour(economy?.name ?? '');
+  }
   const facilityById = $derived(
     new Map(facilities.map((facility) => [facility.id, facility])),
   );
@@ -722,6 +737,8 @@
         class:selected={selectedSite === site.site_id}
         class:blocked={step?.result === 'BLOCKED'}
         class:dragging={drag?.id === site.site_id}
+        data-status={site.status}
+        style:--economy-colour={colourOf(site)}
         id={`plan-step-${site.site_id}`}
         data-plan-site={site.site_id}
         tabindex="-1"
@@ -943,6 +960,10 @@
     --order-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto 6rem
       var(--points) var(--end);
   }
+  /* With no real site to say anything of, a row has no end to keep. */
+  .build-order-pane:not(:has(.real-site)) {
+    --end: 0.25rem;
+  }
   /* At the right of the heading, with the count beside the title. */
   .order-auto {
     display: inline-flex;
@@ -1024,17 +1045,41 @@
     grid-column: 7;
   }
   .compact-step {
-    /* Every row as tall as one with a handle, so the list has one rhythm. */
-    min-height: calc(1.5rem + 0.25rem + 2px);
-    border-color: var(--line);
+    /* A plate for each build, in the metal of the page, with its economy's
+       colour down its side. */
+    position: relative;
+    min-height: 2.4rem;
+    margin-top: 0.3rem;
+    padding: 0.25rem 0.25rem 0.25rem 0.6rem;
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    margin-top: 0.125rem;
+    background: var(--row-face);
     scroll-margin-top: 0.5rem;
-    font-size: 0.75rem;
+    font-size: 0.78rem;
     line-height: 1.25;
   }
+  .compact-step::before {
+    content: '';
+    position: absolute;
+    top: 0.3rem;
+    bottom: 0.3rem;
+    left: 0.25rem;
+    width: 0.25rem;
+    border-radius: 2px;
+    background: var(--economy-colour);
+  }
+  .compact-step[data-status='planned'] {
+    background: var(--well-face);
+  }
+  .build-step.blocked {
+    border-color: var(--alarm);
+    background: var(--hazard);
+    --text-muted: var(--text);
+    --danger: var(--danger-text);
+  }
   .build-step.selected {
-    border-color: var(--neon);
+    border-color: var(--focus);
+    box-shadow: 0 0 0 1px var(--focus);
   }
   .build-step.dragging {
     position: relative;
@@ -1081,12 +1126,14 @@
     flex: 0 1 auto;
     min-width: 2rem;
     margin: 0;
-    font-size: 0.75rem;
-    line-height: 1.2;
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    line-height: 1.3;
   }
   /* The name, as quiet as text, opens the build's card. */
   :global(.plan-workspace) .step-open,
   .step-open {
+    box-shadow: none;
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -1286,6 +1333,9 @@
       --change: 2rem;
       grid-template-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto auto;
     }
+    .compact-step {
+      padding-block: 0.1rem;
+    }
     .head-number,
     .head-site {
       display: none;
@@ -1330,6 +1380,7 @@
       align-items: center;
       gap: 0.25rem 0.5rem;
       min-width: 0;
+      padding-left: 0.4rem;
     }
     .step-end {
       margin-left: auto;

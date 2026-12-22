@@ -71,7 +71,7 @@ function tile(id: string): HTMLElement {
 function bodyRow(ref: string): HTMLElement {
   return document.querySelector<HTMLElement>(`[data-plan-body="${ref}"]`)!;
 }
-function viewButton(name: 'Bodies' | 'Table') {
+function viewButton(name: 'Bodies' | 'Line' | 'Table') {
   return within(
     screen.getByRole('group', { name: 'Show the system as' }),
   ).getByRole('button', { name });
@@ -257,8 +257,9 @@ describe("each body's line", () => {
         const parts = [...line.children];
         expect(parts[0]).toHaveClass('compact-body-row');
         expect(parts[1]).toHaveClass('body-controls');
-        // The "+" first, then the slot counts, on every body alike.
-        expect(parts[1].firstElementChild).toHaveClass('add-build');
+        // The slot counts, then the "+" at the end, on every body alike.
+        expect(parts[1].firstElementChild).toHaveClass('body-slots');
+        expect(parts[1].lastElementChild).toHaveClass('add-build');
         const box = row.querySelector('[data-site-box]');
         if (builtOn.has(location.body_ref)) {
           expect(parts).toHaveLength(3);

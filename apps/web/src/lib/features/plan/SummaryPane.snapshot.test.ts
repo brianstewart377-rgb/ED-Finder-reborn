@@ -130,7 +130,7 @@ it('compares weighted stats with weighted and plain with plain, whichever was on
   const { rerender } = show();
   const all = () =>
     [...document.querySelectorAll('[data-plan-stat]')].map((row) => [
-      row.querySelector('.stat-value')!.textContent,
+      row.querySelector('figure strong')!.textContent,
       row.querySelector('[data-snapshot-change] [aria-hidden]')?.textContent,
     ]);
   // Taken of the plain sums.

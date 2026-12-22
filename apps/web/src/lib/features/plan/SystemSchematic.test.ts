@@ -32,6 +32,7 @@ function item(overrides: Partial<SchematicItem>): SchematicItem {
     name: 'Tavgi',
     kind: 'body',
     radius_km: 3000,
+    ringed: false,
     moons: 0,
     builds: 0,
     marker: null,
@@ -88,8 +89,9 @@ describe('SystemSchematic', () => {
     const names = [
       ...container.querySelectorAll<HTMLElement>('.schematic-name'),
     ];
+    // The one main star has the system's own name: "Star" says which it is.
     expect(names.map((el) => el.textContent)).toEqual([
-      'Tavgi',
+      'Star',
       '1',
       '2',
       'A Belt',
@@ -109,9 +111,17 @@ describe('SystemSchematic', () => {
     ).toEqual(['Tavgi', 'Tavgi 1', 'Tavgi 2', 'Tavgi A Belt']);
   });
 
-  it('draws every body in order with a marker only where builds are planned', () => {
+  it('draws every body in order, with a square for each build only where there are some', () => {
     const { container } = render(SystemSchematic, {
       items,
+      builds: (ref: string) =>
+        ({
+          '1': [{ id: 'a', colour: '', status: 'complete', blocked: false }],
+          '2': [
+            { id: 'b', colour: '', status: 'planned', blocked: true },
+            { id: 'c', colour: '', status: 'building', blocked: false },
+          ],
+        })[ref] ?? [],
     });
     const drawn = [
       ...container.querySelectorAll<HTMLElement>('[data-schematic-body]'),
@@ -122,11 +132,20 @@ describe('SystemSchematic', () => {
       '2',
       'belt:1',
     ]);
-    const markers = drawn.map((el) =>
-      el.querySelector('[data-schematic-marker]')?.textContent?.trim(),
+    expect(
+      drawn.map((el) =>
+        [...el.querySelectorAll<HTMLElement>('[data-schematic-builds] i')].map(
+          (square) =>
+            square.classList.contains('blocked')
+              ? 'blocked'
+              : square.dataset.status,
+        ),
+      ),
+    ).toEqual([[], ['complete'], ['blocked', 'building'], []]);
+    // What is there, and how many moons, is said in words.
+    expect(within(drawn[1]).getByRole('button')).toHaveAccessibleName(
+      'Tavgi 1, +2 moons: Primary Port',
     );
-    expect(markers).toEqual(['', 'Primary Port', '2 builds', '']);
-    expect(drawn[1]).toHaveTextContent('+2 moons');
   });
 
   it('highlights the selected body and nothing else', () => {

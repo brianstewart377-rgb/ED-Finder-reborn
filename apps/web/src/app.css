@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import './lib/look/interim.css';
 
 /* The site's own copies of three open fonts; their licences are beside them in
    static/fonts. Inter is for reading. Headings, menus and large numbers are in

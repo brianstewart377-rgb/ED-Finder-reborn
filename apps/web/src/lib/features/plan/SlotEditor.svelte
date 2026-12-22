@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { Pencil } from '@lucide/svelte';
+  import PlanIcon from './PlanIcon.svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -165,7 +166,7 @@
     data-slot-source={showSource ? source : undefined}
     onclick={toggle}
   >
-    <span aria-hidden="true">{kind === 'orbital' ? '◌' : '◍'}</span>
+    <PlanIcon {kind} />
     <strong
       >{disabled ? '–' : `${used}/${guessed ? '~' : ''}${value ?? '?'}`}</strong
     >{#if showSource && !guessed}<Pencil
@@ -242,17 +243,36 @@
     text-align: center;
     white-space: nowrap;
   }
-  .slot-box {
+  /* Figures on the body's own line, not another key beside the "+": they light
+     under the pointer. */
+  :global(.plan-workspace) .slot-box {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.2rem;
-    min-width: 2.65rem;
-    height: 24px;
+    min-width: 2.2rem;
+    min-height: 1.75rem;
     padding: 0 0.25rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    box-shadow: none;
     text-align: center;
     white-space: nowrap;
-    font-size: 0.65rem;
+    font-size: 0.75rem;
+  }
+  :global(.plan-workspace)
+    .slot-box:not(:disabled):is(
+      :hover,
+      :focus-visible,
+      [aria-expanded='true']
+    ) {
+    border-color: var(--key-line-lit);
+    background: var(--key-face);
+  }
+  :global(.plan-workspace) .slot-box:disabled {
+    min-width: 0;
+    opacity: 0.55;
   }
   .slot-box strong {
     font-size: inherit;
@@ -262,7 +282,7 @@
     flex: none;
     color: var(--text-muted);
   }
-  .over-capacity {
+  :global(.plan-workspace) .slot-box.over-capacity {
     border-color: var(--accent);
     box-shadow: inset 0 0 0 1px var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, var(--panel));

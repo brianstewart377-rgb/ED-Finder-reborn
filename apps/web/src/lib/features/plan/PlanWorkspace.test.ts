@@ -286,6 +286,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+/** The Summary's Tier 2 points as they are read out, when they are these. */
+function tierTwo(summary: HTMLElement, points: string): HTMLElement | null {
+  const said = summary.querySelector<HTMLElement>(
+    '[data-summary-tier="2"] .said',
+  );
+  return said?.textContent === points ? said : null;
+}
+
 describe('economy explanations', () => {
   it('opens the existing Why drawer from an economy and restores segment focus', async () => {
     const economyBodies = { ...bodyData, economy_facts_generation_id: 'facts' };
@@ -1958,11 +1966,11 @@ describe('planner workspace evaluation and browser state', () => {
     currentRequest.resolve(evaluated(23));
     await advance(0);
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(within(summary).getByText('T2 +23')).toBeInTheDocument();
+    expect(tierTwo(summary, '+23')).toBeInTheDocument();
     oldRequest.resolve(evaluated(999));
     await advance(0);
-    expect(within(summary).getByText('T2 +23')).toBeInTheDocument();
-    expect(within(summary).queryByText('T2 +999')).not.toBeInTheDocument();
+    expect(tierTwo(summary, '+23')).toBeInTheDocument();
+    expect(tierTwo(summary, '+999')).toBeNull();
   });
 
   it.each([
@@ -1993,7 +2001,7 @@ describe('planner workspace evaluation and browser state', () => {
       expect(summary).toHaveAttribute('aria-busy', 'true');
       retried.resolve(evaluated(23));
       await advance(0);
-      expect(within(summary).getByText('T2 +23')).toBeInTheDocument();
+      expect(tierTwo(summary, '+23')).toBeInTheDocument();
       expect(within(summary).queryByRole('alert')).not.toBeInTheDocument();
       expect(
         within(summary).queryByRole('button', { name: 'Try again' }),
@@ -2047,20 +2055,16 @@ describe('planner workspace evaluation and browser state', () => {
     await editOrbitalSlots();
     await advance(250);
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(
-      within(summary).getByText('T2 +17').closest('.stale'),
-    ).not.toBeNull();
+    expect(tierTwo(summary, '+17')!.closest('.stale')).not.toBeNull();
     const retried = deferred<PlanEvaluationV1>();
     vi.mocked(evaluateV3Plan).mockReturnValueOnce(retried.promise);
     await fireEvent.click(
       within(summary).getByRole('button', { name: 'Try again' }),
     );
-    expect(
-      within(summary).getByText('T2 +17').closest('.stale'),
-    ).not.toBeNull();
+    expect(tierTwo(summary, '+17')!.closest('.stale')).not.toBeNull();
     retried.resolve(evaluated(23));
     await advance(0);
-    expect(within(summary).getByText('T2 +23').closest('.stale')).toBeNull();
+    expect(tierTwo(summary, '+23')!.closest('.stale')).toBeNull();
   });
 
   it('announces blocked steps and keeps the last good evaluation greyed after a 400', async () => {
@@ -2089,9 +2093,7 @@ describe('planner workspace evaluation and browser state', () => {
     expect(within(summary).getByRole('alert')).toHaveTextContent(
       'The first build must be a port.',
     );
-    expect(
-      within(summary).getByText('T2 +17').closest('.stale'),
-    ).not.toBeNull();
+    expect(tierTwo(summary, '+17')!.closest('.stale')).not.toBeNull();
     expect(
       within(summary).getByText(/from before your last change/),
     ).toBeInTheDocument();
@@ -2275,9 +2277,7 @@ describe('planner workspace evaluation and browser state', () => {
     await advance(1000);
     expect(evaluateV3Plan).not.toHaveBeenCalled();
     const summary = screen.getByRole('complementary', { name: 'Summary' });
-    expect(
-      within(summary).getByText('T2 +17').closest('.stale'),
-    ).not.toBeNull();
+    expect(tierTwo(summary, '+17')!.closest('.stale')).not.toBeNull();
     expect(summary).toHaveAttribute('aria-busy', 'false');
   });
 
