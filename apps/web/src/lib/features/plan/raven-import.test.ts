@@ -775,6 +775,33 @@ describe('parseRavenLayout', () => {
   });
 });
 
+describe('Raven’s cut line', () => {
+  const three = ['plan', 'complete', 'plan'].map((status, index) =>
+    site({ id: `site-${index}`, status }),
+  );
+  const read = (idxCalcLimit?: unknown) =>
+    parseRavenLayout(layout({ sites: three, idxCalcLimit }));
+
+  it('leaves out what is only planned below it, and says how many', () => {
+    const result = read(1);
+    expect(result.sites.map((one) => one.raven_site_id)).toEqual([
+      'site-0',
+      'site-1',
+    ]);
+    expect(result.warnings.map(({ code }) => code)).toEqual(['below_cut_line']);
+  });
+
+  // 108 of 184 real systems with builds have none (null), and one has -1.
+  it.each([undefined, null, -1, 0, 3, 50, '1'])(
+    'brings every build where it is %s',
+    (line) => {
+      const result = read(line);
+      expect(result.sites).toHaveLength(3);
+      expect(result.warnings).toEqual([]);
+    },
+  );
+});
+
 describe('matchRavenBodies', () => {
   it('matches exact names while retaining independent site and slot order', () => {
     const result = parseRavenLayout(sample);
