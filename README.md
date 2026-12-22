@@ -7,7 +7,8 @@ home.
 The journey is **Find → Look up → Plan → Haul**, with BGS alongside and the
 galaxy map underneath. The full plan is in
 [`docs/plan-2026-11-08.pdf`](docs/plan-2026-11-08.pdf). What is built, what is
-being built now and what comes next is in [`docs/roadmap.md`](docs/roadmap.md).
+being built now and what comes next is in [`docs/roadmap.md`](docs/roadmap.md);
+what was decided and measured, and why, is in [`docs/history`](docs/history/README.md).
 
 ## Where this came from
 

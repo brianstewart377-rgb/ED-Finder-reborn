@@ -1195,7 +1195,7 @@ repo holds, and what is on record:
   `cre-knowledge-v0.5.0+edfinder.1`; the CRE repo itself is unchanged. The
   planner's tests, left behind in the old repo, came over first.
 - (9 Dec) The second set of changes to the rulebook here, each agreed by the
-  owner (the survey's checks, P2 in `docs/roadmap.md`; the evidence is in
+  owner (the survey's checks, P2 in `docs/history/plan.md`; the evidence is in
   `docs/development/p2-rulebook-evidence.md`): T2 port costs from the sixth
   counted port, the specialised ports' own economies, the terraformable
   boost to Agriculture, the Dodecahedron's system score, and a record of the
