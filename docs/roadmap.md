@@ -1089,6 +1089,25 @@ agreed to its tables, and to making it a tab of its own, on 22 December.
 - **4. The plugin** says of each planet scanned whether it is free, and shows
   the next target.
 
+## The member's own journals (what EDSM does, for colonising and exobiology)
+
+The owner asked on 22 December for the EDSM features that help with colonising
+and exobiology, so that the site is a one-stop shop. In this order:
+
+- **1. My colonies on the map.**
+- **2. What have I done here?** Visited and fully scanned systems on the map,
+  on a system's page and in Find.
+- **3. Who was there first (22 December, built).** An uploaded journal now
+  keeps whether a body had been discovered, mapped or walked on before the
+  member's scan, and a system's page shows it. A journal the site already has
+  can be sent again: only what is missing is added, and nothing kept is
+  changed. The Account page says how many files are worth sending again.
+- **4. My samples, unsold data and income.**
+- **5. The flight log**, sent by the plugin as the member plays: a tick-box,
+  off to start with.
+- **6. Notes, where my carriers are, and named trips.** Each needs a table, so
+  the owner's agreement first.
+
 ## Next, in this order
 
 1. **The map's other two jobs.** All of a player's colonies on the map,
