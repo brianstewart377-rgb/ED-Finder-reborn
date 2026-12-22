@@ -796,7 +796,7 @@ describe('the search, in words', () => {
     expect(orderWords({ economies: ['Refinery'], order: 'purest' })).toBe(
       'Refinery ports with the fewest third economies first',
     );
-    expect(PICKER_HELP.order).toBe(
+    expect(`${PICKER_HELP.strongest} ${PICKER_HELP.purest}`).toBe(
       'Strongest: the body where it can be built up furthest. Purest: the port with the fewest economies in third place or lower, where they can do harm.',
     );
     const purest = recorded('refinery-purest-near-sol');

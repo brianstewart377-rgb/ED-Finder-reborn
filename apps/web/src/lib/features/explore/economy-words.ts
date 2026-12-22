@@ -850,15 +850,19 @@ export function summaryWords(places: readonly SummaryPlace[]): string {
     .join(' · ');
 }
 
-/** What the words of the picker mean, for the help beside each. */
+/**
+ * What each order sorts by, by the name the API gives it, for the help beside
+ * the picker's words. (tests/test_find_card.py checks that none is missing.)
+ */
 export const PICKER_HELP = {
-  economy_near:
-    'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',
-  economy_band:
-    'Find looks for the body that suits it best. With any economy, it lists the systems with the most ground slots.',
+  strongest: 'Strongest: the body where it can be built up furthest.',
+  purest:
+    'Purest: the port with the fewest economies in third place or lower, where they can do harm.',
   pair: 'Find looks for one body that suits both, with the fewest other economies at its port.',
-  order:
-    'Strongest: the body where it can be built up furthest. Purest: the port with the fewest economies in third place or lower, where they can do harm.',
+  nearest:
+    'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',
+  ground_slots:
+    'Find looks for the body that suits it best. With any economy, it lists the systems with the most ground slots.',
 } as const;
 
 // -- "Why here?": its answer in short ------------------------------------------------------------

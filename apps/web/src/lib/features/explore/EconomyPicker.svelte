@@ -71,7 +71,7 @@
     <div class="economy-field">
       <Term
         label="Economy"
-        help={near ? PICKER_HELP.economy_near : PICKER_HELP.economy_band}
+        help={near ? PICKER_HELP.nearest : PICKER_HELP.ground_slots}
       />
       <select
         aria-label="Economy"
@@ -111,7 +111,10 @@
   </div>
   {#if first && !second}
     <div class="economy-order" role="group" aria-label="Which systems first">
-      <Term label="Show first" help={PICKER_HELP.order} />
+      <Term
+        label="Show first"
+        help={`${PICKER_HELP.strongest} ${PICKER_HELP.purest}`}
+      />
       {#each ECONOMY_ORDERS as order (order)}
         <button
           type="button"

@@ -95,12 +95,12 @@ describe('the economy picker', () => {
     const { rerender, container } = picker();
     // Nothing is explained until it is asked for.
     expect(container.querySelector('p')).toBeNull();
-    expect(await help('Economy')).toBe(PICKER_HELP.economy_band);
+    expect(await help('Economy')).toBe(PICKER_HELP.ground_slots);
     await rerender({
       chosen: { on: true, economies: [], order: 'strongest' },
       near: true,
     });
-    expect(await help('Economy')).toBe(PICKER_HELP.economy_near);
+    expect(await help('Economy')).toBe(PICKER_HELP.nearest);
   });
 
   it.each(ECONOMY_NAMES)('asks for one economy: %s', async (economy) => {
@@ -119,7 +119,9 @@ describe('the economy picker', () => {
     const purest = within(group).getByRole('button', { name: 'Purest' });
     expect(strongest).toHaveAttribute('aria-pressed', 'true');
     expect(purest).toHaveAttribute('aria-pressed', 'false');
-    expect(await help('Show first')).toBe(PICKER_HELP.order);
+    expect(await help('Show first')).toBe(
+      `${PICKER_HELP.strongest} ${PICKER_HELP.purest}`,
+    );
     // The order already chosen asks for nothing again.
     await fireEvent.click(strongest);
     expect(onchange).not.toHaveBeenCalled();
