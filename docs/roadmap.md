@@ -1086,8 +1086,14 @@ agreed to its tables, and to making it a tab of its own, on 22 December.
   system are one stop, and the next stop is one large line with one button.
   Open: Spansh's terms for reusing that table; Stratum Cucumisis, which needs
   the galactic region; and how long a search takes on the Pi.
-- **4. The plugin** says of each planet scanned whether it is free, and shows
-  the next target.
+- **4. The plugin (0.5.0, 22 December; migration 043 is for the owner to
+  apply, before or after the build).** EDMC's window says of each planet
+  scanned whether anyone has walked there, from the game's own line, with the
+  number of life signals. With "Tell ED-Finder which system I'm in" ticked (it
+  is off to start with), the Exobiology page starts from where the member is.
+  The site keeps the latest system for each commander and nothing older, for
+  the member alone, and forgets it when the box is unticked.
+- **5. Still to come:** the next target, with a Copy button, in the plugin.
 
 ## The member's own journals (what EDSM does, for colonising and exobiology)
 
