@@ -19,7 +19,7 @@ import uuid
 import asyncpg
 
 from edfinder_api.journal.commanders import verified_commanders
-from edfinder_api.journal.event_contract import EXPLORATION_READER, JOURNAL_READER
+from edfinder_api.journal.event_contract import EXPLORATION_READERS_TODAY, JOURNAL_READER
 
 QUERY_TIMEOUT_SECONDS = 5.0
 
@@ -33,7 +33,7 @@ _SEND_AGAIN_SQL = '''
     WITH held AS (
         SELECT f.file_name, f.size_bytes, i.owner_commander_id,
                r.importer_version = $2 AS up_to_date,
-               r.importer_version = $4 AS by_plugin
+               r.importer_version = ANY($4::text[]) AS by_plugin
           FROM v3_private.journal_import_file f
           JOIN v3_private.private_import i
             ON i.private_import_id = f.private_import_id
@@ -61,6 +61,6 @@ async def files_to_send_again(pool: asyncpg.Pool, account_id: uuid.UUID) -> int:
         if not commanders:
             return 0
         return int(await conn.fetchval(
-            _SEND_AGAIN_SQL, account_id, JOURNAL_READER, commanders, EXPLORATION_READER,
+            _SEND_AGAIN_SQL, account_id, JOURNAL_READER, commanders, sorted(EXPLORATION_READERS_TODAY),
             timeout=QUERY_TIMEOUT_SECONDS,
         ))

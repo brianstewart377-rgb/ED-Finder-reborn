@@ -165,7 +165,8 @@
               ? ' and lost everything then.'
               : ', on foot, and kept your scans.'}
           {/if}
-          The plugin does not send deaths: after one, upload that journal.
+          From version 0.7.0 the plugin can send a death too. Without that, upload
+          the journal after one.
         </p>
       </div>
     </Panel>

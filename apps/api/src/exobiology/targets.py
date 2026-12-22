@@ -303,8 +303,18 @@ SELECT body.*
 """
 
 
+PLACES_SQL = "SELECT id64, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
+
+
 async def start_system(connection: asyncpg.Connection, schema: str, id64: int) -> Mapping[str, Any] | None:
     return await connection.fetchrow(START_SQL.format(schema=schema), id64)
+
+
+async def places(connection: asyncpg.Connection, schema: str,
+                 systems: Sequence[int]) -> dict[int, tuple[float, float, float]]:
+    """Where these systems are."""
+    return {row["id64"]: (row["x_ly"], row["y_ly"], row["z_ly"])
+            for row in await connection.fetch(PLACES_SQL.format(schema=schema), systems)}
 
 
 def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
