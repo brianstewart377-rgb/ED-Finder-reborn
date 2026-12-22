@@ -88,11 +88,16 @@ class System:
     id64: int
     name: str
     distance_ly: float
+    # Where it is, in light years.
+    at: tuple[float, float, float]
 
 
 @dataclass(frozen=True)
 class Found:
     """What was read for one search."""
+
+    # Where the search was made from.
+    centre: tuple[float, float, float]
 
     systems_looked_at: int
     # Every system out to here was looked at, and every planet in them.
@@ -216,7 +221,7 @@ START_SQL = "SELECT id64, name, x_ly, y_ly, z_ly FROM {schema}.systems WHERE id6
 # $7 one more than the most systems looked at.
 _SQUARED = "(s.x_ly - $2) ^ 2 + (s.y_ly - $3) ^ 2 + (s.z_ly - $4) ^ 2"
 SYSTEMS_SQL = f"""
-SELECT s.id64, s.name, sqrt({_SQUARED}) AS distance
+SELECT s.id64, s.name, sqrt({_SQUARED}) AS distance, s.x_ly, s.y_ly, s.z_ly
   FROM {{schema}}.systems s
  WHERE s.macro_grid_key = ANY($1::bigint[])
    AND {_SQUARED} <= $5
@@ -369,7 +374,8 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
         searched = float(radius_ly)
         if len(rows) > SYSTEMS_MAX:
             searched, rows = float(rows[SYSTEMS_MAX]["distance"]), rows[:SYSTEMS_MAX]
-        systems = {row["id64"]: System(row["id64"], row["name"], float(row["distance"])) for row in rows}
+        systems = {row["id64"]: System(row["id64"], row["name"], float(row["distance"]),
+                                       (row["x_ly"], row["y_ly"], row["z_ly"])) for row in rows}
         atmospheres = {row["atmosphere_classification_id"]: row["display_name"]
                        for row in await connection.fetch(ATMOSPHERES_SQL)}
         volcanism = {row["volcanism_type_id"]: row["display_name"] for row in await connection.fetch(VOLCANISM_SQL)}
@@ -393,7 +399,8 @@ async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Ma
         mine = await my_samples.sampled_in(connection, account_id, homes)
     known, walked = sightings.apply(
         planets_from(planets, atmospheres, volcanism, signals, genera, sulphur_dioxide), seen)
-    return Found(systems_looked_at=len(systems), searched_ly=searched, systems=systems, planets=known,
+    return Found(centre=(centre[0], centre[1], centre[2]), systems_looked_at=len(systems), searched_ly=searched,
+                 systems=systems, planets=known,
                  neighbours=neighbours_from(neighbours), walked=walked, walks_recorded=recorded,
                  sampled={one.body_pk: mine[place] for one in known
                           if (place := (one.system_id64, one.frontier_body_id)) in mine})

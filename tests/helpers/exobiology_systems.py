@@ -64,7 +64,8 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     centre = [everything[start]["coords"][axis] for axis in "xyz"]
     near = sorted((math.dist(centre, [record["coords"][axis] for axis in "xyz"]), id64)
                   for id64, record in everything.items())
-    systems = {id64: targets.System(id64, everything[id64]["name"], distance)
+    systems = {id64: targets.System(id64, everything[id64]["name"], distance,
+                                    tuple(everything[id64]["coords"][axis] for axis in "xyz"))
                for distance, id64 in near if distance <= radius_ly}
     atmospheres = _names("atmosphere_classification", 1)
     signal_names, genus_names = _names("signal_type", 1), _names("genus", 1)
@@ -89,7 +90,7 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
     wanted = {row["body_pk"] for row in planets}
     homes = {row["system_id64"] for row in planets}
     return targets.Found(
-        systems_looked_at=len(systems), searched_ly=float(radius_ly), systems=systems,
+        centre=tuple(centre), systems_looked_at=len(systems), searched_ly=float(radius_ly), systems=systems,
         planets=targets.planets_from(planets, atmospheres, volcanism,
                                      [row for row in signals if row["body_pk"] in wanted],
                                      [row for row in genera if row["body_pk"] in wanted],
