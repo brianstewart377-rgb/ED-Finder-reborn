@@ -891,6 +891,11 @@ Raven's code, catalogue or numbers.
   it" is on a build's card only, as Raven has it, and no longer on the rows.
   The two views are called "Built so far" and "Whole plan built" (they were
   "Now" and "After the plan"; older entries here use the old names).
+- Snapshots (22 December), for Raven's camera buttons: take one in the Summary
+  or on a site's card, change the plan, and each figure shows its own change
+  beside it, in place of a frozen copy to compare by eye. Built so far is never
+  compared with the whole plan, nor weighted stats with plain ones. A snapshot
+  is not saved and is no step for Undo.
 - Named copies (22 December), like Raven's "Save a named copy": the More menu
   saves the plan under a name and opens, renames or deletes a copy, up to 20 a
   system. Opening one asks first and is one Undo. A finished Primary Port stays
