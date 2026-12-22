@@ -20,6 +20,7 @@ Endpoint surface (see individual router docstrings for detail):
   routers/plan.py       the Plan page
   routers/v3_journal*.py  journal upload, travel and contributions
   routers/map.py        the stars the galaxy map draws
+  routers/can_claim.py  whether systems can be claimed, and from where
   share_router.py       /s/{id64} OG-tagged share preview + PNG
 """
 import asyncio
@@ -83,6 +84,7 @@ from edfinder_api.routers.haul import router as haul_router
 from edfinder_api.routers.carrier_link import router as carrier_link_router
 from edfinder_api.routers.exobiology import router as exobiology_router
 from edfinder_api.routers.system_notes import router as system_notes_router
+from edfinder_api.routers.can_claim import router as can_claim_router
 from edfinder_api.routers.colony_plans import router as colony_plans_router
 from edfinder_api.routers.factions import router as factions_router
 from edfinder_api.share_router import router as share_router
@@ -372,6 +374,7 @@ app.include_router(exobiology_router)
 app.include_router(system_notes_router)
 app.include_router(colony_plans_router)
 app.include_router(factions_router)
+app.include_router(can_claim_router)
 
 
 # ---------------------------------------------------------------------------
