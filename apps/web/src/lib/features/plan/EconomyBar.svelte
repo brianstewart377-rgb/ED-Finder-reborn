@@ -8,8 +8,10 @@
     economyRuleIds,
     economyTotal,
     economyWords,
+    OWN_STRENGTH,
     type EconomyWhySelection,
   } from './economy-presentation';
+  import Term from '$lib/features/explore/Term.svelte';
   import { PLAN_WORDS } from './presentation';
   import SnapshotChange from './SnapshotChange.svelte';
   import { economyShifts } from './snapshots';
@@ -24,6 +26,9 @@
     onwhy: (selection: EconomyWhySelection) => void;
     /** The port's economies in a snapshot of this view, to compare with. */
     then?: EconomyV1[] | null;
+    /** Says on the total what it means, where nothing beside the bar does
+     * (a build's card; Port economies says it once for all its bars). */
+    explain?: boolean;
   };
   let {
     siteId,
@@ -34,6 +39,7 @@
     siteNames,
     onwhy,
     then = null,
+    explain = false,
   }: Props = $props();
   const id = $props.id();
   /** A thinner segment cannot hold its percentage; the legend below has it. */
@@ -77,7 +83,17 @@
     hovered = null;
   }}
 >
-  <h4 id={`${id}-label`}>{label}</h4>
+  <div class="economy-head">
+    <h4 id={`${id}-label`}>{label}</h4>
+    {#if economies.length && Math.abs(total - 1) > 1e-9}<span
+        class="muted"
+        data-economy-total-note
+        >{#if explain}<Term
+            label={`${economyPercent(total)} in all`}
+            help={OWN_STRENGTH}
+          />{:else}{economyPercent(total)} in all{/if}</span
+      >{/if}
+  </div>
   {#if economies.length === 0}
     <p class="muted">No economy</p>
   {:else}
@@ -121,13 +137,6 @@
         >
       {/each}
     </div>
-    <!-- Under the bar, beside the figures it explains. -->
-    {#if Math.abs(total - 1) > 1e-9}
-      <p class="muted" data-economy-total-note>
-        These strengths add up to {economyPercent(total)}, not 100%. Each
-        economy is shown at its own strength, not as a share of the port.
-      </p>
-    {/if}
     <ul class="economy-legend" aria-label={`${label} economy legend`}>
       {#each economies as economy (economy.name)}
         {@const change = economyChange(economy.name, now, after, view)}
@@ -212,10 +221,7 @@
             </div>
           {/each}
         </dl>
-        <p class="muted">
-          Activate the economy to open its rules in Why. Escape hides this
-          breakdown.
-        </p>
+        <p class="muted">Press it to see why. Escape hides this.</p>
       </div>
     {/if}
   {/if}
@@ -225,8 +231,16 @@
   .economy-row {
     min-width: 0;
   }
+  .economy-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.8rem;
+  }
   h4 {
-    margin: 0 0 0.5rem;
+    margin: 0;
     font-size: 0.85rem;
   }
   p {

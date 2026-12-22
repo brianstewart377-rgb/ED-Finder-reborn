@@ -4,13 +4,14 @@
     PlanEvaluationV1,
     PlanFacilityV1,
   } from '$lib/api';
+  import InspectPopout from '$lib/components/InspectPopout.svelte';
   import type { PlannerModel } from './model';
   import EconomyBar from './EconomyBar.svelte';
   import {
     ECONOMY_CHANGE_THRESHOLD,
-    economyPercent,
     economyTotal,
     groupEconomyNotes,
+    OWN_STRENGTH,
     type EconomyWhySelection,
   } from './economy-presentation';
   import { facilityName } from './facility-names';
@@ -32,6 +33,8 @@
     onwhy,
   }: Props = $props();
   const id = $props.id();
+  let explaining = $state(false);
+  let howButton = $state<HTMLButtonElement>();
   const portIds = $derived(
     new Set(
       facilities
@@ -82,9 +85,8 @@
 <section
   class="plan-pane economy-bars"
   data-plan-economies
-  aria-labelledby={`${id}-title`}
+  aria-label="Port economies"
 >
-  <h2 id={`${id}-title`}>Port economies</h2>
   {#if stale && currentEvaluation}
     <p class="muted" role="status">
       Showing the economies from before your last change. They may not match the
@@ -121,12 +123,40 @@
   {:else if ports.length === 0}
     <p class="muted">Add a port to see its economies.</p>
   {:else}
+    <!-- The bars are explained once for all the ports. -->
     <p class="muted">
-      Each bar segment is one economy, at its own strength. An underlined change
-      is an economy that appears, disappears, or goes up or down by more than {ECONOMY_CHANGE_THRESHOLD}
-      (as from 40% to 46%). Hover or focus a segment for its breakdown; press it to
-      open Why.
+      Each colour is one economy. Press a colour to see why.
+      <button
+        type="button"
+        class="how-button"
+        aria-haspopup="dialog"
+        aria-expanded={explaining}
+        aria-controls={explaining ? `${id}-how` : undefined}
+        bind:this={howButton}
+        onclick={() => (explaining = !explaining)}>How to read the bars</button
+      >
     </p>
+    <InspectPopout
+      id={`${id}-how`}
+      title="How to read the bars"
+      kind="guide"
+      open={explaining}
+      trigger={howButton}
+      onclose={() => (explaining = false)}
+    >
+      <ul class="how">
+        <li>{OWN_STRENGTH}</li>
+        <li>A port's two bars use the same scale, so you can compare them.</li>
+        <li>
+          An underlined change is an economy that appears, disappears, or goes
+          up or down by more than {ECONOMY_CHANGE_THRESHOLD} (as from 40% to 46%).
+        </li>
+        <li>
+          Rest the pointer on a colour, or move to it with the Tab key, to see
+          where its strength comes from.
+        </li>
+      </ul>
+    </InspectPopout>
     <div class="economy-ports">
       {#each ports as site (site.site_id)}
         {@const now =
@@ -149,9 +179,6 @@
                 >Primary Port</span
               >{/if}
           </h3>
-          <p class="muted">
-            Both bars use the same scale, up to {economyPercent(scale)}.
-          </p>
           <div class="economy-views">
             <EconomyBar
               siteId={site.site_id}
@@ -195,13 +222,6 @@
 </section>
 
 <style>
-  .economy-bars {
-    margin-top: 1rem;
-  }
-  h2 {
-    margin: 0;
-    font-size: 1.1rem;
-  }
   h3 {
     display: flex;
     align-items: baseline;
@@ -215,6 +235,17 @@
     font-size: 0.8rem;
     line-height: 1.5;
   }
+  .how-button {
+    min-height: 24px;
+    padding: 0.1rem 0.5rem;
+    font-size: inherit;
+  }
+  .how {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding-left: 1.1rem;
+  }
   .primary {
     border: 1px solid var(--line);
     border-radius: 0.3rem;
@@ -224,6 +255,7 @@
   }
   .economy-ports {
     display: grid;
+    margin-top: 0.75rem;
     gap: 1rem;
   }
   .economy-port {
