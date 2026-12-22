@@ -187,9 +187,8 @@ nav a[aria-current='page'] {
   text-decoration-thickness: 2px;
   text-underline-offset: 0.45rem;
 }
-/* The header and the selected-system bar line up with the page under them:
-   each page's width is repeated here, so their edges meet. A page not
-   listed keeps them 92rem wide. */
+/* The header lines up with the page under it: each page's width is repeated
+   here, so their edges meet. A page not listed keeps it 92rem wide. */
 :root {
   --top-bars-width: min(92rem, calc(100% - 2rem));
 }
@@ -440,25 +439,6 @@ footer {
 }
 .placeholder h1 {
   margin-block: 4rem 1rem;
-}
-.context-chip {
-  position: relative;
-  z-index: 4;
-  width: var(--top-bars-width);
-  margin: 0.75rem auto 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1rem;
-  padding: 0.65rem 0.85rem;
-  border: 1px solid var(--line);
-  background: var(--bg-deep);
-  color: var(--muted);
-  font-size: 0.82rem;
-}
-.context-chip strong,
-.context-chip a {
-  color: var(--text);
 }
 .product-page {
   width: min(100rem, calc(100% - 2rem));
@@ -1169,7 +1149,7 @@ footer {
     display: block;
   }
   .system-map-side-inner > ol {
-    max-height: 18rem;
+    overflow: visible;
   }
 }
 @media (max-width: 700px) {
@@ -1249,7 +1229,7 @@ footer {
 }
 /* Pill skins are opt-in actions. List selection, map labels and arbitrary
    data-map-interactive controls retain their feature-owned shape and paint. */
-:where(#main-content, .overlay, .context-chip, .account-controls)
+:where(#main-content, .overlay, .account-controls)
   :is(
     .kit-pill,
     .primary-button,
@@ -1283,7 +1263,7 @@ footer {
   color: var(--text);
   cursor: pointer;
 }
-:where(#main-content, .overlay, .context-chip, .account-controls)
+:where(#main-content, .overlay, .account-controls)
   :is(
     .kit-pill,
     .primary-button,
@@ -1355,7 +1335,7 @@ footer {
   border-color: var(--neon-hi);
   background: var(--neon-soft);
 }
-:where(#main-content, .overlay, .context-chip, .account-controls)
+:where(#main-content, .overlay, .account-controls)
   :is(button, a):is(:disabled, [aria-disabled='true']) {
   opacity: 0.55;
   box-shadow: none;
@@ -1513,7 +1493,7 @@ footer {
 }
 /* Only interaction paint changes animate; no layout or automatic entrances. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(#main-content, .overlay, .context-chip)
+  :where(#main-content, .overlay)
     :is(button, a, input, select, textarea):not(:disabled):not(
       [aria-disabled='true']
     ):is(:hover, :focus-visible) {
@@ -1525,8 +1505,7 @@ footer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :where(#main-content, .overlay, .context-chip)
-    :is(button, a, input, select, textarea) {
+  :where(#main-content, .overlay) :is(button, a, input, select, textarea) {
     transition: none;
   }
 }

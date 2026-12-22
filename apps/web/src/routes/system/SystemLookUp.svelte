@@ -40,8 +40,7 @@
   }
 
   // The selected system is the last one looked at, here or in Find. Only
-  // its number is kept, so its name is asked for (the bar above every page
-  // asks the same question, once for both). With no name it is left out.
+  // its number is kept, so its name is asked for. With no name it is left out.
   const selectedId = $derived($selectedSystem.value);
   const known = $derived(
     $recentSystems.value.find((entry) => entry.id64 === selectedId)?.name,
