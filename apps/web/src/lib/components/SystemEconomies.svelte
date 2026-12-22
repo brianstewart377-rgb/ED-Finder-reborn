@@ -306,8 +306,6 @@
     color: var(--text-muted);
     font-size: 0.72rem;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     white-space: nowrap;
   }
   .economies tbody th {

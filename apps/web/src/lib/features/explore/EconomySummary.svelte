@@ -102,7 +102,7 @@
     margin-left: 0.15rem;
     padding: 0 0.4rem;
     border: 1px solid currentColor;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 0.72rem;
     line-height: 1.35;
     white-space: nowrap;

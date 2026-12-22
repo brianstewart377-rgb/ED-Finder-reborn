@@ -329,8 +329,6 @@
     color: var(--text-muted);
     font-size: 0.72rem;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
   }
   .numbers tbody th {
     font-weight: 600;
