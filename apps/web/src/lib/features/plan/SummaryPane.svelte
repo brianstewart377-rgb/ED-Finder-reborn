@@ -14,6 +14,16 @@
   import { facilityName } from './facility-names';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
+  import SnapshotBar from './SnapshotBar.svelte';
+  import SnapshotChange from './SnapshotChange.svelte';
+  import SnapshotPorts from './SnapshotPorts.svelte';
+  import {
+    createSnapshots,
+    figureChange,
+    mainPortShifts,
+    STAT_PLACES,
+    type Snapshots,
+  } from './snapshots';
   import { signedPoints } from './header';
   import {
     STAT_ROWS,
@@ -48,6 +58,7 @@
     inPanel = false,
     realSites = null,
     joined = {},
+    snapshots = createSnapshots(),
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -76,6 +87,8 @@
     realSites?: readonly HaulSite[] | null;
     /** Which step the member has said each real site is. */
     joined?: JoinedSites;
+    /** The page's snapshots: they outlast this pane. */
+    snapshots?: Snapshots;
   } = $props();
   const totals = $derived(evaluation?.[view]);
   // Whether the experimental weighting is applied: this browser's choice.
@@ -84,12 +97,15 @@
   const weightingOn = $derived(
     !!weightedStats && $planStatsWeighting.value !== 'off',
   );
+  /** A check's five stats as this pane shows them, weighted or plain. The
+   * newest check and a snapshot's are both read this way, at the moment they
+   * are shown, so a weighted figure is never compared with a plain one: a
+   * check without the kind on show gives nothing to compare. */
+  const shownStats = (from: PlanEvaluationV1 | null | undefined) =>
+    (weightingOn ? from?.stats_weighted : from?.stats)?.[view];
   // An older API sends no stats; then the block is not shown. One that sends
   // no weighted answer has the plain sums shown, with no choice.
-  const stats = $derived(
-    evaluation?.stats &&
-      (weightingOn && weightedStats ? weightedStats : evaluation.stats)[view],
-  );
+  const stats = $derived(evaluation?.stats ? shownStats(evaluation) : null);
   const scale = $derived(
     evaluation?.stats
       ? statScale(evaluation.stats, ...(weightedStats ? [weightedStats] : []))
@@ -120,6 +136,37 @@
   const unlocks = $derived(systemUnlocks(model.sites, facilities, view));
   const haulLeft = $derived(stillToHaul(evaluation?.cargo));
   const progress = $derived(inGameProgress(realSites, model.sites, joined));
+  /** What the figures are compared with: a snapshot of this same view. */
+  const then = $derived(
+    snapshots.system?.view === view ? snapshots.system : null,
+  );
+  const statsThen = $derived(shownStats(then?.evaluation));
+  const haulChange = $derived(
+    then
+      ? figureChange(
+          haulLeft?.tonnes,
+          stillToHaul(then.evaluation.cargo)?.tonnes,
+        )
+      : null,
+  );
+  const ports = $derived(
+    then && evaluation ? mainPortShifts(then, evaluation) : null,
+  );
+  function takeSnapshot(): void {
+    if (!evaluation) return;
+    snapshots.setSystem({
+      taken_at: new Date(),
+      view,
+      evaluation,
+      attention: attentionTotal,
+      names: Object.fromEntries(
+        model.sites.map((site, index) => [
+          site.site_id,
+          `${name(site.site_id)} (step ${index + 1})`,
+        ]),
+      ),
+    });
+  }
   const building = $derived(
     model.sites.filter((site) => site.status === 'building'),
   );
@@ -153,6 +200,9 @@
         >&nbsp;short</span
       >{/if}</span
   >
+  {#if then}<SnapshotChange
+      change={figureChange(value, then.evaluation[view][`t${tier}`])}
+    />{/if}
 {/snippet}
 
 <svelte:element
@@ -169,6 +219,13 @@
     <span class="summary-view" data-summary-view
       >{view === 'now' ? 'Built so far' : 'Whole plan built'}</span
     >
+    {#if model.sites.length || snapshots.system}<SnapshotBar
+        snapshot={snapshots.system}
+        {view}
+        ready={!!evaluation && !stale}
+        ontake={takeSnapshot}
+        onclear={() => snapshots.setSystem(null)}
+      />{/if}
   </div>
   {#if !model.sites.length}<p class="plan-muted">
       Add a Primary Port to see this plan's construction points.
@@ -220,7 +277,11 @@
           {evaluation.summary.NEEDS_INFO} Needs info</span
         >
       </div>
-      {#if stats}<div class="plan-stats" data-plan-stats>
+      {#if stats}<div
+          class="plan-stats"
+          class:comparing={!!statsThen}
+          data-plan-stats
+        >
           <h3>System stats</h3>
           <dl>
             {#each STAT_ROWS as [key, label] (key)}
@@ -241,7 +302,10 @@
                           style:width={`${statBarPercent(value, scale)}%`}
                         ></span>{/if}</span
                     ></span
-                  ><span class="stat-value">{signedStat(value)}</span>
+                  ><span class="stat-value">{signedStat(value)}</span
+                  >{#if statsThen}<SnapshotChange
+                      change={figureChange(value, statsThen[key], STAT_PLACES)}
+                    />{/if}
                 </dd>
               </div>
             {/each}
@@ -312,7 +376,19 @@
                   counted for “Whole plan built” only
                 </dd>{:else if haulLeft.builds === 0}<dd>
                   nothing: no build is only planned
-                </dd>{:else}<dd>{stillToHaulText(haulLeft)}</dd>{/if}
+                  <SnapshotChange
+                    change={haulChange}
+                    better="fewer"
+                    unit=" t"
+                  />
+                </dd>{:else}<dd>
+                  {stillToHaulText(haulLeft)}
+                  <SnapshotChange
+                    change={haulChange}
+                    better="fewer"
+                    unit=" t"
+                  />
+                </dd>{/if}
             </div>{/if}
           {#if progress}<div data-summary-haul="building">
               <dt>Being built</dt>
@@ -322,7 +398,21 @@
       {/if}
     </div>
   {/if}
-  <h3 id="plan-attention-title">Needs attention ({attentionTotal})</h3>
+  {#if ports}<div class:stale>
+      <SnapshotPorts
+        {...ports}
+        name={(id) => (stepOf(id) ? name(id) : (then?.names[id] ?? id))}
+        {stepOf}
+        {onsite}
+      />
+    </div>{/if}
+  <h3 id="plan-attention-title">
+    Needs attention ({attentionTotal})
+    <SnapshotChange
+      change={then ? figureChange(attentionTotal, then.attention) : null}
+      better="fewer"
+    />
+  </h3>
   <!-- One line for each problem, most serious first, with the steps or
        bodies it is about: each opens that step's or body's card. -->
   <ul
@@ -538,6 +628,24 @@
     min-width: 2.8rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  /* Room for the change beside each figure: the bar gives way, and every
+     change takes the same room, so that the bars stay one length and can
+     still be compared. */
+  .comparing dl > div {
+    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 57%);
+  }
+  .comparing .stat-track {
+    min-width: 1.5rem;
+  }
+  .comparing .stat-value {
+    flex: none;
+    min-width: 3.4rem;
+  }
+  .comparing dd :global(.snapshot-change) {
+    flex: none;
+    min-width: 3.2rem;
+    text-align: right;
   }
   .plan-stats p {
     margin: 0;

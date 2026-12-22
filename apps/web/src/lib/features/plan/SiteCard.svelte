@@ -76,6 +76,15 @@
     statScale,
     type PlanStats,
   } from './stats-presentation';
+  import SnapshotBar from './SnapshotBar.svelte';
+  import SnapshotChange from './SnapshotChange.svelte';
+  import {
+    createSnapshots,
+    figureChange,
+    linkShifts,
+    portThen,
+    type Snapshots,
+  } from './snapshots';
   import TakeOffHaul from './TakeOffHaul.svelte';
 
   type Patch = Partial<
@@ -108,6 +117,7 @@
     onlook,
     onoffhaul,
     onasking,
+    snapshots = createSnapshots(),
   }: {
     site: PlannerSite;
     model: PlannerModel;
@@ -146,6 +156,8 @@
     /** Which real site the card is asking about just now (null once it is
      * not), so that Build order does not list it as a site not in the plan. */
     onasking?: (marketId: number | null) => void;
+    /** The page's snapshots: this site's outlasts the card. */
+    snapshots?: Snapshots;
   } = $props();
 
   const id = $props.id();
@@ -278,6 +290,30 @@
     )?.economies ?? [],
   );
   const links = $derived(marketLinks(portEconomy));
+  /** This site's snapshot. Its step's figures are the same in Built so far
+   * and Whole plan built; a port's economies and links are not, so those are compared
+   * only in the view the snapshot was taken in. */
+  const snapshot = $derived(snapshots.site(site.site_id));
+  const stepThen = $derived(
+    snapshot?.evaluation.steps.find((item) => item.site_id === site.site_id),
+  );
+  const sameView = $derived(snapshot?.view === view ? snapshot : null);
+  const linkRows = $derived(
+    linkShifts(portEconomy, sameView ? portThen(sameView, site.site_id) : null),
+  );
+  const resultThen = $derived(
+    step && stepThen && stepThen.result !== step.result
+      ? resultLabel[stepThen.result]
+      : null,
+  );
+  function takeSnapshot(): void {
+    if (evaluation)
+      snapshots.setSite(site.site_id, {
+        taken_at: new Date(),
+        view,
+        evaluation,
+      });
+  }
   const feeds = $derived(siteFeeds(site.site_id, ports));
   const siteNames = $derived(
     Object.fromEntries(
@@ -505,6 +541,15 @@
     </h2>
   </div>
 
+  <SnapshotBar
+    {snapshot}
+    {view}
+    ready={!!step && !stale}
+    byView={facility?.is_port ? 'economies' : 'none'}
+    ontake={takeSnapshot}
+    onclear={() => snapshots.setSite(site.site_id, null)}
+  />
+
   <div class="site-card-fields">
     <div class="site-card-field">
       <span class="site-card-label" id={`${id}-name`}>Name</span>
@@ -690,7 +735,12 @@
                     data-tier={tier}
                     class:negative={afterIsRed(tier)}
                     >{tier === 2 ? step.t2_after : step.t3_after} T{tier}</span
-                  >{/each}
+                  >
+                  {#if stepThen}<SnapshotChange
+                      change={tier === 2
+                        ? figureChange(step.t2_after, stepThen.t2_after)
+                        : figureChange(step.t3_after, stepThen.t3_after)}
+                    />{/if}{/each}
               </span>
               {#each shortTiers as { tier, short } (tier)}<span
                   class="site-card-short"
@@ -709,12 +759,15 @@
             It earns these when it is finished. They are already counted in
             “Whole plan built”, but not yet in “After this step”.
           </p>{/if}
-        {#if !restatesStatus(site.status, step.result)}<p
+        {#if resultThen || !restatesStatus(site.status, step.result)}<p
             class="site-card-result"
             data-result={step.result}
           >
             <PlanIcon kind={step.result} />
             {resultLabel[step.result]}
+            {#if resultThen}<span class="site-card-was" data-plan-site-was
+                >(was {resultThen})</span
+              >{/if}
           </p>{/if}
         {#if otherReasons.length}
           <ul class="site-card-reasons">
@@ -830,9 +883,12 @@
             )}
             {siteNames}
             onwhy={oneconomywhy}
+            then={sameView
+              ? (portThen(sameView, site.site_id)?.economies ?? [])
+              : null}
           />
           <h4 id={`${id}-links`}>Market links</h4>
-          {#if links.rows.length}
+          {#if linkRows.length}
             <table
               class="site-card-links"
               aria-labelledby={`${id}-links`}
@@ -846,7 +902,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each links.rows as row (row.economy)}
+                {#each linkRows as row (row.economy)}
                   <tr>
                     <th scope="row"
                       ><span
@@ -855,8 +911,14 @@
                         aria-hidden="true"
                       ></span>{economyWords(row.economy)}</th
                     >
-                    <td>{row.strong || '–'}</td>
-                    <td>{row.weak || '–'}</td>
+                    <td
+                      >{row.strong || '–'}
+                      <SnapshotChange change={row.strong_change} /></td
+                    >
+                    <td
+                      >{row.weak || '–'}
+                      <SnapshotChange change={row.weak_change} /></td
+                    >
                   </tr>
                 {/each}
               </tbody>
@@ -1112,6 +1174,10 @@
   }
   .site-card-result[data-result='BLOCKED'] {
     color: var(--accent);
+  }
+  .site-card-was {
+    color: var(--text-muted);
+    font-weight: 400;
   }
   .site-card-reasons {
     margin: 0.2rem 0 0;

@@ -11,6 +11,8 @@
     type EconomyWhySelection,
   } from './economy-presentation';
   import { PLAN_WORDS } from './presentation';
+  import SnapshotChange from './SnapshotChange.svelte';
+  import { economyShifts } from './snapshots';
 
   type Props = {
     siteId: string;
@@ -20,8 +22,19 @@
     scale: number;
     siteNames: Record<string, string>;
     onwhy: (selection: EconomyWhySelection) => void;
+    /** The port's economies in a snapshot of this view, to compare with. */
+    then?: EconomyV1[] | null;
   };
-  let { siteId, view, now, after, scale, siteNames, onwhy }: Props = $props();
+  let {
+    siteId,
+    view,
+    now,
+    after,
+    scale,
+    siteNames,
+    onwhy,
+    then = null,
+  }: Props = $props();
   const id = $props.id();
   /** A thinner segment cannot hold its percentage; the legend below has it. */
   const MIN_LABELLED_SHARE = 0.08;
@@ -33,6 +46,13 @@
   );
   const economies = $derived(view === 'now' ? now : after);
   const total = $derived(economyTotal(economies));
+  const shifts = $derived(then ? economyShifts(economies, then) : []);
+  /** What the port had in the snapshot and has no more. */
+  const lost = $derived(
+    shifts.filter(
+      (shift) => !economies.some((economy) => economy.name === shift.name),
+    ),
+  );
   const active = $derived(
     dismissed
       ? undefined
@@ -119,9 +139,27 @@
           ></span>
           <span
             >{economyWords(economy.name)}
-            <strong>{economyPercent(economy.strength)}</strong></span
+            <strong>{economyPercent(economy.strength)}</strong>
+            <SnapshotChange
+              change={shifts.find((shift) => shift.name === economy.name)
+                ?.change ?? null}
+            /></span
           >
           {#if change}<span class="change">{change}</span>{/if}
+        </li>
+      {/each}
+      {#each lost as economy (economy.name)}
+        <li data-economy-lost={economy.name}>
+          <span
+            class="swatch"
+            style:background={economyColour(economy.name)}
+            aria-hidden="true"
+          ></span>
+          <span
+            >{economyWords(economy.name)}
+            <strong>{economyPercent(0)}</strong>
+            <SnapshotChange change={economy.change} /></span
+          >
         </li>
       {/each}
     </ul>

@@ -75,6 +75,7 @@
   import PlanHaulSites from './PlanHaulSites.svelte';
   import { HAUL_SITES_KEY, sitesIn } from './haul-sites';
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
+  import { createSnapshots } from './snapshots';
   import SystemPane from './SystemPane.svelte';
   import BuildOrder from './BuildOrder.svelte';
   import SummaryPane from './SummaryPane.svelte';
@@ -177,6 +178,10 @@
   const model = $derived(
     record ? recordToPlanner(record) : emptyPlan(systemId),
   );
+  /** The Summary's snapshot and each site's: they outlast the panes that
+   * show them, and a site's goes when the site does. */
+  const snapshots = createSnapshots();
+  $effect(() => snapshots.keepSites(model.sites));
   const primaryProtected = $derived(
     !!model.sites[0] && isProtectedPrimary(model, model.sites[0].site_id),
   );
@@ -1642,6 +1647,7 @@
         onlook={() => void haulSites.refetch()}
         onoffhaul={takeOffHaul}
         onasking={(marketId) => (askingOffHaul = marketId)}
+        {snapshots}
       />
     {/key}
   {/if}
@@ -1667,6 +1673,7 @@
     {inPanel}
     {realSites}
     joined={siteLinks.joined}
+    {snapshots}
   />
 {/snippet}
 
