@@ -863,6 +863,12 @@ Raven's code, catalogue or numbers.
   card) without changing tab. "Skip to Summary" is the first thing a
   keyboard reaches. The Summary's two big points boxes became one line,
   as the title row now shows the balance.
+- "System unlocks" and the haul in the Summary, as Raven's system card
+  (22 December): under System stats, what the counted builds unlock for the
+  whole system (each once, in words: "Universal Cartographics", not "UC"),
+  then "Still to haul: about 715,807 t (estimate) for 24 planned builds", and,
+  when Haul has real sites here linked to steps, how far their delivery has
+  got on average. Port-only unlocks stay on the site card.
 - Economies on the system layout (21 December). Every site in System layout has
   a small square in its economy's colour (a port: its strongest economy in the
   Now / After the plan view; a facility: the economy it gives out), and the

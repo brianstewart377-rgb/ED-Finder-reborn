@@ -1573,6 +1573,8 @@
     onbody={goToBody}
     {systemName}
     {inPanel}
+    {realSites}
+    joined={siteLinks.joined}
   />
 {/snippet}
 

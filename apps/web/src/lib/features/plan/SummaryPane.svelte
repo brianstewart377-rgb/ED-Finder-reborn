@@ -6,7 +6,9 @@
     PlanEvaluationV1,
     PlanFacilityV1,
   } from '$lib/api';
+  import type { HaulSite } from '$lib/api/client';
   import type { PlannerModel } from './model';
+  import type { JoinedSites } from './haul-sites';
   import { locationLabel, type PlannerLocation } from './locations';
   import { attentionCount, attentionItems } from './attention';
   import { facilityName } from './facility-names';
@@ -19,6 +21,13 @@
     statDirection,
     statScale,
   } from './stats-presentation';
+  import {
+    inGameProgress,
+    inGameProgressText,
+    stillToHaul,
+    stillToHaulText,
+    systemUnlocks,
+  } from './summary-extras';
   let {
     model,
     bodies,
@@ -36,6 +45,8 @@
     onbody,
     systemName = '',
     inPanel = false,
+    realSites = null,
+    joined = {},
   }: {
     model: PlannerModel;
     bodies: PlanBodiesV1;
@@ -59,6 +70,11 @@
     /** Shown in a side panel, which is already a landmark of its own: then
      * the Summary is a section of it, not a second one inside it. */
     inPanel?: boolean;
+    /** The member's real construction sites here, from Haul; null for a
+     * visitor, or before Haul has answered. */
+    realSites?: readonly HaulSite[] | null;
+    /** Which step the member has said each real site is. */
+    joined?: JoinedSites;
   } = $props();
   const totals = $derived(evaluation?.[view]);
   // An older API sends no stats; then the block is not shown.
@@ -85,6 +101,10 @@
       ?.querySelectorAll<HTMLElement>('.attention-pill')
       [PILLS_SHOWN]?.focus();
   }
+  /** What the builds counted in this view unlock for the whole system. */
+  const unlocks = $derived(systemUnlocks(model.sites, facilities, view));
+  const haulLeft = $derived(stillToHaul(evaluation?.cargo));
+  const progress = $derived(inGameProgress(realSites, model.sites, joined));
   const building = $derived(
     model.sites.filter((site) => site.status === 'building'),
   );
@@ -221,6 +241,43 @@
         Construction points show here once the plan is worked out.
       </p>{/if}
   </div>
+  {#if model.sites.length}
+    <!-- Under the stats, as on Raven Colonial's system card: what the builds
+         counted in this view unlock for the whole system, from the plan
+         itself, then the haul. -->
+    <div class="summary-extras" data-summary-extras>
+      <h3 id="plan-unlocks-title">System unlocks</h3>
+      {#if unlocks.length}<ul
+          class="summary-unlocks"
+          aria-labelledby="plan-unlocks-title"
+          data-summary-unlocks
+        >
+          {#each unlocks as unlock (unlock)}<li>{unlock}</li>{/each}
+        </ul>{:else}<p class="plan-muted" data-summary-unlocks>
+          Nothing unlocked yet.
+        </p>{/if}
+      {#if haulLeft || progress}
+        <h3 id="plan-haul-title">Haul</h3>
+        <dl class="summary-haul">
+          {#if haulLeft}<div
+              class:stale={stale && view === 'after_plan'}
+              data-summary-haul="left"
+            >
+              <dt>Still to haul</dt>
+              {#if view === 'now'}<dd class="plan-muted">
+                  counted for “After the plan” only
+                </dd>{:else if haulLeft.builds === 0}<dd>
+                  nothing: no build is only planned
+                </dd>{:else}<dd>{stillToHaulText(haulLeft)}</dd>{/if}
+            </div>{/if}
+          {#if progress}<div data-summary-haul="building">
+              <dt>Being built</dt>
+              <dd>{inGameProgressText(progress)}</dd>
+            </div>{/if}
+        </dl>
+      {/if}
+    </div>
+  {/if}
   <h3 id="plan-attention-title">Needs attention ({attentionTotal})</h3>
   <!-- One line for each problem, most serious first, with the steps or
        bodies it is about: each opens that step's or body's card. -->
@@ -441,6 +498,52 @@
   .plan-stats p {
     margin: 0;
     font-size: 0.75rem;
+  }
+  /* System unlocks and the haul: small type, like the stats above them. */
+  .summary-extras {
+    margin-bottom: 0.85rem;
+  }
+  .summary-extras h3 {
+    margin: 0.85rem 0 0.4rem;
+  }
+  .summary-extras > p {
+    margin: 0;
+    font-size: 0.8rem;
+  }
+  /* A bullet for each, so that one that runs onto a second line is not
+     read as two. */
+  .summary-unlocks {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding-left: 1.1rem;
+    list-style: disc;
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .summary-unlocks ::marker {
+    color: var(--text-muted);
+  }
+  /* Each line's name, then its words, which wrap under themselves. */
+  .summary-haul {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.3rem 0.6rem;
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .summary-haul > div {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .summary-haul dt {
+    color: var(--text-muted);
+  }
+  .summary-haul dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
   }
   /* The points on one line, beside their name like the port costs under them. */
   .summary-points dd {
