@@ -39,7 +39,9 @@ before that day use the old names. The map's layers are one list in the code
 **Less on the page (22 December, the owner's wish).** A result in Find is one
 line to press; its panel at the side has "Why here?", the details and the ways
 on. The explanations in the form are tooltips. The bar with the selected system
-is gone from the whole site. No box scrolls inside the System page.
+is gone from the whole site. No box scrolls inside the System page. On Plan, Needs attention comes
+first in the Summary, the key and every other panel slide in from the side
+(all of them the shared `SidePanel`), and the explanations are tooltips.
 
 ## Now: the ratings rebuild
 
