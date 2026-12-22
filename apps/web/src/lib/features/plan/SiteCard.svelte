@@ -51,6 +51,8 @@
   import type { GoodsTable } from './goods';
   import PlanIcon from './PlanIcon.svelte';
   import PortSells from './PortSells.svelte';
+  import PortWant from './PortWant.svelte';
+  import type { WantToSell } from './sell-ways';
   import Planet from './Planet.svelte';
   import {
     blockedSteps,
@@ -122,6 +124,7 @@
     onasking,
     snapshots = createSnapshots(),
     goods = null,
+    want = null,
   }: {
     site: PlannerSite;
     model: PlannerModel;
@@ -165,6 +168,8 @@
     snapshots?: Snapshots;
     /** Which economy each building good comes with, from the catalogue. */
     goods?: GoodsTable | null;
+    /** Asks for the ways to have this port sell a good, and adds one. */
+    want?: WantToSell | null;
   } = $props();
 
   const id = $props.id();
@@ -926,6 +931,23 @@
             {facilities}
           />
         </div>
+        <!-- What is added is only planned, so it is a question about the whole
+             plan. -->
+        {#if want && view === 'after_plan'}
+          <PortWant
+            siteId={site.site_id}
+            port={portGoods}
+            table={goods}
+            {facilities}
+            {want}
+            portName={siteLabel}
+            bodyName={(ref) =>
+              shortBodyName(
+                locations.find((item) => item.body_ref === ref)?.name ?? ref,
+                systemName,
+              )}
+          />
+        {/if}
       {/if}
     </section>
   {/if}

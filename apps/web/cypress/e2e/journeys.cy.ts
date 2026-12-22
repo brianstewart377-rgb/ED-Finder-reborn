@@ -22,6 +22,7 @@
 import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-real.json';
 import realGoods from '../../src/lib/features/plan/__fixtures__/plan-goods-real.json';
 import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
+import realSell from '../../src/lib/features/plan/__fixtures__/plan-sell-real.json';
 import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
 import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
 
@@ -1307,6 +1308,36 @@ describe('What a visitor does', () => {
       expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
     );
     cy.checkA11y();
+  });
+
+  it('has a port sell a good, in one press that Undo takes back', () => {
+    openRealPlan();
+    cy.intercept('POST', '/api/v1/plan/sell', (request) => {
+      expect(request.body.site_id).to.equal('site-15');
+      expect(request.body.plan.sites).to.have.length(50);
+      expect(request.body.good).to.equal('powergenerators');
+      request.reply(realSell.answers['site-15:powergenerators']);
+    }).as('sell');
+    cy.get('[data-plan-tile=site-15]').click();
+    cy.contains('label', 'I want it to sell')
+      .find('select')
+      .select('Power Generators');
+    cy.wait('@sell');
+    // One large settlement, or two small ones that haul less.
+    cy.get('[data-sell-way]').should('have.length', 2);
+    cy.get('[data-sell-way]')
+      .last()
+      .should('contain', '2 × Industrial T1 S')
+      .and('contain', 'Industrial becomes 2nd');
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('[data-sell-way]').last().contains('button', 'Add to plan').click();
+    cy.contains('2 builds added, to sell Power Generators').should(
+      'be.visible',
+    );
+    cy.get('[data-plan-tile]').should('have.length', 52);
+    cy.contains('button', 'Undo').click();
+    cy.get('[data-plan-tile]').should('have.length', 50);
   });
 
   it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {
