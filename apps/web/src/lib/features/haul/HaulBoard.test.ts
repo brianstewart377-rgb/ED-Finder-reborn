@@ -19,6 +19,7 @@ import type {
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import HaulBoard from './HaulBoardTestHost.svelte';
+import { CONSENT_LINE } from './carrier-link';
 import { tripsText } from './haul';
 
 vi.mock('$lib/api/client', () => ({
@@ -229,12 +230,12 @@ describe('the Haul page', () => {
     // only repeat still needed.
     expect(within(table).queryByText('On your carrier')).toBeNull();
     expect(within(table).queryByText('Still to buy')).toBeNull();
-    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
-      'at your hold of 257 t. Your carrier is not taken off yet',
+    expect(screen.getByTestId('haul-carrier-note')).toHaveTextContent(
+      "Your carrier's goods are not counted yet. Set up your carrier",
     );
-    expect(screen.getByTestId('haul-trips')).toHaveTextContent(
-      'Enable Fleetcarrier CAPI Queries',
-    );
+    // The button beside it opens the panel with the ways to do that.
+    await fireEvent.click(screen.getByTestId('haul-carrier-set-up'));
+    expect(screen.getByTestId('haul-carrier-panel')).toBeVisible();
   });
 
   it("counts trips at each commander's own hold when two have one, and says whose each is", async () => {
@@ -257,10 +258,9 @@ describe('the Haul page', () => {
     render(HaulBoard);
     await screen.findByTestId('haul-table');
     const left = answer.together.left_t;
-    const holds = screen.getAllByTestId('haul-own-hold');
-    expect(holds).toHaveLength(2);
-    expect(holds[0]).toHaveTextContent(/^Test Commander One, 257 t, as of /);
-    expect(holds[1]).toHaveTextContent(/^Test Commander Two, 784 t, as of /);
+    expect(screen.getByTestId('haul-hold')).toHaveTextContent(
+      'Hold: Test Commander One 257 t, Test Commander Two 784 t',
+    );
     const said = screen
       .getAllByTestId('haul-own-trips')
       .map((trips) => trips.textContent?.replace(/\s+/g, ' ').trim());
@@ -269,17 +269,11 @@ describe('the Haul page', () => {
       `Carried by Test Commander Two alone: about ${tripsText(Math.ceil(left / 784))} (hold 784 t).`,
     ]);
     // The account's one figure is not said as well.
-    expect(screen.getByTestId('haul-hold')).not.toHaveTextContent(
-      'your newest ship',
-    );
     expect(screen.getByTestId('haul-trips')).not.toHaveTextContent(
       'at your hold of',
     );
     // Side by side they still read as sentences for a screen reader or a copy:
     // a space, not nothing, between one commander's and the next.
-    expect(screen.getByTestId('haul-hold').textContent).toMatch(
-      /;\s+Test Commander Two, 784 t/,
-    );
     expect(screen.getByTestId('haul-trips').textContent).toMatch(
       /\(hold 257 t\)\.\s+Carried by Test Commander Two alone/,
     );
@@ -305,10 +299,8 @@ describe('the Haul page', () => {
     render(HaulBoard);
     await screen.findByTestId('haul-table');
     const left = answer.together.left_t;
-    const holds = screen.getAllByTestId('haul-own-hold');
-    expect(holds[0]).toHaveTextContent(/^Test Commander One, 257 t, as of /);
-    expect(holds[1]).toHaveTextContent(
-      /^Test Commander Two, only a 6 t ship seen so far, as of /,
+    expect(screen.getByTestId('haul-hold')).toHaveTextContent(
+      'Hold: Test Commander One 257 t, Test Commander Two not known (only a 6 t ship seen so far)',
     );
     const said = screen
       .getAllByTestId('haul-own-trips')
@@ -337,7 +329,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     await screen.findByTestId('haul-table');
-    expect(screen.queryAllByTestId('haul-own-hold')).toHaveLength(0);
+    expect(screen.getByTestId('haul-hold')).toHaveTextContent(/^Hold: 257 t$/);
     expect(screen.queryAllByTestId('haul-own-trips')).toHaveLength(0);
     expect(screen.getByTestId('haul-trips')).toHaveTextContent(
       `About ${answer.together.trips} trips at your hold of 257 t.`,
@@ -361,12 +353,12 @@ describe('the Haul page', () => {
     );
     expect(button).toBeEnabled();
     expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     expect(api.getHaulSellersTogether).not.toHaveBeenCalled();
 
     await fireEvent.click(button);
     const panel = await screen.findByTestId('haul-where-panel');
-    expect(panel.tagName).toBe('ASIDE');
+    expect(panel).toBeVisible();
     expect(panel).toHaveAccessibleName(
       'Where to buy for Builds you are counting',
     );
@@ -438,31 +430,31 @@ describe('the Haul page', () => {
     );
     await fireEvent.click(first);
     await fireEvent.click(await screen.findByTestId('haul-where-open'));
-    await screen.findByTestId('haul-where-panel');
-    await fireEvent.click(screen.getByTestId('haul-where-close'));
-    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(await screen.findByTestId('haul-where-panel')).toBeVisible();
+    await fireEvent.click(screen.getByTestId('haul-where-panel-close'));
+    expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     expect(screen.getByTestId('haul-where-open')).toHaveAttribute(
       'aria-expanded',
       'false',
     );
 
     await fireEvent.click(screen.getByTestId('haul-where-open'));
-    await screen.findByTestId('haul-where-panel');
+    expect(await screen.findByTestId('haul-where-panel')).toBeVisible();
     await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
 
     // Escape inside the Search near box belongs to that box.
     await fireEvent.click(screen.getByTestId('haul-where-open'));
-    await screen.findByTestId('haul-where-panel');
+    expect(await screen.findByTestId('haul-where-panel')).toBeVisible();
     const near = within(screen.getByTestId('haul-where-panel')).getByLabelText(
       /Search near/,
     );
     await fireEvent.keyDown(near, { key: 'Escape' });
-    expect(screen.getByTestId('haul-where-panel')).toBeTruthy();
+    expect(screen.getByTestId('haul-where-panel')).toBeVisible();
 
     // Choosing the combined view, or another build, shuts it.
     await fireEvent.click(screen.getByTestId('haul-all'));
-    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
       'Where to buy for the builds you are counting',
     );
@@ -504,6 +496,105 @@ describe('the Haul page', () => {
     });
     render(HaulBoard);
     expect(await screen.findByTestId('haul-carrier-link-button')).toBeTruthy();
+    // It waits in the panel: nothing opens by itself.
+    expect(screen.getByTestId('haul-carrier-panel')).not.toBeVisible();
+  });
+
+  describe('the one place to set up a carrier', () => {
+    const links = (...states: ('ready' | 'sign_in_needed')[]) => ({
+      available: true,
+      recently_signed_in: true,
+      recent_seconds_left: 600,
+      consent_version: 1,
+      links: states.map((state, index) => ({
+        journal_fid: `F100000${index}`,
+        commander_name: `Test Commander ${index}`,
+        state,
+        agreed_at: ago(2),
+        last_read_at: null,
+        last_problem: null,
+      })),
+    });
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    it('has a button that says how the carrier stands', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      render(HaulBoard);
+      const button = await screen.findByTestId('haul-carrier-open');
+      expect(button).toHaveTextContent('Carrier: not set up');
+      expect(button.closest('.haul-bar')).toBe(
+        screen.getByTestId('haul-fit-open').closest('.haul-bar'),
+      );
+      cleanup();
+
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        carrier_at: new Date(Date.now() - 12 * 60_000).toISOString(),
+        carrier_counted_t: 340,
+      });
+      render(HaulBoard);
+      expect(await screen.findByTestId('haul-carrier-open')).toHaveTextContent(
+        'Carrier: updated 12 minutes ago',
+      );
+      cleanup();
+
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        links('ready', 'sign_in_needed'),
+      );
+      render(HaulBoard);
+      const needs = await screen.findByTestId('haul-carrier-open');
+      await waitFor(() =>
+        expect(needs).toHaveTextContent('Carrier: needs you'),
+      );
+      expect(needs).toHaveClass('haul-carrier-needs-you');
+      // Even then the member opens it themselves.
+      expect(screen.getByTestId('haul-carrier-panel')).not.toBeVisible();
+    });
+
+    it('holds all three ways, with the words to agree to in full', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        carrier_total_t: 18_777,
+        carrier_total_at: ago(1 / 24),
+        carrier_counted_t: 0,
+      });
+      vi.mocked(api.getCarrierLink).mockResolvedValue(links());
+      render(HaulBoard);
+      await screen.findByTestId('haul-carrier-link-button');
+      await fireEvent.click(screen.getByTestId('haul-carrier-open'));
+      const panel = screen.getByTestId('haul-carrier-panel');
+      expect(
+        within(panel)
+          .getAllByRole('heading', { level: 3 })
+          .map((heading) => heading.textContent),
+      ).toEqual(['From Frontier', 'From EDMC', 'Type it yourself']);
+      const consent = within(panel).getByTestId('haul-carrier-link-consent');
+      expect(consent).toBeVisible();
+      expect(consent).toHaveTextContent(CONSENT_LINE);
+      expect(consent.closest('details')).toBeNull();
+      expect(
+        within(panel).getByText(/Enable Fleetcarrier CAPI Queries/),
+      ).toBeVisible();
+      expect(within(panel).getByTestId('haul-carrier-type')).toBeVisible();
+    });
+
+    it('opens by itself only when the member is back from Frontier, and only once', async () => {
+      window.history.replaceState(null, '', '/haul?system=1&carrier=kept');
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      vi.mocked(api.getCarrierLink).mockResolvedValue(links('ready'));
+      render(HaulBoard);
+      await waitFor(() =>
+        expect(screen.getByTestId('haul-carrier-panel')).toBeVisible(),
+      );
+      expect(screen.getByTestId('haul-carrier-link-note')).toHaveTextContent(
+        /^Kept\./,
+      );
+      // Loading the page again does not open it again.
+      expect(location.search).toBe('?system=1');
+      // Nothing opened it, so shutting it goes to its button.
+      await fireEvent.click(screen.getByTestId('haul-carrier-panel-close'));
+      expect(screen.getByTestId('haul-carrier-open')).toHaveFocus();
+    });
   });
 
   it('shows one build’s list, biggest first, with its share done', async () => {
@@ -1032,8 +1123,7 @@ describe('the Haul page', () => {
       'aria-pressed',
       'true',
     );
-    expect(screen.queryByTestId('haul-where')).toBeNull();
-    expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+    expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     expect(screen.getByTestId('haul-where-open')).toHaveAccessibleName(
       'Where to buy for the builds you are counting',
     );
@@ -1120,7 +1210,7 @@ describe('the Haul page', () => {
     vi.mocked(api.getHaul).mockResolvedValue(answer);
     render(HaulBoard);
     expect(await screen.findByTestId('haul-claims-unknown')).toHaveTextContent(
-      'Press Send past journals in the plugin once',
+      "This list may include other commanders' sites. To fix it, press Send past journals in the plugin once.",
     );
     // Every site is listed: both systems are in the drop-down.
     expect(
@@ -1130,19 +1220,24 @@ describe('the Haul page', () => {
 
   it('says how much of the carrier Haul has, when it is less than the total', async () => {
     const answer = answerFor(257);
+    // Once goods are counted, every good has a figure.
+    const together = {
+      ...answer.together,
+      goods: answer.together.goods.map((good) => ({ ...good, carrier: 0 })),
+    };
     vi.mocked(api.getHaul).mockResolvedValue({
       ...answer,
       carrier_total_t: 18_777,
       carrier_total_at: ago(1 / 24),
       carrier_counted_t: 1_803,
+      together,
     });
     render(HaulBoard);
     const note = await screen.findByTestId('haul-carrier-note');
     expect(note).toHaveTextContent('Your carrier holds 18,777 t in all');
     expect(note).toHaveTextContent(
-      "Haul has 1,803 t of it, from the game's list or what you typed and the transfers the journal has shown since",
+      'Haul only knows about 1,803 t of it, so "Still to buy" may be too high.',
     );
-    expect(note).toHaveTextContent('"Still to buy" may be too high');
     cleanup();
 
     // Status seen, but no list of goods (the game's or typed): nothing is
@@ -1156,9 +1251,8 @@ describe('the Haul page', () => {
     render(HaulBoard);
     const unknown = await screen.findByTestId('haul-carrier-note');
     expect(unknown).toHaveTextContent(
-      'Haul does not know what is on it, good by good, so nothing is taken off.',
+      'Haul does not know which goods, so none are taken off. Set up your carrier',
     );
-    expect(unknown).toHaveTextContent('Enable Fleetcarrier CAPI Queries');
     cleanup();
 
     // More counted than the game's total: one of the two is out of date, said aloud.
@@ -1167,6 +1261,7 @@ describe('the Haul page', () => {
       carrier_total_t: 1_803,
       carrier_total_at: ago(1 / 24),
       carrier_counted_t: 25_872,
+      together,
     });
     render(HaulBoard);
     expect(await screen.findByTestId('haul-carrier-note')).toHaveTextContent(
@@ -1182,23 +1277,23 @@ describe('the Haul page', () => {
       carrier_total_at: ago(1),
       carrier_at: ago(1 / 24),
       carrier_counted_t: 25_872,
+      together,
     });
     render(HaulBoard);
     await screen.findByTestId('haul-table');
     expect(screen.queryByTestId('haul-carrier-note')).toBeNull();
     cleanup();
 
-    // Everything accounted for, or nothing known of the carrier: no note.
-    for (const figures of [
-      { carrier_total_t: 1_803, carrier_counted_t: 1_803 },
-      { carrier_total_t: null, carrier_counted_t: null },
-    ]) {
-      vi.mocked(api.getHaul).mockResolvedValue({ ...answer, ...figures });
-      render(HaulBoard);
-      await screen.findByTestId('haul-table');
-      expect(screen.queryByTestId('haul-carrier-note')).toBeNull();
-      cleanup();
-    }
+    // Everything accounted for: no note.
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      carrier_total_t: 1_803,
+      carrier_counted_t: 1_803,
+      together,
+    });
+    render(HaulBoard);
+    await screen.findByTestId('haul-table');
+    expect(screen.queryByTestId('haul-carrier-note')).toBeNull();
   });
 
   describe('goods that are finished', () => {
@@ -1293,7 +1388,7 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       const line = screen.getByTestId('haul-plugin-line');
-      expect(line).toHaveTextContent('Your plugin reported 12 minutes ago.');
+      expect(line).toHaveTextContent('Plugin: 12 minutes ago');
       expect(line).not.toHaveClass('haul-plugin-quiet');
     });
 
@@ -1305,8 +1400,7 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       const line = screen.getByTestId('haul-plugin-line');
-      expect(line).toHaveTextContent('Your plugin last reported 3 hours ago.');
-      expect(line).toHaveTextContent('while the game and EDMC are running');
+      expect(line).toHaveTextContent('Plugin: 3 hours ago. Is EDMC running?');
       expect(line).toHaveClass('haul-plugin-quiet');
     });
 
@@ -1315,7 +1409,7 @@ describe('the Haul page', () => {
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       expect(screen.getByTestId('haul-plugin-line')).toHaveTextContent(
-        'Haul has not heard from your plugin yet.',
+        'Plugin: not heard from yet. Is EDMC running?',
       );
     });
 
@@ -1666,11 +1760,11 @@ describe('the Haul page', () => {
       expect(button).toHaveTextContent('Fill a carrier');
       expect(button).toBeEnabled();
       expect(button).toHaveAttribute('aria-expanded', 'false');
-      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+      expect(screen.getByTestId('haul-fit-panel')).not.toBeVisible();
 
       await fireEvent.click(button);
       const panel = await screen.findByTestId('haul-fit-panel');
-      expect(panel.tagName).toBe('ASIDE');
+      expect(panel).toBeVisible();
       expect(panel).toHaveAccessibleName('Fill a carrier');
       expect(button).toHaveAttribute('aria-expanded', 'true');
       expect(within(panel).getByTestId('haul-fit-room')).toHaveTextContent(
@@ -1814,8 +1908,14 @@ describe('the Haul page', () => {
         'to finish all 2 sites',
       );
 
+      // The chosen one is ticked, so it does not take colour to tell.
+      expect(two.querySelector('svg')).not.toBeNull();
+      expect(one.querySelector('svg')).toBeNull();
+
       await fireEvent.click(one);
       expect(one).toHaveAttribute('aria-pressed', 'true');
+      expect(one.querySelector('svg')).not.toBeNull();
+      expect(two.querySelector('svg')).toBeNull();
       expect(within(panel).getByTestId('haul-fit-no-room')).toHaveTextContent(
         'Haul does not know how much Test Commander One can hold yet.',
       );
@@ -1965,27 +2065,27 @@ describe('the Haul page', () => {
       vi.mocked(api.getHaul).mockResolvedValue(fillable([carrierOf(0)]));
       render(HaulBoard);
       await open();
-      await fireEvent.click(screen.getByTestId('haul-fit-close'));
-      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+      await fireEvent.click(screen.getByTestId('haul-fit-panel-close'));
+      expect(screen.getByTestId('haul-fit-panel')).not.toBeVisible();
       expect(screen.getByTestId('haul-fit-open')).toHaveAttribute(
         'aria-expanded',
         'false',
       );
 
       await fireEvent.click(screen.getByTestId('haul-fit-open'));
-      await screen.findByTestId('haul-fit-panel');
+      expect(await screen.findByTestId('haul-fit-panel')).toBeVisible();
       await fireEvent.keyDown(window, { key: 'Escape' });
-      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+      expect(screen.getByTestId('haul-fit-panel')).not.toBeVisible();
 
       // One panel at a time: each button shuts the other's panel.
       await fireEvent.click(screen.getByTestId('haul-fit-open'));
-      await screen.findByTestId('haul-fit-panel');
+      expect(await screen.findByTestId('haul-fit-panel')).toBeVisible();
       await fireEvent.click(screen.getByTestId('haul-where-open'));
-      await screen.findByTestId('haul-where-panel');
-      expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+      expect(await screen.findByTestId('haul-where-panel')).toBeVisible();
+      expect(screen.getByTestId('haul-fit-panel')).not.toBeVisible();
       await fireEvent.click(screen.getByTestId('haul-fit-open'));
-      await screen.findByTestId('haul-fit-panel');
-      expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+      expect(await screen.findByTestId('haul-fit-panel')).toBeVisible();
+      expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
     });
 
     describe('where to buy a load', () => {
@@ -2000,7 +2100,7 @@ describe('the Haul page', () => {
         const panel = await open();
         // Only the smaller site fits, so the load is that site's.
         await fireEvent.click(within(panel).getByTestId('haul-fit-where'));
-        expect(screen.queryByTestId('haul-fit-panel')).toBeNull();
+        expect(screen.getByTestId('haul-fit-panel')).not.toBeVisible();
         const where = await screen.findByTestId('haul-where-panel');
         expect(where).toHaveAccessibleName(
           `Where to buy for A carrier load: Test Site ${small.site_name?.slice(-1)}, ${SYSTEM}`,
@@ -2103,21 +2203,21 @@ describe('the Haul page', () => {
         render(HaulBoard);
         await screen.findByTestId('haul-table');
         for (const [opener, panel, close] of [
-          ['haul-fit-open', 'haul-fit-panel', 'haul-fit-close'],
-          ['haul-where-open', 'haul-where-panel', 'haul-where-close'],
+          ['haul-fit-open', 'haul-fit-panel', 'haul-fit-panel-close'],
+          ['haul-where-open', 'haul-where-panel', 'haul-where-panel-close'],
         ]) {
           // Shut with its button.
           await press(opener);
-          await screen.findByTestId(panel);
+          expect(await screen.findByTestId(panel)).toBeVisible();
           expect(screen.getByTestId(close)).toHaveFocus();
           await fireEvent.click(screen.getByTestId(close));
-          expect(screen.queryByTestId(panel)).toBeNull();
+          expect(screen.getByTestId(panel)).not.toBeVisible();
           expect(screen.getByTestId(opener)).toHaveFocus();
           // Shut with Escape.
           await press(opener);
-          await screen.findByTestId(panel);
+          expect(await screen.findByTestId(panel)).toBeVisible();
           await fireEvent.keyDown(window, { key: 'Escape' });
-          expect(screen.queryByTestId(panel)).toBeNull();
+          expect(screen.getByTestId(panel)).not.toBeVisible();
           expect(screen.getByTestId(opener)).toHaveFocus();
         }
       });
@@ -2127,11 +2227,11 @@ describe('the Haul page', () => {
         render(HaulBoard);
         await screen.findByTestId('haul-table');
         await press('haul-where-open');
-        await screen.findByTestId('haul-where-panel');
+        expect(await screen.findByTestId('haul-where-panel')).toBeVisible();
         await press('haul-fit-open');
-        await screen.findByTestId('haul-fit-panel');
-        expect(screen.queryByTestId('haul-where-panel')).toBeNull();
-        expect(screen.getByTestId('haul-fit-close')).toHaveFocus();
+        expect(await screen.findByTestId('haul-fit-panel')).toBeVisible();
+        expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
+        expect(screen.getByTestId('haul-fit-panel-close')).toHaveFocus();
         // And Escape goes back to the button that opened this one.
         await fireEvent.keyDown(window, { key: 'Escape' });
         expect(screen.getByTestId('haul-fit-open')).toHaveFocus();
@@ -2143,13 +2243,13 @@ describe('the Haul page', () => {
         render(HaulBoard);
         await screen.findByTestId('haul-table');
         await press('haul-where-open');
-        await screen.findByTestId('haul-where-panel');
+        expect(await screen.findByTestId('haul-where-panel')).toBeVisible();
         const build = screen.getByTestId(
           `haul-build-${answer.builds[0].market_id}`,
         );
         build.focus();
         await fireEvent.click(build);
-        expect(screen.queryByTestId('haul-where-panel')).toBeNull();
+        expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
         expect(build).toHaveFocus();
       });
     });
@@ -2163,11 +2263,20 @@ describe('the Haul page', () => {
       carrier_counted_t: 0,
     });
 
-    it('is offered only once the carrier has been seen', async () => {
+    const typeBox = async (): Promise<HTMLElement> => {
+      await fireEvent.click(await screen.findByTestId('haul-carrier-open'));
+      return screen.getByTestId('haul-carrier-type');
+    };
+
+    it('is offered only once the carrier has been seen, and says how until then', async () => {
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       render(HaulBoard);
       await screen.findByTestId('haul-table');
       expect(screen.queryByTestId('haul-carrier-type')).toBeNull();
+      await fireEvent.click(screen.getByTestId('haul-carrier-open'));
+      expect(screen.getByTestId('haul-carrier-unseen')).toHaveTextContent(
+        'First open Carrier Management in the game with EDMC running.',
+      );
     });
 
     it('keeps only what was changed, then asks the site again', async () => {
@@ -2179,7 +2288,7 @@ describe('the Haul page', () => {
         at: new Date().toISOString(),
       });
       render(HaulBoard);
-      const box = await screen.findByTestId('haul-carrier-type');
+      const box = await typeBox();
       await fireEvent.input(
         within(box).getByTestId(`haul-carrier-type-${top.symbol}`),
         { target: { value: '1,200' } },
@@ -2215,7 +2324,7 @@ describe('the Haul page', () => {
       const top = answer.together.goods[0];
       vi.mocked(api.getHaul).mockResolvedValue(answer);
       render(HaulBoard);
-      const box = await screen.findByTestId('haul-carrier-type');
+      const box = await typeBox();
       const save = () =>
         fireEvent.click(
           within(box).getByRole('button', { name: 'Save carrier figures' }),
@@ -2249,7 +2358,7 @@ describe('the Haul page', () => {
         }),
       );
       render(HaulBoard);
-      const box = await screen.findByTestId('haul-carrier-type');
+      const box = await typeBox();
       await fireEvent.input(
         within(box).getByTestId(`haul-carrier-type-${top.symbol}`),
         { target: { value: '10' } },
@@ -2298,9 +2407,8 @@ describe('the Haul page', () => {
       expect(strip.closest('li')).toBe(bin.closest('li'));
       expect(bin).toHaveAttribute('aria-expanded', 'true');
       expect(strip).toHaveTextContent('from your list?');
-      expect(strip).toHaveTextContent('demolished in the game');
       expect(strip).toHaveTextContent(
-        'if you dock at the site again it comes back by itself',
+        'Use this if you demolished it. If you dock there again, it comes back.',
       );
       // The safe answer is the one in hand.
       await waitFor(() =>
@@ -2405,7 +2513,7 @@ describe('the Haul page', () => {
     );
     expect(screen.queryByTestId('haul-setup')).toBeNull();
     expect(screen.getByTestId('haul-hold')).toHaveTextContent(
-      'until then it cannot count trips',
+      'Hold: not known yet',
     );
   });
 

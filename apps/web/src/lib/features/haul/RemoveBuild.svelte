@@ -103,9 +103,7 @@
   >
     <p><strong>Remove {title} from your list?</strong></p>
     <p class="haul-remove-why">
-      For a site you demolished in the game: the game does not tell Haul, so it
-      would stay here for good. Nothing else changes, and if you dock at the
-      site again it comes back by itself.
+      Use this if you demolished it. If you dock there again, it comes back.
     </p>
     <div class="haul-remove-buttons">
       <button

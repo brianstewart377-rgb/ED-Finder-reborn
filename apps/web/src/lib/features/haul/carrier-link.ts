@@ -1,8 +1,8 @@
-// The words on the Haul page's carrier link box ("Carrier link", step 3):
+// The words on the Haul page's Carrier button and its carrier link box ("Carrier link", step 3):
 // the consent line, one line for each commander's state, and what to say when
 // the member comes back from Frontier. Plain functions, so the wording is
 // tested without a page.
-import type { CarrierLink } from '$lib/api/client';
+import type { CarrierLink, CarrierLinkAnswer } from '$lib/api/client';
 
 /** What the member reads before pressing the button. The site sends the
  * wording's number (`consent_version`) with the press and refuses a wording
@@ -48,7 +48,7 @@ export function statusLine(link: CarrierLink, nowMs: number): string {
   return 'Waiting for the first list from Frontier.';
 }
 
-/** The short form of `statusLine`, for the folded box's one line. */
+/** The short form of `statusLine`, for the Carrier button. */
 export function shortStatus(link: CarrierLink, nowMs: number): string {
   if (link.state === 'sign_in_needed') return 'sign in with Frontier again';
   if (link.state === 'no_carrier') return 'no fleet carrier';
@@ -61,12 +61,53 @@ export function shortStatus(link: CarrierLink, nowMs: number): string {
   return 'waiting for the first list';
 }
 
-/** Whether the member has to do something about this link, so that the box
- * opens by itself. A passing problem (Frontier down, a list that would not
- * read) is told in the one line but does not open the box. */
+/** Whether the member has to do something about this link. A passing problem
+ * (Frontier down, a list that would not read) is not theirs to mend. */
 export function needsYou(link: CarrierLink): boolean {
   return (
     link.state === 'sign_in_needed' || link.last_problem === 'carrier_unknown'
+  );
+}
+
+/** What the page's Carrier button says after "Carrier:", from the Frontier
+ * links and from the goods Haul counts on the carrier (whoever told it: Frontier, EDMC or the member). `countedAt` is null while it counts none.
+ * `failed` is when the links could not be asked for. */
+export function carrierState(
+  link: Pick<CarrierLinkAnswer, 'links'> | null,
+  countedAt: string | null | undefined,
+  failed: boolean,
+  nowMs: number,
+): { text: string; needsYou: boolean } {
+  const links = link?.links ?? [];
+  if (links.some(needsYou)) return { text: 'needs you', needsYou: true };
+  const waiting = links.find(
+    (one) =>
+      one.last_problem === 'frontier_down' ||
+      one.last_problem === 'list_unreadable',
+  );
+  if (waiting) return { text: shortStatus(waiting, nowMs), needsYou: false };
+  if (countedAt)
+    return { text: `updated ${ago(countedAt, nowMs)}`, needsYou: false };
+  if (links.length > 0) {
+    const one = links.find((each) => each.state !== 'no_carrier') ?? links[0];
+    return { text: shortStatus(one, nowMs), needsYou: false };
+  }
+  return {
+    text: failed ? 'could not be checked' : 'not set up',
+    needsYou: false,
+  };
+}
+
+/** The word in the page's address that opens the carrier panel: where
+ * "Sign in again" comes back to, because the next step is in the panel. */
+export const COME_BACK = 'open';
+
+/** Whether the member has just come back from a sign-in the carrier panel
+ * sent them to. */
+export function cameBack(search: string, linkCount: number): boolean {
+  return (
+    new URLSearchParams(search).get('carrier') === COME_BACK ||
+    returnedNote(search, linkCount) !== null
   );
 }
 

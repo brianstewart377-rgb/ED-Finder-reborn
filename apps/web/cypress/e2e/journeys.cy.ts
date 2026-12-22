@@ -881,7 +881,7 @@ describe('What a member does on the Haul page', () => {
     cy.get('[data-testid=haul-fit-panel]').should('be.visible');
     cy.get('[data-testid=haul-fit-result]').should('contain.text', 'Load');
     cy.get('[data-testid=haul-fit-where]').click();
-    cy.get('[data-testid=haul-fit-panel]').should('not.exist');
+    cy.get('[data-testid=haul-fit-panel]').should('not.be.visible');
     cy.get('[data-testid=haul-where-panel]').should('be.visible');
     cy.get('[data-testid=haul-where-load-note]').should(
       'contain.text',
@@ -889,7 +889,92 @@ describe('What a member does on the Haul page', () => {
     );
     // Shut it with Escape: the page is as it was.
     cy.get('body').type('{esc}');
-    cy.get('[data-testid=haul-where-panel]').should('not.exist');
+    cy.get('[data-testid=haul-where-panel]').should('not.be.visible');
+    // Opened again, Fill a carrier shows which carrier is chosen: it has an
+    // edge of its own, not the other one's.
+    cy.get('[data-testid=haul-fit-open]').should('have.focus').click();
+    cy.get('.fit-carriers button[aria-pressed=true]')
+      .should('have.length', 1)
+      .then(($chosen) => {
+        cy.get('.fit-carriers button[aria-pressed=false]').should(($other) => {
+          expect(getComputedStyle($chosen[0]).boxShadow).not.to.equal(
+            getComputedStyle($other[0]).boxShadow,
+          );
+        });
+      });
+  });
+
+  it('sets up a carrier in a side panel, beside the goods at a desk and over the whole screen on a phone', () => {
+    const panel = '[data-testid=haul-carrier-panel]';
+    cy.viewport(1568, 1000);
+    aMemberOpensHaul();
+    // The goods are what the page opens on: their table starts in the top
+    // half of the window, with nothing opened by itself.
+    cy.get('[data-testid=haul-table]').should(($table) => {
+      expect($table[0].getBoundingClientRect().top).to.be.lessThan(500);
+    });
+    cy.get(panel).should('not.be.visible');
+    cy.get('[data-testid=haul-carrier-open]')
+      .should('contain.text', 'Carrier: updated')
+      .click();
+    cy.get(panel).should('be.visible').contains('Your carrier');
+    // It keeps to the right: the names of the goods stay in view.
+    cy.get(panel).should(($panel) => {
+      const box = $panel[0].getBoundingClientRect();
+      expect(box.right, 'right edge').to.equal(
+        $panel[0].ownerDocument.documentElement.clientWidth,
+      );
+      expect(box.left, 'left edge').to.be.greaterThan(900);
+    });
+    cy.injectAxe();
+    cy.checkA11y(panel);
+    cy.contains(`${panel} button`, /^Close$/).should('have.focus');
+    // On a phone it fills the screen.
+    cy.viewport(390, 844);
+    cy.get(panel).should(($panel) => {
+      const box = $panel[0].getBoundingClientRect();
+      const page = $panel[0].ownerDocument.documentElement;
+      expect(box.left, 'left edge').to.equal(0);
+      expect(box.width, 'width').to.equal(page.clientWidth);
+      expect(box.height, 'height').to.equal(844);
+    });
+    cy.checkA11y(panel);
+    cy.focused().type('{esc}');
+    cy.get(panel).should('not.be.visible');
+    cy.get('[data-testid=haul-carrier-open]').should('have.focus');
+    // Fill a carrier keeps its last column, what to load, on the screen.
+    cy.get('[data-testid=haul-fit-open]').click();
+    cy.get('.fit-scroll')
+      .scrollIntoView()
+      .should('be.visible')
+      .should(($table) => {
+        expect($table[0].scrollWidth, 'table width').to.be.at.most(
+          $table[0].clientWidth,
+        );
+      });
+    cy.checkA11y('[data-testid=haul-fit-panel]');
+  });
+
+  it('says what a word in the status row means, whole, at the edge of a phone', () => {
+    cy.viewport(390, 844);
+    aMemberOpensHaul();
+    for (const word of ['Plugin', 'Hold']) {
+      cy.contains('.haul-status button', word).click();
+      cy.get('[role=tooltip]').should(($help) => {
+        const box = $help[0].getBoundingClientRect();
+        expect(box.left, 'left edge').to.be.at.least(0);
+        expect(box.right, 'right edge').to.be.at.most(390);
+        // Nothing is drawn over it.
+        const page = $help[0].ownerDocument;
+        const top = page.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        expect($help[0].contains(top), 'it is on top').to.equal(true);
+      });
+      cy.contains('.haul-status button', word).click();
+      cy.get('[role=tooltip]').should('not.exist');
+    }
   });
 
   it('removes a build that was demolished in the game, in two presses', () => {
@@ -946,7 +1031,7 @@ describe('What a member does on the Haul page', () => {
       cy.get(`[data-testid=haul-remove-${GOING}]`).click();
       cy.get('[data-testid=haul-remove]')
         .should('be.visible')
-        .contains('if you dock at the site again it comes back by itself');
+        .contains('If you dock there again, it comes back.');
       cy.get('[data-testid=haul-remove-no]').should('have.focus');
       // Second press: it goes, and the page is on what is left.
       cy.get('[data-testid=haul-remove-yes]').should('be.visible').click();

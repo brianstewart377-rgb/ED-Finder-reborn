@@ -278,93 +278,24 @@ describe('the carrier link box on the Haul page', () => {
     expect(screen.queryByTestId('haul-carrier-link')).toBeNull();
   });
 
-  describe('folded into one line', () => {
-    const details = (): HTMLDetailsElement =>
-      screen.getByTestId('haul-carrier-details') as HTMLDetailsElement;
-
-    it('is one closed line while every commander is fine, naming each commander', async () => {
+  it('tells the page when the member is back from Frontier, once it knows how the links stand', async () => {
+    for (const [search, links, told] of [
+      ['?carrier=kept', [link()], 1],
+      ['?carrier=open', [], 1],
+      ['?auth=denied', [], 1],
+      ['', [], 0],
+      ['?carrier=kept', [], 0],
+    ] as const) {
       vi.mocked(api.getCarrierLink).mockResolvedValue(
-        answer({
-          links: [
-            link(),
-            link({
-              journal_fid: 'F7654321',
-              commander_name: 'Other Commander',
-              last_read_at: '2026-12-13T14:59:30Z',
-            }),
-          ],
-        }),
+        answer({ links: [...links] }),
       );
-      show();
-      const line = await screen.findByTestId('haul-carrier-summary');
-      expect(line.textContent).toContain('Test Commander: list 14 minutes ago');
-      expect(line.textContent).toContain(
-        'Other Commander: list less than a minute ago',
-      );
-      expect(details().open).toBe(false);
-      expect(screen.queryByTestId('haul-carrier-attention')).toBeNull();
-      // Everything is still in the box, behind the line.
-      expect(screen.getAllByTestId('haul-carrier-link-remove')).toHaveLength(2);
-      expect(screen.getByTestId('haul-carrier-link-consent')).toBeTruthy();
-    });
-
-    it('opens by itself when nothing is agreed yet, with the words and the button', async () => {
-      vi.mocked(api.getCarrierLink).mockResolvedValue(answer());
-      show();
-      const line = await screen.findByTestId('haul-carrier-summary');
-      expect(line.textContent).toContain('not set up yet');
-      expect(details().open).toBe(true);
-    });
-
-    it('opens by itself, and says so in the line, when a commander has to sign in again', async () => {
-      vi.mocked(api.getCarrierLink).mockResolvedValue(
-        answer({
-          links: [link({ state: 'sign_in_needed', last_read_at: null })],
-        }),
-      );
-      show();
-      const line = await screen.findByTestId('haul-carrier-summary');
-      expect(line.textContent).toContain('sign in with Frontier again');
-      expect(screen.getByTestId('haul-carrier-attention')).toHaveTextContent(
-        'Needs you',
-      );
-      expect(details().open).toBe(true);
-    });
-
-    it('stays shut for a problem that will mend itself, but says it in the line', async () => {
-      vi.mocked(api.getCarrierLink).mockResolvedValue(
-        answer({ links: [link({ last_problem: 'frontier_down' })] }),
-      );
-      show();
-      const line = await screen.findByTestId('haul-carrier-summary');
-      expect(line.textContent).toContain('Frontier not answering');
-      expect(details().open).toBe(false);
-    });
-
-    it('opens by itself when the member is back from Frontier, and shuts again once it is dismissed', async () => {
-      vi.mocked(api.getCarrierLink).mockResolvedValue(
-        answer({ links: [link({ last_read_at: null })] }),
-      );
-      show({ search: '?carrier=kept' });
-      await screen.findByTestId('haul-carrier-link-note');
-      expect(details().open).toBe(true);
-      await fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
-      await waitFor(() => expect(details().open).toBe(false));
-    });
-
-    it('lets the member open it, and keeps it open', async () => {
-      vi.mocked(api.getCarrierLink).mockResolvedValue(
-        answer({ links: [link()] }),
-      );
-      show();
-      const line = await screen.findByTestId('haul-carrier-summary');
-      expect(details().open).toBe(false);
-      await fireEvent.click(line);
-      await waitFor(() => expect(details().open).toBe(true));
-      // A later change of the page's own mind does not shut what they opened.
-      await fireEvent.click(screen.getByTestId('haul-carrier-link-remove'));
-      expect(details().open).toBe(true);
-    });
+      const onreturned = vi.fn();
+      show({ search, onreturned });
+      expect(onreturned).not.toHaveBeenCalled();
+      await screen.findByTestId('haul-carrier-link');
+      await waitFor(() => expect(onreturned).toHaveBeenCalledTimes(told));
+      cleanup();
+    }
   });
 
   describe('the sign-in window', () => {
@@ -426,14 +357,14 @@ describe('the carrier link box on the Haul page', () => {
       link({ commander_name: name, journal_fid: fid });
     const stale = { recently_signed_in: false, recent_seconds_left: 0 };
 
-    it('offers a Sign in again button, with no need to sign out first', async () => {
+    it('offers a Sign in again button, which comes back to the carrier panel', async () => {
       vi.mocked(api.getCarrierLink).mockResolvedValue(answer(stale));
       const go = show({ returnTo: '/haul' });
       const hint = await screen.findByTestId('haul-carrier-link-fresh');
-      expect(hint.textContent).toContain('no need to sign out first');
+      expect(hint.textContent).toContain('sign in again first');
       await fireEvent.click(screen.getByTestId('haul-carrier-link-signin'));
       expect(go).toHaveBeenCalledWith(
-        '/api/v1/auth/frontier/login?return_to=%2Fhaul',
+        '/api/v1/auth/frontier/login?return_to=%2Fhaul%3Fcarrier%3Dopen',
       );
     });
 

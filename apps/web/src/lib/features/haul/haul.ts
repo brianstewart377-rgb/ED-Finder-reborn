@@ -126,12 +126,12 @@ export function carrierNote(
   const when = asOf(seenAt, now);
   const first = `Your carrier holds ${tonnes(total)} in all${when ? `, ${when}` : ''}.`;
   if (counted === null || counted === undefined) {
-    return `${first} Haul does not know what is on it, good by good, so nothing is taken off. EDMC can send the list: in EDMC's Settings, on the Configuration tab, switch on "Enable Fleetcarrier CAPI Queries", then open Carrier Management in the game. Or type what the carrier's cargo screen shows, below.`;
+    return `${first} Haul does not know which goods, so none are taken off.`;
   }
   if (known > total) {
-    return `${first} Haul counts ${tonnes(known)} on it, which is more, so one of the two is out of date. Open Carrier Management in the game, or type what the carrier's cargo screen shows, below.`;
+    return `${first} Haul counts ${tonnes(known)} on it, which is more, so one of the two is out of date. Open Carrier Management in the game, or press Carrier above and type the figures.`;
   }
-  return `${first} Haul has ${tonnes(known)} of it, from the game's list or what you typed and the transfers the journal has shown since, so more may be on your carrier than shown and "Still to buy" may be too high.`;
+  return `${first} Haul only knows about ${tonnes(known)} of it, so "Still to buy" may be too high.`;
 }
 
 /** A fleet carrier's cargo space, in tonnes: the most a figure may be. */
@@ -171,10 +171,10 @@ export function isCovered(good: HaulGood): boolean {
 /** How long the plugin has been quiet. Amber (`quiet`) from this many minutes. */
 export const PLUGIN_QUIET_AFTER_MINUTES = 30;
 
-/** What the page says about when the plugin last reached the site. The site
- * notes a key's use at most every five minutes, so a recent time is only
- * "within the last five minutes". The game or EDMC may simply be closed: the
- * amber line says what Haul can and cannot know. */
+/** What the page says after "Plugin:", which is when the plugin last reached
+ * the site. The site notes a key's use at most every five minutes, so a recent
+ * time is only "in the last 5 minutes". The game or EDMC may simply be closed,
+ * so the amber line asks, and does not say that anything is wrong. */
 export function pluginLine(
   value: string | null | undefined,
   now: Date = new Date(),
@@ -182,7 +182,7 @@ export function pluginLine(
   const date = value ? new Date(value) : null;
   if (!date || Number.isNaN(date.valueOf()))
     return {
-      text: 'Haul has not heard from your plugin yet.',
+      text: 'not heard from yet. Is EDMC running?',
       quiet: true,
     };
   const minutes = Math.max(
@@ -191,7 +191,7 @@ export function pluginLine(
   );
   const quiet = minutes >= PLUGIN_QUIET_AFTER_MINUTES;
   let ago: string;
-  if (minutes < 5) ago = 'within the last 5 minutes';
+  if (minutes < 5) ago = 'in the last 5 minutes';
   else if (minutes < 60) ago = `${minutes} minutes ago`;
   else if (minutes < 24 * 60) {
     const hours = Math.floor(minutes / 60);
@@ -201,9 +201,7 @@ export function pluginLine(
     ago = days === 1 ? '1 day ago' : `${days} days ago`;
   }
   return {
-    text: quiet
-      ? `Your plugin last reported ${ago}. Haul only learns what happens while the game and EDMC are running.`
-      : `Your plugin reported ${ago}.`,
+    text: quiet ? `${ago}. Is EDMC running?` : ago,
     quiet,
   };
 }
@@ -247,6 +245,44 @@ export const HAULER_HOLD_T = 100;
  * a small ship's few tonnes. */
 export function isHauler(hold: number): boolean {
   return hold >= HAULER_HOLD_T;
+}
+
+/** What the page says after "Hold:", and what is told about it on asking. */
+export function holdLine(
+  size: number | null | undefined,
+  seenAt: string | null | undefined,
+  own: readonly HaulCommanderHold[],
+  now: Date = new Date(),
+): { text: string; help: string } {
+  const seen = (at: string | null | undefined): string => {
+    const when = asOf(at, now);
+    return when ? `, ${when}` : '';
+  };
+  if (own.length > 0)
+    return {
+      text: own
+        .map((one) =>
+          isHauler(one.hold_size_t)
+            ? `${commanderName(one)} ${tonnes(one.hold_size_t)}`
+            : `${commanderName(one)} not known (only a ${tonnes(one.hold_size_t)} ship seen so far)`,
+        )
+        .join(', '),
+      help: `Trips use each commander's newest cargo ship. ${own
+        .map(
+          (one) =>
+            `${commanderName(one)}: ${tonnes(one.hold_size_t)}${seen(one.hold_size_at)}.`,
+        )
+        .join(' ')}`,
+    };
+  if (size)
+    return {
+      text: tonnes(size),
+      help: `Trips use your newest cargo ship${seen(seenAt)}.`,
+    };
+  return {
+    text: 'not known yet',
+    help: 'How much your ship carries. Haul learns it when you fly a cargo ship with EDMC running, and can then count trips.',
+  };
 }
 
 /** What a column is headed with: the commander's name, else the carrier's

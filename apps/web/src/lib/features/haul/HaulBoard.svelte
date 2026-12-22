@@ -8,20 +8,31 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
-  import { Check, PackageCheck, ShoppingCart, Split } from '@lucide/svelte';
-  import { getHaul, type HaulAnswer, type HaulTable } from '$lib/api/client';
+  import {
+    Check,
+    Container,
+    PackageCheck,
+    ShoppingCart,
+    Split,
+  } from '@lucide/svelte';
+  import {
+    getHaul,
+    type CarrierLinkAnswer,
+    type HaulAnswer,
+    type HaulTable,
+  } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import PluginKeysPanel from '$lib/components/PluginKeysPanel.svelte';
+  import SidePanel from '$lib/components/SidePanel.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierRoom } from './carrier-fit';
-  import CarrierLinkBox from './CarrierLinkBox.svelte';
-  import CarrierStockBox from './CarrierStockBox.svelte';
-  import HaulSidePanel from './HaulSidePanel.svelte';
+  import { carrierState } from './carrier-link';
+  import CarrierPanel from './CarrierPanel.svelte';
   import { fitToWindow } from './pane-height';
   import RemoveBuild from './RemoveBuild.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
-  import WhereToBuyPanel from './WhereToBuyPanel.svelte';
   import {
     asOf,
     buildNames,
@@ -33,6 +44,7 @@
     commanderHolds,
     commanderName,
     HAULER_HOLD_T,
+    holdLine,
     isCovered,
     isHauler,
     isSplit,
@@ -88,16 +100,19 @@
   let choices = $state<CountChoices>(loadChoices(storage));
   // When the builds were read from the site, for "not read for a fortnight".
   let now = $state(new Date());
-  // Whether the Where to buy panel is open: for the build being looked at, or
-  // for the builds being counted when none is chosen.
-  let whereOpen = $state(false);
+  // The side panel that is open, if any. Where to buy is about the build being
+  // looked at, or the builds being counted when none is chosen. The other two
+  // stay open as builds are ticked or another is chosen.
+  let panel = $state<'where' | 'fit' | 'carrier' | null>(null);
   // The sites of a carrier load, by market number, when Where to buy was
   // opened from Fill a carrier for them; null when it is about what is being
   // looked at.
   let loadMarkets = $state<number[] | null>(null);
-  // Whether the Fill a carrier panel is open. It is about the system being
-  // looked at, so it stays open as builds are ticked or another is chosen.
-  let fitOpen = $state(false);
+  // What the carrier panel has been told about the Frontier links, for the
+  // Carrier button, which the panel gives the focus back to.
+  let link = $state<CarrierLinkAnswer | null>(null);
+  let linkFailed = $state(false);
+  let carrierButton = $state<HTMLButtonElement>();
   // The system being looked at: the one chosen last time, kept in this
   // browser, otherwise the one docked at most recently.
   // A system named in the address (Plan's "Open Haul" link) comes first.
@@ -181,8 +196,47 @@
   const whereTitle = $derived(
     chosenBuild ? buildTitle(chosenBuild) : 'the builds you are counting',
   );
+  // What the Where to buy panel is about.
+  const whereAbout = $derived(
+    loadTable
+      ? loadBuilds.length === 1
+        ? `A carrier load: ${buildTitle(loadBuilds[0])}`
+        : `A carrier load: ${loadBuilds.length} sites`
+      : chosenBuild
+        ? buildTitle(chosenBuild)
+        : 'Builds you are counting',
+  );
   // When the plugin last reached the site, amber once it has been quiet a while.
   const plugin = $derived(pluginLine(answer?.plugin_seen_at, now));
+  const hold = $derived(
+    holdLine(answer?.hold_size_t, answer?.hold_size_at, ownHolds, now),
+  );
+  const carrier = $derived(
+    carrierState(
+      link,
+      answer?.carrier_counted_t === null ||
+        answer?.carrier_counted_t === undefined
+        ? null
+        : answer.carrier_at,
+      linkFailed,
+      now.valueOf(),
+    ),
+  );
+
+  function shut(which: typeof panel): void {
+    if (panel === which) panel = null;
+  }
+
+  /** The member is back from Frontier: show the carrier panel, once. The
+   * words Frontier's answer left in the address go, so that loading the page
+   * again does not open it again. */
+  function backFromFrontier(): void {
+    panel = 'carrier';
+    const address = new URL(location.href);
+    address.searchParams.delete('carrier');
+    address.searchParams.delete('auth');
+    history.replaceState(history.state, '', address);
+  }
 
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -312,7 +366,7 @@
   // all of them, shuts it.
   $effect(() => {
     void chosen;
-    whereOpen = false;
+    untrack(() => shut('where'));
     loadMarkets = null;
   });
 
@@ -363,42 +417,42 @@
   {/if}
 {:else}
   <div class="haul-bar">
-    <p class="state-copy" data-testid="haul-hold">
-      {#if ownHolds.length > 0}
-        Trips are counted at each commander's own hold, from the newest ship
-        they flew with a hold of {tonnes(HAULER_HOLD_T)} or more:
-        {#each ownHolds as one, index (index)}
-          <span class="haul-own-hold" data-testid="haul-own-hold"
-            >{commanderName(one)}, {isHauler(one.hold_size_t)
-              ? tonnes(one.hold_size_t)
-              : `only a ${tonnes(one.hold_size_t)} ship seen so far`}, {asOf(
-              one.hold_size_at,
-            )}{index < ownHolds.length - 1 ? '; ' : '.'}</span
-          >
-        {/each}
-      {:else if answer.hold_size_t}
-        Trips are counted at a hold of {tonnes(answer.hold_size_t)}, your newest
-        ship with a cargo hold, {asOf(answer.hold_size_at)}.
-      {:else}
-        Haul learns your hold size when the plugin sees a ship of yours with a
-        cargo hold; until then it cannot count trips.
+    <div class="haul-status">
+      <p class="state-copy">
+        <span
+          class="haul-plugin"
+          class:haul-plugin-quiet={plugin.quiet}
+          data-testid="haul-plugin-line"
+          ><Term
+            label="Plugin"
+            help="When ED-Finder's plugin for EDMC last sent something. Haul only learns what happens while the game and EDMC are running."
+          />: {plugin.text}</span
+        >
+        <span data-testid="haul-hold"
+          ><Term label="Hold" help={hold.help} />: {hold.text}</span
+        >
+      </p>
+      {#if builds.length > 0 && answer.claims_known === false}
+        <p class="state-copy" data-testid="haul-claims-unknown">
+          This list may include other commanders' sites. To fix it, press Send
+          past journals in the plugin once.
+        </p>
       {/if}
-    </p>
+    </div>
     <div class="haul-bar-actions">
       {#if builds.length > 0}
         <button
           type="button"
           class="primary-button haul-bar-button"
-          aria-expanded={whereOpen}
+          aria-expanded={panel === 'where'}
           aria-label={`Where to buy for ${whereTitle}`}
           title={somethingToBuy
             ? `Where to buy what ${chosenBuild ? 'this build' : 'the builds you are counting'} still need${chosenBuild ? 's' : ''}`
             : 'Nothing is left to buy'}
           disabled={!somethingToBuy}
           onclick={() => {
-            fitOpen = false;
             loadMarkets = null;
-            whereOpen = true;
+            panel = 'where';
           }}
           data-testid="haul-where-open"
         >
@@ -408,16 +462,25 @@
         <button
           type="button"
           class="secondary-button haul-bar-button"
-          aria-expanded={fitOpen}
+          aria-expanded={panel === 'fit'}
           title="Which whole sites one load of a carrier could finish"
-          onclick={() => {
-            whereOpen = false;
-            fitOpen = true;
-          }}
+          onclick={() => (panel = 'fit')}
           data-testid="haul-fit-open"
         >
           <PackageCheck size={18} aria-hidden="true" />
           Fill a carrier
+        </button>
+        <button
+          type="button"
+          class="secondary-button haul-bar-button"
+          class:haul-carrier-needs-you={carrier.needsYou}
+          aria-expanded={panel === 'carrier'}
+          bind:this={carrierButton}
+          onclick={() => (panel = 'carrier')}
+          data-testid="haul-carrier-open"
+        >
+          <Container size={18} aria-hidden="true" />
+          Carrier: {carrier.text}
         </button>
       {/if}
       <button
@@ -432,13 +495,6 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
-  <p
-    class="state-copy haul-plugin"
-    class:haul-plugin-quiet={plugin.quiet}
-    data-testid="haul-plugin-line"
-  >
-    {plugin.text}
-  </p>
   {#if builds.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
       {#if answer?.claims_known}
@@ -460,15 +516,6 @@
     </section>
     <PluginKeysPanel />
   {:else}
-    <CarrierLinkBox />
-    {#if answer.claims_known === false}
-      <p class="state-copy" data-testid="haul-claims-unknown">
-        Haul does not know which systems you have claimed yet, so it lists every
-        construction site you have docked at, including other commanders'. Press
-        Send past journals in the plugin once and it will keep only the sites in
-        systems you claimed.
-      </p>
-    {/if}
     <div class="haul-layout" {@attach fitToWindow}>
       <nav class="haul-builds" aria-label="Your builds">
         {#if groups.length > 1}
@@ -813,104 +860,115 @@
                   answer.hold_size_t,
                 )}.
               {:else}
-                Trips are counted once Haul knows your ship's hold size.
-              {/if}
-              {#if !carrierColumn}
-                Your carrier is not taken off yet. It appears once Haul has its
-                list of goods: in EDMC's Settings, on the Configuration tab,
-                switch on "Enable Fleetcarrier CAPI Queries", then open Carrier
-                Management in the game. Or type what its cargo screen shows,
-                below.
+                To see trips, fly a cargo ship with EDMC running.
               {/if}
             </p>
           {/if}
-          {#if note}
-            <p class="state-copy" data-testid="haul-carrier-note">{note}</p>
-          {/if}
-          {#if answer.carrier_total_t !== null && answer.carrier_total_t !== undefined && table.goods.length > 0}
-            <CarrierStockBox goods={table.goods} onsaved={() => refresh()} />
-          {/if}
-          {#if whereOpen && loadTable}
-            <!-- Opened from Fill a carrier: the sites of the load alone. -->
-            <WhereToBuyPanel
-              title={loadBuilds.length === 1
-                ? `A carrier load: ${buildTitle(loadBuilds[0])}`
-                : `A carrier load: ${loadBuilds.length} sites`}
-              onclose={() => {
-                whereOpen = false;
-                loadMarkets = null;
-              }}
-            >
-              {#if loadTable.to_buy_t === 0}
-                <p class="state-copy" data-testid="haul-where-load-nothing">
-                  Nothing to buy for this load: your carriers already have what {loadBuilds.length ===
-                  1
-                    ? 'this site still needs'
-                    : 'these sites still need'}.
-                </p>
-              {:else}
-                <p class="state-copy" data-testid="haul-where-load-note">
-                  For {loadBuilds.length === 1
-                    ? 'the site'
-                    : `the ${loadBuilds.length} sites`} in the load: {loadBuilds
-                    .map((build) => buildNames(build).site)
-                    .join(', ')}. What all your carriers already have is taken
-                  off.
-                </p>
-                {#key loadBuilds.map((build) => build.market_id).join(',')}
-                  <WhereToBuy
-                    marketId={null}
-                    needs={loadTable}
-                    counted={loadBuilds.map((build) => build.market_id)}
-                    memory="load"
-                  />
-                {/key}
+          {#if note || (!carrierColumn && table.goods.length > 0)}
+            <p class="state-copy" data-testid="haul-carrier-note">
+              {note ?? "Your carrier's goods are not counted yet."}
+              {#if !carrierColumn}
+                <button
+                  type="button"
+                  class="haul-text-button"
+                  onclick={() => (panel = 'carrier')}
+                  data-testid="haul-carrier-set-up">Set up your carrier</button
+                >
               {/if}
-            </WhereToBuyPanel>
-          {:else if whereOpen && somethingToBuy}
-            <WhereToBuyPanel
-              title={chosenBuild
-                ? buildTitle(chosenBuild)
-                : 'Builds you are counting'}
-              onclose={() => (whereOpen = false)}
-            >
-              {#key chosenBuild ? chosenBuild.market_id : 'together'}
-                <WhereToBuy
-                  marketId={chosenBuild ? chosenBuild.market_id : null}
-                  needs={table}
-                  {counted}
-                />
-              {/key}
-            </WhereToBuyPanel>
+            </p>
           {/if}
         </section>
       {/if}
     </div>
-    {#if fitOpen}
-      <HaulSidePanel
-        heading="Fill a carrier"
-        subtitle={active
-          ? `${active.name}: the builds you are counting`
-          : 'The builds you are counting'}
-        label="Fill a carrier"
-        closeLabel="Close fill a carrier"
-        testid="haul-fit-panel"
-        closeTestid="haul-fit-close"
-        onclose={() => (fitOpen = false)}
-      >
-        <CarrierFitPanel
-          builds={fitBuilds}
-          carriers={answer.carriers ?? []}
-          carrierAt={answer.carrier_at}
-          systemName={active?.name ?? 'this system'}
-          onwhere={(markets) => {
-            fitOpen = false;
-            loadMarkets = markets;
-            whereOpen = true;
-          }}
-        />
-      </HaulSidePanel>
-    {/if}
+    <SidePanel
+      id="haul-where-panel"
+      heading="Where to buy"
+      subtitle={whereAbout}
+      label={`Where to buy for ${whereAbout}`}
+      width="wide"
+      open={panel === 'where'}
+      onclose={() => shut('where')}
+    >
+      {#if loadTable}
+        <!-- Opened from Fill a carrier: the sites of the load alone. -->
+        {#if loadTable.to_buy_t === 0}
+          <p class="state-copy" data-testid="haul-where-load-nothing">
+            Nothing to buy for this load: your carriers already have what {loadBuilds.length ===
+            1
+              ? 'this site still needs'
+              : 'these sites still need'}.
+          </p>
+        {:else}
+          <p class="state-copy" data-testid="haul-where-load-note">
+            For {loadBuilds.length === 1
+              ? 'the site'
+              : `the ${loadBuilds.length} sites`} in the load: {loadBuilds
+              .map((build) => buildNames(build).site)
+              .join(', ')}. What all your carriers already have is taken off.
+          </p>
+          {#key loadBuilds.map((build) => build.market_id).join(',')}
+            <WhereToBuy
+              marketId={null}
+              needs={loadTable}
+              counted={loadBuilds.map((build) => build.market_id)}
+              memory="load"
+            />
+          {/key}
+        {/if}
+      {:else if table && somethingToBuy}
+        {#key chosenBuild ? chosenBuild.market_id : 'together'}
+          <WhereToBuy
+            marketId={chosenBuild ? chosenBuild.market_id : null}
+            needs={table}
+            {counted}
+          />
+        {/key}
+      {:else}
+        <p class="state-copy">Nothing is left to buy.</p>
+      {/if}
+    </SidePanel>
+    <SidePanel
+      id="haul-fit-panel"
+      heading="Fill a carrier"
+      subtitle={active
+        ? `${active.name}: the builds you are counting`
+        : 'The builds you are counting'}
+      width="wide"
+      open={panel === 'fit'}
+      onclose={() => shut('fit')}
+    >
+      <CarrierFitPanel
+        builds={fitBuilds}
+        carriers={answer.carriers ?? []}
+        carrierAt={answer.carrier_at}
+        systemName={active?.name ?? 'this system'}
+        onwhere={(markets) => {
+          loadMarkets = markets;
+          panel = 'where';
+        }}
+      />
+    </SidePanel>
+    <!-- Made before it is opened: what the Carrier button says is asked for
+         in it. -->
+    <SidePanel
+      id="haul-carrier-panel"
+      heading="Your carrier"
+      subtitle="Tell Haul what is on it. Any one of these is enough."
+      early
+      trigger={carrierButton}
+      open={panel === 'carrier'}
+      onclose={() => shut('carrier')}
+    >
+      <CarrierPanel
+        goods={table?.goods ?? []}
+        seen={answer.carrier_total_t !== null &&
+          answer.carrier_total_t !== undefined}
+        bind:link
+        bind:failed={linkFailed}
+        onreturned={backFromFrontier}
+        onsaved={() => refresh()}
+      />
+    </SidePanel>
     <details class="haul-setup" data-testid="haul-setup">
       <summary>The EDMC plugin: download it, and your keys</summary>
       <PluginKeysPanel />
@@ -937,12 +995,43 @@
     align-items: center;
     gap: 0.45rem;
   }
-  /* One commander's hold, or one commander's trips: side by side when there
-     is room, and one under the other when there is not. */
-  .haul-own-hold,
+  /* One commander's trips: side by side when there is room, and one under
+     the other when there is not. */
   .haul-own-trips {
     display: inline-block;
     margin-right: 0.75rem;
+  }
+  /* The buttons have the room they need first: the words can wrap. */
+  .haul-status {
+    display: grid;
+    flex: 1 1 20rem;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+  }
+  .haul-status p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.5rem;
+    margin: 0;
+  }
+  /* More than the edge: it says "needs you" too. */
+  .haul-bar .haul-carrier-needs-you {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+  .haul-text-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .haul-text-button:hover,
+  .haul-text-button:focus-visible {
+    color: var(--neon-hi);
   }
   .haul-setup {
     margin-block: 1.5rem 1rem;
@@ -1068,10 +1157,6 @@
   }
   .haul-stale {
     color: var(--warn, var(--text-muted));
-  }
-  .haul-plugin {
-    margin: -0.5rem 0 1rem;
-    font-size: 0.9rem;
   }
   .haul-plugin-quiet {
     color: var(--warn, var(--text-muted));
@@ -1319,6 +1404,9 @@
     .haul-bar {
       flex-direction: column;
       align-items: flex-start;
+    }
+    .haul-status {
+      flex: none;
     }
   }
 </style>

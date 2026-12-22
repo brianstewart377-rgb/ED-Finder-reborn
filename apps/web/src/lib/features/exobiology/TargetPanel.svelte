@@ -4,7 +4,7 @@
   import { resolve } from '$app/paths';
   import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
-  import HaulSidePanel from '$lib/features/haul/HaulSidePanel.svelte';
+  import SidePanel from '$lib/components/SidePanel.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
   import {
     bonusBadge,
@@ -35,13 +35,13 @@
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
 </script>
 
-<HaulSidePanel
+<SidePanel
+  id="exo-panel"
   heading={target.body_name}
   subtitle={`${jumpsText(target.jumps)}, ${target.distance_ly} ly from ${answer.start.name}`}
   label={`Why ${target.body_name}`}
-  closeLabel="Close"
-  testid="exo-panel"
-  closeTestid="exo-panel-close"
+  width="wide"
+  open
   {onclose}
 >
   <p class="exo-links">
@@ -145,7 +145,7 @@
       >
     {/if}
   </div>
-</HaulSidePanel>
+</SidePanel>
 
 <style>
   .exo-links {

@@ -15,6 +15,7 @@ import {
   commanderHolds,
   commanderName,
   HAULER_HOLD_T,
+  holdLine,
   isCovered,
   isHauler,
   typedFigures,
@@ -326,21 +327,18 @@ describe('what the page says about the carrier’s total', () => {
     // A newer list that holds less than the total is still said aloud.
     expect(
       carrierNote(18777, 1803, at, later, '2026-11-08T11:00:00Z'),
-    ).toContain('Haul has 1,803 t of it');
+    ).toContain('Haul only knows about 1,803 t of it');
   });
 
   it('says how much Haul has, and when the total was seen', () => {
     const note = carrierNote(18777, 1803, at, later) ?? '';
     expect(note).toContain('Your carrier holds 18,777 t in all, as of');
-    expect(note).toContain('Haul has 1,803 t of it');
+    expect(note).toContain('Haul only knows about 1,803 t of it');
     expect(carrierNote(18777, null, at, later)).toContain(
-      'Haul does not know what is on it, good by good',
-    );
-    expect(carrierNote(18777, null, at, later)).toContain(
-      'Enable Fleetcarrier CAPI Queries',
+      'Haul does not know which goods, so none are taken off.',
     );
     expect(carrierNote(18777, 0, 'soon', later)).toContain(
-      'Your carrier holds 18,777 t in all. Haul has 0 t of it',
+      'Your carrier holds 18,777 t in all. Haul only knows about 0 t of it',
     );
   });
 });
@@ -572,7 +570,7 @@ describe('what the page says about the plugin', () => {
 
   it('says it has not heard from a plugin that never reported', () => {
     expect(pluginLine(null, now)).toEqual({
-      text: 'Haul has not heard from your plugin yet.',
+      text: 'not heard from yet. Is EDMC running?',
       quiet: true,
     });
     expect(pluginLine('not a time', now).quiet).toBe(true);
@@ -580,25 +578,62 @@ describe('what the page says about the plugin', () => {
 
   it('is plain for a plugin heard from lately, as the site notes use only every five minutes', () => {
     expect(pluginLine(ago(0), now)).toEqual({
-      text: 'Your plugin reported within the last 5 minutes.',
+      text: 'in the last 5 minutes',
       quiet: false,
     });
-    expect(pluginLine(ago(4), now).text).toContain('within the last 5 minutes');
-    expect(pluginLine(ago(12), now).text).toBe(
-      'Your plugin reported 12 minutes ago.',
-    );
+    expect(pluginLine(ago(4), now).text).toBe('in the last 5 minutes');
+    expect(pluginLine(ago(12), now).text).toBe('12 minutes ago');
     expect(pluginLine(ago(29), now).quiet).toBe(false);
   });
 
   it('turns amber from 30 minutes, and does not blame the member', () => {
     const quiet = pluginLine(ago(30), now);
     expect(quiet.quiet).toBe(true);
-    expect(quiet.text).toBe(
-      'Your plugin last reported 30 minutes ago. Haul only learns what happens while the game and EDMC are running.',
-    );
+    expect(quiet.text).toBe('30 minutes ago. Is EDMC running?');
     expect(pluginLine(ago(60), now).text).toContain('1 hour ago');
     expect(pluginLine(ago(5 * 60), now).text).toContain('5 hours ago');
     expect(pluginLine(ago(2 * 24 * 60), now).text).toContain('2 days ago');
+  });
+});
+
+describe('what the page says about the hold', () => {
+  const now = new Date('2026-12-13T22:00:00Z');
+  const at = '2026-12-13T21:00:00Z';
+
+  it('gives the size, and when it was seen on asking', () => {
+    const line = holdLine(784, at, [], now);
+    expect(line.text).toBe('784 t');
+    expect(line.help).toMatch(/^Trips use your newest cargo ship, as of .+\.$/);
+  });
+
+  it('says it is not known, and how to change that', () => {
+    const line = holdLine(null, null, [], now);
+    expect(line.text).toBe('not known yet');
+    expect(line.help).toContain('fly a cargo ship with EDMC running');
+  });
+
+  it('names each commander, and says when only a small ship was seen', () => {
+    const line = holdLine(
+      784,
+      at,
+      [
+        {
+          commander_name: 'Test Commander One',
+          hold_size_t: 784,
+          hold_size_at: at,
+        },
+        {
+          commander_name: 'Test Commander Two',
+          hold_size_t: 6,
+          hold_size_at: at,
+        },
+      ],
+      now,
+    );
+    expect(line.text).toBe(
+      'Test Commander One 784 t, Test Commander Two not known (only a 6 t ship seen so far)',
+    );
+    expect(line.help).toMatch(/Test Commander One: 784 t, as of .+\./);
   });
 });
 
