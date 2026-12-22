@@ -436,6 +436,16 @@ def test_a_refused_key_or_none_is_not_tried_again_until_the_settings_change(site
         assert pilot.target.view().system == FIRST
 
 
+def test_a_changed_address_is_not_kept_waiting_for_the_old_one(site):
+    pilot = Pilot(site)
+    pilot.answers = [404]
+    pilot.jump(HOME)
+    pilot.target.one_round()
+    pilot.target.settings_changed()
+    pilot.later()
+    assert pilot.target.view().system == FIRST
+
+
 def test_unticking_while_it_shows_takes_it_away(site):
     pilot = Pilot(site)
     pilot.jump(HOME)

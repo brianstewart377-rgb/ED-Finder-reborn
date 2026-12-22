@@ -1701,6 +1701,8 @@ class NextTarget:
         with self.lock:
             self.forget()
             self.failures = 0
+            # An hour's wait may have been for another address.
+            self.not_before = min(self.not_before, self.clock() + ASK_EVERY_SECONDS)
         self.wake.set()
         self.changed()
 
