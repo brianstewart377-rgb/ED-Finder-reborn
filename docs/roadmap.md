@@ -262,6 +262,11 @@ orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes
 them for one plan at a time). The owner agreed on 2 December that it should
 be done; the table it needs has to have its design agreed first.
 
+- **"Why here?" leads with the answer (22 December).** It was a wall of text.
+  It now opens with what to build and why in two sentences, the sum behind each
+  "up to" with its bonuses and penalties, and short "Good to know" and "Watch
+  out" lists; everything else is in folds. A count of ground slots always says
+  whether it is one body's or the whole system's.
 - **Inspect starts with a search (22 December).** With no system chosen it is
   a page to look one up on: the name search, then the systems looked at
   recently, pinned and watched, and planned in this browser. A system that
