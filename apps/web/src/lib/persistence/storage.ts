@@ -28,6 +28,7 @@ export const PERSISTENCE_KEYS = {
   planHideEmptyBodies: 'ed-finder:plan-hide-empty-bodies:v1',
   planSchematic: 'ed-finder:plan-schematic:v1',
   exobiology: 'ed-finder:exobiology:v1',
+  planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -52,6 +53,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planHideEmptyBodies,
   PERSISTENCE_KEYS.planSchematic,
   PERSISTENCE_KEYS.exobiology,
+  PERSISTENCE_KEYS.planStatsWeighting,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1155,6 +1157,10 @@ export const planHideEmptyBodiesCodec = rawStringCodec(
 /** Whether the drawing of the system in Plan's System layout is shown. */
 export const planSchematicCodec = rawStringCodec(
   (value) => value === 'shown' || value === 'hidden',
+);
+/** Whether Plan's Summary applies the experimental weighting of the stats. */
+export const planStatsWeightingCodec = rawStringCodec(
+  (value) => value === 'on' || value === 'off',
 );
 
 function isRecord(value: unknown): value is JsonRecord {

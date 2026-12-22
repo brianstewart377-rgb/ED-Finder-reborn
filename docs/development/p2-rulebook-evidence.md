@@ -91,8 +91,10 @@ guide's appendix does not list the Dodecahedron.
 ### The first port's weighting of system statistics (RB-0030)
 
 Frontier's notes give the figures for the first starport and for later
-facilities. They are recorded and not applied: Plan and Find do not work out
-system statistics yet (roadmap P4).
+facilities. Plan offers them as an experimental option beside its plain sums
+(the owner's decision, 22 December 2026). The notes do not say which build is the
+first starport; Plan takes the first build it counts, of any kind, as Raven
+Colonial does. That is not confirmed. Find does not use the figures.
 
 ## What is still wrong, and why
 

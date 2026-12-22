@@ -7,7 +7,7 @@
   "game_basis": {
     "community_guide": "Elite Dangerous Colonization Mega Guide 2.3.0 (31 October 2025, game version 4.2.1.2)",
     "first_party": "Frontier: Trailblazers Update 3 (30 April 2025), update 4.1.2.101, Vanguards Patch 1 (22 August 2025), the Dodec Update notes (FD-0004) and Frontier's staff post that revised the system-statistics weighting (FD-0005)",
-    "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide, and is not applied in this rulebook; its figures are recorded as RB-0030.",
+    "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide; its figures for the system statistics are recorded as RB-0030, which Plan offers as an experimental option.",
     "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026)."
   },
   "status_vocabulary": {
@@ -91,7 +91,7 @@
       "topic": "scope",
       "title": "Patch scope of this rulebook",
       "status": "Extracted",
-      "statement": "These rules describe the game as documented by Mega Guide 2.3.0 and the listed Frontier notes. The guide does not incorporate the 4.2.2.0 patch-note change (-70%, later -25%). RB-0030 records its figures for the system statistics, which Plan and Find do not work out yet, so any figure that change touches may be out of date.",
+      "statement": "These rules describe the game as documented by Mega Guide 2.3.0 and the listed Frontier notes. The guide does not incorporate the 4.2.2.0 patch-note change (-70%, later -25%). RB-0030 records its figures for the system statistics: Plan gives those statistics as plain sums and, as an experimental option, with RB-0030's figures applied. Find does not work them out. Any other figure that change touches may be out of date.",
       "value": {
         "kind": "scope",
         "guide_version": "2.3.0",
@@ -1894,11 +1894,11 @@
       "topic": "system_stats",
       "title": "Weighting of the first starport and of later facilities in the system's statistics",
       "status": "Confirmed",
-      "statement": "The first starport in a system has more weight than later facilities in what building adds to the system's development level, security, standard of living, tech level and wealth: +40%, +40%, +40%, +20% and +40% for the first starport, and -10%, -10%, -20%, -25% and -25% for each later facility. This rulebook records the figures; Plan and Find do not use them until the system statistics are built.",
+      "statement": "The first starport in a system has more weight than later facilities in what building adds to the system's development level, security, standard of living, tech level and wealth: +40%, +40%, +40%, +20% and +40% for the first starport, and -10%, -10%, -20%, -25% and -25% for each later facility. Plan offers them as an experimental option beside the plain sums, and takes the first build it counts, of any kind, as the first starport, which is not confirmed. Find does not use them.",
       "value": {
         "kind": "system_stat_weighting",
         "unit": "percent",
-        "applied_by_engine": false,
+        "applied_by_engine": "experimental_option",
         "initial_starport": {
           "development_level": 40,
           "security": 40,
@@ -1945,8 +1945,8 @@
       "related": [],
       "contradictions": [],
       "caveats": [
-        "The notes say 'initial Starport'. They do not say whether an Outpost counts as the first starport. Not settled.",
-        "Recorded for the system statistics work (roadmap P4); nothing in Plan or Find reads it yet.",
+        "The notes say 'initial Starport'. They do not say whether an Outpost counts as the first starport, nor which build is the first. Not settled: Plan's experimental option takes the first build counted in each view (Now, After the plan), in the plan's order and of any kind, as Raven Colonial does.",
+        "The weighting has not been checked against figures read in the game. Plan's plain sums do not use it, and nothing in Find reads it.",
         "The page of the patch notes could not be opened on 9 December 2026; the first two quotes are from its search extract, and the revised figures were read from the staff post's copy."
       ]
     }

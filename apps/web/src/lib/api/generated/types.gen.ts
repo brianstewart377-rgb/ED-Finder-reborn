@@ -2677,6 +2677,7 @@ export type PlanEvaluationV1 = {
     economies: PlanEconomiesV1;
     cargo?: PlanCargoV1 | null;
     stats?: PlanSystemStatsV1 | null;
+    stats_weighted?: PlanSystemStatsV1 | null;
 };
 
 /**
@@ -3551,8 +3552,10 @@ export type PlanSystemEconomyV1 = {
  *
  * Each counted build's figures from DaftMav's sheet, added up, counted
  * as the port economies are: ``now`` the complete builds; ``after_plan``
- * every build that is not demolished. Plain sums: no weighting of the first
- * starport (RB-0030). Population and the system score are not worked out.
+ * every build that is not demolished. In ``stats`` they are plain sums; in
+ * ``stats_weighted`` the weighting of the first starport and of later
+ * facilities (RB-0030) is applied first. Population and the system score
+ * are not worked out.
  */
 export type PlanSystemStatsV1 = {
     now: PlanStatsV1;

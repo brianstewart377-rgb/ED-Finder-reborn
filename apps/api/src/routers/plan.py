@@ -29,7 +29,7 @@ from edfinder_api.cpe.catalogue import planner_facilities, prerequisites_for
 from edfinder_api.cpe.economy import BodyKind, ItemKind, PortEconomy, PortRole
 from edfinder_api.cpe.explain import explain_rule
 from edfinder_api.cpe.plan import PlanInvalid
-from edfinder_api.cpe.stats import facility_stats, system_stats
+from edfinder_api.cpe.stats import facility_stats, system_stats, weighted_system_stats
 from edfinder_api.deps import get_readonly_pool
 from edfinder_api.mechanics.cp_rules import escalating_port_tier
 from edfinder_api.routers.plan_economy_facts import (
@@ -368,8 +368,10 @@ class PlanStatsV1(PlanModel):
 class PlanSystemStatsV1(PlanModel):
     """Each counted build's figures from DaftMav's sheet, added up, counted
     as the port economies are: ``now`` the complete builds; ``after_plan``
-    every build that is not demolished. Plain sums: no weighting of the first
-    starport (RB-0030). Population and the system score are not worked out."""
+    every build that is not demolished. In ``stats`` they are plain sums; in
+    ``stats_weighted`` the weighting of the first starport and of later
+    facilities (RB-0030) is applied first. Population and the system score
+    are not worked out."""
 
     now: PlanStatsV1
     after_plan: PlanStatsV1
@@ -391,6 +393,10 @@ class PlanEvaluationV1(PlanModel):
     cargo: PlanCargoV1 | None = None
     # Always sent, and not required, for the same reason.
     stats: PlanSystemStatsV1 | None = None
+    # Experimental, beside the plain sums: the first build counted in each
+    # view is taken as the first starport, which is not confirmed. Always
+    # sent, and not required, for the same reason.
+    stats_weighted: PlanSystemStatsV1 | None = None
 
 
 class PlanIssueV1(PlanModel):
@@ -759,5 +765,9 @@ async def evaluate(request: Request, body: PlanRequestV1) -> PlanEvaluationV1 | 
         stats=PlanSystemStatsV1(
             now=PlanStatsV1(**asdict(system_stats(plan.sites, "now"))),
             after_plan=PlanStatsV1(**asdict(system_stats(plan.sites, "after_plan"))),
+        ),
+        stats_weighted=PlanSystemStatsV1(
+            now=PlanStatsV1(**asdict(weighted_system_stats(plan.sites, "now"))),
+            after_plan=PlanStatsV1(**asdict(weighted_system_stats(plan.sites, "after_plan"))),
         ),
     )

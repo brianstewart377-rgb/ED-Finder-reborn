@@ -33,7 +33,15 @@ sys.path.insert(0, str(ROOT / 'apps' / 'api' / 'src'))
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.cpe import EconomyBody, EconomySystem, Site, evaluate_economies, rule  # noqa: E402
 from edfinder_api.cpe.catalogue import planner_facilities  # noqa: E402
-from edfinder_api.cpe.stats import STATS, SystemStats, counted_sites, facility_stats, system_stats  # noqa: E402
+from edfinder_api.cpe import stats as stats_module  # noqa: E402
+from edfinder_api.cpe.stats import (  # noqa: E402
+    STATS,
+    SystemStats,
+    counted_sites,
+    facility_stats,
+    system_stats,
+    weighted_system_stats,
+)
 from edfinder_api.domain import facilities  # noqa: E402
 from edfinder_api.routers import plan as plan_route  # noqa: E402
 
@@ -149,20 +157,107 @@ def test_the_stats_count_the_same_builds_as_the_port_economies(path, view):
     assert counted_ports
 
 
-def test_the_first_starport_is_not_weighted():
-    # RB-0030 records the first starport's weighting, and that the engine
-    # does not use it. These are plain sums: one Coriolis gives its own
-    # figures, and a second gives the same again.
-    assert rule('RB-0030').value['applied_by_engine'] is False
+def test_the_plain_sums_do_not_weight_the_first_starport():
+    # RB-0030's weighting is an option beside these, never in them: one
+    # Coriolis gives its own figures, and a second gives the same again.
+    assert rule('RB-0030').value['applied_by_engine'] == 'experimental_option'
     one = (Site('first', 'coriolis_station', None, 'orbital', 'complete'),)
     two = (*one, Site('second', 'coriolis_station', None, 'orbital', 'complete'))
     assert as_tuple(system_stats(one, 'now')) == (-2, 2, 3, 3, 3)
     assert as_tuple(system_stats(two, 'now')) == (-4, 4, 6, 6, 6)
 
 
+def weighted_by_hand(sites: tuple[Site, ...], statuses: set[str]) -> tuple[float, ...]:
+    """The weighted sum worked out apart from the engine: the sheet's cells,
+    and the percentages as the rulebook's file has them."""
+    book = json.loads((ROOT / 'apps/api/src/cpe/data/rulebook.json').read_text(encoding='utf-8'))
+    (value,) = [item['value'] for item in book['rules'] if item['id'] == 'RB-0030']
+    totals = [Decimal(0)] * len(STATS)
+    counted = [site for site in sites if site.status in statuses]
+    for site in counted:
+        percent = value['initial_starport' if site is counted[0] else 'later_facilities']
+        for index, figure in enumerate(from_the_sheets_cells(site.facility_id)):
+            totals[index] += figure * (100 + percent[STATS[index]]) / 100
+    return tuple(float(total) for total in totals)
+
+
+def test_the_weighting_raises_the_first_build_and_lowers_the_later_ones():
+    one = (Site('first', 'coriolis_station', None, 'orbital', 'complete'),)
+    two = (*one, Site('second', 'coriolis_station', None, 'orbital', 'complete'))
+    # -2, 2, 3, 3, 3 with +40%, +20%, +40%, +40%, +40%.
+    assert as_tuple(weighted_system_stats(one, 'now')) == (-2.8, 2.4, 4.2, 4.2, 4.2)
+    # The second adds the same figures with -10%, -25%, -25%, -20%, -10%:
+    # -1.8, 1.5, 2.25, 2.4 and 2.7. The sums are exact.
+    assert as_tuple(weighted_system_stats(two, 'now')) == (-4.6, 3.9, 6.45, 6.6, 6.9)
+
+
+@pytest.mark.parametrize('path', [EVERY_STATUS, MOSTLY_PLANNED])
+def test_a_real_plan_weighted_beside_its_plain_sums(path):
+    sites = as_sites(real_plan(path))
+    for view, statuses in (('now', {'complete'}), ('after_plan', {'complete', 'building', 'planned'})):
+        assert as_tuple(weighted_system_stats(sites, view)) == weighted_by_hand(sites, statuses)
+        assert as_tuple(system_stats(sites, view)) == by_hand(sites, statuses)
+        assert as_tuple(weighted_system_stats(sites, view)) != as_tuple(system_stats(sites, view))
+
+
+def test_the_first_build_is_the_first_one_the_view_counts():
+    # The real plan with its first build put back to planned: Now starts from
+    # its second build, and After the plan still from the first.
+    sites = as_sites(real_plan())
+    assert sites[0].status == sites[1].status == 'complete'
+    assert as_tuple(facility_stats(sites[0].facility_id)) != as_tuple(facility_stats(sites[1].facility_id))
+    replanned = (replace(sites[0], status='planned'), *sites[1:])
+    assert counted_sites(replanned, 'now')[0] == sites[1]
+    assert counted_sites(replanned, 'after_plan')[0] == replanned[0]
+    assert as_tuple(weighted_system_stats(replanned, 'now')) == as_tuple(weighted_system_stats(sites[1:], 'now'))
+    assert as_tuple(weighted_system_stats(replanned, 'after_plan')) == as_tuple(
+        weighted_system_stats(sites, 'after_plan'))
+
+
+def test_a_demolished_first_build_passes_the_first_place_on():
+    sites = as_sites(real_plan())
+    gone = (replace(sites[0], status='demolished'), *sites[1:])
+    for view in ('now', 'after_plan'):
+        assert as_tuple(weighted_system_stats(gone, view)) == as_tuple(weighted_system_stats(sites[1:], view))
+        assert as_tuple(weighted_system_stats(gone, view)) != as_tuple(weighted_system_stats(sites, view))
+
+
+def test_with_nothing_counted_every_weighted_stat_is_0():
+    planned = tuple(replace(site, status='planned') for site in as_sites(real_plan()))
+    demolished = tuple(replace(site, status='demolished') for site in planned)
+    for sites, view in (((), 'now'), ((), 'after_plan'), (planned, 'now'), (demolished, 'after_plan')):
+        assert as_tuple(weighted_system_stats(sites, view)) == (0, 0, 0, 0, 0)
+
+
+def test_the_percentages_are_read_from_the_rulebook(monkeypatch):
+    real = rule('RB-0030')
+    other = {
+        **real.value,
+        'initial_starport': dict.fromkeys(STATS, 100),
+        'later_facilities': dict.fromkeys(STATS, -50),
+    }
+    two = tuple(Site(name, 'coriolis_station', None, 'orbital', 'complete') for name in ('first', 'second'))
+    asked = []
+
+    def changed(rule_id):
+        asked.append(rule_id)
+        return replace(real, value=other)
+
+    monkeypatch.setattr(stats_module, 'rule', changed)
+    stats_module._weights.cache_clear()
+    try:
+        # Twice the Coriolis's figures, then half of them.
+        assert as_tuple(weighted_system_stats(two, 'now')) == (-5, 5, 7.5, 7.5, 7.5)
+        assert asked == ['RB-0030']
+    finally:
+        stats_module._weights.cache_clear()
+
+
 def test_only_the_two_views_are_known():
     with pytest.raises(ValueError, match='now or after_plan'):
         system_stats(as_sites(real_plan()), 'later')  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match='now or after_plan'):
+        weighted_system_stats(as_sites(real_plan()), 'later')  # type: ignore[arg-type]
 
 
 async def _ask(method: str, path: str, **kwargs) -> httpx.Response:
@@ -233,4 +328,10 @@ def test_the_plan_page_is_sent_the_stats_of_both_views():
                 'standard_of_living': 28.0, 'development_level': 37.0},
         'after_plan': {'security': -6.0, 'tech_level': 133.0, 'wealth': 117.0,
                        'standard_of_living': 95.0, 'development_level': 81.0},
+    }
+    # The experimental answer comes beside it, in the same answer.
+    sites = as_sites(real_plan())
+    assert answer.json()['stats_weighted'] == {
+        view: dict(zip(STATS, weighted_by_hand(sites, statuses), strict=True))
+        for view, statuses in (('now', {'complete'}), ('after_plan', {'complete', 'building', 'planned'}))
     }
