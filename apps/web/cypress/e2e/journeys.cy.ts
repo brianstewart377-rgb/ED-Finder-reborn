@@ -585,6 +585,8 @@ describe('What a visitor does', () => {
       cy.contains('summary', 'More').click();
       for (const name of [
         'Export plan (draft)',
+        'Save a copy…',
+        'Open a copy…',
         'Import from Raven',
         'Import a Raven file',
         'Import plan',

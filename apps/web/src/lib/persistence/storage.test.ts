@@ -79,6 +79,7 @@ describe('persistence compatibility', () => {
       'ed-finder:exobiology:v1',
       'ed-finder:plan-stats-weighting:v1',
       'ed-finder:plan-favourites:v1',
+      'ed-finder:plan-copies:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual(['ed_admin_token']);
   });

@@ -67,6 +67,8 @@
     type PlannerSite,
   } from './model';
   import PlanCargo from './PlanCargo.svelte';
+  import PlanCopies from './PlanCopies.svelte';
+  import { keepOpened, openedNow, type PlanCopy } from './copies';
   import PlanSidePanel from './PlanSidePanel.svelte';
   import PlanPropose from './PlanPropose.svelte';
   import { takeProposal } from './propose';
@@ -330,7 +332,13 @@
    * the member wants to see what to build next, and System layout is always
    * the page. */
   type PanelName =
-    'order' | 'sites' | 'economies' | 'cargo' | 'propose' | 'summary';
+    | 'order'
+    | 'sites'
+    | 'economies'
+    | 'cargo'
+    | 'propose'
+    | 'summary'
+    | 'copies';
   /** The side panels' buttons, each with a small picture and, where the
    * command bar is short of room, a shorter word (the full name is still
    * what a screen reader says). */
@@ -371,6 +379,8 @@
     },
   ];
   let panel = $state<PanelName | null>(null);
+  /** The named copies: their panel, and the box that asks for a name. */
+  let copies = $state<{ saveCopy: () => void }>();
   /** The panel button that opened a panel, so Close can give focus back. */
   let panelOpener: PanelName | null = null;
   /** How far down the order the member was, for when its panel is back. */
@@ -774,7 +784,7 @@
     [
       phone ? 'Review & export' : '',
       wide ? '' : 'Built so far or Whole plan built, the side panels',
-      'export, import or abandon the plan, or open the system on another site',
+      'export, copy, import or abandon the plan, or open the system on another site',
     ]
       .filter(Boolean)
       .join('; ')
@@ -935,6 +945,21 @@
       ? ''
       : 'This browser could not save the plan. Export a copy before leaving.';
     return saved;
+  }
+
+  /** Opens a named copy over the plan, as one change. Undo also puts back
+   * which copy the plan was opened from before. False when it did not open:
+   * the page says why. */
+  function openCopy(copy: PlanCopy, plan: PlannerModel): boolean {
+    const was = openedNow(systemId);
+    const lastStep = past.at(-1);
+    change((current) => replacePlan(current, plan), `“${copy.name}” opened`);
+    if (planKey(model) !== planKey(plan)) return false;
+    const step = past.at(-1);
+    if (step && step !== lastStep)
+      past = [...past.slice(0, -1), { ...step, openedCopy: was }];
+    keepOpened(systemId, copy.id);
+    return true;
   }
 
   /** Changes the plan. ``label`` says what the change was, for Undo; without
@@ -1103,6 +1128,10 @@
     for (const link of entry.links ?? [])
       siteLinks.join(link.marketId, link.stepId);
     const back: HistoryEntry = { model: current, label: entry.label, links };
+    if (entry.openedCopy !== undefined) {
+      back.openedCopy = openedNow(systemId);
+      keepOpened(systemId, entry.openedCopy);
+    }
     if (direction === 'undo') {
       past = past.slice(0, -1);
       future = pushHistory(future, back);
@@ -1933,6 +1962,27 @@
               onclick={downloadForRaven}>Download for Raven Colonial</button
             >
           </div>
+          <div class="plan-more-group" role="group" aria-label="Copies">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onkeydown={moreKeydown}
+              disabled={!model.sites.length}
+              title="Keep the plan as it is now under a name, in this browser"
+              onclick={() => {
+                closeMore();
+                copies?.saveCopy();
+              }}>Save a copy…</button
+            >
+            <button
+              type="button"
+              id="plan-tool-copies"
+              aria-expanded={panel === 'copies'}
+              aria-controls="plan-panel-copies"
+              onkeydown={moreKeydown}
+              onclick={() => togglePanel('copies')}>Open a copy…</button
+            >
+          </div>
           <div class="plan-more-group">
             <button
               type="button"
@@ -2046,6 +2096,20 @@
   {#if ravenNote}<p class="plan-muted" data-testid="plan-raven-note">
       {ravenNote}
     </p>{/if}
+  {#key systemId}
+    <PlanCopies
+      bind:this={copies}
+      {systemId}
+      {model}
+      open={panel === 'copies'}
+      onclose={closePanel}
+      onopen={openCopy}
+      onsay={async (text) => {
+        await tick();
+        if (active) announcement = text;
+      }}
+    />
+  {/key}
   {#if $colonyProjects.diagnostic}<p class="plan-error" role="alert">
       Browser storage: {$colonyProjects.diagnostic.detail}. Export your plan to
       keep a copy.
