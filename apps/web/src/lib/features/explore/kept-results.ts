@@ -26,8 +26,6 @@ export type KeptResults = Readonly<{
   title: string;
   /** The rows whose place is known, in Find's order. */
   systems: readonly MapSystem[];
-  /** The rows opened under their line. */
-  openDetails: readonly string[];
 }>;
 
 /** How far down the list and the page were scrolled. */
@@ -150,9 +148,6 @@ function read(
       finderRequested: value.finderRequested === true,
       title: value.title,
       systems: systems as MapSystem[],
-      openDetails: Array.isArray(value.openDetails)
-        ? value.openDetails.filter(text)
-        : [],
     },
     place: {
       list: finite(at?.list) ? at.list : 0,
@@ -189,7 +184,6 @@ export function comingBackTo(
   finderRequested: boolean,
 ): {
   place: KeptPlace;
-  openDetails: readonly string[];
   answer: KeptAnswer | null;
 } | null {
   const back = onTheMap;
@@ -204,7 +198,7 @@ export function comingBackTo(
     held.finderRequested !== finderRequested
   )
     return null;
-  return { place, openDetails: held.openDetails, answer };
+  return { place, answer };
 }
 
 /** Forget it all: for the tests, which each start as a new visit. */

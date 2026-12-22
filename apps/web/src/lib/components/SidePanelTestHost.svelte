@@ -45,7 +45,7 @@
 <InspectPopout
   id="popout"
   title="Pop-out"
-  kind="saved"
+  kind="compare"
   open={popout}
   trigger={popoutButton}
   onclose={() => (popout = false)}><p>Over it</p></InspectPopout

@@ -27,22 +27,20 @@ describe('how many results are shown, and of how many', () => {
     const { rerender, container } = render(ResultsSummary, {
       page: page(153, { source: 'local-search', total_is_capped: false }),
     });
-    expect(screen.getByText('153 matches')).toBeInTheDocument();
     expect(
       screen.getByText('Showing 3 of 153 (results 51–53)'),
     ).toBeInTheDocument();
+    // Said once.
+    expect(container.textContent?.match(/153/gu)).toHaveLength(1);
     await rerender({
       page: page(1_000, { source: 'local-search', total_is_capped: false }),
     });
-    expect(screen.getByText('1,000 matches')).toBeInTheDocument();
     expect(container.textContent).not.toContain('1,000+');
     await rerender({
       page: page(1_000, { source: 'local-search', total_is_capped: true }),
     });
     expect(
-      screen.getByText(
-        '1,000+ matches; navigation is limited to the first 1,000 results.',
-      ),
+      screen.getByText('1,000+ matches, first 1,000 shown'),
     ).toBeInTheDocument();
     expect(container.textContent?.toLowerCase()).not.toContain('fit');
     expect(container.textContent).not.toContain('matches for');
@@ -79,7 +77,6 @@ describe('how many results are shown, and of how many', () => {
     expect(
       screen.getByText('Showing 3 of 153 (results 51–53)'),
     ).toBeInTheDocument();
-    expect(screen.getByText('153 matches')).toBeInTheDocument();
   });
 
   it.each([0, 950])(

@@ -45,14 +45,11 @@
         page.count === 0 ? 0 : page.offset + 1,
       )}–{number(page.count === 0 ? 0 : page.offset + page.count)})
     </span>
-    {#if page.truncation.source === 'local-search'}
+    {#if page.truncation.source === 'local-search' && page.truncation.total_is_capped}
       <span>
-        {#if page.truncation.total_is_capped}
-          {number(page.navigation_limit)}+ matches; navigation is limited to the
-          first {number(page.navigation_limit)} results.
-        {:else}
-          {number(page.total)} {page.total === 1 ? 'match' : 'matches'}
-        {/if}
+        {number(page.navigation_limit)}+ matches, first {number(
+          page.navigation_limit,
+        )} shown
       </span>
     {/if}
   </span>
@@ -62,7 +59,6 @@
   .ranking-summary {
     display: grid;
     min-width: 0;
-    gap: 0.5rem;
     line-height: 1.5;
     overflow-wrap: anywhere;
     color: var(--text-muted);

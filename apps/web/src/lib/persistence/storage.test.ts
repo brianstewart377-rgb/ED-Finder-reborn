@@ -71,7 +71,6 @@ describe('persistence compatibility', () => {
       'ed_density_v1',
       'ed-finder:map-layers:v1',
       'ed-finder:recent-systems:v1',
-      'ed-finder:find-guide-seen:v1',
       'ed-finder:plan-charts:v1',
       'ed-finder:plan-system-view:v1',
       'ed-finder:plan-hide-empty-bodies:v1',

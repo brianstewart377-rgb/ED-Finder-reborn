@@ -296,7 +296,9 @@ describe('saved systems panel', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('No pinned systems yet')).toBeInTheDocument();
     expect(
-      screen.getByText(/Pins and comparison selections stay in this browser/),
+      screen.getByText(
+        'Pins stay in this browser. Watched systems are saved online.',
+      ),
     ).toBeInTheDocument();
     expect(getMock).toHaveBeenCalledWith(
       'commander-a-key-1234',

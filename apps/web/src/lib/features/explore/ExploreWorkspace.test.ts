@@ -607,7 +607,6 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
     answerCount(finderPage(0, 1));
     await screen.findByText('Showing 1 of 3 (results 1–1)');
-    expect(screen.getByText('3 matches')).toBeInTheDocument();
     expect(screen.queryByText('Counting the matches…')).toBeNull();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     expect(countsAskedFor()).toHaveLength(1);
@@ -945,10 +944,17 @@ describe('ExploreWorkspace results, paging and selection', () => {
       anchor: anchorA,
     });
     await screen.findByText(SECOND);
+    // From the panel about the result.
+    await fireEvent.click(
+      screen.getByRole('button', { name: startsWith(SECOND) }),
+    );
+    const panel = await screen.findByRole('dialog', {
+      name: `Why here? ${SECOND}`,
+    });
     const origin = mockedPage.url.searchParams.toString();
     mockedGoto.mockResolvedValueOnce(undefined);
     await fireEvent.click(
-      screen.getByRole('link', { name: `System ${SECOND}` }),
+      within(panel).getByRole('link', { name: 'System page' }),
     );
     const destination = new URL(mockedGoto.mock.lastCall![0], mockedPage.url);
     expect(destination.pathname).toBe('/system');
@@ -1000,7 +1006,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
   });
 });
 
-describe('Explore saved systems and Compare pop-outs', () => {
+describe('Find’s Saved systems panel and Compare pop-out', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient.clear();
@@ -1017,7 +1023,7 @@ describe('Explore saved systems and Compare pop-outs', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens saved systems from the Finder panel, and closes it with Escape', async () => {
+  it('opens saved systems beside the results, and closes it with Escape', async () => {
     renderEnabled('');
     const finder = document.getElementById('finder-panel')!;
     const open = within(finder).getByRole('button', {
@@ -1026,11 +1032,13 @@ describe('Explore saved systems and Compare pop-outs', () => {
     expect(open).toHaveAttribute('aria-expanded', 'false');
     // Not on the page until asked for.
     expect(screen.queryByRole('heading', { name: /^Pinned/ })).toBeNull();
+    open.focus();
     await fireEvent.click(open);
     const dialog = await screen.findByRole('dialog', { name: 'Saved systems' });
+    expect(dialog).toHaveClass('side-panel');
     expect(open).toHaveAttribute('aria-expanded', 'true');
     expect(open).toHaveAttribute('aria-controls', dialog.id);
-    // One title, the pop-out's.
+    // One title, the panel's.
     expect(
       within(dialog).getAllByRole('heading', { name: 'Saved systems' }),
     ).toHaveLength(1);
@@ -1047,7 +1055,7 @@ describe('Explore saved systems and Compare pop-outs', () => {
     expect(open).toHaveFocus();
   });
 
-  it('opens Compare as a second pop-out, leaving saved systems open', async () => {
+  it('opens Compare as a pop-out, leaving saved systems open', async () => {
     renderEnabled('');
     const finder = document.getElementById('finder-panel')!;
     await fireEvent.click(
@@ -1158,9 +1166,6 @@ describe('Explore shareable body search', () => {
       ).getByRole('listitem');
       expect(within(row).getByText(label, { exact: true })).toBeInTheDocument();
       expect(row).not.toHaveTextContent(/Star star/i);
-      expect(
-        within(row).getByRole('link', { name: `System ${FIRST}` }),
-      ).toBeInTheDocument();
     },
   );
 
@@ -1217,8 +1222,11 @@ describe('Explore shareable body search', () => {
         .getAllByRole('option')
         .map((option) => (option as HTMLOptionElement).disabled),
     ).toEqual([false, false, true, true, true]);
-    expect(radius).toHaveAccessibleDescription(
-      'Find looks up to 250 LY from a system. With no system chosen it looks everywhere in reach.',
+    // The explanation is on the word, not on the page.
+    expect(screen.queryByText(/How far to look/u)).toBeNull();
+    await fireEvent.mouseEnter(screen.getByRole('button', { name: 'Within' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'How far to look from the system you chose: up to 250 LY. With none chosen, Find looks everywhere in reach.',
     );
   });
 
@@ -1232,9 +1240,7 @@ describe('Explore shareable body search', () => {
     ).toHaveAccessibleDescription(scope);
     const radius = screen.getByRole('combobox', { name: 'Within' });
     expect(radius).toBeDisabled();
-    expect(radius).toHaveAccessibleDescription(
-      'Search radius works when you search near a system.',
-    );
+    expect(radius).toHaveAccessibleDescription('Choose a system first.');
   });
 
   it('commits one radius search, resets pagination and restores its URL on reload', async () => {
@@ -1297,7 +1303,10 @@ describe('Explore shareable body search', () => {
     });
     expect(reach).toBeEnabled();
     expect(reach).toHaveValue('250');
-    expect(reach).toHaveAccessibleDescription(
+    await fireEvent.mouseEnter(
+      screen.getByRole('button', { name: 'from inhabited space' }),
+    );
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Every search keeps to systems this close to an inhabited system.',
     );
     expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(250);
@@ -1907,7 +1916,7 @@ describe('Find as the results page', () => {
     expect(
       within(list)
         .getAllByRole('link', { name: /^Show on map/ })
-        .map((link) => link.getAttribute('aria-label')),
+        .map((link) => link.textContent?.trim()),
     ).toEqual([`Show on map: ${SECOND}`]);
   });
 
