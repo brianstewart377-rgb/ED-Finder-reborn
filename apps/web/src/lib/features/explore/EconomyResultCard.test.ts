@@ -456,7 +456,7 @@ describe('cards checked by hand', () => {
     // Terraforming would sit third, where the guide has it red with
     // Agriculture and green with Extraction: the worse of the two is shown.
     expect(said(card.querySelector('.also'))).toBe(
-      'Also at that port: Extraction 1.4 (second), Terraforming 1.0 (third or lower, incompatible).',
+      'Also at that port: Extraction 1.4 (second), Terraforming 1.0 (third or lower, its goods not sure).',
     );
     expect(
       [...card.querySelectorAll('.also .other')].map((other) =>
@@ -468,7 +468,7 @@ describe('cards checked by hand', () => {
         said(note),
       ),
     ).toEqual([
-      "Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.",
+      "Take care: on a planet's surface, an Agriculture port sells beer, wine and liquor, but only about half of them sell grain, tea, coffee or fruit, and none sells meat or fish. In orbit it sells them all.",
     ]);
     expect(said(card.querySelector('[data-card-room]'))).toBe(
       'Room: the whole system has room for 38 ground builds in total, across 19 landable bodies (about 2 each, predicted); orbital slots probably 33 to 45 across these 28 bodies; check each body in game.',
@@ -673,7 +673,7 @@ describe('cards checked by hand', () => {
     // Biological signals: 1.0 from them and 0.4 more; 6 farms at 0.8 + 0.4.
     expect(numbers(card)).toEqual([['Agriculture', '1.2', '1.4', '8.6']]);
     expect(said(card.querySelector('.also'))).toBe(
-      'Also at that port: Extraction 1.4 (second), Terraforming 1.0 (third or lower, incompatible).',
+      'Also at that port: Extraction 1.4 (second), Terraforming 1.0 (third or lower, its goods not sure).',
     );
     expect(
       [...card.querySelectorAll('.also .other')].map((other) =>

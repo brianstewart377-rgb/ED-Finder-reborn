@@ -297,7 +297,12 @@ export function reserveRangeWords(numbers: EconomyCardNumbers): string | null {
 
 // -- the port's other economies -----------------------------------------------------------
 
-/** The guide's legend for its table of third economies (p. 72), in its words. */
+/**
+ * The guide's table of third economies (p. 72): green and yellow in its own
+ * words. What it calls "incompatible" is said more softly: at real ports (docs/
+ * development/what-ports-sell.md) the two strongest economies kept every one
+ * of their goods beside any third, and only the third's own were in doubt.
+ */
 export const COLOUR_WORDS: Readonly<
   Record<
     NonNullable<EconomyCardOtherEconomy['marks'][number]['colour']>,
@@ -306,8 +311,8 @@ export const COLOUR_WORDS: Readonly<
 > = {
   green: 'highly compatible with',
   yellow: 'compatible with',
-  orange: 'somewhat incompatible with',
-  red: 'incompatible with',
+  orange: 'a little at odds with',
+  red: 'at odds with',
 };
 
 const COLOUR_ORDER = ['green', 'yellow', 'orange', 'red'] as const;
@@ -323,7 +328,7 @@ export function worstColour(
   return worst < 0 ? null : COLOUR_ORDER[worst];
 }
 
-/** "incompatible with Refinery and Extraction". */
+/** "at odds with Refinery and Extraction". */
 export function marksWords(
   other: Pick<EconomyCardOtherEconomy, 'marks'>,
 ): string {
@@ -338,12 +343,12 @@ export function marksWords(
   return parts.join('; ');
 }
 
-/** The guide's legend again, short, for a card's one line. */
+/** The same, short, for a card's one line. */
 const COLOUR_BRIEF: Readonly<Record<CompatibilityColour, string>> = {
   green: 'highly compatible',
   yellow: 'compatible',
-  orange: 'somewhat incompatible',
-  red: 'incompatible',
+  orange: 'its goods not sure',
+  red: 'its goods not sure',
 };
 
 /**
@@ -356,9 +361,11 @@ export function placeWords(other: EconomyCardOtherEconomy): string {
   if (other.place === 'second_or_lower')
     return (
       'is level with at least one other economy there: one of them would sit second, which does no harm' +
-      (marks ? `; lower than second, the guide's table has it ${marks}` : '')
+      (marks
+        ? `; lower than second, its own goods are not sure, and the guide's table has it ${marks}`
+        : '')
     );
-  return `would sit third or lower${marks ? `, where the guide's table has it ${marks}` : ''}`;
+  return `would sit third or lower, where its own goods are not sure${marks ? `; the guide's table has it ${marks}` : ''}`;
 }
 
 /** Where another economy would sit among a port's economies, in brief. */
@@ -370,7 +377,7 @@ export const PLACE_WORDS: Readonly<
   third_or_lower: 'third or lower',
 };
 
-/** The short form for a card: "Industrial 1.0 (third or lower, incompatible)". */
+/** The short form for a card: "Industrial 1.0 (third or lower, its goods not sure)". */
 export function otherBrief(other: EconomyCardOtherEconomy): string {
   const where = PLACE_WORDS[other.place] ?? other.place.replaceAll('_', ' ');
   const worst = other.place === 'second' ? null : worstColour(other);
@@ -471,7 +478,7 @@ export function warningWords(
   if (warning === 'orbit_drift_pair')
     return `Take care in orbit: ${pick.body.name} is one of a pair of bodies circling each other. Where a pair is close together, sites around it can move out of reach, a bug in the game.`;
   if (warning === 'planetary_farm_port_bug')
-    return `Take care: an Agriculture port on a planet's surface now and then produces no farm goods at all, a bug in the game. A port in orbit does not have it.`;
+    return `Take care: on a planet's surface, an Agriculture port sells beer, wine and liquor, but only about half of them sell grain, tea, coffee or fruit, and none sells meat or fish. In orbit it sells them all.`;
   // A warning this page has no words for yet is shown as the API names it,
   // never as one of the others.
   return `Take care: ${known.replaceAll('_', ' ')}.`;
@@ -867,7 +874,7 @@ export function summaryWords(places: readonly SummaryPlace[]): string {
 export const PICKER_HELP = {
   strongest: 'Strongest: the body where it can be built up furthest.',
   purest:
-    'Purest: the port with the fewest economies in third place or lower, where they can do harm.',
+    'Purest: the port with the fewest economies in third place or lower, whose goods are not sure.',
   pair: 'Find looks for one body that suits both, with the fewest other economies at its port.',
   nearest:
     'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',
@@ -1037,6 +1044,15 @@ function otherPoint(other: EconomyCardOtherEconomy): {
       words: `${named} comes too, ${PLACE_WORDS[other.place]}.`,
       care: false,
     };
+  if (worst === 'orange' || worst === 'red')
+    // Level with another there: one of them sits second, and does no harm.
+    return {
+      words:
+        other.place === 'second_or_lower'
+          ? `${named} comes too: unless it sits second, its own goods are not sure.`
+          : `${named} comes too, third or lower: its own goods are not sure. The top two keep theirs.`,
+      care: true,
+    };
   const against = inWords(
     other.marks
       .filter((mark) => mark.colour === worst)
@@ -1046,17 +1062,8 @@ function otherPoint(other: EconomyCardOtherEconomy): {
   const how = {
     green: 'gets on well with',
     yellow: 'gets on fairly well with',
-    orange: 'gets on badly with',
-    red: 'does not get on with',
   }[worst];
-  const care = worst === 'orange' || worst === 'red';
-  // Level with another there: one of them sits second, and does no harm.
-  const unless =
-    care && other.place === 'second_or_lower' ? ', unless it sits second' : '';
-  return {
-    words: `${named} comes too: it ${how} ${against}${unless}.`,
-    care,
-  };
+  return { words: `${named} comes too: it ${how} ${against}.`, care: false };
 }
 
 /** "Good to know", a line each. */
@@ -1100,7 +1107,7 @@ const WARNING_BRIEF: Readonly<Record<string, string>> = {
   orbit_drift_pair:
     'One of a pair of bodies: sites in orbit can move out of reach (a game bug).',
   planetary_farm_port_bug:
-    'A farm port on the ground can produce nothing (a game bug). In orbit is safe.',
+    'A farm port on the ground sells beer and wine, but only half sell grain. In orbit it sells both.',
 };
 
 /** "Watch out", a line each: warnings, clashes, and what is not known. */

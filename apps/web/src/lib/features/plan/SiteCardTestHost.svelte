@@ -8,6 +8,7 @@
     PlanFacilityV1,
   } from '$lib/api';
   import type { EconomyWhySelection } from './economy-presentation';
+  import type { GoodsTable } from './goods';
   import type { PlannerLocation } from './locations';
   import { removeSite, updateSite, type PlannerModel } from './model';
   import SiteCard from './SiteCard.svelte';
@@ -20,6 +21,7 @@
     bodies,
     systemName,
     evaluation,
+    goods = null,
     view = 'after_plan',
     stale = false,
     closeButton = true,
@@ -35,6 +37,7 @@
     bodies: PlanBodiesV1;
     systemName: string;
     evaluation: PlanEvaluationV1 | null;
+    goods?: GoodsTable | null;
     view?: 'now' | 'after_plan';
     stale?: boolean;
     closeButton?: boolean;
@@ -71,6 +74,7 @@
         {bodies}
         {systemName}
         {evaluation}
+        {goods}
         {stale}
         {view}
         {closeButton}

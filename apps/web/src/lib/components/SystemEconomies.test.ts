@@ -115,7 +115,7 @@ describe("Inspect's economies", () => {
       '0.0',
     ]);
     expect(rows[1]![5]).toBe(
-      'Extraction 1.4 (second), Industrial 1.0 (third or lower, incompatible)',
+      'Extraction 1.4 (second), Industrial 1.0 (third or lower, its goods not sure)',
     );
     // All seven at one body: one or the other, not both.
     expect(

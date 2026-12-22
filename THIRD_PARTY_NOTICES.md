@@ -350,6 +350,14 @@ given to the repository owner. The sheet itself is not committed. Its figures
 describe Elite Dangerous game mechanics as its players have recorded them, and
 are held within ED-Finder's Frontier noncommercial fan-project posture.
 
+## Spansh's station search
+
+`apps/api/src/cpe/data/goods.json`, which economy each building good comes with,
+is counted from the public station search of [Spansh](https://spansh.co.uk), read
+on 22 December 2026 (`docs/development/what-ports-sell.md`). Only the counts are
+kept, and `tests/fixtures/ports_and_goods/ports.json` has the figures of fifty of
+those ports, with no name of any.
+
 ## Yokeshi's colony sourcing
 
 The fewest-stops plan on the Haul page (`fewest_stops` in

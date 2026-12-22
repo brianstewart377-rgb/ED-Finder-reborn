@@ -97,6 +97,7 @@
   import BodyCard from './BodyCard.svelte';
   import { bodyCardHeading } from './body-card';
   import EconomyBars from './EconomyBars.svelte';
+  import { goodsTable } from './goods';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
@@ -203,6 +204,7 @@
         : `System ${systemId}`),
   );
   const facilities = $derived(catalogue.data?.facilities ?? []);
+  const goods = $derived(goodsTable(catalogue.data));
   const plannerDataAvailable = $derived(
     !!bodies.data &&
       !bodies.isPending &&
@@ -1699,6 +1701,7 @@
         onoffhaul={takeOffHaul}
         onasking={(marketId) => (askingOffHaul = marketId)}
         {snapshots}
+        {goods}
       />
     {/key}
   {/if}
@@ -2408,6 +2411,9 @@
         bodies={bodies.data}
         {evaluation}
         {stale}
+        {view}
+        {goods}
+        {systemName}
         onwhy={showEconomyWhy}
       />
     </SidePanel>
