@@ -572,6 +572,14 @@
   .journal-send-again p {
     margin-top: 0;
   }
+  /* Beside the button that picks the files, this one is small. */
+  .journal-send-again button,
+  .journal-send-again-back {
+    min-height: 2rem;
+    margin: 0;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.8rem;
+  }
   .journal-send-again-back {
     display: block;
     margin-bottom: 0.75rem;
