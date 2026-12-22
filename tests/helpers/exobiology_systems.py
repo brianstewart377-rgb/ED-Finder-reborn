@@ -8,7 +8,7 @@ holds the two together on PostgreSQL.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timezone
 import json
 import math
@@ -66,7 +66,9 @@ def _in_a_window(row: dict[str, Any], windows: list[targets.Window], quiet: int)
 
 
 def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, radius_ly: float = 60,
-               name: str = "spansh-system-dumps") -> targets.Found:
+               name: str = "spansh-system-dumps", only: Collection[tuple[int, int]] | None = None) -> targets.Found:
+    """``only``: the planets asked for by their own numbers, a system's and the
+    planet's in it (PLANETS_BY_NUMBER_SQL)."""
     everything = records(name)
     centre = [everything[start]["coords"][axis] for axis in "xyz"]
     near = sorted((math.dist(centre, [record["coords"][axis] for axis in "xyz"]), id64)
@@ -86,6 +88,7 @@ def found_near(species: Sequence[Mapping[str, Any]], start: int = ETA_CARINAE, r
         bodies = sorted(table_rows(record, "bodies"), key=lambda row: row["body_pk"])
         planets += [row for row in bodies
                     if _in_a_window(row, windows, quiet)
+                    and (only is None or (row["system_id64"], row["frontier_body_id"]) in only)
                     and (row["is_landable"] or row["source_updated_at"] < rules.ODYSSEY)]
         neighbours += [{**row, "kind": kinds.get(row["body_type_id"])} for row in bodies]
         signals += [{**row, "signal": signal_names[row["signal_type_id"]]}

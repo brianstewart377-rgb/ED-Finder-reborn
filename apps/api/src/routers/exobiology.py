@@ -17,6 +17,9 @@ what they have sold, month by month, from the journals they uploaded
 and scans, from where the member was last seen
 (``edfinder_api.exobiology.to_sell``).
 
+``GET /api/v1/exobiology/flown-past``: planets in the member's own journals
+with life they never sampled (``edfinder_api.exobiology.flown_past``).
+
 Signed-in members only. All but the second are limited as Find's searches are.
 """
 from __future__ import annotations
@@ -34,7 +37,7 @@ from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.exobiology import flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
@@ -335,6 +338,33 @@ class ExobiologyMySamples(_Model):
     holdings: list[ExobiologyHolding]
 
 
+class ExobiologyPassed(_Model):
+    """A planet the member counted life on and never sampled."""
+
+    system: ExobiologyPlace
+    # From where they were last seen. None where that is not known.
+    distance_ly: Optional[float] = None
+    # When their journals last show it.
+    passed_at: datetime
+    target: ExobiologyTarget
+
+
+class ExobiologyFlownPast(_Model):
+    # The newest line of the member's journals. None where there are none.
+    read_to: Optional[datetime] = None
+    # Where the distances are from.
+    last_seen: ExobiologyLastSeen
+    # Planets with life in their journals and no sample of theirs, whatever
+    # may live there.
+    with_life: int
+    # Of those, the ones where a high-value species may be; the best of them
+    # are listed.
+    total: int
+    planets: list[ExobiologyPassed]
+    # False where there are more in the journals than were looked at.
+    complete: bool
+
+
 def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
     """The answer, from what was read."""
     return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)])
@@ -559,4 +589,43 @@ async def exobiology_my_samples(request: Request, response: Response,
         log.warning("exobiology: a member's samples could not be read: %s", type(error).__name__)
         raise HTTPException(503, NOT_READ, headers=private) from error
     log_slow("exobiology_my_samples", (time.monotonic() - started) * 1000)
+    return result
+
+
+def flown_past_answer(seen: targets.LastSeen | None, read: flown_past.FlownPast, now: datetime) -> ExobiologyFlownPast:
+    """The answer, from what was read."""
+    best = flown_past.best_first(read, now)
+    return ExobiologyFlownPast(
+        read_to=read.read_to, last_seen=last_seen_answer(seen), with_life=read.with_life, total=len(best),
+        planets=[_passed(one, seen, read) for one in best[:flown_past.LISTED_MAX]], complete=read.complete)
+
+
+def _passed(one: targets.Target, seen: targets.LastSeen | None, read: flown_past.FlownPast) -> ExobiologyPassed:
+    system = read.found.systems[one.planet.system_id64]
+    return ExobiologyPassed(
+        system=ExobiologyPlace(id64=str(system.id64), name=system.name),
+        distance_ly=round(system.distance_ly, 1) if seen else None,
+        passed_at=read.seen_at[(system.id64, one.planet.frontier_body_id)], target=_target(one))
+
+
+@router.get("/flown-past", response_model=ExobiologyFlownPast, operation_id="getExobiologyFlownPast")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_flown_past(request: Request, response: Response,
+                                pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyFlownPast:
+    """Planets with life in the member's own journals that they never sampled."""
+    user = await _member(request)
+    private = {"Cache-Control": "private, no-store"}
+    response.headers.update(private)
+    schema = await _galaxy(pool)
+    started = time.monotonic()
+    try:
+        async with pool.acquire() as connection:
+            seen = await targets.last_seen(connection, schema, user.account_id)
+            here = seen and (await targets.places(connection, schema, [seen.id64])).get(seen.id64)
+            found = await flown_past.read(connection, schema, user.account_id, here)
+    except asyncpg.exceptions.QueryCanceledError as error:
+        log.warning("exobiology: a member's own planets could not be read in time")
+        raise HTTPException(503, NOT_READ, headers=private) from error
+    result = flown_past_answer(seen, found, datetime.now(timezone.utc))
+    log_slow("exobiology_flown_past", (time.monotonic() - started) * 1000)
     return result
