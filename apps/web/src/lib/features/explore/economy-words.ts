@@ -755,35 +755,26 @@ export const HELP = {
   room: 'How much there is to build on in the whole system, not at one body: the ground slots predicted on all its landable bodies, added up, and a likely range of orbital slots.',
 } as const;
 
-/**
- * The short guide to a result, "How to read a result". It opens over the
- * page the first time someone uses it, and after that only when asked for.
- */
+/** The short guide to a result, "How to read a result". */
 export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
   {
     lead: 'The line.',
     words:
-      'Each line is a system. In colour, the economy and how far it can be built up there ("up to"); then the body to build at, and the room in the system.',
+      'In colour, the economy and how far it can be built up there ("up to"); then the body to build at, and the room in the system.',
   },
   {
-    lead: 'Details',
+    lead: 'Press it',
     words:
-      "opens the numbers behind the line: what each facility adds, what a port there starts with, the port's other economies, and the system's room. Lines in yellow are things to take care of.",
+      'to see what to build and why, what to watch out for, and every number behind it.',
   },
   {
-    lead: 'Why here?',
+    lead: 'A coloured dot',
     words:
-      "says what to build and why, and what to watch out for. Open a line at its foot for more: other ways to build, the room in the system, and the guide's rules, each with its page.",
+      'says how another economy gets on with the top two: green well, yellow fairly, orange badly, red not at all.',
   },
   {
-    lead: 'Colours.',
-    words:
-      "Each economy keeps its own colour wherever it is named. A dot beside another economy is the guide's table of how a third economy gets on with the top two: green well, yellow fairly, orange badly, red not at all. The words beside it say the same.",
-  },
-  {
-    lead: 'Dotted words.',
-    words:
-      'Point at, or tap, a word with a dotted line under it to see what it means.',
+    lead: 'A dotted line',
+    words: 'under a word: point at the word, or tap it, to see what it means.',
   },
 ];
 
@@ -859,17 +850,15 @@ export function summaryWords(places: readonly SummaryPlace[]): string {
     .join(' · ');
 }
 
-/** What each choice of the picker sorts by, in one sentence. */
-export const ORDER_HELP = {
-  strongest:
-    'Strongest: the body where it can be built up furthest (what a port starts with, plus a facility on every ground slot).',
-  purest:
-    'Purest: the body whose port would have the fewest economies in third place or lower, where they can do harm. One other economy sits second and does none.',
-  pair: 'A pair: one body that suits both, with the fewest other economies at its port.',
-  nearest:
-    'No economy: the nearest systems, each with its strongest economies.',
-  ground_slots:
-    'No economy: the systems with the most ground slots, each with its two strongest economies.',
+/** What the words of the picker mean, for the help beside each. */
+export const PICKER_HELP = {
+  economy_near:
+    'Find looks for the body that suits it best. With any economy, it lists the nearest systems.',
+  economy_band:
+    'Find looks for the body that suits it best. With any economy, it lists the systems with the most ground slots.',
+  pair: 'Find looks for one body that suits both, with the fewest other economies at its port.',
+  order:
+    'Strongest: the body where it can be built up furthest. Purest: the port with the fewest economies in third place or lower, where they can do harm.',
 } as const;
 
 // -- "Why here?": its answer in short ------------------------------------------------------------

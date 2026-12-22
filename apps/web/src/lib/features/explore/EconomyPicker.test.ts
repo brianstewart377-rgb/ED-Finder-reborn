@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EconomyName } from '$lib/api/client';
 import EconomyPicker from './EconomyPicker.svelte';
 import { ECONOMY_NAMES, type EconomyOrder } from './economy-state';
-import { ORDER_HELP } from './economy-words';
+import { PICKER_HELP } from './economy-words';
 
 afterEach(cleanup);
 
@@ -53,6 +53,15 @@ function livePicker(
 const economySelect = () => screen.getByRole('combobox', { name: 'Economy' });
 const secondSelect = () =>
   screen.getByRole('combobox', { name: 'Together with' });
+/** What a dotted word says when it is pointed at. */
+async function help(word: string): Promise<string | null> {
+  const term = screen.getByRole('button', { name: word });
+  await fireEvent.mouseEnter(term);
+  const said = screen.getByRole('tooltip').textContent;
+  await fireEvent.mouseLeave(term);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  return said;
+}
 const labels = (select: HTMLElement) =>
   within(select)
     .getAllByRole('option')
@@ -82,17 +91,16 @@ describe('the economy picker', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('says what no economy lists: across the band, and near a system', () => {
-    const { rerender } = picker();
-    expect(economySelect()).toHaveAccessibleDescription(
-      ORDER_HELP.ground_slots,
-    );
-    return rerender({
+  it('says what no economy lists, on the word: across the band, and near a system', async () => {
+    const { rerender, container } = picker();
+    // Nothing is explained until it is asked for.
+    expect(container.querySelector('p')).toBeNull();
+    expect(await help('Economy')).toBe(PICKER_HELP.economy_band);
+    await rerender({
       chosen: { on: true, economies: [], order: 'strongest' },
       near: true,
-    }).then(() =>
-      expect(economySelect()).toHaveAccessibleDescription(ORDER_HELP.nearest),
-    );
+    });
+    expect(await help('Economy')).toBe(PICKER_HELP.economy_near);
   });
 
   it.each(ECONOMY_NAMES)('asks for one economy: %s', async (economy) => {
@@ -111,7 +119,7 @@ describe('the economy picker', () => {
     const purest = within(group).getByRole('button', { name: 'Purest' });
     expect(strongest).toHaveAttribute('aria-pressed', 'true');
     expect(purest).toHaveAttribute('aria-pressed', 'false');
-    expect(economySelect()).toHaveAccessibleDescription(ORDER_HELP.strongest);
+    expect(await help('Show first')).toBe(PICKER_HELP.order);
     // The order already chosen asks for nothing again.
     await fireEvent.click(strongest);
     expect(onchange).not.toHaveBeenCalled();
@@ -125,7 +133,6 @@ describe('the economy picker', () => {
       near: false,
     });
     expect(purest).toHaveAttribute('aria-pressed', 'true');
-    expect(economySelect()).toHaveAccessibleDescription(ORDER_HELP.purest);
   });
 
   it('keeps the order when another single economy is chosen', async () => {
@@ -183,14 +190,14 @@ describe('the economy picker', () => {
     expect(economySelect()).toHaveValue('Refinery');
   });
 
-  it('shows a pair that came with the address in its fixed order, with no Strongest or Purest', () => {
+  it('shows a pair that came with the address in its fixed order, with no Strongest or Purest', async () => {
     picker(['HighTech', 'Tourism']);
     expect(economySelect()).toHaveValue('HighTech');
     expect(secondSelect()).toHaveValue('Tourism');
     expect(
       screen.queryByRole('group', { name: 'Which systems first' }),
     ).not.toBeInTheDocument();
-    expect(economySelect()).toHaveAccessibleDescription(ORDER_HELP.pair);
+    expect(await help('Together with')).toBe(PICKER_HELP.pair);
   });
 
   it('changes either economy of a pair, and takes the second off again', async () => {

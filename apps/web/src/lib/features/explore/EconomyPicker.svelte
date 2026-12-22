@@ -10,7 +10,8 @@
     type EconomyFindState,
     type EconomyOrder,
   } from './economy-state';
-  import { economyLabel, ORDER_HELP } from './economy-words';
+  import { economyLabel, PICKER_HELP } from './economy-words';
+  import Term from './Term.svelte';
 
   // Find by economy: which economy to find systems for, a second one to pair
   // it with, and (for one economy) whether its strongest body or its purest
@@ -32,7 +33,6 @@
     rankingTools?: Snippet;
   } = $props();
 
-  const id = $props.id();
   const NONE = '';
   // A pair has one fixed order in the address, whichever was chosen first.
   // The boxes keep the economy chosen in the first box there, so that
@@ -46,15 +46,6 @@
   );
   const second = $derived<EconomyName | null>(
     chosen.economies.find((name) => name !== first) ?? null,
-  );
-  const help = $derived(
-    second
-      ? ORDER_HELP.pair
-      : first
-        ? ORDER_HELP[chosen.order]
-        : near
-          ? ORDER_HELP.nearest
-          : ORDER_HELP.ground_slots,
   );
   const ORDER_LABELS: Readonly<Record<EconomyOrder, string>> = {
     strongest: 'Strongest',
@@ -77,12 +68,14 @@
 
 <div class="economy-controls">
   <div class="economy-row">
-    <label class="economy-field" for={`${id}-economy`}>
-      Economy
+    <div class="economy-field">
+      <Term
+        label="Economy"
+        help={near ? PICKER_HELP.economy_near : PICKER_HELP.economy_band}
+      />
       <select
-        id={`${id}-economy`}
+        aria-label="Economy"
         value={first ?? NONE}
-        aria-describedby={`${id}-help`}
         onchange={(event) => {
           const value = event.currentTarget.value;
           if (isEconomyName(value)) choose([value, second], value);
@@ -94,14 +87,13 @@
           <option value={name}>{economyLabel(name)}</option>
         {/each}
       </select>
-    </label>
+    </div>
     {#if first}
-      <label class="economy-field" for={`${id}-second`}>
-        Together with
+      <div class="economy-field">
+        <Term label="Together with" help={PICKER_HELP.pair} />
         <select
-          id={`${id}-second`}
+          aria-label="Together with"
           value={second ?? NONE}
-          aria-describedby={`${id}-help`}
           onchange={(event) => {
             const value = event.currentTarget.value;
             choose(isEconomyName(value) ? [first, value] : [first], first);
@@ -114,11 +106,12 @@
             {/if}
           {/each}
         </select>
-      </label>
+      </div>
     {/if}
   </div>
   {#if first && !second}
     <div class="economy-order" role="group" aria-label="Which systems first">
+      <Term label="Show first" help={PICKER_HELP.order} />
       {#each ECONOMY_ORDERS as order (order)}
         <button
           type="button"
@@ -132,7 +125,6 @@
       {/each}
     </div>
   {/if}
-  <p id={`${id}-help`} class="economy-help">{help}</p>
   <div class="ranking-tools">{@render rankingTools?.()}</div>
 </div>
 
@@ -151,6 +143,7 @@
   .economy-field {
     display: grid;
     flex: 1 1 9rem;
+    justify-items: start;
     gap: 0.3rem;
     color: var(--text-muted);
     font-size: 0.85rem;
@@ -170,7 +163,10 @@
   .economy-order {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.4rem;
+    color: var(--text-muted);
+    font-size: 0.85rem;
   }
   .economy-order button {
     padding: 0.35rem 0.8rem;
@@ -179,12 +175,6 @@
   .economy-order button[aria-pressed='true'] {
     border-color: var(--accent);
     color: var(--accent);
-  }
-  .economy-help {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    line-height: 1.45;
   }
   .ranking-tools {
     min-width: 0;

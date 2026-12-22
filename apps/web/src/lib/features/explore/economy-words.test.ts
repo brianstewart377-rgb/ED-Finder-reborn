@@ -37,7 +37,7 @@ import {
   noGroundWords,
   nothingElseWords,
   orbitalWords,
-  ORDER_HELP,
+  PICKER_HELP,
   orderWords,
   otherBrief,
   outOfStepWords,
@@ -796,8 +796,8 @@ describe('the search, in words', () => {
     expect(orderWords({ economies: ['Refinery'], order: 'purest' })).toBe(
       'Refinery ports with the fewest third economies first',
     );
-    expect(ORDER_HELP.purest).toBe(
-      'Purest: the body whose port would have the fewest economies in third place or lower, where they can do harm. One other economy sits second and does none.',
+    expect(PICKER_HELP.order).toBe(
+      'Strongest: the body where it can be built up furthest. Purest: the port with the fewest economies in third place or lower, where they can do harm.',
     );
     const purest = recorded('refinery-purest-near-sol');
     expect(
@@ -986,16 +986,18 @@ describe('the search, in words', () => {
       'up_to',
       'up_to_pair',
     ]);
-    for (const words of Object.values(HELP)) {
+    for (const words of [
+      ...Object.values(HELP),
+      ...Object.values(PICKER_HELP),
+    ]) {
       expect(words.length).toBeLessThan(260);
       expect(words).toMatch(/^[A-Z].*\.$/u);
     }
     expect(HOW_TO_READ.map((point) => point.lead)).toEqual([
       'The line.',
-      'Details',
-      'Why here?',
-      'Colours.',
-      'Dotted words.',
+      'Press it',
+      'A coloured dot',
+      'A dotted line',
     ]);
     // Each point reads as a sentence after its lead word.
     for (const point of HOW_TO_READ) expect(point.words).toMatch(/\.$/u);
