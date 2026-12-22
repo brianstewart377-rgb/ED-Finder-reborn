@@ -5,6 +5,11 @@ the ``v3_private`` journal lane: acquisition-ledger bootstrap (source,
 rights policy, artifacts, run with deterministic idempotency key), a
 ``private_import`` receipt row, file-level dedupe by content hash, and
 event-level semantic dedupe on ``(owner_account_id, event_type, event_key)``.
+
+A file the site already has can be sent again. Its lines are then compared
+with the ones kept, and only what is missing is added: a line that never
+arrived, or a field that was not kept when the line was read. What is there is
+never changed or removed, so a second sending changes nothing.
 All SQL is parameterized; values are never interpolated.
 """
 
@@ -19,7 +24,7 @@ from datetime import datetime, timezone
 
 import asyncpg
 
-from edfinder_api.journal.event_contract import strip_payload
+from edfinder_api.journal.event_contract import JOURNAL_READER, strip_payload
 from edfinder_api.journal.identity import event_identity
 
 MAX_DAILY_EVENTS_PER_ACCOUNT = 200_000
@@ -36,7 +41,9 @@ EVENT_INSERT_CHUNK_SIZE = 5_000
 # the same subject are kept as history instead of collapsing to the first.
 # Replaying the same journal line stays idempotent (same hash and time).
 # Unverified (``commander_id=None``) imports keep the plain semantic key.
-OBSERVATION_HISTORY_EVENTS: frozenset[str] = frozenset({'Scan', 'Docked'})
+# ``SellOrganicData`` joined in December 2026: until then two sales of exactly
+# the same samples at one port were kept as one.
+OBSERVATION_HISTORY_EVENTS: frozenset[str] = frozenset({'Scan', 'Docked', 'SellOrganicData'})
 
 _SOURCE_CODE = 'frontier_journal'
 _RIGHTS_POLICY_VERSION = '1.0'
@@ -69,12 +76,81 @@ _EVENT_BATCH_INSERT_SQL = '''
 '''
 
 
+# The fields a line has now and its kept row has not. The row is found by its
+# key AND by the line's own hash, so a row is filled in only from the very line
+# it was made from, never from a later one about the same thing. In ``a || b``
+# the right side wins: what is already kept stays as it is. A row with nothing
+# to gain is not written at all.
+_EVENT_FILL_SQL = '''
+    UPDATE v3_private.journal_event e
+       SET event_payload = input.event_payload || e.event_payload
+      FROM unnest($3::text[], $4::jsonb[], $5::bytea[], $6::jsonb[])
+           AS input(event_type, event_key, source_record_hash, event_payload)
+     WHERE e.owner_account_id = $1
+       AND e.owner_commander_id = $2
+       AND e.event_type = input.event_type
+       AND e.event_key = input.event_key
+       AND e.source_record_hash = input.source_record_hash
+       AND input.event_payload - ARRAY(SELECT jsonb_object_keys(e.event_payload)) <> '{}'::jsonb
+'''
+
+# Lines of the OBSERVATION_HISTORY_EVENTS kept before their type had its
+# observation in the key.
+_PLAIN_KEYED_SQL = '''
+    SELECT e.source_record_hash
+      FROM unnest($3::text[], $4::jsonb[], $5::bytea[])
+           AS input(event_type, event_key, source_record_hash)
+      JOIN v3_private.journal_event e
+        ON e.owner_account_id = $1
+       AND e.owner_commander_id = $2
+       AND e.event_type = input.event_type
+       AND e.event_key = input.event_key
+       AND e.source_record_hash = input.source_record_hash
+'''
+
+
+async def _key_by_observation(
+    conn: asyncpg.Connection,
+    *,
+    account_id: uuid.UUID,
+    commander_id: uuid.UUID,
+    rows: list[dict],
+) -> None:
+    """Verified imports keep each observation of the same thing. A later scan
+    must not be discarded as if it were the earlier one merely because BodyID
+    matches; a later docking at a station is a new observation of its economies
+    and services; a second sale of the same samples is a second sale.
+    Replaying the same line stays idempotent (same hash and time).
+
+    A line kept from before its type was treated so has the plain key. It keeps
+    it: sent again under the new key, it would be counted twice.
+    """
+    rows = [row for row in rows if row['event_type'] in OBSERVATION_HISTORY_EVENTS]
+    if not rows:
+        return
+    plain = {
+        bytes(row['source_record_hash'])
+        for row in await conn.fetch(
+            _PLAIN_KEYED_SQL, account_id, commander_id,
+            [row['event_type'] for row in rows],
+            [row['event_key'] for row in rows],
+            [row['source_record_hash'] for row in rows],
+        )
+    }
+    for row in rows:
+        if row['source_record_hash'] in plain:
+            continue
+        row['event_key']['RecordHash'] = row['source_record_hash'].hex()
+        row['event_key']['ObservedAt'] = row['event_timestamp'].isoformat()
+
+
 async def _insert_event_chunk(
     conn: asyncpg.Connection,
     *,
     chunk: list[dict],
-) -> int:
-    """One chunked batched event insert; returns the inserted rowcount.
+) -> tuple[int, int]:
+    """One chunked batched event insert; returns how many rows were inserted
+    and how many already kept ones were filled in.
 
     ``chunk`` entries carry the fully prepared values (stripped payload,
     canonical event_key, 32-byte hash, tz-aware timestamp). event_key and
@@ -101,26 +177,43 @@ async def _insert_event_chunk(
         [row['source_offset'] for row in chunk],
         [row['owner_commander_id'] for row in chunk],
     )
+    inserted = int(tag.rsplit(' ', 1)[-1])
+    filled = 0
+    commander_id = chunk[0]['owner_commander_id']
+    if inserted < len(chunk) and commander_id is not None:
+        tag = await conn.execute(
+            _EVENT_FILL_SQL,
+            chunk[0]['owner_account_id'],
+            commander_id,
+            [row['event_type'] for row in chunk],
+            [row['event_key'] for row in chunk],
+            [row['source_record_hash'] for row in chunk],
+            [row['event_payload'] for row in chunk],
+        )
+        filled = int(tag.rsplit(' ', 1)[-1])
     # A distinct-content file may replay a canonical event. Keep its occurrence
     # so a later consent selection can refer to precisely that file's contents.
     await conn.execute(
         """INSERT INTO v3_private.journal_file_event
                (owner_account_id, journal_file_id, journal_event_id)
            SELECT input.account_id, input.file_id, e.journal_event_id
-             FROM unnest($1::uuid[], $2::uuid[], $3::uuid[], $4::text[], $5::jsonb[])
-                  AS input(account_id, commander_id, file_id, event_type, event_key)
+             FROM unnest($1::uuid[], $3::uuid[], $4::text[], $5::jsonb[])
+                  AS input(account_id, file_id, event_type, event_key)
              JOIN v3_private.journal_event e
                ON e.owner_account_id = input.account_id
-              AND e.owner_commander_id IS NOT DISTINCT FROM input.commander_id
+              -- One commander (or none) a call, said so that the unique index
+              -- on (account, commander, type, key) can be used for it.
+              AND (e.owner_commander_id = $2::uuid
+                   OR ($2::uuid IS NULL AND e.owner_commander_id IS NULL))
               AND e.event_type = input.event_type AND e.event_key = input.event_key
            ON CONFLICT DO NOTHING""",
         [row['owner_account_id'] for row in chunk],
-        [row['owner_commander_id'] for row in chunk],
+        commander_id,
         [row['journal_file_id'] for row in chunk],
         [row['event_type'] for row in chunk],
         [row['event_key'] for row in chunk],
     )
-    return int(tag.rsplit(' ', 1)[-1])
+    return inserted, filled
 
 
 class JournalQuotaExceededError(RuntimeError):
@@ -135,6 +228,7 @@ class ImportCounts:
     events_received: int
     events_inserted: int
     duplicates_skipped: int
+    events_filled: int
     privacy_stripped_fields: int
     event_counts: dict[str, int]
 
@@ -172,6 +266,10 @@ def _hash_bytes(value: object, *, field: str) -> bytes:
         raise ValueError(f'{field} must be hex, got {value!r}') from exc
 
 
+def _content_sha(item: dict) -> bytes:
+    return _hash_bytes(item.get('content_sha256'), field='content_sha256')
+
+
 def _idempotency_key(account_id: uuid.UUID, parser_version: str, files: list[dict]) -> str:
     """Deterministic run identity: account | parser | sorted file hashes."""
     content_hashes = sorted(str(item.get('content_sha256') or '').strip().lower() for item in files)
@@ -188,6 +286,184 @@ async def _connection(pool, connection):
             yield conn
 
 
+async def _record_import(
+    conn: asyncpg.Connection,
+    *,
+    account_id: uuid.UUID,
+    owner_commander_id: uuid.UUID | None,
+    parser_version: str,
+    files: list[dict],
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Write down one import of these files: which reader read them, and for
+    whom. Returns ``(private_import_id, source_run_id)``."""
+    private_import_id = uuid.uuid4()
+    started_at = _utc_now()
+
+    # (1) Acquisition-ledger bootstrap: source identity.
+    source_row = await conn.fetchrow(
+        '''
+        SELECT source_id
+          FROM v3_source.source
+         WHERE source_code = $1
+        ''',
+        _SOURCE_CODE,
+    )
+    if source_row is None:
+        source_row = await conn.fetchrow(
+            '''
+            INSERT INTO v3_source.source (
+                source_code, display_name, authority_class
+            ) VALUES (
+                $1, $2, 'FRONTIER_DIRECT'
+            )
+            ON CONFLICT (source_code) DO NOTHING
+            RETURNING source_id
+            ''',
+            _SOURCE_CODE,
+            'Frontier Elite Dangerous Journal',
+        )
+    if source_row is None:
+        source_row = await conn.fetchrow(
+            '''
+            SELECT source_id
+              FROM v3_source.source
+             WHERE source_code = $1
+            ''',
+            _SOURCE_CODE,
+        )
+    source_id = source_row['source_id']
+
+    # (1b) Rights policy bootstrap (private-only acquisition posture).
+    rights_row = await conn.fetchrow(
+        '''
+        INSERT INTO v3_source.source_rights_policy (
+            source_id, policy_version, rights_class,
+            retention_class, distribution_allowed, effective_at
+        ) VALUES (
+            $1, $2, 'PRIVATE_ONLY', $3, false, $4
+        )
+        ON CONFLICT (source_id, policy_version) DO NOTHING
+        RETURNING rights_policy_id
+        ''',
+        source_id,
+        _RIGHTS_POLICY_VERSION,
+        _RETENTION_CLASS,
+        started_at,
+    )
+    if rights_row is None:
+        rights_row = await conn.fetchrow(
+            '''
+            SELECT rights_policy_id
+              FROM v3_source.source_rights_policy
+             WHERE source_id = $1 AND policy_version = $2
+            ''',
+            source_id,
+            _RIGHTS_POLICY_VERSION,
+        )
+    rights_policy_id = rights_row['rights_policy_id']
+
+    # (2) Immutable content-addressed artifacts (shared across
+    # accounts by design: content hash only, no personal data).
+    for item in files:
+        content_sha = _hash_bytes(item.get('content_sha256'), field='content_sha256')
+        artifact_row = await conn.fetchrow(
+            '''
+            INSERT INTO v3_source.source_artifact (
+                artifact_id, source_id, rights_policy_id,
+                artifact_kind, content_sha256, size_bytes,
+                media_type, retrieved_at, retention_class
+            ) VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9
+            )
+            ON CONFLICT (source_id, content_sha256) DO NOTHING
+            RETURNING artifact_id
+            ''',
+            uuid.uuid4(),
+            source_id,
+            rights_policy_id,
+            _ARTIFACT_KIND,
+            content_sha,
+            int(item.get('size_bytes') or 0),
+            _MEDIA_TYPE,
+            started_at,
+            _RETENTION_CLASS,
+        )
+        if artifact_row is None:
+            await conn.fetchrow(
+                '''
+                SELECT artifact_id
+                  FROM v3_source.source_artifact
+                 WHERE source_id = $1 AND content_sha256 = $2
+                ''',
+                source_id,
+                content_sha,
+            )
+
+    # (3) Source run with deterministic idempotency key: a retry of
+    # the same (account, parser, files) links by stable identity.
+    idempotency_key = _idempotency_key(account_id, parser_version, files)
+    run_row = await conn.fetchrow(
+        '''
+        INSERT INTO v3_source.source_run (
+            source_run_id, source_id, rights_policy_id,
+            acquisition_kind, trust_zone, run_state,
+            idempotency_key, started_at, completed_at,
+            importer_version, importer_code_sha256,
+            importer_config_sha256, normalizer_version,
+            normalizer_sha256
+        ) VALUES (
+            $1, $2, $3,
+            'JOURNAL_IMPORT', 'PRIVATE', 'SUCCEEDED',
+            $4, $5, $5,
+            $6, $7,
+            $8, $9,
+            $10
+        )
+        ON CONFLICT (source_id, idempotency_key) DO NOTHING
+        RETURNING source_run_id
+        ''',
+        uuid.uuid4(),
+        source_id,
+        rights_policy_id,
+        idempotency_key,
+        started_at,
+        parser_version,
+        _IMPORTER_CODE_SHA256,
+        _IMPORTER_CONFIG_SHA256,
+        _NORMALIZER_VERSION,
+        _NORMALIZER_SHA256,
+    )
+    if run_row is None:
+        run_row = await conn.fetchrow(
+            '''
+            SELECT source_run_id
+              FROM v3_source.source_run
+             WHERE source_id = $1 AND idempotency_key = $2
+            ''',
+            source_id,
+            idempotency_key,
+        )
+    source_run_id = run_row['source_run_id']
+
+    # (4) The account-owned import receipt row.
+    await conn.fetchrow(
+        '''
+        INSERT INTO v3_private.private_import (
+            private_import_id, owner_account_id, owner_commander_id,
+            source_run_id, import_kind, import_state
+        ) VALUES (
+            $1, $2, $3, $4, 'journal_import_v1', 'READY'
+        )
+        RETURNING private_import_id
+        ''',
+        private_import_id,
+        account_id,
+        owner_commander_id,
+        source_run_id,
+    )
+    return private_import_id, source_run_id
+
+
 async def import_journal_batch(
     pool: asyncpg.Pool,
     *,
@@ -198,23 +474,26 @@ async def import_journal_batch(
     parser_version: str,
     files: list[dict],
     events: list[dict],
-) -> tuple[uuid.UUID, ImportCounts]:
+) -> tuple[list[uuid.UUID], ImportCounts]:
     """Import one journal batch for one account in a single transaction.
 
     ``files``: ``[{name, content_sha256(hex), size_bytes, line_count,
-    event_count, first_event_at?, last_event_at?}]``
+    event_count, first_event_at?, last_event_at?, complete?}]``
     ``events``: ``[{event_type, event_timestamp(tz-aware), source_record_hash(hex),
     source_file, source_offset, payload}]`` — events whose ``source_file``
-    maps to a skipped (already-known-content) file are not processed.
+    is not among ``files`` are not processed.
 
-    Returns ``(private_import_id, counts)``. Raises
+    A file the account already has is counted in ``files_skipped``, and its
+    events add only what is missing. If an older reader kept it, and this is
+    all of it (``complete``), it is written down as read by the present one.
+
+    Returns ``(import ids the files are now under, counts)``. Raises
     ``JournalQuotaExceededError`` when the daily per-account event cap would
     be exceeded (the router maps it to 429).
     """
     received_files = len(files)
     received_events = len(events)
     event_counts = Counter(str(item.get('event_type') or '') for item in events)
-    private_import_id = uuid.uuid4()
     counts = ImportCounts(
         files_received=received_files,
         files_skipped=0,
@@ -222,10 +501,17 @@ async def import_journal_batch(
         events_received=received_events,
         events_inserted=0,
         duplicates_skipped=0,
+        events_filled=0,
         privacy_stripped_fields=0,
         event_counts=dict(event_counts),
     )
-    started_at = _utc_now()
+    # Events carry only the source FILE NAME, so a name -> content sha map
+    # bridges the two key spaces (names unique in practice; content sha is the
+    # ambiguity-free key).
+    file_sha_by_name = {
+        str(item.get('name') or ''): _content_sha(item)
+        for item in files
+    }
 
     async with _connection(pool, connection) as conn:
         async with conn.transaction():
@@ -244,75 +530,39 @@ async def import_journal_batch(
                 ''',
                 account_id,
             ) or 0)
-            if stored_today + received_events > MAX_DAILY_EVENTS_PER_ACCOUNT:
-                raise JournalQuotaExceededError(
-                    f'Journal import quota exceeded for account {account_id}: '
-                    f'{stored_today + received_events:,} events today '
-                    f'(limit {MAX_DAILY_EVENTS_PER_ACCOUNT:,}).'
-                )
-
-            # (1) Acquisition-ledger bootstrap: source identity.
-            source_row = await conn.fetchrow(
-                '''
-                SELECT source_id
-                  FROM v3_source.source
-                 WHERE source_code = $1
-                ''',
-                _SOURCE_CODE,
-            )
-            if source_row is None:
-                source_row = await conn.fetchrow(
+            # The files this account already has, and which reader kept each.
+            known = {
+                bytes(row['content_sha256']): row
+                for row in await conn.fetch(
                     '''
-                    INSERT INTO v3_source.source (
-                        source_code, display_name, authority_class
-                    ) VALUES (
-                        $1, $2, 'FRONTIER_DIRECT'
+                    SELECT f.content_sha256, f.journal_file_id, f.private_import_id,
+                           i.source_run_id, r.importer_version
+                      FROM v3_private.journal_import_file f
+                      JOIN v3_private.private_import i
+                        ON i.private_import_id = f.private_import_id
+                       AND i.owner_account_id = f.owner_account_id
+                      JOIN v3_source.source_run r ON r.source_run_id = i.source_run_id
+                     WHERE f.owner_account_id = $1 AND f.content_sha256 = ANY($2::bytea[])
+                    ''',
+                    account_id,
+                    list(file_sha_by_name.values()),
+                )
+            }
+
+            def check_the_daily_limit(new_events: int) -> None:
+                if stored_today + new_events > MAX_DAILY_EVENTS_PER_ACCOUNT:
+                    raise JournalQuotaExceededError(
+                        f'Journal import quota exceeded for account {account_id}: '
+                        f'{stored_today + new_events:,} events today '
+                        f'(limit {MAX_DAILY_EVENTS_PER_ACCOUNT:,}).'
                     )
-                    ON CONFLICT (source_code) DO NOTHING
-                    RETURNING source_id
-                    ''',
-                    _SOURCE_CODE,
-                    'Frontier Elite Dangerous Journal',
-                )
-            if source_row is None:
-                source_row = await conn.fetchrow(
-                    '''
-                    SELECT source_id
-                      FROM v3_source.source
-                     WHERE source_code = $1
-                    ''',
-                    _SOURCE_CODE,
-                )
-            source_id = source_row['source_id']
 
-            # (1b) Rights policy bootstrap (private-only acquisition posture).
-            rights_row = await conn.fetchrow(
-                '''
-                INSERT INTO v3_source.source_rights_policy (
-                    source_id, policy_version, rights_class,
-                    retention_class, distribution_allowed, effective_at
-                ) VALUES (
-                    $1, $2, 'PRIVATE_ONLY', $3, false, $4
-                )
-                ON CONFLICT (source_id, policy_version) DO NOTHING
-                RETURNING rights_policy_id
-                ''',
-                source_id,
-                _RIGHTS_POLICY_VERSION,
-                _RETENTION_CLASS,
-                started_at,
-            )
-            if rights_row is None:
-                rights_row = await conn.fetchrow(
-                    '''
-                    SELECT rights_policy_id
-                      FROM v3_source.source_rights_policy
-                     WHERE source_id = $1 AND policy_version = $2
-                    ''',
-                    source_id,
-                    _RIGHTS_POLICY_VERSION,
-                )
-            rights_policy_id = rights_row['rights_policy_id']
+            # The lines of a file sent again are mostly here already, so they
+            # do not count beforehand; what they really add does, below.
+            check_the_daily_limit(sum(
+                file_sha_by_name.get(str(event.get('source_file') or '')) not in known
+                for event in events
+            ))
 
             # (1c) Explicit ownership only. A historical default owner edge
             # cannot establish which commander produced an uploaded journal.
@@ -342,114 +592,47 @@ async def import_journal_batch(
                 else:
                     raise ValueError('Commander is not owned by this account')
 
-            # (2) Immutable content-addressed artifacts (shared across
-            # accounts by design: content hash only, no personal data).
-            for item in files:
-                content_sha = _hash_bytes(item.get('content_sha256'), field='content_sha256')
-                artifact_row = await conn.fetchrow(
+            # (2) One import for the files that are new, and for those an older
+            # reader kept and that have now been read again in full. A page left
+            # open from before reads the old way, so it never counts as that.
+            fresh = [item for item in files if _content_sha(item) not in known]
+            read_again = [
+                item for item in files
+                if _content_sha(item) in known
+                and parser_version == JOURNAL_READER
+                and known[_content_sha(item)]['importer_version'] != JOURNAL_READER
+                and item.get('complete', True)
+            ]
+            # content hash -> (file, import, run) its events go under.
+            homes: dict[bytes, tuple[uuid.UUID, uuid.UUID, uuid.UUID]] = {
+                content_sha: (row['journal_file_id'], row['private_import_id'], row['source_run_id'])
+                for content_sha, row in known.items()
+            }
+            counts = replace(counts, files_skipped=len(files) - len(fresh))
+            if fresh or read_again:
+                private_import_id, source_run_id = await _record_import(
+                    conn, account_id=account_id, owner_commander_id=owner_commander_id,
+                    parser_version=parser_version, files=[*fresh, *read_again],
+                )
+            if read_again:
+                await conn.execute(
                     '''
-                    INSERT INTO v3_source.source_artifact (
-                        artifact_id, source_id, rights_policy_id,
-                        artifact_kind, content_sha256, size_bytes,
-                        media_type, retrieved_at, retention_class
-                    ) VALUES (
-                        $1, $2, $3, $4, $5, $6, $7, $8, $9
-                    )
-                    ON CONFLICT (source_id, content_sha256) DO NOTHING
-                    RETURNING artifact_id
+                    UPDATE v3_private.journal_import_file
+                       SET private_import_id = $1
+                     WHERE owner_account_id = $2 AND content_sha256 = ANY($3::bytea[])
                     ''',
-                    uuid.uuid4(),
-                    source_id,
-                    rights_policy_id,
-                    _ARTIFACT_KIND,
-                    content_sha,
-                    int(item.get('size_bytes') or 0),
-                    _MEDIA_TYPE,
-                    started_at,
-                    _RETENTION_CLASS,
+                    private_import_id,
+                    account_id,
+                    [_content_sha(item) for item in read_again],
                 )
-                if artifact_row is None:
-                    await conn.fetchrow(
-                        '''
-                        SELECT artifact_id
-                          FROM v3_source.source_artifact
-                         WHERE source_id = $1 AND content_sha256 = $2
-                        ''',
-                        source_id,
-                        content_sha,
-                    )
+                for item in read_again:
+                    file_id, _, _ = homes[_content_sha(item)]
+                    homes[_content_sha(item)] = (file_id, private_import_id, source_run_id)
 
-            # (3) Source run with deterministic idempotency key: a retry of
-            # the same (account, parser, files) links by stable identity.
-            idempotency_key = _idempotency_key(account_id, parser_version, files)
-            run_row = await conn.fetchrow(
-                '''
-                INSERT INTO v3_source.source_run (
-                    source_run_id, source_id, rights_policy_id,
-                    acquisition_kind, trust_zone, run_state,
-                    idempotency_key, started_at, completed_at,
-                    importer_version, importer_code_sha256,
-                    importer_config_sha256, normalizer_version,
-                    normalizer_sha256
-                ) VALUES (
-                    $1, $2, $3,
-                    'JOURNAL_IMPORT', 'PRIVATE', 'SUCCEEDED',
-                    $4, $5, $5,
-                    $6, $7,
-                    $8, $9,
-                    $10
-                )
-                ON CONFLICT (source_id, idempotency_key) DO NOTHING
-                RETURNING source_run_id
-                ''',
-                uuid.uuid4(),
-                source_id,
-                rights_policy_id,
-                idempotency_key,
-                started_at,
-                parser_version,
-                _IMPORTER_CODE_SHA256,
-                _IMPORTER_CONFIG_SHA256,
-                _NORMALIZER_VERSION,
-                _NORMALIZER_SHA256,
-            )
-            if run_row is None:
-                run_row = await conn.fetchrow(
-                    '''
-                    SELECT source_run_id
-                      FROM v3_source.source_run
-                     WHERE source_id = $1 AND idempotency_key = $2
-                    ''',
-                    source_id,
-                    idempotency_key,
-                )
-            source_run_id = run_row['source_run_id']
-
-            # (4) The account-owned import receipt row.
-            await conn.fetchrow(
-                '''
-                INSERT INTO v3_private.private_import (
-                    private_import_id, owner_account_id, owner_commander_id,
-                    source_run_id, import_kind, import_state
-                ) VALUES (
-                    $1, $2, $3, $4, 'journal_import_v1', 'READY'
-                )
-                RETURNING private_import_id
-                ''',
-                private_import_id,
-                account_id,
-                owner_commander_id,
-                source_run_id,
-            )
-
-            # (5) Per-file admission: content hash is the level-1 dedupe key.
-            # admitted_file_ids keys on content_sha256 (NOT the file name):
-            # two same-named files in one request then attribute their
-            # events to the correct journal_import_file row (the review's
-            # provenance fix — name-keying was last-wins).
-            admitted_file_ids: dict[bytes, uuid.UUID] = {}
-            for item in files:
-                content_sha = _hash_bytes(item.get('content_sha256'), field='content_sha256')
+            # (5) Per-file admission: content hash is the level-1 dedupe key,
+            # NOT the file name.
+            for item in fresh:
+                content_sha = _content_sha(item)
                 file_row = await conn.fetchrow(
                     '''
                     INSERT INTO v3_private.journal_import_file (
@@ -480,16 +663,7 @@ async def import_journal_batch(
                     counts = replace(counts, files_skipped=counts.files_skipped + 1)
                 else:
                     counts = replace(counts, files_admitted=counts.files_admitted + 1)
-                    admitted_file_ids[content_sha] = file_row['journal_file_id']
-            # Events carry only the source FILE NAME, so a name -> content
-            # sha map bridges the two key spaces (names unique in practice;
-            # content sha is the ambiguity-free admission key).
-            file_sha_by_name = {
-                str(item.get('name') or ''): _hash_bytes(
-                    item.get('content_sha256'), field='content_sha256',
-                )
-                for item in files
-            }
+                    homes[content_sha] = (file_row['journal_file_id'], private_import_id, source_run_id)
 
             # (6) Per event: server re-strip (defense-in-depth), semantic
             # identity, then chunked batched inserts on the level-2 dedupe
@@ -497,13 +671,10 @@ async def import_journal_batch(
             prepared: list[dict] = []
             for event in events:
                 content_sha = file_sha_by_name.get(str(event.get('source_file') or ''))
-                journal_file_id = (
-                    admitted_file_ids.get(content_sha)
-                    if content_sha is not None else None
-                )
-                if journal_file_id is None:
-                    # Events from skipped/unknown files are not processed.
+                if content_sha not in homes:
+                    # Events of a file that is not in the request's list.
                     continue
+                journal_file_id, import_id, run_id = homes[content_sha]
                 event_type = str(event['event_type'])
                 payload = dict(event.get('payload') or {})
                 stripped, n_removed = strip_payload(event_type, payload)
@@ -522,18 +693,6 @@ async def import_journal_batch(
                     record_hash,
                     event_timestamp=_normalize_ts(event.get('event_timestamp'), required=True),
                 )
-                if owner_commander_id is not None and event_type in OBSERVATION_HISTORY_EVENTS:
-                    # Verified imports retain distinct scan observations for
-                    # freshness reconciliation. Replaying the same observation
-                    # remains idempotent; a later scan must not be discarded as
-                    # if it were the earlier scan merely because BodyID matches.
-                    # Docked follows the same rule: a later docking at the
-                    # same station is a new before/after observation of its
-                    # economy mix and services, not a duplicate of the first.
-                    event_key['RecordHash'] = record_hash.hex()
-                    event_key['ObservedAt'] = _normalize_ts(
-                        event.get('event_timestamp'), required=True,
-                    ).isoformat()
                 counts = replace(
                     counts,
                     privacy_stripped_fields=counts.privacy_stripped_fields + n_removed,
@@ -542,9 +701,9 @@ async def import_journal_batch(
                     'journal_event_id': uuid.uuid4(),
                     'owner_account_id': account_id,
                     'owner_commander_id': owner_commander_id,
-                    'private_import_id': private_import_id,
+                    'private_import_id': import_id,
                     'journal_file_id': journal_file_id,
-                    'source_run_id': source_run_id,
+                    'source_run_id': run_id,
                     'event_type': event_type,
                     'event_key': event_key,
                     'event_payload': stripped,
@@ -553,14 +712,23 @@ async def import_journal_batch(
                     'source_offset': int(event.get('source_offset') or 0),
                 })
 
-            inserted = 0
+            if owner_commander_id is not None:
+                await _key_by_observation(
+                    conn, account_id=account_id, commander_id=owner_commander_id, rows=prepared,
+                )
+
+            inserted = filled = 0
             for start in range(0, len(prepared), EVENT_INSERT_CHUNK_SIZE):
                 chunk = prepared[start:start + EVENT_INSERT_CHUNK_SIZE]
-                inserted += await _insert_event_chunk(conn, chunk=chunk)
+                added, completed = await _insert_event_chunk(conn, chunk=chunk)
+                inserted += added
+                filled += completed
+            check_the_daily_limit(inserted)
             counts = replace(
                 counts,
                 events_inserted=counts.events_inserted + inserted,
                 duplicates_skipped=counts.duplicates_skipped + (len(prepared) - inserted),
+                events_filled=filled,
             )
 
-    return private_import_id, counts
+    return sorted({import_id for _, import_id, _ in homes.values()}), counts

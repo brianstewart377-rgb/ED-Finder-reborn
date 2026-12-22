@@ -1,4 +1,5 @@
 import { webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { EVENT_PAYLOAD_FIELDS, parseJournalFilesStreaming } from './journalParser';
 
@@ -117,6 +118,30 @@ describe('V3 journal parser extensions', () => {
       { files_processed: 1, files_total: 2, events_parsed: 1 },
       { files_processed: 2, files_total: 2, events_parsed: 2 },
     ]);
+  });
+
+  it('keeps who was there first, and never makes up what a line does not say', async () => {
+    // Lines the game wrote (tests/fixtures/eddn_bodies and tests/fixtures/journal).
+    const lines = ['eddn_bodies', 'journal'].flatMap((folder) =>
+      readFileSync(`tests/fixtures/${folder}/eddi-journal-samples.jsonl`, 'utf8').trim().split('\n'));
+    const read = async (rows: string[]) => {
+      const { observations } = await parseJournalFilesStreaming([streamingFile(rows.join('\r\n'), 'Journal.real.log')]);
+      return (type: string) => observations.filter((row) => row.event_type === type).map((row) => row.payload);
+    };
+    const real = await read(lines);
+    expect(real('Scan')[0]).toMatchObject({ WasDiscovered: true, WasMapped: false, TidalLock: true });
+    expect(real('Scan')[0]).not.toHaveProperty('WasFootfalled');
+    expect(real('ScanOrganic').map((row) => row.WasLogged)).toEqual([undefined, false, undefined, undefined]);
+    expect(real('SellExplorationData')[0]?.TotalEarnings).toBe(65018);
+    expect(real('CodexEntry').some((row) => row.IsNewEntry === true)).toBe(true);
+
+    // The real scan with WasFootfalled PUT ON IT: no real line that has it is
+    // at hand (tests/fixtures/journal/README.md).
+    const scan = lines.find((row) => row.includes('"event":"Scan"'))!;
+    for (const walked of [true, false]) {
+      const changed = await read([scan.replace('"WasMapped":false', `"WasMapped":false, "WasFootfalled":${walked}`)]);
+      expect(changed('Scan')[0]?.WasFootfalled).toBe(walked);
+    }
   });
 
   it('client allowlist parity: exported events can carry the system name the sanitizer requires', () => {

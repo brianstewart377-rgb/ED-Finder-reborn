@@ -11,6 +11,7 @@ import { tick } from 'svelte';
 import * as api from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { JOURNAL_PARSER_VERSION } from '@ed-finder/planner-core/journal';
 import { streamJournals } from '$lib/journal/parse';
 import {
   uploadJournalBatches,
@@ -26,6 +27,7 @@ vi.mock('$lib/api/client', () => ({
   getGalaxyContributions: vi.fn(),
   withdrawGalaxyContribution: vi.fn(),
   getGalaxyImpact: vi.fn(),
+  getFilesToSendAgain: vi.fn(),
 }));
 vi.mock('$lib/journal/parse', () => ({ streamJournals: vi.fn() }));
 vi.mock('$lib/journal/uploader', () => ({ uploadJournalBatches: vi.fn() }));
@@ -41,6 +43,7 @@ const saved: api.V3VerifiedImportReceipt = {
   files_skipped: 0,
   events_inserted: 2,
   duplicates_skipped: 0,
+  events_filled: 0,
   held_files: [{ name: 'another.log', reason: 'commander_not_linked' }],
 };
 
@@ -103,6 +106,7 @@ describe('private journal import and explicit sharing', () => {
       },
     ]);
     vi.mocked(api.getGalaxyContributions).mockResolvedValue([]);
+    vi.mocked(api.getFilesToSendAgain).mockResolvedValue(0);
     vi.mocked(api.importVerifiedJournals).mockResolvedValue(saved);
     vi.mocked(api.offerGalaxyFacts).mockResolvedValue({
       new_offers: 1,
@@ -296,6 +300,56 @@ describe('private journal import and explicit sharing', () => {
     },
   );
 
+  it('asks for old journals once more, says what they gained, and then stops asking', async () => {
+    vi.mocked(api.getFilesToSendAgain)
+      .mockResolvedValueOnce(1312)
+      .mockResolvedValueOnce(0);
+    mockUpload(
+      result({
+        receipt: {
+          ...saved,
+          events_inserted: 0,
+          files_admitted: 0,
+          files_skipped: 1312,
+          events_filled: 90,
+        },
+      }),
+      [{ shas: [hash], importIds: ['original-import'] }],
+    );
+    render(JournalAccountPanel);
+    await screen.findByText(/send your 1,312 older files once more/);
+    await selectFile();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Import journals' }),
+    );
+    await screen.findByText(/90 older events filled in/);
+    await waitFor(() =>
+      expect(screen.queryByText(/once more/)).not.toBeInTheDocument(),
+    );
+    expect(vi.mocked(uploadJournalBatches).mock.calls[0][2].parserVersion).toBe(
+      JOURNAL_PARSER_VERSION,
+    );
+  });
+
+  it('asks for one old file as one', async () => {
+    vi.mocked(api.getFilesToSendAgain).mockResolvedValue(1);
+    render(JournalAccountPanel);
+    await screen.findByText(/send your older file once more/);
+  });
+
+  it.each([
+    ['there is nothing to add', () => Promise.resolve(0)],
+    ['it cannot be asked', () => Promise.reject(new Error('offline'))],
+  ])('says nothing of old journals when %s', async (_why, answer) => {
+    vi.mocked(api.getFilesToSendAgain).mockImplementation(answer);
+    render(JournalAccountPanel);
+    await screen.findByText(/F123/);
+    expect(api.getFilesToSendAgain).toHaveBeenCalledOnce();
+    expect(screen.queryByText(/once more/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/filled in/)).not.toBeInTheDocument();
+  });
+
   it('reports a batch that needs a retry without losing saved work', async () => {
     mockUpload(
       result({
@@ -322,6 +376,7 @@ describe('private journal import and explicit sharing', () => {
           files_skipped: 0,
           events_inserted: 0,
           duplicates_skipped: 0,
+          events_filled: 0,
           held_files: [],
         },
         committedShas: [],

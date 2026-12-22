@@ -20,7 +20,7 @@ import math
 from typing import Annotated, Any, Literal
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
@@ -50,6 +50,9 @@ class V3JournalFileRef(V1Model):
     event_count: int = Field(ge=0, le=MAX_FILE_EVENT_COUNT)
     first_event_at: datetime | None = None
     last_event_at: datetime | None = None
+    # False when this is not all of the file: more of it follows, or an
+    # earlier part of it did not get through.
+    complete: bool = True
 
     @field_validator("first_event_at", "last_event_at", mode="before")
     @classmethod
@@ -109,6 +112,8 @@ class V3VerifiedImportReceipt(V1Model):
     files_skipped: int
     events_inserted: int
     duplicates_skipped: int
+    # Lines the site already had, to which this sending added something.
+    events_filled: int
     held_files: list[V3HeldJournalFile]
 
 
@@ -120,6 +125,32 @@ class V3JournalSummaryResponse(V1Model):
     last_imported_at: str | None
     event_counts: dict[str, int]
     imported_files: int
+
+
+class JournalSendAgain(V1Model):
+    # Files kept by an older reader, which would add something if sent again.
+    files: int = Field(ge=0)
+
+
+class JournalBodyFact(V1Model):
+    # How it stood when the member scanned the body (journal/firsts.py).
+    state: Literal["already", "first", "nobody_yet"]
+    scanned_at: str
+
+
+class JournalBodyFirsts(V1Model):
+    frontier_body_id: str
+    body_name: str | None
+    # None is "not known", never "no".
+    discovered: JournalBodyFact | None
+    mapped: JournalBodyFact | None
+    walked: JournalBodyFact | None
+
+
+class JournalSystemFirsts(V1Model):
+    system_id64: str
+    # Only the bodies the member's journals mention.
+    bodies: list[JournalBodyFirsts]
 
 
 class GalaxyImpactSummary(V1Model):
@@ -233,7 +264,7 @@ async def create_verified_journal_import(
             for row in ownership if row.reason is not None]
     result = V3VerifiedImportReceipt(
         import_ids=[], files_admitted=0, files_skipped=0,
-        events_inserted=0, duplicates_skipped=0, held_files=held,
+        events_inserted=0, duplicates_skipped=0, events_filled=0, held_files=held,
     )
     # Each commander group commits independently. If a later global failure
     # interrupts the response, retrying the original selection is file/event
@@ -245,11 +276,10 @@ async def create_verified_journal_import(
         async with pool.acquire() as conn, conn.transaction():
             # Receipt recovery and admission share the store's account lock.
             await conn.execute('SELECT pg_advisory_xact_lock(hashtext($1::text)::bigint)', str(user.account_id))
-            # Recover original receipts on retries, scoped to the selected hashes.
             # Historical unassigned events are held; a prior account-level file hash
             # is not evidence that its events belong to this verified commander.
             existing = await conn.fetch(
-                '''SELECT f.content_sha256, f.private_import_id,
+                '''SELECT f.content_sha256,
                           EXISTS (SELECT 1 FROM v3_private.journal_file_event occurrence
                                    WHERE occurrence.journal_file_id=f.journal_file_id) AS has_events,
                           EXISTS (SELECT 1 FROM v3_private.journal_file_event occurrence
@@ -263,25 +293,22 @@ async def create_verified_journal_import(
                 commander['commander_id'],
             )
             by_hash = {bytes(row['content_sha256']).hex(): row for row in existing}
-            retry_ids = set()
             for item in files:
                 if item['name'] not in accepted:
                     continue
                 prior = by_hash.get(item['content_sha256'])
                 if prior is None:
                     continue
-                accepted.discard(item['name'])
+                # Any other file the site has goes on to the store, which adds
+                # what is missing from it and changes nothing else.
                 if prior['unverified'] or not prior['has_events']:
+                    accepted.discard(item['name'])
                     result.held_files.append(V3HeldJournalFile(name=item['name'], reason='previous_import_needs_ownership_review'))
-                else:
-                    result.files_skipped += 1
-                    retry_ids.add(str(prior['private_import_id']))
-            result.import_ids.extend(sorted(retry_ids))
             if not accepted:
                 continue
             store = _store()
             try:
-                import_id, counts = await store.import_journal_batch(
+                import_ids, counts = await store.import_journal_batch(
                     pool, account_id=user.account_id, commander_id=commander['commander_id'],
                     commander_fid=fid, connection=conn,
                     parser_version=body.parser_version,
@@ -296,11 +323,12 @@ async def create_verified_journal_import(
                     V3HeldJournalFile(name=name, reason='validation_failed') for name in sorted(accepted)
                 )
                 continue
-            result.import_ids.append(str(import_id))
+            result.import_ids.extend(str(import_id) for import_id in import_ids)
             result.files_admitted += counts.files_admitted
             result.files_skipped += counts.files_skipped
             result.events_inserted += counts.events_inserted
             result.duplicates_skipped += counts.duplicates_skipped
+            result.events_filled += counts.events_filled
             labels = []
             for event in events:
                 if event['source_file'] not in accepted or event['event_type'] not in ('Commander', 'LoadGame'):
@@ -343,6 +371,52 @@ async def get_journal_galaxy_impact(
             headers={'Cache-Control': 'private, no-store'},
         ) from exc
     return GalaxyImpactSummary(**counts)
+
+
+@router.get('/send-again', response_model=JournalSendAgain, operation_id='getJournalFilesToSendAgain')
+@limiter.limit('60/minute')
+async def get_journal_files_to_send_again(
+    request: Request,
+    response: Response,
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> JournalSendAgain:
+    from edfinder_api.journal.send_again import files_to_send_again
+
+    user = await _require_user(request)
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        return JournalSendAgain(files=await files_to_send_again(pool, user.account_id))
+    except (TimeoutError, asyncpg.QueryCanceledError) as exc:
+        raise HTTPException(
+            503, 'Your journal files could not be checked right now. Please try again.',
+            headers={'Cache-Control': 'private, no-store'},
+        ) from exc
+
+
+@router.get('/systems/{system_id64}/firsts', response_model=JournalSystemFirsts,
+            operation_id='getJournalSystemFirsts')
+@limiter.limit('120/minute')
+async def get_journal_system_firsts(
+    request: Request,
+    response: Response,
+    system_id64: Annotated[str, Path(pattern=r'^(0|[1-9][0-9]{0,19})$')],
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> JournalSystemFirsts:
+    """What the signed-in account's own journals say of who had discovered,
+    mapped and walked on each body of one system."""
+    from edfinder_api.journal.firsts import system_firsts
+
+    user = await _require_user(request)
+    response.headers['Cache-Control'] = 'private, no-store'
+    try:
+        bodies = await system_firsts(pool, user.account_id, system_id64)
+    except (TimeoutError, asyncpg.QueryCanceledError) as exc:
+        raise HTTPException(
+            503, 'Your journals could not be read right now. Please try again.',
+            headers={'Cache-Control': 'private, no-store'},
+        ) from exc
+    return JournalSystemFirsts(
+        system_id64=system_id64, bodies=[JournalBodyFirsts(**body) for body in bodies])
 
 
 @router.get('/travel-heatmap', response_model=V3TravelHeatmapResponse,

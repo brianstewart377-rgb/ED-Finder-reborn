@@ -12,7 +12,9 @@ import {
 import type { V3JournalImportRequest } from './generated';
 import {
   createVerifiedJournalImport,
+  getJournalFilesToSendAgain,
   getJournalGalaxyImpact,
+  getJournalSystemFirsts,
   getV3JournalSummary,
   listJournalGalaxyContributions,
   listVerifiedCommanders,
@@ -36,6 +38,20 @@ export const importVerifiedJournals = async (
 ) =>
   (await createVerifiedJournalImport({ body, throwOnError: true, signal }))
     .data;
+
+/** How many of the account's files would add something if sent once more. */
+export const getFilesToSendAgain = async (signal?: AbortSignal) =>
+  (await getJournalFilesToSendAgain({ throwOnError: true, signal })).data.files;
+
+/** What the account's own journals say of who was at each body first. */
+export const getSystemFirsts = async (id64: string, signal?: AbortSignal) =>
+  (
+    await getJournalSystemFirsts({
+      path: { system_id64: id64 },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 export const offerGalaxyFacts = async (
   importId: string,

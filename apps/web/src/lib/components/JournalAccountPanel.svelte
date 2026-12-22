@@ -6,6 +6,7 @@
   import { queryKeys } from '$lib/api/query';
   import GalaxyImpactPanel from './GalaxyImpactPanel.svelte';
   import {
+    getFilesToSendAgain,
     getVerifiedCommanders,
     importVerifiedJournals,
     offerGalaxyFacts,
@@ -15,6 +16,7 @@
     type V3VerifiedImportReceipt,
     type ContributionRow,
   } from '$lib/api/client';
+  import { JOURNAL_PARSER_VERSION } from '@ed-finder/planner-core/journal';
   import { streamJournals } from '$lib/journal/parse';
   import {
     uploadJournalBatches,
@@ -31,6 +33,7 @@
   let warnings = $state<Array<{ name: string; reason: string }>>([]);
   let heldSummary = $state('');
   let contributions = $state<ContributionRow[]>([]);
+  let filesToSendAgain = $state(0);
   let page = $state(0);
   let sharingPending = $state<Array<{ id: string; hashes: string[] }>>([]);
   const lifetime = new AbortController();
@@ -126,6 +129,16 @@
     }
   }
 
+  /** Only a reminder: if it cannot be asked, nothing is said. */
+  async function checkOldJournals(): Promise<void> {
+    try {
+      const files = await getFilesToSendAgain(lifetime.signal);
+      if (!lifetime.signal.aborted) filesToSendAgain = files;
+    } catch {
+      // Left as it was.
+    }
+  }
+
   async function shareSavedImports() {
     if (!sharingPending.length) return;
     busy = true;
@@ -191,7 +204,7 @@
         streamJournals(Array.from(selected), operation.signal),
         importVerifiedJournals,
         {
-          parserVersion: 'journal-import-worker-v3',
+          parserVersion: JOURNAL_PARSER_VERSION,
           signal: operation.signal,
           onProgress: (progress) => {
             if (!lifetime.signal.aborted)
@@ -239,7 +252,12 @@
     } finally {
       if (!lifetime.signal.aborted) busy = false;
       operation = null;
+      if (committed.length && !lifetime.signal.aborted) void checkOldJournals();
       if (committed.length && importingAccountId) {
+        // What the journals say of who was first, on the System page.
+        void queryClient.invalidateQueries({
+          queryKey: [...queryKeys.auth(), importingAccountId, 'journal-firsts'],
+        });
         void queryClient.invalidateQueries({
           queryKey: queryKeys.galaxyImpact(importingAccountId),
         });
@@ -281,6 +299,7 @@
   }
   onMount(() => {
     void refresh();
+    void checkOldJournals();
   });
   onDestroy(() => {
     lifetime.abort();
@@ -312,6 +331,15 @@
     Files from unlinked commanders are held for review while your valid files
     continue. Files with multiple commanders are held intact.
   </p>
+  {#if filesToSendAgain > 0}
+    <p class="journal-send-again">
+      ED-Finder now keeps more from each journal, such as whether anyone had
+      walked on a body before you: send your {filesToSendAgain === 1
+        ? 'older file'
+        : `${filesToSendAgain.toLocaleString('en-GB')} older files`} once more to
+      add it.
+    </p>
+  {/if}
   <div class="journal-file-select">
     <input
       id="journal-files"
@@ -378,6 +406,7 @@
     <p>
       {receipt.events_inserted} events saved · {receipt.duplicates_skipped} duplicate
       events · {receipt.files_skipped} previously imported files
+      {#if receipt.events_filled}· {receipt.events_filled} older events filled in{/if}
     </p>
     <ul>
       {#each receipt.held_files as file, index (index)}<li>
@@ -441,6 +470,11 @@
     cursor: pointer;
     font-size: 1.25rem;
     font-weight: 700;
+  }
+  .journal-send-again {
+    margin-bottom: 0.75rem;
+    padding-left: 0.75rem;
+    border-left: 2px solid var(--neon);
   }
   .journal-file-select {
     display: flex;

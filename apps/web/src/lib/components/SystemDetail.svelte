@@ -4,12 +4,14 @@
   import {
     ApiError,
     getSystem,
+    getSystemFirsts,
     listV3PlanBodies,
     type SystemDetailBody,
     type SystemDetailRing,
     type SystemDetailStation,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import { auth } from '$lib/auth/auth';
   import type { Id64 } from '$lib/domain/id64';
   import {
     bodyTypeLabel,
@@ -25,6 +27,12 @@
     placedInWords,
     stationInWords,
   } from '$lib/system-map/words';
+  import {
+    firstsInWords,
+    firstsMark,
+    firstsOf,
+    NOT_IN_JOURNALS,
+  } from './journal-firsts';
   import { INSPECT_TABS, type InspectTab } from './inspect-tabs';
   import SystemEconomies from './SystemEconomies.svelte';
   import SourcesFreshness from './SourcesFreshness.svelte';
@@ -255,6 +263,24 @@
     enabled: tab === 'bodies',
     retry: false,
   }));
+  // Who was at each body first, by the signed-in member's own journals. Asked
+  // for with the Bodies tab; signed out, or if it fails, nothing is said.
+  const accountId = $derived(
+    $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
+  );
+  const journalFirsts = createQuery(() => ({
+    queryKey: queryKeys.journalFirsts(accountId ?? '', id64),
+    queryFn: ({ signal }) => getSystemFirsts(String(id64), signal),
+    enabled: tab === 'bodies' && accountId !== null,
+    retry: false,
+  }));
+  const firsts = $derived(
+    accountId !== null &&
+      !journalFirsts.isError &&
+      journalFirsts.data?.system_id64 === String(id64)
+      ? journalFirsts.data.bodies
+      : null,
+  );
   const mapTree = $derived.by(() => {
     const system = detail.data;
     if (!system || system.id64 !== id64) return null;
@@ -669,6 +695,21 @@
                           </div>
                         {/if}
                       {/if}
+                      {#if firsts}
+                        {@const own = firstsOf(firsts, selectedBody)}
+                        <div class="body-ring-list" data-journal-firsts>
+                          <dt>Your journals</dt>
+                          <dd>
+                            {#if own}
+                              {#each firstsInWords(own, selectedBody.isLandable) as sentence (sentence)}
+                                <p>{sentence}</p>
+                              {/each}
+                            {:else}
+                              <p>{NOT_IN_JOURNALS}</p>
+                            {/if}
+                          </dd>
+                        </div>
+                      {/if}
                       {#if selectedBody.rings.length > 0}
                         <div class="body-ring-list">
                           <dt>Rings, belts and hotspots</dt>
@@ -701,6 +742,8 @@
                 {/if}
                 <ol aria-label="System bodies">
                   {#each detail.data.bodies as body (body.bodyKey)}
+                    {@const own = firsts ? firstsOf(firsts, body) : null}
+                    {@const mark = own ? firstsMark(own) : null}
                     <li>
                       <button
                         type="button"
@@ -710,6 +753,7 @@
                       >
                         <strong>{body.name}</strong>
                         <span>{bodyClass(body)}</span>
+                        {#if mark}<span class="journal-mark">{mark}</span>{/if}
                       </button>
                     </li>
                   {/each}
@@ -926,5 +970,9 @@
     overflow: auto;
     margin: 0.5rem 0 0;
     padding-left: 1.25rem;
+  }
+  .journal-mark {
+    color: var(--text-muted);
+    white-space: normal;
   }
 </style>
