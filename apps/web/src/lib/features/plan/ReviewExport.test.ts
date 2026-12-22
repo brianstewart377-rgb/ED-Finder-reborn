@@ -68,6 +68,22 @@ function props() {
   };
 }
 
+/** The one line that all the bodies with missing facts are behind. */
+async function openMissing(words: string): Promise<void> {
+  const line = screen.getByText(words);
+  const fold = line.closest('details')!;
+  expect(fold.open).toBe(false);
+  await fireEvent.click(line);
+  expect(fold.open).toBe(true);
+}
+/** What is said of a body behind that line. */
+function missingRow(name: string): string {
+  return screen
+    .getByRole('button', { name })
+    .nextElementSibling!.textContent!.replace(/\s+/gu, ' ')
+    .trim();
+}
+
 describe('Review & export', () => {
   it('opens as a non-modal tool, focuses it, and returns focus on Close', async () => {
     const input = props();
@@ -126,13 +142,12 @@ describe('Review & export', () => {
       );
     }
 
-    const missing = screen.getByRole('button', {
-      name: 'Missing body data: Compact Test System A 2',
-    });
-    await fireEvent.click(missing);
+    await openMissing('1 body has facts that are not known');
+    await fireEvent.click(screen.getByRole('button', { name: 'A 2' }));
     expect(input.onbody).toHaveBeenLastCalledWith('3');
-    expect(screen.getByText('Missing inputs: atmosphere')).toBeVisible();
-    expect(screen.getByText('Atmosphere data is missing.')).toBeVisible();
+    expect(missingRow('A 2')).toMatch(
+      /^Not known: atmosphere\. Atmosphere data is missing\./,
+    );
 
     await fireEvent.click(
       screen.getByRole('button', {
@@ -336,25 +351,15 @@ describe('Review & export', () => {
       },
     ];
     render(ReviewExport, input);
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Missing body data: Compact Test System A 1',
-      }),
-    );
+    await openMissing('2 bodies have facts that are not known');
+    await fireEvent.click(screen.getByRole('button', { name: 'A 1' }));
     expect(input.onbody).toHaveBeenLastCalledWith('2');
+    expect(missingRow('A 1')).toBe('Not known: body kind.');
+    expect(screen.getByRole('button', { name: 'A 2' })).toBeVisible();
     expect(
-      screen.getByText('Body kind is unknown; no inherited own economies.'),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', {
-        name: 'Missing body data: Compact Test System A 2',
-      }),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('button', {
-        name: 'Missing body data: Compact Test System A',
-      }),
-    ).not.toBeInTheDocument();
+      [...document.querySelectorAll('[data-review-kind="missing-data"]')]
+        .length,
+    ).toBe(2);
   });
 
   it('explains unavailable body data and evaluation instead of implying the review is complete', () => {

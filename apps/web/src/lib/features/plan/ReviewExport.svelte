@@ -18,7 +18,11 @@
     surfaceSlotPrediction,
     type PlannerModel,
   } from './model';
-  import { locationLabel, type PlannerLocation } from './locations';
+  import {
+    locationLabel,
+    shortBodyName,
+    type PlannerLocation,
+  } from './locations';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS, restatesStatus, resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
@@ -155,9 +159,13 @@
   let tablist = $state<HTMLDivElement>();
   let unresolvedList = $state<HTMLDivElement>();
 
+  let missingOpen = $state(false);
+
   // Every time the pop-out is opened it starts on the Overview.
   $effect(() => {
-    if (!open) tab = 'overview';
+    if (open) return;
+    tab = 'overview';
+    missingOpen = false;
   });
 
   function activateTab(next: ReviewTab): void {
@@ -198,9 +206,15 @@
       tab = 'overview';
       await tick();
     }
-    unresolvedList
-      ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
-      ?.focus();
+    const first = unresolvedList?.querySelector<HTMLButtonElement>(
+      'button:not(:disabled)',
+    );
+    // The first may be inside the line that opens.
+    if (first?.closest('[data-review-missing]')) {
+      missingOpen = true;
+      await tick();
+    }
+    first?.focus();
   }
 
   const buildRows = $derived(
@@ -234,6 +248,28 @@
     }
   }
 
+  const INPUT_WORDS: Record<string, string> = {
+    is_landable: 'whether it can be landed on',
+    radius_km: 'radius',
+  };
+  /** What a body's notes say is not known, named once each; a note in other
+   * words is given as it is. */
+  function notKnown(
+    inputs: readonly string[],
+    messages: readonly string[],
+  ): { names: string[]; others: string[] } {
+    const names = inputs.map(
+      (input) => INPUT_WORDS[input] ?? input.replaceAll('_', ' '),
+    );
+    const others: string[] = [];
+    for (const message of messages) {
+      const fact = /^(.+?) (?:is|are) (?:unknown|missing);/u.exec(message)?.[1];
+      if (!fact) others.push(message);
+      else names.push(fact[0].toLowerCase() + fact.slice(1));
+    }
+    return { names: [...new Set(names)], others };
+  }
+
   function plural(count: number, one: string, many: string): string {
     return `${count} ${count === 1 ? one : many}`;
   }
@@ -250,8 +286,7 @@
   describedby="plan-review-description"
 >
   <p id="plan-review-description" class="plan-muted">
-    Review what needs attention in the plan and what is not known about the
-    system. Export a draft copy to keep in a file.
+    Check your plan, then save a copy.
   </p>
   {#if unresolvedCount > 0}
     <div class="review-banner" data-review-banner>
@@ -493,30 +528,51 @@
                 >
               </li>
             {/each}
-            {#each missingBodies as { location, notes } (location.body_ref)}
-              {@const reason = location.body?.prediction_reason
-                ? predictionReasonWords(location.body.prediction_reason)
-                : null}
-              <li>
-                <button
-                  type="button"
-                  data-review-kind="missing-data"
-                  disabled={!canNavigate}
-                  data-body-ref={location.body_ref}
-                  onclick={() => onbody(location.body_ref)}
-                  >Missing body data: {location.name}</button
-                >
-                {#if location.body?.missing_inputs?.length}<small
-                    >Missing inputs: {location.body.missing_inputs.join(
-                      ', ',
-                    )}</small
-                  >{/if}
-                {#if reason}<small>{reason}</small>{/if}
-                {#each notes as note, index (index)}<small class:stale
-                    >{note.message}</small
-                  >{/each}
-              </li>
-            {/each}
+            <!-- One line for all of them: a fact that is not known is a note,
+                 not a problem, and most systems have many. -->
+            {#if missingBodies.length}<li>
+                <details data-review-missing bind:open={missingOpen}>
+                  <summary
+                    >{plural(
+                      missingBodies.length,
+                      'body has facts',
+                      'bodies have facts',
+                    )} that are not known</summary
+                  >
+                  <p class="plan-muted">
+                    The figures are worked out without them.
+                  </p>
+                  <ul class="review-missing">
+                    {#each missingBodies as { location, notes } (location.body_ref)}
+                      {@const reason = location.body?.prediction_reason
+                        ? predictionReasonWords(location.body.prediction_reason)
+                        : null}
+                      {@const unknown = notKnown(
+                        location.body?.missing_inputs ?? [],
+                        notes.map((note) => note.message),
+                      )}
+                      <li>
+                        <button
+                          type="button"
+                          data-review-kind="missing-data"
+                          disabled={!canNavigate}
+                          data-body-ref={location.body_ref}
+                          title={location.name}
+                          onclick={() => onbody(location.body_ref)}
+                          >{shortBodyName(location.name, systemName)}</button
+                        >
+                        <span class:stale
+                          >{#if unknown.names.length}Not known: {unknown.names.join(
+                              ', ',
+                            )}.{/if}
+                          {unknown.others.join(' ')}
+                          {reason ?? ''}</span
+                        >
+                      </li>
+                    {/each}
+                  </ul>
+                </details>
+              </li>{/if}
             {#each predictions as location (location.body_ref)}
               <li>
                 <button
@@ -648,6 +704,25 @@
 </InspectPopout>
 
 <style>
+  .review-unresolved-list summary {
+    cursor: pointer;
+  }
+  .review-missing {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .review-unresolved-list .review-missing li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
   /* Each step or body a line is about, as a small button, as in the
      Summary's "Needs attention". */
   .review-pills {
