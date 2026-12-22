@@ -183,127 +183,131 @@
         >Close</button
       >
     </header>
-    {#if stale}<p class="muted">
-        Showing the results from before your last change.
-      </p>{/if}
-    {#if step && !economy}
-      <p class="result" class:stale class:blocked={step.result === 'BLOCKED'}>
-        {resultWords(step)}
-      </p>
-      {#if step.reasons.length > 0}
-        <ul class="reasons" class:stale aria-label="Reasons">
-          {#each step.reasons as reason, reasonIndex (reasonIndex)}
-            <li>{reasonText(reason)}</li>
-          {/each}
-        </ul>
-      {/if}
-      <table class:stale aria-label="Construction points for this step">
-        <thead>
-          <tr
-            ><th scope="col">Points</th><th scope="col">Tier 2</th><th
-              scope="col">Tier 3</th
-            ></tr
-          >
-        </thead>
-        <tbody>
-          <tr
-            ><th scope="row">Before</th><td>{step.t2_before}</td><td
-              >{step.t3_before}</td
-            ></tr
-          >
-          <tr
-            ><th scope="row">Cost</th><td>{step.cost_t2}</td><td
-              >{step.cost_t3}</td
-            ></tr
-          >
-          <tr
-            ><th scope="row">After</th><td>{step.t2_after}</td><td
-              >{step.t3_after}</td
-            ></tr
-          >
-          <tr
-            ><th scope="row">Earns</th><td>{step.reward_t2}</td><td
-              >{step.reward_t3}</td
-            ></tr
-          >
-        </tbody>
-      </table>
-      {#if finished}
-        <p class:stale data-why-later>
-          It earns {whenFinishedWords(finished)}. “Whole plan built” counts
-          these points already; this table does not yet.
+    <div class="why-body">
+      {#if stale}<p class="muted">
+          Showing the results from before your last change.
+        </p>{/if}
+      {#if step && !economy}
+        <p class="result" class:stale class:blocked={step.result === 'BLOCKED'}>
+          {resultWords(step)}
         </p>
-      {/if}
-      {#if step.counted_port_number !== null}
-        <p class:stale title={PORT_NUMBER_TITLE}>
-          {portNumberWords(step.counted_port_number)}
-        </p>
-      {/if}
-
-      {#if step.payers.length > 0}
-        <section class:stale aria-labelledby={`${id}-payers`}>
-          <h3 id={`${id}-payers`}>Payer suggestions</h3>
-          <p class="muted">
-            These suggestions come from the evaluation. A new build uses a free
-            suitable slot, or stays unplaced until you choose a location.
-          </p>
-          <ul class="payers">
-            {#each step.payers as facilityId (facilityId)}
-              {@const payer = facilities.find((item) => item.id === facilityId)}
-              {@const payerName = payer
-                ? facilityName(payer, facilities)
-                : facilityId}
-              <li>
-                <span>{payerName}</span>
-                <button
-                  type="button"
-                  disabled={!canInsert}
-                  aria-label={`Add ${payerName} before this step`}
-                  onclick={() => oninsert(facilityId)}
-                  >Add before this step</button
-                >
-              </li>
+        {#if step.reasons.length > 0}
+          <ul class="reasons" class:stale aria-label="Reasons">
+            {#each step.reasons as reason, reasonIndex (reasonIndex)}
+              <li>{reasonText(reason)}</li>
             {/each}
           </ul>
-          {#if !canInsert}
-            <p class="muted">
-              Adding a payer is unavailable while the evaluation is out of date,
-              before the Primary Port, or when the plan has 300 sites.
-            </p>
-          {/if}
-        </section>
-      {/if}
-    {/if}
-
-    <section class:stale aria-labelledby={`${id}-rules`}>
-      <h3 id={`${id}-rules`}>
-        Rules behind this {economy ? 'economy' : 'step'}
-      </h3>
-      <p class="muted">Rulebook: {evaluation.rulebook_release}</p>
-      {#each ruleIds as ruleId (ruleId)}
-        {@const rule = evaluation.explanations[ruleId]}
-        {#if rule}
-          <article class="rule">
-            <h4>{rule.id} · {rule.title}</h4>
-            <p class="rule-status">Status: {rule.status}</p>
-            <p>{rule.statement}</p>
-            <blockquote>{rule.quote}</blockquote>
-            <p class="muted">
-              {rule.page === null ? 'Page not supplied' : `Page ${rule.page}`}
-            </p>
-          </article>
-        {:else}
-          <p>{ruleId}: explanation not supplied by the evaluation.</p>
         {/if}
-      {/each}
-      {#if ruleIds.length === 0}
-        <p class="muted">
-          No rule explanations were returned for this {economy
-            ? 'economy'
-            : 'step'}.
-        </p>
+        <table class:stale aria-label="Construction points for this step">
+          <thead>
+            <tr
+              ><th scope="col">Points</th><th scope="col">Tier 2</th><th
+                scope="col">Tier 3</th
+              ></tr
+            >
+          </thead>
+          <tbody>
+            <tr
+              ><th scope="row">Before</th><td>{step.t2_before}</td><td
+                >{step.t3_before}</td
+              ></tr
+            >
+            <tr
+              ><th scope="row">Cost</th><td>{step.cost_t2}</td><td
+                >{step.cost_t3}</td
+              ></tr
+            >
+            <tr
+              ><th scope="row">After</th><td>{step.t2_after}</td><td
+                >{step.t3_after}</td
+              ></tr
+            >
+            <tr
+              ><th scope="row">Earns</th><td>{step.reward_t2}</td><td
+                >{step.reward_t3}</td
+              ></tr
+            >
+          </tbody>
+        </table>
+        {#if finished}
+          <p class:stale data-why-later>
+            It earns {whenFinishedWords(finished)}. “Whole plan built” counts
+            these points already; this table does not yet.
+          </p>
+        {/if}
+        {#if step.counted_port_number !== null}
+          <p class:stale title={PORT_NUMBER_TITLE}>
+            {portNumberWords(step.counted_port_number)}
+          </p>
+        {/if}
+
+        {#if step.payers.length > 0}
+          <section class:stale aria-labelledby={`${id}-payers`}>
+            <h3 id={`${id}-payers`}>Payer suggestions</h3>
+            <p class="muted">
+              These suggestions come from the evaluation. A new build uses a
+              free suitable slot, or stays unplaced until you choose a location.
+            </p>
+            <ul class="payers">
+              {#each step.payers as facilityId (facilityId)}
+                {@const payer = facilities.find(
+                  (item) => item.id === facilityId,
+                )}
+                {@const payerName = payer
+                  ? facilityName(payer, facilities)
+                  : facilityId}
+                <li>
+                  <span>{payerName}</span>
+                  <button
+                    type="button"
+                    disabled={!canInsert}
+                    aria-label={`Add ${payerName} before this step`}
+                    onclick={() => oninsert(facilityId)}
+                    >Add before this step</button
+                  >
+                </li>
+              {/each}
+            </ul>
+            {#if !canInsert}
+              <p class="muted">
+                Adding a payer is unavailable while the evaluation is out of
+                date, before the Primary Port, or when the plan has 300 sites.
+              </p>
+            {/if}
+          </section>
+        {/if}
       {/if}
-    </section>
+
+      <section class:stale aria-labelledby={`${id}-rules`}>
+        <h3 id={`${id}-rules`}>
+          Rules behind this {economy ? 'economy' : 'step'}
+        </h3>
+        <p class="muted">Rulebook: {evaluation.rulebook_release}</p>
+        {#each ruleIds as ruleId (ruleId)}
+          {@const rule = evaluation.explanations[ruleId]}
+          {#if rule}
+            <article class="rule">
+              <h4>{rule.id} · {rule.title}</h4>
+              <p class="rule-status">Status: {rule.status}</p>
+              <p>{rule.statement}</p>
+              <blockquote>{rule.quote}</blockquote>
+              <p class="muted">
+                {rule.page === null ? 'Page not supplied' : `Page ${rule.page}`}
+              </p>
+            </article>
+          {:else}
+            <p>{ruleId}: explanation not supplied by the evaluation.</p>
+          {/if}
+        {/each}
+        {#if ruleIds.length === 0}
+          <p class="muted">
+            No rule explanations were returned for this {economy
+              ? 'economy'
+              : 'step'}.
+          </p>
+        {/if}
+      </section>
+    </div>
   </div>
 </div>
 
@@ -317,27 +321,49 @@
     background: color-mix(in srgb, var(--bg-void) 60%, transparent);
   }
   .why-drawer {
+    /* Dressed as the site's side panels are (SidePanel.svelte). */
     width: min(34rem, 100%);
     height: 100%;
     overflow-y: auto;
     overflow-wrap: anywhere;
-    padding: 1.25rem;
+    background: var(--side-face);
+    box-shadow: var(--shadow-side);
+  }
+  .why-body {
+    margin: 0.75rem;
+    padding: 0.25rem 1rem 1.5rem;
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius);
     background: var(--panel);
-    background-image: var(--panel-gloss);
-    box-shadow: var(--shadow-panel), var(--line-glow);
+    box-shadow: var(--shadow-well);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .why-drawer {
+      animation: why-in 200ms ease-out;
+    }
+  }
+  @keyframes why-in {
+    from {
+      transform: translateX(100%);
+    }
   }
   header {
+    --heading: var(--heading-on-plate);
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    padding: 0.85rem 1.25rem;
+    background: var(--plate-face);
+    box-shadow: var(--shadow-plate);
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
   }
   h2 {
-    margin: 0.5rem 0;
-    font-size: 1.35rem;
-    line-height: 1.35;
+    margin: 0.15rem 0 0;
+    font-size: 1.3rem;
+    line-height: 1.25;
   }
   h3 {
     margin: 0 0 0.75rem;
@@ -369,8 +395,9 @@
     font-weight: 650;
   }
   .blocked {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+    border-color: var(--alarm);
+    background: var(--hazard);
+    color: var(--text);
   }
   .reasons {
     padding-left: 1.25rem;
@@ -422,9 +449,7 @@
     padding: 0.85rem;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    background: var(--panel);
-    background-image: var(--panel-gloss);
-    box-shadow: var(--shadow-panel);
+    background: var(--row-face);
   }
   .rule p:last-child {
     margin-bottom: 0;

@@ -2,6 +2,7 @@ import type {
   EconomyItemV1,
   EconomyNoteV1,
   EconomyV1,
+  PlanFacilityV1,
   PortEconomyV1,
 } from '$lib/api';
 import { ratingEconomyLabel } from '$lib/components/system-detail-format';
@@ -134,6 +135,31 @@ export function strongestEconomies(economies: readonly EconomyV1[]): string[] {
   return economies
     .filter((economy) => Math.abs(economy.strength - top) <= 1e-9)
     .map((economy) => economy.name);
+}
+
+/**
+ * The economy a build is drawn in, with its words: a port's strongest, or the
+ * one a facility gives out. None when there is none. `economies` are the
+ * port's in the view the page shows.
+ */
+export function buildEconomy(
+  facility: PlanFacilityV1 | undefined,
+  economies: readonly EconomyV1[],
+): { name: string; label: string } | null {
+  if (facility?.is_port) {
+    const [first, ...level] = strongestEconomies(economies);
+    if (!first) return null;
+    return {
+      name: first,
+      label: `${economyWords(first)} economy${level.length ? `, level with ${level.map(economyWords).join(' and ')}` : ''}`,
+    };
+  }
+  return facility?.economy
+    ? {
+        name: facility.economy,
+        label: `${economyWords(facility.economy)} economy`,
+      }
+    : null;
 }
 
 /** One block of a port's thin bar: its economy, its width and its words. */

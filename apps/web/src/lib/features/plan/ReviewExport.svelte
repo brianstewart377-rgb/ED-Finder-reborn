@@ -704,6 +704,71 @@
 </InspectPopout>
 
 <style>
+  /* The points, large, as the Summary has them. */
+  .plan-totals {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin: 0.3rem 0 0.7rem;
+  }
+  .plan-totals > div {
+    padding: 0.5rem 0.75rem 0.6rem;
+    border: 1px solid var(--number-line);
+    border-radius: var(--radius);
+    background: var(--number-face);
+    box-shadow: var(--shadow-well);
+  }
+  .plan-totals dt {
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-weight: 700;
+  }
+  .plan-totals dd {
+    margin: 0;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 2.6rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-shadow: var(--number-glow);
+  }
+  .plan-totals .negative {
+    --number: var(--danger);
+    --number-glow: none;
+    text-decoration: none;
+  }
+  .plan-totals small {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  .next-port {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .next-port > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.3rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .next-port dt {
+    color: var(--text-muted);
+  }
+  .next-port dd {
+    margin: 0;
+    font-weight: 600;
+  }
+  .summary-results {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin: 0.7rem 0;
+    font-size: 0.85rem;
+  }
   .review-unresolved-list summary {
     cursor: pointer;
   }

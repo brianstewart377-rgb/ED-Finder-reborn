@@ -13,10 +13,14 @@
   } from '$lib/api';
   import type { HaulSite } from '$lib/api/client';
   import { asOf, tonnes } from '$lib/features/haul/haul';
+  import Badge from '$lib/components/kit/Badge.svelte';
+  import Gauge from '$lib/components/kit/Gauge.svelte';
+  import { bodyLook } from './body-colours';
   import DockedBuildIt from './DockedBuildIt.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import EconomyBar from './EconomyBar.svelte';
   import {
+    buildEconomy,
     economyColour,
     economyTotal,
     economyWords,
@@ -45,6 +49,7 @@
     type PlannerSite,
   } from './model';
   import PlanIcon from './PlanIcon.svelte';
+  import Planet from './Planet.svelte';
   import {
     blockedSteps,
     changedStats,
@@ -71,13 +76,7 @@
     STATUS_LABELS,
     siteCardTitle,
   } from './site-card';
-  import {
-    STAT_ROWS,
-    statBarPercent,
-    statDirection,
-    statScale,
-    type PlanStats,
-  } from './stats-presentation';
+  import { STAT_ROWS, statScale, type PlanStats } from './stats-presentation';
   import SnapshotBar from './SnapshotBar.svelte';
   import SnapshotChange from './SnapshotChange.svelte';
   import {
@@ -280,6 +279,24 @@
   const portEconomy = $derived(
     ports.find((port) => port.site_id === site.site_id),
   );
+  /** The economy it is drawn in on the page. */
+  const economy = $derived(
+    buildEconomy(facility, portEconomy?.economies ?? []),
+  );
+  /** "Tier 1, in orbit of body 3". */
+  const whereWords = $derived.by(() => {
+    const tier = facility ? `Tier ${facility.tier}, ` : '';
+    if (!location) return `${tier}not on a body yet`;
+    const place = site.slot_kind === 'surface' ? 'surface of' : 'orbiting';
+    const short = shortBodyName(location.name, systemName);
+    return `${tier}${place} ${
+      location.kind === 'belt'
+        ? short
+        : location.name === systemName
+          ? 'the star'
+          : `body ${short}`
+    }`;
+  });
   const nowEconomies = $derived(
     evaluation?.economies.now.find((port) => port.site_id === site.site_id)
       ?.economies ?? [],
@@ -537,6 +554,36 @@
       </h2>
     </div>{/if}
 
+  <!-- What it is, at a glance: where, how far along, and in which economy. -->
+  <div class="site-card-hero">
+    {#if location}<Planet
+        look={bodyLook(location)}
+        size={64}
+        ringed={location.has_rings}
+      />{/if}
+    <div>
+      <p class="site-card-marks">
+        <Badge
+          tone={site.status === 'complete'
+            ? 'good'
+            : site.status === 'building'
+              ? 'plain'
+              : 'quiet'}>{STATUS_LABELS[site.status]}</Badge
+        >
+        {#if blocked}<Badge tone="bad">{resultLabel.BLOCKED}</Badge>{/if}
+        {#if economy}<strong
+            class="site-card-economy"
+            title={economy.label}
+            style:--economy-colour={economyColour(economy.name)}
+            >{economyWords(economy.name)}</strong
+          >{/if}
+      </p>
+      <p>
+        {whereWords}
+      </p>
+    </div>
+  </div>
+
   <SnapshotBar
     {snapshot}
     {view}
@@ -645,7 +692,7 @@
         </select>
       </label>
     {/if}
-    <label class="site-card-field">
+    <label class="site-card-field half">
       <span class="site-card-label">Body</span>
       <select
         value={site.body_ref ?? ''}
@@ -667,7 +714,7 @@
           >{/each}
       </select>
     </label>
-    <label class="site-card-field">
+    <label class="site-card-field half">
       <span class="site-card-label">Status</span>
       <select
         bind:this={statusSelect}
@@ -796,30 +843,19 @@
         {#if pad}<p data-plan-site-pad>Largest pad: {pad.words}</p>{/if}
         {#if figures}
           {#if statRows.length}
-            <dl class="site-card-stats">
+            <div class="site-card-stats">
               {#each statRows as stat (stat.key)}
-                {@const value = figures[stat.key]}
-                {@const direction = statDirection(value)}
                 <div data-plan-site-stat={stat.key}>
-                  <dt>{stat.name}</dt>
-                  <dd>
-                    <span class="stat-track" aria-hidden="true"
-                      ><span class="stat-half minus"
-                        >{#if direction === 'minus'}<span
-                            class="stat-bar"
-                            style:width={`${statBarPercent(value, figureScale)}%`}
-                          ></span>{/if}</span
-                      ><span class="stat-half plus"
-                        >{#if direction === 'plus'}<span
-                            class="stat-bar"
-                            style:width={`${statBarPercent(value, figureScale)}%`}
-                          ></span>{/if}</span
-                      ></span
-                    ><span class="stat-value">{stat.value}</span>
-                  </dd>
+                  <Gauge
+                    kind="balance"
+                    value={figures[stat.key]}
+                    max={figureScale}
+                    text={stat.value}
+                    label={stat.name}
+                  />
                 </div>
               {/each}
-            </dl>
+            </div>
           {:else}
             <p class="plan-muted">Changes none of the system's stats.</p>
           {/if}
@@ -1039,6 +1075,26 @@
     gap: 0.6rem;
     font-size: 0.85rem;
   }
+  .site-card-hero {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    padding: 0.35rem 0.6rem 0.35rem 0.9rem;
+  }
+  .site-card-hero p {
+    margin: 0;
+  }
+  .site-card-hero .site-card-marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+  .site-card-economy {
+    color: var(--economy-colour);
+    font-size: 0.9rem;
+  }
   /* The step and the Primary Port mark beside Close, the name under them. */
   .site-card-head {
     display: grid;
@@ -1074,7 +1130,15 @@
   }
   .site-card-fields {
     display: grid;
-    gap: 0.45rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.6rem;
+  }
+  /* The body and the status share a line; everything else has its own. */
+  .site-card-fields > :global(*) {
+    grid-column: 1 / -1;
+  }
+  .site-card-fields > .half {
+    grid-column: auto;
   }
   .site-card-fields p {
     margin: 0;
@@ -1131,6 +1195,11 @@
     padding-top: 0.5rem;
     border-top: 1px solid var(--line);
   }
+  .site-card-part h3 {
+    font-family: var(--font-hud);
+    font-size: 1rem;
+    font-weight: 700;
+  }
   .site-card-part h3,
   .site-card-part h4,
   .site-card-part p {
@@ -1150,12 +1219,15 @@
     display: flex;
     justify-content: space-between;
     gap: 0.5rem;
+    padding: 0.3rem 0;
+    border-bottom: 1px solid var(--line);
   }
   .site-card-points dt {
     color: var(--text-muted);
   }
   .site-card-points dd {
     margin: 0;
+    font-weight: 600;
     text-align: right;
   }
   /* Red (.negative) only on the tier this step is short of, and how many
@@ -1190,63 +1262,12 @@
   .site-card-why {
     justify-self: start;
   }
-  /* What it adds: one row for each stat it changes, a bar that grows right
-     (plus) or left (minus) from the middle, as the Summary draws them. */
+  /* What it adds: a gauge for each stat it changes, on one scale. */
   .site-card-stats {
-    display: grid;
-    gap: 0.3rem;
-    margin: 0;
-  }
-  .site-card-stats > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 50%);
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-  }
-  .site-card-stats dt {
-    color: var(--text-muted);
-  }
-  .site-card-stats dd {
+    --gauge-size: 5.2rem;
     display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-  }
-  .stat-track {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 4rem;
-    height: 0.55rem;
-    border-radius: var(--radius-pill);
-    background: var(--panel-sunken);
-  }
-  .stat-half {
-    display: flex;
-    flex: 1 1 0;
-  }
-  .stat-half.minus {
-    justify-content: flex-end;
-  }
-  .stat-half.plus {
-    border-left: 1px solid var(--line-strong);
-  }
-  .stat-bar {
-    min-width: 2px;
-    height: 100%;
-  }
-  .minus .stat-bar {
-    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-    background: var(--danger);
-  }
-  .plus .stat-bar {
-    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-    background: var(--ok);
-  }
-  .stat-value {
-    min-width: 2.8rem;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.4rem;
   }
   .site-card-unlocks {
     display: grid;

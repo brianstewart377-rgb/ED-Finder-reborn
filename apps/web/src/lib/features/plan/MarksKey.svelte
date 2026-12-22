@@ -40,7 +40,7 @@
     [
       'BLOCKED',
       'Cross',
-      'It cannot be built at that step; its line is tinted, and Needs attention says why.',
+      'It cannot be built at that step; its tile is red with stripes, and Needs attention says why.',
     ],
     [
       'NEEDS_INFO',
@@ -51,23 +51,25 @@
 </script>
 
 <div class="plan-key">
-  <h3 class="key-group">On a body's line</h3>
+  <h3 class="key-group">On a body</h3>
   <dl>
     <div>
       <dt>+</dt>
       <dd>Add a build on that body</dd>
     </div>
     <div>
-      <dt><span aria-hidden="true">◌</span> 0/3</dt>
+      <dt>0/3</dt>
       <dd>
-        Orbital slots: used / total. Choose it to enter the total the game's
-        Architect Mode shows; until then the total is ?.
+        Orbital slots: used / total. They follow a dotted ring. Choose them to
+        enter the total the game's Architect Mode shows; until then the total is
+        ?.
       </dd>
     </div>
     <div>
-      <dt><span aria-hidden="true">◍</span> 0/2</dt>
+      <dt>0/2</dt>
       <dd>
-        Surface slots: used / total. – means none: the body is not landable.
+        Surface slots: used / total. They follow a globe. There are none where
+        the body is not landable.
       </dd>
     </div>
     <div>
@@ -120,12 +122,13 @@
     <div>
       <dt>
         <span class="key-box" aria-hidden="true"></span><span
-          class="plan-sr-only">Dashed box</span
+          class="plan-sr-only">Box with a dashed line</span
         >
       </dt>
       <dd>
-        The builds on the body: orbital builds first, then surface builds on the
-        shaded part.
+        The builds on the body: orbital builds over the dashed line, surface
+        builds under it. In Line, orbital builds stand over the body and surface
+        builds hang under it.
       </dd>
     </div>
     <!-- The colours take the key's whole width: there are many of them. -->
@@ -169,7 +172,7 @@
       </dd>
     </div>
   </dl>
-  <h3 class="key-group">On a build's line</h3>
+  <h3 class="key-group">On a build</h3>
   <dl>
     <div>
       <dt>2</dt>
@@ -222,9 +225,9 @@
         >
       </dt>
       <dd>
-        A build's economy: for a port, its strongest economy (Built so far or
-        Whole plan built, as the Summary shows); for a facility, the economy it
-        gives out.
+        A build's economy, in the colour of its tile: for a port, its strongest
+        economy (Built so far or Whole plan built, as the Summary shows); for a
+        facility, the economy it gives out.
         <ul class="key-colours" aria-label="Economy colours">
           {#each colours as { colour, names } (colour)}
             <li>
@@ -312,9 +315,13 @@
     display: inline-block;
     width: 1.6rem;
     height: 0.9rem;
-    border: 1px dashed var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: linear-gradient(transparent 50%, var(--panel-raised) 50%);
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: linear-gradient(
+      transparent calc(50% - 0.5px),
+      var(--line-strong) calc(50% - 0.5px) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
     vertical-align: -0.15rem;
   }
   .key-bar {

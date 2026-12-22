@@ -14,6 +14,8 @@
   import { facilityName } from './facility-names';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
+  import BigNumber from '$lib/components/kit/BigNumber.svelte';
+  import Gauge from '$lib/components/kit/Gauge.svelte';
   import PlanIcon from './PlanIcon.svelte';
   import SnapshotBar from './SnapshotBar.svelte';
   import SnapshotChange from './SnapshotChange.svelte';
@@ -26,13 +28,7 @@
     type Snapshots,
   } from './snapshots';
   import { signedPoints } from './header';
-  import {
-    STAT_ROWS,
-    signedStat,
-    statBarPercent,
-    statDirection,
-    statScale,
-  } from './stats-presentation';
+  import { STAT_ROWS, signedStat, statScale } from './stats-presentation';
   import {
     inGameProgress,
     inGameProgressText,
@@ -156,6 +152,12 @@
   const ports = $derived(
     then && evaluation ? mainPortShifts(then, evaluation) : null,
   );
+  /** From the count of blocked steps to what blocks them, further down. */
+  function toAttention(): void {
+    const title = document.getElementById('plan-attention-title');
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView?.({ block: 'start' });
+  }
   function takeSnapshot(): void {
     if (!evaluation) return;
     snapshots.setSystem({
@@ -197,16 +199,29 @@
   }
 </script>
 
-{#snippet tierPoints(tier: 2 | 3, value: number)}
-  <span class:negative={value < 0} data-summary-tier={tier}
-    >T{tier}
-    {signedPoints(value)}{#if value < 0}<span class="plan-sr-only"
-        >&nbsp;short</span
-      >{/if}</span
+<!-- The points left in a tier, how far they go towards its next port, and what
+     that port costs. Below nothing the figure is in the danger colour, and the
+     words say how short it is. -->
+{#snippet tierPoints(tier: 2 | 3, value: number, next: number)}
+  <div
+    class="tier"
+    class:negative={value < 0}
+    title={`Tier ${tier} points. The next Tier ${tier} port costs ${next}.`}
+    data-summary-tier={tier}
   >
-  {#if then}<SnapshotChange
-      change={figureChange(value, then.evaluation[view][`t${tier}`])}
-    />{/if}
+    <BigNumber
+      label={`T${tier}`}
+      {value}
+      format={signedPoints}
+      towards={next}
+      note={value < 0
+        ? `${-value} short. Next port ${next}`
+        : `Next port ${next}`}
+    />
+    {#if then}<SnapshotChange
+        change={figureChange(value, then.evaluation[view][`t${tier}`])}
+      />{/if}
+  </div>
 {/snippet}
 
 <svelte:element
@@ -219,11 +234,13 @@
   <div class="pane-heading">
     <!-- Focus comes here from "Skip to Summary"; a side panel has the word
          in its own bar. -->
-    {#if !inPanel}<h2 id="plan-summary-title" tabindex="-1">Summary</h2>{/if}
-    <!-- Which figures: the choice is in the command bar at the top. -->
-    <span class="summary-view" data-summary-view
-      >{view === 'now' ? 'Built so far' : 'Whole plan built'}</span
-    >
+    <div class="summary-name">
+      {#if !inPanel}<h2 id="plan-summary-title" tabindex="-1">Summary</h2>{/if}
+      <!-- Which figures: the choice is in the command bar at the top. -->
+      <span class="summary-view" data-summary-view
+        >{view === 'now' ? 'Built so far' : 'Whole plan built'}</span
+      >
+    </div>
     {#if model.sites.length || snapshots.system}<SnapshotBar
         snapshot={snapshots.system}
         {view}
@@ -252,43 +269,76 @@
     </p>{/if}
   <div class:stale={stale && !!evaluation}>
     {#if totals && evaluation}
-      <!-- One line for the points, as the title row shows them, so they stay
-           in view in this column when the title has scrolled away; then what
-           the next port of each tier costs. -->
-      <dl class="next-port summary-points">
-        <div data-summary-points>
-          <dt>Points</dt>
-          <dd>
-            {@render tierPoints(2, totals.t2)}
-            <span aria-hidden="true">·</span>
-            {@render tierPoints(3, totals.t3)}
-          </dd>
-        </div>
-        <div>
-          <dt>Next Tier 2 port cost</dt>
-          <dd>{evaluation.next_port_cost.t2} T2</dd>
-        </div>
-        <div>
-          <dt>Next Tier 3 port cost</dt>
-          <dd>{evaluation.next_port_cost.t3} T3</dd>
-        </div>
-      </dl>
+      <div class="summary-points" data-summary-points>
+        {@render tierPoints(2, totals.t2, evaluation.next_port_cost.t2)}
+        {@render tierPoints(3, totals.t3, evaluation.next_port_cost.t3)}
+      </div>
       <div class="summary-results">
-        <span><PlanIcon kind="OK" /> {evaluation.summary.OK} OK</span><span
-          ><PlanIcon kind="BLOCKED" />
-          {evaluation.summary.BLOCKED} Blocked</span
-        ><span
-          ><PlanIcon kind="NEEDS_INFO" />
-          {evaluation.summary.NEEDS_INFO} Needs info</span
+        <span class="fine"
+          ><strong>{evaluation.summary.OK}</strong>
+          <span><PlanIcon kind="OK" /> OK</span></span
+        >
+        {#if evaluation.summary.BLOCKED > 0}<button
+            type="button"
+            class="bad"
+            title="Go to what blocks them"
+            onclick={toAttention}
+            ><strong>{evaluation.summary.BLOCKED}</strong>
+            <span><PlanIcon kind="BLOCKED" /> Blocked</span></button
+          >{:else}<span
+            ><strong>0</strong>
+            <span><PlanIcon kind="BLOCKED" /> Blocked</span></span
+          >{/if}
+        <span
+          ><strong>{evaluation.summary.NEEDS_INFO}</strong>
+          <span><PlanIcon kind="NEEDS_INFO" /> Needs info</span></span
         >
       </div>
     {:else if model.sites.length}<p class="plan-empty">
         Construction points show here once the plan is worked out.
       </p>{/if}
   </div>
-  <!-- What the member may have to act on comes first, in view without
-       scrolling. -->
-  <h3 id="plan-attention-title">
+  {#if evaluation}<div class:stale>
+      {#if stats}<div class="plan-stats" data-plan-stats>
+          <h3>
+            <Term
+              label="System stats"
+              help={weightingOn
+                ? "All your builds added up, with the percentages applied. A build's own card shows its figures without them. Data by DaftMav."
+                : 'All your builds added up. Data by DaftMav.'}
+            />
+          </h3>
+          {#if weightingOn}<span
+              id="plan-weighting-mark"
+              class="experimental-mark"
+              ><Term
+                label="Experimental"
+                help={`${WEIGHTING_NOTE} Turn this off under About these figures.`}
+              /></span
+            >{/if}
+          <div class="gauges">
+            {#each STAT_ROWS as [key, label] (key)}
+              <div data-plan-stat={key}>
+                <Gauge
+                  kind="balance"
+                  value={stats[key]}
+                  max={scale}
+                  text={signedStat(stats[key])}
+                  {label}
+                />
+                {#if statsThen}<SnapshotChange
+                    change={figureChange(
+                      stats[key],
+                      statsThen[key],
+                      STAT_PLACES,
+                    )}
+                  />{/if}
+              </div>
+            {/each}
+          </div>
+        </div>{/if}
+    </div>{/if}
+  <h3 id="plan-attention-title" tabindex="-1">
     Needs attention ({attentionTotal})
     <SnapshotChange
       change={then ? figureChange(attentionTotal, then.attention) : null}
@@ -385,72 +435,6 @@
           >
         </li>{/each}
     </ul>{:else}<p class="plan-muted">No builds in progress.</p>{/if}
-  {#if evaluation}<div class:stale>
-      {#if stats}<div
-          class="plan-stats"
-          class:comparing={!!statsThen}
-          data-plan-stats
-        >
-          <h3>
-            <Term
-              label="System stats"
-              help={weightingOn
-                ? "All your builds added up, with the percentages applied. A build's own card shows its figures without them. Data by DaftMav."
-                : 'All your builds added up. Data by DaftMav.'}
-            />
-          </h3>
-          <dl>
-            {#each STAT_ROWS as [key, label] (key)}
-              {@const value = stats[key]}
-              {@const direction = statDirection(value)}
-              <div data-plan-stat={key}>
-                <dt>{label}</dt>
-                <dd>
-                  <span class="stat-track" aria-hidden="true"
-                    ><span class="stat-half minus"
-                      >{#if direction === 'minus'}<span
-                          class="stat-bar"
-                          style:width={`${statBarPercent(value, scale)}%`}
-                        ></span>{/if}</span
-                    ><span class="stat-half plus"
-                      >{#if direction === 'plus'}<span
-                          class="stat-bar"
-                          style:width={`${statBarPercent(value, scale)}%`}
-                        ></span>{/if}</span
-                    ></span
-                  ><span class="stat-value">{signedStat(value)}</span
-                  >{#if statsThen}<SnapshotChange
-                      change={figureChange(value, statsThen[key], STAT_PLACES)}
-                    />{/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
-          {#if weightedStats}<div class="stats-weighting">
-              <div class="stats-weighting-choice">
-                <label
-                  ><input
-                    type="checkbox"
-                    checked={weightingOn}
-                    aria-describedby="plan-weighting-mark plan-weighting-note"
-                    data-plan-stats-weighting
-                    onchange={(event) =>
-                      planStatsWeighting.set(
-                        event.currentTarget.checked ? 'on' : 'off',
-                      )}
-                  />
-                  <span
-                    >Apply the first-port bonus and later-build reduction</span
-                  ></label
-                >
-                <span id="plan-weighting-mark" class="experimental-mark"
-                  ><Term label="Experimental" help={WEIGHTING_NOTE} /></span
-                >
-              </div>
-              <span id="plan-weighting-note" hidden>{WEIGHTING_NOTE}</span>
-            </div>{/if}
-        </div>{/if}
-    </div>{/if}
   {#if ports}<div class:stale>
       <SnapshotPorts
         {...ports}
@@ -512,6 +496,27 @@
   {/if}
   {#if evaluation}<details class="summary-about">
       <summary>About these figures</summary>
+      <!-- A choice made once, kept in this browser: the word Experimental
+           beside System stats says while it is on. -->
+      {#if weightedStats}<div class="stats-weighting">
+          <div class="stats-weighting-choice">
+            <label
+              ><input
+                type="checkbox"
+                checked={weightingOn}
+                aria-describedby="plan-weighting-mark plan-weighting-note"
+                data-plan-stats-weighting
+                onchange={(event) =>
+                  planStatsWeighting.set(
+                    event.currentTarget.checked ? 'on' : 'off',
+                  )}
+              />
+              <span>Apply the first-port bonus and later-build reduction</span
+              ></label
+            >
+          </div>
+          <span id="plan-weighting-note" hidden>{WEIGHTING_NOTE}</span>
+        </div>{/if}
       <p class="plan-muted">
         Rules version <code>{evaluation.rulebook_release}</code>. System stats
         from Colonization Construction v3, by DaftMav. Population and the system
@@ -521,11 +526,105 @@
 </svelte:element>
 
 <style>
+  /* One thing after another, each under a thin line. */
   .summary-pane > h3 {
-    margin: 0.75rem 0 0.35rem;
+    margin: 0.65rem 0 0.35rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--line);
+    color: var(--text);
+    font-family: var(--font-hud);
+    font-size: 1rem;
+    font-weight: 700;
+    scroll-margin-top: 0.5rem;
+  }
+  .summary-pane > .pane-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    margin-bottom: 0.6rem;
+  }
+  .summary-name {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .summary-name h2 {
+    font-size: 1.3rem;
+    line-height: 1.1;
+  }
+  .pane-heading > :global(.snapshot-bar) {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  /* The two figures a plan turns on. */
+  .summary-points {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .tier {
+    position: relative;
+    display: grid;
+  }
+  .tier.negative {
+    --number: var(--danger);
+    --number-glow: none;
+    text-decoration: none;
+  }
+  .tier > :global(.snapshot-change) {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.7rem;
+  }
+  /* How the steps stand, each count over its word. */
+  .summary-results {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 0.6rem 0 0;
+    font-size: 0.7rem;
+  }
+  .summary-pane .summary-results > * {
+    display: grid;
+    justify-items: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0.1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--well-face);
+    color: var(--text-muted);
+    line-height: 1.2;
+  }
+  .summary-results strong {
+    color: var(--text);
+    font-family: var(--font-hud);
+    font-size: 1.3rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .summary-results > * > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+    white-space: nowrap;
+  }
+  .summary-results .fine strong {
+    color: var(--ok);
+  }
+  .summary-pane .summary-results .bad {
+    border-color: var(--alarm);
+    background: var(--hazard);
+    color: var(--text);
+    font-weight: 650;
+  }
+  .summary-pane .summary-results .bad:is(:hover, :focus-visible) {
+    box-shadow: 0 0 14px color-mix(in srgb, var(--alarm) 55%, transparent);
   }
   /* Needs attention: a warning mark, the problem in words, then a small
      button for each step or body it is about. */
+  .attention-list > .attention-line {
+    margin: 0.35rem 0;
+  }
   .attention-line {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -542,8 +641,8 @@
   .attention-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
-    margin: 0.3rem 0 0;
+    gap: 0.25rem;
+    margin: 0.25rem 0 0;
     padding: 0;
     list-style: none;
   }
@@ -551,13 +650,14 @@
     margin: 0;
   }
   /* Narrower than the page's other buttons, which fill the summary. */
-  .attention-pill {
+  .summary-pane .attention-pill {
+    --text-muted: var(--text-on-plate);
     display: inline-flex;
-    align-items: baseline;
+    align-items: center;
     gap: 0.3rem;
     width: auto;
-    min-height: 1.75rem;
-    padding: 0.15rem 0.55rem;
+    min-height: 1.6rem;
+    padding: 0.1rem 0.55rem;
     border-radius: var(--radius-pill);
     font-size: 0.8rem;
     line-height: 1.2;
@@ -575,98 +675,54 @@
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
-  /* System stats: one row each, a bar that grows right (plus) or left
-     (minus) from the middle, on one scale, and the signed figure. */
+  /* System stats: five instruments, three over two. */
   .plan-stats {
-    margin: 0.85rem 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    margin: 0.6rem 0 0;
+  }
+  .plan-stats > :not(h3, .experimental-mark) {
+    grid-column: 1 / -1;
   }
   .plan-stats h3 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.3rem;
+    font-family: var(--font-hud);
+    font-size: 1rem;
+    font-weight: 700;
   }
-  .plan-stats dl {
+  .gauges {
+    --gauge-size: 5rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.3rem 0.1rem;
+  }
+  .gauges > div {
     display: grid;
-    gap: 0.3rem;
-    margin: 0 0 0.4rem;
+    align-content: start;
+    justify-items: center;
+    width: 5.3rem;
   }
-  .plan-stats dl > div {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 50%);
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8rem;
+  /* The two under the three have room for their longer names on one line. */
+  .gauges > div:nth-child(n + 4) {
+    width: 7.6rem;
   }
-  .plan-stats dt {
-    color: var(--text-muted);
+  .gauges > div:nth-child(n + 4) :global(figure) {
+    grid-template-columns: 100%;
   }
-  .plan-stats dd {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-  }
-  .stat-track {
-    display: flex;
-    flex: 1 1 auto;
-    min-width: 4rem;
-    height: 0.55rem;
-    border-radius: var(--radius-pill);
-    background: var(--panel-sunken);
-  }
-  .stat-half {
-    display: flex;
-    flex: 1 1 0;
-  }
-  .stat-half.minus {
-    justify-content: flex-end;
-  }
-  .stat-half.plus {
-    border-left: 1px solid var(--line-strong);
-  }
-  .stat-bar {
-    min-width: 2px;
-    height: 100%;
-  }
-  .minus .stat-bar {
-    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-    background: var(--danger);
-  }
-  .plus .stat-bar {
-    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-    background: var(--ok);
-  }
-  .stat-value {
-    min-width: 2.8rem;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  /* Room for the change beside each figure: the bar gives way, and every
-     change takes the same room, so that the bars stay one length and can
-     still be compared. */
-  .comparing dl > div {
-    grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 57%);
-  }
-  .comparing .stat-track {
-    min-width: 1.5rem;
-  }
-  .comparing .stat-value {
-    flex: none;
-    min-width: 3.4rem;
-  }
-  .comparing dd :global(.snapshot-change) {
-    flex: none;
-    min-width: 3.2rem;
-    text-align: right;
+  .gauges > div:nth-child(n + 4) :global(figcaption) {
+    width: max-content;
   }
   /* The experimental weighting: a small choice under the figures it changes. */
   .stats-weighting {
-    margin: 0.5rem 0;
+    margin: 0.3rem 0 0;
   }
   .stats-weighting-choice {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.5rem;
-    margin-bottom: 0.2rem;
   }
   .stats-weighting label {
     display: flex;
@@ -700,6 +756,9 @@
   }
   .summary-extras h3 {
     margin: 0.85rem 0 0.4rem;
+    font-family: var(--font-hud);
+    font-size: 1rem;
+    font-weight: 700;
   }
   .summary-extras > p {
     margin: 0;
@@ -745,10 +804,6 @@
   }
   .summary-haul dd {
     margin: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  /* The points on one line, beside their name like the port costs under them. */
-  .summary-points dd {
     font-variant-numeric: tabular-nums;
   }
   /* Building now: one line for each build, its number and name, then its

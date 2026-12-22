@@ -1201,9 +1201,10 @@ export type Look = 'steel' | 'hud';
 export const lookCodec = rawStringCodec(
   (value) => value === 'steel' || value === 'hud',
 ) as Codec<Look>;
-/** Plan's System layout shown as the body tree or as a table of builds. */
+/** Plan's System layout shown as cards for the bodies, as planets on a
+ * line, or as a table of builds. */
 export const planSystemViewCodec = rawStringCodec(
-  (value) => value === 'bodies' || value === 'table',
+  (value) => value === 'bodies' || value === 'line' || value === 'table',
 );
 /** Whether Plan's body tree hides the bodies with no builds on them. */
 export const planHideEmptyBodiesCodec = rawStringCodec(

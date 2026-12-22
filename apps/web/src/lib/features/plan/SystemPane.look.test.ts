@@ -36,6 +36,7 @@ import {
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import { STATUS_LABELS } from './site-card';
+import { ECONOMY_COLOURS } from './economy-presentation';
 import MarksKey from './MarksKey.svelte';
 import SystemPane from './SystemPane.svelte';
 
@@ -84,18 +85,22 @@ function bodyRow(ref: string): HTMLElement {
   return document.querySelector<HTMLElement>(`[data-plan-body="${ref}"]`)!;
 }
 
-// SystemPane's own styles, as Svelte reads them.
-const source = readFileSync(
-  resolve(process.cwd(), 'src/lib/features/plan/SystemPane.svelte'),
-  'utf8',
-);
-const styles = parse(source, { modern: true }).css!;
+// SystemPane's own styles, and those of a build's tile, as Svelte reads them.
+function stylesOf(file: string) {
+  const source = readFileSync(
+    resolve(process.cwd(), `src/lib/features/plan/${file}`),
+    'utf8',
+  );
+  return { source, styles: parse(source, { modern: true }).css! };
+}
+const { source, styles } = stylesOf('SystemPane.svelte');
+const tileStyles = stylesOf('BuildTile.svelte');
 /** The declarations of a rule at the top of the styles (not in a @media). */
-function rule(selector: string): Record<string, string> {
-  const found = styles.children.find(
+function rule(selector: string, from = { source, styles }) {
+  const found = from.styles.children.find(
     (node): node is AST.CSS.Rule =>
       node.type === 'Rule' &&
-      source
+      from.source
         .slice(node.prelude.start, node.prelude.end)
         .replace(/\s+/g, ' ')
         .trim() === selector,
@@ -105,8 +110,10 @@ function rule(selector: string): Record<string, string> {
     found!.block.children.flatMap((node) =>
       node.type === 'Declaration' ? [[node.property, node.value]] : [],
     ),
-  );
+  ) as Record<string, string>;
 }
+/** The same, of a build's tile. */
+const tileRule = (selector: string) => rule(selector, tileStyles);
 /** Every rule anywhere in the styles, @media and @container included. */
 function everyRule(nodes = styles.children): AST.CSS.Rule[] {
   return nodes.flatMap((node) =>
@@ -208,8 +215,8 @@ describe('the controls stay in view while the bodies scroll', () => {
     expect(controls).toContainElement(
       screen.getByRole('group', { name: 'Filter bodies' }),
     );
-    // The key and the bodies scroll with the page.
-    expect(controls).not.toContainElement(
+    // The way to the key is with them; the bodies scroll with the page.
+    expect(controls).toContainElement(
       screen.getByRole('button', { name: 'What the marks mean' }),
     );
     expect(controls).not.toContainElement(
@@ -227,15 +234,16 @@ describe('the controls stay in view while the bodies scroll', () => {
           observe(element: Element) {
             watched.push(element);
           }
+          unobserve() {}
           disconnect() {}
         },
       );
       try {
         const root = document.documentElement;
         const { rerender } = render(SystemPane, props());
-        expect(watched).toEqual([
+        expect(watched).toContain(
           document.querySelector('[data-system-controls]'),
-        ]);
+        );
         expect(
           root.style.getPropertyValue('--plan-system-controls-height'),
         ).toMatch(/^\d+px$/);
@@ -323,22 +331,26 @@ describe('a build’s name shows how far along it is', () => {
   );
 
   it('sets planned names in italics in a quiet colour, builds being built in a warm one, demolished ones struck out, and finished ones as they are', () => {
-    const planned = rule(".plan-tile[data-status='planned'] .site-name");
+    const planned = tileRule(".plan-tile[data-status='planned'] .site-name");
     expect(planned['font-style']).toBe('italic');
     expect(planned.color).toBe('var(--text-muted)');
-    const building = rule(".plan-tile[data-status='building'] .site-name");
+    const building = tileRule(".plan-tile[data-status='building'] .site-name");
     expect(building.color).toBe('var(--warn)');
     expect(building['font-style']).toBeUndefined();
-    const demolished = rule(".plan-tile[data-status='demolished'] .site-name");
+    const demolished = tileRule(
+      ".plan-tile[data-status='demolished'] .site-name",
+    );
     expect(demolished['text-decoration']).toBe('line-through');
     // Planned and being built look different from each other and from
     // finished; finished has no rule of its own.
     expect(planned.color).not.toBe(building.color);
     expect(
-      everyRule().some((found) =>
-        source
-          .slice(found.prelude.start, found.prelude.end)
-          .includes("data-status='complete'"),
+      tileStyles.styles.children.some(
+        (found) =>
+          found.type === 'Rule' &&
+          /^\.plan-tile\[data-status='complete'\] \.site-name/.test(
+            tileStyles.source.slice(found.prelude.start, found.prelude.end),
+          ),
       ),
     ).toBe(false);
   });
@@ -380,41 +392,57 @@ describe('a build’s name shows how far along it is', () => {
           ),
         );
         expect(declared, status).toEqual(
-          rule(`.plan-tile[data-status='${status}'] .site-name`),
+          tileRule(`.plan-tile[data-status='${status}'] .site-name`),
         );
       }
     },
     HEAVY,
   );
 
-  // Small text needs 4.5 to 1 (WCAG AA) on every background a build's line
-  // can have: the panel and its lighter top, the shaded surface part of a
-  // box, a blocked line's orange tint and the chosen line's blue.
-  it('keeps each status colour readable on every background a build’s line can have', () => {
-    const panel = token('--panel');
-    const backgrounds = {
-      '--panel': panel,
-      '--panel-raised': token('--panel-raised'),
-      'the panel’s top': mix('#ffffff', panel, 0.1),
-      'a blocked line': mix(token('--accent'), panel, 0.1),
-      'the chosen line': mix(token('--neon'), panel, 0.16),
-      'the chosen surface line': mix(
-        token('--neon'),
-        token('--panel-raised'),
-        0.16,
-      ),
-    };
-    for (const status of ['planned', 'building', 'demolished']) {
-      const colour = rule(
-        `.plan-tile[data-status='${status}'] .site-name`,
-      ).color!.match(/^var\((--[\w-]+)\)$/)![1];
-      for (const [name, behind] of Object.entries(backgrounds))
-        expect(
-          contrast(token(colour), behind),
-          `${status} (${colour}) on ${name}`,
-        ).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+  // Small text needs 4.5 to 1 (WCAG AA) on everything a build's tile can be
+  // painted with, in both looks and in the colour of every economy. (A blocked
+  // tile's stripes are --hazard, which tokens.test.ts holds to the same.)
+  it.each(['steel', 'hud'] as const)(
+    'keeps every word on a tile readable in the %s look, in every economy’s colour',
+    (look) => {
+      const ground = token('--build-ground', look);
+      const share = (name: string) => parseFloat(raw(name, look)) / 100;
+      const statusColour = (status: string) =>
+        token(
+          tileRule(
+            `.plan-tile[data-status='${status}'] .site-name`,
+          ).color!.match(/^var\((--[\w-]+)\)$/)![1],
+          look,
+        );
+      const least: [string, string, string][] = [
+        ['a planned name', statusColour('planned'), ground],
+        ['a demolished name', statusColour('demolished'), ground],
+        ['a planned line', token('--text-muted', look), ground],
+        ['the words of one not finished', token('--text', look), ground],
+        ['a name being built', statusColour('building'), ground],
+      ];
+      const colours = [
+        ...Object.entries(ECONOMY_COLOURS),
+        // A build that gives no economy.
+        ['no economy', token('--text-muted', look)],
+      ];
+      for (const [economy, colour] of colours) {
+        for (const tint of ['--build-tint', '--build-tint-low'])
+          least.push([
+            `a finished ${economy} build`,
+            token('--build-text', look),
+            mix(colour, ground, share(tint)),
+          ]);
+        const stripe = mix(colour, ground, share('--build-stripe'));
+        least.push(
+          [`${economy} being built`, statusColour('building'), stripe],
+          [`${economy}'s line`, token('--text', look), stripe],
+        );
+      }
+      for (const [what, ink, behind] of least)
+        expect(contrast(ink, behind), what).toBeGreaterThanOrEqual(4.5);
+    },
+  );
 });
 
 describe('each body in the colour of its type', () => {
@@ -653,12 +681,20 @@ describe('each body in the colour of its type', () => {
 });
 
 const appCss = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8');
-function token(name: string): string {
-  const found = appCss.match(
-    new RegExp(`(?<![\\w-])${name}:\\s*(#[0-9a-f]{6})`, 'i'),
-  );
-  if (!found) throw new Error(`No colour for ${name} in app.css`);
-  return found[1];
+/** A token's value as written: HUD's own, or else the one both looks have. */
+function raw(name: string, look: 'steel' | 'hud'): string {
+  const at = appCss.indexOf(":root[data-look='hud'] {");
+  const blocks = [appCss.slice(at), appCss.slice(0, at)];
+  for (const block of look === 'hud' ? blocks : blocks.slice(1)) {
+    const found = block.match(new RegExp(`(?<![\\w-])${name}:\\s*([^;]+);`));
+    if (found) return found[1];
+  }
+  throw new Error(`No ${name} in app.css`);
+}
+function token(name: string, look: 'steel' | 'hud'): string {
+  const value = raw(name, look);
+  if (!/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`${name}: ${value}`);
+  return value;
 }
 function channels(hex: string): number[] {
   return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);

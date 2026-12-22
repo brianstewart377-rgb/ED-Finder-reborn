@@ -175,14 +175,14 @@ describe('shared design kit', () => {
     expect(source).not.toMatch(/\[data-look/u);
   });
 
-  it.each(['lib/features/plan/plan.css', 'lib/look/interim.css'])(
-    'uses shared colors in %s',
-    (filename) => {
-      const source = readFileSync(resolve(sourceRoot, filename), 'utf8');
-      expect(hardCodedColors(parseCss(source).children, source)).toEqual([]);
-      expect(source).not.toMatch(/\[data-look/u);
-    },
-  );
+  it('uses shared colors in Plan’s own stylesheet', () => {
+    const source = readFileSync(
+      resolve(sourceRoot, 'lib/features/plan/plan.css'),
+      'utf8',
+    );
+    expect(hardCodedColors(parseCss(source).children, source)).toEqual([]);
+    expect(source).not.toMatch(/\[data-look/u);
+  });
 
   it('uses shared colors outside the global token definitions', () => {
     expect(hardCodedColors(stylesheet.children, appCss, true)).toEqual([]);

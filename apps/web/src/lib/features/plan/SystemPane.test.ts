@@ -61,7 +61,13 @@ describe('system schematic', () => {
         (el) => el.dataset.schematicBody,
       ),
     ).toEqual(['1', '2', '3', 'belt:1', 'belt:2']);
-    expect(schematic).toHaveTextContent('Primary Port');
+    // One square for each build, and what they are in words.
+    expect(
+      schematic.querySelectorAll('[data-schematic-builds] i'),
+    ).toHaveLength(2);
+    expect(
+      schematic.querySelector('button[aria-label$=": Primary Port"]'),
+    ).not.toBeNull();
     // The drawing's bodies are buttons (they show the body's card), and so
     // is "System drawing", which folds it away. Nothing else.
     expect(schematic.querySelectorAll('a, input')).toHaveLength(0);
@@ -109,8 +115,8 @@ describe('the key to the marks', () => {
     );
     expect(marks).toEqual([
       '+',
-      '◌ 0/3',
-      '◍ 0/2',
+      '0/3',
+      '0/2',
       'Pencil',
       '0/~2',
       'Arrow down to the ground',
@@ -119,7 +125,7 @@ describe('the key to the marks', () => {
       'T',
       '◎Ring mark',
       'G2, B1',
-      'Dashed box',
+      'Box with a dashed line',
       'Coloured circle',
       '2',
       '★',
@@ -138,8 +144,6 @@ describe('the key to the marks', () => {
     ]);
     expect(key).toHaveTextContent('Orbital slots: used / total.');
     expect(key).toHaveTextContent('the body is not landable.');
-    // The slot mark is decoration; the numbers are read.
-    expect(key.querySelector('dt span')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 
@@ -259,7 +263,7 @@ describe('System pane site groups', () => {
       ['orbital', orbital],
       ['surface', surface],
     ] as const) {
-      expect(list.parentElement).toHaveAttribute('data-site-group', kind);
+      expect(list).toHaveAttribute('data-site-group', kind);
       for (const tile of within(list).getAllByRole('button')) {
         const mark = tile.querySelector('.tile-kind svg');
         expect(mark).toHaveAttribute('aria-hidden', 'true');
@@ -275,8 +279,8 @@ describe('System pane site groups', () => {
     expect(orbital.querySelector('.tile-kind')!.innerHTML).not.toEqual(
       surface.querySelector('.tile-kind')!.innerHTML,
     );
-    expect(surface.parentElement).toHaveClass('surface');
-    expect(orbital.parentElement).not.toHaveClass('surface');
+    // Orbit over ground.
+    expect(orbital.nextElementSibling).toBe(surface);
   });
 
   it('renders only the surface group for a body with no orbital sites', () => {
@@ -310,20 +314,18 @@ describe('System pane site groups', () => {
     renderSystem(fixture);
 
     const button = siteButton(3);
-    const label = button.querySelector('.tile-label')!;
-    expect(label.children).toHaveLength(2);
-    expect(label.children[0]).toHaveClass('site-name');
-    expect(label.children[0].tagName).toBe('STRONG');
-    expect(label.children[0]).toHaveTextContent(name);
-    expect(label.children[1]).toHaveClass('site-type');
-    expect(label.children[1]).toHaveTextContent('Communication Installation');
-    expect(label.children[1]).toHaveAttribute(
-      'title',
-      'Communication Installation',
-    );
+    const label = button.firstElementChild!;
+    expect(label).toHaveClass('site-name');
+    expect(label.tagName).toBe('STRONG');
+    expect(label).toHaveTextContent(name);
+    // On the line under it.
+    const type = button.querySelector('.tile-words')!.firstElementChild!;
+    expect(type).toHaveClass('site-type');
+    expect(type).toHaveTextContent('Communication Installation');
+    expect(type).toHaveAttribute('title', 'Communication Installation');
     // "Tier 2", in words: not the blue "T2" chip that is the points balance.
-    expect(label.nextElementSibling).toHaveClass('tile-tier');
-    expect(label.nextElementSibling).toHaveTextContent(/^Tier 2$/);
+    expect(type.nextElementSibling).toHaveClass('tile-tier');
+    expect(type.nextElementSibling).toHaveTextContent(/^Tier 2$/);
     expect(button.querySelector('.plan-chip')).toBeNull();
     const fullLabel = `Step 3, Planned, ${name}, Communication Installation, High Tech economy, Orbital, Needs info`;
     expect(button).toHaveAccessibleName(fullLabel);
@@ -445,7 +447,7 @@ describe('System pane site groups', () => {
       siteButton(3),
     ]);
     expect(within(surface).getAllByRole('button')).toEqual([siteButton(2)]);
-    expect(surface.parentElement).toHaveClass('surface');
+    expect(orbital.nextElementSibling).toBe(surface);
     expect(screen.queryByRole('list', { name: /sites on / })).toBeNull();
   });
 

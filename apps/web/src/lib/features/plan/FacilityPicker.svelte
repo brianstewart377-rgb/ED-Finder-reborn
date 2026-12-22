@@ -532,7 +532,10 @@
             {@const stats = changedStats(facility)}
             {@const unlocks = facilityUnlocks(facility)}
             {@const requirements = requirementsOf(facility)}
-            <li data-preview-id={facility.id}>
+            <li
+              data-preview-id={facility.id}
+              style:--economy-colour={economy?.colour}
+            >
               <button
                 type="button"
                 data-facility-id={facility.id}
@@ -872,7 +875,7 @@
   }
   .picker-heading h3 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 1.1rem;
     font-family: var(--font-hud, inherit);
   }
   .picker-heading button {
@@ -892,10 +895,6 @@
     flex: 1;
     padding: 0.4rem 0.6rem;
     font-size: 0.8rem;
-  }
-  [role='tab'][aria-selected='true'] {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 15%, var(--panel));
   }
   .picker-search {
     display: flex;
@@ -929,10 +928,11 @@
     min-height: 0;
   }
   h4 {
-    margin: 0.7rem 0 0.3rem;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
+    margin: 0.8rem 0 0.35rem;
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-size: 0.95rem;
+    font-weight: 700;
   }
   ul {
     margin: 0;
@@ -943,14 +943,44 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(5rem, max-content);
     align-items: center;
-    gap: 0.2rem 0.4rem;
-    padding: 0.2rem 0;
+    gap: 0.25rem 0.4rem;
+    margin-bottom: 0.35rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background:
+      linear-gradient(
+        90deg,
+        var(--economy-colour, var(--line-strong)) 0 4px,
+        transparent 4px
+      ),
+      var(--row-face);
   }
-  .picker-list > ul > li > button {
-    padding: 0.35rem 0.4rem;
-    font-size: 0.8rem;
+  /* Each a plate, its name the key, with its economy down its side: as the
+     build will stand on its body. */
+  :global(.plan-workspace) .picker-list > ul > li > button {
+    position: static;
+    min-height: 2rem;
+    padding: 0.2rem 0.6rem;
+    border-color: var(--key-line);
+    background: var(--key-face);
+    background-origin: border-box;
+    box-shadow: var(--shadow-key);
+    color: var(--key-text);
+    font-size: 0.85rem;
+    font-weight: 650;
     text-align: left;
     overflow-wrap: anywhere;
+  }
+  :global(.plan-workspace)
+    .picker-list
+    > ul
+    > li
+    > button:not(:disabled):is(:hover, :focus-visible) {
+    border-color: var(--key-line-lit);
+    background: var(--key-face-lit);
+    background-origin: border-box;
+    box-shadow: var(--shadow-key-lit);
   }
   .picker-chips {
     display: inline-flex;
@@ -1182,8 +1212,16 @@
     padding: 0.65rem;
     border-top: 1px solid var(--line);
   }
-  [data-add-to-plan] {
-    border-color: var(--neon);
-    background: var(--panel);
+  :global(.plan-workspace) [data-add-to-plan] {
+    min-height: 2.5rem;
+    padding: 0 1.2rem;
+    border: 1.5px solid var(--main-line);
+    border-radius: var(--radius-main);
+    background: var(--main-face);
+    background-origin: border-box;
+    box-shadow: var(--shadow-main);
+    color: var(--accent-text);
+    font-family: var(--font-hud);
+    font-weight: 700;
   }
 </style>

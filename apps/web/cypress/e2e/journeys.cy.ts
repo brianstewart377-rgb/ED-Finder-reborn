@@ -1157,8 +1157,61 @@ describe('What a visitor does', () => {
     cy.focused().should('have.text', 'How to read the bars').type('{esc}');
     cy.get('#plan-panel-economies').should('not.be.visible');
     cy.focused().should('have.id', 'plan-tool-economies');
-    // A tooltip is read on a phone with a tap, and nothing runs off the side.
+    // Line: the planets of a row stand on one line, each with its builds in
+    // orbit over it and the ones on its ground under it.
+    const theLineIsStraight = () =>
+      cy.get('[data-plan-line]').should(([line]) => {
+        const rows = new Set<number>();
+        for (const planet of line.querySelectorAll<HTMLElement>('.orb')) {
+          const at = planet.getBoundingClientRect();
+          rows.add(Math.round(at.top));
+          const hang = planet.closest('li')!;
+          for (const [kind, over] of [
+            ['orbital', true],
+            ['surface', false],
+          ] as const)
+            for (const list of hang.querySelectorAll(
+              `[data-site-group=${kind}]`,
+            )) {
+              // Those of its moons are all under it.
+              if (list.closest('.line-moon')) continue;
+              const builds = list.getBoundingClientRect();
+              if (over)
+                expect(builds.bottom, 'in orbit').to.be.at.most(at.top + 1);
+              else
+                expect(builds.top, 'on the ground').to.be.at.least(at.bottom);
+            }
+        }
+        return expect(rows.size, 'lines').to.be.at.least(1);
+      });
+    cy.contains('[aria-label="Show the system as"] button', 'Line').click();
+    theLineIsStraight();
+    cy.get('[data-plan-line] [data-plan-tile]').should('have.length', 50);
+    cy.checkA11y();
+    // The other look has the same page, and nothing in it hard to read.
+    cy.contains('[aria-label=Look] button', 'HUD').click();
+    theLineIsStraight();
+    cy.checkA11y();
+    cy.contains('[aria-label="Show the system as"] button', 'Bodies').click();
+    cy.checkA11y();
+    cy.contains('[aria-label="Show the system as"] button', 'Line').click();
+    // On a phone it is one line that scrolls sideways in its own box; a build
+    // at its far end can be reached.
     cy.viewport(390, 844);
+    cy.get('[data-plan-line] ol').should(([line]) => {
+      expect(line.scrollWidth, 'the line').to.be.greaterThan(
+        line.clientWidth * 3,
+      );
+      expect(line.getBoundingClientRect().right, 'its box').to.be.at.most(390);
+    });
+    cy.document().then(({ documentElement: page }) =>
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
+    );
+    cy.get('[data-plan-tile=site-05]').click();
+    cy.get('[data-testid=plan-panel-site]').should('be.visible');
+    cy.get('[data-testid=plan-panel-site-close]').click();
+    cy.contains('[aria-label="Show the system as"] button', 'Bodies').click();
+    // A tooltip is read on a phone with a tap, and nothing runs off the side.
     cy.get('#plan-tool-summary').click();
     cy.get('#plan-panel-summary').within(() => {
       cy.contains('button', 'Experimental').click();
@@ -2062,27 +2115,22 @@ function theSummary(): Cypress.Chainable<JQuery> {
     );
 }
 
-/**
- * Where a body's box of builds is: beside the body's name and its + (on a
- * desk), or under them (on a phone), as on Raven Colonial.
- */
-function theBoxOf(ref: string, where: 'beside' | 'under'): void {
+/** The Summary's points as they are read out: the figure on the screen counts
+ * up to them. */
+function thePointsAre(tier2: string, tier3: string): void {
+  cy.get('[data-summary-tier=2] .said').should('have.text', tier2);
+  cy.get('[data-summary-tier=3] .said').should('have.text', tier3);
+}
+
+/** A body's builds are in a box under its line: its name, its slots and its +. */
+function theBoxIsUnder(ref: string): void {
   cy.get(`[data-plan-body="${ref}"]`).should(([row]) => {
-    const name = row.querySelector('.body-name')!.getBoundingClientRect();
-    const plus = row.querySelector('.add-build')!.getBoundingClientRect();
+    const line = [...row.querySelectorAll('.body-name, .add-build')].map(
+      (part) => part.getBoundingClientRect(),
+    );
     const box = row.querySelector('[data-site-box]')!.getBoundingClientRect();
-    expect(box.height, 'height of the box').to.be.greaterThan(0);
-    if (where === 'beside') {
-      expect(plus.left, 'the + after the name').to.be.at.least(name.right);
-      expect(box.left, 'the box after the +').to.be.at.least(plus.right);
-      expect(box.top, 'the box beside the name').to.be.below(name.bottom);
-    } else {
-      expect(box.top, 'the box under the name').to.be.at.least(name.bottom);
-      expect(box.top, 'the box under the +').to.be.at.least(plus.bottom);
-      expect(box.left, 'the box set in under the body').to.be.greaterThan(
-        row.getBoundingClientRect().left,
-      );
-    }
+    for (const part of line)
+      expect(part.bottom, 'over the box').to.be.at.most(box.top + 1);
   });
 }
 
@@ -2313,14 +2361,9 @@ describe('What a member does on the Plan page', () => {
     cy.focused().should('have.id', 'plan-summary-title');
     // The points on one line, as the title row shows them.
     theSummary().within(() => {
-      cy.get('[data-summary-points] dd').should(($points) =>
-        expect(wordsOf($points)).to.equal('T2 +1 · T3 +1'),
-      );
-      cy.get('[data-plan-stat=wealth] .stat-value').should('have.text', '+7');
-      cy.get('[data-plan-stat=security] .stat-value').should(
-        'have.text',
-        '\u22122',
-      );
+      thePointsAre('+1', '+1');
+      cy.get('[data-plan-stat=wealth] strong').should('have.text', '+7');
+      cy.get('[data-plan-stat=security] strong').should('have.text', '\u22122');
     });
 
     // The + beside planet 2 opens the facilities that fit there, each with
@@ -2366,18 +2409,11 @@ describe('What a member does on the Plan page', () => {
       .find('.economy-square')
       .should('have.attr', 'data-economy', 'Tourism')
       .and('have.attr', 'title', 'Tourism economy');
-    // Planet 2's builds are in a box beside its name, with its + and slot
-    // counts between the two.
-    theBoxOf(PLANET_2, 'beside');
+    theBoxIsUnder(PLANET_2);
     theSummary().within(() => {
-      cy.get('[data-summary-points] dd').should(($points) =>
-        expect(wordsOf($points)).to.equal('T2 0 · T3 +2'),
-      );
-      cy.get('[data-plan-stat=wealth] .stat-value').should('have.text', '+10');
-      cy.get('[data-plan-stat=security] .stat-value').should(
-        'have.text',
-        '\u22124',
-      );
+      thePointsAre('0', '+2');
+      cy.get('[data-plan-stat=wealth] strong').should('have.text', '+10');
+      cy.get('[data-plan-stat=security] strong').should('have.text', '\u22124');
     });
 
     // Its card: pressing the tile opens it beside the layout.
@@ -2394,9 +2430,9 @@ describe('What a member does on the Plan page', () => {
             expect(
               $rows.toArray().map((row) => wordsOf(Cypress.$(row))),
             ).to.deep.equal([
-              'Security \u22122',
-              'Wealth +3',
-              'Standard of living +3',
+              '\u22122 Security',
+              '+3 Wealth',
+              '+3 Standard of living',
             ]);
           });
           cy.contains('Unlocks');
@@ -2673,8 +2709,7 @@ describe('What a member does on the Plan page', () => {
           844 - 40,
         );
       });
-    // On a phone each body's box of builds is under the body.
-    theBoxOf(PLANET_2, 'under');
+    theBoxIsUnder(PLANET_2);
     // Every control of System layout is on the screen: what does not fit
     // beside the Bodies / Table switch goes onto the next line, rather than
     // off the side in a row that scrolls.

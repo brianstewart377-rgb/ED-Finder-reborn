@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import './lib/look/interim.css';
 
 /* The site's own copies of three open fonts; their licences are beside them in
    static/fonts. Inter is for reading. Headings, menus and large numbers are in
@@ -316,6 +315,30 @@
   --badge-bad-face: #4a1208;
   --hazard: repeating-linear-gradient(135deg, #5e1408 0 7px, #3a0c05 7px 14px);
 
+  /* A build, in its economy's colour (--economy-colour, set on the tile): how
+     much of that colour is laid on the ground, and on the edge of one that is
+     only planned; how one being built is part filled (a stripe's turn, where
+     it stops, and where the next begins). */
+  --build-ground: #0b131f;
+  --build-tint: 34%;
+  --build-tint-low: 19%;
+  --build-edge: 66%;
+  --build-glow: 0%;
+  --build-text: #ffffff;
+  --build-strip: 1;
+  --build-stripe: 30%;
+  --build-stripes-turn: 90deg;
+  --build-stripes-lit: 50%;
+  --build-stripes-end: 100%;
+  --shadow-build:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 rgba(0, 0, 0, 0.5),
+    0 2px 0 #000000;
+
+  /* The line that a system's planets stand on, in Plan. */
+  --rail-face: linear-gradient(180deg, #dbe6f4, #6f83a0);
+  --rail-tick: rgba(159, 176, 198, 0.55);
+  --shadow-rail: 0 0 16px 2px rgba(255, 122, 20, 0.55);
+
   /* Gauges. A dial and a scale are both in the page; one is shown. */
   --gauge-dial: block;
   --gauge-scale: none;
@@ -522,6 +545,23 @@
   --badge-bad-line: #ff3d2e;
   --badge-bad-face: #ff5a48;
   --hazard: repeating-linear-gradient(135deg, #8f1206 0 8px, #5c0a03 8px 16px);
+
+  --build-ground: #140803;
+  --build-tint: 100%;
+  --build-tint-low: 100%;
+  --build-edge: 100%;
+  --build-glow: 42%;
+  --build-text: #0d0502;
+  --build-strip: 0;
+  --build-stripe: 34%;
+  --build-stripes-turn: 135deg;
+  --build-stripes-lit: 6px;
+  --build-stripes-end: 12px;
+  --shadow-build: 0 0 0 0 transparent;
+
+  --rail-face: linear-gradient(180deg, #ffd49b, #ff7a14);
+  --rail-tick: #c98336;
+  --shadow-rail: 0 0 16px 2px rgba(255, 122, 20, 0.8);
 
   --gauge-dial: none;
   --gauge-scale: block;
@@ -1805,14 +1845,7 @@ footer {
 }
 /* The page's main action. */
 :where(#main-content, .overlay, .workspace-header)
-  :is(
-    .primary,
-    .kit-key.main,
-    .primary-button,
-    .apply,
-    .facility-picker button[data-facility-id],
-    .why-drawer .payers button
-  ) {
+  :is(.primary, .kit-key.main, .primary-button, .apply) {
   border: 1.5px solid var(--main-line);
   border-radius: var(--radius-main);
   corner-shape: var(--shape-main);
@@ -1827,17 +1860,9 @@ footer {
   font-weight: 700;
 }
 :where(#main-content, .overlay, .workspace-header)
-  :is(
-    .primary,
-    .kit-key.main,
-    .primary-button,
-    .apply,
-    .facility-picker button[data-facility-id],
-    .why-drawer .payers button
-  ):where(:not(:disabled):not([aria-disabled='true'])):is(
-    :hover,
-    :focus-visible
-  ) {
+  :is(.primary, .kit-key.main, .primary-button, .apply):where(
+    :not(:disabled):not([aria-disabled='true'])
+  ):is(:hover, :focus-visible) {
   border-color: var(--main-line);
   background: var(--main-face-lit);
   background-origin: border-box;
@@ -1845,14 +1870,9 @@ footer {
   transform: var(--key-lift);
 }
 :where(#main-content, .overlay, .workspace-header)
-  :is(
-    .primary,
-    .kit-key.main,
-    .primary-button,
-    .apply,
-    .facility-picker button[data-facility-id],
-    .why-drawer .payers button
-  ):where(:not(:disabled):not([aria-disabled='true'])):active {
+  :is(.primary, .kit-key.main, .primary-button, .apply):where(
+    :not(:disabled):not([aria-disabled='true'])
+  ):active {
   box-shadow: var(--shadow-main-down);
   color: var(--accent-text);
 }

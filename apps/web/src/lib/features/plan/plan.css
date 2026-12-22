@@ -30,51 +30,57 @@
   background-origin: border-box;
   color: var(--pick-on-text);
 }
-.plan-header nav,
+/* A choice of a few, one of them on, is not a row of keys (kit, Switch). */
+.plan-workspace .kit-switch-row > button {
+  border-color: var(--pick-line);
+  border-radius: var(--radius-sm);
+  corner-shape: var(--shape-main);
+  background: var(--pick-off);
+  box-shadow: none;
+  color: var(--pick-text);
+  font-family: var(--font-hud);
+  font-weight: 700;
+}
+.plan-workspace .kit-switch-row > button:is(:hover, :focus-visible) {
+  background: var(--menu-lit-face);
+  color: var(--text);
+}
+.plan-workspace .kit-switch-row > button[aria-pressed='true'] {
+  border-color: var(--pick-on-line);
+  background: var(--pick-on-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-pick-on);
+  color: var(--pick-on-text);
+}
+.plan-crumbs,
 .plan-header-actions,
 .plan-view,
 .pane-heading,
-.plan-filters,
-.summary-results {
+.plan-filters {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
-.plan-header nav {
+.plan-crumbs {
   color: var(--text-muted);
-  font-size: 0.9rem;
-  margin-bottom: 0.25rem;
+  font-size: 0.8rem;
 }
 .build-order-blocked {
   color: var(--danger-text);
 }
-.plan-title {
+/* The page's top: its name, and under it the plan in one line. */
+.plan-header .kit-page-header {
+  padding: 0.7rem 0.35rem 0.6rem;
+}
+.plan-facts {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.75rem;
+  gap: 0.2rem 0.75rem;
 }
-/* The system's name with its id and the way to another system on the same
-   line, not stacked under it: the plan starts higher on the screen. The
-   "Colony planner" label stays for screen readers; the menu and the
-   breadcrumb already say which page this is. */
-.plan-title > div:first-child {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 1rem;
-  min-width: 0;
-}
-.plan-title h1 {
-  font-family: var(--font-hud, inherit);
+.plan-facts p {
   margin: 0;
-  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
-}
-.plan-title p {
-  margin: 0.15rem 0;
 }
 /* An empty plan says how to start one, with the Raven import in plain view. */
 .plan-start {
@@ -99,25 +105,20 @@
   background: var(--neon-soft);
   font-weight: 650;
 }
-/* The way to the list of systems, in plain view beside the system's id. */
 .plan-title-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
+  gap: 0.2rem 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
 }
+/* The way to the list of systems. */
 .plan-change-system {
-  display: inline-block;
-  padding: 0.25rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  font-size: 0.85rem;
-}
-/* The name with its copy button, as one piece of the title row. */
-.plan-title-name {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
+  min-height: 24px;
+  color: var(--neon-hi);
 }
 /* Beside the name: the points balance (for the view the Summary shows) and
    the system's slots added up. A balance below nothing is in the danger
@@ -202,8 +203,18 @@
 .plan-cargo p {
   margin: 0.4rem 0;
 }
+/* Each sum on a plate of its own, its tonnes the largest thing on it. */
 .plan-cargo-part {
   margin: 0.6rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--row-face);
+}
+.plan-cargo-part > p > strong {
+  color: var(--number);
+  font-family: var(--font-hud);
+  font-size: 1.5rem;
 }
 .plan-cargo-part h3 {
   margin: 0;
@@ -261,11 +272,21 @@
   margin: 0.6rem 0;
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
+  background: var(--row-face);
 }
+/* On the plate, not across its edge. */
 .plan-propose legend {
-  padding: 0 0.3rem;
-  font-weight: 650;
+  float: left;
+  width: 100%;
+  margin-bottom: 0.4rem;
+  padding: 0;
+  font-family: var(--font-hud);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.plan-propose legend + * {
+  clear: both;
 }
 .plan-propose-ask {
   display: flex;
@@ -786,12 +807,47 @@
   --side-panel-width: var(--plan-order-width);
 }
 /* What a side panel holds is not a box in a box. */
-.side-panel-body > .plan-pane {
+.plan-workspace .side-panel .side-panel-body > .plan-pane {
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
   box-shadow: none;
+}
+/* The cut corners of the parts that have their styles in their components. */
+.plan-workspace
+  :is(.plan-schematic, .schematic-scroll, .table-frame, .family-card) {
+  corner-shape: var(--shape-frame);
+}
+.plan-workspace .summary-pane .summary-results > * {
+  corner-shape: var(--shape-key);
+}
+.plan-workspace [data-add-to-plan] {
+  corner-shape: var(--shape-main);
+}
+/* What a panel's one job is: lit like the page's main action. */
+.plan-workspace :is(.plan-propose-go, .plan-propose-take) {
+  min-height: 2.65rem;
+  padding: 0 1.25rem;
+  border: 1.5px solid var(--main-line);
+  border-radius: var(--radius-main);
+  corner-shape: var(--shape-main);
+  background: var(--main-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main);
+  color: var(--accent-text);
+  font-family: var(--font-hud);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.plan-workspace
+  :is(.plan-propose-go, .plan-propose-take):not(:disabled):is(
+    :hover,
+    :focus-visible
+  ) {
+  background: var(--main-face-lit);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main-lit);
 }
 .side-panel-actions .plan-history-button {
   display: inline-flex;
@@ -934,86 +990,9 @@
   list-style: none;
   padding: 0;
 }
-/* Body and build-order row layouts remain with their components. */
-.plan-site-group {
-  min-width: 0;
-  margin: 0 0 2px 1.8rem;
-  padding: 2px 0.25rem;
-}
-.plan-site-group.surface {
-  border-radius: var(--radius-sm);
-  background: var(--panel-raised);
-}
-.plan-pane .site-group-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.65rem;
-  font-weight: 600;
-  line-height: 16px;
-}
-.plan-sites {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.plan-site-row {
-  min-width: 0;
-}
-.plan-workspace .plan-tile {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 0.25rem;
-  width: 100%;
-  min-width: 0;
-  min-height: 26px;
-  padding: 2px 0.3rem;
-  border-color: transparent;
-  background: transparent;
-  text-align: left;
-  font-size: 0.7rem;
-  line-height: 16px;
-}
-.plan-tile .tile-number {
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.plan-tile .tile-label {
-  display: flex;
-  flex: 1;
-  align-items: baseline;
-  gap: 0.35rem;
-  min-width: 0;
-}
-.plan-tile .site-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  font-weight: 650;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.plan-tile .site-type {
-  flex: 0 2 auto;
-  min-width: 0;
-  max-width: 50%;
-  overflow: hidden;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .plan-filters {
   margin: 0.6rem 0;
   font-size: 0.8rem;
-}
-.blocked {
-  background: color-mix(in srgb, var(--alarm) 20%, var(--panel)) !important;
-  border-color: color-mix(in srgb, var(--alarm) 75%, var(--line)) !important;
 }
 .stale {
   /* Keep pending/last-good text readable; opacity breaks text contrast. */
@@ -1030,53 +1009,6 @@
   padding: 0.7rem;
   border: 1px solid currentColor;
   border-radius: var(--radius-sm);
-}
-.plan-totals {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  margin: 0.85rem 0;
-}
-.plan-totals > div {
-  padding: 0.7rem;
-  background: var(--number-face);
-  border: 1px solid var(--number-line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-well);
-}
-.plan-totals dt {
-  color: var(--heading);
-  font-size: 0.8rem;
-}
-.plan-totals dd {
-  margin: 0.2rem 0 0;
-  color: var(--number);
-  font-family: var(--font-hud);
-  font-size: 2.6rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-shadow: var(--number-glow);
-}
-.plan-totals small {
-  display: block;
-  font-size: 0.75rem;
-}
-.next-port > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.8rem;
-  margin: 0.5rem 0;
-}
-.next-port dd {
-  margin: 0;
-  white-space: nowrap;
-}
-.summary-results {
-  justify-content: space-between;
-  font-size: 0.8rem;
-  margin: 0.85rem 0;
 }
 .attention-list {
   font-size: 0.85rem;
@@ -1245,11 +1177,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-@media (max-width: 600px) {
-  .plan-site-group {
-    margin-left: 1rem;
-  }
 }
 @media (min-width: 1100px) {
   .plan-columns {
@@ -1420,11 +1347,6 @@
   background: var(--text);
   color: var(--bg-void);
   font-weight: 650;
-}
-/* The tile whose card is open: a bar down its side as well as the highlight,
-   so it still shows on a blocked tile's tint. */
-.plan-workspace .plan-tile[aria-pressed='true'] {
-  box-shadow: inset 3px 0 0 var(--neon);
 }
 @media (prefers-reduced-motion: reduce) {
   .plan-workspace *,

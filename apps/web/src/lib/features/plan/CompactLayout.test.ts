@@ -52,7 +52,7 @@ describe('compact planner layout', () => {
       // The + and the slot counts come straight after, on the same line.
       const controls = row.nextElementSibling!;
       expect(controls).toHaveClass('body-controls');
-      expect(controls.firstElementChild).toHaveClass('add-build');
+      expect(controls.lastElementChild).toHaveClass('add-build');
       expect(controls.querySelectorAll('.slot-box').length).toBeGreaterThan(0);
       expect(controls.querySelector('p, h3, br')).toBeNull();
     }
@@ -66,12 +66,11 @@ describe('compact planner layout', () => {
       ).toHaveLength(2);
       // The builds, in one box beside the body: no headings in it.
       const box = bodyLine.querySelector(':scope > .site-box')!;
-      const groups = box.querySelectorAll('.plan-site-group');
+      const groups = box.querySelectorAll(':scope > ul.plan-sites');
       expect(groups.length).toBeGreaterThan(0);
       for (const group of groups) {
         expect(row.contains(group)).toBe(false);
         expect(group.querySelector('h3, h4')).toBeNull();
-        expect(group.querySelectorAll('ul.plan-sites')).toHaveLength(1);
       }
       const sites = box.querySelectorAll('.plan-sites > .plan-site-row');
       expect(sites).toHaveLength(2);
@@ -81,24 +80,23 @@ describe('compact planner layout', () => {
         const line = site.firstElementChild!;
         expect(line).toHaveClass('plan-tile');
         expect(line.tagName).toBe('BUTTON');
-        expect(line.children[0]).toHaveClass('tile-number');
-        // The ring or globe mark, then the status.
-        expect(line.children[1]).toHaveClass('tile-kind');
-        expect(line.children[2].tagName.toLowerCase()).toBe('svg');
-        // Every build here but the first is a High Tech facility, whose
-        // colour square comes before its name. The first is the port, whose
-        // economy this evaluation does not give, so it has no square.
-        if (line.getAttribute('aria-label')!.includes('Primary Outpost')) {
+        // Its name and the mark of its status, then one line: its step and
+        // the ring or globe mark.
+        expect(line.children[0]).toHaveClass('site-name');
+        expect(line.children[1].tagName.toLowerCase()).toBe('svg');
+        expect(line.children[2]).toHaveClass('tile-line');
+        expect(line.children[2].children[0]).toHaveClass('tile-number');
+        expect(line.children[2].children[1]).toHaveClass('tile-kind');
+        // Every build here but the first is a High Tech facility, and has
+        // its colour. The first is the port, whose economy this evaluation
+        // does not give, so it has none.
+        if (line.getAttribute('aria-label')!.includes('Primary Outpost'))
           expect(line.querySelector('.economy-square')).toBeNull();
-          expect(line.children[3]).toHaveClass('tile-label');
-        } else {
-          expect(line.children[3]).toHaveClass('economy-square');
-          expect(line.children[3]).toHaveAttribute(
+        else
+          expect(line.querySelector('.economy-square')).toHaveAttribute(
             'title',
             'High Tech economy',
           );
-          expect(line.children[4]).toHaveClass('tile-label');
-        }
         expect(line.querySelectorAll('.site-name')).toHaveLength(1);
         expect(line.querySelectorAll('.site-type')).toHaveLength(1);
         expect(line.querySelectorAll('.tile-tier')).toHaveLength(1);

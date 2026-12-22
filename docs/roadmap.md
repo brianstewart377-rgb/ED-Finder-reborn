@@ -42,16 +42,14 @@ on. The explanations in the form are tooltips. The bar with the selected system
 is gone from the whole site. No box scrolls inside the System page. On Plan, Needs attention comes
 first in the Summary, the key and every other panel slide in from the side
 (all of them the shared `SidePanel`), and the explanations are tooltips.
-- **The new look, step 1 of 4** (22 December): two looks, Steel (orange and
-  brushed steel, what everyone starts with) and HUD (orange lines on black),
-  chosen by a switch in the header and kept in the browser. Colours, metal,
-  corners, letters and logo change; nothing moves. `docs/look.md` is the
-  guide, and the shared parts are in `lib/components/kit`. Rebuilt on
-  them since: Haul, the Build cards, System, the Map page's panels, Account,
-  a page for an address that is not there, Find (the best result large, the
-  rest as cards, "Why here?" beside them) and Exobiology (the next stop large,
-  a card for each stop). Each opens on what matters most, on gauges and large
-  numbers. Still to come: Plan, with a third view, Bodies | Line | Table.
+- **The new look** (22 December): two looks, Steel (orange and brushed steel,
+  what everyone starts with) and HUD (orange lines on black), chosen by a
+  switch in the header and kept in the browser. Colours, metal, corners,
+  letters and logo change; nothing moves. Every page is rebuilt on shared parts
+  (`lib/components/kit`; the guide is `docs/look.md`) and opens on what matters
+  most, on gauges and large numbers. Plan has a third view, Bodies | Line |
+  Table: Line stands the planets on one line, with what is in orbit over each
+  and what is on the ground under it.
 
 ## Now: the ratings rebuild
 

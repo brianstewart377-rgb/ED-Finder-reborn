@@ -19,7 +19,9 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import { bodyLook } from './body-colours';
   import PlanIcon from './PlanIcon.svelte';
+  import Planet from './Planet.svelte';
   import { evaluatePlanPreview } from './preview';
   import { STATUS_LABELS } from './site-card';
   import { facilityName } from './facility-names';
@@ -70,6 +72,7 @@
   let element = $state<HTMLElement>();
   const name = $derived(shortBodyName(location.name, systemName));
   const heading = $derived(bodyCardHeading(location, name));
+  const look = $derived(bodyLook(location));
   const facts = $derived(bodyFacts(location, bodies));
   const features = $derived(bodyFeatures(location, bodies));
   const used = $derived(countLocationSlots(model, bodies, location.body_ref));
@@ -180,9 +183,15 @@
       >
     </div>{/if}
 
-  {#if name !== location.name}<p class="plan-muted body-card-full-name">
-      {location.name}
-    </p>{/if}
+  <div class="body-card-hero">
+    <Planet {look} size={look.star ? 72 : 64} ringed={location.has_rings} />
+    <div>
+      {#if heading.kind}<strong>{heading.kind}</strong>{/if}
+      {#if name !== location.name}<p class="plan-muted body-card-full-name">
+          {location.name}
+        </p>{/if}
+    </div>
+  </div>
 
   <dl class="body-card-facts" data-body-facts>
     {#each facts as fact (fact.label)}
@@ -381,8 +390,17 @@
     font-size: 0.85em;
     font-weight: 400;
   }
+  .body-card-hero {
+    display: flex;
+    align-items: center;
+    gap: 1.2rem;
+    padding: 0.35rem 0.6rem 0.35rem 1rem;
+  }
+  .body-card-hero strong {
+    font-size: 0.95rem;
+  }
   .body-card-full-name {
-    margin: -0.45rem 0 0;
+    margin: 0.15rem 0 0;
     font-size: 0.78rem;
   }
   .body-card-title:focus-visible {
@@ -403,6 +421,8 @@
     display: flex;
     justify-content: space-between;
     gap: 0.75rem;
+    padding: 0.2rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
   }
   .body-card-facts dt {
     flex: 0 0 auto;
@@ -419,6 +439,11 @@
     gap: 0.35rem;
     padding-top: 0.5rem;
     border-top: 1px solid var(--line);
+  }
+  .body-card-part h3 {
+    font-family: var(--font-hud);
+    font-size: 1rem;
+    font-weight: 700;
   }
   .body-card-part h3,
   .body-card-part p {
@@ -466,11 +491,11 @@
   /* Each build: its button, then where it is and how far along, under it. */
   .body-card-builds li {
     display: grid;
-    justify-items: start;
     gap: 0.15rem;
   }
   .body-card-builds button {
-    padding: 0.2rem 0.5rem;
+    padding: 0.35rem 0.7rem;
+    font-weight: 650;
     text-align: left;
   }
   .body-card-build-line {

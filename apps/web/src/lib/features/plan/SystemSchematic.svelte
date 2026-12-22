@@ -1,7 +1,23 @@
+<script lang="ts" module>
+  /** One build as a small square on the drawing. */
+  export interface DrawnBuild {
+    id: string;
+    colour: string;
+    status: string;
+    blocked: boolean;
+  }
+</script>
+
 <script lang="ts">
+  // The system seen from above its orbits, above Plan's bodies: its star at
+  // the left, each planet on an orbit of its own, and under each the builds on
+  // it and its moons as small squares in their economies' colours. A picture to
+  // take the plan in at a glance, and the quick way to a body's card.
   import { planSchematic } from '$lib/persistence/stores';
   import { BODY_COLOURS, type BodyLook } from './body-colours';
+  import { drawnSize } from './families';
   import { shortBodyName } from './locations';
+  import Planet from './Planet.svelte';
   import type { SchematicItem } from './schematic';
 
   let {
@@ -10,6 +26,7 @@
     systemName = '',
     onselect = () => {},
     looks = () => null,
+    builds = () => [],
   }: {
     items: SchematicItem[];
     /** The drawn item the selected body belongs to, if any. */
@@ -20,6 +37,8 @@
     onselect?: (ref: string) => void;
     /** Each body's colour and type in words, as the body list draws it. */
     looks?: (ref: string) => BodyLook | null;
+    /** The builds on a drawn body and its moons, for its squares. */
+    builds?: (ref: string) => DrawnBuild[];
   } = $props();
 
   const id = $props.id();
@@ -76,17 +95,87 @@
         `${colour} ${(at / all.length) * 100}% ${((at + 1) / all.length) * 100}%`,
     )
     .join(', ')})`;
-  /** Drawn size only hints at relative size; the drawing is not to scale. */
-  function discSize(item: SchematicItem): number {
-    if (item.kind === 'star') return 30;
-    if (item.kind === 'belt') return 24;
-    return item.radius_km === null
-      ? 18
-      : Math.min(
-          28,
-          Math.max(16, 10 + Math.log10(Math.max(1, item.radius_km)) * 4.5),
-        );
-  }
+  /** How a body with no recorded look is drawn: its kind is not known. */
+  const lookOf = (item: SchematicItem): BodyLook =>
+    looks(item.body_ref) ?? {
+      kind: null,
+      bodyClass: null,
+      colour: null,
+      words: item.name,
+      star: false,
+      dark: false,
+      belt: item.kind === 'belt',
+    };
+
+  // Where each body stands. The star is half out of the picture at the left;
+  // the rest are spread along the width by their size, each a little above or
+  // below the middle, and each orbit is the ellipse round the star that goes
+  // through its body.
+  const TALL = 264;
+  const MIDDLE = TALL / 2;
+  const TILT = 0.34;
+  const STAR_X = -36;
+  const STAR_SIZE = 228;
+  /** Room for the star and its name. */
+  const FIRST_X = 150;
+  const SWING = [-0.42, 0.5, -0.12, 0.72, -0.62, 0.24, -0.3, 0.58];
+  let sky = $state<HTMLElement>();
+  let shownWidth = $state(1150);
+  $effect(() => {
+    const box = sky;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => (shownWidth = box.clientWidth));
+    observer.observe(box);
+    return () => observer.disconnect();
+  });
+  const fullSizes = $derived(
+    items.map((item) =>
+      item.kind === 'belt'
+        ? 26
+        : lookOf(item).star
+          ? 46
+          : drawnSize(item.radius_km, 17, 72),
+    ),
+  );
+  const ROOM = FIRST_X + 40;
+  const share = (size: number) => size * 0.6 + 27;
+  const across = $derived(
+    fullSizes.slice(1).reduce((sum, size) => sum + share(size), 0),
+  );
+  /** Smaller planets where there is less room, down to six tenths; with less
+   * than that, the drawing scrolls sideways. */
+  const scale = $derived(
+    across ? Math.max(0.6, Math.min(1, (shownWidth - ROOM) / across)) : 1,
+  );
+  const sizes = $derived(
+    fullSizes.map((size, at) =>
+      at === 0 ? STAR_SIZE : Math.max(14, Math.round(size * scale)),
+    ),
+  );
+  const shares = $derived(
+    fullSizes.slice(1).map((size) => share(size) * scale),
+  );
+  const wideAs = $derived(
+    Math.max(shownWidth, Math.ceil(ROOM + across * scale)),
+  );
+  const places = $derived.by(() => {
+    const total = shares.reduce((sum, share) => sum + share, 0);
+    const room = wideAs - ROOM;
+    let x = FIRST_X;
+    return items.map((_, at) => {
+      if (at === 0) return { x: STAR_X, y: MIDDLE, orbit: 0 };
+      const step = (shares[at - 1] / total) * room;
+      x += step / 2;
+      const off = SWING[(at - 1) % SWING.length] * (MIDDLE - 60) - 16;
+      const place = {
+        x,
+        y: MIDDLE + off,
+        orbit: Math.hypot(x - STAR_X, off / TILT),
+      };
+      x += step / 2;
+      return place;
+    });
+  });
   function keydown(event: KeyboardEvent, index: number): void {
     const last = items.length - 1;
     const next =
@@ -108,28 +197,26 @@
 
 <figure class="plan-schematic" class:folded={!open} data-plan-schematic>
   <figcaption>
-    <span class="schematic-title">
-      <button
-        type="button"
-        class="schematic-toggle"
-        aria-expanded={open}
-        aria-controls={open ? drawingId : undefined}
-        title={open ? 'Fold the drawing away' : 'Show the drawing'}
-        onclick={() => planSchematic.set(open ? 'hidden' : 'shown')}
-        ><span class="schematic-chevron" aria-hidden="true"
-          >{open ? '▾' : '▸'}</span
-        >
-        System drawing</button
+    <button
+      type="button"
+      class="schematic-toggle"
+      aria-expanded={open}
+      aria-controls={open ? drawingId : undefined}
+      title={open ? 'Fold the drawing away' : 'Show the drawing'}
+      onclick={() => planSchematic.set(open ? 'hidden' : 'shown')}
+      ><span class="schematic-chevron" aria-hidden="true"
+        >{open ? '▾' : '▸'}</span
       >
-      {#if open}<small class="plan-muted">· not to scale</small>{/if}
-    </span>
+      System drawing</button
+    >
     {#if open}
+      <small>not to scale</small>
       <span class="schematic-legend" aria-hidden="true">
         <span
           ><i class="legend-observed" style:--key-colours={keyColours}></i> Body,
           in the colour of its type</span
         >
-        <span><i class="legend-planned"></i> Planned facility</span>
+        <span><i class="legend-build"></i> Build, in its economy's colour</span>
       </span>
     {/if}
   </figcaption>
@@ -139,304 +226,292 @@
       class="schematic-scroll"
       role="toolbar"
       aria-label="System drawing, not to scale: choose a body for its card"
+      bind:this={sky}
     >
-      <ol class="schematic-line" bind:this={list}>
-        {#each items as item, index (item.body_ref)}
-          {@const look = looks(item.body_ref)}
-          <li
-            class="schematic-item"
-            class:selected={selectedRef === item.body_ref}
-            data-schematic-body={item.body_ref}
-          >
-            <button
-              type="button"
-              class="schematic-body"
-              aria-label={label(item)}
-              aria-current={selectedRef === item.body_ref ? 'true' : undefined}
-              title={title(item)}
-              tabindex={item.body_ref === tabRef ? 0 : -1}
-              onfocus={() => (focusRef = item.body_ref)}
-              onkeydown={(event) => keydown(event, index)}
-              onclick={() => onselect(item.body_ref)}
+      <div
+        class="schematic-sky"
+        style:width={`${wideAs}px`}
+        style:height={`${TALL}px`}
+      >
+        <svg width={wideAs} height={TALL} aria-hidden="true">
+          {#each places as place, at (items[at].body_ref)}{#if at > 0}<ellipse
+                cx={STAR_X}
+                cy={MIDDLE}
+                rx={place.orbit}
+                ry={place.orbit * TILT}
+                class:lit={items[at].builds > 0}
+              />{/if}{/each}
+        </svg>
+        <ol bind:this={list}>
+          {#each items as item, index (item.body_ref)}
+            {@const here = builds(item.body_ref)}
+            <li
+              class="schematic-item"
+              class:selected={selectedRef === item.body_ref}
+              class:first={index === 0}
+              style:left={`${places[index].x}px`}
+              style:top={`${places[index].y}px`}
+              data-schematic-body={item.body_ref}
             >
-              <span
-                class="schematic-marker"
-                data-schematic-marker={!!item.marker}
+              <button
+                type="button"
+                class="schematic-body"
+                aria-label={label(item)}
+                aria-current={selectedRef === item.body_ref
+                  ? 'true'
+                  : undefined}
+                title={title(item)}
+                tabindex={item.body_ref === tabRef ? 0 : -1}
+                onfocus={() => (focusRef = item.body_ref)}
+                onkeydown={(event) => keydown(event, index)}
+                onclick={() => onselect(item.body_ref)}
               >
-                {#if item.marker}
-                  <span class="marker-label" class:is-primary={item.primary}
-                    >{item.marker}</span
-                  >
-                  <i class="marker-ring"></i>
-                  <i class="marker-link"></i>
-                {/if}
-              </span>
-              <span class="schematic-disc-cell">
-                <!-- Coloured by the body's type, which the button's name
-                     and title say in words. -->
-                <span
+                <Planet
+                  look={lookOf(item)}
+                  size={sizes[index]}
+                  ringed={item.ringed}
+                  named={false}
                   class="schematic-disc"
-                  class:star={look ? look.star : item.kind === 'star'}
-                  class:dark={look?.dark}
-                  class:belt={item.kind === 'belt'}
-                  class:unknown={look && !look.belt && !look.colour}
-                  style:--disc-size={`${discSize(item)}px`}
-                  style:--body-colour={look?.colour}
-                  data-body-kind={look
-                    ? (look.kind ?? (look.belt ? 'belt' : 'unknown'))
-                    : undefined}
-                  data-body-class={look?.bodyClass}
-                ></span>
-              </span>
-              <span class="schematic-name"
-                >{shortBodyName(item.name, systemName)}</span
-              >
-              {#if item.moons}<span class="schematic-note"
-                  >{moonNote(item.moons)}</span
-                >{/if}
-            </button>
-          </li>
-        {/each}
-      </ol>
+                />
+                <span class="schematic-tag">
+                  <span class="schematic-name"
+                    >{index === 0 && item.name === systemName
+                      ? 'Star'
+                      : shortBodyName(item.name, systemName)}</span
+                  >
+                  {#if here.length}<span
+                      class="schematic-builds"
+                      data-schematic-builds={here.length}
+                      >{#each here as build (build.id)}<i
+                          data-status={build.status}
+                          class:blocked={build.blocked}
+                          style:--economy-colour={build.colour}
+                        ></i>{/each}</span
+                    >{/if}
+                </span>
+              </button>
+            </li>
+          {/each}
+        </ol>
+      </div>
     </div>
   {/if}
 </figure>
 
 <style>
   .plan-schematic {
-    --marker-height: 2.75rem;
-    --disc-row: 2.1rem;
-    margin: 0.5rem 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel-sunken);
+    position: relative;
+    margin: 0 0 0.9rem;
+    overflow: hidden;
+    border: var(--bezel) solid transparent;
+    border-radius: var(--radius-frame);
+    background: var(--frame-face);
+    box-shadow: var(--shadow-frame);
   }
   figcaption {
+    position: absolute;
+    z-index: 3;
+    top: 0.45rem;
+    right: 0.6rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--line);
-    font-size: 0.8rem;
-    font-weight: 650;
+    justify-content: flex-end;
+    gap: 0.2rem 0.75rem;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+  }
+  .plan-schematic.folded {
+    margin-bottom: 0.6rem;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
   .folded figcaption {
-    border-bottom: 0;
-  }
-  .schematic-title {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.35rem;
-  }
-  .schematic-title small {
-    font-size: 0.75rem;
-    font-weight: 400;
+    position: static;
+    justify-content: flex-start;
+    padding: 0.15rem 0.3rem;
   }
   :global(.plan-workspace) .schematic-toggle {
+    order: 3;
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.1rem 0.35rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--text);
-    font-size: 0.8rem;
+    min-height: 1.75rem;
+    padding: 0.1rem 0.6rem;
+    font-size: 0.75rem;
     font-weight: 650;
   }
-  :global(.plan-workspace) .schematic-toggle:hover {
-    border-color: var(--line-strong);
+  .folded .schematic-toggle {
+    order: 0;
   }
   .schematic-chevron {
-    display: inline-block;
     width: 0.7rem;
     color: var(--neon-hi);
   }
   .schematic-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    font-weight: 400;
+    gap: 0.2rem 0.75rem;
   }
   .schematic-legend i {
     display: inline-block;
-    width: 0.65rem;
-    height: 0.65rem;
-    margin-right: 0.25rem;
-    border-radius: 50%;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.2rem;
     vertical-align: -0.05rem;
   }
   .legend-observed {
+    border-radius: 50%;
     background: var(--key-colours, var(--text));
   }
-  .legend-planned {
-    border: 1.5px dashed var(--neon);
+  .legend-build {
+    border-radius: 2px;
+    background: var(--cool);
   }
+  /* The sky: the page's own scene, seen through the frame. */
   .schematic-scroll {
     overflow-x: auto;
-    padding: 0.25rem 0.5rem 0.4rem;
+    border-radius: var(--radius-screen);
+    background: var(--page-scene);
+    box-shadow: var(--shadow-screen);
+    scrollbar-width: thin;
   }
-  .schematic-line {
+  .schematic-sky {
     position: relative;
-    display: flex;
-    width: max-content;
-    min-width: 100%;
+    overflow: hidden;
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+  }
+  ellipse {
+    fill: none;
+    stroke: color-mix(in srgb, var(--line-strong) 45%, transparent);
+  }
+  ellipse.lit {
+    stroke: color-mix(in srgb, var(--accent-hi) 60%, transparent);
+  }
+  ol {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  /* The orbit line runs through the middle of every disc. */
-  .schematic-line::before {
-    content: '';
-    position: absolute;
-    top: calc(var(--marker-height) + var(--disc-row) / 2);
-    right: 0;
-    left: 0;
-    border-top: 1px solid var(--line-strong);
-  }
   .schematic-item {
-    position: relative;
-    display: flex;
-    flex: 1 0 4.25rem;
-    min-width: 4.25rem;
-    max-width: 6rem;
+    position: absolute;
+    width: 0;
+    height: 0;
   }
   :global(.plan-workspace) .schematic-body {
-    display: grid;
-    grid-template-rows: var(--marker-height) var(--disc-row) auto auto;
-    justify-items: center;
-    width: 100%;
-    padding: 0 0.15rem 0.1rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: inherit;
-    text-align: center;
-    cursor: pointer;
+    position: absolute;
+    display: block;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    box-shadow: none;
+    color: var(--text);
+    line-height: 0;
+    transform: translate(-50%, -50%);
   }
-  :global(.plan-workspace) .schematic-body:hover {
-    border-color: var(--line-strong);
+  .schematic-body > :global(.planet) {
+    transition: scale 0.2s var(--ease);
+  }
+  .schematic-item:not(.first)
+    .schematic-body:is(:hover, :focus-visible)
+    > :global(.planet) {
+    scale: 1.08;
   }
   .schematic-body:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: -2px;
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
   }
-  .schematic-marker {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    width: 100%;
+  .selected .schematic-body {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
   }
-  .marker-label {
-    max-width: 100%;
-    padding-bottom: 0.1rem;
-    overflow: hidden;
-    color: var(--neon-hi);
-    font-size: 0.66rem;
-    line-height: 1.15;
-    text-overflow: ellipsis;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow-wrap: anywhere;
-  }
-  .marker-label.is-primary {
-    color: var(--accent-hi);
-    font-weight: 650;
-  }
-  .marker-ring {
-    width: 0.75rem;
-    height: 0.75rem;
-    border: 1.5px dashed var(--neon);
-    border-radius: 50%;
-  }
-  .marker-link {
-    height: 0.3rem;
-    border-left: 1.5px dashed var(--neon);
-  }
-  .schematic-disc-cell {
+  .schematic-tag {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 0.25rem);
+    left: 50%;
     display: grid;
-    place-items: center;
-    position: relative;
+    justify-items: center;
+    gap: 0.2rem;
+    width: 3.9rem;
+    line-height: 1;
+    transform: translateX(-50%);
   }
-  /* Each body in the colour of its type, as in the body list
-     (body-colours.ts); its edge is the colour itself. */
-  .schematic-disc {
-    display: block;
-    width: var(--disc-size);
-    height: var(--disc-size);
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 30% 25%,
-      color-mix(in srgb, var(--body-colour, var(--neon)) 55%, var(--text)),
-      var(--body-colour, var(--neon)) 55%,
-      color-mix(in srgb, var(--body-colour, var(--neon)) 60%, var(--bg-void))
-    );
-    border: 1px solid var(--body-colour, var(--neon));
+  .first .schematic-tag {
+    top: auto;
+    right: 0.75rem;
+    bottom: 1.35rem;
+    left: auto;
+    transform: none;
   }
-  .schematic-disc.star {
-    background: radial-gradient(
-      circle at 35% 30%,
-      var(--text),
-      var(--body-colour, var(--accent-hi)) 45%,
-      color-mix(in srgb, var(--body-colour, var(--accent)) 75%, var(--bg-void))
-    );
-    border-color: var(--body-colour, var(--accent-hi));
-    box-shadow: 0 0 6px
-      color-mix(in srgb, var(--body-colour, var(--accent)) 60%, transparent);
-  }
-  .schematic-disc.dark {
-    background: radial-gradient(
-      circle,
-      var(--bg-void) 55%,
-      color-mix(in srgb, var(--body-colour) 70%, var(--bg-void))
-    );
-  }
-  .schematic-disc.unknown {
-    background: var(--panel-raised);
-    border: 1px dashed var(--text-muted);
-  }
-  .schematic-disc.belt {
-    background: repeating-radial-gradient(
-      ellipse,
-      var(--line) 0 2px,
-      var(--text-muted) 3px 4px,
-      transparent 5px 6px
-    );
-    transform: rotate(-25deg) scaleY(0.65);
-    border: 2px dotted var(--text-muted);
-  }
-  /* The body chosen in the list: the same blue as its row there. */
-  .selected .schematic-disc {
-    box-shadow:
-      0 0 0 2px var(--panel-sunken),
-      0 0 0 4px var(--neon);
-  }
+  /* On their own dark plate: they stand on a sky, a planet or the star. */
   .schematic-name {
     max-width: 100%;
-    margin-top: 0.1rem;
+    padding: 0.15rem 0.4rem;
     overflow: hidden;
-    font-size: 0.72rem;
-    font-weight: 650;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--bg-void) 78%, transparent);
+    font-family: var(--font-hud);
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .selected .schematic-name {
-    color: var(--neon-hi);
+  .schematic-body:is(:hover, :focus-visible) .schematic-name {
+    background: var(--bg-void);
+    color: var(--heading);
   }
-  .schematic-note {
-    color: var(--text-muted);
-    font-size: 0.66rem;
+  .schematic-builds {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    padding: 2px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--bg-void) 60%, transparent);
+  }
+  .schematic-builds i {
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid var(--economy-colour);
+    border-radius: 2px;
+    background: var(--economy-colour);
+  }
+  .schematic-builds i[data-status='planned'] {
+    background: none;
+  }
+  .schematic-builds i[data-status='building'] {
+    background: linear-gradient(
+      90deg,
+      var(--economy-colour) 50%,
+      transparent 0
+    );
+  }
+  .schematic-builds i[data-status='demolished'] {
+    border-color: var(--text-dim);
+    background: var(--text-dim);
+    opacity: 0.5;
+  }
+  .schematic-builds i.blocked {
+    border-color: var(--alarm);
+    background: var(--alarm);
+  }
+  @media (max-width: 700px) {
+    .schematic-legend,
+    figcaption small {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .schematic-body > :global(.planet) {
+      transition: none;
+    }
   }
 </style>
