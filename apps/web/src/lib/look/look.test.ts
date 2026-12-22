@@ -77,6 +77,18 @@ describe('before the page is drawn', () => {
   });
 });
 
+describe('until the styles are here', () => {
+  it('is as dark as the look that is coming', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8');
+    const dark = [...html.matchAll(/background: (#[0-9a-f]{6});/gu)];
+    const voids = [...css.matchAll(/--bg-void: (#[0-9a-f]{6});/gu)];
+    expect(voids).toHaveLength(2);
+    expect(dark.map(([, colour]) => colour)).toEqual(
+      voids.map(([, colour]) => colour),
+    );
+  });
+});
+
 describe('the switch', () => {
   it('changes the look at once, keeps it, and says which is on', async () => {
     stop = wearLook();

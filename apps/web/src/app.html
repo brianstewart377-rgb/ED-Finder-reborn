@@ -16,6 +16,16 @@
       type="font/woff2"
       crossorigin
     />
+    <style>
+      /* Dark from the first moment, before the site's own styles are here: the
+         two looks' --bg-void. */
+      html {
+        background: #070c15;
+      }
+      html[data-look='hud'] {
+        background: #080402;
+      }
+    </style>
     <script>
       // The look this browser chose, put on before anything is drawn, so the
       // other one never flashes past. lib/look/look.ts keeps it from here on.

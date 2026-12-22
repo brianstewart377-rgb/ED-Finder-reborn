@@ -574,6 +574,7 @@ body {
   display: flow-root;
   margin: 0;
   min-width: 320px;
+  min-height: 100dvh;
 }
 /* The picture behind the top of every page. It is painted once and stays
    still: nothing in it moves, blurs or repaints as the page scrolls. */
@@ -582,7 +583,8 @@ body::before {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: 56rem;
+  /* No taller than the page, which it must not lengthen. */
+  height: min(56rem, 100%);
   background: var(--page-scene);
   pointer-events: none;
 }

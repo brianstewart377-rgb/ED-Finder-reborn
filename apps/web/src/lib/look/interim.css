@@ -82,3 +82,16 @@
   background-origin: border-box;
   box-shadow: none;
 }
+/* Plan: a mark that is not a key has a key's colour but not its glow; the small
+   words on a key are as light as those on metal; and a build's name in the
+   order is small, so it is in the lettering for reading. */
+#main-content .primary:not(button, a) {
+  border-radius: var(--radius-pill);
+  box-shadow: none;
+}
+#main-content .attention-pill {
+  --text-muted: var(--text-on-plate);
+}
+#main-content .build-order-list h3 {
+  font-family: var(--font-sans);
+}
