@@ -15,7 +15,11 @@ import {
   TWO_SITE_SYSTEM,
   realSites,
 } from '$lib/features/haul/__fixtures__/real-sites';
-import { colonyProjects, planFavourites } from '$lib/persistence/stores';
+import {
+  colonyProjects,
+  planFavourites,
+  planStatsWeighting,
+} from '$lib/persistence/stores';
 import PlanChooser from './PlanChooserTestHost.svelte';
 import axe from 'axe-core';
 import type { PlanBodiesV1, PlanEvaluationV1 } from '$lib/api';
@@ -23,6 +27,7 @@ import { toPlanRequest } from './model';
 import { STAT_ROWS, signedStat } from './stats-presentation';
 import real from './__fixtures__/plan-propose-real.json';
 import stats from './__fixtures__/plan-stats-real.json';
+import weighted from './__fixtures__/plan-stats-weighted-real.json';
 import { keep, realModel, realRecord } from './__fixtures__/kept-plan';
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -79,6 +84,7 @@ describe('choosing the system to plan', () => {
     localStorage.clear();
     colonyProjects.hydrate();
     planFavourites.hydrate();
+    planStatsWeighting.hydrate();
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
     vi.mocked(api.listV3PlanBodies).mockResolvedValue(bodies);
     vi.mocked(api.evaluateV3Plan).mockResolvedValue(
@@ -150,6 +156,26 @@ describe('choosing the system to plan', () => {
     render(PlanChooser);
     expect(screen.getByTestId('plan-choose-sign-in')).toBeTruthy();
     expect(api.getHaulSites).not.toHaveBeenCalled();
+  });
+
+  it('follows the Summary’s choice of the experimental weighting', async () => {
+    keep(realRecord());
+    vi.mocked(api.evaluateV3Plan).mockResolvedValue({
+      ...stats.evaluation,
+      stats_weighted: weighted.stats_weighted,
+    } as unknown as PlanEvaluationV1);
+    render(PlanChooser);
+    const card = await cardOf(REAL_SYSTEM);
+    const wealth = await vi.waitFor(() => {
+      const row = card.querySelector('[data-card-stat=wealth]');
+      expect(row).not.toBeNull();
+      return row!;
+    });
+    expect(wealth).toHaveTextContent('+33');
+    planStatsWeighting.set('off');
+    await vi.waitFor(() => expect(wealth).toHaveTextContent('+44'));
+    // One answer holds both: nothing is asked again.
+    expect(api.evaluateV3Plan).toHaveBeenCalledOnce();
   });
 
   it('shows the points and the five stats now for a plan kept in this browser, to a visitor too', async () => {

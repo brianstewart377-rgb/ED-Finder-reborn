@@ -855,6 +855,14 @@ Raven's code, catalogue or numbers.
   (yellow-orange)" or "Class II gas giant". A water giant is still a body
   Plan's economy check does not know the kind of: that would be a rule
   change, for the owner.
+- A card for every system being colonised (22 December), on Plan's opening
+  page, after Raven's Architect summary: how many builds are finished, being
+  built and planned, and, for a plan kept in this browser, its points and
+  system stats now (weighted or not, as chosen in the Summary). Favourites
+  come first. It joins Haul's sites with the kept plans. Not there: a choice of
+  commander, because a site or claim is kept for the account and not for the
+  commander, which needs a new column and the owner's agreement; and a system
+  claimed but not yet docked in.
 - System stats in the Summary (21 December): see step P4 below.
 - The card beside the Summary, and one way to go to a site (21 December, from
   the same look over the page). On a screen 1,400 px or wider an open site

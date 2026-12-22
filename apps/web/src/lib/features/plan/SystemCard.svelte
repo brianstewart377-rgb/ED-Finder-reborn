@@ -12,6 +12,7 @@
   import { ApiError, evaluateV3Plan, listV3PlanBodies } from '$lib/api';
   import { queryKeys } from '$lib/api/query';
   import CopyText from '$lib/components/CopyText.svelte';
+  import { planStatsWeighting } from '$lib/persistence/stores';
   import { signedPoints } from './header';
   import { planKey } from './history';
   import { toPlanRequest } from './model';
@@ -95,10 +96,16 @@
     retry: false,
   }));
   const points = $derived(figures.data?.now);
-  const stats = $derived(figures.data?.stats?.now);
-  const scale = $derived(
-    figures.data?.stats ? statScale(figures.data.stats) : 0,
+  // The same choice as the Summary's: the experimental weighting, where the
+  // API sends it, unless this browser turned it off.
+  planStatsWeighting.hydrate();
+  const answer = $derived(
+    ($planStatsWeighting.value !== 'off'
+      ? figures.data?.stats_weighted
+      : null) ?? figures.data?.stats,
   );
+  const stats = $derived(answer?.now);
+  const scale = $derived(answer ? statScale(answer) : 0);
   /** Plan's check read the plan and found something in it to put right. */
   const refused = $derived(
     figures.error instanceof ApiError && figures.error.status === 400,
