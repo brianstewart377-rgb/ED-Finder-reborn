@@ -5,12 +5,14 @@ import {
   aimAtAll,
   clock,
   dayInWords,
+  deathNote,
   daysOfMonth,
   FLIGHT_COLOUR,
   FLIGHT_GROUP,
   flightDrawing,
   flightOnCard,
   gapBefore,
+  gapNote,
   monthsOf,
   nameOfStop,
   nearestDay,
@@ -156,6 +158,44 @@ describe('what is said of a stop', () => {
       false,
       ...Array<boolean>(6).fill(true),
     ]);
+  });
+
+  it('says a death in a sentence, with what went unsold', () => {
+    const [, SECOND] = Object.keys(story.days) as (keyof typeof story.day)[];
+    const day = (story.day[SECOND] as Record<string, unknown>)[
+      '2026-11-30'
+    ] as JournalFlightDay;
+    const place = day.stops.findIndex((stop) => stop.deaths.length);
+    const [death] = day.stops[place].deaths;
+    expect(deathNote(death, 'UTC')).toBe(
+      'You died here at 13:31. Lost unsold: 1 sample and 2 scanned bodies, worth about 95.3 M.',
+    );
+    const lost = (change: Partial<NonNullable<typeof death.lost>>) =>
+      deathNote({ ...death, lost: { ...death.lost!, ...change } }, 'UTC');
+    expect(lost({ samples: 1200, bodies: 0 })).toBe(
+      'You died here at 13:31. Lost unsold: 1,200 samples, worth about 95.3 M.',
+    );
+    // Nothing was carried, or the journals cannot say what.
+    for (const said of [
+      lost({ samples: 0, bodies: 0, worth_cr: 0 }),
+      deathNote({ ...death, lost: null }, 'UTC'),
+    ])
+      expect(said).toBe('You died here at 13:31.');
+    // The next flight starts wherever that left the member.
+    expect(gapBefore(day, place + 1)).toBe(true);
+    expect(gapNote(day, place + 1)).toBe(
+      'You set off again from somewhere else',
+    );
+    expect(
+      gapNote(
+        changed(() => ({ joined: false })),
+        1,
+      ),
+    ).toBe('Some of the way is not in your journals');
+    // The map's own card leaves it out.
+    expect(flightOnCard(day, day.stops[place].system_id64!)).not.toMatch(
+      /died/iu,
+    );
   });
 
   it('tells a system’s card each visit of the day', () => {

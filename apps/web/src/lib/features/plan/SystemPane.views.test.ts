@@ -208,7 +208,7 @@ describe('Bodies or Table', () => {
       localStorage.setItem(VIEW, 'table');
       render(SystemPane, props({ model: plan([]) }));
       expect(
-        screen.getByText(/No builds yet — add one with \+ on a body\./),
+        screen.getByText(/No builds yet\. Add one with \+ on a body\./),
       ).toBeVisible();
       await fireEvent.click(
         screen.getByRole('button', { name: 'Show the bodies' }),

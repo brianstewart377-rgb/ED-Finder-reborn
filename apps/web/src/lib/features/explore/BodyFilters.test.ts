@@ -416,7 +416,7 @@ describe('applied body filters', () => {
       ring_count: { max: 3 },
     });
     expect(screen.getByText('Earth-like ≥ 1')).toBeVisible();
-    expect(screen.getByText('Landable 2–5')).toBeVisible();
+    expect(screen.getByText('Landable 2 to 5')).toBeVisible();
     expect(screen.getByText('Rings ≤ 3')).toBeVisible();
     const chips = screen.getByRole('group', { name: 'Applied body filters' });
     expect(chips).toHaveClass('kit-chip-row');

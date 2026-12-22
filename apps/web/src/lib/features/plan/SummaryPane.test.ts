@@ -482,7 +482,7 @@ describe('needs attention', () => {
     expect(points).toHaveAccessibleName('Step 47: Asteroid Base, needs 3 more');
     expect(shownText(points)).toBe('47 Asteroid Base needs 3 more');
     expect(
-      within(line('Missing a prerequisite — needs a Satellite:'))
+      within(line('Missing a prerequisite (needs a Satellite):'))
         .getAllByRole('button')
         .map(shownText),
     ).toEqual([

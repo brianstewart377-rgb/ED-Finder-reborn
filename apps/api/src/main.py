@@ -188,7 +188,7 @@ async def lifespan(app: FastAPI):
         set_redis(redis)
         log.info("Redis connected ✓ (pool max=%d)", settings.redis_max_connections)
     except Exception as e:
-        log.warning(f"Redis unavailable ({e}) — running without cache")
+        log.warning(f"Redis unavailable ({e}): running without cache")
         set_redis(None)
         redis = None
 

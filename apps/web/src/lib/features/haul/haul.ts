@@ -345,10 +345,9 @@ export function fromArrival(distance: number | null | undefined): string {
   return `${Math.round(distance).toLocaleString()} ls from the star`;
 }
 
-/** "1,234 ls" for a column of distances from the arrival star; a dash when
- * not known. */
+/** "1,234 ls" for a column of distances from the arrival star. */
 export function lightSeconds(distance: number | null | undefined): string {
-  if (distance === null || distance === undefined) return '–';
+  if (distance === null || distance === undefined) return 'not known';
   return `${Math.round(distance).toLocaleString()} ls`;
 }
 

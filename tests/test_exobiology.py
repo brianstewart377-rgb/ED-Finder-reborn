@@ -241,18 +241,18 @@ def test_walked_on_is_unknown_until_there_is_a_record_and_changes_only_its_plane
         assert after[state].walked == ranking.Walked(state, seen)
         assert {one.walked.state for other, one in now.items() if other != name} == {"unknown"}
     # A walk lowers the chance; it does not end it.
-    assert after["yes"].bonus.chance == 0.5 and after["no"].bonus.chance == pytest.approx(1, abs=0.001)
+    assert after["yes"].bonus.chance == 0.25 and after["no"].bonus.chance == pytest.approx(1, abs=0.002)
     assert after["yes"].pay_cr < listed[name].pay_cr < after["no"].pay_cr
 
 
 @pytest.mark.parametrize("group, days, visited, chance", [
     ("nothing_recent", 0, False, 1.0),
     # Half of two years: half of the way to 20 of 58, for somebody was there.
-    ("nothing_recent", 365.25, False, 1 - 0.5 * 21 / 60 * 0.5), ("recent_upload", 365.25, False, 1 - 0.5 * 21 / 60 * 0.5),
-    ("recent_upload", 730.5, False, 1 - 21 / 60 * 0.5), ("recent_upload", 4000, False, 1 - 21 / 60 * 0.5),
-    ("signals", 730.5, False, 1 - 19 / 36 * 0.5),
+    ("nothing_recent", 365.25, False, 1 - 0.5 * 21 / 60 * 0.75), ("recent_upload", 365.25, False, 1 - 0.5 * 21 / 60 * 0.75),
+    ("recent_upload", 730.5, False, 1 - 21 / 60 * 0.75), ("recent_upload", 4000, False, 1 - 21 / 60 * 0.75),
+    ("signals", 730.5, False, 1 - 19 / 36 * 0.75),
     # Mapped since it was seen free: no better than one with no record.
-    ("genus_list", 1, True, 1 - 8 / 13 * 0.5),
+    ("genus_list", 1, True, 1 - 8 / 13 * 0.75),
     # A clock that is a little ahead makes nothing better than certain.
     ("signals", -1, False, 1.0),
 ])
@@ -272,7 +272,8 @@ def test_the_chance_of_the_bonus_comes_from_what_the_records_say(listed, name, g
     bonus = listed[name].bonus
     been = (walked + 1) / (of + 2)
     assert (bonus.basis, bonus.walked, bonus.of) == (group, walked, of)
-    assert bonus.chance == pytest.approx(1 - been + been * 0.5)
+    # Of those walked on, 1 in 4 still pays it.
+    assert bonus.chance == pytest.approx(1 - been + been * 0.25)
 
 
 def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
@@ -523,15 +524,21 @@ LONG_AGO = "Bleia Eork ZM-U c19-0 B 6"
 def told(found: targets.Found, name: str, **rows) -> targets.Target:
     """The planet's target once these rows about it are in the listener's
     tables."""
+    return planets_of(targets.ranked(ALONE, told_planets(found, name, **rows), 30, NOW)).get(name)
+
+
+def told_planets(found: targets.Found, name: str, **rows) -> targets.Found:
+    """What was found, once these rows about one planet are in the listener's
+    tables."""
     one = planet(found, name)
     where = {"system_id64": one.system_id64, "body_id": one.frontier_body_id, "body_name": one.name}
     kept = sightings.Sightings(**{table: [{**where, **row} for row in given] for table, given in rows.items()})
     planets, walked = sightings.apply(found.planets, kept)
-    return planets_of(targets.ranked(ALONE, replace(found, planets=planets, walked=walked), 30, NOW)).get(name)
+    return replace(found, planets=planets, walked=walked)
 
 
-def flag(walked, first=None, free=None) -> dict:
-    return {"walked": walked, "first_seen_walked_at": first, "last_seen_free_at": free}
+def flag(walked, first=None, free=None, mapped=None) -> dict:
+    return {"walked": walked, "first_seen_walked_at": first, "last_seen_free_at": free, "mapped": mapped}
 
 
 def life(count, when, origin="system_scan", genera=None) -> dict:
@@ -545,12 +552,37 @@ def test_nothing_seen_changes_nothing(found):
 def test_walked_on_or_free_as_the_listener_says(found, listed):
     day = NOW - timedelta(days=1)
     walked = told(found, MAPPED, flags=[flag(True, first=day, free=day - timedelta(days=9))])
-    assert (walked.walked, walked.bonus.chance) == (ranking.Walked("yes", day), 0.5)
+    assert (walked.walked, walked.bonus.chance) == (ranking.Walked("yes", day), 0.25)
     free = told(found, MAPPED, flags=[flag(False, free=day)])
     assert free.walked == ranking.Walked("no", day) and free.bonus.chance > 0.99
     # An app that does not say is not a "no".
     said_nothing = told(found, MAPPED, flags=[flag(None)])
     assert said_nothing.walked == ranking.Walked() and said_nothing.bonus == listed[MAPPED].bonus
+
+
+def test_mapped_by_somebody_is_a_group_of_its_own(found, listed):
+    """Whatever else is known of the planet: 31 of 48 the game called mapped
+    had been walked on. "Not mapped" was true on that day only, and adds
+    nothing."""
+    for name in (MAPPED, LONG_AGO, "Bleia Eork XF-L d9-8 B 6", "NGC 3324 Sector UU-F c11-4 1"):
+        bonus = told(found, name, flags=[flag(None, mapped=True)]).bonus
+        assert (bonus.basis, bonus.walked, bonus.of) == ("mapped", 31, 48)
+        assert bonus.chance == pytest.approx(1 - 32 / 50 * 0.75)
+        for said in (False, None):
+            assert told(found, name, flags=[flag(None, mapped=said)]).bonus == listed[name].bonus
+    # It was worth more when all that was known was that nobody had been near.
+    assert told(found, LONG_AGO, flags=[flag(None, mapped=True)]).pay_cr < listed[LONG_AGO].pay_cr
+
+
+def test_mapped_but_seen_free_fades_to_what_a_mapped_planet_is_worth(found):
+    def chance(days, mapped):
+        return told(found, LONG_AGO, flags=[flag(False, free=NOW - timedelta(days=days), mapped=mapped)]).bonus.chance
+    assert chance(0, True) == chance(0, False) == 1
+    assert chance(365.25, True) == pytest.approx(1 - 0.5 * 32 / 50 * 0.75)
+    assert chance(365.25, True) < chance(365.25, False)
+    # Known to be walked on is the last word.
+    walked = told(found, LONG_AGO, flags=[flag(True, first=NOW, mapped=True)]).bonus
+    assert (walked.basis, walked.chance) == ("walked_on", 0.25)
 
 
 def test_a_map_or_a_find_after_it_was_seen_free_takes_the_certainty_away(found, listed):
@@ -621,7 +653,7 @@ def test_every_rule_and_number_says_where_it_is_from():
         for key in ("value", "body_classes", "min_temperature", "star", "chance_if_genus_listed",
                     "chance_by_signals", "chance_by_gravity"):
             assert f"{key}_source" in one
-    assert {"grows_source", "value_source", "code_source", "sample_spacing_source"} <= set(cells.TABLE)
+    assert {"grows_source", "value_source", "code_source", "sample_spacing_source", "grows_on_source"} <= set(cells.TABLE)
     for one in cells.SPECIES.values():
         assert one["grows"] and one["name"].startswith(one["genus"]) and one["species_code"].startswith(one["genus_code"])
         for cell in one["grows"]:
@@ -808,6 +840,28 @@ def test_the_limits_are_the_ones_the_project_rules_state():
     for said in (f"{targets.RADIUS_MAX_LY} ly", f"{targets.SYSTEMS_MAX:,} systems", f"{targets.PLANETS_MAX} planets",
                  f"{targets.TARGETS_MAX} targets", f"{targets.STATEMENT_TIMEOUT_MS // 1000} seconds a statement"):
         assert said in text, said
+
+
+def test_fumerola_grows_on_fumaroles_and_the_page_is_told_how_many_geological_signals_there_are():
+    planets = [target for stop in recorded("exobiology-high-value.json")["stops"] for target in stop["targets"]]
+    tied = {find["name"]: find["grows_on"] for target in planets for find in target["finds"]}
+    assert {name for name, place in tied.items() if place} == {"Fumerola Extremus"}
+    assert [name for name, one in cells.SPECIES.items() if "grows_on" in one] == ["fumerola-extremus"]
+    # The two planets it can grow on have three each, by their own records.
+    assert {one["geological_signals"] for one in planets if one["finds"][0]["grows_on"]} == {3}
+
+
+def test_no_geological_signal_is_known_only_where_signals_were_counted(found):
+    known = {bool(one.signals): set() for one in found.planets}
+    for one in found.planets:
+        known[bool(one.signals)].add(one.geological_signals)
+    # A list of signals with none of this kind says there are none; no list
+    # says nothing.
+    assert known[False] == {None} and None not in known[True] and 0 in known[True]
+    # The listener counts life only, which says nothing of the rest.
+    name = next(one.name for one in found.planets if not one.signals)
+    counted = planet(told_planets(found, name, life=[life(2, NOW)]), name)
+    assert counted.signals and counted.geological_signals is None
 
 
 @pytest.mark.parametrize("file", RECORDED_ANSWERS)

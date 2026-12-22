@@ -648,7 +648,7 @@
                 >
                 <td
                   >{#if !step}Not evaluated{:else if restatesStatus(site.status, step.result)}<span
-                      aria-hidden="true">–</span
+                      aria-hidden="true">-</span
                     ><span class="plan-sr-only">{resultLabel[step.result]}</span
                     >{:else}<PlanIcon kind={step.result} />
                     {resultLabel[step.result]}{/if}</td

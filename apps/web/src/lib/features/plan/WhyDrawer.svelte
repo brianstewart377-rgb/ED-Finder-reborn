@@ -50,7 +50,7 @@
     BLOCKED: '✕ Blocked',
     NEEDS_INFO: '? Needs info',
     COUNTED: '● Counted',
-    IGNORED: '– Ignored',
+    IGNORED: '⊘ Ignored',
   };
   /** A finished, building or demolished step is said by its status, as
    * everywhere else on the page; "Counted" says nothing more. */
@@ -58,7 +58,7 @@
     if (item.result === 'COUNTED' || item.result === 'IGNORED') {
       const status = STATUS_LABELS[item.status as keyof typeof STATUS_LABELS];
       if (status)
-        return `${item.status === 'building' ? '◐' : item.status === 'demolished' ? '–' : '●'} ${status}`;
+        return `${item.status === 'building' ? '◐' : item.status === 'demolished' ? '⊘' : '●'} ${status}`;
     }
     return labels[item.result];
   }

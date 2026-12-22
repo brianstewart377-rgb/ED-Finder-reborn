@@ -21,6 +21,7 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import {
   bonusBadge,
+  bonusChip,
   bestChance,
   bonusReason,
   chanceReason,
@@ -266,14 +267,15 @@ describe('the list', () => {
     ).toBeVisible();
     // The trip's worth together, and each planet's own.
     expect(rowsShown()[0]).toHaveTextContent('2 planets on one trip');
-    expect(rowsShown()[0]).toHaveTextContent('178 M 138 M an hour');
+    expect(rowsShown()[0]).toHaveTextContent('174 M 136 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
     const planets = within(first).getAllByTestId('exo-planet');
     expect(planets).toHaveLength(2);
     expect(planets[0]).toHaveTextContent('Planet D 4');
     expect(planets[0]).toHaveTextContent('97%');
-    expect(planets[0]).toHaveTextContent('Likely');
-    expect(planets[0]).toHaveTextContent('89 M');
+    // What is likely is the bonus, and it says so.
+    expect(planets[0]).toHaveTextContent('Bonus: likely');
+    expect(planets[0]).toHaveTextContent('87 M');
     // An old record cannot say whether the planet can be landed on.
     expect(FIRST.targets[0].landing).toBe('old_record');
     expect(planets[0]).toHaveTextContent('check you can land');
@@ -281,7 +283,7 @@ describe('the list', () => {
     const alone = screen.getAllByTestId('exo-stop')[2];
     expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
     expect(alone).toHaveTextContent('Planet 3 check you can land');
-    expect(alone).toHaveTextContent('89 M 131 M an hour');
+    expect(alone).toHaveTextContent('87 M 129 M an hour');
     await fireEvent.click(screen.getByTestId('exo-every-row'));
     expect(rowsShown()).toHaveLength(real.stops.length);
   });
@@ -324,7 +326,7 @@ describe('the list', () => {
     );
     await openAndSearch();
     expect(rowsShown()[0]).toHaveTextContent('1 planet');
-    expect(rowsShown()[0]).toHaveTextContent('89 M');
+    expect(rowsShown()[0]).toHaveTextContent('87 M');
     // The pay for an hour was for the whole trip.
     expect(rowsShown()[0]).not.toHaveTextContent('an hour');
     expect(screen.getByTestId('exo-next')).not.toHaveTextContent('Planet D 4');
@@ -363,13 +365,13 @@ describe('all the high-value species', () => {
     await searchForAll();
     const row = rowsShown()[stopAt('possible')];
     expect(row).toHaveTextContent('2 planets on one trip');
-    expect(row).toHaveTextContent('128 M if it is there');
+    expect(row).toHaveTextContent('111 M if it is there');
     expect(row).not.toHaveTextContent('an hour');
     const planet = within(
       row.closest<HTMLElement>('[data-testid=exo-stop]')!,
     ).getAllByTestId('exo-planet')[0];
     expect(planet).toHaveTextContent('Fumerola Extremus');
-    expect(planet).toHaveTextContent(/Can grow \d+ life signals/u);
+    expect(planet).toHaveTextContent(/Can grow · \d+ life signals/u);
     expect(planet).not.toHaveTextContent('%');
     for (const find of all.stops.flatMap((stop) =>
       stop.targets.flatMap((target) => target.finds),
@@ -561,14 +563,14 @@ describe('the words', () => {
     );
     const walked = as({
       walked: { state: 'yes', seen_at },
-      bonus: { chance: 0.5, basis: 'walked_on' },
+      bonus: { chance: 0.25, basis: 'walked_on' },
     });
     expect(bonusBadge(walked, NOW)).toEqual({
       text: 'Walked on',
       tone: 'poor',
     });
     expect(bonusReason(walked)).toBe(
-      'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there.',
+      'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there: about 1 time in 4.',
     );
     expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
       text: 'Seen free 2 days ago',
@@ -585,6 +587,73 @@ describe('the words', () => {
     const since = free(seen_at, 0.692, true);
     expect(bonusBadge(since, NOW)).toEqual({ text: 'Maybe', tone: 'fair' });
     expect(bonusReason(since)).toContain('logged life here since');
+  });
+
+  it('gives what is known of a planet as the reason for the odds, with the count behind them', () => {
+    const odds = (basis: ExobiologyTarget['bonus']['basis']) =>
+      bonusReason(
+        as({
+          bonus: { chance: 0.52, basis, measured_walked: 31, measured: 48 },
+        }),
+      );
+    expect(odds('mapped')).toBe(
+      'An estimate: ED-Finder has no record of who has walked here. The game says someone has mapped this planet. Of 48 planets like that, 31 had been walked on.',
+    );
+    for (const one of ['signals', 'recent_upload', 'nothing_recent'] as const)
+      expect(odds(one)).not.toContain('mapped');
+  });
+
+  it('says on a planet’s line that the word is about the bonus', () => {
+    const chip = (one: ExobiologyTarget) => bonusChip(one, NOW).text;
+    expect(new Set(PLANETS.map(chip))).toEqual(
+      new Set(['Bonus: likely', 'Bonus: maybe']),
+    );
+    expect(chip(free(seen_at, 0.999))).toBe('Bonus: seen free 2 days ago');
+    // Only a planet is walked on.
+    expect(chip(as({ walked: { state: 'yes', seen_at } }))).toBe('Walked on');
+  });
+
+  it('says where to look for Fumerola: at the vents, if the planet has any', async () => {
+    const steps = async (geological_signals: number | null) => {
+      const stop = all.stops.find((one) => one.evidence === 'possible')!;
+      asked.mockResolvedValue({
+        ...all,
+        stops: [
+          {
+            ...stop,
+            targets: stop.targets.map((one) => ({
+              ...one,
+              geological_signals,
+            })),
+          },
+        ],
+      });
+      await openAndSearch();
+      await fireEvent.click(screen.getAllByTestId('exo-open')[0]);
+      const said = screen.getByTestId('exo-vents').textContent;
+      cleanup();
+      return said?.replace(/\s+/gu, ' ').trim();
+    };
+    expect(await steps(3)).toBe(
+      "Fumerola grows on fumaroles: land at one of the planet's geological sites, where the vents are. Not every vent has it.",
+    );
+    expect(await steps(null)).toBe(await steps(3));
+    expect(await steps(0)).toBe(
+      'No geological signals were counted here, and Fumerola grows on fumaroles, the vents at such a site. So do not expect it.',
+    );
+    const [target] = all.stops.find(
+      (one) => one.evidence === 'possible',
+    )!.targets;
+    expect(whatToCheck({ ...target, geological_signals: 0 })).toBe(
+      'map it, and land for Fumerola.',
+    );
+  });
+
+  it('gives no such place for the species that have none', async () => {
+    await openAndSearch();
+    await fireEvent.click(screen.getAllByTestId('exo-open')[0]);
+    expect(screen.getByTestId('exo-checklist')).toBeVisible();
+    expect(screen.queryByTestId('exo-vents')).toBeNull();
   });
 
   it('says whether the site keeps a record of who walked where', async () => {
@@ -634,9 +703,11 @@ describe('the words', () => {
     expect(chanceReason(target, target.finds[0])).toContain(
       'Players have found it on 2,208 planets of this kind.',
     );
-    expect(whatToCheck(target)).toBe('map it, and land for Fumerola.');
+    expect(whatToCheck(target)).toBe(
+      'map it, and land at a geological site for Fumerola.',
+    );
     expect(whatToCheck({ ...target, biological_signals: null })).toBe(
-      'if it has life, map it, and land for Fumerola.',
+      'if it has life, map it, and land at a geological site for Fumerola.',
     );
     const logged = as({
       finds: [{ ...MAPPED.finds[0], basis: 'seen', seen_at }],
@@ -714,7 +785,7 @@ describe('the figures', () => {
     expect(
       leadingStops(everything(all)).map(({ what, figure }) => [what, figure]),
     ).toEqual([
-      ['Pays most', '187 M'],
+      ['Pays most', '156 M'],
       ['Best chance', '99%'],
       ['Nearest', '15.1 ly'],
     ]);
@@ -793,7 +864,7 @@ describe('planets the member has sampled already', () => {
     const line = screen
       .getByRole('button', { name })
       .closest('[data-testid=exo-planet]')!;
-    expect(line).not.toHaveTextContent(/%|Likely|Maybe/u);
+    expect(line).not.toHaveTextContent(/%|Bonus/u);
     await fireEvent.click(screen.getByRole('button', { name }));
     const panel = within(screen.getByTestId('exo-panel'));
     expect(panel.getByText(/Nothing is left for you to sample/u)).toBeVisible();

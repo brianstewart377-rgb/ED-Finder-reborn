@@ -132,7 +132,7 @@ def test_a_preview_robot_is_told_the_systems_name_place_and_picture(share_databa
     answer = through_the_routes(share_database, scenario)
     assert answer.status_code == 200 and answer.headers["content-type"].startswith("text/html")
     page = answer.text
-    assert meta(page, "og:title") == "%s — ED Finder" % system["name"]
+    assert meta(page, "og:title") == "%s · ED Finder" % system["name"]
     described = meta(page, "og:description")
     assert "Coordinates %.1f / %.1f / %.1f ly" % (system["x"], system["y"], system["z"]) in described
     assert "catalogued bod" in described

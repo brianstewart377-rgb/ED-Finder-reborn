@@ -41,6 +41,9 @@
   } = $props();
 
   const counted = $derived(target.finds.filter((find) => find.counted));
+  const onVents = $derived(
+    target.finds.find((find) => find.grows_on === 'fumaroles'),
+  );
   const others = $derived(stop.targets.length - 1);
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
   const figures = $derived([
@@ -166,6 +169,17 @@
           <li>
             Look at the planet's biological signals. With none, move on.
             Otherwise map it: the map lists what grows there.
+          </li>
+        {/if}
+        {#if onVents}
+          <li data-testid="exo-vents">
+            {#if target.geological_signals === 0}
+              No geological signals were counted here, and {onVents.genus} grows on
+              fumaroles, the vents at such a site. So do not expect it.
+            {:else}
+              {onVents.genus} grows on fumaroles: land at one of the planet's geological
+              sites, where the vents are. Not every vent has it.
+            {/if}
           </li>
         {/if}
         <li>

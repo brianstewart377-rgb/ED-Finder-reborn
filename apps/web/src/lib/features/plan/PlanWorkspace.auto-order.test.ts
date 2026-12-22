@@ -144,7 +144,7 @@ it(
     auto().focus();
     await fireEvent.click(auto());
     const words =
-      'Moved 9 steps. Still blocked: Step 48 Dodecahedron — no later step earns Tier 3 points. 1 more step further down is also blocked.';
+      'Moved 9 steps. Still blocked: Step 48 Dodecahedron (no later step earns Tier 3 points). 1 more step further down is also blocked.';
     await waitFor(
       () =>
         expect(screen.getByTestId('plan-order-result')).toHaveTextContent(

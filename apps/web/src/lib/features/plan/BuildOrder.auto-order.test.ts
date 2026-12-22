@@ -208,7 +208,7 @@ describe('Put in a buildable order', () => {
     host({ onrearranged: rearranged });
     await fireEvent.click(button());
     const words =
-      'Moved 9 steps. Still blocked: Step 48 Dodecahedron — no later step earns Tier 3 points. 1 more step further down is also blocked.';
+      'Moved 9 steps. Still blocked: Step 48 Dodecahedron (no later step earns Tier 3 points). 1 more step further down is also blocked.';
     await waitFor(() => expect(result()).toHaveTextContent(words));
     expect(rearranged).toHaveBeenCalledTimes(1);
     expect(ids(rearranged.mock.calls[0][0])).toEqual(REAL_END);

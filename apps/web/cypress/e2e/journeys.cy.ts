@@ -2436,6 +2436,12 @@ describe('What a member does on the Map page', () => {
 
       cy.get('[data-flight-commander]').select('Second Pilot');
       cy.get('[data-flight-date]').should('contain.text', '30 Nov 2026');
+      cy.get('[data-flight-death]')
+        .scrollIntoView()
+        .should('be.visible')
+        .and('contain.text', 'You died here at 13:31. Lost unsold: 1 sample');
+      itFits();
+      cy.checkA11y('#map-tools');
       cy.location('search').should('eq', '?log=latest');
     });
   }

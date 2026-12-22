@@ -13,6 +13,7 @@ tests/test_my_samples_database.py holds the two together.
 """
 from __future__ import annotations
 
+from datetime import datetime
 import json
 from pathlib import Path
 import uuid
@@ -146,23 +147,33 @@ def scan_row(line: dict[str, Any], commander: uuid.UUID = FIRST) -> dict[str, An
             "was_mapped": line.get("WasMapped")}
 
 
+def unsold_scans(lines: list[dict[str, Any]], mine: my_samples.Carried, commander: uuid.UUID = FIRST,
+                 before: datetime | None = None) -> list[dict[str, Any]]:
+    """What ``SCANS_SQL`` finds in one commander's lines, or with ``before``
+    what ``SCANS_BEFORE_SQL`` does."""
+    first, last = {}, {}
+    for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):
+        if one.get("ScanType") != "NavBeaconDetail" and (before is None or written_at(one) < before):
+            place = (str(one["SystemAddress"]), str(one["BodyID"]))
+            first.setdefault(place, one)
+            last[place] = written_at(one)
+    found = []
+    for place, one in first.items():
+        sold = mine.sold.get(one["StarSystem"])
+        if last[place] > (mine.ship_lost_at or my_samples.BEFORE_ANY_JOURNAL) and (
+                sold is None or sold < written_at(one)):
+            found.append(scan_row(one, commander))
+    return found
+
+
 def read_from(story: dict[uuid.UUID, list[dict[str, Any]]], lived_in: frozenset[str] = frozenset()) -> my_samples.Read:
     """What ``my_samples.read`` gives for these journals."""
     carried = {commander: my_samples.carried(rows(lines, commander)) for commander, lines in story.items()}
     scans, names = [], {}
     for commander, lines in story.items():
-        mine, first, last = carried[commander], {}, {}
         for one in sorted((one for one in lines if one["event"] == "Scan"), key=written_at):
-            place = (str(one["SystemAddress"]), str(one["BodyID"]))
-            names[place] = (one["BodyName"], one["StarSystem"])
-            if one.get("ScanType") != "NavBeaconDetail":
-                first.setdefault(place, one)
-                last[place] = written_at(one)
-        for place, one in first.items():
-            sold = mine.sold.get(one["StarSystem"])
-            if last[place] > (mine.ship_lost_at or my_samples.BEFORE_ANY_JOURNAL) and (
-                    sold is None or sold < written_at(one)):
-                scans.append(scan_row(one, commander))
+            names[(str(one["SystemAddress"]), str(one["BodyID"]))] = (one["BodyName"], one["StarSystem"])
+        scans += unsold_scans(lines, carried[commander], commander)
     return my_samples.Read(
         {one: NAMES[one] for one in story}, {one: max(map(written_at, lines)) for one, lines in story.items()},
         carried, scans, names, lived_in)

@@ -27,7 +27,7 @@ is an estimate (scan_values.json).
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
@@ -52,6 +52,8 @@ STATEMENT_TIMEOUT_MS: Final = 5_000
 EVENTS_MAX: Final = 200_000
 # Bodies not sold yet: past this the worth is "at least".
 BODIES_MAX: Final = 50_000
+# Ships lost in one day whose scans are added up: each asks the database again.
+SHIPS_MAX: Final = 5
 # The best paid of the samples are listed; the sums count them all.
 LISTED_MAX: Final = 500
 
@@ -120,6 +122,10 @@ SELECT bodies.*
    AND (sold.sold_at IS NULL OR sold.sold_at < bodies.scanned_at)
  LIMIT $8
 """
+
+# The same as it stood when the member died ($9), for the flight log.
+SCANS_BEFORE_SQL = SCANS_SQL.replace(
+    "AND e.event_type = 'Scan'", "AND e.event_type = 'Scan'\n       AND e.event_timestamp < $9")
 
 # What the member's own journals call a planet. ``ScanOrganic`` has only its
 # numbers.
@@ -229,6 +235,8 @@ class Carried:
     mapped: dict[tuple[str, str], tuple[datetime, bool]] = field(default_factory=dict)
     # Income by month ("2026-01"): from samples, from scans.
     months: dict[str, list[int]] = field(default_factory=dict)
+    # What was carried up to each of the deaths asked about.
+    until: dict[datetime, Carried] = field(default_factory=dict)
 
 
 def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample:
@@ -266,8 +274,9 @@ def _ship_lost(rows: Rows, after: int) -> bool:
     return True
 
 
-def carried(rows: Rows) -> Carried:
-    """What is left of one commander's lines, given oldest first."""
+def carried(rows: Rows, deaths: Collection[datetime] = ()) -> Carried:
+    """What is left of one commander's lines, given oldest first; and what
+    there was at each of ``deaths``."""
     found, samples = Carried(), {}
     for place, row in enumerate(rows):
         kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
@@ -289,6 +298,10 @@ def carried(rows: Rows) -> Carried:
                 _take_sold(samples, entry)
         elif kind == "Died":
             lost = _ship_lost(rows, place)
+            if at in deaths:
+                found.until[at] = Carried(list(samples.values()), last_death=Death(at, lost),
+                                          ship_lost_at=found.ship_lost_at, sold=dict(found.sold),
+                                          mapped=dict(found.mapped))
             samples, found.unfinished, found.last_death = {}, None, Death(at, lost)
             if lost:
                 found.ship_lost_at = at
@@ -494,14 +507,15 @@ def by_commander(rows: Iterable[Mapping[str, Any]]) -> dict[uuid.UUID, Carried]:
 
 
 async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
-                        found: Mapping[uuid.UUID, Carried]) -> Rows | None:
+                        found: Mapping[uuid.UUID, Carried], before: datetime | None = None) -> Rows | None:
     lost = [(found[one].ship_lost_at if one in found else None) or BEFORE_ANY_JOURNAL for one in commanders]
     sold = [(one, name, at) for one, mine in found.items() for name, at in mine.sold.items()]
     try:
         async with connection.transaction():
             return await connection.fetch(
-                SCANS_SQL, account_id, commanders, commanders, lost,
-                *([one[column] for one in sold] for column in range(3)), BODIES_MAX + 1)
+                SCANS_SQL if before is None else SCANS_BEFORE_SQL, account_id, commanders, commanders, lost,
+                *([one[column] for one in sold] for column in range(3)), BODIES_MAX + 1,
+                *([] if before is None else [before]))
     except asyncpg.QueryCanceledError:
         # The samples are what the page is for: they are shown without.
         return None
@@ -527,12 +541,67 @@ async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
         places = sorted({(one.system_id64, one.body_id) for mine in found.values()
                          for one in (*mine.samples, *([mine.unfinished] if mine.unfinished else ()))})
         names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
-        systems = sorted({int(one[0]) for one in places if one[0].isdigit() and int(one[0]) <= BIGGEST_ID})
-        lived_in = await connection.fetch(LIVED_IN_SQL, systems)
+        lived_in = await _lived_in(connection, (
+            one for mine in found.values()
+            for one in (*mine.samples, *([mine.unfinished] if mine.unfinished else ()))))
         scans = await _unsold_scans(connection, account_id, numbers, found)
     return Read(commanders, read_to, found, scans,
                 {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
-                frozenset(str(row["system_id64"]) for row in lived_in))
+                lived_in)
+
+
+# -- what a death took, for the flight log --------------------------------------------
+
+
+@dataclass(frozen=True)
+class Lost:
+    """What went unsold with one death: the samples always, the scans with the
+    ship."""
+
+    samples: int
+    bodies: int
+    worth_cr: int
+
+
+def lost(mine: Carried, scans: Rows | None, lived_in: Collection[str]) -> Lost | None:
+    """What ``mine``, as it was when the member died, came to. None where the
+    scans are not known: a sum without them would be too little."""
+    read = Read({}, {}, {}, (), lived_in=frozenset(lived_in))
+    samples = sum(_unsold(one, read).worth_cr for one in mine.samples)
+    if mine.last_death is None or not mine.last_death.ship_lost:
+        return Lost(len(mine.samples), 0, samples)
+    if scans is None or len(scans) > BODIES_MAX:
+        return None
+    went = _scans(scans, mine, True)
+    return Lost(len(mine.samples), went.bodies, samples + went.worth_cr)
+
+
+async def lost_in(connection: asyncpg.Connection, account_id: uuid.UUID, commander_id: uuid.UUID,
+                  deaths: Collection[datetime]) -> dict[datetime, Lost | None]:
+    """What each of these deaths of one commander took, as far as the
+    member's own journals say; None where it could not be worked out."""
+    try:
+        async with connection.transaction(isolation="repeatable_read", readonly=True):
+            await connection.execute("SET LOCAL jit = off")
+            await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
+            rows = await connection.fetch(EVENTS_SQL, account_id, [commander_id], list(_EVENTS), EVENTS_MAX + 1)
+            if len(rows) > EVENTS_MAX:
+                return dict.fromkeys(deaths)
+            until = carried(rows, deaths).until
+            lived_in = await _lived_in(connection, (one for mine in until.values() for one in mine.samples))
+            ships = [at for at, mine in until.items() if mine.last_death and mine.last_death.ship_lost][:SHIPS_MAX]
+            scans = {at: await _unsold_scans(connection, account_id, [commander_id], {commander_id: until[at]}, at)
+                     for at in ships}
+    except asyncpg.QueryCanceledError:
+        return dict.fromkeys(deaths)
+    return {at: lost(until[at], scans.get(at), lived_in) if at in until else None for at in deaths}
+
+
+async def _lived_in(connection: asyncpg.Connection, samples: Iterable[Sample]) -> frozenset[str]:
+    """Those of the samples' systems where people live."""
+    systems = sorted({int(one.system_id64) for one in samples
+                      if one.system_id64.isdigit() and int(one.system_id64) <= BIGGEST_ID})
+    return frozenset(str(row["system_id64"]) for row in await connection.fetch(LIVED_IN_SQL, systems))
 
 
 async def sampled_in(connection: asyncpg.Connection, account_id: uuid.UUID,

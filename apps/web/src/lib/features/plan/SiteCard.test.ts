@@ -562,10 +562,10 @@ describe('a port’s economy and market links', () => {
     expect(rows).toEqual([
       ['Tourism', '1', '11'],
       ['Agriculture', '1', '6'],
-      ['High Tech', '–', '8'],
-      ['Military', '–', '5'],
-      ['Extraction', '–', '1'],
-      ['Refinery', '–', '1'],
+      ['High Tech', '0', '8'],
+      ['Military', '0', '5'],
+      ['Extraction', '0', '1'],
+      ['Refinery', '0', '1'],
     ]);
     const from = within(economy).getByRole('list', {
       name: 'Strong links from:',

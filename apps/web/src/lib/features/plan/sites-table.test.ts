@@ -72,7 +72,7 @@ describe('stepPoints', () => {
     });
     // A demolished Space Farm is not counted.
     expect(stepPoints(steps.get('site-07')!)).toEqual({
-      shown: '–',
+      shown: 'not counted',
       said: 'Not counted.',
     });
   });

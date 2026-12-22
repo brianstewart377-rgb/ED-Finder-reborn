@@ -60,8 +60,9 @@ export type BonusBadge = Readonly<{
   tone: 'good' | 'fair' | 'poor';
 }>;
 
-/** The first-time bonus in a word. Only a record says whether anyone has
- * walked there; without one these are odds, and "likely" says so. */
+/** The first-time bonus in a word, to stand after its name. Only a record says
+ * whether anyone has walked there; without one these are odds, and "likely"
+ * says so. */
 export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
   const { state, seen_at, visited_since } = target.walked;
   const likely = target.bonus.chance >= 0.9;
@@ -74,6 +75,15 @@ export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
   return likely
     ? { text: 'Likely', tone: 'good' }
     : { text: 'Maybe', tone: 'fair' };
+}
+
+/** The same where its name is not beside it, as on a planet's line: "Maybe"
+ * alone would be about the species. "Walked on" can only be the planet. */
+export function bonusChip(target: ExobiologyTarget, now: Date): BonusBadge {
+  const badge = bonusBadge(target, now);
+  return target.walked.state === 'yes'
+    ? badge
+    : { ...badge, text: `Bonus: ${badge.text.toLowerCase()}` };
 }
 
 const day = new Intl.DateTimeFormat('en-GB', {
@@ -161,7 +171,7 @@ export function chanceReason(
 
 /** What is known of the first-time bonus, in one or two sentences. */
 export function bonusReason(target: ExobiologyTarget): string {
-  const { basis, measured_walked: walked, measured } = target.bonus;
+  const { basis, chance, measured_walked: walked, measured } = target.bonus;
   if (basis === 'not_walked_on')
     return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}. ${
       target.walked.visited_since
@@ -169,8 +179,9 @@ export function bonusReason(target: ExobiologyTarget): string {
         : 'That counts for a little less each day, for two years.'
     }`;
   if (basis === 'walked_on')
-    return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there.`;
+    return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there: about 1 time in ${Math.round(1 / chance)}.`;
   const sign = {
+    mapped: 'The game says someone has mapped this planet.',
     genus_list: 'Someone has mapped this planet or logged life on it.',
     signals: 'Its life has been counted, so someone has been close.',
     recent_upload:
@@ -381,7 +392,12 @@ export function whatToCheck(target: ExobiologyTarget): string {
     [...new Set(target.finds.map((find) => find.genus))],
     'or',
   );
+  const where =
+    target.geological_signals !== 0 &&
+    target.finds.every((find) => find.grows_on === 'fumaroles')
+      ? ' at a geological site'
+      : '';
   return signals === null
-    ? `${land}if it has life, map it, and land for ${genera}.`
-    : `${land}map it, and land for ${genera}.`;
+    ? `${land}if it has life, map it, and land${where} for ${genera}.`
+    : `${land}map it, and land${where} for ${genera}.`;
 }

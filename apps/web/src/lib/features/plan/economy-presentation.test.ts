@@ -274,12 +274,12 @@ describe('the thin bar under a port', () => {
     expect(
       segments.map((segment) => [segment.title, segment.share * 48]),
     ).toEqual([
-      ['Tourism — strong 2, weak 10', 26],
-      ['High Tech — strong 0, weak 8', 8],
-      ['Agriculture — strong 0, weak 7', 7],
-      ['Military — strong 0, weak 5', 5],
-      ['Extraction — strong 0, weak 1', 1],
-      ['Refinery — strong 0, weak 1', 1],
+      ['Tourism: strong 2, weak 10', 26],
+      ['High Tech: strong 0, weak 8', 8],
+      ['Agriculture: strong 0, weak 7', 7],
+      ['Military: strong 0, weak 5', 5],
+      ['Extraction: strong 0, weak 1', 1],
+      ['Refinery: strong 0, weak 1', 1],
     ]);
   });
 

@@ -1664,7 +1664,7 @@ export type ExobiologyBonus = {
     /**
      * Basis
      */
-    basis: 'walked_on' | 'not_walked_on' | 'genus_list' | 'signals' | 'recent_upload' | 'nothing_recent';
+    basis: 'walked_on' | 'not_walked_on' | 'mapped' | 'genus_list' | 'signals' | 'recent_upload' | 'nothing_recent';
     /**
      * Measured Walked
      */
@@ -1719,6 +1719,10 @@ export type ExobiologyFind = {
      * Sample Spacing M
      */
     sample_spacing_m: number;
+    /**
+     * Grows On
+     */
+    grows_on?: 'fumaroles' | null;
     /**
      * Chance
      */
@@ -2033,6 +2037,10 @@ export type ExobiologyTarget = {
      * Biological Signals
      */
     biological_signals?: number | null;
+    /**
+     * Geological Signals
+     */
+    geological_signals?: number | null;
     walked: ExobiologyWalked;
     bonus: ExobiologyBonus;
     /**
@@ -3143,6 +3151,35 @@ export type JournalFlightDays = {
 };
 
 /**
+ * JournalFlightDeath
+ */
+export type JournalFlightDeath = {
+    /**
+     * At
+     */
+    at: string;
+    lost: JournalFlightLost | null;
+};
+
+/**
+ * JournalFlightLost
+ */
+export type JournalFlightLost = {
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+};
+
+/**
  * JournalFlightPosition
  */
 export type JournalFlightPosition = {
@@ -3217,6 +3254,10 @@ export type JournalFlightStop = {
      * Sold Scans Cr
      */
     sold_scans_cr: number;
+    /**
+     * Deaths
+     */
+    deaths: Array<JournalFlightDeath>;
 };
 
 /**

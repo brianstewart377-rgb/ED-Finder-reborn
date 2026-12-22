@@ -164,6 +164,70 @@ def test_a_sale_is_added_up_as_my_samples_adds_it():
         assert sum(map(sum, months.values())) == my_samples.sale_income(line["event"], line) > 0
 
 
+# -- a death --------------------------------------------------------------------------------
+
+
+def flown_with_a_death(*after, came_back=j.REBUY) -> list[dict]:
+    """A jump, a mapped planet and a sample from it, and then a death."""
+    return [f.jump(f.ETA, f.YU_P, f"{LONG}T10:00:00Z"), f.scan(f.YU_P, 35, f"{LONG}T10:01:00Z", **f.NEW),
+            j.mapped(j.YU_P_D4, f"{LONG}T10:10:00Z"),
+            j.sampled("Stratum Tectonicas", j.YU_P_D4, f"{LONG}T10:40:00Z", logged=False),
+            *after, j.changed(j.DIED, f"{LONG}T11:00:00Z"), j.changed(came_back, f"{LONG}T11:01:00Z")]
+
+
+def the_death(lines: list[dict]) -> dict:
+    (death,) = [death for stop in day(*lines)["stops"] for death in stop["deaths"]]
+    return death
+
+
+def test_a_death_is_told_where_it_was_with_what_was_unsold():
+    lines = flown_with_a_death()
+    (stop,) = [stop for stop in day(*lines)["stops"] if stop["deaths"]]
+    assert stop["system_name"] == f.YU_P
+    (death,) = stop["deaths"]
+    # What "My samples" would have said the moment before.
+    (carried,) = my_samples.views(j.read_from({j.FIRST: lines[:-2]}))
+    assert death == {"at": f"{LONG}T11:00:00+00:00",
+                     "lost": {"samples": 1, "bodies": 1, "worth_cr": carried.total_cr}}
+    assert carried.samples_cr == 5 * 19_010_800 and carried.scans.mapped == 1
+
+
+def test_on_foot_the_samples_go_and_the_scans_stay():
+    assert the_death(flown_with_a_death(came_back=j.RECOVER))["lost"] == {
+        "samples": 1, "bodies": 0, "worth_cr": 5 * 19_010_800}
+
+
+def test_what_was_sold_before_or_lost_with_the_ship_before_is_not_lost_again():
+    sold = j.changed(j.OLD_SCANS_SOLD, f"{LONG}T10:50:00Z", Systems=[f.YU_P])
+    after = flown_with_a_death(j.sale(["Stratum Tectonicas"], f"{LONG}T10:50:00Z"), sold)
+    assert the_death(after)["lost"] == {"samples": 0, "bodies": 0, "worth_cr": 0}
+    twice = [*flown_with_a_death(), f.jump(f.HOME, f.ETA, f"{LONG}T12:00:00Z"),
+             f.arrival(f.ETA, f"{LONG}T12:01:00Z", "B"), j.changed(j.DIED, f"{LONG}T12:30:00Z")]
+    first, second = [death["lost"] for stop in day(*twice)["stops"] for death in stop["deaths"]]
+    assert (first["bodies"], second["samples"], second["bodies"]) == (1, 0, 1)
+    # A sale made after it changes nothing of what the death took.
+    later = [*flown_with_a_death(), j.changed(j.OLD_SCANS_SOLD, f"{LONG}T15:00:00Z", Systems=[f.YU_P])]
+    assert the_death(later) == the_death(flown_with_a_death())
+
+
+def test_a_death_alone_is_a_day_and_its_cost_is_left_open_when_it_cannot_be_added_up():
+    died = j.changed(j.DIED, f"{LONG}T11:00:00Z")
+    assert f.read_days([died]) == [LONG]
+    assert the_death([died])["lost"] == {"samples": 0, "bodies": 0, "worth_cr": 0}
+    (mine,) = my_samples.carried(j.rows(flown_with_a_death()), [f.at_time(f"{LONG}T11:00:00Z")]).until.values()
+    assert my_samples.lost(mine, None, frozenset()) is None
+
+
+def test_who_did_it_is_never_read():
+    """What the member agreed to is that they died and whether they kept
+    their ship (apps/edmc-plugin/EDFinder/load.py, SEND_EXPLORATION_MEANS)."""
+    assert "KillerShip" in j.DIED
+    for statement in (flight_log.EVENTS_SQL, my_samples.EVENTS_SQL):
+        assert "CASE WHEN e.event_type = 'Died' THEN '{}'::jsonb ELSE e.event_payload END AS payload" in statement
+    assert set(route.JournalFlightDeath.model_fields) == {"at", "lost"}
+    assert set(route.JournalFlightLost.model_fields) == {"samples", "bodies", "worth_cr"}
+
+
 # -- the browser's answers ---------------------------------------------------------------
 
 

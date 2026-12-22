@@ -269,7 +269,7 @@ def test_the_first_target_from_where_they_are(site):
     assert pilot.asked == [{**ASKED, "leave_out": []}]
     assert pilot.shows() == [
         "Next target: NGC 3324 Sector YU-P d5-18",
-        "Stratum Tectonicas on D 4 and D 6", "2 jumps · worth about 178 M · chance 97%"]
+        "Stratum Tectonicas on D 4 and D 6", "2 jumps · worth about 174 M · chance 97%"]
     seen = pilot.target.view()
     assert (seen.system, seen.name) == (FIRST, "NGC 3324 Sector YU-P d5-18")
     # The jumps are counted as the page counts them.

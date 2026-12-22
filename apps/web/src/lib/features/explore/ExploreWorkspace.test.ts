@@ -1422,7 +1422,7 @@ describe('Explore shareable body search', () => {
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-    expect(screen.getByText('Landable 2–5')).toBeInTheDocument();
+    expect(screen.getByText('Landable 2 to 5')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Body filters' })).toBeEnabled();
     expect(api.getSystem).toHaveBeenCalledWith(anchorA.id64, expect.anything());
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);

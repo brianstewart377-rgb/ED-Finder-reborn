@@ -82,7 +82,7 @@ class CanonicalConfidence:
     def __post_init__(self) -> None:
         """Validate that score matches band."""
         if self.score < 0 or self.score > 100:
-            raise ValueError(f'confidence score must be 0–100, got {self.score}')
+            raise ValueError(f'confidence score must be 0 to 100, got {self.score}')
 
         # INSUFFICIENT is a special case: used when there truly is no assessment
         if self.band == ConfidenceBand.INSUFFICIENT:

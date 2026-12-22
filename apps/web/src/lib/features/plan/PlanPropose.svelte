@@ -16,6 +16,7 @@
     type PlanProposalV1,
     type PlanProposalsV1,
     type PlanRequestV1,
+    type PlanTotalsV1,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import { ratingEconomyLabel } from '$lib/components/system-detail-format';
@@ -23,7 +24,9 @@
   import { tonnes } from '$lib/features/haul/haul';
   import { HAUL_HOLD_KEY, tripsPhrase, tripsShort } from './cargo';
   import { locationLabel, type PlannerLocation } from './locations';
+  import { signedPoints } from './header';
   import type { PlannerModel, PlannerSite } from './model';
+  import { PLAN_WORDS } from './presentation';
   import {
     CARRIER_TONNES,
     DEFAULT_SWITCHES,
@@ -50,6 +53,7 @@
     locations,
     systemName,
     request,
+    builtSoFar,
     ontake,
   }: {
     model: PlannerModel;
@@ -59,6 +63,10 @@
     systemName: string;
     /** What the page sends to be checked. */
     request: PlanRequestV1 | null;
+    /** The points the Summary shows as built so far; null while they are not
+     * known. Not the answer's `points_before`, which counts what is being
+     * built as finished. */
+    builtSoFar: PlanTotalsV1 | null;
     /** Take a layout into the plan; false when the plan could not be changed. */
     ontake: (setAside: string[], stop: PlanProposalV1) => boolean;
   } = $props();
@@ -219,7 +227,7 @@
   const counts = $derived(tripsPhrase(1, ships) !== null);
   function stopText(item: PlanProposalV1, number: number): string {
     const end = ends(item);
-    return `Stop ${number} of ${stops.length}${end ? `, ${end}` : ''}: ${builds(item.new_sites.length)}`;
+    return `Layout ${number} of ${stops.length}${end ? `, ${end}` : ''}: ${builds(item.new_sites.length)}`;
   }
   /** What a step does for the ports asked about: its strong links first,
    * then its weak links, one line for each economy they carry. */
@@ -314,6 +322,17 @@
       taken = `${builds(count)} taken into the plan. They are at the end of the build order.`;
   }
 </script>
+
+<!-- The points in the Summary's own words. -->
+{#snippet pointsRow(words: string, points: PlanTotalsV1)}
+  <div>
+    <dt>{words}</dt>
+    <dd>
+      <span>T2 <strong>{signedPoints(points.t2)}</strong></span>
+      <span>T3 <strong>{signedPoints(points.t3)}</strong></span>
+    </dd>
+  </div>
+{/snippet}
 
 <section
   class="plan-pane plan-propose"
@@ -508,7 +527,7 @@
             >
             <thead>
               <tr>
-                <th scope="col">Stop</th>
+                <th scope="col">Layout</th>
                 <th scope="col">New builds</th>
                 {#each stop.targets as target (target.site_id)}
                   <th scope="col"
@@ -546,7 +565,7 @@
                       )}</td
                     >
                   {/each}
-                  <td>{tripsShort(item.tonnes, ships) ?? '–'}</td>
+                  <td>{tripsShort(item.tonnes, ships) ?? 'not known'}</td>
                   <td>{carrierLoads(item.tonnes).toLocaleString('en')}</td>
                   <td>{tonnes(item.tonnes)}</td>
                 </tr>
@@ -586,11 +605,17 @@
               {weakNote}
             </p>
           {/if}
-          <p class="plan-muted">
-            Points now: T2 {result.points_before.t2}, T3 {result.points_before
-              .t3}. After these builds: T2 {stop.points_after.t2}, T3 {stop
-              .points_after.t3}.
-          </p>
+          <dl
+            class="plan-propose-points"
+            aria-label="Construction points"
+            data-testid="plan-propose-points"
+          >
+            {#if builtSoFar}{@render pointsRow(PLAN_WORDS.now, builtSoFar)}{/if}
+            {@render pointsRow(
+              `${PLAN_WORDS.afterThePlan}, with these builds`,
+              stop.points_after,
+            )}
+          </dl>
           {#if !stop.proven}
             <p class="plan-muted">
               The time ran out on this layout: it is the best found so far, not

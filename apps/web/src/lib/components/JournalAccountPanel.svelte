@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, type Snippet } from 'svelte';
+  import { onMount, onDestroy, tick, type Snippet } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { auth } from '$lib/auth/auth';
@@ -18,6 +18,7 @@
   } from '$lib/api/client';
   import { JOURNAL_PARSER_VERSION } from '@ed-finder/planner-core/journal';
   import { streamJournals } from '$lib/journal/parse';
+  import { createOldJournalsNote } from '$lib/persistence/stores';
   import {
     uploadJournalBatches,
     type CommittedBatch,
@@ -52,6 +53,23 @@
   const queryClient = useQueryClient();
   const accountId = $derived(
     $auth.authenticated ? $auth.user?.account_id : undefined,
+  );
+  const oldJournals = createOldJournalsNote(() => accountId);
+  $effect.pre(() => {
+    if (accountId) oldJournals.hydrate();
+  });
+  let hideKey = $state<HTMLButtonElement>();
+  let showKey = $state<HTMLButtonElement>();
+  /** The button pressed goes away, so the other one gets the keyboard. */
+  async function noteIs(value: 'shown' | 'hidden'): Promise<void> {
+    oldJournals.set(value);
+    await tick();
+    (value === 'hidden' ? showKey : hideKey)?.focus({ preventScroll: true });
+  }
+  const olderFiles = $derived(
+    filesToSendAgain === 1
+      ? 'older file'
+      : `${filesToSendAgain.toLocaleString('en-GB')} older files`,
   );
   const sharedDate = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -346,13 +364,29 @@
         file, are not imported.
       </p>
       {#if filesToSendAgain > 0}
-        <p class="journal-send-again">
-          ED-Finder now keeps more from each journal, such as whether anyone had
-          walked on a body before you: send your {filesToSendAgain === 1
-            ? 'older file'
-            : `${filesToSendAgain.toLocaleString('en-GB')} older files`} once more
-          to add it.
-        </p>
+        {#if $oldJournals.value === 'hidden'}
+          <button
+            bind:this={showKey}
+            type="button"
+            class="quiet-button journal-send-again-back"
+            onclick={() => void noteIs('shown')}
+            >Show the note about your {olderFiles}</button
+          >
+        {:else}
+          <div class="journal-send-again">
+            <p>
+              ED-Finder now keeps more from each journal, such as whether anyone
+              had walked on a body before you: send your {olderFiles} once more to
+              add it.
+            </p>
+            <button
+              bind:this={hideKey}
+              type="button"
+              class="quiet-button"
+              onclick={() => void noteIs('hidden')}>Hide this</button
+            >
+          </div>
+        {/if}
       {/if}
       <div class="journal-file-select">
         <input
@@ -534,6 +568,21 @@
     margin-bottom: 0.75rem;
     padding-left: 0.75rem;
     border-left: 2px solid var(--neon);
+  }
+  .journal-send-again p {
+    margin-top: 0;
+  }
+  /* Beside the button that picks the files, this one is small. */
+  .journal-send-again button,
+  .journal-send-again-back {
+    min-height: 2rem;
+    margin: 0;
+    padding: 0.2rem 0.7rem;
+    font-size: 0.8rem;
+  }
+  .journal-send-again-back {
+    display: block;
+    margin-bottom: 0.75rem;
   }
   .journal-file-select {
     display: flex;

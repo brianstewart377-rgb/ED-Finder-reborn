@@ -39,6 +39,7 @@ export const PERSISTENCE_KEYS = {
   look: 'ed-finder:look:v1',
   broughtOver: 'ed-finder:brought-over:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
+  oldJournalsNote: 'ed-finder:old-journals-note:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -74,6 +75,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.look,
   PERSISTENCE_KEYS.broughtOver,
   PERSISTENCE_KEYS.commanderShown,
+  PERSISTENCE_KEYS.oldJournalsNote,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1427,6 +1429,10 @@ export const lookCodec = rawStringCodec(
 /** Whose systems to show: "all", or one commander by their Frontier ID. */
 export const commanderShownCodec = rawStringCodec(
   (value) => value === 'all' || /^F[0-9]{1,20}$/.test(value),
+);
+/** Whether the Account page's note about older journal files is shown. */
+export const oldJournalsNoteCodec = rawStringCodec(
+  (value) => value === 'shown' || value === 'hidden',
 );
 /** Plan's System layout shown as cards for the bodies, as planets on a
  * line, or as a table of builds. */

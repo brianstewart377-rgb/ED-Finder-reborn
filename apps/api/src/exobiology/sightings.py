@@ -10,6 +10,8 @@ What each says, and how it is used:
 
   * a flag that somebody walked there is final; "not walked" is kept with the
     last time it was seen, which is right to within a week;
+  * a flag that somebody had mapped it is final too, and is a sign of its own
+    of how likely it is that somebody walked there (ranking.sign);
   * the listener keeps only planets that can be landed on, so a row about one
     proves that, where the galaxy's own record is too old to know;
   * the newest count of life signals is used, and the newest list of genera;
@@ -35,7 +37,7 @@ SELECT bool_and(to_regclass(name) IS NOT NULL)
 # Each by the systems of the planets found: the column every index of these
 # tables begins with.
 FLAGS_SQL = """
-SELECT system_id64, body_id, walked, first_seen_walked_at, last_seen_free_at
+SELECT system_id64, body_id, walked, first_seen_walked_at, last_seen_free_at, mapped
   FROM v3_observe.body_flags_current
  WHERE system_id64 = ANY($1::bigint[])
 """
@@ -124,6 +126,7 @@ def _with(planet: rules.Planet, body: _Body) -> rules.Planet:
     changed: dict[str, Any] = {"seen": body.seen}
     if body.flags is not None:
         changed["is_landable"] = True
+        changed["mapped"] = body.flags["mapped"] is True
     newest = sorted(body.life, key=lambda row: (row["source_record_ts"], row["origin"] == "surface_map"))
     if newest and (newer(newest[-1]) or not planet.signals):
         changed["signals"] = {**planet.signals, "Biological": newest[-1]["biological_count"]}

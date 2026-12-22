@@ -214,7 +214,7 @@ describe('the sites table', () => {
       expect(result(26)).toHaveAttribute('data-result', 'BLOCKED');
       // A finished site is counted, which its status already says.
       expect(result(4).querySelector('[aria-hidden="true"]')).toHaveTextContent(
-        '–',
+        '-',
       );
       expect(result(4)).toHaveTextContent('Counted');
       // One being built is counted but not finished: that is said.
@@ -388,7 +388,7 @@ describe('the sites table', () => {
     const { onshowbodies } = show({ model: plan((sites) => sites.splice(0)) });
     expect(screen.queryByRole('table')).toBeNull();
     expect(
-      screen.getByText(/No builds yet — add one with \+ on a body\./),
+      screen.getByText(/No builds yet\. Add one with \+ on a body\./),
     ).toBeVisible();
     await fireEvent.click(
       screen.getByRole('button', { name: 'Show the bodies' }),

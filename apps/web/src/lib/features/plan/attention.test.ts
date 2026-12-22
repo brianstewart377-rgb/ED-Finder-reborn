@@ -142,7 +142,7 @@ describe('what needs attention', () => {
         ['48 Dodecahedron (21 short)', '50 Dodecahedron (21 short)'],
       ],
       [
-        'Missing a prerequisite — needs a Satellite:',
+        'Missing a prerequisite (needs a Satellite):',
         [
           '17 Tourism T2 L',
           '19 Tourism T2 L',
@@ -153,7 +153,7 @@ describe('what needs attention', () => {
         ],
       ],
       [
-        'Missing a prerequisite — needs one of Agriculture T1 M, Agriculture T1 S or Agriculture T2 L:',
+        'Missing a prerequisite (needs one of Agriculture T1 M, Agriculture T1 S or Agriculture T2 L):',
         // The catalogue has more than one "Civilian": the picker's name.
         ['39 Civilian hub'],
       ],
@@ -286,7 +286,7 @@ describe('which prerequisite is missing', () => {
           item.key ===
           'blocked-PREREQUISITE_MISSING-orbital_installation_satellite',
       )?.message,
-    ).toBe('Missing a prerequisite — needs a Satellite:');
+    ).toBe('Missing a prerequisite (needs a Satellite):');
   });
 
   it('says only that one is missing when the catalogue does not know the step', () => {
@@ -305,7 +305,7 @@ describe('which prerequisite is missing', () => {
       ),
     ).toEqual([
       [
-        'Missing a prerequisite — needs a Satellite:',
+        'Missing a prerequisite (needs a Satellite):',
         expect.arrayContaining(['17 Tourism T2 L']),
       ],
       ['Missing a prerequisite:', ['39 surface_hub_civilian']],

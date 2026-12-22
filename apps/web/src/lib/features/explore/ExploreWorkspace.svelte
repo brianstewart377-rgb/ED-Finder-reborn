@@ -728,7 +728,7 @@
 </script>
 
 <svelte:head>
-  <title>Find — ED-Finder</title>
+  <title>Find · ED-Finder</title>
   <meta
     name="description"
     content="Discover and inspect Elite Dangerous systems"

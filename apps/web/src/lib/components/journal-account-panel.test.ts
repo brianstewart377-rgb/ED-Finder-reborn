@@ -337,6 +337,65 @@ describe('private journal import and explicit sharing', () => {
     await screen.findByText(/send your older file once more/);
   });
 
+  describe('hiding the note about older files', () => {
+    const hide = () => screen.findByRole('button', { name: 'Hide this' });
+    const back = () =>
+      screen.findByRole('button', {
+        name: 'Show the note about your 1,312 older files',
+      });
+    const as = (account_id: string) =>
+      (auth as typeof auth & { set: (value: AuthState) => void }).set({
+        authenticated: true,
+        loading: false,
+        user: { account_id, commander_name: 'Test Commander', is_owner: false },
+        ownerClaimAvailable: false,
+        error: null,
+      });
+    beforeEach(() => {
+      localStorage.clear();
+      vi.mocked(api.getFilesToSendAgain).mockResolvedValue(1312);
+    });
+
+    it('stays hidden on the next visit, and comes back when asked for', async () => {
+      const visit = render(JournalAccountPanel);
+      await fireEvent.click(await hide());
+      expect(screen.queryByText(/once more/)).not.toBeInTheDocument();
+      // The keyboard is left on the way back, not at the top of the page.
+      expect(await back()).toHaveFocus();
+      visit.unmount();
+
+      const again = render(JournalAccountPanel);
+      await fireEvent.click(await back());
+      expect(screen.getByText(/once more/)).toBeInTheDocument();
+      expect(await hide()).toHaveFocus();
+      again.unmount();
+
+      render(JournalAccountPanel);
+      await hide();
+    });
+
+    it('is hidden for the one who hid it, and not for another in this browser', async () => {
+      render(JournalAccountPanel);
+      await fireEvent.click(await hide());
+      as('account-two');
+      await hide();
+      as('account-one');
+      await back();
+    });
+
+    it('is not there when there is nothing to send again', async () => {
+      const visit = render(JournalAccountPanel);
+      await fireEvent.click(await hide());
+      visit.unmount();
+      vi.mocked(api.getFilesToSendAgain).mockResolvedValue(0);
+      render(JournalAccountPanel);
+      await screen.findByText(/F123/);
+      expect(
+        screen.queryByRole('button', { name: /older file/ }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it.each([
     ['there is nothing to add', () => Promise.resolve(0)],
     ['it cannot be asked', () => Promise.reject(new Error('offline'))],

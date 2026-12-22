@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 import json
+import uuid
 
 import pytest
 
@@ -22,6 +23,7 @@ from tests import test_journal_upload as upload  # noqa: E402 (sets the API's se
 from tests.test_journal_history import the_galaxy  # noqa: E402
 from tests.test_journal_upload import database, journal_database  # noqa: E402, F401
 from tests.test_my_samples_database import send, site  # noqa: E402, F401
+from edfinder_api.exobiology import my_samples  # noqa: E402
 from edfinder_api.journal import flight_log, firsts  # noqa: E402
 from tests.helpers import my_flights as f, my_journal as j  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
@@ -137,6 +139,38 @@ def test_the_galaxy_fills_in_what_the_journals_leave_out(site):  # noqa: F811
     (stop,) = the_day(site, LONG, the_days(site)["commander_id"])["stops"]
     assert (stop["system_name"], stop["star_class"]) == (name, star)
     assert list(stop["position"].values()) == [float(one) for one in place]
+
+
+def test_a_death_is_told_with_what_it_took_or_without_when_that_takes_too_long(site, monkeypatch):  # noqa: F811
+    send(site, f.STORY)
+    second = numbers(the_days(site))[j.NAMES[j.SECOND]]
+
+    def the_death() -> dict:
+        (death,) = [one for stop in the_day(site, "2026-11-30", second)["stops"] for one in stop["deaths"]]
+        return death
+    told = the_death()
+    assert told["at"] == "2026-11-30T13:31:00+00:00"
+    assert (told["lost"]["samples"], told["lost"]["bodies"]) == (1, 2) and told["lost"]["worth_cr"] > 5 * 19_010_800
+    monkeypatch.setattr(my_samples, "STATEMENT_TIMEOUT_MS", 1_000)
+    monkeypatch.setattr(my_samples, "SCANS_BEFORE_SQL", my_samples.SCANS_BEFORE_SQL.replace(
+        "SELECT bodies.*", "SELECT pg_sleep(20), bodies.*"))
+    assert the_death() == {**told, "lost": None}
+    # Far more lines than one member has: the same.
+    monkeypatch.setattr(my_samples, "EVENTS_MAX", 2)
+    assert the_death() == {**told, "lost": None}
+
+
+def test_who_killed_the_member_never_leaves_the_database(site):  # noqa: F811
+    send(site, f.STORY)
+    killer = j.DIED["KillerShip"]
+    kept = site.execute("SELECT event_payload::text FROM v3_private.journal_event WHERE event_type = 'Died'").fetchall()
+    assert kept and all(killer in row[0] for row in kept)
+    second = uuid.UUID(numbers(the_days(site))[j.NAMES[j.SECOND]])
+    for statement, values in (
+            (flight_log.EVENTS_SQL, flight_log.events_values(upload.MINE, second, date(2026, 11, 30), "UTC")),
+            (my_samples.EVENTS_SQL, [upload.MINE, [second], ["Died"], 10])):
+        rows = _prepared(site, statement, values, "")
+        assert rows and killer not in str(rows)
 
 
 def test_a_log_that_takes_too_long_says_so(site, monkeypatch):  # noqa: F811
