@@ -22,6 +22,7 @@ export const PERSISTENCE_KEYS = {
   selectedSystem: 'ed-finder:selected-system-context',
   density: 'ed_density_v1',
   mapLayers: 'ed-finder:map-layers:v1',
+  recentSystems: 'ed-finder:recent-systems:v1',
   findGuideSeen: 'ed-finder:find-guide-seen:v1',
   planCharts: 'ed-finder:plan-charts:v1',
   planSystemView: 'ed-finder:plan-system-view:v1',
@@ -48,6 +49,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.selectedSystem,
   PERSISTENCE_KEYS.density,
   PERSISTENCE_KEYS.mapLayers,
+  PERSISTENCE_KEYS.recentSystems,
   PERSISTENCE_KEYS.findGuideSeen,
   PERSISTENCE_KEYS.planCharts,
   PERSISTENCE_KEYS.planSystemView,
@@ -438,6 +440,8 @@ export type PinnedEntry = JsonRecord & {
   pinned_at: string;
 };
 export type CompareEntry = JsonRecord & { id64: Id64; name: string };
+/** A system looked at in Inspect: only what a link to it needs. */
+export type RecentSystem = JsonRecord & { id64: Id64; name: string };
 
 export interface SnapshotDistanceReference extends JsonRecord {
   kind: 'anchor' | 'sol';
@@ -959,6 +963,14 @@ export const compareCodec = jsonCodec<CompareEntry[]>(
       (entry): entry is CompareEntry =>
         typeof entry.name === 'string' && entry.name.trim().length > 0,
     )?.map(normaliseSnapshotReference) ?? null,
+);
+/** The systems last looked at in Inspect, newest first. */
+export const recentSystemsCodec = jsonCodec<RecentSystem[]>((value) =>
+  entryArray<RecentSystem>(
+    value,
+    (entry): entry is RecentSystem =>
+      typeof entry.name === 'string' && entry.name.trim().length > 0,
+  ),
 );
 export const fcCodec = jsonCodec<FcState>((value) => {
   const normalised = canonicaliseIds(value);
