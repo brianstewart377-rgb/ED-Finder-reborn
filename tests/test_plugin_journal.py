@@ -7,7 +7,9 @@ kinds of line the member was told of go and no other; a line the plugin sends
 and the same line from the Account page's upload are one row, whichever comes
 first; one journal file stays one row while the game writes it; only a linked
 commander's lines are taken, and only that account reads them; an ED-Finder
-without the address, or one that is busy, holds up nothing else.
+without the address, or one that is busy, holds up nothing else; and no death is
+sent for a member who ticked the box when its words left deaths out, until they
+say so.
 
 The journal both sides read is tests/fixtures/journal/both-ways.txt, and what the
 page sends of it was recorded from the page's own reader (both-ways.json; a
@@ -50,6 +52,7 @@ FROM_THE_PAGE = json.loads((FIXTURES / "both-ways.json").read_text(encoding="utf
 NAME = FROM_THE_PAGE["files"][0]["name"]
 KINDS = event_contract.EXPLORATION_KINDS
 SHARED = [event for event in FROM_THE_PAGE["events"] if event["event_type"] in KINDS]
+ALL = len(SHARED)
 EVENTS = "https://ed-finder.test" + plugin.ADDRESS
 LINES = "https://ed-finder.test" + plugin.JOURNAL_ADDRESS
 # The system of the journal's jump, and two of its scans.
@@ -97,8 +100,12 @@ def bodies(site) -> list[dict]:
 
 
 def as_kept(event: dict) -> dict:
-    """The line as the site keeps it, whoever sent it."""
-    return {**event, "payload": event_contract.strip_payload(event["event_type"], event["payload"])[0]}
+    """The line as the plugin sends it and the site keeps it. From the page the
+    same, but for a death, of which the plugin sends less."""
+    payload = event_contract.strip_payload(event["event_type"], event["payload"])[0]
+    if event["event_type"] in plugin.DEATHS:
+        payload = {key: payload[key] for key in plugin.EXPLORED[event["event_type"]] if key in payload}
+    return {**event, "payload": payload}
 
 
 def in_parts(count: int) -> list[bytes]:
@@ -113,16 +120,22 @@ def in_parts(count: int) -> list[bytes]:
 def test_the_plugin_and_the_site_agree_on_the_kinds_and_the_fields():
     assert set(plugin.EXPLORED) == KINDS
     assert plugin.EXPLORATION_READER == event_contract.EXPLORATION_READER
-    # One number for both readers: they keep the same fields.
-    assert event_contract.EXPLORATION_READER.rsplit("-", 1)[1] == event_contract.JOURNAL_READER.rsplit("-", 1)[1]
+    assert plugin.EXPLORATION_READER in event_contract.EXPLORATION_READERS_TODAY
+    # The plugin sends two more kinds since v4. The fields are those of v4, so nobody
+    # is asked to upload everything again: the page's reader keeps its number.
+    assert (event_contract.EXPLORATION_READER, event_contract.JOURNAL_READER) == (
+        "edmc-plugin-exploration-v5", "journal-import-worker-v4")
     for kind, fields in plugin.EXPLORED.items():
-        assert {*fields, "GameVersion", "GameBuild"} == event_contract.EVENT_PAYLOAD_ALLOWLIST[kind], kind
+        if kind not in plugin.DEATHS:
+            assert {*fields, "GameVersion", "GameBuild"} == event_contract.EVENT_PAYLOAD_ALLOWLIST[kind], kind
+    # Of a death: that it happened and how they came back. Not who did it, nor the cost.
+    assert {kind: plugin.EXPLORED[kind] for kind in plugin.DEATHS} == {"Died": (), "Resurrect": ("Option",)}
     assert not KINDS & plugin.KINDS
 
 
 def test_every_line_is_sent_as_the_page_sends_it(tmp_path):
     """The same fingerprint, time, place in the file and fields, line by line."""
-    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == 23
+    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == ALL == 26
     page = [as_kept(event) for event in SHARED]
     live, whole = Site(), Site()
     out, _, _, clock = pc(tmp_path, live, Settings(True))
@@ -240,7 +253,8 @@ def test_ok_alone_keeps_the_choice(monkeypatch):
 def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert plugin.SEND_EXPLORATION in guide
-    for said in ("jumps", "scans, mapping", "samples", "sales of scans and samples", "every couple of minutes",
+    for said in ("jumps", "scans, mapping", "samples", "sales of scans and samples", "your deaths",
+                 "that it happened", "whether you kept your ship", "ot who did it", "every couple of minutes",
                  "every commander you play on this PC", "Only you can see them", "with the journals you upload",
                  "ntick", "already sent stays"):
         assert said in plugin.SEND_EXPLORATION_MEANS and said in guide, said
@@ -249,6 +263,76 @@ def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
         encoding="utf-8")
     assert plugin.SEND_EXPLORATION in " ".join(page.split())
     assert plugin.SEND_EXPLORATION in " ".join(plugin.__doc__.split())
+
+
+# -- deaths, which the box did not cover at first ------------------------------------------------
+
+
+def deaths_sent(site) -> list[str]:
+    return [event["event_type"] for body in bodies(site) for event in body["events"]
+            if event["event_type"] in plugin.DEATHS]
+
+
+def test_a_member_from_before_is_asked_first_and_no_death_goes_until_then(tmp_path, monkeypatch):
+    """Ticked in 0.6.0, whose words left deaths out."""
+    site, config = Site(), FakeConfig(**{plugin.EXPLORE_SETTING: plugin.YES})
+    choice = plugin.ExploreChoice(lambda: config)
+    assert choice.on() and choice.must_say() and not choice.deaths()
+    out, follower, _, clock = pc(tmp_path, site, config)
+    plugin.queue_past_exploration([tmp_path / NAME], out, lambda text: None)
+    for _ in range(3):
+        out.one_round()
+        clock.now += 1000
+    assert sum(len(body["events"]) for body in bodies(site)) == 2 * (ALL - 3) and deaths_sent(site) == []
+    # OK in the settings, pressed for something else with the box as it was, does not answer it.
+    choice.choose(True)
+    assert choice.must_say()
+    # OK beside the line about it does, from then on, and it is not said again.
+    monkeypatch.setattr(plugin, "_config", lambda: config)
+    told = []
+    monkeypatch.setattr(plugin, "_tell", told.append)
+    plugin._agree_to_deaths()
+    assert not choice.must_say() and choice.deaths() and "Send past journals" in told[-1]
+    plugin.queue_past_exploration([tmp_path / NAME], out, lambda text: None)
+    out.one_round()
+    assert deaths_sent(site) == ["Died", "Resurrect", "Resurrect"]
+
+
+def test_ticking_the_box_with_todays_words_covers_deaths_and_unticking_ends_both(tmp_path):
+    config = Settings(True)
+    choice = plugin.ExploreChoice(lambda: config)
+    assert choice.deaths() and not choice.must_say()
+    choice.choose(False)
+    choice.agree()
+    assert not choice.on() and not choice.deaths() and not choice.must_say()
+
+
+def test_who_did_it_and_what_it_cost_stay_on_the_pc(tmp_path):
+    killed = (b'{ "timestamp":"2026-11-15T19:59:00Z", "event":"Died", "KillerName":"Cmdr Somebody", '
+              b'"KillerShip":"python", "KillerRank":"Elite" }\r\n')
+    site = Site()
+    out, _, _, _ = pc(tmp_path, site, Settings(True), JOURNAL + killed)
+    out.one_round()
+    said = json.dumps(bodies(site))
+    for secret in ("Somebody", "Killer", "ps_turretbasesmall_3m", '"Cost"', "36479", "Bankrupt"):
+        assert secret not in said, secret
+    assert deaths_sent(site)[-1] == "Died"
+
+
+def test_after_a_death_from_the_plugin_nothing_is_left_to_lose(tmp_path):
+    """The two sides together: what the plugin sends of a death is what the page's sum needs."""
+    from tests.helpers import my_journal as j
+    from edfinder_api.exobiology import my_samples
+
+    whose = {"timestamp": "2026-09-01T00:00:00Z", "event": "Commander", "FID": MY_FID}
+    for back, ship_lost in ((j.REBUY, True), (j.RECOVER, False)):
+        lines = [whose, j.changed(j.DIED, "2026-09-03T20:00:00Z"), j.changed(back, "2026-09-03T20:01:00Z")]
+        read = plugin.ExplorationFile(NAME).read(b"".join(json.dumps(line).encode() + b"\n" for line in lines))
+        rows = [{"event_type": one.event["event_type"], "payload": one.event["payload"], "system_id64": None,
+                 "body_id": None, "event_timestamp": datetime.fromisoformat(one.event["event_timestamp"])}
+                for one in read]
+        found = my_samples.carried(rows)
+        assert found.last_death.ship_lost is ship_lost and (found.ship_lost_at is not None) is ship_lost
 
 
 # -- how it goes ------------------------------------------------------------------------------
@@ -268,7 +352,7 @@ def test_playing_sends_a_batch_now_and_then_and_not_a_request_a_line(tmp_path):
     assert len(bodies(site)) == 1
     clock.now += plugin.EXPLORE_EVERY_SECONDS
     out.one_round()
-    assert len(bodies(site)) == 2 and len(bodies(site)[1]["events"]) == 22
+    assert len(bodies(site)) == 2 and len(bodies(site)[1]["events"]) == ALL - 1
     # The game closes: what is left goes at once.
     more(tmp_path, parts[2])
     follower.look()
@@ -311,7 +395,7 @@ def test_past_journals_go_in_batches_the_site_takes_one_a_round(tmp_path):
     other = JOURNAL.replace(MY_FID.encode(), THEIR_FID.encode())
     (tmp_path / "Journal.2026-11-17T180000.01.log").write_bytes(other)
     plugin.queue_past_journals(tmp_path, out, told.append)
-    assert told[-1] == "Past exploration queued: %s lines" % "{:,}".format(61 * 23)
+    assert told[-1] == "Past exploration queued: %s lines" % "{:,}".format(61 * ALL)
     rounds = 0
     while out.explored:
         # However often it is woken, there is a pause between two batches.
@@ -326,7 +410,7 @@ def test_past_journals_go_in_batches_the_site_takes_one_a_round(tmp_path):
         route.PluginJournalLines(**body)
         assert len(json.dumps(body)) < 600_000 and len(body["events"]) <= plugin.BATCH_MAX
     assert {body["fid"] for body in bodies(site)} == {MY_FID, THEIR_FID}
-    assert sum(len(body["events"]) for body in bodies(site) if body["fid"] == THEIR_FID) == 23
+    assert sum(len(body["events"]) for body in bodies(site) if body["fid"] == THEIR_FID) == ALL
     assert plugin.BATCH_MAX == route.MAX_LINES and plugin.EXPLORE_FILES_MAX == route.MAX_FILES
 
 
@@ -337,7 +421,7 @@ def test_an_old_site_or_a_busy_one_holds_up_nothing_else_and_loses_nothing(tmp_p
     haul = json.dumps(samples()[0]).encode() + b"\r\n"
     out, follower, told, clock = pc(tmp_path, site, Settings(True), JOURNAL + haul)
     out.one_round()
-    assert [url for url, _, _ in site.posted] == [EVENTS, LINES] and len(out.explored) == 23
+    assert [url for url, _, _ in site.posted] == [EVENTS, LINES] and len(out.explored) == ALL
     asked = bodies(site)[0]
     clock.now += wait - 1
     more(tmp_path, haul + JOURNAL.split(b"\r\n")[2] + b"\r\n")
@@ -361,9 +445,9 @@ def test_a_site_without_the_address_does_not_keep_the_past_journals_waiting(tmp_
 
 def test_a_refused_key_or_batch_is_said(tmp_path):
     for answer, said, waiting in (
-            (401, "ED-Finder did not accept the key", 23), (403, "This commander is not linked", 0),
+            (401, "ED-Finder did not accept the key", ALL), (403, "This commander is not linked", 0),
             (422, "ED-Finder refused some of your exploration (422)", 0),
-            ((200, receipt(3, ["Scan: BodyID must be a uint64"])), "Sent 20 lines of exploration", 0)):
+            ((200, receipt(3, ["Scan: BodyID must be a uint64"])), "Sent %d lines of exploration" % (ALL - 3), 0)):
         out, _, told, _ = pc(tmp_path, Site(answer), Settings(True))
         out.one_round()
         assert told[-1].startswith(said) and len(out.explored) == waiting
@@ -393,7 +477,7 @@ def test_the_address_takes_only_what_the_plugin_sends():
     route.PluginJournalLines(**asked())
     file, event = asked()["files"][0], asked()["events"][0]
     page_line = next(one for one in FROM_THE_PAGE["events"] if one["event_type"] == "Commander")
-    for wrong in (asked(events=[page_line]), asked(events=[{**event, "event_type": "Died"}]),
+    for wrong in (asked(events=[page_line]), asked(events=[{**event, "event_type": "Touchdown"}]),
                   asked(events=[event] * 501), asked(files=[file] * 2), asked(events=[{**event, "source_file": "x"}]),
                   asked(reader=event_contract.JOURNAL_READER), asked(more=1), {**asked(), "events": []},
                   asked(files=[{**file, "grew_from": "x"}])):
@@ -497,7 +581,7 @@ def test_the_same_line_from_the_plugin_and_the_page_is_one_row(database):
 
     page, mine = through_the_addresses(database, page_first)
     assert (page["events_inserted"], page["held_files"]) == (len(FROM_THE_PAGE["events"]), [])
-    assert mine == {"received": 23, "kept": 0, "repeated": 23, "refused": 0, "reasons": []}
+    assert mine == {"received": ALL, "kept": 0, "repeated": ALL, "refused": 0, "reasons": []}
     from_the_page = kept(database)
     assert len(from_the_page) == len(FROM_THE_PAGE["events"]) and the_files(database) == [PAGE_FILE]
     database.execute(
@@ -509,12 +593,18 @@ def test_the_same_line_from_the_plugin_and_the_page_is_one_row(database):
         return first, again, alone, await sent(client, FROM_THE_PAGE)
 
     first, again, alone, page = through_the_addresses(database, plugin_first)
-    assert (first["kept"], again["kept"], again["repeated"]) == (23, 0, 23)
+    assert (first["kept"], again["kept"], again["repeated"]) == (ALL, 0, ALL)
     # What the plugin alone gives is, row for row, what the page gives of those kinds.
-    assert alone == [row for row in from_the_page if row[0] in KINDS]
-    # And the page then adds only the kinds the plugin leaves out.
+    assert [row for row in alone if row[0] not in plugin.DEATHS] == [
+        row for row in from_the_page if row[0] in KINDS - plugin.DEATHS]
+    # Of a death it is the same row with less in it: the line's place and fingerprint are the page's.
+    deaths = [row for row in from_the_page if row[0] in plugin.DEATHS]
+    assert [(*row[:3], *row[4:]) for row in alone if row[0] in plugin.DEATHS] == [(*row[:3], *row[4:]) for row in deaths]
+    assert [json.loads(row[3]) for row in alone if row[0] in plugin.DEATHS] == [
+        {}, {"Option": "rebuy"}, {"Option": "recover"}]
+    # And the page then adds the kinds the plugin leaves out, and the rest of each death.
     assert (page["events_inserted"], page["duplicates_skipped"], page["events_filled"], page["held_files"]) == (
-        len(FROM_THE_PAGE["events"]) - 23, 23, 0, [])
+        len(FROM_THE_PAGE["events"]) - ALL, ALL, len(deaths), [])
     assert kept(database) == from_the_page and the_files(database) == [PAGE_FILE]
 
 
@@ -560,7 +650,7 @@ def test_a_file_from_an_upload_is_never_changed_by_the_plugin(database):
         await sent(client, FROM_THE_PAGE)
         return await taken(client, key, asked(files=[longer]))
 
-    assert through_the_addresses(database, scenario)["repeated"] == 23
+    assert through_the_addresses(database, scenario)["repeated"] == ALL
     assert [row[1] for row in the_files(database)] == [PAGE_FILE[1], "ab" * 32]
 
 
@@ -600,13 +690,17 @@ def test_an_odd_line_is_refused_and_the_rest_kept_and_the_days_limit_holds(datab
 
 
 def test_an_older_upload_is_still_asked_for_and_the_plugins_file_is_not(database):
-    """The plugin leaves kinds out, so it does not stand in for sending an old file again."""
+    """The plugin leaves kinds out, so it does not stand in for sending an old file again.
+    Nor is a file from plugin 0.6.0, without its deaths, a reason to ask: the plugin adds them."""
     async def scenario(client, key):
         await sent(client, {**FROM_THE_PAGE, "parser_version": "journal-import-worker-v3"})
         before = await to_send_again(client)
         await taken(client, key, asked())
         longer = {**asked()["files"][0], "content_sha256": "cd" * 32, "size_bytes": len(JOURNAL) + 5}
         await taken(client, key, asked(files=[longer]))
+        earlier = {**asked()["files"][0], "name": "Journal.2026-11-16T180000.01.log", "content_sha256": "ef" * 32}
+        await taken(client, key, asked(files=[earlier], reader="edmc-plugin-exploration-v4", events=[
+            {**asked()["events"][0], "source_file": earlier["name"]}]))
         after = await to_send_again(client)
         await sent(client, FROM_THE_PAGE)
         return before, after, await to_send_again(client)

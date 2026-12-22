@@ -451,6 +451,7 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
         (targets.SULPHUR_DIOXIDE_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
         (targets.NEIGHBOURS_SQL, (f"{SIZED}.bodies",), "system_id64", [homes]),
         (targets.START_SQL, (f"{SIZED}.systems",), "id64", [42]),
+        (targets.PLACES_SQL, (f"{SIZED}.systems",), "id64", [[42, 43, 44, 45, 46, 47]]),
         (sightings.FLAGS_SQL, ("v3_observe.body_flag_sighting", "v3_observe.codex_sighting"), "system_id64", [homes]),
         (sightings.LIFE_SQL, ("v3_observe.body_signal_sighting",), "system_id64", [homes]),
         (sightings.SEEN_SQL, ("v3_observe.codex_sighting",), "system_id64", [homes]),

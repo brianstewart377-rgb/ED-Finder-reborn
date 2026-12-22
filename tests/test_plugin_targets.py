@@ -1,0 +1,669 @@
+"""The next exobiology target in EDMC's window: the plugin's side
+(apps/edmc-plugin/EDFinder/load.py, ``NextTarget``) and the site's
+(routers/plugin_targets.py).
+
+What must hold: nothing is asked unless both boxes are ticked; it is asked for
+only when a new target is needed and at most once a minute; a target stays until
+the member arrives, skips it or goes far away; nothing of it can hold up the
+window or the sending of anything else, and an ED-Finder that is slow, old or
+away is told of only in its own line. The site answers the Exobiology page's own
+order, for a live key, with that member's samples left out, and keeps nothing.
+
+The planets are the real ones around Eta Carinae
+(tests/helpers/exobiology_systems.py). The jumps are made up from the game's own
+field names, between real systems. The database test at the end needs
+RATINGS_V4_VALIDATION_DATABASE_URL; CI sets EDF_DB_TESTS_REQUIRED=1 so it cannot
+be skipped there.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import datetime, timezone
+import json
+import os
+import threading
+import uuid
+
+import asyncpg
+from fastapi import FastAPI
+import httpx
+import pytest
+from slowapi.errors import RateLimitExceeded
+
+os.environ.setdefault("CORS_ORIGINS", "https://plugin-targets-test.invalid")
+
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.exobiology import ranking, targets  # noqa: E402
+from edfinder_api.haul import keys  # noqa: E402
+from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
+from edfinder_api.routers import plugin_targets as route  # noqa: E402
+from tests.helpers import exobiology_systems as real, my_journal  # noqa: E402
+from tests.test_edmc_plugin import (  # noqa: E402
+    Box, Clock, FakeConfig, commander, depot, jumped, loadouts, plugin, samples, write,
+)
+from tests.test_exobiology import NoDatabase  # noqa: E402
+
+ADDRESS = plugin.TARGETS_ADDRESS
+MY_FID, OTHER_FID = "F1000041", "F1000042"
+MEMBER, KEY = uuid.UUID(int=41), "edfp_live"
+HOME = real.ETA_CARINAE
+# The first two systems on the page's list from there, with a 30 ly ship.
+FIRST, SECOND = 630496135763, 371145512098
+ASKED = {"system": HOME, "jump_range_ly": 30, "radius_ly": 50}
+
+
+@pytest.fixture(autouse=True)
+def site(monkeypatch):
+    """The address with the real systems behind it and one live key.
+    ``site(body)`` gives the answer; ``site.read`` is what was looked up."""
+    limiter.reset()
+    looked_up = []
+
+    async def ready(_):
+        return True
+
+    async def account_for_key(_, secret):
+        return MEMBER if secret == KEY else None
+
+    async def the_galaxy(_):
+        return "v3_gen_test"
+
+    async def start_system(_, schema, id64):
+        record = real.records().get(id64)
+        return record and {"id64": id64, "name": record["name"], **{f"{a}_ly": record["coords"][a] for a in "xyz"}}
+
+    async def read(_, schema, species, centre, radius_ly, account_id):
+        start = next(id64 for id64, record in real.records().items()
+                     if tuple(record["coords"][a] for a in "xyz") == tuple(centre))
+        looked_up.append((start, [one["id"] for one in species], radius_ly, account_id))
+        return replace(real.found_near(species, start=start, radius_ly=radius_ly), sampled=ask.sampled)
+
+    async def places(_, schema, systems):
+        return {id64: tuple(real.records()[id64]["coords"][a] for a in "xyz") for id64 in systems}
+
+    monkeypatch.setattr(keys, "ready", ready)
+    monkeypatch.setattr(keys, "account_for_key", account_for_key)
+    monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
+    for name, stand_in in (("start_system", start_system), ("read", read), ("places", places)):
+        monkeypatch.setattr(targets, name, stand_in)
+
+    def ask(body, key=KEY, times=1, pool=None):
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+        app.include_router(route.router)
+        app.dependency_overrides[get_pool] = lambda: pool or NoDatabase()
+        headers = {"Authorization": "Bearer %s" % key} if key else {}
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://plugin.test") as client:
+                return [await client.post(ADDRESS, json=body, headers=headers) for _ in range(times)]
+        answers = asyncio.run(run())
+        return answers[0] if times == 1 else answers
+    ask.read, ask.sampled = looked_up, {}
+    yield ask
+    limiter.reset()
+
+
+# -- the site's side -----------------------------------------------------------------------
+
+
+def the_pages_list(**changes) -> list[targets.Stop]:
+    asked = {**ASKED, **changes}
+    found = real.found_near(route.SPECIES, start=asked["system"], radius_ly=asked["radius_ly"])
+    return targets.ranked(route.SPECIES, found, asked["jump_range_ly"], datetime.now(timezone.utc))
+
+
+def test_the_best_few_of_the_pages_own_list_in_its_order(site):
+    answer = site(ASKED).json()
+    assert site.read == [(HOME, ["stratum-tectonicas"], 50, MEMBER)]
+    best = the_pages_list()
+    assert len(best) > route.STOPS_MAX == len(answer["stops"])
+    assert [one["id64"] for one in answer["stops"]] == [str(one.system.id64) for one in best[:route.STOPS_MAX]]
+    assert answer["known"] is True and answer["here"] is None
+    first = answer["stops"][0]
+    record = real.records()[FIRST]
+    assert (first["name"], first["x_ly"], first["y_ly"], first["z_ly"]) == (
+        record["name"], *(record["coords"][axis] for axis in "xyz"))
+    assert first["pay_cr"] == round(best[0].pay_cr)
+    assert first["planets"] == [
+        {"name": name, "number": number, "species": ["Stratum Tectonicas"], "genera": ["Stratum"], "chance": 0.97,
+         "seen": False} for name, number in (("D 4", 35), ("D 6", 39))]
+
+
+def test_the_system_they_are_in_is_told_apart_and_the_ones_passed_are_left_out(site):
+    answer = site({**ASKED, "system": FIRST, "leave_out": [FIRST, SECOND]}).json()
+    assert answer["here"]["id64"] == str(FIRST)
+    listed = [int(one["id64"]) for one in answer["stops"]]
+    expected = [one.system.id64 for one in the_pages_list(system=FIRST) if one.system.id64 not in (FIRST, SECOND)]
+    assert listed == expected[:route.STOPS_MAX] and listed
+
+
+def test_what_the_member_has_sampled_is_left_out(site):
+    found = real.found_near(route.SPECIES, radius_ly=50)
+    at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    planets = {one.name: one.body_pk for one in found.planets}
+    name = real.records()[FIRST]["name"]
+    site.sampled = {planets[name + " D 4"]: {"stratum_07": at}}
+    first = next(one for one in site(ASKED).json()["stops"] if one["id64"] == str(FIRST))
+    assert [one["name"] for one in first["planets"]] == ["D 6"]
+    site.sampled[planets[name + " D 6"]] = {"stratum_07": at}
+    assert str(FIRST) not in [one["id64"] for one in site(ASKED).json()["stops"]]
+
+
+def test_a_system_ed_finder_does_not_have_is_an_answer_not_a_missing_address(site):
+    """The plugin takes 404 for a site from before this."""
+    answer = site({**ASKED, "system": 1})
+    assert (answer.status_code, answer.json()) == (200, {"known": False, "here": None, "stops": []})
+
+
+def test_only_with_a_live_key(site):
+    assert site(ASKED, key=None, pool=NoDatabase(may_be_used=False)).status_code == 401
+    assert site(ASKED, key="edfp_other").status_code == 401 and site.read == []
+
+
+@pytest.mark.parametrize("change", [
+    {"system": str(HOME)}, {"system": 0}, {"system": 2 ** 63}, {"radius_ly": 101}, {"radius_ly": 0},
+    {"jump_range_ly": 4.9}, {"jump_range_ly": 501}, {"leave_out": [1] * 201}, {"leave_out": ["x"]}, {"fid": MY_FID},
+    {"name": "Eta Carinae"}], ids=str)
+def test_anything_else_is_refused_before_the_database(site, change):
+    assert site({**ASKED, **change}, pool=NoDatabase(may_be_used=False)).status_code == 422
+
+
+def test_a_search_that_takes_too_long_or_is_not_ready_says_when_to_come_back(site, monkeypatch):
+    async def slow(*_):
+        raise asyncpg.exceptions.QueryCanceledError("canceling statement due to statement timeout")
+    monkeypatch.setattr(targets, "read", slow)
+    answer = site(ASKED)
+    assert (answer.status_code, answer.headers["Retry-After"]) == (503, "60")
+    # And the next is not kept out by it.
+    assert not route._searching.locked()
+
+    async def no_galaxy(_):
+        return None
+    monkeypatch.setattr(route, "current_generation_schema", no_galaxy)
+    assert site(ASKED).status_code == 503
+
+
+def test_one_search_at_a_time_and_ten_a_minute(site, monkeypatch):
+    class Taken:
+        locked = staticmethod(lambda: True)
+    with monkeypatch.context() as busy:
+        busy.setattr(route, "_searching", Taken)
+        answer = site(ASKED)
+    assert (answer.status_code, answer.headers["Retry-After"]) == (503, "60") and site.read == []
+    limiter.reset()
+    assert [one.status_code for one in site({**ASKED, "system": 1}, times=11)] == [200] * 10 + [429]
+
+
+def test_the_plugin_asks_the_address_the_site_has_within_its_limits():
+    from edfinder_api.main import app
+
+    assert ADDRESS in app.openapi()["paths"]
+    assert (plugin.JUMP_RANGE_MIN, plugin.JUMP_RANGE_MAX) == (targets.JUMP_RANGE_MIN_LY, targets.JUMP_RANGE_MAX_LY)
+    assert (plugin.DISTANCE_USUAL, plugin.DISTANCE_MAX) == (targets.RADIUS_DEFAULT_LY, targets.RADIUS_MAX_LY)
+    assert plugin.PASSED_MAX == route.LEAVE_OUT_MAX
+
+
+# -- the plugin's side ---------------------------------------------------------------------
+
+
+class Pilot:
+    """A member on one PC, with both boxes ticked unless told otherwise, whose
+    plugin asks the site above."""
+
+    def __init__(self, site, tells=True, shows=True, jump_range="30", distance=""):
+        self.site, self.config, self.clock = site, FakeConfig(), Clock(1000.0)
+        plugin.PlaceChoice(lambda: self.config).choose(tells)
+        plugin.TargetChoice(lambda: self.config).choose(shows, jump_range, distance)
+        self.asked, self.answers, self.changes = [], [], 0
+        self.key = KEY
+        self.target = plugin.NextTarget(
+            self.post, lambda: (self.key, "https://ed-finder.test/"), self.changed,
+            plugin.PlaceChoice(lambda: self.config), plugin.TargetChoice(lambda: self.config), self.clock)
+        self.minute = 0
+        self.target.follow(MY_FID)
+
+    def changed(self):
+        # The window reads what to show from another thread: nothing may be held.
+        assert not self.target.lock.locked()
+        self.changes += 1
+
+    def post(self, url, body, key):
+        assert url == "https://ed-finder.test" + ADDRESS and not self.target.lock.locked()
+        self.asked.append(body)
+        answer = self.answers.pop(0) if self.answers else None
+        if isinstance(answer, Exception):
+            raise answer
+        if answer is not None:
+            return answer
+        limiter.reset()
+        given = self.site(json.loads(json.dumps(body)), key=key)
+        return (200, given.json()) if given.status_code == 200 else given.status_code
+
+    def line(self, entry, fid=MY_FID):
+        self.target.line(fid, entry, plugin.place_of(entry))
+
+    def jump(self, system, fid=MY_FID, **changes):
+        self.minute += 1
+        record = real.records().get(system, {"name": "Far Off", "coords": {"x": 9000.0, "y": 0.0, "z": 0.0}})
+        self.line(jumped(system, name=record["name"], StarPos=[record["coords"][axis] for axis in "xyz"],
+                         timestamp="2026-12-22T%02d:%02d:00Z" % divmod(600 + self.minute, 60), **changes), fid)
+
+    def later(self, seconds=61.0):
+        self.clock.now += seconds
+        return self.target.one_round()
+
+    def shows(self) -> list[str]:
+        return self.target.view().lines
+
+
+def test_the_first_target_from_where_they_are(site):
+    pilot = Pilot(site)
+    assert pilot.shows() == ["Next target: after your next jump"] and pilot.target.one_round() is None
+    pilot.jump(HOME)
+    assert pilot.shows() == ["Next target: looking…"]
+    pilot.target.one_round()
+    assert pilot.asked == [{**ASKED, "leave_out": []}]
+    assert pilot.shows() == [
+        "Next target: NGC 3324 Sector YU-P d5-18",
+        "Stratum Tectonicas on D 4 and D 6", "2 jumps · worth about 178 M · chance 97%"]
+    seen = pilot.target.view()
+    assert (seen.system, seen.name) == (FIRST, "NGC 3324 Sector YU-P d5-18")
+    # The jumps are counted as the page counts them.
+    assert ranking.jumps(the_pages_list()[0].system.distance_ly, 30) == 2
+
+
+@pytest.mark.parametrize("tells, shows", [(False, True), (True, False), (False, False)])
+def test_nothing_is_asked_unless_both_boxes_are_ticked(site, tells, shows):
+    pilot = Pilot(site, tells=tells, shows=shows)
+    for system in (HOME, FIRST, SECOND):
+        pilot.jump(system)
+        pilot.later()
+    assert pilot.asked == []
+    assert pilot.shows() == (['Next target: tick "Tell ED-Finder which system I\'m in" in Settings too'] if shows else [])
+
+
+def test_it_is_off_to_start_with():
+    for config in (FakeConfig(), FakeConfig(**{plugin.PLACE_SETTING: plugin.YES}),
+                   FakeConfig(**{plugin.TARGET_SETTING: "1"})):
+        assert plugin.TargetChoice(lambda config=config: config).on() is False
+
+
+def test_a_target_stays_on_the_way_there_and_the_jumps_count_down(site):
+    pilot = Pilot(site, jump_range="10")
+    pilot.jump(HOME)
+    pilot.later()
+    wanted, first = pilot.target.view().system, pilot.shows()[2]
+    # A made-up system half way between the two.
+    there = real.records()[wanted]["coords"]
+    middle = [(there[axis] + real.records()[HOME]["coords"][axis]) / 2 for axis in "xyz"]
+    pilot.line(jumped(77, StarPos=middle, timestamp="2026-12-22T11:00:00Z"))
+    pilot.later()
+    assert pilot.target.view().system == wanted and len(pilot.asked) == 1
+    jumps = [int(line.split(" ")[0]) for line in (first, pilot.shows()[2])]
+    assert jumps[0] > jumps[1] >= 1
+
+
+def test_on_arriving_it_moves_on_and_says_what_to_do_here_until_it_is_done(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    pilot.jump(FIRST)
+    # The next is asked for from here; the old list does not flicker past.
+    assert pilot.shows() == ["Here: Stratum Tectonicas on D 4 and D 6", "Next target: looking…"]
+    pilot.later()
+    assert pilot.asked[-1] == {**ASKED, "system": FIRST, "leave_out": [FIRST]}
+    here, following, *_ = pilot.shows()
+    assert here == "Here: Stratum Tectonicas on D 4 and D 6" and pilot.target.view().system not in (FIRST, None)
+    # Begun is not done, nor is another kind of life; a whole sample of it is.
+    day = "2026-12-22T12:00:00Z"
+    pilot.line(my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, day, stage="Log"))
+    pilot.line(my_journal.sampled("Frutexa Acus", my_journal.YU_P_D4, day))
+    assert pilot.shows()[0] == here
+    pilot.line(my_journal.sampled("Stratum Tectonicas", my_journal.YU_P_D4, day))
+    assert pilot.shows()[0] == "Here: Stratum Tectonicas on D 6"
+    pilot.line(my_journal.sampled("Stratum Tectonicas", (str(FIRST), 39), day))
+    assert pilot.shows()[0] == following
+    # And leaving takes the line away, done or not. The one been to does not come back.
+    pilot.jump(HOME)
+    pilot.later()
+    assert not [line for line in pilot.shows() if line.startswith("Here")]
+    assert len(pilot.asked) == 2 and FIRST in pilot.target.passed
+
+
+def test_skipping_goes_down_the_list_and_only_an_empty_one_asks_again(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    best = [one.system.id64 for one in the_pages_list()]
+    for place in range(route.STOPS_MAX):
+        assert pilot.target.view().system == best[place] and len(pilot.asked) == 1
+        pilot.target.skip(best[place])
+        pilot.target.one_round()
+    assert pilot.shows() == ["Next target: looking…"]
+    pilot.later()
+    assert pilot.asked[-1]["leave_out"] == best[:route.STOPS_MAX]
+    assert pilot.target.view().system == best[route.STOPS_MAX]
+
+
+def test_a_place_with_nothing_is_asked_about_once(site):
+    pilot = Pilot(site, distance="1")
+    pilot.jump(HOME)
+    for _ in range(5):
+        pilot.later()
+    assert len(pilot.asked) == 1
+    assert pilot.shows() == ["Next target: none known within 1 ly. It looks again after your next jump"]
+    pilot.jump(5)
+    pilot.later()
+    assert len(pilot.asked) == 2 and "does not have this system" in pilot.shows()[0]
+
+
+def test_one_too_far_away_now_is_given_up(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    pilot.jump(5)
+    assert pilot.shows() == ["Next target: looking…"]
+    pilot.later()
+    assert len(pilot.asked) == 2
+
+
+def test_however_fast_they_jump_it_asks_at_most_once_a_minute(site):
+    pilot = Pilot(site, distance="1")
+    for second in range(300):
+        pilot.jump(1000 + second)
+        pilot.later(1.0)
+    assert 5 <= len(pilot.asked) <= 6
+    # And of the newest system each time.
+    assert pilot.asked[-1]["system"] >= 1000 + 240
+
+
+@pytest.mark.parametrize("answer, wait, said", [
+    (OSError("no way"), 60, "no answer from ED-Finder"), (503, 60, "no answer from ED-Finder"),
+    ((503, 90), 90, "no answer from ED-Finder"), (429, 60, "no answer from ED-Finder"),
+    (200, 60, "no answer from ED-Finder"), ((200, {"stops": "?"}), 60, "no answer from ED-Finder"),
+    ((200, {"known": True, "here": None, "stops": [{"id64": "5"}]}), 60, "no answer from ED-Finder"),
+    (404, 3600, "this ED-Finder cannot say"), (422, 3600, "this ED-Finder cannot say")], ids=str)
+def test_a_site_that_is_slow_old_or_away_is_left_alone_for_a_while(site, answer, wait, said):
+    pilot = Pilot(site)
+    pilot.answers = [answer]
+    pilot.jump(HOME)
+    assert pilot.target.one_round() == wait
+    assert pilot.shows() == ["Next target: %s" % said]
+    pilot.later(wait - 1)
+    assert len(pilot.asked) == 1
+    pilot.later(2)
+    assert len(pilot.asked) == 2 and pilot.target.view().system == FIRST
+
+
+def test_failing_again_and_again_waits_longer(site):
+    pilot = Pilot(site)
+    pilot.answers = [OSError("no way")] * 4
+    pilot.jump(HOME)
+    waits = [pilot.target.one_round()]
+    for _ in range(3):
+        waits.append(pilot.later(waits[-1]))
+    assert waits == [60, 300, 900, 900]
+
+
+def test_where_the_next_answer_does_not_come_the_rest_of_the_list_is_shown(site):
+    pilot = Pilot(site, distance="100")
+    pilot.jump(HOME)
+    pilot.later()
+    first, second = (one.system for one in pilot.target.stops[:2])
+    pilot.jump(first)
+    pilot.answers = [OSError("no way")]
+    assert pilot.target.view().system is None
+    pilot.later()
+    assert pilot.target.view().system == second and pilot.shows()[0].startswith("Here: ")
+
+
+def test_a_refused_key_or_none_is_not_tried_again_until_the_settings_change(site):
+    for key, said in (("edfp_wrong", "ED-Finder did not accept the key: check it in Settings"),
+                      ("", "add your key in Settings")):
+        pilot = Pilot(site)
+        pilot.key = key
+        pilot.jump(HOME)
+        for _ in range(3):
+            pilot.later(4000)
+        assert len(pilot.asked) == (1 if key else 0) and pilot.shows() == ["Next target: %s" % said]
+        pilot.key = KEY
+        pilot.target.settings_changed()
+        pilot.later()
+        assert pilot.target.view().system == FIRST
+
+
+def test_unticking_while_it_shows_takes_it_away(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.later()
+    plugin.TargetChoice(lambda: pilot.config).choose(False, "", "")
+    pilot.target.settings_changed()
+    pilot.jump(FIRST)
+    pilot.later()
+    assert pilot.shows() == [] and len(pilot.asked) == 1 and pilot.target.stops == []
+
+
+def test_the_ships_own_range_unless_the_member_gave_one(site):
+    pilot = Pilot(site, jump_range="")
+    pilot.jump(HOME)
+    pilot.later()
+    assert pilot.asked[-1]["jump_range_ly"] == plugin.JUMP_RANGE_USUAL
+    miner = loadouts()[1]
+    pilot.line(miner)
+    pilot.jump(5)
+    pilot.later()
+    assert pilot.asked[-1]["jump_range_ly"] == round(miner["MaxJumpRange"], 2) == 45.94
+    for typed, used in (("52,5", 52.5), (" 61.25 ", 61.25), ("4", 45.94), ("501", 45.94), ("far", 45.94), ("nan", 45.94)):
+        plugin.TargetChoice(lambda: pilot.config).choose(True, typed, "")
+        pilot.target.settings_changed()
+        pilot.later()
+        assert pilot.asked[-1]["jump_range_ly"] == used, typed
+
+
+def test_a_number_that_cannot_be_used_is_not_kept(site):
+    config = FakeConfig()
+    choice = plugin.TargetChoice(lambda: config)
+    choice.choose(True, "65", "101")
+    assert (choice.typed(plugin.RANGE_SETTING), choice.typed(plugin.DISTANCE_SETTING)) == ("65", "")
+    assert choice.distance() == 50
+    choice.choose(True, "", "25")
+    assert choice.jump_range() is None and choice.distance() == 25
+
+
+def test_the_commander_edmc_follows_is_the_one_shown(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.jump(SECOND, fid=OTHER_FID)
+    pilot.later()
+    assert pilot.asked[-1]["system"] == HOME
+    pilot.target.follow(OTHER_FID)
+    pilot.later()
+    assert pilot.shows()[0].startswith("Here: ") and pilot.asked[-1]["system"] == SECOND
+    # An answer that comes when the other game is in front is not shown for it.
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    pilot.jump(5, fid=OTHER_FID)
+    given = pilot.post
+    pilot.target.post = lambda *args: (pilot.target.follow(OTHER_FID), given(*args))[1]
+    pilot.later()
+    assert pilot.target.stops == [] and pilot.shows() == ["Next target: looking…"]
+
+
+def test_an_answer_that_comes_after_they_have_jumped_on(site):
+    pilot = Pilot(site)
+    pilot.jump(HOME)
+    given = pilot.post
+    pilot.target.post = lambda *args: (given(*args), pilot.jump(FIRST))[0]
+    pilot.later()
+    # They have reached the first of them already.
+    assert pilot.shows() == ["Here: Stratum Tectonicas on D 4 and D 6", "Next target: looking…"]
+
+
+def test_the_journals_are_read_for_it_and_a_slow_site_holds_up_nothing(site, tmp_path):
+    """As EDMC runs it: the journal's thread tells it of each line, and its own
+    thread asks. While the site is thinking, Haul's events go and the window
+    is answered."""
+    config, posted = FakeConfig(), []
+    plugin.PlaceChoice(lambda: config).choose(True)
+    plugin.TargetChoice(lambda: config).choose(True, "30", "")
+    thinking, answer_now = threading.Event(), threading.Event()
+
+    def ask(url, body, key):
+        thinking.set()
+        assert answer_now.wait(10)
+        return 200, site(body).json()
+
+    out = plugin.Sender(lambda url, body, key: posted.append(url) or 200, lambda: (KEY, "https://ed-finder.test"),
+                        lambda text: None, plugin.PlaceChoice(lambda: config))
+    shown = threading.Event()
+    out.target = plugin.NextTarget(ask, out.settings, lambda: out.target.view().system and shown.set(),
+                                   out.choice, plugin.TargetChoice(lambda: config))
+    plugin.SETTLE_SECONDS, before = 0.05, plugin.SETTLE_SECONDS
+    try:
+        out.target.start()
+        start = real.records()[HOME]
+        write(tmp_path / "Journal.2026-12-22T100000.01.log", commander(MY_FID), jumped(5), jumped(
+            HOME, name=start["name"], StarPos=[start["coords"][axis] for axis in "xyz"],
+            timestamp="2026-12-22T10:05:00Z"), samples()[0], depot())
+        plugin.Follower(lambda: tmp_path, out).look()
+        assert thinking.wait(10)
+        out.one_round()
+        assert posted[0].endswith(plugin.ADDRESS)
+        assert out.target.view().lines == ["Next target: looking…"]
+        answer_now.set()
+        assert shown.wait(10) and out.target.view().system == FIRST
+        # The newest system, not each on the way: one question.
+        assert [one[0] for one in site.read] == [HOME]
+    finally:
+        plugin.SETTLE_SECONDS = before
+        answer_now.set()
+        out.target.stop()
+    out.target.thread.join(5)
+    assert not out.target.thread.is_alive()
+
+
+class Part:
+    """Stands in for one of the window's parts."""
+
+    def __init__(self):
+        self.text, self.shown, self.clipboard = {}, None, None
+
+    def __setitem__(self, name, value):
+        self.text[name] = value
+
+    def grid(self):
+        self.shown = True
+
+    def grid_remove(self):
+        self.shown = False
+
+    def clipboard_clear(self):
+        self.clipboard = ""
+
+    def clipboard_append(self, text):
+        self.clipboard += text
+
+
+def test_the_window_copies_the_name_and_skips_the_one_it_shows(site, monkeypatch):
+    pilot = Pilot(site)
+    monkeypatch.setattr(plugin, "_target", pilot.target)
+    parts = {name: Part() for name in ("frame", "target", "target_text", "target_buttons", "target_copy")}
+    for name, part in {**parts, "target_system": None, "target_name": None}.items():
+        monkeypatch.setitem(plugin._ui, name, part)
+    pilot.jump(HOME)
+    plugin._show_target()
+    assert parts["target"].shown and not parts["target_buttons"].shown
+    plugin._copy_target()
+    assert parts["frame"].clipboard is None
+    pilot.later()
+    plugin._show_target()
+    assert parts["target_buttons"].shown
+    plugin._copy_target()
+    assert parts["frame"].clipboard == real.records()[FIRST]["name"]
+    assert parts["target_copy"].text["text"] == plugin.COPIED
+    # Shown again the same, it still says so; the next one can be copied afresh.
+    plugin._show_target()
+    assert parts["target_copy"].text["text"] == plugin.COPIED
+    plugin._skip_target()
+    plugin._show_target()
+    assert parts["target_copy"].text["text"] == plugin.COPY and plugin._ui["target_system"] == SECOND
+    plugin.TargetChoice(lambda: pilot.config).choose(False, "", "")
+    plugin._show_target()
+    assert not parts["target"].shown
+
+
+def test_only_ok_keeps_the_choice(monkeypatch):
+    config = FakeConfig()
+    monkeypatch.setattr(plugin, "_config", lambda: config)
+    monkeypatch.setattr(plugin, "_sender", None)
+    monkeypatch.setattr(plugin, "_target", None)
+    for name, value in (("key_var", KEY), ("site_var", ""), ("target_var", 1), ("range_var", "52"), ("distance_var", "")):
+        monkeypatch.setitem(plugin._ui, name, Box(value))
+    plugin._save_settings()
+    assert plugin._target_choice().on() is False
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._target_choice().on() is True and plugin._target_choice().jump_range() == 52
+
+
+def test_the_settings_and_the_guide_say_what_it_does_and_what_is_sent():
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert plugin.SHOW_TARGET in guide.replace("**", "") and plugin.SHOW_TARGET in " ".join(plugin.__doc__.split())
+    for said in ("Stratum Tectonicas", "best system near you", "our jump range", "you skipped or have been to",
+                 "at most once a minute", "keeps none of it"):
+        words = plugin.SHOW_TARGET_MEANS + " the systems you skipped or have been to"
+        assert said in words and said.lower() in guide.lower(), said
+
+
+# -- with a database -----------------------------------------------------------------------
+
+
+@pytest.mark.db
+def test_from_the_database_it_is_the_pages_own_list_for_that_member(tmp_path, monkeypatch):
+    """The whole address against real PostgreSQL 18, with every migration
+    applied and the real systems stored by the nightly update's own code."""
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+
+    from tests.test_galaxy_update import Galaxy, migrated_galaxy, run
+    from tests.test_journal_upload import the_apis_own_pool
+
+    # The real ones, in place of this file's stand-ins.
+    monkeypatch.undo()
+    with migrated_galaxy(tmp_path) as (database, schema, records):
+        conninfo = make_conninfo(os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"], dbname=database)
+        with psycopg.connect(conninfo, autocommit=True) as connection:
+            run(Galaxy(connection, schema, records, conninfo), tmp_path, [*real.records().values()],
+                made_at=real.RECORDED)
+            connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (MEMBER,))
+
+            async def scenario():
+                pool = await the_apis_own_pool(connection)
+                app = FastAPI()
+                app.state.limiter = limiter
+                app.include_router(route.router)
+                app.dependency_overrides[get_pool] = lambda: pool
+                try:
+                    async with pool.acquire() as conn, conn.transaction():
+                        _, key = await keys.make_key(conn, MEMBER, "gaming PC")
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                                 base_url="http://plugin.test") as client:
+                        return [await client.post(ADDRESS, json={**ASKED, **more}, headers={
+                            "Authorization": "Bearer %s" % secret})
+                            for secret, more in ((key, {}), (key, {"system": FIRST, "leave_out": [FIRST]}),
+                                                 (key, {"system": 1}), ("edfp_" + "x" * 43, {}))]
+                finally:
+                    await pool.close()
+
+            near, there, unknown, stranger = asyncio.run(scenario())
+    assert near.status_code == 200, near.text
+    assert [one["id64"] for one in near.json()["stops"]] == [
+        str(one.system.id64) for one in the_pages_list()[:route.STOPS_MAX]]
+    coords = real.records()[FIRST]["coords"]
+    first = near.json()["stops"][0]
+    assert (first["x_ly"], first["y_ly"], first["z_ly"]) == tuple(coords[axis] for axis in "xyz")
+    assert there.json()["here"]["id64"] == str(FIRST)
+    assert unknown.json() == {"known": False, "here": None, "stops": []} and stranger.status_code == 401

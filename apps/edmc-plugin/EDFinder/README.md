@@ -7,7 +7,7 @@ in the ship you are flying. Below it are two buttons: **Send past journals**
 and **Open Haul page**.
 
 It also says whether anyone has walked on the planets you scan, for
-exobiology's first-time bonus.
+exobiology's first-time bonus, and can show where to go next for it.
 
 ## Installing
 
@@ -72,11 +72,46 @@ and the page starts from the one who moved last; unticked, none is sent and all
 are forgotten. If the plugin is on a second PC with the box ticked there, that PC
 goes on sending.
 
+## Your next exobiology target
+
+EDMC's main window can show the best system near you to look for Stratum
+Tectonicas: which planets, how many jumps, about what it is worth and the
+chance. This is off until you switch it on:
+
+1. In EDMC open **File → Settings** and the **ED-Finder** tab.
+2. Tick **Tell ED-Finder which system I'm in**, and below it **Show my next
+   exobiology target**.
+3. If you like, type your jump range and how far away to look. Left empty, the
+   range is your ship's, as the game gives it (50 ly until the game has said),
+   and it looks within 50 ly. The most is 100 ly.
+4. Press **OK**.
+
+Then in EDMC's main window:
+
+- **Copy name** puts the system's name on the clipboard, to paste into the
+  game's galaxy map.
+- **Skip** goes on to the next one. A system you skipped or have been to does not
+  come back until you restart EDMC.
+- When you arrive, the line **Here** says which planets to look at, until you have
+  sampled them, and below it is the next system.
+
+It is the first part of the list on ED-Finder's Exobiology page, in the same
+order. What you marked Done or Skip on that page stays in your browser, so the
+plugin does not know it. Planets you have sampled are left out if ED-Finder has
+those journals, by the box below or by an upload.
+
+- **What is sent:** the system you are in, your jump range, the distance to look
+  within, and the systems you skipped or have been to. ED-Finder keeps none of
+  it.
+- **When:** only when you need a new target: on arriving at one, when the last
+  one is too far away, or when you have skipped them all. At most once a minute.
+  If ED-Finder is slow or away, it tries again later by itself.
+
 ## Send your exploration
 
 ED-Finder keeps the journals you upload on the Account page: where you have
 been, what you scanned and mapped, your samples and what you sold. The plugin
-can send those as you play, so that you need not upload them. This is off until
+can send those as you play, and your deaths, so that you need not upload them. This is off until
 you switch it on:
 
 1. In EDMC open **File → Settings** and the **ED-Finder** tab.
@@ -87,17 +122,22 @@ you switch it on:
    the next day.
 
 - **What is sent:** your jumps (and your fleet carrier's, with you aboard), your
-  scans, mapping and samples, and your sales of scans and samples. Each has its
-  time and place, the name of the journal file, and your commander's Frontier
-  ID. They go every couple of minutes, and when you close the game.
-- **What is not:** where you land, codex entries and deaths. After you die,
-  upload that journal on the Account page, or the Exobiology page goes on
-  counting what you lost.
+  scans, mapping, samples, your sales of scans and samples, and your deaths. Each
+  has its time and place, the name of the journal file, and your commander's
+  Frontier ID. They go every couple of minutes, and when you close the game.
+- **Of a death:** that it happened, and whether you kept your ship. The
+  Exobiology page then stops counting what you lost. Not who did it, and not
+  what coming back cost.
+- **What is not:** where you land, and codex entries.
 - **Who sees it:** Only you can see them, signed in to ED-Finder. They are kept
   with the journals you upload. A line that comes both ways counts once, so you
   can still upload.
 - **How to stop:** untick the box and press **OK**. Nothing more is sent. What
   was already sent stays, as an uploaded journal does.
+
+If you ticked the box in version 0.6.0, its words left deaths out. So none is
+sent until you press **OK, send deaths too** in EDMC's main window. Then press
+**Send past journals** once for those before that.
 
 The box is for every commander you play on this PC, and each is kept apart. If
 you close EDMC before the game, the last lines may not be sent: start EDMC again

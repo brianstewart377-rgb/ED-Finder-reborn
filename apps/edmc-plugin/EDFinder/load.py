@@ -35,11 +35,19 @@ the box and it is told to forget them.
 
 And only if you tick "Send my exploration to ED-Finder" in the settings (it is
 not ticked to start with): the lines listed in ``EXPLORED``, which are your
-jumps, scans, mapping, samples and sales of scans and samples. Of each line the
-fields named there are sent, with the time, the name of the journal file, the
-line's place in it and fingerprints of both. The site keeps them with the
-journals you upload, for you alone. The Account page's upload makes the same
-fingerprint of a line, so a line that comes both ways counts once.
+jumps, scans, mapping, samples, sales of scans and samples, and deaths. Of each
+line the fields named there are sent, with the time, the name of the journal
+file, the line's place in it and fingerprints of both. The site keeps them with
+the journals you upload, for you alone. The Account page's upload makes the same
+fingerprint of a line, so a line that comes both ways counts once. If you ticked
+the box in version 0.6.0, whose words left deaths out, no death is sent until you
+press OK beside the line about it in EDMC's window.
+
+And only if you tick "Show my next exobiology target" as well (it is not ticked
+to start with): the system you are in, how far your ship jumps, how far away to
+look and the systems you have been to or skipped, when a new target is needed
+and at most once a minute. The site answers with the best few and keeps nothing
+of it.
 
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
@@ -53,6 +61,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 import queue
 import re
@@ -63,13 +72,14 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
 FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
 JOURNAL_ADDRESS = "/api/v1/plugin/journal"
+TARGETS_ADDRESS = "/api/v1/plugin/targets"
 KEY_SETTING = "edfinder_plugin_key"
 SITE_SETTING = "edfinder_plugin_site"
 # Whether the member has ticked "Tell ED-Finder which system I'm in": YES, or
@@ -81,6 +91,15 @@ PLACE_HELD_SETTING = "edfinder_plugin_system_held"
 # Whether the member has ticked "Send my exploration to ED-Finder": YES, or
 # anything else (nothing, to start with) for no.
 EXPLORE_SETTING = "edfinder_plugin_send_exploration"
+# Whether the member knows that the same box sends their deaths: YES once they
+# have ticked it beside words that say so, or pressed OK on the line about it.
+DEATHS_SETTING = "edfinder_plugin_send_deaths"
+# Whether the member has ticked "Show my next exobiology target": YES, or
+# anything else (nothing, to start with) for no. Then how far they jump and how
+# far away to look, as they typed them; nothing for the plugin's own choice.
+TARGET_SETTING = "edfinder_plugin_next_target"
+RANGE_SETTING = "edfinder_plugin_jump_range"
+DISTANCE_SETTING = "edfinder_plugin_target_distance"
 YES = "yes"
 
 # The kinds of journal event ED-Finder takes. Kept the same as the site's own
@@ -101,8 +120,9 @@ CAPI_CARRIER = "CapiFleetCarrier"
 
 # The exploration lines, sent only when the member has chosen that, and the
 # fields sent of each. The same fields as the Account page's upload sends
-# (apps/api/src/edfinder_api/journal/event_contract.py); a test checks it.
-EXPLORATION_READER = "edmc-plugin-exploration-v4"
+# (apps/api/src/edfinder_api/journal/event_contract.py), but for DEATHS; a test
+# checks it. The reader's number goes up with every field or kind added.
+EXPLORATION_READER = "edmc-plugin-exploration-v5"
 EXPLORED = {
     "FSDJump": ("StarSystem", "SystemAddress", "StarPos", "StarClass", "JumpDist", "FuelUsed", "FuelLevel"),
     "CarrierJump": ("StarSystem", "SystemAddress", "StarPos", "Body", "BodyID", "BodyType", "Docked",
@@ -126,7 +146,12 @@ EXPLORED = {
     "SellOrganicData": ("MarketID", "BioData"),
     "SellExplorationData": ("Systems", "Discovered", "BaseValue", "Bonus", "TotalEarnings"),
     "MultiSellExplorationData": ("Discovered", "BaseValue", "Bonus", "TotalEarnings"),
+    # That it happened, and whether the ship was kept. Who did it, which can be
+    # another player's name, and what coming back cost stay on this PC.
+    "Died": (),
+    "Resurrect": ("Option",),
 }
+DEATHS = frozenset({"Died", "Resurrect"})
 # These carry the game's version too, from the lines that start a session.
 WITH_GAME_VERSION = frozenset({"FSSDiscoveryScan", "FSSAllBodiesFound", "FSSBodySignals", "Scan",
                                "SAAScanComplete", "SAASignalsFound", "ScanOrganic", "SellOrganicData"})
@@ -545,7 +570,11 @@ class ExplorationBatch:
 
 class ExploreChoice:
     """The member's choice to send their exploration, as EDMC keeps it on this
-    PC, for every commander played on it. Off until the box is ticked."""
+    PC, for every commander played on it. Off until the box is ticked.
+
+    The box covers deaths since version 0.7.0. A member who ticked it before
+    that agreed to words that left them out, so theirs are kept back, and the
+    window says so, until they press OK there."""
 
     def __init__(self, config: Callable[[], Any]):
         self.config = config
@@ -553,8 +582,27 @@ class ExploreChoice:
     def on(self) -> bool:
         return self.config().get_str(EXPLORE_SETTING) == YES
 
+    def deaths(self) -> bool:
+        return self.on() and self.config().get_str(DEATHS_SETTING) == YES
+
     def choose(self, on: bool) -> None:
-        self.config().set(EXPLORE_SETTING, YES if on else "")
+        """Keep the choice. Called when the settings are saved. A box that was
+        ticked already says nothing new about deaths: OK may have been pressed
+        for something else in the settings."""
+        config = self.config()
+        if not on:
+            config.set(DEATHS_SETTING, "")
+        elif not self.on():
+            config.set(DEATHS_SETTING, YES)
+        config.set(EXPLORE_SETTING, YES if on else "")
+
+    def must_say(self) -> bool:
+        """Whether the member is still to be told that the box covers deaths."""
+        return self.on() and not self.deaths()
+
+    def agree(self) -> None:
+        if self.on():
+            self.config().set(DEATHS_SETTING, YES)
 
 
 # -- sending ------------------------------------------------------------------------
@@ -608,12 +656,14 @@ def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
 
 class Place:
     """Which system a commander is in, and the time of the game's line for it.
-    The name is for EDMC's window alone and is not sent."""
+    The name, and where that is in the galaxy, are for EDMC's window alone and
+    are not sent."""
 
-    def __init__(self, system: int, at: str, name: str):
+    def __init__(self, system: int, at: str, name: str, spot: "Optional[tuple[float, ...]]" = None):
         self.system = system
         self.at = at
         self.name = name
+        self.spot = spot
 
 
 def place_of(entry: dict) -> Optional[Place]:
@@ -626,7 +676,20 @@ def place_of(entry: dict) -> Optional[Place]:
         return None
     if not isinstance(at, str) or not JOURNAL_TIME.fullmatch(at):
         return None
-    return Place(system, at, name if isinstance(name, str) and name else "system %d" % system)
+    return Place(system, at, name if isinstance(name, str) and name else "system %d" % system,
+                 three_numbers(entry.get("StarPos")))
+
+
+def a_number(value: Any) -> Optional[float]:
+    """A JSON number, or None for anything else."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def three_numbers(value: Any) -> "Optional[tuple[float, ...]]":
+    found = [a_number(one) for one in value] if isinstance(value, list) and len(value) == 3 else [None]
+    return None if None in found else tuple(one for one in found if one is not None)
 
 
 class PlaceChoice:
@@ -694,6 +757,8 @@ class Sender:
         self.place_not_before = 0.0
         self.place_problem: Optional[str] = None
         self.explore = explore
+        # What shows the next exobiology target, told each new line of the game.
+        self.target: "Optional[NextTarget]" = None
         self.explored: "deque[Exploration]" = deque()
         # A batch on its way: sent again as it was until the site has answered.
         self.explore_batch: Optional[ExplorationBatch] = None
@@ -764,6 +829,8 @@ class Sender:
     def add_exploration(self, lines: "list[Exploration]", hurry: bool = False) -> None:
         if not self.exploring():
             return
+        if self.explore is None or not self.explore.deaths():
+            lines = [one for one in lines if one.event["event_type"] not in DEATHS]
         with self.lock:
             self.explored.extend(lines)
             while len(self.explored) > QUEUE_MAX:
@@ -1161,6 +1228,8 @@ class Reader:
             place = place_of(entry)
             if place is not None:
                 self.sender.arrived(self.fid, place)
+            if self.sender.target is not None:
+                self.sender.target.line(self.fid, entry, place)
         if kind == "Docked":
             self.docked = entry
         elif kind == "Location":
@@ -1402,15 +1471,409 @@ class Follower:
                 logger.warning("ED-Finder: reading the journals failed: %s", failure)
 
 
+# -- the next exobiology target, for members who choose it ------------------------------
+
+# The jump ranges the site takes.
+JUMP_RANGE_MIN, JUMP_RANGE_MAX = 5.0, 500.0
+# Until the game has said what the ship can do, and the member has not either.
+JUMP_RANGE_USUAL = 50.0
+DISTANCE_USUAL, DISTANCE_MAX = 50, 100
+# The site is asked at most this often, and after a failure less.
+ASK_EVERY_SECONDS = 60
+ASK_AGAIN_SECONDS = (60, 300, 900)
+# How long to let the journals be read first: at the start of EDMC, or after a
+# quick run of jumps, only the newest system matters.
+SETTLE_SECONDS = 3.0
+# A search can take longer than the time EDMC gives a request.
+ANSWER_WITHIN_SECONDS = 30
+# The systems been to or skipped that are remembered, the newest.
+PASSED_MAX = 200
+SPECIES_LINE = re.compile(r"\$Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
+
+
+def as_typed(text: Any, least: float, most: float) -> Optional[float]:
+    """A number a member typed ("52.5" or "52,5"); None when it is not one
+    between the two."""
+    try:
+        value = float(str(text or "").strip().replace(",", "."))
+    except ValueError:
+        return None
+    return value if least <= value <= most else None
+
+
+class TargetChoice:
+    """The member's choice to be shown their next target, as EDMC keeps it on
+    this PC, with how far they jump and how far away to look. Off until the box
+    is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(TARGET_SETTING) == YES
+
+    def typed(self, setting: str) -> str:
+        return self.config().get_str(setting) or ""
+
+    def jump_range(self) -> Optional[float]:
+        """None: go by the ship."""
+        return as_typed(self.typed(RANGE_SETTING), JUMP_RANGE_MIN, JUMP_RANGE_MAX)
+
+    def distance(self) -> int:
+        return int(as_typed(self.typed(DISTANCE_SETTING), 1, DISTANCE_MAX) or DISTANCE_USUAL)
+
+    def choose(self, on: bool, jump_range: str, distance: str) -> None:
+        """Keep the choice. A number that cannot be used is not kept, so that
+        the settings show an empty box for it and not a promise."""
+        config = self.config()
+        config.set(TARGET_SETTING, YES if on else "")
+        for setting, text, least, most in ((RANGE_SETTING, jump_range, JUMP_RANGE_MIN, JUMP_RANGE_MAX),
+                                           (DISTANCE_SETTING, distance, 1, DISTANCE_MAX)):
+            config.set(setting, text.strip() if as_typed(text, least, most) is not None else "")
+
+
+class Stop:
+    """A system with targets, as the site answered it. Raises when that is
+    not what this plugin knows how to read."""
+
+    def __init__(self, answer: dict):
+        self.system = int(answer["id64"])
+        self.name = str(answer["name"])
+        self.spot = (float(answer["x_ly"]), float(answer["y_ly"]), float(answer["z_ly"]))
+        self.pay = float(answer["pay_cr"])
+        self.planets = [{
+            "name": str(planet["name"]), "number": planet["number"],
+            "species": [str(one) for one in planet["species"]], "genera": [str(one) for one in planet["genera"]],
+            "chance": float(planet["chance"]), "seen": bool(planet["seen"]),
+        } for planet in answer["planets"]]
+
+    def life(self, planets: "list[dict]") -> str:
+        species = list(dict.fromkeys(one for planet in planets for one in planet["species"]))
+        return "%s on %s" % (in_words(species), in_words([planet["name"] for planet in planets]))
+
+    def chance(self) -> str:
+        """The best of its planets'. Never certain: the site has not looked."""
+        if any(planet["seen"] for planet in self.planets):
+            return "seen there"
+        best = max((planet["chance"] for planet in self.planets), default=0.0)
+        return "chance %d%%" % min(99, int(best * 100 + 0.5))
+
+
+def in_words(names: "list[str]") -> str:
+    return " and ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
+
+
+class TargetView:
+    """What the window shows: the lines, and the system its buttons are for."""
+
+    def __init__(self, lines: "list[str]", stop: Optional[Stop] = None):
+        self.lines = lines
+        self.system = stop.system if stop is not None else None
+        self.name = stop.name if stop is not None else None
+
+
+class NextTarget:
+    """Which system to go to next for exobiology, from ED-Finder's own list.
+
+    The site is asked only while the member has chosen both this and to say
+    which system they are in; only when there is no target to show, on arriving
+    at one, or when it has become too far away, which all come with a jump, or
+    once every target it gave has been skipped; and at most once a minute. A
+    target stays until then, so it does not change on the way there.
+
+    It has a thread and a connection of its own: a slow search holds up neither
+    the sending of anything else nor EDMC's window. Nothing it meets goes to the
+    window's status line, only to its own lines."""
+
+    def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
+                 changed: Callable[[], None], tells: PlaceChoice, choice: TargetChoice,
+                 clock: Callable[[], float] = time.monotonic):
+        self.post = post
+        self.settings = settings
+        self.changed = changed
+        self.tells = tells
+        self.choice = choice
+        self.clock = clock
+        # Held for a moment at a time, and never while the site is asked.
+        self.lock = threading.Lock()
+        # The commander EDMC follows; where each commander is and how far their ship jumps.
+        self.fid: Optional[str] = None
+        self.places: dict[str, Place] = {}
+        self.ranges: dict[str, float] = {}
+        # Whole samples taken: the system, the body, and the species by the game's name.
+        self.sampled: set[tuple[int, int, str]] = set()
+        # Systems been to or skipped, until EDMC is closed. A dict keeps their order.
+        self.passed: dict[int, bool] = {}
+        self.forget()
+        self.not_before = 0.0
+        self.failures = 0
+        self.wake = threading.Event()
+        self.stopping = threading.Event()
+        self.thread: Optional[threading.Thread] = None
+
+    def forget(self) -> None:
+        """Start again: nothing asked and nothing known."""
+        self.stops: list[Stop] = []
+        self.here: Optional[Stop] = None
+        # The commander and system the site last answered for.
+        self.answered: Optional[tuple[str, int]] = None
+        self.known = True
+        # Ask although there is something to show, or although the site has
+        # answered for this system.
+        self.arrived = False
+        self.used_up = False
+        self.refused = False
+        self.problem: Optional[str] = None
+
+    # -- what the game says; called from the journals' thread and EDMC's main thread
+
+    def follow(self, fid: str) -> None:
+        with self.lock:
+            if fid == self.fid:
+                return
+            self.fid = fid
+            self._moved()
+        self._say()
+
+    def line(self, fid: str, entry: dict, place: Optional[Place]) -> None:
+        kind = entry.get("event")
+        with self.lock:
+            if place is not None:
+                known = self.places.get(fid)
+                if known is not None and known.at > place.at:
+                    return
+                self.places[fid] = place
+                self._moved()
+            elif kind == "Loadout":
+                reach = a_number(entry.get("MaxJumpRange"))
+                if reach is None or reach <= 0:
+                    return
+                self.ranges[fid] = min(max(reach, JUMP_RANGE_MIN), JUMP_RANGE_MAX)
+            elif kind == "ScanOrganic" and entry.get("ScanType") == "Analyse":
+                system, body, species = entry.get("SystemAddress"), entry.get("Body"), entry.get("Species")
+                code = SPECIES_LINE.fullmatch(species) if isinstance(species, str) else None
+                if not isinstance(system, int) or not isinstance(body, int) or code is None:
+                    return
+                self.sampled.add((system, body, code.group(1).casefold()))
+            else:
+                return
+        self._say()
+
+    def _say(self) -> None:
+        if self.choice.on():
+            self.wake.set()
+            self.changed()
+
+    def _place(self) -> Optional[tuple[str, Place]]:
+        """The commander shown, and where they are: the one EDMC follows, or
+        until it has said, the one who moved last."""
+        fid = self.fid
+        if fid is None and self.places:
+            fid = max(self.places, key=lambda one: self.places[one].at)
+        place = self.places.get(fid) if fid is not None else None
+        return (fid, place) if fid is not None and place is not None else None
+
+    def _moved(self) -> None:
+        """See whether the commander has arrived at a target, or left one."""
+        now = self._place()
+        if now is None or (self.here is not None and self.here.system == now[1].system):
+            return
+        self.here = next((stop for stop in self.stops if stop.system == now[1].system), None)
+        if self.here is not None:
+            self._pass(self.here.system)
+            self.arrived = True
+
+    def _pass(self, system: int) -> None:
+        self.passed.pop(system, None)
+        self.passed[system] = True
+        while len(self.passed) > PASSED_MAX:
+            del self.passed[next(iter(self.passed))]
+
+    # -- what the member does; called from EDMC's main thread
+
+    def skip(self, system: int) -> None:
+        with self.lock:
+            self._pass(system)
+            self.used_up = self._next() is None
+        self._say()
+
+    def settings_changed(self) -> None:
+        with self.lock:
+            self.forget()
+            self.failures = 0
+        self.wake.set()
+        self.changed()
+
+    # -- what is shown
+
+    def _reach(self, fid: str) -> float:
+        return self.choice.jump_range() or self.ranges.get(fid) or JUMP_RANGE_USUAL
+
+    def _far(self, stop: Stop) -> Optional[float]:
+        now = self._place()
+        return None if now is None or now[1].spot is None else math.dist(now[1].spot, stop.spot)
+
+    def _next(self) -> Optional[Stop]:
+        """The best of those the site gave that is not passed and still near."""
+        reach = self.choice.distance()
+        for stop in self.stops:
+            far = self._far(stop)
+            if stop.system not in self.passed and (far is None or far <= reach):
+                return stop
+        return None
+
+    def _left(self, stop: Stop) -> "list[dict]":
+        """The planets of a system with something still to sample. A planet has
+        one species of a kind, so one of that kind sampled there is all."""
+        def done(planet: dict, genus: str) -> bool:
+            return any(system == stop.system and body == planet["number"] and code.startswith(genus.casefold() + "_")
+                       for system, body, code in self.sampled)
+        return [planet for planet in stop.planets if not all(done(planet, genus) for genus in planet["genera"])]
+
+    def view(self) -> TargetView:
+        if not self.choice.on():
+            return TargetView([])
+        if not self.tells.on():
+            return TargetView(["Next target: tick \"%s\" in Settings too" % TELL_PLACE])
+        with self.lock:
+            lines, now = [], self._place()
+            left = self._left(self.here) if self.here is not None else []
+            if self.here is not None and left:
+                lines.append("Here: %s" % self.here.life(left))
+            # On arriving, the old list waits for the new one, unless none comes.
+            stop = self._next() if self.problem is not None or not self.arrived else None
+            if stop is None or now is None:
+                return TargetView([*lines, "Next target: %s" % self._why_none(now)])
+            words = []
+            far = self._far(stop)
+            if far is not None:
+                jumps = max(1, math.ceil(far / self._reach(now[0]) - 1e-9))
+                words.append("%d jump%s" % (jumps, "" if jumps == 1 else "s"))
+            words += ["worth about %.0f M" % (stop.pay / 1e6), stop.chance()]
+            return TargetView([*lines, "Next target: %s" % stop.name, stop.life(stop.planets), " · ".join(words)], stop)
+
+    def _why_none(self, now: Optional[tuple[str, Place]]) -> str:
+        if self.problem is not None:
+            return self.problem
+        if now is None:
+            return "after your next jump"
+        if self.arrived or self.used_up or self.answered != (now[0], now[1].system):
+            return "looking…"
+        if not self.known:
+            return "ED-Finder does not have this system. It looks again after your next jump"
+        return "none known within %d ly. It looks again after your next jump" % self.choice.distance()
+
+    # -- asking the site; on this class's own thread
+
+    def _question(self) -> Optional[tuple[str, dict]]:
+        """What to ask now, and for whom; None when there is nothing to ask."""
+        if self.refused or not self.choice.on() or not self.tells.on():
+            return None
+        now = self._place()
+        if now is None or not (self.arrived or self._next() is None):
+            return None
+        if self.answered == (now[0], now[1].system) and not self.used_up:
+            return None
+        return now[0], {"system": now[1].system, "jump_range_ly": round(self._reach(now[0]), 2),
+                        "radius_ly": self.choice.distance(), "leave_out": list(self.passed)}
+
+    def one_round(self) -> Optional[float]:
+        """Ask, if there is something to ask and it is time. How long to wait
+        for the next round; None until something happens."""
+        with self.lock:
+            question = self._question()
+        if question is None:
+            return None
+        if self.clock() < self.not_before:
+            return self.not_before - self.clock()
+        key, site = self.settings()
+        if not key or not safe_address(site):
+            self._failed("add your key in Settings", stop=True)
+            self.changed()
+            return None
+        fid, body = question
+        self.not_before = self.clock() + ASK_EVERY_SECONDS
+        try:
+            answer = self.post(site.rstrip("/") + TARGETS_ADDRESS, body, key)
+            status, more = answer if isinstance(answer, tuple) else (answer, None)
+            if status == 200:
+                self._take(fid, body["system"], more)
+        except Exception as failure:  # noqa: BLE001 - any failure means "try later"
+            logger.info("ED-Finder: asking for the next target failed: %s", failure)
+            self._failed("no answer from ED-Finder")
+        else:
+            if status == 401:
+                self._failed("ED-Finder did not accept the key: check it in Settings", stop=True)
+            elif status in (404, 405, 422):
+                self._failed("this ED-Finder cannot say", NO_SUCH_ADDRESS_SECONDS)
+            elif status != 200:
+                self._failed("no answer from ED-Finder", more if isinstance(more, int) else 0)
+        self.changed()
+        return max(0.0, self.not_before - self.clock())
+
+    def _take(self, fid: str, system: int, answer: Any) -> None:
+        stops, known = [Stop(one) for one in answer["stops"]], bool(answer["known"])
+        here = Stop(answer["here"]) if answer.get("here") else None
+        with self.lock:
+            now = self._place()
+            if now is None or now[0] != fid:
+                # The other commander's game is the one shown now.
+                return
+            self.stops = stops
+            self.known = known
+            self.answered = (fid, system)
+            self.arrived = self.used_up = False
+            self.failures = 0
+            self.problem = None
+            if now[1].system != system:
+                # They jumped on while the site was looking.
+                self._moved()
+            elif here is not None:
+                self.here = here
+                self._pass(system)
+
+    def _failed(self, problem: str, at_least: int = 0, stop: bool = False) -> None:
+        with self.lock:
+            self.problem = problem
+            self.refused = stop
+            self.failures += 1
+            delay = ASK_AGAIN_SECONDS[min(self.failures, len(ASK_AGAIN_SECONDS)) - 1]
+        self.not_before = self.clock() + max(delay, min(at_least, NO_SUCH_ADDRESS_SECONDS))
+
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self.run, name="ED-Finder next target", daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        self.stopping.set()
+        self.wake.set()
+
+    def run(self) -> None:
+        pause: Optional[float] = None
+        while not self.stopping.is_set():
+            self.wake.wait(pause)
+            self.wake.clear()
+            if self.stopping.wait(SETTLE_SECONDS):
+                return
+            self.wake.clear()
+            try:
+                pause = self.one_round()
+            except Exception:  # noqa: BLE001 - it must never stop without a word
+                logger.exception("ED-Finder: the next target failed")
+                pause = float(ASK_EVERY_SECONDS)
+
+
 # -- EDMC's hooks ------------------------------------------------------------------------
 # Everything below needs EDMC; everything above can be tested without it.
 
 _sender: Optional[Sender] = None
 _watcher: Optional[Watcher] = None
 _follower: Optional[Follower] = None
+_target: Optional[NextTarget] = None
 _status: "queue.Queue[str]" = queue.Queue()
 _ui: dict = {}
 _session: Any = None
+_target_session: Any = None
 
 
 def _config():
@@ -1433,6 +1896,10 @@ def _explore_choice() -> ExploreChoice:
     return ExploreChoice(_config)
 
 
+def _target_choice() -> TargetChoice:
+    return TargetChoice(_config)
+
+
 def _post(url: str, body: dict, key: str) -> Any:
     """The HTTP status; for a 200 whose body is a JSON object, ``(200, that
     object)``, the site's receipt, which says how many events it refused; for
@@ -1442,7 +1909,20 @@ def _post(url: str, body: dict, key: str) -> Any:
     if _session is None:
         import timeout_session  # EDMC's: requests with a time limit and EDMC's user agent
         _session = timeout_session.new_session()
-    answer = _session.post(url, json=body, headers={"Authorization": "Bearer %s" % key})
+    return _answer(_session, url, body, key)
+
+
+def _ask(url: str, body: dict, key: str) -> Any:
+    """The same, on a connection of its own: for the thread that asks for targets."""
+    global _target_session
+    if _target_session is None:
+        import timeout_session
+        _target_session = timeout_session.new_session()
+    return _answer(_target_session, url, body, key, timeout=ANSWER_WITHIN_SECONDS)
+
+
+def _answer(session: Any, url: str, body: dict, key: str, **more: Any) -> Any:
+    answer = session.post(url, json=body, headers={"Authorization": "Bearer %s" % key}, **more)
     status = int(answer.status_code)
     if status != 200:
         asked = asked_to_wait(getattr(answer, "headers", {}).get("Retry-After"))
@@ -1457,10 +1937,19 @@ def _post(url: str, body: dict, key: str) -> Any:
 def _tell(text: str) -> None:
     """Report a status line from any thread; the window shows it on EDMC's main thread."""
     _status.put(text)
+    _wake_window("<<EDFinderStatus>>")
+
+
+def _target_changed() -> None:
+    """From any thread: what is shown about the next target has changed."""
+    _wake_window("<<EDFinderTarget>>")
+
+
+def _wake_window(event: str) -> None:
     frame = _ui.get("frame")
     if frame is not None and not _config().shutting_down:
         try:
-            frame.event_generate("<<EDFinderStatus>>", when="tail")
+            frame.event_generate(event, when="tail")
         except Exception as failure:  # noqa: BLE001 - the window may be closing
             logger.debug("ED-Finder: could not update the window: %s", failure)
 
@@ -1488,6 +1977,51 @@ def _show_site() -> None:
         _ui["planets"].grid_remove()
 
 
+def _show_or_hide(name: str, shown: bool) -> None:
+    if shown:
+        _ui[name].grid()
+    else:
+        _ui[name].grid_remove()
+
+
+def _show_deaths_line() -> None:
+    if _ui.get("deaths") is not None:
+        _show_or_hide("deaths", _explore_choice().must_say())
+
+
+def _agree_to_deaths() -> None:
+    _explore_choice().agree()
+    _show_deaths_line()
+    _tell("Deaths go too from now on. Send past journals adds old ones")
+
+
+def _show_target(_event: Any = None) -> None:
+    if _target is None or _ui.get("target") is None:
+        return
+    seen = _target.view()
+    _show_or_hide("target", bool(seen.lines))
+    _ui["target_text"]["text"] = "\n".join(seen.lines)
+    _show_or_hide("target_buttons", seen.system is not None)
+    if seen.system != _ui.get("target_system"):
+        _ui["target_copy"]["text"] = COPY
+    _ui["target_system"], _ui["target_name"] = seen.system, seen.name
+
+
+def _copy_target() -> None:
+    frame, name = _ui.get("frame"), _ui.get("target_name")
+    if frame is None or not name:
+        return
+    frame.clipboard_clear()
+    frame.clipboard_append(name)
+    _ui["target_copy"]["text"] = COPIED
+
+
+def _skip_target() -> None:
+    # The one the member was looking at, whatever has come in since.
+    if _target is not None and _ui.get("target_system") is not None:
+        _target.skip(_ui["target_system"])
+
+
 def _journal_folder() -> Optional[Path]:
     """The game's journal folder as EDMC knows it; None when EDMC does not."""
     config = _config()
@@ -1496,11 +2030,14 @@ def _journal_folder() -> Optional[Path]:
 
 
 def plugin_start3(plugin_dir: str) -> str:
-    global _sender, _watcher, _follower
+    global _sender, _watcher, _follower, _target
     _sender = Sender(_post, _settings, _tell, _choice(), explore=_explore_choice())
     _watcher = Watcher()
     _follower = Follower(_journal_folder, _sender)
+    _target = NextTarget(_ask, _settings, _target_changed, _choice(), _target_choice())
+    _sender.target = _target
     _sender.start()
+    _target.start()
     _follower.start()
     return PLUGIN_NAME
 
@@ -1510,6 +2047,8 @@ def plugin_stop() -> None:
         _follower.stop()
     if _sender is not None:
         _sender.stop()
+    if _target is not None:
+        _target.stop()
 
 
 def haul_page(site: str) -> str:
@@ -1537,12 +2076,31 @@ def plugin_app(parent: Any) -> Any:
     _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
     _ui["planets"].grid(row=3, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"].grid_remove()
+    _ui["target"] = tk.Frame(frame)
+    _ui["target"].grid(row=4, column=0, columnspan=2, sticky=tk.EW)
+    _ui["target_text"] = tk.Label(_ui["target"], text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
+    _ui["target_text"].grid(row=0, column=0, sticky=tk.W)
+    _ui["target_buttons"] = tk.Frame(_ui["target"])
+    _ui["target_buttons"].grid(row=1, column=0, sticky=tk.W)
+    _ui["target_copy"] = tk.Button(_ui["target_buttons"], text=COPY, command=_copy_target)
+    _ui["target_copy"].grid(row=0, column=0, sticky=tk.W)
+    tk.Button(_ui["target_buttons"], text="Skip", command=_skip_target).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
+    _ui["deaths"] = tk.Frame(frame)
+    _ui["deaths"].grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+    tk.Label(_ui["deaths"], text=DEATHS_LINE, anchor=tk.W, justify=tk.LEFT, wraplength=420).grid(
+        row=0, column=0, sticky=tk.W)
+    tk.Button(_ui["deaths"], text="OK, send deaths too", command=_agree_to_deaths).grid(row=1, column=0, sticky=tk.W)
     buttons = tk.Frame(frame)
-    buttons.grid(row=4, column=0, columnspan=2, sticky=tk.W)
+    buttons.grid(row=6, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
     tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
+    frame.bind("<<EDFinderTarget>>", _show_target)
+    # An event from a thread is lost while the window is not on the screen yet.
+    frame.bind("<Map>", _show_target)
+    _show_target()
+    _show_deaths_line()
     return frame
 
 
@@ -1553,10 +2111,22 @@ TELL_PLACE_MEANS = (
     "ED-Finder then forgets it.")
 SEND_EXPLORATION = "Send my exploration to ED-Finder"
 SEND_EXPLORATION_MEANS = (
-    "Sends your jumps, scans, mapping, samples, and your sales of scans and samples, every couple of minutes, for "
-    "every commander you play on this PC. ED-Finder keeps them with the journals you upload. Only you can see "
+    "Sends your jumps, scans, mapping, samples, your sales of scans and samples, and your deaths, every couple of "
+    "minutes, for every commander you play on this PC. Of a death it sends that it happened and whether you kept your "
+    "ship, not who did it. ED-Finder keeps them with the journals you upload. Only you can see "
     "them. To send older ones, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
     "was already sent stays.")
+# For those who ticked the box when its words left deaths out.
+DEATHS_LINE = (
+    "\"Send my exploration to ED-Finder\" now covers your deaths too: that you died, and whether you kept your ship, "
+    "not who did it. What you carry unsold is then right. None is sent until you press OK. To send nothing at all, "
+    "untick the box in Settings.")
+SHOW_TARGET = "Show my next exobiology target"
+SHOW_TARGET_MEANS = (
+    "In EDMC's main window: the best system near you to look for Stratum Tectonicas, from ED-Finder's own list. Needs "
+    "\"Tell ED-Finder which system I'm in\" ticked too. When you need a new one it sends your system, your jump range, "
+    "the distance below and the systems you have been to or skipped, at most once a minute. ED-Finder keeps none of it.")
+COPY, COPIED = "Copy name", "Copied"
 
 
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
@@ -1583,14 +2153,27 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
     nb.Label(frame, text=SEND_EXPLORATION_MEANS, justify=tk.LEFT, wraplength=520).grid(
         row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    target = _target_choice()
+    _ui["target_var"] = tk.IntVar(value=1 if target.on() else 0)
+    _ui["range_var"] = tk.StringVar(value=target.typed(RANGE_SETTING))
+    _ui["distance_var"] = tk.StringVar(value=target.typed(DISTANCE_SETTING))
+    nb.Checkbutton(frame, text=SHOW_TARGET, variable=_ui["target_var"]).grid(
+        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+    nb.Label(frame, text=SHOW_TARGET_MEANS, justify=tk.LEFT, wraplength=520).grid(
+        row=8, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    nb.Label(frame, text="Jump range, ly (empty: your ship's)").grid(row=9, column=0, sticky=tk.W, padx=10)
+    nb.EntryMenu(frame, textvariable=_ui["range_var"]).grid(row=9, column=1, sticky=tk.EW, padx=10)
+    nb.Label(frame, text="Look within, ly (empty: %d, at most %d)" % (DISTANCE_USUAL, DISTANCE_MAX)).grid(
+        row=10, column=0, sticky=tk.W, padx=10)
+    nb.EntryMenu(frame, textvariable=_ui["distance_var"]).grid(row=10, column=1, sticky=tk.EW, padx=10)
     _ui["prefs_status"] = nb.Label(frame, text="")
     nb.Button(frame, text="Test connection", command=lambda: _test_connection(cmdr)).grid(
-        row=7, column=0, sticky=tk.W, padx=10, pady=6)
+        row=11, column=0, sticky=tk.W, padx=10, pady=6)
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
-        row=7, column=1, sticky=tk.W, padx=10, pady=6)
-    _ui["prefs_status"].grid(row=8, column=0, columnspan=2, sticky=tk.W, padx=10)
+        row=11, column=1, sticky=tk.W, padx=10, pady=6)
+    _ui["prefs_status"].grid(row=12, column=0, columnspan=2, sticky=tk.W, padx=10)
     nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
-        row=9, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
+        row=13, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
 
 
@@ -1604,16 +2187,21 @@ def _save_settings() -> None:
         config.set(SITE_SETTING, _ui["site_var"].get().strip() or DEFAULT_SITE)
     if _sender is not None:
         _sender.settings_changed()
+    if _target is not None:
+        _target.settings_changed()
 
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
     """OK was pressed. Only this changes whether ED-Finder is told which
-    system you are in and is sent your exploration; the tab's buttons leave
-    both as they were."""
+    system you are in, is sent your exploration and is asked for your next
+    target; the tab's buttons leave all three as they were."""
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
     if _ui.get("explore_var") is not None:
         _explore_choice().choose(bool(_ui["explore_var"].get()))
+        _show_deaths_line()
+    if _ui.get("target_var") is not None:
+        _target_choice().choose(bool(_ui["target_var"].get()), _ui["range_var"].get(), _ui["distance_var"].get())
     _save_settings()
 
 
@@ -1784,6 +2372,8 @@ def journal_entry(cmdr: str, is_beta: bool, system: Optional[str], station: Opti
     if fid:
         _last_fid["fid"] = fid
         _last_fid["cmdr"] = cmdr
+        if _target is not None:
+            _target.follow(fid)
     if _watcher.entry(entry, is_beta):
         _show_site()
     return None

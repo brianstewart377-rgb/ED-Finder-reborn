@@ -1,12 +1,15 @@
 """Where the EDMC plugin sends a member's exploration: jumps, scans, mapping,
-samples, and the sales of scans and samples (``POST /api/v1/plugin/journal``).
+samples, the sales of scans and samples, and deaths
+(``POST /api/v1/plugin/journal``).
 Only for members who have ticked "Send my exploration to ED-Finder" in its
 settings (off to start with; the owner agreed to it on 22 December 2026).
 
 The lines go where the Account page's upload puts them, through the same store
 (journal/store.py), and are private to the account in the same way. The plugin
 sends of each line what the page sends: the same fields, and the same hash of
-the line. So a line that comes both ways is kept once.
+the line. So a line that comes both ways is kept once. Of a death it sends less:
+that it happened and how the commander came back, not who did it. An upload of
+that line then adds the rest to the same row.
 
 The plugin signs in with the member's key, as it does for Haul's events
 (routers/plugin_events.py), and only a commander linked to the account is taken.

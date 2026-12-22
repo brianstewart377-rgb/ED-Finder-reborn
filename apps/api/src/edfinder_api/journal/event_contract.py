@@ -18,11 +18,17 @@ from __future__ import annotations
 JOURNAL_READER = 'journal-import-worker-v4'
 
 # The same fields as read by ED-Finder's EDMC plugin (EXPLORATION_READER in
-# apps/edmc-plugin/EDFinder/load.py): raise it with the one above. It has a name
-# of its own because it reads fewer kinds of line: only EXPLORATION_KINDS, which
-# is what the owner agreed the plugin may send, and only for members who tick
-# the box. A file read by the plugin alone still gains from an upload.
-EXPLORATION_READER = 'edmc-plugin-exploration-v4'
+# apps/edmc-plugin/EDFinder/load.py): raise it with the one above, and also
+# whenever the plugin sends one more kind of line. It has a name of its own
+# because it reads fewer kinds: only EXPLORATION_KINDS, which is what the owner
+# agreed the plugin may send, and only for members who tick the box. A file read
+# by the plugin alone still gains from an upload.
+EXPLORATION_READER = 'edmc-plugin-exploration-v5'
+# The plugin's readers that keep today's fields. v4 (plugin 0.6.0) kept the same
+# ones and only left deaths out, which "Send past journals" adds: its files are
+# no reason to ask a member to upload (journal/send_again.py). When a field is
+# added, only the new reader belongs here.
+EXPLORATION_READERS_TODAY: frozenset[str] = frozenset({'edmc-plugin-exploration-v4', EXPLORATION_READER})
 EXPLORATION_KINDS: frozenset[str] = frozenset({
     # Jumps.
     'FSDJump', 'CarrierJump',
@@ -32,6 +38,9 @@ EXPLORATION_KINDS: frozenset[str] = frozenset({
     'SAAScanComplete', 'SAASignalsFound',
     # Samples, and the sales of scans and samples.
     'ScanOrganic', 'SellOrganicData', 'SellExplorationData', 'MultiSellExplorationData',
+    # Deaths, and how the commander came back: what is not sold is lost with
+    # them. The plugin sends that it happened, and never who did it or the cost.
+    'Died', 'Resurrect',
 })
 
 JOURNAL_EVENT_ALLOWLIST: frozenset[str] = frozenset({

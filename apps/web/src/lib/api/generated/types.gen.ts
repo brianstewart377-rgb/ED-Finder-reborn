@@ -4352,6 +4352,109 @@ export type PluginReceipt = {
 };
 
 /**
+ * PluginTargetPlanet
+ */
+export type PluginTargetPlanet = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Number
+     */
+    number?: number | null;
+    /**
+     * Species
+     */
+    species: Array<string>;
+    /**
+     * Genera
+     */
+    genera: Array<string>;
+    /**
+     * Chance
+     */
+    chance: number;
+    /**
+     * Seen
+     */
+    seen: boolean;
+};
+
+/**
+ * PluginTargetStop
+ *
+ * A system, and the planets in it where the member has something to do.
+ */
+export type PluginTargetStop = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * X Ly
+     */
+    x_ly: number;
+    /**
+     * Y Ly
+     */
+    y_ly: number;
+    /**
+     * Z Ly
+     */
+    z_ly: number;
+    /**
+     * Pay Cr
+     */
+    pay_cr: number;
+    /**
+     * Planets
+     */
+    planets: Array<PluginTargetPlanet>;
+};
+
+/**
+ * PluginTargets
+ */
+export type PluginTargets = {
+    /**
+     * Known
+     */
+    known: boolean;
+    here?: PluginTargetStop | null;
+    /**
+     * Stops
+     */
+    stops: Array<PluginTargetStop>;
+};
+
+/**
+ * PluginTargetsAsked
+ */
+export type PluginTargetsAsked = {
+    /**
+     * System
+     */
+    system: number;
+    /**
+     * Jump Range Ly
+     */
+    jump_range_ly: number;
+    /**
+     * Radius Ly
+     */
+    radius_ly?: number;
+    /**
+     * Leave Out
+     */
+    leave_out?: Array<number>;
+};
+
+/**
  * PortEconomyV1
  */
 export type PortEconomyV1 = {
@@ -6574,6 +6677,37 @@ export type SendPluginJournalResponses = {
 };
 
 export type SendPluginJournalResponse = SendPluginJournalResponses[keyof SendPluginJournalResponses];
+
+export type AskPluginTargetsData = {
+    body: PluginTargetsAsked;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/targets';
+};
+
+export type AskPluginTargetsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AskPluginTargetsError = AskPluginTargetsErrors[keyof AskPluginTargetsErrors];
+
+export type AskPluginTargetsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginTargets;
+};
+
+export type AskPluginTargetsResponse = AskPluginTargetsResponses[keyof AskPluginTargetsResponses];
 
 export type DownloadPluginData = {
     body?: never;

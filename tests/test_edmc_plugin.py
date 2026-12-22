@@ -251,7 +251,7 @@ class Session:
     def __init__(self, *answers):
         self.answers = list(answers)
 
-    def post(self, url, json=None, headers=None):
+    def post(self, url, json=None, headers=None, timeout=None):
         return self.answers.pop(0)
 
 
