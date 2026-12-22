@@ -123,6 +123,19 @@ describe('choosing the system to plan', () => {
     for (const card of cards) {
       expect(card).toHaveTextContent('No plan here yet');
       expect(card).toHaveTextContent('Import from Raven');
+      // How far along each site is: the game's own share, at the last docking.
+      const here = sites.filter(
+        (site) => site.system_id64 === card.dataset.systemCard,
+      );
+      const bars = within(
+        within(card).getByRole('list', { name: 'Being built' }),
+      ).getAllByRole('listitem');
+      expect(bars.map((bar) => bar.textContent?.match(/\d+%/)?.[0])).toEqual(
+        here
+          .map((site) => Math.floor(site.progress * 100))
+          .sort((a, b) => b - a)
+          .map((share) => `${share}%`),
+      );
       expect(card).not.toHaveTextContent(/finished|planned|T2|Security/);
     }
     expect(api.evaluateV3Plan).not.toHaveBeenCalled();
@@ -202,7 +215,7 @@ describe('choosing the system to plan', () => {
     expect(card).toHaveTextContent('24 planned');
     await vi.waitFor(() =>
       expect(card.querySelector('[data-card-points]')).toHaveTextContent(
-        /T2\s+\+1\s+·\s+T3\s+−12\s+short/,
+        /T2\s+\+1\s+so far\s+T3\s+−12\s+short/,
       ),
     );
     const now = stats.evaluation.stats.now;
@@ -210,13 +223,26 @@ describe('choosing the system to plan', () => {
       const row = card.querySelector(`[data-card-stat=${key}]`)!;
       expect(row).toHaveTextContent(name);
       expect(row).toHaveTextContent(signedStat(now[key]));
+      // Its needle leans the way of the figure.
       expect(
-        row.querySelector(
-          now[key] < 0 ? '.minus .stat-bar' : '.plus .stat-bar',
+        Math.sign(
+          Number(
+            row
+              .querySelector<HTMLElement>('.kit-gauge')!
+              .style.getPropertyValue('--v'),
+          ),
         ),
-      ).not.toBeNull();
+      ).toBe(Math.sign(now[key]));
     }
     expect(card).not.toHaveTextContent('No plan here yet');
+    // 20 of the 49 builds that are still in the plan are finished.
+    expect(card).toHaveTextContent('40% finished');
+    // What Plan's own list has, in a few words.
+    const attention = card.querySelector('[data-card-attention]')!;
+    expect(attention).toHaveTextContent(
+      'The system is short of 12 Tier 3 points now.',
+    );
+    expect(attention).toHaveTextContent(/\d+ need attention/);
     expect(api.evaluateV3Plan).toHaveBeenCalledOnce();
     expect(vi.mocked(api.evaluateV3Plan).mock.calls[0][0]).toEqual(
       toPlanRequest(realModel(), bodies),

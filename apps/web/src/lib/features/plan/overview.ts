@@ -27,6 +27,14 @@ export interface SiteCounts {
   failed: number;
 }
 
+/** A site being built, as the member last saw it when docked there. */
+export interface BuildingSite {
+  market_id: number;
+  name: string;
+  /** From 0 to 1, the game's own figure. */
+  progress: number;
+}
+
 export interface SystemOverview {
   id64: string;
   /** Null when neither Haul nor the plan has a name for it. */
@@ -35,6 +43,8 @@ export interface SystemOverview {
    * would move them; null when there is none. */
   plan: PlannerModel | null;
   counts: SiteCounts;
+  /** The real sites being built, the furthest along first. */
+  building: BuildingSite[];
   /** Real sites that are no step of the plan: its points leave them out. */
   notInPlan: number;
   /** The newest of the sites' readings and the plan's last change. */
@@ -117,6 +127,14 @@ export function systemOverviews(
         name: inHaul.get(id64)?.system_name || savedName(project),
         plan: kept && { ...kept, sites: steps },
         counts,
+        building: sites
+          .filter((site) => site.state === 'building')
+          .map((site) => ({
+            market_id: site.market_id,
+            name: site.site_name || 'Site not named yet',
+            progress: site.progress,
+          }))
+          .sort((a, b) => b.progress - a.progress),
         notInPlan,
         changedAt: typeof newest === 'string' ? newest : null,
       };
@@ -162,6 +180,13 @@ export function toggleFavourite(
         ? [...systems, id64 as Id64]
         : systems,
   };
+}
+
+/** The share of a system's builds that are finished, as a whole percentage,
+ * never rounded up; null with no builds. */
+export function finishedShare(counts: SiteCounts): number | null {
+  const all = counts.complete + counts.building + counts.planned;
+  return all > 0 ? Math.floor((counts.complete / all) * 100) : null;
 }
 
 /** Every count of the systems shown, added up. */

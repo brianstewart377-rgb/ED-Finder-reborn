@@ -41,8 +41,7 @@
   background: var(--well-face);
   box-shadow: var(--shadow-screen-flat);
 }
-#main-content .exo-next-line strong,
-#main-content .system-card h3 {
+#main-content .exo-next-line strong {
   font-family: var(--font-hud);
   font-weight: 700;
 }
