@@ -8,8 +8,9 @@ import type { PlanFacilityV1, PlanStepV1 } from '$lib/api';
  * (economy-presentation.ts).
  */
 export const PLAN_WORDS = {
-  now: 'Now',
-  afterThePlan: 'After the plan',
+  // The two views of the whole page: the finished builds, or every build.
+  now: 'Built so far',
+  afterThePlan: 'Whole plan built',
   removeBuild: 'Remove build',
   close: 'Close',
 } as const;

@@ -91,7 +91,7 @@ describe('where the card shows what a build adds', () => {
     expect(parts.slice(0, 3)).toEqual([
       'Construction points',
       'What it adds',
-      'Economy · After the plan',
+      'Economy · Whole plan built',
     ]);
   });
 });
@@ -301,7 +301,7 @@ describe('a demolished site and a blocked step', () => {
   it('says, under the figures, what still counts while the step is blocked', () => {
     show('site-26');
     const note = within(adds()).getByText(
-      'Its figures still count in “After the plan” while this step is blocked, as its economy does. Its construction points do not.',
+      'Its figures still count in “Whole plan built” while this step is blocked, as its economy does. Its construction points do not.',
     );
     expect(note).toBeVisible();
     const figures = adds().querySelector('dl')!;

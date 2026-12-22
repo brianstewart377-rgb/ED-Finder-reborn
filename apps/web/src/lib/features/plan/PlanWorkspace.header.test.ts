@@ -233,7 +233,7 @@ it(
   'shows the points balance for the view chosen in the command bar, and a balance below nothing as short',
   async () => {
     await openPage();
-    // After the plan (the Summary's first view): 5 Tier 2 and 6 Tier 3.
+    // Whole plan built (the Summary's first view): 5 Tier 2 and 6 Tier 3.
     await waitFor(() => expect(balance(2)).toHaveTextContent('T2 +5'));
     expect(balance(3)).toHaveTextContent('T3 +6');
     for (const tier of [2, 3] as const) {
@@ -242,16 +242,18 @@ it(
     }
     expect(balance(2)).toHaveAttribute(
       'title',
-      'Tier 2 points after the plan: +5',
+      'Tier 2 points with the whole plan built: +5',
     );
     expect(balance(2)!.parentElement).toHaveTextContent(
-      'Points after the plan:',
+      'Points with the whole plan built:',
     );
 
-    // Now: 1 Tier 2, and Tier 3 is 12 short. (Now / After the plan is in
+    // Now: 1 Tier 2, and Tier 3 is 12 short. (Built so far / Whole plan built is in
     // the command bar, no longer beside the Summary's heading.)
     const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
-    await fireEvent.click(within(bar).getByRole('button', { name: 'Now' }));
+    await fireEvent.click(
+      within(bar).getByRole('button', { name: 'Built so far' }),
+    );
     expect(balance(2)).toHaveTextContent('T2 +1');
     expect(balance(2)).not.toHaveClass('short');
     expect(balance(3)).toHaveTextContent('T3 −12 short');
@@ -261,12 +263,12 @@ it(
     );
     expect(balance(3)).toHaveAttribute(
       'title',
-      'Tier 3 points now: −12, short by 12',
+      'Tier 3 points built so far: −12, short by 12',
     );
-    expect(balance(2)!.parentElement).toHaveTextContent('Points now:');
+    expect(balance(2)!.parentElement).toHaveTextContent('Points built so far:');
 
     await fireEvent.click(
-      within(bar).getByRole('button', { name: 'After the plan' }),
+      within(bar).getByRole('button', { name: 'Whole plan built' }),
     );
     expect(balance(3)).toHaveTextContent('T3 +6');
     expect(balance(3)).not.toHaveClass('short');

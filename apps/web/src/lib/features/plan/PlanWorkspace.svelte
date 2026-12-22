@@ -82,6 +82,7 @@
   import BodyCard from './BodyCard.svelte';
   import EconomyBars from './EconomyBars.svelte';
   import PlanIcon from './PlanIcon.svelte';
+  import { PLAN_WORDS } from './presentation';
   import { attentionCount, attentionItems } from './attention';
   import { facilityName } from './facility-names';
   import { findHome } from '$lib/features/explore/find-home';
@@ -266,10 +267,14 @@
   /** The command bar, which stays at the top of the window. */
   let commandBar = $state<HTMLElement>();
   const VIEWS = [
-    ['now', 'Now'],
-    ['after_plan', 'After the plan'],
+    ['now', PLAN_WORDS.now, 'Counts finished builds only'],
+    [
+      'after_plan',
+      PLAN_WORDS.afterThePlan,
+      'Counts finished, being built and planned builds',
+    ],
   ] as const;
-  /** Now or After the plan, from the command bar or from More: the one
+  /** Built so far or Whole plan built, from the command bar or from More: the one
    * choice the title row, the Summary, the body list and the card follow. */
   function chooseView(value: 'now' | 'after_plan', fromMenu = false): void {
     view = value;
@@ -473,8 +478,8 @@
    *   attention; the strip opens the whole Summary as a side panel.
    * - Narrower: one column. The card is a side panel, and the strip is in
    *   the command bar at the top, so the Summary is not 5,000 px down the
-   *   page. The bar has no room for the side panels' buttons or Now / After
-   *   the plan: they are in its More menu.
+   *   page. The bar has no room for the side panels' buttons or Built so far /
+   *   Whole plan built: they are in its More menu.
    * - 600 px and narrower (a phone): Review & export is in More too, so that
    *   the bar keeps to one row.
    */
@@ -768,7 +773,7 @@
   const moreTitle = $derived(
     [
       phone ? 'Review & export' : '',
-      wide ? '' : 'Now or After the plan, the side panels',
+      wide ? '' : 'Built so far or Whole plan built, the side panels',
       'export, import or abandon the plan, or open the system on another site',
     ]
       .filter(Boolean)
@@ -1665,7 +1670,9 @@
     <span class="plan-summary-strip-name">Summary</span>
     {#if balance}<span class="plan-balance" class:stale
         ><span class="plan-sr-only"
-          >{view === 'now' ? 'Points now:' : 'Points after the plan:'}</span
+          >{view === 'now'
+            ? 'Points built so far:'
+            : 'Points with the whole plan built:'}</span
         >
         {@render stripTier(2, balance.t2)}
         {@render stripTier(3, balance.t3)}<span class="plan-sr-only">,</span
@@ -1689,12 +1696,14 @@
   </button>
 {/snippet}
 
-<!-- Now or After the plan: in the command bar, or in its More menu where
+<!-- Built so far or Whole plan built: in the command bar, or in its More menu where
      the bar is short of room. -->
 {#snippet viewChoice(inMenu: boolean)}
-  <div class="plan-view" role="group" aria-label="Points shown">
-    {#each VIEWS as [value, label] (value)}<button
+  <div class="plan-view" role="group" aria-label="Builds counted">
+    <span class="plan-view-label" aria-hidden="true">Show:</span>
+    {#each VIEWS as [value, label, title] (value)}<button
         type="button"
+        {title}
         aria-pressed={view === value}
         onkeydown={inMenu ? moreKeydown : undefined}
         onclick={() => chooseView(value, inMenu)}>{label}</button
@@ -1780,8 +1789,8 @@
             {#if balance}<span class="plan-balance" class:stale>
                 <span class="plan-sr-only"
                   >{view === 'now'
-                    ? 'Points now:'
-                    : 'Points after the plan:'}</span
+                    ? 'Points built so far:'
+                    : 'Points with the whole plan built:'}</span
                 >
                 {#each TIERS as tier (tier)}
                   {@const value = tier === 2 ? balance.t2 : balance.t3}
@@ -1790,7 +1799,9 @@
                     class:short={value < 0}
                     data-plan-balance={tier}
                     title={`Tier ${tier} points ${
-                      view === 'now' ? 'now' : 'after the plan'
+                      view === 'now'
+                        ? 'built so far'
+                        : 'with the whole plan built'
                     }: ${signedPoints(value)}${
                       value < 0 ? `, short by ${-value}` : ''
                     }`}
@@ -1823,10 +1834,11 @@
     </div>
   </header>
   <!-- One row of commands under the title, as on Raven Colonial, that stays
-       at the top of the window while the plan scrolls: Build order, Now or
-       After the plan, the other side panels, then what to do with the plan. Where the bar is short of room, the Summary in short
-       takes the place of the side panels' buttons and Now / After the plan,
-       which go into More; on a phone, so does Review & export. -->
+       at the top of the window while the plan scrolls: Build order, Built so
+       far or Whole plan built, the other side panels, then what to do with
+       the plan. Where the bar is short of room, the Summary in short takes
+       the place of the side panels' buttons and of Built so far / Whole plan
+       built, which go into More; on a phone, so does Review & export. -->
   <div
     class="plan-command-bar"
     class:compact={!wide}

@@ -159,12 +159,12 @@ it('says beside its heading which figures it shows, and leaves the choice to the
   const { rerender } = withRealCheck(realEvaluation(), 'after_plan');
   const heading = screen.getByRole('heading', { name: 'Summary' });
   const label = heading.parentElement!.querySelector('[data-summary-view]');
-  expect(label).toHaveTextContent('After the plan');
-  // Now / After the plan is chosen in the page's command bar, not here.
-  expect(screen.queryByRole('group', { name: 'Points shown' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Now' })).toBeNull();
+  expect(label).toHaveTextContent('Whole plan built');
+  // Built so far / Whole plan built is chosen in the page's command bar, not here.
+  expect(screen.queryByRole('group', { name: 'Builds counted' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Built so far' })).toBeNull();
   await rerender({ view: 'now' });
-  expect(label).toHaveTextContent('Now');
+  expect(label).toHaveTextContent('Built so far');
 });
 
 /** Each row's name, its figure as written, and where its bar is drawn. */
@@ -189,7 +189,7 @@ function statRows(container: HTMLElement) {
 const MINUS = '\u2212';
 
 describe('system stats', () => {
-  it("adds up each build's stats, Now and After the plan, as the check sends them", async () => {
+  it("adds up each build's stats, Built so far and Whole plan built, as the check sends them", async () => {
     const { container, rerender } = withRealCheck(
       realEvaluation(),
       'after_plan',
@@ -851,7 +851,7 @@ describe('system unlocks and the haul', () => {
     ]);
     expect(words(haul('left'))).toEqual([
       'Still to haul',
-      'counted for “After the plan” only',
+      'counted for “Whole plan built” only',
     ]);
   });
 

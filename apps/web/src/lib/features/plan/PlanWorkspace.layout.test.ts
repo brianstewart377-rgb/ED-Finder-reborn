@@ -203,11 +203,11 @@ describe('where the card and the Summary go', () => {
       expect(cardColumn()).toContainElement(siteCard());
       // Left to right, and in the order Tab goes: the plan, the card, the
       // Summary with its points and Needs attention, saying which figures
-      // they are (Now / After the plan is chosen in the command bar).
+      // they are (Built so far / Whole plan built is chosen in the command bar).
       expect(cardColumn()!.nextElementSibling).toBe(aside());
       expect(aside()).toContainElement(summary());
       expect(summary()!.querySelector('[data-summary-view]')).toHaveTextContent(
-        'After the plan',
+        'Whole plan built',
       );
       expect(
         within(summary()!).getByRole('list', { name: 'Needs attention (6)' }),
@@ -247,7 +247,7 @@ describe('where the card and the Summary go', () => {
       expect(summaryPanel()).not.toBeVisible();
       expect(bar).toHaveAttribute('aria-expanded', 'false');
       expect(words(bar)).toBe(
-        'Summary Points after the plan: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
+        'Summary Points with the whole plan built: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
       );
 
       // Pressing it opens the Summary as a side panel, a section of it, and
@@ -341,13 +341,13 @@ describe('where the card and the Summary go', () => {
       await fireEvent.click(
         within(document.querySelector<HTMLElement>('.plan-more')!).getByRole(
           'button',
-          { name: 'Now' },
+          { name: 'Built so far' },
         ),
       );
       const t3 = strip()!.querySelector('[data-plan-strip-balance="3"]')!;
       expect(t3).toHaveClass('short');
       expect(words(t3)).toBe('T3 \u221212 short');
-      expect(strip()).toHaveTextContent('Points now:');
+      expect(strip()).toHaveTextContent('Points built so far:');
     },
     HEAVY,
   );

@@ -367,7 +367,7 @@
 }
 /* More is a disclosure with the command bar's other choices inside it:
    export, the imports and abandoning the plan; where the bar is short of
-   room, Now / After the plan and the side panels; on a phone, Review &
+   room, Built so far / Whole plan built and the side panels; on a phone, Review &
    export. */
 .plan-more {
   position: relative;
@@ -567,6 +567,9 @@
   }
   .plan-tools .plan-bar-short {
     display: inline;
+  }
+  .plan-command-bar > .plan-view .plan-view-label {
+    display: none;
   }
 }
 @container plan-bar (max-width: 74rem) {
@@ -914,7 +917,7 @@
 .plan-key p {
   margin: 0;
 }
-/* Now / After the plan: one choice of two, joined, in the command bar (or
+/* Built so far / Whole plan built: one choice of two, joined, in the command bar (or
    its More menu). The title row, the Summary, the body list and the card
    follow it. */
 .plan-view {
@@ -924,6 +927,12 @@
   padding: 0.15rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
+}
+.plan-view-label {
+  padding-inline: 0.5rem 0.2rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 .plan-workspace .plan-view > button {
   padding: 0.25rem 0.7rem;
