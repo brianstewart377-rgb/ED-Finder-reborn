@@ -7,6 +7,7 @@
   // the page.
   import type { HaulBuild, HaulCarrier } from '$lib/api/client';
   import { asOf, buildNames, carrierLabel, siteType, tonnes } from './haul';
+  import { Check } from '@lucide/svelte';
   import {
     carrierRoom,
     carrierStock,
@@ -102,14 +103,20 @@
         <legend>Which carrier</legend>
         {#each carriers as one, slot (one.carrier_id)}
           {@const free = carrierRoom(one)}
+          {@const chosen = one.carrier_id === carrier.carrier_id}
           <button
             type="button"
             class="secondary-button"
-            aria-pressed={one.carrier_id === carrier.carrier_id}
+            aria-pressed={chosen}
             onclick={() => (picked = one.carrier_id)}
             data-testid={`haul-fit-carrier-${one.carrier_id}`}
           >
-            {carrierLabel(one, slot)}
+            <span class="fit-carrier-name"
+              >{carrierLabel(one, slot)}{#if chosen}<Check
+                  size={16}
+                  aria-hidden="true"
+                />{/if}</span
+            >
             <small
               >{free === null
                 ? 'room not known'
@@ -180,7 +187,13 @@
         {/if}
         {#if fit.load.length > 0}
           <h3>What to load</h3>
-          <div class="fit-scroll">
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div
+            class="fit-scroll"
+            role="region"
+            aria-label="What to load"
+            tabindex="0"
+          >
             <table class="fit-load" data-testid="haul-fit-load">
               <thead>
                 <tr>
@@ -295,6 +308,19 @@
     gap: 0.1rem;
     text-align: left;
   }
+  .fit-carrier-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  /* The chosen carrier: a tick, a filled button and a thicker edge, also while
+     the pointer is on it. */
+  .fit .fit-carriers button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--panel-raised);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--text);
+  }
   .fit-carriers small {
     color: var(--text-muted);
   }
@@ -378,6 +404,23 @@
   .fit-load tfoot td {
     border-bottom: none;
     font-weight: 700;
+  }
+  /* On a phone the last column is the one that matters: keep it in view. */
+  @media (max-width: 640px) {
+    .fit-load {
+      font-size: 0.85rem;
+    }
+    .fit-load th,
+    .fit-load td {
+      padding-inline: 0.2rem;
+    }
+    .fit-load thead th {
+      font-size: 0.65rem;
+    }
+    .fit-load th[scope='row'] {
+      padding-left: 0;
+      white-space: normal;
+    }
   }
   .fit-how summary {
     cursor: pointer;

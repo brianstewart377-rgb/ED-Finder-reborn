@@ -11,7 +11,7 @@
     goods,
     onsaved,
   }: {
-    /** The goods in the table above, with the carrier's figure for each. */
+    /** The goods in the page's table, with the carrier's figure for each. */
     goods: readonly HaulGood[];
     /** Called once the figures are kept, so the page asks again. */
     onsaved: () => void | Promise<void>;
@@ -61,13 +61,10 @@
   }
 </script>
 
-<details class="haul-carrier-type" data-testid="haul-carrier-type">
-  <summary>Type what is on your carrier</summary>
+<div class="haul-carrier-type" data-testid="haul-carrier-type">
   <p class="state-copy">
-    Open your carrier's cargo screen in the game and type what it shows for each
-    good below, in tonnes. Haul then adds the transfers the game writes from now
-    on. A transfer written before you press Save is taken to be in your figure
-    already. Leave a good empty if you have not looked.
+    Copy the tonnes from your carrier's cargo screen. Leave a box empty if you
+    have not looked.
   </p>
   <form
     onsubmit={(event) => {
@@ -92,7 +89,7 @@
         </li>
       {/each}
     </ul>
-    <button type="submit" disabled={saving}>
+    <button type="submit" class="secondary-button" disabled={saving}>
       {saving ? 'Saving…' : 'Save carrier figures'}
     </button>
   </form>
@@ -102,18 +99,18 @@
   {#if done}<p role="status" data-testid="haul-carrier-type-done">
       {done}
     </p>{/if}
-</details>
+</div>
 
 <style>
-  .haul-carrier-type {
-    margin-block: 0.75rem;
+  .haul-carrier-type p {
+    margin: 0 0 0.75rem;
   }
   .haul-carrier-goods {
     list-style: none;
     padding: 0;
     margin: 0 0 0.75rem;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
     gap: 0.4rem 1rem;
   }
   .haul-carrier-goods label {
@@ -124,6 +121,8 @@
   }
   .haul-carrier-goods input {
     width: 6rem;
+    min-height: 2rem;
+    padding-inline: 0.5rem;
     text-align: right;
   }
 </style>

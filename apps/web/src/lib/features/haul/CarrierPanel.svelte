@@ -1,0 +1,77 @@
+<script lang="ts">
+  // What is in the page's "Your carrier" panel: the three ways to tell Haul
+  // what is on a carrier. Each is a job done once or now and then, so they are
+  // kept off the page, whose Carrier button says how things stand.
+  import type { CarrierLinkAnswer, HaulGood } from '$lib/api/client';
+  import CarrierLinkBox from './CarrierLinkBox.svelte';
+  import CarrierStockBox from './CarrierStockBox.svelte';
+
+  let {
+    goods,
+    seen,
+    link = $bindable(null),
+    failed = $bindable(false),
+    onreturned,
+    onsaved,
+  }: {
+    /** The goods in the page's table, to type a figure for. */
+    goods: readonly HaulGood[];
+    /** Whether the game has told Haul that the member has a carrier: the site
+     * takes no typed figures before that. */
+    seen: boolean;
+    link?: CarrierLinkAnswer | null;
+    failed?: boolean;
+    onreturned: () => void;
+    onsaved: () => void | Promise<void>;
+  } = $props();
+</script>
+
+<div class="carrier-ways">
+  <CarrierLinkBox bind:answer={link} bind:failed {onreturned} />
+  <section data-testid="haul-carrier-edmc">
+    <h3>From EDMC</h3>
+    <ol>
+      <li>
+        In EDMC's Settings, open the Configuration tab and switch on "Enable
+        Fleetcarrier CAPI Queries".
+      </li>
+      <li>Open Carrier Management in the game.</li>
+    </ol>
+  </section>
+  <section>
+    <h3>Type it yourself</h3>
+    {#if !seen}
+      <p class="state-copy" data-testid="haul-carrier-unseen">
+        First open Carrier Management in the game with EDMC running. Then you
+        can type your figures here.
+      </p>
+    {:else if goods.length === 0}
+      <p class="state-copy">Nothing more is needed, so there is no need to.</p>
+    {:else}
+      <CarrierStockBox {goods} {onsaved} />
+    {/if}
+  </section>
+</div>
+
+<style>
+  .carrier-ways {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .carrier-ways :global(h3) {
+    margin: 0 0 0.5rem;
+    font-size: 1rem;
+    font-weight: 650;
+  }
+  ol {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    padding-left: 1.4rem;
+    list-style: decimal;
+    line-height: 1.5;
+  }
+  p {
+    margin: 0;
+  }
+</style>

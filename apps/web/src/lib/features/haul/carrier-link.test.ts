@@ -3,6 +3,8 @@ import type { CarrierLink } from '$lib/api/client';
 import {
   CONSENT_LINE,
   ago,
+  cameBack,
+  carrierState,
   needsYou,
   returnedNote,
   shortStatus,
@@ -178,7 +180,79 @@ describe('the consent line', () => {
   });
 });
 
-describe('the one line about each commander, and when the box opens by itself', () => {
+describe('what the Carrier button says', () => {
+  const says = (
+    links: CarrierLink[] | null,
+    countedAt: string | null = null,
+    failed = false,
+  ) => carrierState(links && { links }, countedAt, failed, NOW);
+
+  it('says it is not set up while nobody has told Haul what is on a carrier', () => {
+    expect(says(null)).toEqual({ text: 'not set up', needsYou: false });
+    expect(says([])).toEqual({ text: 'not set up', needsYou: false });
+  });
+
+  it('says how old the goods are, whoever told Haul of them', () => {
+    expect(says([], minutesBefore(12)).text).toBe('updated 12 minutes ago');
+    expect(
+      says([link({ last_read_at: minutesBefore(3) })], minutesBefore(12)).text,
+    ).toBe('updated 12 minutes ago');
+  });
+
+  it('says so, before anything else, when the member has to do something', () => {
+    for (const waiting of [
+      link({ state: 'sign_in_needed' }),
+      link({ last_problem: 'carrier_unknown' }),
+    ])
+      expect(
+        says(
+          [link({ last_problem: 'frontier_down' }), waiting],
+          minutesBefore(12),
+        ),
+      ).toEqual({ text: 'needs you', needsYou: true });
+  });
+
+  it('says when Frontier is the trouble, which will mend itself', () => {
+    expect(
+      says(
+        [link(), link({ last_problem: 'frontier_down' })],
+        minutesBefore(12),
+      ),
+    ).toEqual({ text: 'Frontier not answering', needsYou: false });
+    // A problem it has no words for is not told.
+    expect(
+      says([link({ last_problem: 'odd_code' })], minutesBefore(12)).text,
+    ).toBe('updated 12 minutes ago');
+  });
+
+  it('says how a link stands before its first goods, leaving out a commander with no carrier', () => {
+    const none = link({ state: 'no_carrier' });
+    expect(says([none, link()]).text).toBe('waiting for the first list');
+    expect(says([none]).text).toBe('no fleet carrier');
+  });
+
+  it('says when the site could not be asked, unless it has goods to go by', () => {
+    expect(says(null, null, true).text).toBe('could not be checked');
+    expect(says(null, minutesBefore(12), true).text).toBe(
+      'updated 12 minutes ago',
+    );
+  });
+});
+
+describe('whether the member is just back from a sign-in', () => {
+  it('knows its own word and Frontier’s answers, and no other', () => {
+    expect(cameBack('?carrier=open', 0)).toBe(true);
+    expect(cameBack('?carrier=kept', 1)).toBe(true);
+    expect(cameBack('?carrier=no_key', 0)).toBe(true);
+    expect(cameBack('?auth=denied', 0)).toBe(true);
+    for (const search of ['', '?system=1', '?carrier=hacked', '?carrier='])
+      expect(cameBack(search, 1)).toBe(false);
+    // Kept, then removed: nothing to show.
+    expect(cameBack('?carrier=kept', 0)).toBe(false);
+  });
+});
+
+describe('the one line about each commander, and when the member is needed', () => {
   it('says the list time in short for a commander that is fine', () => {
     expect(shortStatus(link({ last_read_at: minutesBefore(14) }), NOW)).toBe(
       'list 14 minutes ago',

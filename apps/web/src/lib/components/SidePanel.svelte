@@ -1,0 +1,214 @@
+<script lang="ts" module>
+  // The one side panel that is open, on the whole site: opening another shuts
+  // it.
+  interface OpenPanel {
+    element: HTMLElement;
+    /** The button that opened it, which gets the focus back. */
+    opener: HTMLElement | null;
+    shut: () => void;
+  }
+  let current: OpenPanel | null = null;
+</script>
+
+<script lang="ts">
+  // The site's side panel: something a member uses while they look at the
+  // page. It slides in from the right with no dark cover, so the page beside
+  // it stays usable; on a phone it fills the screen.
+  //
+  // - The title and the word Close stay at its top while the rest scrolls.
+  // - A closed panel is only hidden, so what was typed or worked out in it is
+  //   there when it is opened again.
+  // - One is open at a time.
+  // - Escape shuts it, unless a pop-out is open on top of it or the member is
+  //   typing in a box.
+  // - The focus goes to Close, and afterwards back to the button that opened
+  //   it, unless the member has moved it somewhere else by then.
+  import { untrack, type Snippet } from 'svelte';
+  import { isTopmostPopout, registerPopout } from './popout-stack';
+
+  let {
+    id,
+    heading,
+    subtitle,
+    label,
+    open,
+    width = 'narrow',
+    early = false,
+    trigger = null,
+    onclose,
+    children,
+  }: {
+    /** Also what tests find it by; its Close button is `<id>-close`. */
+    id: string;
+    heading: string;
+    /** A line under the heading. */
+    subtitle?: string;
+    /** What a screen reader calls it, when the heading is not enough. */
+    label?: string;
+    open: boolean;
+    width?: 'narrow' | 'wide';
+    /** Make what is in it before it is first opened, for a panel that has
+     * something to tell the page while it is shut. */
+    early?: boolean;
+    /** Where the focus goes back to when nothing had it as the panel opened
+     * (it opened by itself, or in a browser that does not focus a button
+     * that is clicked). */
+    trigger?: HTMLElement | null;
+    onclose: () => void;
+    children: Snippet;
+  } = $props();
+
+  let element = $state<HTMLElement>();
+  let closeButton = $state<HTMLButtonElement>();
+  let layer = $state(30);
+  let made = $state(untrack(() => early));
+
+  $effect.pre(() => {
+    if (open) made = true;
+  });
+
+  $effect(() => {
+    const panel = element;
+    if (!open || !panel) return;
+    const focused = document.activeElement;
+    const me: OpenPanel = {
+      element: panel,
+      opener:
+        focused instanceof HTMLElement && focused !== document.body
+          ? // Opened from inside the panel it replaces: that button is about
+            // to be hidden, so go back to where the first panel would have.
+            current?.element.contains(focused)
+            ? current.opener
+            : focused
+          : null,
+      shut: () => onclose(),
+    };
+    const before = current;
+    current = me;
+    before?.shut();
+    const unregister = registerPopout(panel, (value) => (layer = value));
+    closeButton?.focus({ preventScroll: true });
+    return () => {
+      unregister();
+      if (current === me) current = null;
+      const now = document.activeElement;
+      const left = now === null || now === document.body || panel.contains(now);
+      if (!left) return;
+      const back =
+        me.opener?.isConnected && !me.opener.closest('[hidden]')
+          ? me.opener
+          : trigger;
+      back?.focus({ preventScroll: true });
+    };
+  });
+
+  /** Escape in a box that is typed in, or in a drop-down, belongs to it. */
+  function typedIn(target: EventTarget | null): boolean {
+    return (
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLInputElement &&
+        !['checkbox', 'radio', 'button', 'submit'].includes(target.type))
+    );
+  }
+
+  function keydown(event: KeyboardEvent): void {
+    if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+    if (!isTopmostPopout(element) || typedIn(event.target)) return;
+    event.preventDefault();
+    onclose();
+  }
+</script>
+
+<svelte:window onkeydown={keydown} />
+
+<div
+  {id}
+  class="side-panel"
+  class:wide={width === 'wide'}
+  role="dialog"
+  aria-label={label ?? heading}
+  hidden={!open}
+  style:z-index={layer}
+  data-testid={id}
+  bind:this={element}
+>
+  <header>
+    <div>
+      <h2>{heading}</h2>
+      {#if subtitle}<p>{subtitle}</p>{/if}
+    </div>
+    <button
+      type="button"
+      class="secondary-button"
+      bind:this={closeButton}
+      onclick={onclose}
+      data-testid={`${id}-close`}>Close</button
+    >
+  </header>
+  <div class="side-panel-body">
+    {#if made}{@render children()}{/if}
+  </div>
+</div>
+
+<style>
+  .side-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: min(34rem, 100%);
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow: -0.75rem 0 2rem rgb(0 0 0 / 0.45);
+  }
+  .side-panel.wide {
+    width: min(52rem, 100%);
+  }
+  .side-panel[hidden] {
+    display: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .side-panel:not([hidden]) {
+      animation: side-panel-in 200ms ease-out;
+    }
+  }
+  @keyframes side-panel-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1.25rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  header > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+  header p {
+    margin: 0.15rem 0 0;
+    color: var(--text-muted);
+  }
+  header button {
+    flex-shrink: 0;
+  }
+  .side-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    /* The page behind keeps its place when the panel's end is reached. */
+    overscroll-behavior: contain;
+    padding: 1rem 1.25rem 2rem;
+  }
+</style>

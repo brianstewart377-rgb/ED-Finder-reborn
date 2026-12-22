@@ -2,9 +2,10 @@
   // "Let ED-Finder read my carrier's goods" ("Carrier link", step 3). The
   // button begins a Frontier sign-in whose key the site keeps, locked; each
   // commander the member has agreed shows a line about it and a Remove button.
-  // The box is empty for a member who has nothing agreed and is not offered
-  // the button: the button appears only while the site has its lock key and
-  // the member signed in recently. The site enforces both; this only hides.
+  // It is one part of the page's "Your carrier" panel, and empty for a member
+  // who has nothing agreed and is not offered the button: the button appears
+  // only while the site has its lock key and the member signed in recently.
+  // The site enforces both; this only hides.
   import { onMount } from 'svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import { frontierLoginUrl } from '$lib/api/auth';
@@ -18,10 +19,11 @@
   } from '$lib/api/client';
   import {
     BUTTON_TEXT,
+    COME_BACK,
     CONSENT_LINE,
+    cameBack,
     needsYou,
     returnedNote,
-    shortStatus,
     statusLine,
   } from './carrier-link';
 
@@ -30,6 +32,9 @@
     search = typeof location === 'undefined' ? '' : location.search,
     now = () => Date.now(),
     go = (url: string) => location.assign(url),
+    answer = $bindable(null),
+    failed = $bindable(false),
+    onreturned,
   }: {
     /** Where Frontier sends the member back to. */
     returnTo?: string;
@@ -38,17 +43,18 @@
     now?: () => number;
     /** Sends the browser to Frontier. */
     go?: (url: string) => void;
+    /** What the site says about the links, for the page's Carrier button. */
+    answer?: CarrierLinkAnswer | null;
+    /** True when the site could not be asked. */
+    failed?: boolean;
+    /** Called once the member is seen to be back from a sign-in this box sent
+     * them to, so the page can show it. */
+    onreturned?: () => void;
   } = $props();
 
-  let answer = $state<CarrierLinkAnswer | null>(null);
   let busy = $state(false);
   let problem = $state<string | null>(null);
   let dismissed = $state(false);
-  // The box is one line until the member opens it. It opens by itself when
-  // there is something to do (nothing agreed yet, a sign-in needed, a note
-  // about coming back from Frontier, a problem); once the member opens or
-  // closes it, that choice wins.
-  let chosen = $state<boolean | null>(null);
   // The site accepts the button only for a short while after a sign-in. It
   // says how long is left when it answers; the page counts down from there
   // with its own clock, so a clock that is out cannot make it wrong.
@@ -95,20 +101,6 @@
         unlinked === null ||
         unlinked.length > 0),
   );
-  const open = $derived(
-    chosen ??
-      (answer !== null &&
-        (answer.links.length === 0 ||
-          attention ||
-          note !== null ||
-          problem !== null)),
-  );
-
-  function toggled(event: Event & { currentTarget: HTMLDetailsElement }): void {
-    // Only the member's own click changes what the box shows.
-    if (event.currentTarget.open !== open) chosen = event.currentTarget.open;
-  }
-
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
       const detail =
@@ -130,20 +122,23 @@
         next && typeof next === 'object' && Array.isArray(next.links)
           ? next
           : null;
+      failed = false;
       loadedAt = now();
       clock = loadedAt;
     } catch (cause) {
       // Not signed in is not a problem to report here; the page says so.
       if (!(cause instanceof ApiError && cause.status === 401)) {
+        failed = true;
         problem = 'The carrier link could not be checked just now.';
       }
     }
   }
 
   /** Signs the member in again, without signing them out first: Frontier
-   * sends them back here with a fresh sign-in, and the button appears. */
+   * sends them back to this panel with a fresh sign-in, and the button
+   * appears. */
   function signInAgain(): void {
-    go(frontierLoginUrl(returnTo));
+    go(frontierLoginUrl(`${returnTo}?carrier=${COME_BACK}`));
   }
 
   async function press(): Promise<void> {
@@ -176,7 +171,9 @@
   }
 
   onMount(() => {
-    void load();
+    void load().then(() => {
+      if (cameBack(search, answer?.links.length ?? 0)) onreturned?.();
+    });
     const timer = setInterval(() => (clock = now()), 15_000);
     return () => clearInterval(timer);
   });
@@ -184,128 +181,84 @@
 
 {#if shown && answer}
   <section class="haul-carrier-link" data-testid="haul-carrier-link">
-    <details {open} ontoggle={toggled} data-testid="haul-carrier-details">
-      <summary data-testid="haul-carrier-summary">
-        <strong>Your carrier's goods from Frontier</strong>
-        <span class="haul-carrier-line">
-          {#if answer.links.length === 0}
-            not set up yet
-          {:else}
-            {#each answer.links as link, index (link.journal_fid)}
-              {#if index > 0}<span aria-hidden="true"> · </span>{/if}
-              {link.commander_name ?? 'Your commander'}: {shortStatus(
-                link,
-                now(),
-              )}
-            {/each}
-          {/if}
-        </span>
-        {#if attention}
-          <span
-            class="haul-carrier-attention"
-            data-testid="haul-carrier-attention">Needs you</span
-          >
-        {/if}
-      </summary>
-      <div class="haul-carrier-body">
-        {#if note}
-          <p
-            role={note.kind === 'problem' ? 'alert' : 'status'}
-            data-testid="haul-carrier-link-note"
-          >
-            {note.text}
-            <button
-              type="button"
-              class="quiet-button"
-              onclick={() => (dismissed = true)}>Dismiss</button
-            >
-          </p>
-        {/if}
-        {#if answer.links.length > 0}
-          <ul class="haul-carrier-links">
-            {#each answer.links as link (link.journal_fid)}
-              <li data-testid={`haul-carrier-link-${link.journal_fid}`}>
-                <strong>{link.commander_name ?? 'Your commander'}</strong>
-                <span data-testid="haul-carrier-link-status"
-                  >{statusLine(link, now())}</span
-                >
-                <button
-                  type="button"
-                  class="secondary-button"
-                  disabled={busy}
-                  onclick={() => void remove(link)}
-                  data-testid="haul-carrier-link-remove">Remove</button
-                >
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if answer.available && fresh}
-          <p class="state-copy" data-testid="haul-carrier-link-consent">
-            {CONSENT_LINE}
-          </p>
+    <h3>From Frontier</h3>
+    <div class="haul-carrier-body">
+      {#if note}
+        <p
+          role={note.kind === 'problem' ? 'alert' : 'status'}
+          data-testid="haul-carrier-link-note"
+        >
+          {note.text}
           <button
             type="button"
-            class="primary-button haul-carrier-button"
-            disabled={busy}
-            onclick={() => void press()}
-            data-testid="haul-carrier-link-button">{BUTTON_TEXT}</button
+            class="quiet-button"
+            onclick={() => (dismissed = true)}>Dismiss</button
           >
-          <p class="state-copy" data-testid="haul-carrier-link-window">
-            Press it before {pressBefore}: the site accepts it only for a short
-            while after you sign in.
-          </p>
-        {:else if answer.available && wantsSignIn}
-          <p class="state-copy" data-testid="haul-carrier-link-fresh">
-            Letting ED-Finder read a carrier needs a fresh sign-in. Press the
-            button to sign in again (there is no need to sign out first), and
-            the carrier button appears here when you are back.
-          </p>
-          <button
-            type="button"
-            class="secondary-button"
-            onclick={signInAgain}
-            data-testid="haul-carrier-link-signin">Sign in again</button
-          >
-        {/if}
-        {#if problem}<p role="alert" data-testid="haul-carrier-link-problem">
-            {problem}
-          </p>{/if}
-      </div>
-    </details>
+        </p>
+      {/if}
+      {#if answer.links.length > 0}
+        <ul class="haul-carrier-links">
+          {#each answer.links as link (link.journal_fid)}
+            <li data-testid={`haul-carrier-link-${link.journal_fid}`}>
+              <strong>{link.commander_name ?? 'Your commander'}</strong>
+              <span data-testid="haul-carrier-link-status"
+                >{statusLine(link, now())}</span
+              >
+              <button
+                type="button"
+                class="secondary-button"
+                disabled={busy}
+                onclick={() => void remove(link)}
+                data-testid="haul-carrier-link-remove">Remove</button
+              >
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if answer.available && fresh}
+        <p class="state-copy" data-testid="haul-carrier-link-consent">
+          {CONSENT_LINE}
+        </p>
+        <button
+          type="button"
+          class="primary-button"
+          disabled={busy}
+          onclick={() => void press()}
+          data-testid="haul-carrier-link-button">{BUTTON_TEXT}</button
+        >
+        <p class="state-copy" data-testid="haul-carrier-link-window">
+          Press it before {pressBefore}: the site accepts it only for a short
+          while after you sign in.
+        </p>
+      {:else if answer.available && wantsSignIn}
+        <p class="state-copy" data-testid="haul-carrier-link-fresh">
+          To let ED-Finder read your carrier, sign in again first. Then the
+          button shows here.
+        </p>
+        <button
+          type="button"
+          class="secondary-button"
+          onclick={signInAgain}
+          data-testid="haul-carrier-link-signin">Sign in again</button
+        >
+      {/if}
+      {#if problem}<p role="alert" data-testid="haul-carrier-link-problem">
+          {problem}
+        </p>{/if}
+    </div>
   </section>
 {:else if problem}
   <p role="alert" data-testid="haul-carrier-link-problem">{problem}</p>
 {/if}
 
 <style>
-  .haul-carrier-link {
-    margin-block: 0.75rem;
-  }
-  .haul-carrier-link summary {
-    cursor: pointer;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.75rem;
-  }
-  .haul-carrier-line {
-    color: var(--text-muted);
-  }
-  .haul-carrier-attention {
-    color: var(--warn);
-    font-weight: 700;
-  }
   .haul-carrier-body {
     display: grid;
     gap: 0.5rem;
-    margin-top: 0.5rem;
+    justify-items: start;
   }
   .haul-carrier-body p {
     margin: 0;
-  }
-  .haul-carrier-button {
-    justify-self: start;
   }
   .haul-carrier-links {
     list-style: none;

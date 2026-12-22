@@ -764,6 +764,15 @@ ED-Finder's plugin to cover what that one does: steps 10 to 12, after Haul
 steps 7 and 8. ED-Finder keeps its own plugin rather than adapting that one,
 which is built around Raven Colonial's own server.
 
+- **Less on the page, more at the side (22 December, the owner's wish).**
+  Everything about the member's carrier (the Frontier link, the EDMC steps,
+  typing it in) is in one panel at the side, and its button says how things
+  stand. The plugin and the hold share one status row, with the explanations
+  in tooltips. The goods table starts about 290 px higher on a desk. The
+  consent text for Frontier is unchanged: shorter words need the owner's yes.
+  The panel (`components/SidePanel.svelte`) and the mended tooltip
+  (`Term.svelte`) are for the whole site; Plan's own panels can move to it.
+
 ## Plan: a layout solver, and what comes before it
 
 Agreed on 1 December, from the second tab ("Plan and Haul: what to take
