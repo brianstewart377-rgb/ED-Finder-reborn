@@ -1141,8 +1141,14 @@ and exobiology, so that the site is a one-stop shop. In this order:
   the samples on board, and income by month, from the uploaded journals. A
   planet already sampled is left off the target list. What a scan pays is an
   estimate, and what a death takes is what players report.
-- **5. The flight log**, sent by the plugin as the member plays: a tick-box,
-  off to start with.
+- **5. The flight log.** The sending is built (22 December, plugin 0.6.0):
+  a tick-box, "Send my exploration to ED-Finder", off until the member ticks
+  it. It sends jumps, scans, mapping, samples, and sales of both, about every
+  two minutes, to `POST /api/v1/plugin/journal`, and a line that comes from an
+  upload too counts once. No table changed: the row of a file the plugin is
+  following is brought up to date as the game writes more of it. Not sent, as
+  the owner has not agreed to them: landings, codex entries and deaths. To
+  come: the log itself, a list beside the map, a day at a time.
 - **6. Notes, where my carriers are, and named trips.** Each needs a table, so
   the owner's agreement first.
 

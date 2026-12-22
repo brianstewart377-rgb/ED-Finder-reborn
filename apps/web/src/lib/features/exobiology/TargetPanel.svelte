@@ -189,7 +189,7 @@
   <div class="exo-actions">
     {#if target.sampled_at}
       <p class="exo-done">
-        Nothing is left for you to sample here, by the journals you uploaded.
+        Nothing is left for you to sample here, by your journals.
       </p>
     {:else if mark}
       <Key onclick={() => onmark(null)}>Put back on the list</Key>

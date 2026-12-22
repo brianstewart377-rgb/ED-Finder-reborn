@@ -287,7 +287,7 @@ async def create_verified_journal_import(
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> V3VerifiedImportReceipt:
     from edfinder_api.journal.commanders import verified_commanders
-    from edfinder_api.journal.ownership import classify_files
+    from edfinder_api.journal.ownership import classify_files, files_of_unclear_owner
 
     user = await _require_user(request)
     require_same_origin(request)
@@ -318,32 +318,14 @@ async def create_verified_journal_import(
         async with pool.acquire() as conn, conn.transaction():
             # Receipt recovery and admission share the store's account lock.
             await conn.execute('SELECT pg_advisory_xact_lock(hashtext($1::text)::bigint)', str(user.account_id))
-            # Historical unassigned events are held; a prior account-level file hash
-            # is not evidence that its events belong to this verified commander.
-            existing = await conn.fetch(
-                '''SELECT f.content_sha256,
-                          EXISTS (SELECT 1 FROM v3_private.journal_file_event occurrence
-                                   WHERE occurrence.journal_file_id=f.journal_file_id) AS has_events,
-                          EXISTS (SELECT 1 FROM v3_private.journal_file_event occurrence
-                                   JOIN v3_private.journal_event e USING (journal_event_id, owner_account_id)
-                                   WHERE occurrence.journal_file_id=f.journal_file_id
-                                     AND e.owner_commander_id IS DISTINCT FROM $3) AS unverified
-                     FROM v3_private.journal_import_file f
-                    WHERE f.owner_account_id=$1 AND f.content_sha256=ANY($2::bytea[])''',
-                user.account_id,
-                [bytes.fromhex(item['content_sha256']) for item in files if item['name'] in accepted],
-                commander['commander_id'],
+            unclear = await files_of_unclear_owner(
+                conn, user.account_id, commander['commander_id'],
+                [item['content_sha256'] for item in files if item['name'] in accepted],
             )
-            by_hash = {bytes(row['content_sha256']).hex(): row for row in existing}
             for item in files:
-                if item['name'] not in accepted:
-                    continue
-                prior = by_hash.get(item['content_sha256'])
-                if prior is None:
-                    continue
                 # Any other file the site has goes on to the store, which adds
                 # what is missing from it and changes nothing else.
-                if prior['unverified'] or not prior['has_events']:
+                if item['name'] in accepted and item['content_sha256'] in unclear:
                     accepted.discard(item['name'])
                     result.held_files.append(V3HeldJournalFile(name=item['name'], reason='previous_import_needs_ownership_review'))
             if not accepted:

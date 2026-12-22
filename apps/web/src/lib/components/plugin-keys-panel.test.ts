@@ -76,7 +76,9 @@ describe('keys for the EDMC plugin on the Account page', () => {
     expect(screen.getByTestId('plugin-steps')).not.toBeVisible();
     // Downloading it again is not folded away, nor what it tells the site.
     expect(screen.getByTestId('plugin-download')).toBeVisible();
-    expect(screen.getByText(/That is off until you tick it/u)).toBeVisible();
+    const said = screen.getByText(/Send my exploration to ED-Finder/u);
+    expect(said).toBeVisible();
+    expect(said).toHaveTextContent('Both are off until you tick them.');
     await fireEvent.click(screen.getByText('How to install and update it'));
     expect(screen.getByTestId('plugin-steps')).toBeVisible();
   });

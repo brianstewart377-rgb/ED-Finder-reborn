@@ -293,7 +293,7 @@ export function beenOnCard(
 
 /** Find's tag, in full. */
 export const beenTagInFull = (been: Been): string =>
-  `${visitsInWords(been)} By the journals you have uploaded.`;
+  `${visitsInWords(been)} By your journals.`;
 
 /** What "Where I've been" shows, in a sentence. */
-export const BEEN_ABOUT = `The stars within ${RANGE_LY} ly of the chosen system, and Find's results, by what the journals you have uploaded say.`;
+export const BEEN_ABOUT = `The stars within ${RANGE_LY} ly of the chosen system, and Find's results, by what your journals say.`;

@@ -43,9 +43,7 @@
 
 <Panel title="Income by month" data-testid="exo-income">
   {#if every.length === 0}
-    <p class="state-copy">
-      The journals you uploaded have no sale of samples or scans.
-    </p>
+    <p class="state-copy">Your journals have no sale of samples or scans.</p>
   {:else}
     <p class="readout" data-testid="exo-income-said">
       {shown !== null && months[shown]

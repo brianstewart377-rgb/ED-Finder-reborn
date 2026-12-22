@@ -1,7 +1,7 @@
 import { webcrypto } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { EVENT_PAYLOAD_FIELDS, parseJournalFilesStreaming } from './journalParser';
+import { EVENT_PAYLOAD_FIELDS, JOURNAL_PARSER_VERSION, parseJournalFilesStreaming } from './journalParser';
 
 beforeAll(() => {
   if (!globalThis.crypto?.subtle) vi.stubGlobal('crypto', webcrypto);
@@ -142,6 +142,31 @@ describe('V3 journal parser extensions', () => {
       const changed = await read([scan.replace('"WasMapped":false', `"WasMapped":false, "WasFootfalled":${walked}`)]);
       expect(changed('Scan')[0]?.WasFootfalled).toBe(walked);
     }
+  });
+
+  it('reads a journal as the EDMC plugin does (both-ways.json)', async () => {
+    // tests/test_plugin_journal.py reads the same journal with the plugin and
+    // holds it to the same record, so that a line sent both ways counts once.
+    // When this changes on purpose, the record and the plugin change with it.
+    const text = readFileSync('tests/fixtures/journal/both-ways.txt', 'utf8');
+    const { file_manifest, observations } = await parseJournalFilesStreaming([
+      streamingFile(text, 'Journal.2026-11-15T180000.01.log'),
+    ]);
+    const read = {
+      parser_version: JOURNAL_PARSER_VERSION,
+      files: file_manifest,
+      events: observations.map((row) => ({
+        event_type: row.event_type,
+        event_timestamp: row.observed_at,
+        source_record_hash: row.observation_key,
+        source_file: row.source_file,
+        source_offset: row.source_offset,
+        payload: row.payload,
+      })),
+    };
+    const recorded = 'tests/fixtures/journal/both-ways.json';
+    if (process.env.RECORD_BOTH_WAYS) writeFileSync(recorded, `${JSON.stringify(read, null, 1)}\n`);
+    expect(read).toEqual(JSON.parse(readFileSync(recorded, 'utf8')));
   });
 
   it('client allowlist parity: exported events can carry the system name the sanitizer requires', () => {

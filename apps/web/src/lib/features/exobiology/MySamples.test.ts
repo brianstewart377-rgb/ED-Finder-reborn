@@ -122,7 +122,7 @@ describe('what the member would lose', () => {
     expect(said('exo-lose')).toContain('117 M 4 samples, 2 with the bonus');
     expect(said('exo-lose')).toContain('3.0 M 6 bodies in 4 systems, 1 mapped');
     expect(said('exo-fresh')).toContain(
-      'From the journals you uploaded, up to 21 December 2026. What you did after that is not in it.',
+      'From your journals, up to 21 December 2026. What you did after that is not in it.',
     );
   });
 

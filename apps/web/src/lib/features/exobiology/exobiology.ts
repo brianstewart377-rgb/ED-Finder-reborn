@@ -197,7 +197,7 @@ export function lastSeenLine(seen: ExobiologyLastSeen, now: Date): string {
   if (seen.source === 'plugin') return `From the plugin, ${when}.`;
   return seen.source === 'construction_site'
     ? `The last construction site you docked at, ${when}.`
-    : `From your uploaded journals, ${when}.`;
+    : `From your journals, ${when}.`;
 }
 
 /** How much was searched, when that is less than was asked for. */

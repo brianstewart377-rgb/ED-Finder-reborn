@@ -114,9 +114,7 @@ describe('who may look, and where the search starts', () => {
   it('starts from where the member was last seen, and says how it knows', async () => {
     await open();
     expect(screen.getByLabelText('Where you are')).toHaveValue('Eta Carinae');
-    expect(
-      screen.getByText('From your uploaded journals, 3 days ago.'),
-    ).toBeVisible();
+    expect(screen.getByText('From your journals, 3 days ago.')).toBeVisible();
     // It does not search by itself.
     expect(asked).not.toHaveBeenCalled();
     expect(screen.getByTestId('exo-before')).toBeVisible();

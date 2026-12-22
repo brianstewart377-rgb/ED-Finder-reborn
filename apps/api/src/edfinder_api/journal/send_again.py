@@ -7,6 +7,10 @@ store puts it under a new one. So the files still under an older reader are
 the ones worth sending again. Nothing is stored for this, and nothing about it
 is guessed from what the lines hold: a line the game wrote before a field
 existed will never have it.
+
+A file the EDMC plugin read with today's fields is not asked for: the member
+chose the plugin so as not to upload. It never stands in for an upload either,
+since the plugin sends fewer kinds of line.
 """
 from __future__ import annotations
 
@@ -15,7 +19,7 @@ import uuid
 import asyncpg
 
 from edfinder_api.journal.commanders import verified_commanders
-from edfinder_api.journal.event_contract import JOURNAL_READER
+from edfinder_api.journal.event_contract import EXPLORATION_READER, JOURNAL_READER
 
 QUERY_TIMEOUT_SECONDS = 5.0
 
@@ -28,7 +32,8 @@ QUERY_TIMEOUT_SECONDS = 5.0
 _SEND_AGAIN_SQL = '''
     WITH held AS (
         SELECT f.file_name, f.size_bytes, i.owner_commander_id,
-               r.importer_version = $2 AS up_to_date
+               r.importer_version = $2 AS up_to_date,
+               r.importer_version = $4 AS by_plugin
           FROM v3_private.journal_import_file f
           JOIN v3_private.private_import i
             ON i.private_import_id = f.private_import_id
@@ -39,6 +44,7 @@ _SEND_AGAIN_SQL = '''
     SELECT count(DISTINCT earlier.file_name)::int
       FROM held earlier
      WHERE NOT earlier.up_to_date
+       AND NOT earlier.by_plugin
        AND earlier.owner_commander_id = ANY($3::uuid[])
        AND NOT EXISTS (
            SELECT 1 FROM held longer
@@ -55,5 +61,6 @@ async def files_to_send_again(pool: asyncpg.Pool, account_id: uuid.UUID) -> int:
         if not commanders:
             return 0
         return int(await conn.fetchval(
-            _SEND_AGAIN_SQL, account_id, JOURNAL_READER, commanders, timeout=QUERY_TIMEOUT_SECONDS,
+            _SEND_AGAIN_SQL, account_id, JOURNAL_READER, commanders, EXPLORATION_READER,
+            timeout=QUERY_TIMEOUT_SECONDS,
         ))

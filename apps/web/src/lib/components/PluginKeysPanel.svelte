@@ -151,7 +151,10 @@
     <p class="identity-panel-copy">
       It also says whether anyone has walked on a planet you scan. And if you
       tick "Tell ED-Finder which system I'm in" in its settings, the Exobiology
-      page starts from where you are. That is off until you tick it.
+      page starts from where you are. If you tick "Send my exploration to
+      ED-Finder", your jumps, scans, mapping, samples, and sales of scans and
+      samples come here as you play, and you need not upload them. Both are off
+      until you tick them.
     </p>
     <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
     <p>
