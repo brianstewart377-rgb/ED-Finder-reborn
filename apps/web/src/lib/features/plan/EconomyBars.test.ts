@@ -139,22 +139,12 @@ describe('port economy bars', () => {
         name: 'Whole plan built: Extraction 150%. Open economy rules.',
       }),
     ).toHaveStyle('width: 66.66666666666666%');
-    expect(
-      screen.getByText('Both bars use the same scale, up to 225%.'),
-    ).toBeVisible();
-    expect(
-      screen.getByText(
-        'These strengths add up to 225%, not 100%. Each economy is shown at its own strength, not as a share of the port.',
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByText(
-        'These strengths add up to 150%, not 100%. Each economy is shown at its own strength, not as a share of the port.',
-      ),
-    ).toBeVisible();
+    // What they add up to, beside each bar's name.
+    expect(screen.getByText('225% in all')).toBeVisible();
+    expect(screen.getByText('150% in all')).toBeVisible();
   });
 
-  it('highlights appeared, disappeared and strictly greater than 5 percentage point changes', () => {
+  it('highlights appeared, disappeared and strictly greater than 5 percentage point changes', async () => {
     const data = fixture();
     data.evaluation.economies.now = [
       snapshot('site-1', [
@@ -195,8 +185,13 @@ describe('port economy bars', () => {
       '[data-economy-name="Industrial"], [data-economy-name="Military"]',
     ))
       expect(segment).not.toHaveAttribute('data-economy-change');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'How to read the bars' }),
+    );
     expect(
-      screen.getByText(/goes up or down by more than 5 \(as from 40% to 46%\)/),
+      screen.getByText(
+        /goes\s+up or down by more than 5 \(as from 40% to 46%\)/,
+      ),
     ).toBeVisible();
     expect(screen.queryByText(/percentage points/)).toBeNull();
   });
@@ -505,7 +500,7 @@ describe('the words, on a real plan', () => {
     });
   }
 
-  it('names each economy in words, says how much it moves in a few, and explains a total over 100% under the bar', () => {
+  it('names each economy in words, says how much it moves in a few, and says what they add up to', () => {
     const { container } = showReal();
     // The Coriolis, step 4.
     const port = container.querySelector<HTMLElement>(
@@ -532,15 +527,30 @@ describe('the words, on a real plan', () => {
         name: /^Whole plan built: High Tech 40%/,
       }),
     ).toBeInTheDocument();
-    // The note is right under the bar, before the names and figures.
     const note = after.querySelector('[data-economy-total-note]')!;
-    expect(note).toHaveTextContent(
-      'These strengths add up to 520%, not 100%. Each economy is shown at its own strength, not as a share of the port.',
-    );
+    expect(note).toHaveTextContent(/^520% in all$/);
+  });
+
+  it('explains the bars once, in a pop-out, however many ports there are', async () => {
+    const { container } = showReal();
     expect(
-      note.compareDocumentPosition(after.querySelector('.economy-legend')!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      container.querySelectorAll('[data-economy-port]').length,
+    ).toBeGreaterThan(10);
+    expect(container).not.toHaveTextContent(/share of the port/);
+    const button = screen.getByRole('button', { name: 'How to read the bars' });
+    await fireEvent.click(button);
+    const how = screen.getByRole('dialog', { name: 'How to read the bars' });
+    expect(how).toHaveTextContent(
+      'Each economy has its own strength. It is not a share of the port, so they can add up to more or less than 100%.',
+    );
+    expect(how).toHaveTextContent("A port's two bars use the same scale");
+    // Said in one place: the pop-out.
+    expect(screen.getAllByText(/share of the port/)).toHaveLength(1);
+    await fireEvent.click(within(how).getByRole('button', { name: 'Close' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'How to read the bars' }),
+    ).toBeNull();
+    expect(button).toHaveFocus();
   });
 
   it('names a port as the picker names its facility', () => {

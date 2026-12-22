@@ -188,6 +188,19 @@ function statRows(container: HTMLElement) {
 
 const MINUS = '\u2212';
 
+/** What a word's tooltip says; it is shut again, as a second press does. */
+async function helpFor(word: string): Promise<string> {
+  const button = screen.getByRole('button', { name: word });
+  await fireEvent.click(button);
+  const words = screen
+    .getByRole('tooltip')
+    .textContent!.replace(/\s+/gu, ' ')
+    .trim();
+  await fireEvent.click(button);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  return words;
+}
+
 describe('system stats', () => {
   it("adds up each build's stats, Built so far and Whole plan built, as the check sends them", async () => {
     const { container, rerender } = withRealCheck(
@@ -204,11 +217,9 @@ describe('system stats', () => {
         ['Development level', '+81'],
       ],
     );
-    expect(
-      screen.getByText(
-        "Each build's figures added up, from the facility data sheet (Colonization Construction v3, by DaftMav). Population and the system score are not worked out yet.",
-      ),
-    ).toBeVisible();
+    expect(await helpFor('System stats')).toBe(
+      'All your builds added up. Data by DaftMav.',
+    );
     await rerender({ view: 'now' });
     expect(statRows(container).map(({ name, shown }) => [name, shown])).toEqual(
       [
@@ -294,12 +305,6 @@ describe('the experimental weighting of the system stats', () => {
   }
   const shown = (container: HTMLElement) =>
     statRows(container).map((row) => row.shown);
-  const note = (container: HTMLElement) =>
-    container
-      .querySelector('[data-plan-stats-note]')!
-      .textContent!.replace(/\s+/gu, ' ')
-      .trim();
-
   it('is on by default, marked Experimental, and says what is not confirmed', async () => {
     const { container, rerender } = withRealCheck(
       weightedEvaluation(),
@@ -308,9 +313,10 @@ describe('the experimental weighting of the system stats', () => {
     const box = screen.getByRole('checkbox', { name: NAME });
     expect(box).toBeChecked();
     expect(screen.getByText('Experimental')).toBeVisible();
-    expect(box).toHaveAccessibleDescription(
-      "Experimental The percentages are Frontier's, but which build counts as the first is not confirmed. Here it is the first one counted in the build order, of any kind.",
-    );
+    const why =
+      "The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.";
+    expect(box).toHaveAccessibleDescription(`Experimental ${why}`);
+    expect(await helpFor('Experimental')).toBe(why);
     expect(shown(container)).toEqual(WEIGHTED);
     await rerender({ view: 'now' });
     expect(shown(container)).toEqual(WEIGHTED_NOW);
@@ -324,15 +330,15 @@ describe('the experimental weighting of the system stats', () => {
     expect(width()).toBeCloseTo(
       (weightedCheck.stats_weighted.after_plan.tech_level / 133) * 100,
     );
-    expect(note(container)).toBe(
-      "Each build's figures with its percentage applied, then added up. A build's own card shows its figures without it. They are from the facility data sheet (Colonization Construction v3, by DaftMav). Population and the system score are not worked out yet.",
+    expect(await helpFor('System stats')).toBe(
+      "All your builds added up, with the percentages applied. A build's own card shows its figures without them. Data by DaftMav.",
     );
     await fireEvent.click(box);
     expect(box).not.toBeChecked();
     expect(shown(container)).toEqual(PLAIN);
     expect(width()).toBe(100);
-    expect(note(container)).toBe(
-      "Each build's figures added up, from the facility data sheet (Colonization Construction v3, by DaftMav). Population and the system score are not worked out yet.",
+    expect(await helpFor('System stats')).toBe(
+      'All your builds added up. Data by DaftMav.',
     );
     await fireEvent.click(box);
     expect(shown(container)).toEqual(WEIGHTED);
@@ -364,13 +370,15 @@ describe('the experimental weighting of the system stats', () => {
     expect(screen.getByRole('checkbox', { name: NAME })).toBeChecked();
   });
 
-  it('shows the plain sums and no choice when the check sends no weighted ones', () => {
+  it('shows the plain sums and no choice when the check sends no weighted ones', async () => {
     // As an older release does, though the choice is on.
     const { container } = withRealCheck(realEvaluation(), 'after_plan');
     expect(shown(container)).toEqual(PLAIN);
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(screen.queryByText('Experimental')).toBeNull();
-    expect(note(container)).toMatch(/^Each build's figures added up, from/);
+    expect(await helpFor('System stats')).toMatch(
+      /^All your builds added up\./,
+    );
   });
 
   it('has no accessibility problems, on or off', async () => {
@@ -647,7 +655,7 @@ describe('the points, the port costs and the counts', () => {
     expect(about.open).toBe(false);
     expect(within(about).getByText('About these figures')).toBeVisible();
     expect(about).toHaveTextContent(
-      "The points and the checks follow ED-Finder's colonisation rules, release cre-knowledge-v0.5.0+edfinder.2.",
+      'Rules version cre-knowledge-v0.5.0+edfinder.2. System stats from Colonization Construction v3, by DaftMav. Population and the system score are not worked out yet.',
     );
   });
 
@@ -791,8 +799,10 @@ describe('system unlocks and the haul', () => {
     return {
       ...rendered,
       unlocks: () =>
-        within(screen.getByRole('list', { name: 'System unlocks' }))
-          .getAllByRole('listitem')
+        within(
+          rendered.container.querySelector<HTMLElement>('.summary-unlocks')!,
+        )
+          .getAllByRole('listitem', { hidden: true })
           .map((item) => item.textContent?.trim()),
       haul: (row: 'left' | 'building') =>
         rendered.container.querySelector<HTMLElement>(
@@ -809,18 +819,25 @@ describe('system unlocks and the haul', () => {
     ];
   }
 
-  it('lists what the builds counted after the plan unlock, under the stats and before Needs attention', () => {
-    const { unlocks, haul } = extras('after_plan');
-    const heading = screen.getByRole('heading', { name: 'System unlocks' });
-    const stats = screen.getByRole('heading', { name: 'System stats' });
-    const attention = screen.getByRole('heading', { name: /^Needs attention/ });
+  it('folds what the builds counted after the plan unlock, with how many, at the foot of the Summary', async () => {
+    const { container, unlocks, haul } = extras('after_plan');
+    // What may need the member first, then what is only to be read.
     expect(
-      stats.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      heading.compareDocumentPosition(attention) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      screen
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent!.replace(/\s+/g, ' ').trim()),
+    ).toEqual([
+      'Needs attention (6)',
+      'Building now',
+      'System stats',
+      'System unlocks (9)',
+      'Haul',
+    ]);
+    const list = container.querySelector('.summary-unlocks');
+    expect(list).not.toBeVisible();
+    await fireEvent.click(screen.getByText('System unlocks (9)'));
+    expect(list).toBeVisible();
+    expect(screen.getByRole('list', { name: 'System unlocks (9)' })).toBe(list);
     expect(unlocks()).toEqual([
       'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
       'Tourist Installations',
@@ -864,7 +881,7 @@ describe('system unlocks and the haul', () => {
       })),
     };
     const { container } = extras('now', { model });
-    expect(screen.queryByRole('list', { name: 'System unlocks' })).toBeNull();
+    expect(container.querySelector('.summary-unlocks')).toBeNull();
     expect(container.querySelector('[data-summary-unlocks]')).toHaveTextContent(
       /^Nothing unlocked yet\.$/,
     );
@@ -892,10 +909,10 @@ describe('system unlocks and the haul', () => {
   });
 
   it('greys the haul while a newer check is awaited, and not the unlocks, which are the plan itself', () => {
-    const { haul } = extras('after_plan', { stale: true });
+    const { container, haul } = extras('after_plan', { stale: true });
     expect(haul('left')!.closest('.stale')).not.toBeNull();
     expect(
-      screen.getByRole('list', { name: 'System unlocks' }).closest('.stale'),
+      container.querySelector('.summary-unlocks')!.closest('.stale'),
     ).toBeNull();
   });
 
@@ -906,13 +923,15 @@ describe('system unlocks and the haul', () => {
     expect(haul('left')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Haul' })).toBeNull();
     // The unlocks are the plan's own, so they are still shown.
-    expect(screen.getByRole('list', { name: 'System unlocks' })).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'System unlocks (9)' }),
+    ).toBeVisible();
   });
 
   it('is not shown for a plan with no builds', () => {
     beforeAnyResult(0);
     expect(
-      screen.queryByRole('heading', { name: 'System unlocks' }),
+      screen.queryByRole('heading', { name: /^System unlocks/ }),
     ).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Haul' })).toBeNull();
   });

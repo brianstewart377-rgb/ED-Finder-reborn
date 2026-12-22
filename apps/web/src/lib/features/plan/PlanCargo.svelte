@@ -4,6 +4,7 @@
   // for trips is the member's own, which Haul learns from the EDMC plugin.
   import { createQuery } from '@tanstack/svelte-query';
   import { resolve } from '$app/paths';
+  import Term from '$lib/features/explore/Term.svelte';
   import {
     getHaul,
     type PlanCargoGoodV1,
@@ -34,7 +35,6 @@
     stale?: boolean;
     onstep: (siteId: string) => void;
   } = $props();
-  const id = $props.id();
 
   const haul = createQuery(() => ({
     queryKey: HAUL_HOLD_KEY,
@@ -82,10 +82,9 @@
 {#if cargo}
   <section
     class="plan-pane plan-cargo"
-    aria-labelledby={`${id}-title`}
+    aria-label="Cargo for planned builds"
     data-testid="plan-cargo"
   >
-    <h2 id={`${id}-title`}>Cargo for planned builds</h2>
     {#if stale}<p class="plan-muted">
         Showing the results from before your last change.
       </p>{/if}
@@ -174,9 +173,12 @@
         {/if}
       </div>
       <p class="plan-muted" data-testid="plan-cargo-source">
-        Each figure is an estimate, from {cargo.source}: a real site asks a
-        little more or less. Sites being built are not counted here;
-        <a href={resolve('/build/haul')}>Haul</a> has what each of those still needs.
+        <Term
+          label="Estimate"
+          help={`From ${cargo.source}. A real site asks a little more or less.`}
+        />. Planned builds only:
+        <a href={resolve('/build/haul')}>Haul</a> has what the sites being built still
+        need.
       </p>
     {/if}
   </section>

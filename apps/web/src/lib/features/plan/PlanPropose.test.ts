@@ -149,7 +149,7 @@ describe('asking', () => {
   it('waits for a market before it can be pressed', async () => {
     show();
     expect(
-      screen.getByRole('heading', { name: 'Have Plan propose builds' }),
+      screen.getByRole('region', { name: 'Have Plan propose builds' }),
     ).toBeInTheDocument();
     expect(go()).toBeDisabled();
     // The bodies to choose from say what port stands there.

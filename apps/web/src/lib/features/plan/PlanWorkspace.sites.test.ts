@@ -134,9 +134,10 @@ it(
     expect(panel).toBeVisible();
     expect(
       within(panel).getByRole('heading', {
-        name: 'Your construction sites here, from Haul (2)',
+        name: 'Your sites (2)',
       }),
     ).toBeVisible();
+    expect(panel).toHaveTextContent('Your construction sites here, from Haul');
     expect(within(panel).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByTestId('plan-panel-sites-close')).toHaveFocus();
   },

@@ -668,15 +668,14 @@ describe('build order drag and keyboard moves', () => {
   });
 
   it('scrolls the side panel it is in, not the page, while a step is held near its top or bottom', async () => {
-    // The panel from 0 to 700 px, its Close bar the top 60 px of it; the rows
-    // are the same 12 px each.
+    // The part of the panel that scrolls, from 60 px (under the panel's bar)
+    // to 700 px; the rows are the same 12 px each.
     const boxes = layOutRows();
     const rows = boxes.getMockImplementation()!;
     const box = (top: number, bottom: number) =>
       ({ top, bottom, height: bottom - top }) as DOMRect;
     boxes.mockImplementation(function (this: HTMLElement) {
-      if (this.matches('.plan-side-panel')) return box(0, 700);
-      if (this.matches('.plan-side-panel-bar')) return box(0, 60);
+      if (this.matches('.side-panel-body')) return box(60, 700);
       return rows.call(this);
     });
     const frames: FrameRequestCallback[] = [];
@@ -687,9 +686,8 @@ describe('build order drag and keyboard moves', () => {
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
     const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
     const { container } = renderReal();
-    const panel = document.createElement('aside');
-    panel.className = 'plan-side-panel';
-    panel.innerHTML = '<div class="plan-side-panel-bar"></div>';
+    const panel = document.createElement('div');
+    panel.className = 'side-panel-body';
     container.append(panel);
     panel.append(document.getElementById('plan-build-order')!);
     panel.scrollTop = 200;
@@ -704,7 +702,7 @@ describe('build order drag and keyboard moves', () => {
     await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 696 });
     frames.shift()!(0);
     expect(panel.scrollTop).toBe(211);
-    // Just under its Close bar, which covers the rows above it.
+    // Just under the panel's bar.
     await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 68 });
     frames.shift()!(0);
     expect(panel.scrollTop).toBe(201);

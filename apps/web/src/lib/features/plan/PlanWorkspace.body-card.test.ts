@@ -328,7 +328,12 @@ it(
     await fireEvent.click(name);
     const panel = screen.getByTestId('plan-panel-body');
     expect(panel).toBeVisible();
-    expect(panel).toHaveAccessibleName('Selected body');
+    expect(panel).toHaveAccessibleName('Selected body: Body 10 b · Icy body');
+    // Its bar has the body's name and kind, where the focus goes.
+    expect(
+      within(panel).getByRole('heading', { name: 'Body 10 b', level: 2 }),
+    ).toHaveFocus();
+    expect(panel).toHaveTextContent(/^\s*Body 10 b\s*Icy body\s*Close/);
     expect(panel).toContainElement(bodyCard());
     expect(
       document.querySelector('.plan-aside [data-plan-body-card]'),

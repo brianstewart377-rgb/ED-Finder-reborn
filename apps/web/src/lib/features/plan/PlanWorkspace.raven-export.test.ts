@@ -241,15 +241,16 @@ it(
 );
 
 it(
-  'is not offered for an empty plan, whose start box says how to send one later',
+  'is not offered for an empty plan, and says on its button what to do with the file',
   async () => {
     const fetcher = ravenSite(200, JSON.stringify(ravenReal));
     seed({ ...model, sites: [] });
     await openPage();
     const menu = await openMore();
-    expect(within(menu).getByRole('button', { name: DOWNLOAD })).toBeDisabled();
-    expect(screen.getByTestId('plan-start')).toHaveTextContent(
-      'To send a plan to Raven: More → Download for Raven Colonial, then on Raven open the system, press the pencil (“Edit system data”) and Restore.',
+    const button = within(menu).getByRole('button', { name: DOWNLOAD });
+    expect(button).toBeDisabled();
+    expect(button.title).toBe(
+      'Save this plan as a file. On Raven, press the pencil, then Restore.',
     );
     expect(fetcher).not.toHaveBeenCalled();
   },

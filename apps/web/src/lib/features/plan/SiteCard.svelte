@@ -14,6 +14,7 @@
   import type { HaulSite } from '$lib/api/client';
   import { asOf, tonnes } from '$lib/features/haul/haul';
   import DockedBuildIt from './DockedBuildIt.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import EconomyBar from './EconomyBar.svelte';
   import {
     economyColour,
@@ -28,7 +29,7 @@
     sitesForStep,
     type JoinedSites,
   } from './haul-sites';
-  import { facilityLayouts, layoutChoiceWords, withLayout } from './layouts';
+  import { facilityLayouts, layoutChoiceWords } from './layouts';
   import {
     facilityFitsLocation,
     locationLabel,
@@ -68,6 +69,7 @@
     marketLinks,
     siteFeeds,
     STATUS_LABELS,
+    siteCardTitle,
   } from './site-card';
   import {
     STAT_ROWS,
@@ -129,7 +131,8 @@
     stale: boolean;
     /** Built so far or Whole plan built, as the Summary shows it. */
     view: 'now' | 'after_plan';
-    /** Off inside a side panel, which has a Close button of its own. */
+    /** Off inside a side panel, whose own bar has the name, the step and
+     * Close. */
     closeButton?: boolean;
     onclose: () => void;
     onupdate: (id: string, patch: Patch) => void;
@@ -181,10 +184,7 @@
     model.sites.findIndex((item) => item.site_id === site.site_id),
   );
   const facility = $derived(facilityById.get(site.facility_id));
-  // The heading: the site's name, or its facility with its layout.
-  const title = $derived(
-    site.name || withLayout(facilityWords(site.facility_id), site.layout),
-  );
+  const title = $derived(siteCardTitle(site, facilities));
   const layouts = $derived(facilityLayouts(site.facility_id));
   const locks = $derived(index === 0 ? primaryPortLocks(site) : null);
   const step = $derived(
@@ -501,45 +501,41 @@
   }
 
   // Escape closes the card only while focus is inside it, so it never takes
-  // the key from a dialog that is open over the plan.
+  // the key from a dialog that is open over the plan. Heard on the card
+  // itself, before the side panel it may stand beside hears it.
   function keydown(event: KeyboardEvent): void {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!element?.contains(document.activeElement)) return;
     event.preventDefault();
     onclose();
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
-
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape alone, from the controls inside; every one of them is a real control) -->
 <section
   bind:this={element}
   class="plan-pane site-card"
-  aria-labelledby={`${id}-title`}
+  aria-label={`Selected site: ${title}`}
   data-plan-site-card={site.site_id}
+  onkeydown={keydown}
 >
-  <div class="site-card-head">
-    <p class="site-card-step">
-      Step {index + 1}{#if index === 0}<span class="plan-chip site-card-primary"
-          ><span aria-hidden="true">★</span> Primary Port</span
-        >{/if}
-    </p>
-    {#if closeButton}<button
+  {#if closeButton}<div class="site-card-head">
+      <p class="site-card-step">
+        Step {index + 1}{#if index === 0}<span
+            class="plan-chip site-card-primary"
+            ><span aria-hidden="true">★</span> Primary Port</span
+          >{/if}
+      </p>
+      <button
         type="button"
         class="site-card-close"
         aria-label="Close site card"
         onclick={onclose}>{PLAN_WORDS.close}</button
-      >{/if}
-    <h2
-      bind:this={heading}
-      id={`${id}-title`}
-      class="site-card-title"
-      tabindex="-1"
-    >
-      <span class="plan-sr-only">Selected site:</span>
-      {title}
-    </h2>
-  </div>
+      >
+      <h2 bind:this={heading} class="site-card-title" tabindex="-1">
+        <span class="plan-sr-only">Selected site:</span>
+        {title}
+      </h2>
+    </div>{/if}
 
   <SnapshotBar
     {snapshot}
@@ -720,7 +716,12 @@
             <dd>{points(step.cost_t2, step.cost_t3)}</dd>
           </div>
           <div>
-            <dt>Earns</dt>
+            <dt>
+              {#if finished}<Term
+                  label="Earns"
+                  help="You get these points when it is finished. “Whole plan built” counts them already; “After this step” does not yet."
+                />{:else}Earns{/if}
+            </dt>
             <dd>
               {#if finished}<span class="site-card-later" data-plan-site-earns
                   >{points(finished.t2, finished.t3)} when finished</span
@@ -755,10 +756,6 @@
             </div>
           {/if}
         </dl>
-        {#if finished}<p class="plan-muted" data-plan-site-later>
-            It earns these when it is finished. They are already counted in
-            “Whole plan built”, but not yet in “After this step”.
-          </p>{/if}
         {#if resultThen || !restatesStatus(site.status, step.result)}<p
             class="site-card-result"
             data-result={step.result}
@@ -886,6 +883,7 @@
             then={sameView
               ? (portThen(sameView, site.site_id)?.economies ?? [])
               : null}
+            explain
           />
           <h4 id={`${id}-links`}>Market links</h4>
           {#if linkRows.length}
@@ -1021,7 +1019,13 @@
         if (Object.keys(patch).length > 0) onupdate(site.site_id, patch);
         docking = false;
         // The button has gone: the hand goes to the card's name.
-        void tick().then(() => heading?.focus({ preventScroll: true }));
+        // In a side panel that is the panel's own heading.
+        void tick().then(() =>
+          (
+            heading ??
+            element?.closest('.side-panel')?.querySelector<HTMLElement>('h2')
+          )?.focus({ preventScroll: true }),
+        );
       }}
       {onlook}
       onclose={() => void closeDocked()}

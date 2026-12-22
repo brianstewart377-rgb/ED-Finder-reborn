@@ -19,6 +19,9 @@
 // promises to cope with: "The rest of the site works without it." What is
 // around the map (its panel, the card of a system, the way back to Find) is.
 
+import realCheck from '../../src/lib/features/plan/__fixtures__/plan-evaluate-real.json';
+import realPlan from '../../src/lib/features/plan/__fixtures__/plan-propose-real.json';
+import realStats from '../../src/lib/features/plan/__fixtures__/plan-stats-weighted-real.json';
 import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
 
 const SOL = '10477373803';
@@ -944,9 +947,114 @@ describe('What a visitor does', () => {
     cy.viewport(1440, 900);
     cy.get('.facility-picker-dialog button[aria-label="Close picker"]').click();
     cy.get('.facility-picker-dialog').should('not.exist');
-    cy.contains('summary', 'What the marks mean').click();
-    cy.contains('.plan-key', 'Orbital slots: used / total.').should(
+  });
+
+  it('puts what needs attention in view, and opens the key and the other panels beside a big plan, one at a time', () => {
+    // A real plan of 50 builds and the check Plan gave it (recorded: see
+    // each file's own "source").
+    const system = realPlan.bodies.system_id64;
+    // There is no recording of the system's own name; the plan holds it.
+    cy.intercept('GET', `/api/v1/systems/${system}`, {
+      statusCode: 404,
+      body: { detail: 'not recorded' },
+    });
+    cy.intercept(
+      'GET',
+      `/api/v1/plan/systems/${system}/bodies`,
+      realPlan.bodies,
+    );
+    cy.intercept('GET', '/api/v1/plan/catalogue', {
+      fixture: 'journeys/plan-catalogue.json',
+    });
+    cy.intercept('POST', '/api/v1/plan/evaluate', {
+      ...realCheck.answer,
+      stats: realStats.stats,
+      stats_weighted: realStats.stats_weighted,
+    });
+    cy.viewport(1568, 1000);
+    cy.visit(`/build/plan?system=${system}`, {
+      onBeforeLoad(win) {
+        withoutGraphics(win);
+        const record = {
+          id: `colony-${system}-journey`,
+          system_id64: system,
+          system_name: realPlan.system_name,
+          project_name: 'Colony plan',
+          declared_roles: [],
+          status: 'draft',
+          archived_at: null,
+          created_at: '2026-12-21T00:00:00Z',
+          updated_at: '2026-12-21T00:00:00Z',
+          build_plan_placements: realPlan.sites,
+          selected_body_assignments: { cpe_slots_v1: realPlan.slots },
+        };
+        win.localStorage.setItem(
+          'ed_colony_projects_v1',
+          JSON.stringify({
+            version: 3,
+            state: { projects: { [record.id]: record } },
+          }),
+        );
+      },
+    });
+    // Every build that needs something is on the first screen, with nothing
+    // scrolled.
+    cy.get('[data-plan-summary] .attention-pill')
+      .should('have.length', 6)
+      .each(([pill]) => {
+        const column = pill.closest('.plan-aside')!.getBoundingClientRect();
+        expect(
+          pill.getBoundingClientRect().bottom,
+          'foot of the last build that needs something',
+        ).to.be.at.most(Math.min(1000, column.bottom));
+      });
+    const top = () =>
+      cy
+        .get('[data-plan-body]')
+        .first()
+        .then(
+          // From the top of the page: Cypress scrolls to what it presses.
+          ([body]) =>
+            body.getBoundingClientRect().top +
+            body.ownerDocument.defaultView!.scrollY,
+        );
+    // The key opens beside the plan, which does not move.
+    top().then((before) => {
+      cy.contains('button', 'What the marks mean').click();
+      cy.get('#plan-panel-key')
+        .should('be.visible')
+        .contains('Orbital slots: used / total.');
+      cy.get('[data-testid=plan-panel-key-close]').should('have.focus');
+      top().should('equal', before);
+    });
+    cy.injectAxe();
+    cy.checkA11y();
+    // Another panel takes its place; Escape shuts it.
+    cy.contains('[aria-label="Side panels"] button', 'Port economies').click({
+      force: true,
+    });
+    cy.get('#plan-panel-key').should('not.be.visible');
+    cy.get('#plan-panel-economies').should('be.visible');
+    cy.contains('button', 'How to read the bars').click();
+    cy.contains('[role=dialog]', 'It is not a share of the port').should(
       'be.visible',
+    );
+    cy.checkA11y();
+    cy.focused().type('{esc}');
+    cy.focused().should('have.text', 'How to read the bars').type('{esc}');
+    cy.get('#plan-panel-economies').should('not.be.visible');
+    cy.focused().should('have.id', 'plan-tool-economies');
+    // A tooltip is read on a phone with a tap, and nothing runs off the side.
+    cy.viewport(390, 844);
+    cy.get('#plan-tool-summary').click();
+    cy.get('#plan-panel-summary').within(() => {
+      cy.contains('button', 'Experimental').click();
+      cy.contains('[role=tooltip]', "The percentages are Frontier's.").should(
+        'be.visible',
+      );
+    });
+    cy.document().then(({ documentElement: page }) =>
+      expect(page.scrollWidth, 'page width').to.be.at.most(page.clientWidth),
     );
   });
 });
@@ -2496,9 +2604,11 @@ describe('What a member does on the Plan page', () => {
     cy.get(`[data-plan-tile="${ADDED}"]`).should('be.visible').click();
     cy.get('[data-testid=plan-panel-site]')
       .should('be.visible')
-      .find(`[data-plan-site-card="${ADDED}"] h2`)
-      .should('have.focus')
-      .and('contain.text', 'Night Lounge');
+      .find(`[data-plan-site-card="${ADDED}"]`)
+      .should('be.visible');
+    cy.focused()
+      .should('have.id', 'plan-panel-site-title')
+      .and('have.text', 'Night Lounge');
     nothingScrollsSideways();
     cy.checkA11y();
   });

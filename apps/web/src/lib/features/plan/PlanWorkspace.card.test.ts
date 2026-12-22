@@ -271,7 +271,8 @@ it(
     await fireEvent.click(mining);
     const panel = screen.getByTestId('plan-panel-site');
     expect(panel).toBeVisible();
-    expect(panel).toHaveAccessibleName('Selected site');
+    expect(panel).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(panel).toHaveTextContent(/^\s*Mining Outpost\s*Step 49\s*Close/);
     expect(panel).toContainElement(card());
     expect(
       document.querySelector('.plan-aside [data-plan-site-card]'),

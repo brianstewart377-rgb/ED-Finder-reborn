@@ -4,6 +4,7 @@
   // opened over the plan, renamed or deleted.
   import { tick } from 'svelte';
   import { registerPopout } from '$lib/components/popout-stack';
+  import SidePanel from '$lib/components/SidePanel.svelte';
   import { planCopies } from '$lib/persistence/stores';
   import {
     FULL,
@@ -19,12 +20,12 @@
   } from './copies';
   import { historyShortcut, isTextField, planKey } from './history';
   import type { PlannerModel } from './model';
-  import PlanSidePanel from './PlanSidePanel.svelte';
 
   let {
     systemId,
     model,
     open,
+    trigger,
     onclose,
     onopen,
     onsay,
@@ -32,6 +33,8 @@
     systemId: string;
     model: PlannerModel;
     open: boolean;
+    /** Where the focus goes as the panel closes (SidePanel). */
+    trigger: () => HTMLElement | null;
     onclose: () => void;
     /** Opens a copy over the plan, as one change. False when it did not. */
     onopen: (copy: PlanCopy, plan: PlannerModel) => boolean;
@@ -99,8 +102,7 @@
     asking = false;
     await tick();
     // The panel's own button is switched off once the last copy is kept.
-    if (opener instanceof HTMLButtonElement && opener.disabled)
-      void focusOn('h2');
+    if (opener instanceof HTMLButtonElement && opener.disabled) focusHeading();
     else if (opener instanceof HTMLElement && opener.isConnected)
       opener.focus({ preventScroll: true });
   }
@@ -135,6 +137,12 @@
   async function focusOn(selector: string): Promise<void> {
     await tick();
     list?.querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  function focusHeading(): void {
+    void tick().then(() =>
+      document.getElementById('plan-panel-copies-title')?.focus(),
+    );
   }
 
   function openCopy(copy: PlanCopy): void {
@@ -195,7 +203,7 @@
     panelError = deleteCopy(copy.id);
     if (panelError) return;
     onsay(`“${copy.name}” deleted.`);
-    void focusOn('h2');
+    focusHeading();
   }
 </script>
 
@@ -203,24 +211,16 @@
     Saved a copy called “{saved.name}”. To see it: More → Open a copy…
   </p>{/if}
 
-<PlanSidePanel
+<SidePanel
   id="plan-panel-copies"
+  heading={`Copies of this plan (${copies.length} of ${MAX_COPIES})`}
+  subtitle="Kept in this browser only. Export plan (draft) makes a file."
   label="Copies of this plan"
   {open}
+  {trigger}
   {onclose}
 >
-  <section
-    class="plan-pane"
-    aria-labelledby={`${id}-title`}
-    data-plan-copies
-    bind:this={list}
-  >
-    <h2 id={`${id}-title`} tabindex="-1">
-      Copies of this plan ({copies.length} of {MAX_COPIES})
-    </h2>
-    <p class="plan-muted">
-      Kept in this browser only. Export plan (draft) makes a file.
-    </p>
+  <div class="plan-pane" data-plan-copies bind:this={list}>
     {#if openedFrom}<p data-plan-copy-opened>
         The plan was last opened from <strong>“{openedFrom.name}”</strong>.
         {changedSince ? 'It has changed since.' : 'It has not changed since.'}
@@ -306,8 +306,8 @@
       disabled={!model.sites.length || full}
       onclick={saveCopy}>Save a copy…</button
     >
-  </section>
-</PlanSidePanel>
+  </div>
+</SidePanel>
 
 {#if asking}
   <dialog
@@ -410,7 +410,7 @@
   .copy-dialog p {
     margin: 0;
   }
-  section p,
+  [data-plan-copies] > p,
   [data-plan-copy-saved] {
     margin: 0.5rem 0;
   }

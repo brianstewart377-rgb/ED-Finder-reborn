@@ -52,9 +52,9 @@ describe('commander slot editor', () => {
     });
     expect(trigger).toHaveTextContent('2/?');
     await fireEvent.click(trigger);
-    expect(screen.getByText(/entered by the commander/)).toHaveTextContent(
-      'Copy orbital slots from Architect Mode.',
-    );
+    expect(
+      screen.getByText('Set the number Architect Mode shows.'),
+    ).toBeVisible();
     await fireEvent.click(
       screen.getByRole('button', { name: 'Increase orbital slots' }),
     );
@@ -80,6 +80,38 @@ describe('commander slot editor', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Unknown' }));
     expect(onchange).toHaveBeenLastCalledWith(null);
     expect(screen.getByRole('status')).toHaveTextContent('Unknown');
+  });
+
+  it('marks where a surface total comes from with a small sign, and in words where asked', async () => {
+    const { container, rerender } = render(SlotEditor, {
+      label: 'A 1',
+      kind: 'surface',
+      used: 1,
+      value: 3,
+      source: 'entered by you',
+      onchange: vi.fn(),
+    });
+    const button = screen.getByRole('button');
+    // Entered by the member: a pencil. No words take a line of their own,
+    // but a pointer and a screen reader still get them.
+    expect(button).toHaveTextContent(/1\/3$/);
+    expect(button.querySelector('.slot-pencil')).not.toBeNull();
+    expect(container.querySelector('.slot-source')).not.toBeVisible();
+    expect(button).toHaveAccessibleDescription('entered by you');
+    expect(button.title).toMatch(/\(entered by you\)$/);
+    // Our guess: ~ before the total, and no pencil.
+    await rerender({ source: 'predicted' });
+    expect(button).toHaveTextContent(/1\/~3$/);
+    expect(button.querySelector('.slot-pencil')).toBeNull();
+    expect(button).toHaveAccessibleDescription('our guess');
+    expect(button.title).toMatch(/\(our guess\)$/);
+    // On a body's card, in words.
+    await rerender({ sourceWords: true });
+    expect(container.querySelector('.slot-source')).toBeVisible();
+    // An orbital total only ever comes from the member: it has no mark.
+    await rerender({ kind: 'orbital', source: 'entered by you' });
+    expect(button).toHaveTextContent(/1\/3$/);
+    expect(button.querySelector('.slot-pencil')).toBeNull();
   });
 
   it('focuses the editor, traps Tab, and returns focus on Escape and Done', async () => {

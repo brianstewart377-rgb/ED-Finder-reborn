@@ -1,5 +1,6 @@
 <script lang="ts">
-  // "What the marks mean", under System layout's heading: every mark a
+  // "What the marks mean", in a side panel of its own, so that a member can
+  // look from the key to the plan and back: every mark a
   // body's line and a build's line can show, in words. Each mark means one
   // thing on this page (✗ is Blocked; Demolished is a struck-out circle).
   import { ECONOMY_COLOURS, economyWords } from './economy-presentation';
@@ -10,11 +11,10 @@
     SHADE_GROUPS,
     shadeWords,
   } from './body-colours';
+  import { Pencil } from '@lucide/svelte';
   import PlanIcon from './PlanIcon.svelte';
   import { resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
-
-  let { hidden = false }: { hidden?: boolean } = $props();
 
   /** The kinds of body, as against the classes of star and gas giant. */
   const kinds = new Set<string>(BODY_KINDS);
@@ -50,8 +50,7 @@
   ] as const;
 </script>
 
-<details class="plan-key" {hidden}>
-  <summary>What the marks mean</summary>
+<div class="plan-key">
   <h3 class="key-group">On a body's line</h3>
   <dl>
     <div>
@@ -68,9 +67,22 @@
     <div>
       <dt><span aria-hidden="true">◍</span> 0/2</dt>
       <dd>
-        Surface slots: used / total. "predicted" under it means our guess from
-        the body; choose it to enter the game's number instead. – means none:
-        the body is not landable.
+        Surface slots: used / total. – means none: the body is not landable.
+      </dd>
+    </div>
+    <div>
+      <dt>
+        <Pencil size={12} aria-hidden="true" /><span class="plan-sr-only"
+          >Pencil</span
+        >
+      </dt>
+      <dd>You entered this surface total</dd>
+    </div>
+    <div>
+      <dt>0/~2</dt>
+      <dd>
+        A ~ before a surface total: our guess from the body. Choose it to enter
+        the number Architect Mode shows instead.
       </dd>
     </div>
     <div>
@@ -245,7 +257,7 @@
     Rest the pointer on a letter for the body's details. On a belt, the letters
     are the first letters of its type and its reserves.
   </p>
-</details>
+</div>
 
 <style>
   .key-group {

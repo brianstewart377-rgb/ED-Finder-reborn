@@ -848,8 +848,7 @@
     {/if}
   </div>
   {#if Object.keys(previewErrors).length}<p role="status">
-      Cost previews are temporarily unavailable. Adding a build still evaluates
-      the whole plan.
+      Costs not shown. You can still add builds.
     </p>{/if}
 </section>
 

@@ -51,7 +51,7 @@
     facilities: PlanFacilityV1[];
     bodies: PlanBodiesV1;
     systemName: string;
-    /** Off inside a side panel, which has a Close button of its own. */
+    /** Off inside a side panel, whose own bar has the name and Close. */
     closeButton?: boolean;
     onclose: () => void;
     /** The same as the body's own slot editors in System layout. */
@@ -147,44 +147,38 @@
   }
 
   // Escape closes the card only while focus is inside it, so it never takes
-  // the key from a dialog that is open over the plan.
+  // the key from a dialog that is open over the plan. Heard on the card
+  // itself, before the side panel it may stand beside hears it.
   function keydown(event: KeyboardEvent): void {
+    nestedEscape(event);
     if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (!element?.contains(document.activeElement)) return;
     event.preventDefault();
     onclose();
   }
 </script>
 
-<svelte:window onkeydown={keydown} />
-
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions (the handler only marks an Escape meant for a slot editor inside the card; every control in it is a real button) -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape alone, from the controls inside; every one of them is a real control) -->
 <section
   bind:this={element}
   class="plan-pane body-card"
-  aria-labelledby={`${id}-title`}
+  aria-label={`Selected body: ${[heading.name, heading.kind].filter(Boolean).join(' · ')}`}
   data-plan-body-card={location.body_ref}
-  onkeydown={nestedEscape}
+  onkeydown={keydown}
 >
-  <div class="body-card-head">
-    <h2
-      id={`${id}-title`}
-      class="body-card-title"
-      title={location.name}
-      tabindex="-1"
-    >
-      <span class="plan-sr-only">Selected body:</span>
-      {heading.name}{heading.kind ? ' ' : ''}{#if heading.kind}<span
-          class="body-card-kind">· {heading.kind}</span
-        >{/if}
-    </h2>
-    {#if closeButton}<button
+  {#if closeButton}<div class="body-card-head">
+      <h2 class="body-card-title" title={location.name} tabindex="-1">
+        <span class="plan-sr-only">Selected body:</span>
+        {heading.name}{heading.kind ? ' ' : ''}{#if heading.kind}<span
+            class="body-card-kind">· {heading.kind}</span
+          >{/if}
+      </h2>
+      <button
         type="button"
         class="body-card-close"
         aria-label="Close body card"
         onclick={onclose}>Close</button
-      >{/if}
-  </div>
+      >
+    </div>{/if}
 
   {#if name !== location.name}<p class="plan-muted body-card-full-name">
       {location.name}
@@ -234,6 +228,7 @@
             kind="surface"
             used={used.surface_slots}
             value={slots?.surface_slots ?? null}
+            sourceWords
             source={model.slots[location.body_ref]?.surface_slots != null
               ? 'entered by you'
               : 'predicted'}

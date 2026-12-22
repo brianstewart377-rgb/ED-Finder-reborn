@@ -92,11 +92,18 @@ describe('site card heading', () => {
     expect(onclose).toHaveBeenCalledOnce();
   });
 
-  it('has no Primary Port mark on a later step, and no Close button inside a side panel', () => {
-    show('site-49', { closeButton: false });
+  it('has no Primary Port mark on a later step', () => {
+    show('site-49');
     expect(card()).toHaveAccessibleName('Selected site: Mining Outpost');
     expect(within(card()).getByText('Step 49')).toBeVisible();
     expect(within(card()).queryByText('Primary Port')).toBeNull();
+  });
+
+  it('leaves its name, step and Close to the side panel it is in', () => {
+    show('site-49', { closeButton: false });
+    expect(card()).toHaveAccessibleName('Selected site: Mining Outpost');
+    expect(within(card()).queryByRole('heading', { level: 2 })).toBeNull();
+    expect(within(card()).queryByText('Step 49')).toBeNull();
     expect(
       within(card()).queryByRole('button', { name: 'Close site card' }),
     ).toBeNull();
@@ -472,21 +479,22 @@ describe('what the step costs and gives', () => {
     );
   });
 
-  it('shows what a step being built earns when finished, and says it is counted in Whole plan built', () => {
+  it('shows what a step being built earns when finished, and says, on the word, that Whole plan built counts it already', async () => {
     // site-13, a Security Station being built: the check gives it no points
     // of its own yet, and counts its Tier 3 point in "Whole plan built".
     show('site-13');
     const points = within(card()).getByRole('region', {
       name: 'Construction points',
     });
-    const earns = within(points).getByText('Earns')
-      .nextElementSibling as HTMLElement;
+    const word = within(points).getByRole('button', { name: 'Earns' });
+    const earns = word.closest('dt')!.nextElementSibling as HTMLElement;
     expect(earns).toHaveTextContent(/^0 T2 \/ 1 T3 when finished$/);
     expect(earns.querySelector('[data-plan-site-earns]')).toHaveClass(
       'site-card-later',
     );
-    expect(points.querySelector('[data-plan-site-later]')).toHaveTextContent(
-      'It earns these when it is finished. They are already counted in “Whole plan built”, but not yet in “After this step”.',
+    await fireEvent.click(word);
+    expect(within(points).getByRole('tooltip')).toHaveTextContent(
+      'You get these points when it is finished. “Whole plan built” counts them already; “After this step” does not yet.',
     );
     expect(
       within(points).getByText('After this step').nextElementSibling,

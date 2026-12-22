@@ -89,6 +89,10 @@ export function economyChange(
   return `${change > 0 ? 'Up' : 'Down'} ${numberFormat.format(Math.abs(change))} ${view === 'now' ? 'with the whole plan built' : 'from what is built so far'}`;
 }
 
+/** Why a port's economies seldom add up to 100%. */
+export const OWN_STRENGTH =
+  'Each economy has its own strength. It is not a share of the port, so they can add up to more or less than 100%.';
+
 export function economyRuleIds(
   name: string,
   now: EconomyV1[],

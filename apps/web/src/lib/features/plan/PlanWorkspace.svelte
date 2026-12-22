@@ -30,7 +30,11 @@
     Redo2,
     Undo2,
   } from '@lucide/svelte';
-  import { locationLabel, resolvePlanLocations } from './locations';
+  import {
+    locationLabel,
+    resolvePlanLocations,
+    shortBodyName,
+  } from './locations';
   import { parseRavenLayout } from './raven-import';
   import { ravenToPlannerModel } from './raven-apply';
   import { fetchRavenLayout, keepId64Digits } from './raven-fetch';
@@ -70,7 +74,8 @@
   import PlanCargo from './PlanCargo.svelte';
   import PlanCopies from './PlanCopies.svelte';
   import { keepOpened, openedNow, type PlanCopy } from './copies';
-  import PlanSidePanel from './PlanSidePanel.svelte';
+  import SidePanel from '$lib/components/SidePanel.svelte';
+  import Term from '$lib/features/explore/Term.svelte';
   import PlanPropose from './PlanPropose.svelte';
   import { takeProposal } from './propose';
   import PlanHaulSites from './PlanHaulSites.svelte';
@@ -78,12 +83,15 @@
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
   import { createSnapshots } from './snapshots';
   import SystemPane from './SystemPane.svelte';
+  import MarksKey from './MarksKey.svelte';
   import BuildOrder from './BuildOrder.svelte';
   import SummaryPane from './SummaryPane.svelte';
   import ReviewExport from './ReviewExport.svelte';
   import WhyDrawer from './WhyDrawer.svelte';
   import SiteCard from './SiteCard.svelte';
+  import { siteCardTitle } from './site-card';
   import BodyCard from './BodyCard.svelte';
+  import { bodyCardHeading } from './body-card';
   import EconomyBars from './EconomyBars.svelte';
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS } from './presentation';
@@ -344,7 +352,8 @@
     | 'cargo'
     | 'propose'
     | 'summary'
-    | 'copies';
+    | 'copies'
+    | 'key';
   /** The side panels' buttons, each with a small picture and, where the
    * command bar is short of room, a shorter word (the full name is still
    * what a screen reader says). */
@@ -385,13 +394,16 @@
     },
   ];
   let panel = $state<PanelName | null>(null);
+  /** Build order was opened by the address, not by a press: it leaves the
+   * focus where it is. */
+  let byAddress = $state(false);
   /** The named copies: their panel, and the box that asks for a name. */
   let copies = $state<{ saveCopy: () => void }>();
-  /** The panel button that opened a panel, so Close can give focus back. */
-  let panelOpener: PanelName | null = null;
   /** How far down the order the member was, for when its panel is back. */
   let orderScroll = 0;
-  const orderPanel = () => document.getElementById('plan-panel-order');
+  /** The part of Build order's panel that scrolls. */
+  const orderPanel = () =>
+    document.querySelector<HTMLElement>('#plan-panel-order .side-panel-body');
 
   /** Shows a side panel, or none: every change of panel comes here, so that
    * the page's address says whether Build order is open. */
@@ -414,47 +426,43 @@
   /** Build order gets out of the way for something in System layout. */
   function leaveOrder(): void {
     cardFrom = 'page';
-    if (panel !== 'order') return;
-    panelOpener = null;
-    setPanel(null);
+    if (panel === 'order') setPanel(null);
   }
 
   async function togglePanel(name: PanelName): Promise<void> {
     // From the More menu: the menu shuts as the panel opens.
     if (moreOpen) moreOpen = false;
-    if (panel === name) return closePanel();
-    await openPanel(name);
-    document
-      .querySelector<HTMLElement>(`[data-testid="plan-panel-${name}-close"]`)
-      ?.focus({ preventScroll: true });
+    if (panel === name) closePanel(name);
+    else await openPanel(name);
   }
 
-  /** Focus back to the button that opened a panel; where that button is in
-   * the More menu, which has shut, to More itself. */
-  function focusOpener(name: PanelName): void {
-    const opener = document.getElementById(`plan-tool-${name}`);
-    const target =
-      opener && moreMenu?.contains(opener)
-        ? moreMenu.querySelector('summary')
-        : opener;
-    target?.focus({ preventScroll: true });
+  /** The button that opens a panel, for the focus to go back to when the
+   * panel closes; where that button is in the More menu, which has shut, More
+   * itself. (The panel sees to the focus: SidePanel.svelte.) */
+  function toolButton(name: PanelName): HTMLElement | null {
+    const button = document.getElementById(`plan-tool-${name}`);
+    return button && moreMenu?.contains(button)
+      ? moreMenu.querySelector('summary')
+      : button;
   }
 
   async function openPanel(name: PanelName): Promise<void> {
     // On a narrow screen the open card is one of the side panels too.
     if (!wide) cardChoice = null;
     cardFrom = 'page';
+    byAddress = false;
     setPanel(name);
-    panelOpener = name;
     await tick();
   }
 
-  function closePanel(): void {
-    const opener = panelOpener;
-    cardFrom = 'page';
+  /** Closes a panel. A panel that another has already taken the place of is
+   * closed as well, and that changes nothing here. */
+  function closePanel(name: PanelName): void {
+    if (panel !== name) return;
+    // The window became narrow with a card beside Build order: the card is
+    // in front, and Build order is back once it closes.
+    cardFrom = name === 'order' && !wide && cardOpen ? 'order' : 'page';
     setPanel(null);
-    panelOpener = null;
-    if (opener) focusOpener(opener);
   }
   /** How many of the member's real sites in this system Haul knows of. */
   let siteCount = $state(0);
@@ -482,6 +490,11 @@
   );
   const cardBody = $derived(
     locations.find((location) => location.body_ref === cardBodyRef),
+  );
+  const bodyHeading = $derived(
+    cardBody
+      ? bodyCardHeading(cardBody, shortBodyName(cardBody.name, systemName))
+      : null,
   );
   const cardOpen = $derived(!!card || !!cardBody);
   /**
@@ -554,7 +567,6 @@
     if (wide || panel !== 'order' || !cardOpen) return;
     untrack(() => {
       cardFrom = 'order';
-      panelOpener = null;
       setPanel(null);
     });
   });
@@ -566,16 +578,11 @@
       if (open) {
         if (!wide) cardChoice = null;
         cardFrom = 'page';
-        panelOpener = 'order';
+        byAddress = true;
         setPanel('order');
         return;
       }
-      const hadFocus = !!orderPanel()?.contains(document.activeElement);
       leaveOrder();
-      if (hadFocus)
-        void tick().then(() => {
-          if (active) focusOpener('order');
-        });
     });
   });
   /** The card has its own column, between the plan and the Summary. */
@@ -639,7 +646,6 @@
       .getElementById('plan-panel-summary')
       ?.contains(document.activeElement);
     untrack(() => setPanel(null));
-    panelOpener = null;
     if (hadFocus)
       void tick().then(() =>
         document.getElementById('plan-summary-title')?.focus(),
@@ -666,20 +672,24 @@
     else void showCard(id, 'page');
   }
 
+  /** To the open card's name: its own heading in its column, or the heading
+   * of the side panel it is in. */
+  function focusCard(kind: 'site' | 'body'): void {
+    (
+      document.querySelector<HTMLElement>(`[data-plan-${kind}-card] h2`) ??
+      document.getElementById(`plan-panel-${kind}-title`)
+    )?.focus({ preventScroll: true });
+  }
+
   async function showCard(id: string, from = cardFrom): Promise<void> {
     cardChoice = { kind: 'site', id };
     cardFrom = from;
     selectedSite = id;
     // On a narrow screen the card is a side panel, one at a time. The
     // Summary's panel makes way at any width: the card opens where it was.
-    if (!wide || panel === 'summary') {
-      setPanel(null);
-      panelOpener = null;
-    }
+    if (!wide || panel === 'summary') setPanel(null);
     await tick();
-    document
-      .querySelector<HTMLElement>('[data-plan-site-card] h2')
-      ?.focus({ preventScroll: true });
+    focusCard('site');
   }
 
   /** A body's name selects it and opens its card; pressing it again closes
@@ -694,14 +704,9 @@
     cardChoice = { kind: 'body', ref };
     cardFrom = 'page';
     selectedBody = ref;
-    if (!wide || panel === 'summary') {
-      setPanel(null);
-      panelOpener = null;
-    }
+    if (!wide || panel === 'summary') setPanel(null);
     await tick();
-    document
-      .querySelector<HTMLElement>('[data-plan-body-card] h2')
-      ?.focus({ preventScroll: true });
+    focusCard('body');
   }
 
   /** "Add a build here" on a body's card opens the same choices as the "+"
@@ -739,7 +744,7 @@
           : null;
       (
         step?.querySelector<HTMLElement>('[data-step-open]') ??
-        document.getElementById('plan-order-title')
+        document.getElementById('plan-panel-order-title')
       )?.focus({ preventScroll: true });
       step?.scrollIntoView?.({ block: 'nearest' });
       return;
@@ -780,7 +785,6 @@
    * gets out of the way and the step's card opens, as from the Summary. */
   function goToStep(id: string): void {
     setPanel(null);
-    panelOpener = null;
     void goToSite(id);
   }
   let reviewOpen = $state(false);
@@ -1162,8 +1166,9 @@
   }
 
   /** Ctrl+Z (⌘Z) undoes and Ctrl+Shift+Z or Ctrl+Y (⌘⇧Z) redoes, except
-   * while typing, where they undo the typing, and in a dialog (a slot editor,
-   * say, which shows its own figures) or behind the Why drawer. */
+   * while typing, where they undo the typing, and in a pop-out (a slot editor,
+   * say, which shows its own figures) or behind the Why drawer. A side panel
+   * is part of the page: they work in it. */
   function historyKeydown(event: KeyboardEvent): void {
     const direction = historyShortcut(event);
     if (!direction || event.defaultPrevented || isTextField(event.target))
@@ -1172,7 +1177,7 @@
       whySite !== null ||
       whyEconomy !== null ||
       (event.target instanceof Element &&
-        event.target.closest('[role="dialog"]'))
+        event.target.closest('[role="dialog"]:not(.side-panel)'))
     )
       return;
     if (!(direction === 'undo' ? past : future).length) return;
@@ -1290,7 +1295,9 @@
     if (!summaryBeside && panel !== 'summary') await openPanel('summary');
     else await tick();
     if (!active) return;
-    const heading = document.getElementById('plan-summary-title');
+    const heading = document.getElementById(
+      summaryBeside ? 'plan-summary-title' : 'plan-panel-summary-title',
+    );
     heading?.focus({ preventScroll: true });
     heading?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -1319,7 +1326,7 @@
     if (!active) return;
     const target =
       orderPanel()?.querySelector<HTMLElement>('.build-step') ??
-      document.getElementById('plan-order-title');
+      document.getElementById('plan-panel-order-title');
     target?.focus();
     target?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -1966,7 +1973,7 @@
               type="button"
               onkeydown={moreKeydown}
               disabled={ravenBusy || !model.sites.length || !bodies.data}
-              title="Save this plan as a file that Raven Colonial's Restore can load"
+              title="Save this plan as a file. On Raven, press the pencil, then Restore."
               onclick={downloadForRaven}>Download for Raven Colonial</button
             >
           </div>
@@ -2110,7 +2117,8 @@
       {systemId}
       {model}
       open={panel === 'copies'}
-      onclose={closePanel}
+      trigger={() => toolButton('copies')}
+      onclose={() => closePanel('copies')}
       onopen={openCopy}
       onsay={async (text) => {
         await tick();
@@ -2164,17 +2172,13 @@
             onclick={() => chooseImport(ravenFileInput)}
             data-testid="plan-start-raven-file">Import a Raven file</button
           >
+          <span class="plan-muted"
+            ><Term
+              label="Where is that file?"
+              help="On Raven, open the system, press the pencil (“Edit system data”), then Download."
+            /></span
+          >
         </div>
-        <p class="plan-muted">
-          Import from Raven asks Raven Colonial's site for this system once,
-          from your browser. For a file instead: on Raven Colonial open the
-          system, press the pencil button (“Edit system data”), then Download.
-        </p>
-        <p class="plan-muted">
-          To send a plan to Raven: More → Download for Raven Colonial, then on
-          Raven open the system, press the pencil (“Edit system data”) and
-          Restore.
-        </p>
       </section>
     {/if}
     <div class="plan-columns" class:with-card={cardColumn && !cardBesideOrder}>
@@ -2197,6 +2201,8 @@
         onupdate={(id, patch) =>
           change((current) => updateSite(current, id, patch))}
         onremove={(id) => change((current) => removeSite(current, id))}
+        keyOpen={panel === 'key'}
+        onkey={() => void togglePanel('key')}
         bind:this={systemPane}
       />
       {#if cardColumn}
@@ -2229,12 +2235,14 @@
         </div>
       {/if}
     </div>
-    <PlanSidePanel
+    <SidePanel
       id="plan-panel-order"
-      label="Build order"
-      wide
+      heading="Build order"
+      early
       open={panel === 'order'}
-      onclose={closePanel}
+      quiet={byAddress}
+      trigger={() => toolButton('order')}
+      onclose={() => closePanel('order')}
       actions={historyButtons}
     >
       <BuildOrder
@@ -2263,36 +2271,52 @@
         }}
         onrearrange={(next) => change(() => next, 'Build order rearranged')}
       />
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
       id="plan-panel-summary"
-      label="Summary"
+      heading="Summary"
+      early
       open={panel === 'summary' && !summaryBeside}
-      onclose={closePanel}
+      trigger={() => toolButton('summary')}
+      onclose={() => closePanel('summary')}
     >
       {#if !summaryBeside}{@render summary(bodies.data, true)}{/if}
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
       id="plan-panel-site"
-      label="Selected site"
+      heading={card ? siteCardTitle(card, facilities) : 'Selected site'}
+      label={card
+        ? `Selected site: ${siteCardTitle(card, facilities)}`
+        : undefined}
+      subtitle={card
+        ? `Step ${model.sites.indexOf(card) + 1}${card === model.sites[0] ? ' · ★ Primary Port' : ''}`
+        : undefined}
       open={!!card && !wide}
       onclose={() => closeCard()}
     >
       {#if !wide}{@render siteCard(bodies.data, false)}{/if}
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
       id="plan-panel-body"
-      label="Selected body"
+      heading={bodyHeading?.name ?? 'Selected body'}
+      label={bodyHeading
+        ? `Selected body: ${[bodyHeading.name, bodyHeading.kind].filter(Boolean).join(' · ')}`
+        : undefined}
+      subtitle={bodyHeading?.kind ?? undefined}
       open={!!cardBody && !wide}
       onclose={() => closeCard()}
     >
       {#if !wide}{@render bodyCard(bodies.data, false)}{/if}
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
       id="plan-panel-sites"
+      heading={`Your sites (${siteCount})`}
       label="Your sites"
+      subtitle="Your construction sites here, from Haul"
+      early
       open={panel === 'sites'}
-      onclose={closePanel}
+      trigger={() => toolButton('sites')}
+      onclose={() => closePanel('sites')}
     >
       <PlanHaulSites
         {systemId}
@@ -2308,12 +2332,23 @@
           return facility ? facilityName(facility, facilities) : id;
         }}
       />
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
+      id="plan-panel-key"
+      heading="What the marks mean"
+      reading
+      open={panel === 'key'}
+      trigger={() => toolButton('key')}
+      onclose={() => closePanel('key')}
+    >
+      <MarksKey />
+    </SidePanel>
+    <SidePanel
       id="plan-panel-economies"
-      label="Port economies"
+      heading="Port economies"
       open={panel === 'economies'}
-      onclose={closePanel}
+      trigger={() => toolButton('economies')}
+      onclose={() => closePanel('economies')}
     >
       <EconomyBars
         {model}
@@ -2323,12 +2358,14 @@
         {stale}
         onwhy={showEconomyWhy}
       />
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
       id="plan-panel-propose"
+      heading="Have Plan propose builds"
       label="Propose builds"
       open={panel === 'propose'}
-      onclose={closePanel}
+      trigger={() => toolButton('propose')}
+      onclose={() => closePanel('propose')}
     >
       <PlanPropose
         {model}
@@ -2340,12 +2377,13 @@
         ontake={(setAside, stop) =>
           change((current) => takeProposal(current, setAside, stop))}
       />
-    </PlanSidePanel>
-    <PlanSidePanel
+    </SidePanel>
+    <SidePanel
       id="plan-panel-cargo"
-      label="Cargo for planned builds"
+      heading="Cargo for planned builds"
       open={panel === 'cargo'}
-      onclose={closePanel}
+      trigger={() => toolButton('cargo')}
+      onclose={() => closePanel('cargo')}
     >
       <PlanCargo {model} {facilities} {evaluation} {stale} onstep={goToStep} />
       {#if !evaluation?.cargo}
@@ -2359,7 +2397,7 @@
           {/if}
         </p>
       {/if}
-    </PlanSidePanel>
+    </SidePanel>
   {/if}
   <ReviewExport
     open={reviewOpen}

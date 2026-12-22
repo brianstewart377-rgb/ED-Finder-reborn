@@ -21,6 +21,7 @@ import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import { resultLabel } from './presentation';
 import { STATUS_LABELS } from './site-card';
+import MarksKey from './MarksKey.svelte';
 import SystemPane from './SystemPane.svelte';
 
 vi.mock('./preview', () => ({
@@ -334,8 +335,8 @@ describe('one mark for one meaning', () => {
     'lists in "What the marks mean" every mark on the tiles, each drawn as on the tiles and said in the same words',
     async () => {
       render(SystemPane, props());
-      const key = document.querySelector<HTMLDetailsElement>('.plan-key')!;
-      await fireEvent.click(within(key).getByText('What the marks mean'));
+      render(MarksKey);
+      const key = document.querySelector<HTMLElement>('.plan-key')!;
       const entries = [...key.querySelectorAll('dl > div')].map((entry) => ({
         mark: entry.querySelector('dt svg')
           ? drawing(entry.querySelector('dt svg'))
@@ -481,11 +482,13 @@ describe('the drawing of the system', () => {
     'has no automated accessibility violations with the key open and the drawing shown',
     async () => {
       const { container } = render(SystemPane, props());
-      await fireEvent.click(screen.getByText('What the marks mean'));
-      const result = await axe.run(container, {
-        rules: { 'color-contrast': { enabled: false } },
-      });
-      expect(result.violations).toEqual([]);
+      const key = render(MarksKey);
+      for (const part of [container, key.container]) {
+        const result = await axe.run(part, {
+          rules: { 'color-contrast': { enabled: false } },
+        });
+        expect(result.violations).toEqual([]);
+      }
     },
     HEAVY,
   );

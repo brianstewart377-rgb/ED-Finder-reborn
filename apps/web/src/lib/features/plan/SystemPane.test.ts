@@ -10,6 +10,7 @@ import axe from 'axe-core';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
+import MarksKey from './MarksKey.svelte';
 import SystemPane from './SystemPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
 import real from './__fixtures__/plan-propose-real.json';
@@ -88,12 +89,21 @@ describe('system schematic', () => {
 });
 
 describe('the key to the marks', () => {
-  it('explains every mark in the list, folded until asked for', async () => {
-    const { container } = renderSystem();
-    const key = container.querySelector<HTMLDetailsElement>('.plan-key')!;
-    expect(key.open).toBe(false);
-    await fireEvent.click(within(key).getByText('What the marks mean'));
-    expect(key.open).toBe(true);
+  it('is asked for with a button that says whether it is open', async () => {
+    const onkey = vi.fn();
+    const { rerender } = renderSystem();
+    await rerender({ onkey });
+    const button = screen.getByRole('button', { name: 'What the marks mean' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await fireEvent.click(button);
+    expect(onkey).toHaveBeenCalledOnce();
+    await rerender({ keyOpen: true });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('explains every mark in the list', () => {
+    const { container } = render(MarksKey);
+    const key = container.querySelector<HTMLElement>('.plan-key')!;
     const marks = [...key.querySelectorAll('dt')].map((dt) =>
       dt.textContent!.replace(/\s+/g, ' ').trim(),
     );
@@ -101,6 +111,8 @@ describe('the key to the marks', () => {
       '+',
       '◌ 0/3',
       '◍ 0/2',
+      'Pencil',
+      '0/~2',
       'Arrow down to the ground',
       'A',
       'V',
@@ -145,9 +157,8 @@ describe('surface slot sources', () => {
       const surface = screen.getByRole('button', {
         name: `Surface slots on Compact Test System A 1: 0 used, ${count} total`,
       });
-      expect(surface).toHaveTextContent(`0/${count}`);
-      expect(surface).toHaveAccessibleDescription('predicted');
-      expect(screen.getByText('predicted')).toBeVisible();
+      expect(surface).toHaveTextContent(`0/~${count}`);
+      expect(surface).toHaveAccessibleDescription('our guess');
       expect(
         screen.getByRole('button', {
           name: 'Orbital slots on Compact Test System A 1: 0 used, unknown total',
@@ -171,26 +182,24 @@ describe('surface slot sources', () => {
       name: 'Surface slots on Compact Test System A 1: 0 used, 0 total',
     });
     expect(surface).toHaveAccessibleDescription('entered by you');
-    expect(screen.getByText('entered by you')).toBeVisible();
-    expect(screen.queryByText('predicted')).not.toBeInTheDocument();
+    expect(surface).toHaveTextContent('0/0');
+    expect(screen.queryByText('our guess')).not.toBeInTheDocument();
     await fireEvent.click(surface);
     await fireEvent.click(
       screen.getByRole('button', { name: 'Increase surface slots' }),
     );
     expect(onslot).toHaveBeenLastCalledWith('2', 'surface', 1);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Use prediction' }),
+      screen.getByRole('button', { name: 'Use our guess' }),
     );
     expect(onslot).toHaveBeenLastCalledWith('2', 'surface', null);
     await rerender({ model: setSlotCount(model, '2', 'surface', null) });
-    expect(surface).toHaveTextContent('0/5');
-    expect(surface).toHaveAccessibleDescription('predicted');
+    expect(surface).toHaveTextContent('0/~5');
+    expect(surface).toHaveAccessibleDescription('our guess');
     expect(screen.getByLabelText('Surface slot total')).toHaveTextContent('5');
     expect(
-      screen.getByText(
-        /Predicted slots — high-accuracy algorithm, not guaranteed/,
-      ),
-    ).toHaveTextContent('Verify in Architect Mode.');
+      screen.getByText('Our guess. Check it in Architect Mode.'),
+    ).toBeVisible();
   });
 
   it('shows an unknown prediction as unknown without a predicted source label', async () => {
@@ -206,13 +215,13 @@ describe('surface slot sources', () => {
       name: 'Surface slots on Compact Test System A 1: 0 used, unknown total',
     });
     expect(surface).toHaveTextContent('0/?');
-    expect(screen.queryByText('predicted')).not.toBeInTheDocument();
+    expect(screen.queryByText('our guess')).not.toBeInTheDocument();
     expect(screen.queryByText('entered by you')).not.toBeInTheDocument();
     await fireEvent.click(surface);
     expect(screen.getByRole('button', { name: 'Unknown' })).toBeVisible();
-    expect(screen.getByText(/Surface slots are unknown/)).toHaveTextContent(
-      'Verify in Architect Mode.',
-    );
+    expect(
+      screen.getByText('Set the number Architect Mode shows.'),
+    ).toBeVisible();
   });
 });
 

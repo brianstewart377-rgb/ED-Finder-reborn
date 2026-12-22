@@ -151,7 +151,8 @@
   });
 </script>
 
-<svelte:window onkeydown={keydown} />
+<!-- Hears the keys before the page under it does (a card, a side panel). -->
+<svelte:window onkeydowncapture={keydown} />
 
 <div
   class="why-backdrop"

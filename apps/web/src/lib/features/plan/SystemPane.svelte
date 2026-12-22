@@ -44,7 +44,6 @@
     planSystemView,
   } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
-  import MarksKey from './MarksKey.svelte';
   import SlotEditor from './SlotEditor.svelte';
   import FacilityPicker from './FacilityPicker.svelte';
   import SitesTable from './SitesTable.svelte';
@@ -75,6 +74,8 @@
     onadd,
     onupdate = () => {},
     onremove = () => {},
+    keyOpen = false,
+    onkey,
   }: {
     bodies: PlanBodiesV1;
     model: PlannerModel;
@@ -115,6 +116,10 @@
     ) => void;
     /** Removes a site from the table: the plan's own removeSite. */
     onremove?: (id: string) => boolean | void;
+    /** Whether the key to the marks is open: a side panel of the page. */
+    keyOpen?: boolean;
+    /** Opens the key to the marks, or shuts it. */
+    onkey?: () => void;
   } = $props();
   let showNames = $state(true);
   planCharts.hydrate();
@@ -478,7 +483,8 @@
   });
 </script>
 
-<svelte:window onkeydown={pickerKeydown} onclick={outsideClick} />
+<!-- Hears the keys before the page under it does (a card, a side panel). -->
+<svelte:window onkeydowncapture={pickerKeydown} onclick={outsideClick} />
 
 <!-- A body's builds, in Raven Colonial's box: the orbital builds, then the
      surface builds on a shaded part. Each line has the ring or globe mark, so
@@ -728,7 +734,14 @@
       </div>
     {/if}
   </div>
-  <MarksKey hidden={systemView === 'table'} />
+  {#if systemView === 'bodies' && onkey}<button
+      type="button"
+      id="plan-tool-key"
+      class="key-button"
+      aria-expanded={keyOpen}
+      aria-controls="plan-panel-key"
+      onclick={onkey}>What the marks mean</button
+    >{/if}
   {#if schematic.length && systemView === 'bodies'}
     <SystemSchematic
       items={schematic}
@@ -983,6 +996,20 @@
       var(--plan-bar-height, 3.25rem) +
         var(--plan-system-controls-height, 2.5rem) + 0.5rem
     );
+  }
+  /* The way to the key: words that open a side panel, quieter than the
+     controls above it. */
+  :global(.plan-workspace) .key-button {
+    display: block;
+    min-height: 24px;
+    margin: 0.1rem 0 0.4rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font-size: 0.85rem;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
   }
   /* The heading, then the switch, then the rest, from the left: nothing
      before the switch changes between the views, so it stays put. On one

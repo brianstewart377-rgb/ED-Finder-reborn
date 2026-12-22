@@ -35,10 +35,14 @@
     width = 'narrow',
     early = false,
     trigger = null,
+    quiet = false,
+    reading = false,
+    actions,
     onclose,
     children,
   }: {
-    /** Also what tests find it by; its Close button is `<id>-close`. */
+    /** Also what tests find it by; its Close button is `<id>-close`, and its
+     * heading, which can take the focus, `<id>-title`. */
     id: string;
     heading: string;
     /** A line under the heading. */
@@ -52,8 +56,18 @@
     early?: boolean;
     /** Where the focus goes back to when nothing had it as the panel opened
      * (it opened by itself, or in a browser that does not focus a button
-     * that is clicked). */
-    trigger?: HTMLElement | null;
+     * that is clicked). A function is asked as the panel closes, and comes
+     * before what had the focus: for a page that always knows the button,
+     * which may have gone into a menu since. */
+    trigger?: HTMLElement | null | (() => HTMLElement | null | undefined);
+    /** Leave the focus where it is as it opens: the member did not press for
+     * it just now (the page's address had it open). */
+    quiet?: boolean;
+    /** There is only text in it, nothing to press: the part that scrolls takes
+     * the keyboard's focus itself, so that the arrow keys can scroll it. */
+    reading?: boolean;
+    /** Buttons beside Close, at the panel's top while the rest scrolls. */
+    actions?: Snippet;
     onclose: () => void;
     children: Snippet;
   } = $props();
@@ -87,17 +101,20 @@
     current = me;
     before?.shut();
     const unregister = registerPopout(panel, (value) => (layer = value));
-    closeButton?.focus({ preventScroll: true });
+    if (!untrack(() => quiet)) closeButton?.focus({ preventScroll: true });
     return () => {
       unregister();
       if (current === me) current = null;
       const now = document.activeElement;
       const left = now === null || now === document.body || panel.contains(now);
       if (!left) return;
-      const back =
+      const asked = typeof trigger === 'function' ? trigger() : null;
+      const opener =
         me.opener?.isConnected && !me.opener.closest('[hidden]')
           ? me.opener
-          : trigger;
+          : null;
+      const back =
+        asked ?? opener ?? (typeof trigger === 'function' ? null : trigger);
       back?.focus({ preventScroll: true });
     };
   });
@@ -135,18 +152,27 @@
 >
   <header>
     <div>
-      <h2>{heading}</h2>
+      <h2 id={`${id}-title`} tabindex="-1">{heading}</h2>
       {#if subtitle}<p>{subtitle}</p>{/if}
     </div>
-    <button
-      type="button"
-      class="secondary-button"
-      bind:this={closeButton}
-      onclick={onclose}
-      data-testid={`${id}-close`}>Close</button
-    >
+    <div class="side-panel-actions">
+      {#if actions}{@render actions()}{/if}
+      <button
+        type="button"
+        class="secondary-button"
+        bind:this={closeButton}
+        onclick={onclose}
+        data-testid={`${id}-close`}>Close</button
+      >
+    </div>
   </header>
-  <div class="side-panel-body">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (see `reading`) -->
+  <div
+    class="side-panel-body"
+    role={reading ? 'region' : undefined}
+    aria-labelledby={reading ? `${id}-title` : undefined}
+    tabindex={reading ? 0 : undefined}
+  >
     {#if made}{@render children()}{/if}
   </div>
 </div>
@@ -160,7 +186,8 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    width: min(34rem, 100%);
+    /* A page whose own columns stand beside the panel sets the width. */
+    width: min(var(--side-panel-width, 34rem), 100%);
     border-left: 1px solid var(--line);
     background: var(--panel);
     box-shadow: -0.75rem 0 2rem rgb(0 0 0 / 0.45);
@@ -189,7 +216,7 @@
     padding: 0.85rem 1.25rem 0.75rem;
     border-bottom: 1px solid var(--line);
   }
-  header > div {
+  header > div:first-child {
     min-width: 0;
     overflow-wrap: anywhere;
   }
@@ -201,8 +228,18 @@
     margin: 0.15rem 0 0;
     color: var(--text-muted);
   }
-  header button {
+  h2:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .side-panel-actions {
+    display: flex;
     flex-shrink: 0;
+    gap: 0.35rem;
+  }
+  .side-panel-body:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
   }
   .side-panel-body {
     flex: 1;

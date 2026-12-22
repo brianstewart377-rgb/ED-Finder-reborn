@@ -48,7 +48,6 @@
      * its own. */
     links?: SiteLinks;
   } = $props();
-  const id = $props.id();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let follow = $state(followsTheGame(storage));
@@ -117,12 +116,9 @@
 {#if here.length > 0}
   <section
     class="plan-pane plan-haul-sites"
-    aria-labelledby={`${id}-title`}
+    aria-label="Your construction sites here, from Haul"
     data-testid="plan-haul-sites"
   >
-    <h2 id={`${id}-title`}>
-      Your construction sites here, from Haul ({here.length})
-    </h2>
     <ul>
       {#each rows as row (row.site.market_id)}
         <li data-testid={`plan-haul-site-${row.site.market_id}`}>
@@ -206,9 +202,7 @@
       Move the plan on by itself when the game says a site is being built or finished
     </label>
     <p class="plan-muted">
-      The game says where each site is and how far along, not what is being
-      built, so a site is matched to the plan by its name, or by the step you
-      say it is. The plan only moves forwards: planned, being built, finished.
+      Sites are matched to your plan by name. If one is wrong, choose its step.
       <a href={resolve(`/build/haul?system=${systemId}`)}>Open Haul</a> for what each
       still needs.
     </p>
