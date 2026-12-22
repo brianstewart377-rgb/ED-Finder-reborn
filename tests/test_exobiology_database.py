@@ -30,11 +30,13 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import ranking, rules, sightings, targets  # noqa: E402
+from edfinder_api.exobiology import jump_range, ranking, rules, sightings, targets, to_sell  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
+from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
+from tests.test_to_sell import found_from  # noqa: E402
 
 pytestmark = pytest.mark.db
 
@@ -53,8 +55,8 @@ def galaxy(tmp_path_factory):
         conninfo = make_conninfo(os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"], dbname=database)
         with psycopg.connect(conninfo, autocommit=True) as connection:
             found = Galaxy(connection, schema, records, conninfo)
-            run(found, directory, [*real.records().values(), *real.records(SPECIES_FILE).values()],
-                made_at=real.RECORDED)
+            run(found, directory, [*real.records().values(), *real.records(SPECIES_FILE).values(),
+                                    *real.stations().values()], made_at=real.RECORDED)
             for account in (MINE, THEIRS):
                 connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
             yield found
@@ -291,7 +293,7 @@ def docked(galaxy: Galaxy, system_id64: int, at: datetime) -> None:
            VALUES (%s, 1, %s, %s, 0, false, false, '[]')""", (MINE, at, system_id64))
 
 
-def jumped(galaxy: Galaxy, kind: str, system: str, at: datetime) -> None:
+def jumped(galaxy: Galaxy, kind: str, system: str, at: datetime, payload: dict | None = None) -> None:
     """One line of an uploaded journal, without the upload it came in."""
     with galaxy.connection.transaction():
         galaxy.connection.execute("SET LOCAL session_replication_role = replica")
@@ -299,9 +301,10 @@ def jumped(galaxy: Galaxy, kind: str, system: str, at: datetime) -> None:
             """INSERT INTO v3_private.journal_event
                    (journal_event_id, owner_account_id, private_import_id, journal_file_id, source_run_id,
                     event_type, event_key, event_payload, event_timestamp, source_record_hash)
-               VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, '{}', %s, %s)""",
+               VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s)""",
             (uuid.uuid4(), MINE, uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), kind,
-             json.dumps({"SystemAddress": system, "timestamp": at.isoformat()}), at, bytes(32)))
+             json.dumps({"SystemAddress": system, "timestamp": at.isoformat()}), json.dumps(payload or {}), at,
+             bytes(32)))
 
 
 def test_the_newest_place_a_member_was_seen(galaxy):
@@ -323,6 +326,98 @@ def test_the_newest_place_a_member_was_seen(galaxy):
     assert last_seen(galaxy, THEIRS) is None
 
 
+def test_the_longest_jump_lately_is_the_members_own_and_no_stars(galaxy):
+    """A jump from where they scanned a neutron star or a white dwarf went
+    further than their ship does."""
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+    day = datetime(2026, 12, 20, 19, tzinfo=timezone.utc)
+    story = [flights.jump(*between, "x") for between in (
+        (flights.HOME, flights.ETA), (flights.ETA, flights.UU_F), (flights.UU_F, flights.JO_N))]
+    for minutes, line in enumerate(story):
+        jumped(galaxy, "FSDJump", str(line["SystemAddress"]), day + timedelta(minutes=minutes), line)
+
+    def longest(account=MINE):
+        async def work(connection):
+            return await jump_range.read(connection, account)
+        found = on_the_database(galaxy, work)
+        return found and (found.ly, found.at)
+
+    first, second = (line["JumpDist"] for line in story[1:])
+    best = max(first, second)
+    assert longest() == (pytest.approx(best, abs=0.1), day + timedelta(minutes=1 if best == first else 2))
+    assert longest(THEIRS) is None
+    # A star like the Sun makes no difference; a neutron star or a white dwarf does.
+    began = story[0 if best == first else 1]["SystemAddress"]
+    jumped(galaxy, "Scan", str(began), day, {"StarType": "G"})
+    assert longest()[0] == pytest.approx(best, abs=0.1)
+    jumped(galaxy, "Scan", str(began), day + timedelta(hours=1), {"StarType": "DA"})
+    assert longest()[0] == pytest.approx(min(first, second), abs=0.1)
+    galaxy.connection.execute("DELETE FROM v3_private.journal_event WHERE owner_account_id = %s", (MINE,))
+
+
+# -- where to sell ---------------------------------------------------------------------
+
+
+def nearest(galaxy: Galaxy, start: int = real.ETA_CARINAE) -> to_sell.Nearest:
+    async def work(connection):
+        here = (await targets.places(connection, galaxy.schema, [start]))[start]
+        return await to_sell.nearest(connection, galaxy.schema, here)
+    return on_the_database(galaxy, work)
+
+
+@pytest.fixture
+def lived_in(galaxy):
+    """The two systems with stations are inhabited, as reach has them."""
+    galaxy.connection.execute(sql.SQL(
+        "INSERT INTO v3_state.reach_anchor (system_id64, position) "
+        "SELECT id64, cube(array[x_ly, y_ly, z_ly]) FROM {} WHERE id64 = ANY(%s)").format(
+            sql.Identifier(galaxy.schema, "systems")), (list(real.stations()),))
+    yield galaxy
+    galaxy.connection.execute("DELETE FROM v3_state.reach_anchor")
+
+
+def test_the_nearest_places_to_sell_are_what_the_records_hold(lived_in):
+    found, expected = nearest(lived_in), found_from()
+    assert found.looked_to_ly == pytest.approx(expected.looked_to_ly)
+    for stored, wanted in ((found.samples, expected.samples), (found.scans, expected.scans)):
+        assert replace(stored.nearest, distance_ly=0) == replace(wanted.nearest, distance_ly=0)
+        assert stored.nearest.distance_ly == pytest.approx(wanted.nearest.distance_ly)
+        assert stored.large_pad is None
+
+
+def test_a_station_that_moves_or_is_gone_is_not_named(lived_in):
+    stations = sql.Identifier(lived_in.schema, "stations")
+    change = sql.SQL("UPDATE {} SET is_fleet_carrier = %s, lifecycle_state = %s, retired_at = %s WHERE name = %s"
+                     ).format(stations)
+    try:
+        for values in ((True, "ACTIVE", None), (False, "RETIRED", real.RECORDED)):
+            lived_in.connection.execute(change, (*values, "The Pipework"))
+            found = nearest(lived_in)
+            # The next system out: the station there that is nearest its star.
+            assert (found.samples.nearest.name, found.samples.nearest.system_name) == (
+                "Zhuravleva Landing", "CPD-65 2513")
+    finally:
+        lived_in.connection.execute(change, (False, "ACTIVE", None, "The Pipework"))
+    kind = sql.SQL("UPDATE {} SET station_type_id = (SELECT station_type_id FROM v3_vocab.station_type "
+                   "WHERE display_name = %s) WHERE name = %s").format(stations)
+    try:
+        lived_in.connection.execute(kind, ("Megaship", "The Pipework"))
+        assert nearest(lived_in).scans.nearest.name == "Zhuravleva Landing"
+    finally:
+        lived_in.connection.execute(kind, ("Dodec Starport", "The Pipework"))
+
+
+def test_far_from_everything_no_station_is_made_up(lived_in, monkeypatch):
+    # No list of inhabited systems yet, and one with no such station near.
+    monkeypatch.setattr(to_sell, "SAMPLES", "Material Trader")
+    monkeypatch.setattr(to_sell, "SYSTEMS_MAX", 1)
+    found = nearest(lived_in)
+    assert found.samples == to_sell.Places() and found.looked_to_ly == pytest.approx(3118.5, abs=0.1)
+    assert found.scans.nearest.name == "The Pipework"
+    lived_in.connection.execute("DELETE FROM v3_state.reach_anchor")
+    assert nearest(lived_in) == to_sell.Nearest()
+
+
 # -- how it is read, at the Pi's sizes -------------------------------------------------
 
 # The Pi's galaxy in November 2026 (routers/map.py, tests/helpers/finder_seed.py).
@@ -330,7 +425,9 @@ def test_the_newest_place_a_member_was_seen(galaxy):
 # here only has to be one at which reading them whole would be a mistake.
 PRODUCTION_ROWS = {"systems": 198_500_000, "bodies": 599_000_000,
                    "body_signal_current": 100_000_000, "body_genus_current": 50_000_000,
-                   "body_composition": 400_000_000}
+                   "body_composition": 400_000_000,
+                   # Not counted either.
+                   "stations": 1_000_000, "station_service_current": 20_000_000}
 # The listener's tables have no rows on the Pi yet: a few years' worth.
 OBSERVED_ROWS = {"body_flag_sighting": 60_000_000, "body_signal_sighting": 30_000_000, "codex_sighting": 5_000_000}
 PI_PLANNER_SETTINGS = {"effective_cache_size": "10GB", "work_mem": "32MB", "random_page_cost": "1.1"}
@@ -376,6 +473,19 @@ def pi_sized(galaxy):
     connection.execute(
         f"""INSERT INTO {SIZED}.body_composition (body_pk, atmosphere, atmosphere_complete, source_run_id, observed_at)
             SELECT body_pk, '{{"Sulphur dioxide": 100}}', true, source_run_id, freshness_checked_at FROM {SIZED}.bodies""")
+    connection.execute(
+        f"""INSERT INTO {SIZED}.stations (station_pk, system_id64, name, source_id, source_run_id, freshness_checked_at)
+            SELECT s * 10 + n, s, 'Plan Probe', 40, %s, %s FROM generate_series(1, %s) s CROSS JOIN generate_series(1, 3) n
+        """, (someone, when, MADE_UP_SYSTEMS))
+    connection.execute(
+        f"""INSERT INTO {SIZED}.station_service_current (station_pk, station_service_id, source_run_id, observed_at)
+            SELECT station_pk, service, source_run_id, freshness_checked_at
+              FROM {SIZED}.stations CROSS JOIN generate_series(1, 20) service""")
+    # Every one of them inhabited: about a third of those there are.
+    connection.execute("DELETE FROM v3_state.reach_anchor")
+    connection.execute(f"INSERT INTO v3_state.reach_anchor (system_id64, position) "
+                       f"SELECT id64, cube(array[x_ly, y_ly, z_ly]) FROM {SIZED}.systems")
+    connection.execute("ANALYZE v3_state.reach_anchor")
     # The listener's own tables, not copies: the view reads those.
     who = "system_id64, body_id, source_record_ts, observed_at"
     row = "mod(n, %s) + 1, mod(n, 5), %s, %s"
@@ -471,3 +581,29 @@ def test_at_the_pis_sizes_no_big_table_is_read_whole(pi_sized, mode):
             used = {node["Index Name"] for node in found if node.get("Index Name") in ordered_by}
             assert used, (table, [node["Node Type"] for node in found])
             assert {ordered_by[index] for index in used} == {column}, table
+
+
+@pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
+def test_a_place_to_sell_is_looked_for_from_the_nearest_system_outwards(pi_sized, mode):
+    """The inhabited systems come in order from the index on their positions,
+    and only the stations of those are looked into."""
+    centre = [3.0, -4.0, 8.0]
+    for statement, values in ((to_sell.LOOKED_SQL, []), (to_sell.STATIONS_SQL, [to_sell.SAMPLES])):
+        found = list(plan_nodes(plan(pi_sized, to_sell.statement(statement, SIZED), [*centre, *values], mode)))
+        whole = {node["Relation Name"] for node in found if node["Node Type"] in ("Seq Scan", "Sample Scan")}
+        assert not whole & {"reach_anchor", "stations", "station_service_current"}, whole
+        (outwards,) = [node for node in found if node.get("Index Name") == "reach_anchor_position"]
+        assert "<->" in outwards["Order By"]
+    for table, column in (("stations", "system_id64"), ("station_service_current", "station_pk")):
+        ordered_by = leading_columns(pi_sized, f"{SIZED}.{table}")
+        assert {ordered_by[node["Index Name"]] for node in found if node.get("Index Name") in ordered_by} == {column}
+
+
+@pytest.mark.usefixtures("pi_sized")
+def test_the_statement_gives_the_nearest_first_and_stops(galaxy):
+    """Forty stations, from the systems nearest by."""
+    async def work(connection):
+        return await connection.fetch(to_sell.statement(to_sell.STATIONS_SQL, SIZED), 3.0, -4.0, 8.0, "Contacts")
+    rows = on_the_database(galaxy, work)
+    distances = [row["distance"] for row in rows]
+    assert len(rows) == to_sell.STATIONS_MAX and distances == sorted(distances)

@@ -1,0 +1,386 @@
+[
+ {
+  "allegiance": "Independent",
+  "bodies": [
+   {
+    "absoluteMagnitude": 8.309372,
+    "age": 12926,
+    "axialTilt": 0.0,
+    "belts": [
+     {
+      "innerRadius": 810360000.0,
+      "mass": 19271000000000.0,
+      "name": "NGC 5315 Sector PD-S b4-1 A Belt",
+      "outerRadius": 1842700000.0,
+      "type": "Metal Rich"
+     },
+     {
+      "innerRadius": 2370700000.0,
+      "mass": 3731900000000000.0,
+      "name": "NGC 5315 Sector PD-S b4-1 B Belt",
+      "outerRadius": 95582000000.0,
+      "type": "Rocky"
+     }
+    ],
+    "bodyId": 0,
+    "distanceToArrival": 0.0,
+    "id64": 2957217181161,
+    "luminosity": "Va",
+    "mainStar": true,
+    "name": "NGC 5315 Sector PD-S b4-1",
+    "rotationalPeriod": 2.50793101212963,
+    "solarMasses": 0.445313,
+    "solarRadius": 0.583679171818835,
+    "spectralClass": "M1",
+    "subType": "M (Red dwarf) Star",
+    "surfaceTemperature": 3395.0,
+    "timestamps": {
+     "distanceToArrival": "2026-12-17T05:08:36Z"
+    },
+    "type": "Star",
+    "updateTime": "2026-12-17T05:08:36Z"
+   }
+  ],
+  "bodyCount": 17,
+  "coords": {
+   "x": 6497.40625,
+   "y": -638.625,
+   "z": 5278.8125
+  },
+  "date": "2026-12-17T08:18:37Z",
+  "government": "Feudal",
+  "id64": 2957217181161,
+  "name": "NGC 5315 Sector PD-S b4-1",
+  "population": 72239640,
+  "primaryEconomy": "Industrial",
+  "secondaryEconomy": "None",
+  "security": "Low",
+  "stations": [
+   {
+    "distanceToArrival": 5036.705465,
+    "economies": {
+     "Industrial": 140.0
+    },
+    "government": "Feudal",
+    "id": 4384121859,
+    "landingPads": {
+     "large": 9,
+     "medium": 18,
+     "small": 17
+    },
+    "name": "The Pipework",
+    "primaryEconomy": "Industrial",
+    "services": [
+     "Dock",
+     "Autodock",
+     "Black Market",
+     "Market",
+     "Contacts",
+     "Universal Cartographics",
+     "Missions",
+     "Outfitting",
+     "Crew Lounge",
+     "Restock",
+     "Refuel",
+     "Repair",
+     "Shipyard",
+     "Workshop",
+     "Missions Generated",
+     "Flight Controller",
+     "Station Operations",
+     "Powerplay",
+     "Search and Rescue",
+     "Technology Broker",
+     "Station Menu",
+     "Shop",
+     "Livery",
+     "Social Space",
+     "Vista Genomics",
+     "System Colonisation"
+    ],
+    "type": "Dodec Starport",
+    "updateTime": "2026-12-17T06:29:28Z"
+   }
+  ],
+  "timestamps": {
+   "factions": "2026-12-17T08:18:37Z"
+  }
+ },
+ {
+  "allegiance": "Independent",
+  "bodies": [
+   {
+    "absoluteMagnitude": -11.983185,
+    "age": 11044,
+    "argOfPeriapsis": 269.385943,
+    "ascendingNode": 162.275575,
+    "axialTilt": 0.0,
+    "bodyId": 3,
+    "distanceToArrival": 0.0,
+    "id64": 108086402909866875,
+    "luminosity": "I",
+    "mainStar": true,
+    "meanAnomaly": 278.626729,
+    "name": "CPD-65 2513 A",
+    "orbitalEccentricity": 0.082874,
+    "orbitalInclination": 64.158593,
+    "orbitalPeriod": 5.15230193181713,
+    "parents": [
+     {
+      "Null": 1
+     },
+     {
+      "Null": 0
+     }
+    ],
+    "rotationalPeriod": 10.2592497086111,
+    "rotationalPeriodTidallyLocked": false,
+    "semiMajorAxis": 0.0254439518543987,
+    "solarMasses": 1.453125,
+    "solarRadius": 9.19534258519051,
+    "spectralClass": "WC5",
+    "subType": "Wolf-Rayet C Star",
+    "surfaceTemperature": 91475.0,
+    "timestamps": {
+     "distanceToArrival": "2026-12-17T09:19:04Z",
+     "meanAnomaly": "2026-12-17T09:19:04Z"
+    },
+    "type": "Star",
+    "updateTime": "2026-12-17T09:19:04Z"
+   }
+  ],
+  "bodyCount": 24,
+  "coords": {
+   "x": 6499.5625,
+   "y": -644.46875,
+   "z": 5282.0625
+  },
+  "date": "2026-12-17T09:23:27Z",
+  "government": "Feudal",
+  "id64": 11852974971,
+  "name": "CPD-65 2513",
+  "population": 393184060,
+  "primaryEconomy": "High Tech",
+  "secondaryEconomy": "Industrial",
+  "security": "Medium",
+  "stations": [
+   {
+    "carrierDockingAccess": "All",
+    "distanceToArrival": 13.701831,
+    "economies": {
+     "Private Enterprise": 100.0
+    },
+    "government": "Private Ownership",
+    "id": 3700000001,
+    "landingPads": {
+     "large": 8,
+     "medium": 4,
+     "small": 4
+    },
+    "name": "AAA-AAA",
+    "primaryEconomy": "Private Enterprise",
+    "services": [
+     "Dock",
+     "Autodock",
+     "Market",
+     "Contacts",
+     "Universal Cartographics",
+     "Crew Lounge",
+     "Restock",
+     "Refuel",
+     "Repair",
+     "Workshop",
+     "Flight Controller",
+     "Station Operations",
+     "Station Menu",
+     "Fleet Carrier Management",
+     "Fleet Carrier Fuel",
+     "Social Space",
+     "Bartender",
+     "Vista Genomics",
+     "Pioneer Supplies"
+    ],
+    "type": "Drake-Class Carrier",
+    "updateTime": "2026-10-14T21:14:41Z"
+   },
+   {
+    "distanceToArrival": 1681.054944,
+    "economies": {
+     "Colony": 100.0
+    },
+    "government": "Megaconstruction",
+    "id": 3952396546,
+    "landingPads": {
+     "large": 0,
+     "medium": 11,
+     "small": 3
+    },
+    "name": "Orbital Construction Site: Attlee City",
+    "primaryEconomy": "Colony",
+    "realName": "Ludendorff Beacon",
+    "services": [
+     "Dock",
+     "Autodock",
+     "Market",
+     "Contacts",
+     "Restock",
+     "Refuel",
+     "Repair",
+     "Flight Controller",
+     "Station Operations",
+     "Station Menu",
+     "Construction Services"
+    ],
+    "type": "Space Construction Depot",
+    "updateTime": "2026-03-21T00:39:44Z"
+   },
+   {
+    "distanceToArrival": 1269.01504,
+    "economies": {
+     "Agriculture": 30.0,
+     "High Tech": 180.0,
+     "Industrial": 140.0,
+     "Service": 25.0
+    },
+    "government": "Feudal",
+    "id": 4302744835,
+    "landingPads": {
+     "large": 7,
+     "medium": 10,
+     "small": 8
+    },
+    "latitude": 54.816727,
+    "longitude": -17.422968,
+    "name": "Zhuravleva Landing",
+    "primaryEconomy": "High Tech",
+    "services": [
+     "Dock",
+     "Autodock",
+     "Black Market",
+     "Market",
+     "Contacts",
+     "Universal Cartographics",
+     "Missions",
+     "Outfitting",
+     "Crew Lounge",
+     "Restock",
+     "Refuel",
+     "Repair",
+     "Shipyard",
+     "Workshop",
+     "Missions Generated",
+     "Flight Controller",
+     "Station Operations",
+     "Powerplay",
+     "Search and Rescue",
+     "Technology Broker",
+     "Station Menu",
+     "Shop",
+     "Livery",
+     "Social Space",
+     "Vista Genomics",
+     "System Colonisation"
+    ],
+    "state": "Construction",
+    "type": "Dodec Starport",
+    "updateTime": "2026-12-17T09:27:05Z"
+   },
+   {
+    "distanceToArrival": 1270.274798,
+    "economies": {
+     "Agriculture": 30.0,
+     "Extraction": 140.0,
+     "High Tech": 5.0,
+     "Service": 25.0
+    },
+    "government": "Feudal",
+    "id": 4347074307,
+    "landingPads": {
+     "large": 5,
+     "medium": 11,
+     "small": 8
+    },
+    "name": "Austin Legacy",
+    "primaryEconomy": "Extraction",
+    "services": [
+     "Dock",
+     "Autodock",
+     "Black Market",
+     "Market",
+     "Contacts",
+     "Missions",
+     "Outfitting",
+     "Crew Lounge",
+     "Restock",
+     "Refuel",
+     "Repair",
+     "Shipyard",
+     "Workshop",
+     "Missions Generated",
+     "Flight Controller",
+     "Station Operations",
+     "Powerplay",
+     "Search and Rescue",
+     "Station Menu",
+     "Shop",
+     "Livery",
+     "Social Space",
+     "Vista Genomics",
+     "System Colonisation"
+    ],
+    "state": "DamagedHuman",
+    "type": "Coriolis Starport",
+    "updateTime": "2026-12-17T09:54:45Z"
+   },
+   {
+    "distanceToArrival": 2079.430146,
+    "economies": {
+     "Agriculture": 65.0,
+     "High Tech": 5.0,
+     "Refinery": 140.0,
+     "Service": 25.0
+    },
+    "government": "Anarchy",
+    "id": 4357931523,
+    "landingPads": {
+     "large": 6,
+     "medium": 12,
+     "small": 11
+    },
+    "name": "Marusek's Pride",
+    "primaryEconomy": "Refinery",
+    "services": [
+     "Dock",
+     "Autodock",
+     "Market",
+     "Contacts",
+     "Universal Cartographics",
+     "Missions",
+     "Outfitting",
+     "Crew Lounge",
+     "Restock",
+     "Refuel",
+     "Repair",
+     "Shipyard",
+     "Workshop",
+     "Missions Generated",
+     "Flight Controller",
+     "Station Operations",
+     "Powerplay",
+     "Station Menu",
+     "Shop",
+     "Livery",
+     "Social Space",
+     "Vista Genomics",
+     "System Colonisation"
+    ],
+    "state": "Construction",
+    "type": "Dodec Starport",
+    "updateTime": "2026-12-17T10:06:35Z"
+   }
+  ],
+  "timestamps": {
+   "factions": "2026-12-17T09:18:58Z"
+  }
+ }
+]

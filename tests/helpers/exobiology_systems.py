@@ -36,6 +36,13 @@ def records(name: str = "spansh-system-dumps") -> dict[int, dict[str, Any]]:
     return {record["id64"]: record for record in found}
 
 
+def stations() -> dict[int, dict[str, Any]]:
+    """The two nearest systems to Eta Carinae where samples or scans are
+    bought (CUT, tests/fixtures/exobiology/README.md)."""
+    found = json.loads((ROOT / "tests/fixtures/exobiology/spansh-stations.json").read_text(encoding="utf-8"))
+    return {record["id64"]: record for record in found}
+
+
 def _names(domain: str, place: int) -> dict[int, str]:
     """The import's own word list: number to code (0 is the key) or name."""
     return {number: (token if place == 0 else name) for token, (number, name) in VOCABULARY[domain].items()}

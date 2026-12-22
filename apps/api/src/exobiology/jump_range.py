@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import pairwise
 import math
 from typing import Any, Final
 import uuid
@@ -64,7 +65,7 @@ def lately(rows: Sequence[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], s
     """The jumps to go by, newest first, each with the system it began in: the
     ones of the commander who jumped last. ``rows`` are newest first."""
     mine = [row for row in rows if row["commander_id"] == rows[0]["commander_id"]]
-    return [(row, before["system_id64"]) for row, before in zip(mine, mine[1:])
+    return [(row, before["system_id64"]) for row, before in pairwise(mine)
             if rows[0]["jumped_at"] - row["jumped_at"] <= LATELY and before["system_id64"]]
 
 

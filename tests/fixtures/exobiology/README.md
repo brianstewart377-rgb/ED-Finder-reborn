@@ -29,3 +29,10 @@ day and not edited, for the other high-value species. None has any inhabitants.
   have a planet with a thin atmosphere of a kind one of the species is found
   under: a neighbourhood with Stratum Tectonicas, Fumerola Extremus and a
   planet with three of the species.
+
+`spansh-stations.json`: the two nearest systems to Eta Carinae, 3,118 and
+3,122 ly from it, where a station buys samples (Vista Genomics) or scans
+(Universal Cartographics), from the same `/api/dump/{id64}` on 22 December 2026.
+CUT: each keeps its main star, the stations with either service and one
+construction site; markets, outfitting, shipyards and factions are taken out.
+CHANGED: the fleet carrier's call sign and number are made up.

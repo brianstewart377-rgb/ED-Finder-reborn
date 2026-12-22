@@ -49,22 +49,23 @@ SELECT to_regclass('v3_state.reach_anchor') IS NOT NULL AS systems,
        to_regclass('v3_state.haul_market_station') IS NOT NULL AS pads
 """
 
-# $1 to $3 where the member is, $4 the most systems. "<->" is the distance
-# between two points, which the index can give in order.
-NEAR_SQL = """
+# $1 to $3 where the member is. "<->" is the distance between two points, which
+# the index gives in order. The limits are written into the statements, so that
+# PostgreSQL knows how few are wanted.
+_NEAR = """
     SELECT anchor.system_id64, anchor.position <-> cube(array[$1, $2, $3]::float8[]) AS distance
       FROM v3_state.reach_anchor anchor
      ORDER BY anchor.position <-> cube(array[$1, $2, $3]::float8[])
-     LIMIT $4"""
+     LIMIT {systems}"""
 
 # How far out everything was looked at.
-LOOKED_SQL = f"SELECT max(near.distance) AS distance, count(*) AS systems FROM ({NEAR_SQL}\n) near"
+LOOKED_SQL = f"SELECT max(near.distance) AS distance, count(*) AS systems FROM ({_NEAR}\n) near"
 
-# $5 the service, $6 the most stations. OFFSET 0 keeps the inner query a lookup
+# $4 the service. OFFSET 0 keeps the inner query a lookup
 # made for one system at a time, so that it stops once there are enough.
 STATIONS_SQL = f"""
 SELECT near.system_id64, near.distance, station.*
-  FROM ({NEAR_SQL}
+  FROM ({_NEAR}
   ) near
  CROSS JOIN LATERAL (
     SELECT s.station_pk, s.market_id, s.name, s.station_type_id, s.distance_from_arrival_ls,
@@ -73,7 +74,7 @@ SELECT near.system_id64, near.distance, station.*
       JOIN {{schema}}.station_service_current offers
         ON offers.station_pk = s.station_pk
        AND offers.station_service_id = (SELECT kind.station_service_id FROM v3_vocab.station_service kind
-                                         WHERE kind.display_name = $5)
+                                         WHERE kind.display_name = $4)
      WHERE s.system_id64 = near.system_id64
        AND s.lifecycle_state = 'ACTIVE'
        AND NOT s.is_fleet_carrier
@@ -82,8 +83,14 @@ SELECT near.system_id64, near.distance, station.*
     OFFSET 0
  ) station
  ORDER BY near.distance
- LIMIT $6
+ LIMIT {{stations}}
 """
+
+
+def statement(text: str, schema: str) -> str:
+    return text.format(schema=schema, systems=SYSTEMS_MAX, stations=STATIONS_MAX)
+
+
 KINDS_SQL = "SELECT station_type_id, display_name FROM v3_vocab.station_type"
 PADS_SQL = "SELECT market_id, largest_pad FROM v3_state.haul_market_station WHERE market_id = ANY($1::bigint[])"
 NAMES_SQL = "SELECT id64, name FROM {schema}.systems WHERE id64 = ANY($1::bigint[])"
@@ -163,11 +170,10 @@ async def nearest(connection: asyncpg.Connection, schema: str, centre: Sequence[
         ready = await connection.fetchrow(READY_SQL)
         if not ready["systems"]:
             return Nearest()
-        looked = await connection.fetchrow(LOOKED_SQL, *centre, SYSTEMS_MAX)
+        looked = await connection.fetchrow(statement(LOOKED_SQL, schema), *centre)
         if not looked["systems"]:
             return Nearest()
-        rows = {service: await connection.fetch(STATIONS_SQL.format(schema=schema), *centre, SYSTEMS_MAX, service,
-                                                STATIONS_MAX)
+        rows = {service: await connection.fetch(statement(STATIONS_SQL, schema), *centre, service)
                 for service in (SAMPLES, SCANS)}
         every = [row for some in rows.values() for row in some]
         kinds = {row["station_type_id"]: row["display_name"] for row in await connection.fetch(KINDS_SQL)}
