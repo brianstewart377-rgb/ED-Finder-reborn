@@ -120,12 +120,20 @@ export type MapGroup = Readonly<{
   maxDrawRange?: number;
 }>;
 
+/** A picture that stands over a system: one of the map's own by its name, or
+ *  ours, with the colour of the arrow under it. */
+export type MapIcon = string | Readonly<{ url: string; color: Rgb }>;
+/** How many the map stacks over one system. It refuses a system with more. */
+export const MOST_ICONS = 4;
+
 export type MapRecord = Readonly<{
   name: string;
   id64: string;
   coords: Readonly<{ x: number; y: number; z: number }>;
   categories: readonly string[];
   primaryStar?: string;
+  /** Lowest first. */
+  icons?: readonly MapIcon[];
 }>;
 
 export type MapSphere = Readonly<{
@@ -160,6 +168,8 @@ export type MapDrawing = Readonly<{
   systems: readonly Readonly<{
     system: MapSystem;
     groups: readonly string[];
+    /** Lowest first. */
+    icons?: readonly MapIcon[];
   }>[];
   spheres?: readonly MapSphere[];
   lines?: readonly MapLine[];
@@ -336,12 +346,17 @@ export function rangeSphere(chosen: MapSystem): MapSphere {
   };
 }
 
-function record(system: MapSystem, groups: readonly string[]): MapRecord {
+function record(
+  system: MapSystem,
+  groups: readonly string[],
+  icons: readonly MapIcon[],
+): MapRecord {
   const made: MapRecord = {
     name: system.name,
     id64: system.id64,
     coords: { x: system.x, y: system.y, z: system.z },
     categories: groups,
+    ...(icons.length ? { icons: icons.slice(0, MOST_ICONS) } : {}),
   };
   return system.star ? { ...made, primaryStar: system.star } : made;
 }
@@ -473,16 +488,24 @@ export function journeysDrawing(journeys: readonly Journey[]): MapDrawing {
  */
 export function mapContent(drawings: readonly MapDrawing[]): MapContent {
   const groups = new Map<string, MapGroup>();
-  const systems = new Map<string, { system: MapSystem; groups: string[] }>();
+  const systems = new Map<
+    string,
+    { system: MapSystem; groups: string[]; icons: MapIcon[] }
+  >();
   for (const drawing of drawings) {
     for (const group of drawing.groups)
       if (!groups.has(group.name)) groups.set(group.name, group);
-    for (const { system, groups: names } of drawing.systems) {
+    for (const { system, groups: names, icons = [] } of drawing.systems) {
       const held = systems.get(system.id64);
       if (!held) {
-        systems.set(system.id64, { system, groups: [...names] });
+        systems.set(system.id64, {
+          system,
+          groups: [...names],
+          icons: [...icons],
+        });
         continue;
       }
+      held.icons.push(...icons);
       // Another layer may know the star's class where the first did not.
       if (!held.system.star && system.star)
         held.system = { ...held.system, star: system.star };
@@ -492,7 +515,9 @@ export function mapContent(drawings: readonly MapDrawing[]): MapContent {
   }
   return {
     groups: [...groups.values()],
-    records: [...systems.values()].map((one) => record(one.system, one.groups)),
+    records: [...systems.values()].map((one) =>
+      record(one.system, one.groups, one.icons),
+    ),
     spheres: drawings.flatMap((drawing) => drawing.spheres ?? []),
     lines: drawings.flatMap((drawing) => drawing.lines ?? []),
   };

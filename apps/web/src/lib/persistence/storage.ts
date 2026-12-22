@@ -22,6 +22,7 @@ export const PERSISTENCE_KEYS = {
   selectedSystem: 'ed-finder:selected-system-context',
   density: 'ed_density_v1',
   mapLayers: 'ed-finder:map-layers:v1',
+  mapPanel: 'ed-finder:map-panel:v1',
   recentSystems: 'ed-finder:recent-systems:v1',
   planCharts: 'ed-finder:plan-charts:v1',
   planSystemView: 'ed-finder:plan-system-view:v1',
@@ -53,6 +54,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.selectedSystem,
   PERSISTENCE_KEYS.density,
   PERSISTENCE_KEYS.mapLayers,
+  PERSISTENCE_KEYS.mapPanel,
   PERSISTENCE_KEYS.recentSystems,
   PERSISTENCE_KEYS.planCharts,
   PERSISTENCE_KEYS.planSystemView,
@@ -995,6 +997,13 @@ export const recentSystemsCodec = jsonCodec<RecentSystem[]>((value) =>
   ),
 );
 /** Systems saved in this browser whose move to the account was answered. */
+/** What is folded open (true) or shut (false), by name. */
+export const mapPanelCodec = jsonCodec<Record<string, boolean>>((value) =>
+  isRecord(value) &&
+  Object.values(value).every((one) => typeof one === 'boolean')
+    ? (value as Record<string, boolean>)
+    : null,
+);
 export const broughtOverCodec = jsonCodec<Id64[]>((value) =>
   Array.isArray(value)
     ? value.flatMap((entry) => {

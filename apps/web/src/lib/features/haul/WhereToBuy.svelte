@@ -8,6 +8,8 @@
   // site.
   import { untrack } from 'svelte';
   import { onDestroy } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { Map as MapIcon } from '@lucide/svelte';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     getHaulSellers,
@@ -19,10 +21,15 @@
     type HaulSellersAnswer,
     type HaulTable,
   } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import { parseId64 } from '$lib/domain/id64';
+  import { mapHref } from '$lib/features/map/map-href';
+  import { whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
   import { carrierName, carrierSystem } from './carrier-where';
+  import { keepStations } from './kept-stations';
   import {
     ARRIVAL_CHOICES,
     ageText,
@@ -116,6 +123,23 @@
     open = Object.fromEntries(
       stations.map((row) => [row.station.market_id, shown]),
     );
+  }
+
+  // The answer as the map takes it; null when there is nothing to show there.
+  const forMap = $derived(
+    answer && searchedAt && Array.isArray(answer.stations)
+      ? whereToBuyFrom(answer, searchedAt, stale)
+      : null,
+  );
+
+  /** Hands the map the answer that is on screen, so that it asks for nothing. */
+  function showOnMap(): void {
+    const account = $auth.user?.account_id;
+    if (!forMap || !account) return;
+    const search = memory ?? marketId ?? 'together';
+    keepStations(account, search, forMap);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    void goto(mapHref(null, null, String(search)));
   }
 
   function explain(cause: unknown): string {
@@ -396,6 +420,17 @@
       <p role="status" data-testid="haul-where-before-stations">
         This search was made before stations were listed; press Find stations
         again.
+      </p>
+    {/if}
+    {#if forMap}
+      <Key onclick={showOnMap} data-testid="haul-show-on-map">
+        {#snippet icon()}<MapIcon size={17} aria-hidden="true" />{/snippet}
+        Show on map
+      </Key>
+    {:else if answer.stations?.length && !answer.places}
+      <!-- Kept on this browser from before an answer said where its stations are. -->
+      <p class="state-copy" data-testid="haul-no-map-yet">
+        Press Find stations again to see these on the map.
       </p>
     {/if}
     {#if answer.goods.length === 0}

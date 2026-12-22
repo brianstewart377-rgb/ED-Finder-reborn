@@ -240,12 +240,15 @@ describe('opening the flight log', () => {
       'then /map?log=latest',
       'then /map?system=10477373803',
     ]);
-    expect(screen.getByRole('heading', { name: 'Layers' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Layers' })).toBeVisible();
   });
 
   it('is where My journeys sends a member for one day', async () => {
     open('/map');
     await theMap();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Details of My journeys' }),
+    );
     await fireEvent.click(
       screen.getByRole('button', { name: 'Flight log, a day at a time' }),
     );

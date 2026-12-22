@@ -12,6 +12,8 @@ const AS_NEW = {
   carriers: true,
   planned: false,
   been: false,
+  buying: true,
+  bookmarks: false,
   results: true,
   stars: true,
   journeys: false,

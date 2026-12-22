@@ -12,12 +12,14 @@
  * "Not in the journals you have uploaded" is all that can be said of a system
  * the journals do not mention: never "not visited".
  */
+import { asset } from '$app/paths';
 import {
   JOURNEY_LINE_COLOUR,
   JOURNEYS_COLOUR,
   RANGE_LY,
   visitsInWords,
   type MapDrawing,
+  type MapIcon,
   type MapLine,
   type MapSystem,
   type Rgb,
@@ -42,6 +44,16 @@ export type Colony = Readonly<{
 
 /** A system with a plan kept in this browser, and its builds planned. */
 export type PlannedSystem = MapSystem & Readonly<{ builds: number }>;
+
+/** A system the member has bookmarked or written a note about. */
+export type Bookmark = Readonly<{
+  id64: string;
+  name: string;
+  /** Null when our galaxy data does not have the system. */
+  place: MapSystem | null;
+  bookmarked: boolean;
+  note: string;
+}>;
 
 /** One of the member's own fleet carriers, and what is said of it. */
 export type Carrier = Readonly<{
@@ -116,6 +128,13 @@ const CORNER_LY = 5;
 export const PLANNED_GROUP = 'Planned';
 /** The site's own blue. */
 export const PLANNED_COLOUR: Rgb = [61, 165, 255];
+export const BOOKMARKS_GROUP = 'Bookmarks';
+/** Pink: no star class has it, and no other layer. */
+export const BOOKMARKS_COLOUR: Rgb = [255, 120, 184];
+/** How many of them have a ribbon over them as well as a marker, the last
+ *  changed first: the map draws the pictures over 32 systems at a time, and
+ *  five are left for the numbers of "Where to buy". */
+export const RIBBONS = 27;
 export const BEEN_GROUPS = {
   notInJournals: 'Not in your journals',
   visited: 'Visited',
@@ -256,6 +275,37 @@ export function plannedDrawing(planned: readonly PlannedSystem[]): MapDrawing {
 
 export const plannedNote = ({ builds }: PlannedSystem): string =>
   `${several(builds, 'build', 'builds')} planned`;
+
+const ribbon = (): MapIcon => ({
+  url: asset('/assets/map/bookmark.svg'),
+  color: BOOKMARKS_COLOUR,
+});
+
+/** The bookmarks and notes whose place is known. A note alone has no ribbon. */
+export function bookmarksDrawing(bookmarks: readonly Bookmark[]): MapDrawing {
+  const withRibbon = new Set(
+    bookmarks
+      .filter((one) => one.bookmarked && one.place)
+      .slice(0, RIBBONS)
+      .map((one) => one.id64),
+  );
+  return {
+    groups: [
+      { name: BOOKMARKS_GROUP, color: BOOKMARKS_COLOUR, markerStyle: 'disc' },
+    ],
+    systems: bookmarks.flatMap(({ id64, place }) =>
+      place
+        ? [
+            {
+              system: place,
+              groups: [BOOKMARKS_GROUP],
+              ...(withRibbon.has(id64) ? { icons: [ribbon()] } : {}),
+            },
+          ]
+        : [],
+    ),
+  };
+}
 
 type BeenState = keyof typeof BEEN_GROUPS;
 

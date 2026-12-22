@@ -1543,6 +1543,7 @@ describe('What a member does on the Haul page', () => {
 
       cy.visit('/map', { onBeforeLoad: withoutGraphics });
       cy.contains('button', 'Search and layers').click();
+      cy.get('[data-layer-details=colonies]').click();
       cy.contains(`${whose} button`, 'Test Commander Two').should(
         'have.attr',
         'aria-pressed',
@@ -1737,6 +1738,78 @@ describe('What a member does on the Haul page', () => {
       expect(box.bottom, 'foot of the list').to.be.at.most(700);
     });
   });
+
+  // fixtures/journeys/haul/where-to-buy.json is the site's own answer for the
+  // first of these builds, among real stations (tests/test_haul_sellers.py
+  // holds the file to the code).
+  for (const [width, height, look] of [
+    [1568, 1000, 'steel'],
+    [390, 844, 'hud'],
+  ] as const) {
+    it(`finds where to buy, sees the stops on the map, and goes back, ${width} wide, ${look}`, () => {
+      cy.viewport(width, height);
+      aMemberOpensHaul();
+      aMembersNotes();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.window().then((page) =>
+        page.localStorage.setItem('ed-finder:look:v1', look),
+      );
+      cy.fixture('journeys/haul/where-to-buy.json').then((told) => {
+        const answer = told.within_150;
+        const [, , , last] = answer.stops;
+        cy.intercept(
+          'GET',
+          `/api/v1/haul/builds/${answer.market_id}/sellers*`,
+          answer,
+        ).as('sellers');
+        cy.get(`[data-testid=haul-build-${answer.market_id}]`).click();
+        cy.get('[data-testid=haul-where-open]').click();
+        cy.get('[data-testid=haul-find]').click();
+        cy.wait('@sellers');
+        cy.contains('button', 'Show on map').click();
+        cy.location().should((now) =>
+          expect(now.pathname + now.search).to.eq(
+            `/map?buy=${answer.market_id}`,
+          ),
+        );
+        if (width < 900) cy.contains('button', 'Search and layers').click();
+        cy.get('[data-buying-stop]').should('have.length', 4);
+        cy.contains('[data-buying-stop=4]', last.station.station_name)
+          .should('contain.text', 'large pad')
+          .and('contain.text', 'days old')
+          .and('contain.text', 'Steel')
+          .and('contain.text', '4,262 t');
+        const itFits = () => {
+          cy.window().should((page) => {
+            const { scrollWidth, scrollHeight } = page.document.documentElement;
+            expect(scrollWidth, 'width of the page').to.be.at.most(width);
+            expect(scrollHeight, 'height of the page').to.be.at.most(height);
+          });
+          cy.get('#map-tools').should(([panel]) =>
+            expect(panel.scrollWidth, 'width of the panel').to.be.at.most(
+              panel.clientWidth,
+            ),
+          );
+        };
+        itFits();
+        cy.injectAxe();
+        cy.checkA11y('#map-tools');
+        cy.get('[data-buying-others] summary').click();
+        itFits();
+        cy.checkA11y('#map-tools');
+
+        // Asked for once, and Haul has it open again on the way back.
+        cy.contains('a', 'Back to Where to buy').click();
+        cy.get('[data-testid=haul-where-panel]').should('be.visible');
+        cy.get('[data-testid=haul-stops] > li').should('have.length', 4);
+        cy.get('@sellers.all').should('have.length', 1);
+      });
+    });
+  }
 
   it('works out a load for a carrier and opens Where to buy for that load', () => {
     cy.viewport(1280, 800);
@@ -2307,6 +2380,15 @@ describe('What a member does on the Map page', () => {
         if (width < 900) cy.contains('button', 'Search and layers').click();
       };
       openPanel();
+      // Every layer is one line, and at a desk all of them are in the window.
+      cy.get('[data-layer-switch=colonies]').should('contain.text', '20');
+      if (width > 900)
+        cy.get('#map-tools').should(([panel]) =>
+          expect(panel.scrollHeight, 'the panel').to.be.at.most(
+            panel.clientHeight,
+          ),
+        );
+      cy.get('[data-layer-details=colonies]').click();
       cy.get('[data-map-list=colonies] [data-map-pick]').should(
         'have.length',
         20,
@@ -2337,6 +2419,7 @@ describe('What a member does on the Map page', () => {
       });
       openPanel();
       cy.get('[data-layer-switch=been]').click();
+      cy.get('[data-layer-details=been]').click();
       cy.wait('@history')
         .its('request.body')
         .should('deep.equal', { systems: [String(first.id64)] });

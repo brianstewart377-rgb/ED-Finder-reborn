@@ -366,6 +366,38 @@ describe('the Haul page', () => {
     );
   });
 
+  it('opens Where to buy on the search the map was sent from', async () => {
+    const answer = journey as unknown as HaulAnswer;
+    const [, second] = answer.builds;
+    vi.mocked(api.getHaul).mockResolvedValue(answer);
+    // Another system is the one the address and the browser would open.
+    render(HaulBoard, { buy: String(second.market_id) });
+    const panel = await screen.findByTestId('haul-where-panel');
+    await waitFor(() => expect(panel).toBeVisible());
+    expect(panel).toHaveAccessibleName(
+      `Where to buy for ${second.site_name}, ${second.system_name}`,
+    );
+    cleanup();
+    render(HaulBoard, { buy: 'together' });
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-where-panel')).toHaveAccessibleName(
+        'Where to buy for Builds you are counting',
+      ),
+    );
+    expect(screen.getByTestId('haul-where-panel')).toBeVisible();
+    cleanup();
+    // A carrier load is made anew, in the panel it is made in.
+    render(HaulBoard, { buy: 'load' });
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-fit-panel')).toBeVisible(),
+    );
+    cleanup();
+    // One that is finished, or was never there: Haul as it opens.
+    render(HaulBoard, { buy: '1' });
+    await screen.findByTestId('haul-table');
+    expect(screen.getByTestId('haul-where-panel')).not.toBeVisible();
+  });
+
   it('has a cart button for where to buy at the top, for the builds being counted, with no build chosen', async () => {
     const answer = oneRecentOneOld();
     vi.mocked(api.getHaul).mockResolvedValue(answer);

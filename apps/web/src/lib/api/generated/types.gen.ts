@@ -2491,6 +2491,16 @@ export type HaulSellersAnswer = {
      * Stations
      */
     stations: Array<HaulStation>;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * Places
+     */
+    places?: {
+        [key: string]: SystemPlace;
+    };
 };
 
 /**

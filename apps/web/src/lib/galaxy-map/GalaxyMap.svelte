@@ -42,7 +42,12 @@
   import type { GalaxyMap } from '@elite-dangerous-almanac/galaxy-map';
   import Key from '$lib/components/kit/Key.svelte';
   import type { MapLooks } from './layers';
-  import { OPENING_PITCH_DEG, whatToAdd, type MapContent } from './map-content';
+  import {
+    OPENING_PITCH_DEG,
+    whatToAdd,
+    type MapContent,
+    type MapRecord,
+  } from './map-content';
 
   const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
@@ -174,6 +179,12 @@
     });
   }
 
+  /** The map's own copy of a system. */
+  const forTheMap = ({ icons, ...record }: MapRecord) => ({
+    ...record,
+    ...(icons ? { icons: [...icons] } : {}),
+  });
+
   function warnOfRejected(
     report: { rejected: readonly unknown[] },
     asked: number,
@@ -226,7 +237,7 @@
         held.addCategories(more.groups.map((group) => ({ ...group })));
       if (more.records.length > 0)
         warnOfRejected(
-          held.addSystems(more.records.map((record) => ({ ...record }))),
+          held.addSystems(more.records.map(forTheMap)),
           more.records.length,
           'systems',
         );
@@ -243,7 +254,7 @@
     held.clearShapes();
     held.addCategories(next.groups.map((group) => ({ ...group })));
     warnOfRejected(
-      held.addSystems(next.records.map((record) => ({ ...record }))),
+      held.addSystems(next.records.map(forTheMap)),
       next.records.length,
       'systems',
     );

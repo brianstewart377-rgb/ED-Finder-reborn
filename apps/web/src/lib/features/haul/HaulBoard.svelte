@@ -5,7 +5,7 @@
   // site, sent by ED-Finder's EDMC plugin. The game says nothing when a site
   // is finished unless the member is docked there, so builds not read for a
   // fortnight start unticked, and the member ticks what counts.
-  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
@@ -98,12 +98,15 @@
 
   let {
     system = null,
+    buy = null,
     switches,
     onpick,
   }: {
     /** The system number from the address (?system=), when there is one: the
      * system the page opens on instead of the one chosen last time. */
     system?: string | null;
+    /** The search the map was sent from (?buy=): Where to buy opens on it. */
+    buy?: string | null;
     /** The page's own switches, in its header: Plan | Haul. */
     switches?: Snippet;
     /** Called when the member chooses another system. */
@@ -502,6 +505,29 @@
     chosen = 'all';
   }
 
+  /** Back from the map: Where to buy opens on the search it was sent from, a
+   * build's own or the ticked builds'. A carrier load is made anew, so there
+   * the panel it is made in opens. */
+  async function openAsked(): Promise<void> {
+    if (!buy || !answer) return;
+    if (buy === 'load') {
+      panel = 'fit';
+      return;
+    }
+    if (buy !== 'together') {
+      const market = Number(buy);
+      const group = everyGroup.find((one) =>
+        one.builds.some((build) => build.market_id === market),
+      );
+      if (!group) return;
+      asked = systemKey = group.key;
+      chosen = market;
+      // Choosing a build shuts the panel; it opens once that is done.
+      await tick();
+    }
+    if (somethingToBuy) panel = 'where';
+  }
+
   $effect(() => {
     const authenticated = $auth.authenticated;
     if (!authenticated) {
@@ -512,7 +538,7 @@
     }
     if (!wasAuthenticated) {
       wasAuthenticated = true;
-      void refresh();
+      void refresh().then(openAsked);
     }
   });
 

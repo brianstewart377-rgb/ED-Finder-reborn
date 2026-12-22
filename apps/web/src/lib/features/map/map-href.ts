@@ -3,15 +3,18 @@ import { findHome, findOptions } from '$lib/features/explore/find-home';
 
 /**
  * The Map tab, on one system where there is one, with its flight log open on
- * a day where there is one ("latest" is the newest).
+ * a day where there is one ("latest" is the newest), or on where to buy for
+ * one of Haul's searches.
  */
 export function mapHref(
   id64: string | null = null,
   log: string | null = null,
+  buy: string | null = null,
 ): string {
   const params = new URLSearchParams();
   if (id64) params.set('system', id64);
   if (log) params.set('log', log);
+  if (buy) params.set('buy', buy);
   return params.size ? `${resolve('/map')}?${params}` : resolve('/map');
 }
 
@@ -27,6 +30,17 @@ export function findNearHref(id64: string, search: string | null): string {
   params.set('selected', id64);
   const find = resolve(findHome()).split('?')[0];
   return `${find}?${search ? params : findOptions(params)}`;
+}
+
+/**
+ * Haul, with Where to buy open on one of its searches: a build's market number,
+ * "together" for the builds that are ticked, or "load" for a carrier load.
+ */
+export function whereToBuyHref(search: string, id64?: string | null): string {
+  const params = new URLSearchParams();
+  if (id64) params.set('system', id64);
+  params.set('buy', search);
+  return `${resolve('/build/haul')}?${params}`;
 }
 
 /** Whether a link is to be left to the browser: a new tab, a new window. */
