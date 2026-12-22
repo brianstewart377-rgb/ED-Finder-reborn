@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { tick, untrack } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import {
     ApiError,
     getSystem,
@@ -27,6 +27,8 @@
     placedInWords,
     stationInWords,
   } from '$lib/system-map/words';
+  import CopyText from './CopyText.svelte';
+  import SystemGlance from './SystemGlance.svelte';
   import YourHistory from './YourHistory.svelte';
   import {
     doneInWords,
@@ -57,12 +59,15 @@
     autofocusHeading = false,
     tab = 'overview',
     onTabChange,
+    actions,
   } = $props<{
     id64: Id64;
     headingId?: string;
     autofocusHeading?: boolean;
     tab?: InspectTab;
     onTabChange?: (tab: InspectTab) => void;
+    /** Where to go from here, at the right of the name. */
+    actions?: Snippet;
   }>();
   const tabId = $props.id();
   let tablist = $state<HTMLDivElement>();
@@ -246,6 +251,16 @@
       ? `${integer(bodies.length)} of ${integer(sourceBodyCount)} known`
       : integer(bodies.length);
   });
+  const planets = $derived(
+    (detail.data?.bodies ?? []).filter((body) => body.bodyType === 'planet'),
+  );
+  const gasGiants = $derived(
+    planets.filter((body) => /gas giant/iu.test(body.bodyClass ?? '')).length,
+  );
+  const withRings = $derived(
+    planets.filter((body) => body.rings.some((ring) => ring.kind === 'RING'))
+      .length,
+  );
   const catalogueUpdated = $derived.by(() => {
     const value = detail.data?.sourceUpdatedAt;
     if (!value) return null;
@@ -428,6 +443,12 @@
     );
   }
 
+  /** A body pressed at the top of the Overview: the Bodies tab, on it. */
+  function showBody(bodyKey: string): void {
+    pickFromList(bodyKey);
+    activateTab('bodies');
+  }
+
   function selectBody(bodyKey: string): void {
     const system = detail.data;
     if (!system || system.id64 !== id64) return;
@@ -447,16 +468,22 @@
     {selectionAnnouncement}
   </p>
   {#if detail.isPending}
-    <p class="eyebrow">System</p>
-    <h1 id={headingId}>Loading system…</h1>
+    <header class="system-top">
+      <div class="system-title"><h1 id={headingId}>Loading system…</h1></div>
+      {@render actions?.()}
+    </header>
     <p class="state-copy" role="status">
       Reading what we know of <code>{id64}</code>.
     </p>
   {:else if detail.isError}
-    <p class="eyebrow">System</p>
-    <h1 id={headingId}>
-      {notFound ? 'System not found' : 'System detail unavailable'}
-    </h1>
+    <header class="system-top">
+      <div class="system-title">
+        <h1 id={headingId}>
+          {notFound ? 'System not found' : 'System detail unavailable'}
+        </h1>
+      </div>
+      {@render actions?.()}
+    </header>
     <p
       class="state-copy"
       role="alert"
@@ -464,11 +491,11 @@
       data-availability={notFound ? 'unknown' : 'unavailable'}
     >
       {#if notFound}
-        <strong>{AVAILABILITY_LABELS.unknown}</strong> — We have no system with
+        <strong>{AVAILABILITY_LABELS.unknown}</strong>: we have no system with
         the ID64 <code>{id64}</code>.
       {:else}
-        <strong>{AVAILABILITY_LABELS.unavailable}</strong> — ED-Finder could not load
-        this system.
+        <strong>{AVAILABILITY_LABELS.unavailable}</strong>: ED-Finder could not
+        load this system.
       {/if}
     </p>
     <button
@@ -477,114 +504,143 @@
       onclick={() => detail.refetch()}>Retry</button
     >
   {:else if detail.data}
-    <div class="system-title">
-      <h1 id={headingId} tabindex="-1" bind:this={heading}>
-        {detail.data.name}
-      </h1>
-      <p class="system-identity">ID64 <code>{detail.data.id64}</code></p>
-    </div>
-
-    <div bind:this={tablist} role="tablist" aria-label="System sections">
-      {#each INSPECT_TABS as item (item.value)}
-        <button
-          id={`${tabId}-tab-${item.value}`}
-          type="button"
-          role="tab"
-          data-inspect-tab={item.value}
-          aria-selected={tab === item.value}
-          aria-controls={`${tabId}-panel-${item.value}`}
-          tabindex={tab === item.value ? 0 : -1}
-          onclick={() => activateTab(item.value)}
-          onkeydown={(event) => navigateTabs(event, item.value)}
-          >{item.label}</button
-        >
-      {/each}
-    </div>
+    <header class="system-top">
+      <div class="system-title">
+        <div class="system-name">
+          <h1 id={headingId} tabindex="-1" bind:this={heading}>
+            {detail.data.name}
+          </h1>
+          <CopyText text={detail.data.name} />
+        </div>
+        <p class="system-identity">
+          <span>ID64 <code>{detail.data.id64}</code></span>
+          {#if catalogueUpdated}<span>Updated {catalogueUpdated}</span>{/if}
+        </p>
+      </div>
+      <div bind:this={tablist} role="tablist" aria-label="System sections">
+        {#each INSPECT_TABS as item (item.value)}
+          <button
+            id={`${tabId}-tab-${item.value}`}
+            type="button"
+            role="tab"
+            data-inspect-tab={item.value}
+            aria-selected={tab === item.value}
+            aria-controls={`${tabId}-panel-${item.value}`}
+            tabindex={tab === item.value ? 0 : -1}
+            onclick={() => activateTab(item.value)}
+            onkeydown={(event) => navigateTabs(event, item.value)}
+            >{item.label}</button
+          >
+        {/each}
+      </div>
+      {@render actions?.()}
+    </header>
 
     <!-- Keep every query, map, selection and scroll container mounted. -->
     <div
       bind:this={overviewPanel}
       id={`${tabId}-panel-overview`}
+      class="overview-tab"
       role="tabpanel"
       aria-labelledby={`${tabId}-tab-overview`}
       tabindex="0"
       hidden={tab !== 'overview'}
       inert={tab !== 'overview'}
     >
-      {#if history}
-        <YourHistory {history} bodies={detail.data.bodies} />
-      {/if}
+      <SystemGlance detail={detail.data} tree={mapTree} onbody={showBody} />
       <SystemEconomies
         active={tab === 'overview'}
         {id64}
         {headingId}
         onSourceChange={updateFactsSource}
       />
-      <dl class="detail-grid">
-        <div
-          data-unavailable-fields={coordinates === AVAILABILITY_LABELS.unknown
-            ? ''
-            : undefined}
-          data-availability={coordinates === AVAILABILITY_LABELS.unknown
-            ? 'unknown'
-            : undefined}
-        >
-          <dt>Coordinates</dt>
-          <dd>{coordinates}</dd>
-        </div>
-        {#if detail.data.lifecycleState !== 'ACTIVE'}<div
-            data-system-lifecycle={detail.data.lifecycleState}
+      {#if history}
+        <YourHistory {history} bodies={detail.data.bodies} />
+      {/if}
+      <section
+        class="kit-panel about-system"
+        aria-labelledby={`${headingId}-about`}
+      >
+        <h2 id={`${headingId}-about`}>About the system</h2>
+        <dl class="detail-grid">
+          <div
+            data-unavailable-fields={coordinates === AVAILABILITY_LABELS.unknown
+              ? ''
+              : undefined}
+            data-availability={coordinates === AVAILABILITY_LABELS.unknown
+              ? 'unknown'
+              : undefined}
           >
-            <dt>Catalogue status</dt>
+            <dt>Coordinates</dt>
+            <dd>{coordinates}</dd>
+          </div>
+          {#if detail.data.lifecycleState !== 'ACTIVE'}<div
+              data-system-lifecycle={detail.data.lifecycleState}
+            >
+              <dt>Catalogue status</dt>
+              <dd>
+                {detail.data.lifecycleState === 'RETIRED'
+                  ? 'Retired from the catalogue'
+                  : 'Missing from the latest catalogue source'}
+              </dd>
+            </div>{/if}
+          <div
+            data-unavailable-fields={!mainStar ? '' : undefined}
+            data-availability={!mainStar ? 'unknown' : undefined}
+          >
+            <dt>Main star</dt>
             <dd>
-              {detail.data.lifecycleState === 'RETIRED'
-                ? 'Retired from the catalogue'
-                : 'Missing from the latest catalogue source'}
+              {mainStar
+                ? (stellarClassification(mainStar) ??
+                  'Star (class not recorded)')
+                : AVAILABILITY_LABELS.unknown}
             </dd>
-          </div>{/if}
-        <div
-          data-unavailable-fields={!mainStar ? '' : undefined}
-          data-availability={!mainStar ? 'unknown' : undefined}
-        >
-          <dt>Main star</dt>
-          <dd>
-            {mainStar
-              ? (stellarClassification(mainStar) ?? 'Star (class not recorded)')
-              : AVAILABILITY_LABELS.unknown}
-          </dd>
-        </div>
-        <div>
-          <dt>Bodies</dt>
-          <dd>{bodyCount}</dd>
-        </div>
-        <div>
-          <dt>Stations</dt>
-          <dd>{integer(detail.data.stations.length)}</dd>
-        </div>
-        <div>
-          <dt>Updated</dt>
-          <dd>
-            {#if catalogueUpdated}
-              <time datetime={detail.data.sourceUpdatedAt ?? undefined}
-                >{catalogueUpdated}</time
-              >
-            {:else}
-              <span data-unavailable-fields data-availability="unknown"
-                >{AVAILABILITY_LABELS.unknown}</span
-              >
-            {/if}
-            <SourcesFreshness
-              active={tab === 'overview'}
-              systemId={id64}
-              sourceUpdatedAt={detail.data.sourceUpdatedAt}
-              canonicalGenerationId={detail.data.canonicalGenerationId}
-              canonicalGenerationLabel={detail.data.canonicalGenerationLabel}
-              facts={currentFactsSource}
-              stations={ports}
-            />
-          </dd>
-        </div>
-      </dl>
+          </div>
+          <div>
+            <dt>Bodies</dt>
+            <dd>{bodyCount}</dd>
+          </div>
+          <div>
+            <dt>Planets and moons</dt>
+            <dd>{integer(planets.length)}</dd>
+          </div>
+          <div>
+            <dt>Gas giants</dt>
+            <dd>{integer(gasGiants)}</dd>
+          </div>
+          <div>
+            <dt>With rings</dt>
+            <dd>{integer(withRings)}</dd>
+          </div>
+          <div>
+            <dt>Stations</dt>
+            <dd>{integer(detail.data.stations.length)}</dd>
+          </div>
+          <div>
+            <dt>Updated</dt>
+            <dd>
+              {#if catalogueUpdated}
+                <time datetime={detail.data.sourceUpdatedAt ?? undefined}
+                  >{catalogueUpdated}</time
+                >
+              {:else}
+                <span data-unavailable-fields data-availability="unknown"
+                  >{AVAILABILITY_LABELS.unknown}</span
+                >
+              {/if}
+              <SourcesFreshness
+                active={tab === 'overview'}
+                systemId={id64}
+                sourceUpdatedAt={detail.data.sourceUpdatedAt}
+                canonicalGenerationId={detail.data.canonicalGenerationId}
+                canonicalGenerationLabel={detail.data.canonicalGenerationLabel}
+                facts={currentFactsSource}
+                stations={ports}
+              />
+            </dd>
+          </div>
+        </dl>
+      </section>
     </div>
     <div
       bind:this={bodiesPanel}
@@ -598,7 +654,7 @@
     >
       {#if detail.data.bodies.length > 0}
         <section
-          class="system-map-panel"
+          class="system-map-panel cut-frame"
           aria-labelledby={`${headingId}-map`}
           style:--system-map-height={mapHeight === null
             ? null
@@ -807,7 +863,7 @@
                 <ul aria-label="Bodies placed by name or distance">
                   {#each guessedBodies as node (node.id)}
                     <li data-guessed-body-key={node.id}>
-                      <strong>{node.name}</strong> — {placedInWords(node)}
+                      <strong>{node.name}</strong>: {placedInWords(node)}
                     </li>
                   {/each}
                 </ul>
@@ -828,7 +884,9 @@
           </details>
         </section>
       {:else}
-        <p class="state-copy">No bodies are recorded for this system.</p>
+        <p class="kit-panel none-here">
+          No bodies are recorded for this system.
+        </p>
       {/if}
     </div>
     <div
@@ -894,58 +952,161 @@
           {/if}
         </section>
       {:else}
-        <p class="state-copy">No stations are recorded for this system.</p>
+        <p class="kit-panel none-here">
+          No stations are recorded for this system.
+        </p>
       {/if}
     </div>
   {/if}
 </section>
 
 <style>
+  /* The page is not one frame: its header stands on it, and each part below
+     has a frame of its own. */
+  .system-detail {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .system-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.1rem;
+    padding: 0.9rem 0.35rem;
+  }
+  /* In the window over Find: room for its own × at the top right. */
+  :global(.dialog) .system-detail {
+    padding: 0.25rem 0.9rem 0.9rem;
+  }
+  :global(.dialog) .system-top {
+    padding-right: 3.5rem;
+  }
+  .system-title {
+    flex: 1 1 18rem;
+    display: block;
+    padding: 0;
+    min-width: 0;
+    margin: 0;
+  }
+  .system-name {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .system-title h1 {
+    min-width: 0;
+    margin: 0;
+    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+  .system-identity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.1rem;
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+  }
+  .system-identity code {
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+  }
   [role='tablist'] {
     display: flex;
-    gap: 0.4rem;
-    padding-bottom: 0.45rem;
-    border-bottom: 1px solid var(--line);
+    flex: none;
+    gap: 0.15rem;
   }
-
   [role='tab'] {
-    padding: 0.6rem 0.85rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius-pill, var(--radius, 0.7rem));
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    font-family: var(--font-hud, 'Inter', 'Segoe UI', sans-serif);
-    cursor: pointer;
+    min-height: 2.1rem;
+    padding: 0 0.95rem;
   }
-
-  [role='tab'][aria-selected='true'] {
-    color: inherit;
-    box-shadow: inset 0 -2px var(--accent);
-  }
-
-  [role='tab']:hover {
-    color: inherit;
-  }
-
-  [role='tab']:not([aria-selected='true']):hover {
-    box-shadow: inset 0 -2px var(--line-strong);
-  }
-
-  [role='tab']:focus-visible,
   [role='tabpanel']:focus-visible {
     outline: 2px solid var(--neon);
-    outline-offset: 2px;
+    outline-offset: 4px;
   }
-
   /* As tall as what is in it: the page scrolls, not a box in the page. */
   [role='tabpanel'] {
     min-height: 20rem;
-    background: var(--panel);
-    border-radius: var(--radius, 0.7rem);
-    padding: 0.75rem;
+  }
+  [role='tabpanel'][hidden] {
+    display: none;
   }
 
+  /* What decides at the left, in order; what it is at the right. */
+  .overview-tab:not([hidden]) {
+    display: grid;
+    gap: 1rem;
+    align-items: start;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+  .about-system {
+    padding: 0.9rem 1rem 1rem;
+  }
+  .about-system .detail-grid {
+    display: block;
+    margin: 0.4rem 0 0;
+    border: 0;
+  }
+  .about-system .detail-grid > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    min-height: 0;
+    padding: 0.5rem 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .about-system .detail-grid > div:last-child {
+    border-bottom: 0;
+  }
+  .about-system dt {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .about-system dd {
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    text-align: right;
+  }
+  @media (min-width: 1101px) {
+    .overview-tab:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr) 19.5rem;
+      grid-template-rows: auto auto 1fr;
+    }
+    .overview-tab > :global(*) {
+      grid-column: 1;
+    }
+    .overview-tab > .about-system {
+      grid-row: 1 / span 3;
+      grid-column: 2;
+    }
+  }
+
+  /* The map in a frame of its own. */
+  .bodies-tab > .system-map-panel {
+    border: var(--bezel) solid transparent;
+    border-radius: var(--radius-frame);
+    background: var(--frame-face);
+    box-shadow: var(--shadow-frame);
+  }
+  .system-body-card h3 {
+    font-size: 1.3rem;
+  }
+  .system-map-side li button strong {
+    font-family: var(--font-hud);
+    font-size: 1.05rem;
+  }
   /* Where the list stands beside the map, the Bodies tab fills the window
      below its tabs, once scrolled to them: the map is the point of it.
      A key that is opened makes the tab longer. */
@@ -955,12 +1116,36 @@
     }
   }
 
-  [role='tabpanel'][hidden] {
-    display: none;
+  /* Each station on a plate of its own. */
+  .system-stations {
+    margin: 0;
   }
-
-  .detail-grid {
-    margin-top: 1rem;
+  .system-stations ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .system-stations li {
+    --text-muted: var(--text-on-plate);
+    margin: 0;
+    padding: 0.75rem 1rem 0.85rem;
+    border: 1.5px solid var(--tile-line);
+    border-radius: var(--radius-lg);
+    background: var(--tile-face);
+    background-origin: border-box;
+    box-shadow: var(--shadow-tile);
+  }
+  .system-stations .station-name {
+    font-family: var(--font-hud);
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  .station-carriers {
+    margin-top: 1.25rem;
+  }
+  .none-here {
+    padding: 1.4rem 1.5rem;
   }
 
   .system-map-legend {

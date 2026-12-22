@@ -8,6 +8,7 @@
     parseInspectTab,
     type InspectTab,
   } from '$lib/components/inspect-tabs';
+  import Key from '$lib/components/kit/Key.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { queryClient, queryKeys } from '$lib/api/query';
@@ -21,6 +22,7 @@
     navigateWithAnchor,
     readExploreAnchor,
   } from '$lib/features/explore/navigation';
+  import { mapHref } from '$lib/features/map/map-href';
   import { rememberSystem } from '$lib/persistence/recent-systems';
   import SystemLookUp from './SystemLookUp.svelte';
 
@@ -130,49 +132,42 @@
   }
 </script>
 
-<svelte:head><title>System — ED-Finder</title></svelte:head>
+{#snippet back()}
+  <Key href={backHref} onclick={(event) => followExplore(event, backHref)}
+    >{backLabel}</Key
+  >
+{/snippet}
+{#snippet actions()}
+  <nav class="system-actions" aria-label="System actions">
+    {@render back()}
+    <Key href={nearHref!} onclick={followSearchNear}
+      >Search near this system</Key
+    >
+    <Key href={mapHref(systemId)}>Show on map</Key>
+    <Key kind="main" href={resolve(`/build/plan?system=${systemId}`)}
+      >Continue to Plan</Key
+    >
+  </nav>
+{/snippet}
+
+<svelte:head><title>System · ED-Finder</title></svelte:head>
 <WorkspaceHeader />
 <main
   class="inspect-page product-page"
   class:inspect-wide={systemId && !notFound && tab === 'bodies'}
 >
   {#if systemId && !notFound}
-    <!-- The actions sit above the system card, as in the concept: Back to
-         Find at the left, the forward actions at the right. -->
-    <nav class="detail-actions inspect-actions" aria-label="System actions">
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves Find's page -->
-      <a
-        class="secondary-button"
-        href={backHref}
-        onclick={(event) => followExplore(event, backHref)}>{backLabel}</a
-      >
-      <span class="inspect-actions-end">
-        <a class="secondary-button" href={nearHref!} onclick={followSearchNear}
-          >Search near this system</a
-        >
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-        <a
-          class="primary-button"
-          href={resolve(`/build/plan?system=${systemId}`)}>Continue to Plan</a
-        >
-      </span>
-    </nav>
     <SystemDetail
       id64={systemId}
       {tab}
       onTabChange={changeTab}
+      {actions}
       autofocusHeading
     />
   {:else}
     {#if page.url.searchParams.get('from')}
-      <nav class="detail-actions inspect-actions" aria-label="System actions">
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves Find's page -->
-        <a
-          class="secondary-button"
-          href={backHref}
-          onclick={(event) => followExplore(event, backHref)}>{backLabel}</a
-        >
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      <nav class="system-actions" aria-label="System actions">
+        {@render back()}
       </nav>
     {/if}
     <SystemLookUp asked={rawSystem || null} />
@@ -180,30 +175,28 @@
 </main>
 
 <style>
-  .inspect-actions {
-    justify-content: space-between;
-    margin: 0 0 1rem;
+  .inspect-page {
+    max-width: 100rem;
   }
-
-  .inspect-actions-end {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
+  .system-actions {
+    gap: 0.5rem;
   }
-
-  @media (max-width: 700px) {
-    /* Two short rows, so that the system's name is on the first screen. */
-    .inspect-actions > a {
-      flex: 0 1 auto;
-    }
-
-    .inspect-actions-end {
+  @media (max-width: 640px) {
+    .system-actions {
+      display: grid;
       flex: 1 1 100%;
-      gap: 0.5rem;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0.4rem;
     }
-
-    .inspect-actions-end a {
-      flex: 1 1 0;
+    .system-actions :global(.kit-key:not(.main)) {
+      padding: 0.3rem 0.45rem;
+      font-size: 0.75rem;
+      white-space: normal;
+    }
+    /* What comes next is the first thing under the thumb. */
+    .system-actions :global(.main) {
+      grid-row: 1;
+      grid-column: 1 / -1;
     }
   }
 </style>

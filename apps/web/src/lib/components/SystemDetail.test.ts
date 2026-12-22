@@ -432,9 +432,11 @@ describe('shared system detail', () => {
     expect(detailValue('Bodies')).toBe('3');
     expect(detailValue('Stations')).toBe('1');
     expect(detailValue('Updated')).not.toBeNull();
-    // The economies lead the Overview; no placeholder rows remain.
+    // The facts that decide lead the Overview, then the economies; no
+    // placeholder rows remain.
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
-    expect(overview.firstElementChild).toHaveClass('system-economies');
+    expect(overview.children[0]).toHaveAttribute('data-system-glance');
+    expect(overview.children[1]).toHaveClass('system-economies');
     expect(overview).not.toHaveTextContent('Not integrated yet');
     expect(
       screen.queryByText('Development fit', { selector: 'dt' }),
@@ -1003,7 +1005,7 @@ describe('shared system detail', () => {
     });
     expect(within(guessed).getAllByRole('listitem')).toHaveLength(1);
     expect(guessed).toHaveTextContent(
-      'Body without parent — placed by its distance from the arrival point',
+      'Body without parent: placed by its distance from the arrival point',
     );
     const onMap = mapBody(container, '12');
     expect(onMap).toHaveClass('sm-guessed');

@@ -304,7 +304,7 @@ describe('Inspect tab URL state', () => {
 });
 
 describe('Inspect Explore navigation', () => {
-  it('places the action row above the system card', async () => {
+  it('places the action row above what the system page says', async () => {
     render(InspectPageTestHost);
     const actions = screen.getByRole('navigation', { name: 'System actions' });
     const card = await waitFor(() => {
@@ -317,10 +317,18 @@ describe('Inspect Explore navigation', () => {
       [...actions.querySelectorAll('a')].map((link) =>
         link.textContent?.trim(),
       ),
-    ).toEqual(['Back to Find', 'Search near this system', 'Continue to Plan']);
-    expect(
-      actions.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    ).toEqual([
+      'Back to Find',
+      'Search near this system',
+      'Show on map',
+      'Continue to Plan',
+    ]);
+    expect(screen.getByRole('link', { name: 'Show on map' })).toHaveAttribute(
+      'href',
+      `/map?system=${inspectedId}`,
+    );
+    // There from the start, in the header, before anything is known of it.
+    expect(card.querySelector('header')).toContainElement(actions);
   });
 
   it('Search near this system keeps the search, centred on and selecting this system', async () => {

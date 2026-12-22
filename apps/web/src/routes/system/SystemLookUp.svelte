@@ -111,17 +111,18 @@
   });
 </script>
 
-<section class="system-detail look-up" aria-labelledby="look-up-title">
-  <p class="eyebrow">System</p>
-  <h1 id="look-up-title">
-    {asked ? 'We couldn’t find that system.' : 'Look up a system'}
-  </h1>
-  <p class="state-copy" id="look-up-hint">
-    {asked
-      ? 'Search for it by name.'
-      : 'See its bodies, its stations and which economies suit it.'}
-  </p>
-  <div class="look-up-search">
+<div class="look-up">
+  <header>
+    <h1 id="look-up-title">
+      {asked ? 'We couldn’t find that system.' : 'Look up a system'}
+    </h1>
+    <p id="look-up-hint">
+      {asked
+        ? 'Search for it by name.'
+        : 'See its bodies, its stations and which economies suit it.'}
+    </p>
+  </header>
+  <section class="kit-panel look-up-search" aria-labelledby="look-up-title">
     <ReferenceSystemCombobox
       bind:this={search}
       bind:selected={picked}
@@ -129,83 +130,124 @@
       label="System name"
       describedBy={asked ? 'look-up-title look-up-hint' : 'look-up-hint'}
     />
-  </div>
-  {#if asked}
-    <p class="look-up-asked">You asked for: <code>{asked}</code></p>
+    {#if asked}
+      <p class="look-up-asked">You asked for: <code>{asked}</code></p>
+    {/if}
+    <p class="look-up-explore">
+      Don’t have a system in mind?
+      <a href={resolve(findHome())}>Find systems by what you need</a>
+    </p>
+  </section>
+
+  {#if lists.length > 0}
+    <div class="look-up-lists">
+      {#each lists as list (list.key)}
+        <section class="kit-panel" aria-labelledby={`look-up-${list.key}`}>
+          <h2 id={`look-up-${list.key}`}>{list.title}</h2>
+          <ul>
+            {#each list.picks as pick (pick.id64)}
+              <li>
+                <a
+                  class="look-up-pick cut-key"
+                  href={resolve(`/system?system=${pick.id64}`)}>{pick.name}</a
+                >
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/each}
+    </div>
   {/if}
-
-  {#each lists as list (list.key)}
-    <section aria-labelledby={`look-up-${list.key}`}>
-      <h2 id={`look-up-${list.key}`}>{list.title}</h2>
-      <ul>
-        {#each list.picks as pick (pick.id64)}
-          <li>
-            <a
-              class="look-up-pick"
-              href={resolve(`/system?system=${pick.id64}`)}>{pick.name}</a
-            >
-          </li>
-        {/each}
-      </ul>
-    </section>
-  {/each}
-
-  <p class="look-up-explore">
-    Don’t have a system in mind?
-    <a href={resolve(findHome())}>Find systems by what you need</a>
-  </p>
-</section>
+</div>
 
 <style>
-  #look-up-hint {
-    margin: 0.5rem 0 0;
+  header {
+    padding: 0.9rem 0.35rem;
   }
-  .look-up-search {
-    max-width: 32rem;
-    margin-top: 1rem;
-  }
-  .look-up-asked {
-    margin: 0.75rem 0 0;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    overflow-wrap: anywhere;
-  }
-  .look-up section {
-    margin-top: 1.5rem;
-  }
-  h2 {
-    margin: 0 0 0.6rem;
-    font-size: 1rem;
-  }
-  ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  h1 {
     margin: 0;
-    padding: 0;
-    list-style: none;
+    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+    line-height: 1.1;
   }
-  .look-up-pick {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.5rem;
-    padding: 0.4rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-sunken);
-    overflow-wrap: anywhere;
+  #look-up-hint {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
   }
-  .look-up-pick:hover {
-    border-color: var(--line-strong);
+  /* The search is what the page is for: a large box on a line of its own. */
+  .look-up-search {
+    display: grid;
+    gap: 0.9rem;
+    padding: 1.3rem 1.4rem;
   }
+  .look-up-search > :global(.reference-system) {
+    max-width: 46rem;
+  }
+  .look-up-search :global(input) {
+    min-height: 3.4rem;
+    padding-inline: 1.1rem;
+    font-size: 1.15rem;
+  }
+  .look-up-asked,
   .look-up-explore {
-    margin: 1.75rem 0 0;
+    margin: 0;
     color: var(--text-muted);
     font-size: 0.875rem;
+    overflow-wrap: anywhere;
   }
   .look-up-explore a {
     color: var(--neon-hi);
     text-decoration: underline;
     text-underline-offset: 0.2em;
+  }
+  .look-up-lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    align-items: start;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+  .look-up-lists section {
+    padding: 0.9rem 1rem 1rem;
+  }
+  h2 {
+    margin: 0 0 0.7rem;
+    font-size: 1.25rem;
+    line-height: 1.15;
+  }
+  ul {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .look-up-pick {
+    display: flex;
+    align-items: center;
+    min-height: 2.6rem;
+    padding: 0.4rem 0.9rem;
+    border: 1.5px solid var(--key-line);
+    border-radius: var(--radius-key);
+    background: var(--row-face);
+    background-origin: border-box;
+    box-shadow: var(--shadow-key);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition:
+      border-color 0.16s var(--ease),
+      transform 0.16s var(--ease);
+  }
+  .look-up-pick:is(:hover, :focus-visible) {
+    border-color: var(--key-line-lit);
+    transform: var(--key-lift);
+  }
+  .look-up-pick:active {
+    transform: var(--key-sink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .look-up-pick {
+      transition: none;
+    }
   }
 </style>
