@@ -7,12 +7,24 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
+import type {
+  PlanBodiesV1,
+  PlanCargoV1,
+  PlanEvaluationV1,
+  PlanFacilityV1,
+} from '$lib/api';
+import type { HaulSite } from '$lib/api/client';
+import {
+  TWO_SITE_SYSTEM,
+  realSites,
+} from '$lib/features/haul/__fixtures__/real-sites';
+import recorded from '../../../../cypress/fixtures/journeys/plan-catalogue.json';
 import SummaryPane from './SummaryPane.svelte';
 import { compactPlanFixture } from './__fixtures__/compact-plan';
 import realPlan from './__fixtures__/plan-propose-real.json';
 import realCheck from './__fixtures__/plan-stats-real.json';
 import changedPlans from './__fixtures__/plan-attention-real.json';
+import evaluated from './__fixtures__/plan-evaluate-real.json';
 import { resolvePlanLocations } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 
@@ -618,6 +630,188 @@ describe('building now', () => {
 
   it('can be read with assistive technology', async () => {
     building();
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
+  });
+});
+
+// What the builds unlock and the haul, under System stats: the real plan,
+// Plan's check of it (its cargo from plan-evaluate-real.json, the same
+// plan's evaluate answer), the catalogue as Plan's route answers it
+// (recorded for the journeys, with the unlocks of #307), and EDDI's two real
+// construction-site lists on two real sites (Haul's real-sites fixture).
+describe('system unlocks and the haul', () => {
+  const [newer, older] = realSites().filter(
+    (site) => site.system_id64 === TWO_SITE_SYSTEM,
+  );
+  /** The two real sites, said to be two steps being built (13 and 14). */
+  const linked = {
+    [String(newer.market_id)]: 'site-13',
+    [String(older.market_id)]: 'site-14',
+  };
+
+  function withCargo(): PlanEvaluationV1 {
+    return {
+      ...realEvaluation(),
+      cargo: structuredClone(evaluated.answer.cargo) as PlanCargoV1,
+    };
+  }
+
+  function extras(
+    view: 'now' | 'after_plan',
+    options: Partial<{
+      model: PlannerModel;
+      evaluation: PlanEvaluationV1 | null;
+      stale: boolean;
+      realSites: HaulSite[] | null;
+      joined: Record<string, string>;
+    }> = {},
+  ) {
+    const rendered = render(SummaryPane, {
+      model: realModel,
+      bodies: realBodies,
+      facilities: recorded.facilities as PlanFacilityV1[],
+      locations: resolvePlanLocations(realBodies),
+      evaluation: withCargo(),
+      view,
+      error: '',
+      pending: false,
+      stale: false,
+      onsite: vi.fn(),
+      onbody: vi.fn(),
+      systemName: realPlan.system_name,
+      ...options,
+    });
+    return {
+      ...rendered,
+      unlocks: () =>
+        within(screen.getByRole('list', { name: 'System unlocks' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent?.trim()),
+      haul: (row: 'left' | 'building') =>
+        rendered.container.querySelector<HTMLElement>(
+          `[data-summary-haul="${row}"]`,
+        ),
+    };
+  }
+
+  /** A row's name and its words, with the spacing made single. */
+  function words(row: HTMLElement | null) {
+    return [
+      row?.querySelector('dt')?.textContent?.trim(),
+      row?.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ];
+  }
+
+  it('lists what the builds counted after the plan unlock, under the stats and before Needs attention', () => {
+    const { unlocks, haul } = extras('after_plan');
+    const heading = screen.getByRole('heading', { name: 'System unlocks' });
+    const stats = screen.getByRole('heading', { name: 'System stats' });
+    const attention = screen.getByRole('heading', { name: /^Needs attention/ });
+    expect(
+      stats.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.compareDocumentPosition(attention) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(unlocks()).toEqual([
+      'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
+      'Tourist Installations',
+      'Tourist Settlements',
+      'Exploration Hub',
+      'Crew Lounge at non-Civilian Tier 1 ports',
+      'Commodities at Pirate, Scientific or Military Outposts',
+      'Outpost Hub',
+      'Scientific Installations',
+      'Industrial Hub',
+    ]);
+    expect(screen.getByRole('heading', { name: 'Haul' })).toBeVisible();
+    expect(words(haul('left'))).toEqual([
+      'Still to haul',
+      'about 715,807 t (estimate) for 24 planned builds',
+    ]);
+    // No real site is linked to a step, so nothing is said of one.
+    expect(haul('building')).toBeNull();
+  });
+
+  it('follows the view: the finished builds now, and the haul only after the plan', async () => {
+    const { unlocks, haul, rerender } = extras('after_plan');
+    await rerender({ view: 'now' });
+    expect(unlocks()).toEqual([
+      'Outfitting at non-Military Outposts and non-Industrial Tier 1 surface ports',
+      'Tourist Settlements',
+      'Exploration Hub',
+    ]);
+    expect(words(haul('left'))).toEqual([
+      'Still to haul',
+      'counted for “After the plan” only',
+    ]);
+  });
+
+  it('says so when nothing counted unlocks anything', () => {
+    const model = {
+      ...realModel,
+      sites: realModel.sites.map((site) => ({
+        ...site,
+        status: 'planned' as const,
+      })),
+    };
+    const { container } = extras('now', { model });
+    expect(screen.queryByRole('list', { name: 'System unlocks' })).toBeNull();
+    expect(container.querySelector('[data-summary-unlocks]')).toHaveTextContent(
+      /^Nothing unlocked yet\.$/,
+    );
+  });
+
+  it('says how far along the linked real sites are, from Haul, in either view', async () => {
+    const { haul, rerender } = extras('after_plan', {
+      realSites: [newer, older],
+      joined: linked,
+    });
+    expect(words(haul('building'))).toEqual([
+      'Being built',
+      '2 builds, 57% delivered on average',
+    ]);
+    await rerender({ view: 'now' });
+    expect(words(haul('building'))).toEqual([
+      'Being built',
+      '2 builds, 57% delivered on average',
+    ]);
+    // Without a link, or for a visitor, nothing is said of them.
+    await rerender({ joined: {} });
+    expect(haul('building')).toBeNull();
+    await rerender({ joined: linked, realSites: null });
+    expect(haul('building')).toBeNull();
+  });
+
+  it('greys the haul while a newer check is awaited, and not the unlocks, which are the plan itself', () => {
+    const { haul } = extras('after_plan', { stale: true });
+    expect(haul('left')!.closest('.stale')).not.toBeNull();
+    expect(
+      screen.getByRole('list', { name: 'System unlocks' }).closest('.stale'),
+    ).toBeNull();
+  });
+
+  it('leaves the haul out when the check sends no cargo and no real site is linked', () => {
+    const answer = withCargo();
+    delete answer.cargo;
+    const { haul } = extras('after_plan', { evaluation: answer });
+    expect(haul('left')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Haul' })).toBeNull();
+    // The unlocks are the plan's own, so they are still shown.
+    expect(screen.getByRole('list', { name: 'System unlocks' })).toBeVisible();
+  });
+
+  it('is not shown for a plan with no builds', () => {
+    beforeAnyResult(0);
+    expect(
+      screen.queryByRole('heading', { name: 'System unlocks' }),
+    ).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Haul' })).toBeNull();
+  });
+
+  it('can be read with assistive technology', async () => {
+    extras('after_plan', { realSites: [newer, older], joined: linked });
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
   });
 });

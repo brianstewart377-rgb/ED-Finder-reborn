@@ -337,3 +337,28 @@ it(
   },
   HEAVY,
 );
+
+it(
+  "shows in the Summary's haul how far along the real sites linked to steps are",
+  async () => {
+    // Both real sites said to be steps being built, in this browser, as
+    // "Docked? Build it" or Your sites keeps it; neither step has its name.
+    const building = model.sites.filter((site) => site.status === 'building');
+    localStorage.setItem(
+      'edfinder.plan.joined-sites',
+      JSON.stringify({
+        [String(sites[0].market_id)]: building[0].site_id,
+        [String(sites[1].market_id)]: building[1].site_id,
+      }),
+    );
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await screen.findByRole('button', { name: 'Your sites (2)' });
+    // EDDI's two lists: 90% and 24% delivered.
+    expect(
+      document.querySelector(
+        '[data-plan-summary] [data-summary-haul="building"] dd',
+      ),
+    ).toHaveTextContent(/^2 builds, 57% delivered on average$/);
+  },
+  HEAVY,
+);
