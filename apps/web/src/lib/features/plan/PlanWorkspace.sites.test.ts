@@ -111,6 +111,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   queryClient.clear();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -217,11 +218,19 @@ it(
       b.read_at.localeCompare(a.read_at),
     );
     await fireEvent.click(screen.getByRole('tab', { name: /Build order/ }));
-    const open = await screen.findByTestId(`plan-docked-${step.site_id}`);
     // Haul has read sites here that are no step yet: the page says so.
-    expect(screen.getByTestId('plan-docked-notice')).toHaveTextContent(
+    expect(await screen.findByTestId('plan-docked-notice')).toHaveTextContent(
       newest.site_name ?? '',
     );
+    // The step's card has the button; the row has none.
+    expect(screen.queryByTestId(`plan-docked-${step.site_id}`)).toBeNull();
+    await fireEvent.click(
+      document
+        .getElementById(`plan-step-${step.site_id}`)!
+        .querySelector<HTMLElement>('[data-step-open]')!,
+    );
+    const open = await screen.findByTestId(`plan-docked-${step.site_id}`);
+    expect(open.closest('[data-plan-site-card]')).not.toBeNull();
     await fireEvent.click(open);
     const box = screen.getByTestId('plan-docked-box');
     const first = within(box).getAllByRole('radio')[0] as HTMLInputElement;
@@ -244,6 +253,9 @@ it(
       await screen.findByTestId(`plan-real-site-${step.site_id}`),
     ).toHaveTextContent('In game:');
     expect(screen.queryByTestId(`plan-docked-${step.site_id}`)).toBeNull();
+    expect(screen.getByTestId('plan-card-real-site')).toHaveTextContent(
+      newest.site_name ?? '',
+    );
 
     // Your sites says the same, at once, and can undo it.
     await fireEvent.click(
@@ -260,6 +272,58 @@ it(
       expect(
         JSON.parse(localStorage.getItem('edfinder.plan.joined-sites') ?? '{}'),
       ).toEqual({}),
+    );
+  },
+  HEAVY,
+);
+
+it.each([1568, 390])(
+  'has "Docked? Build it" one press from a build just added: its tile opens its card, at %i px',
+  async (width) => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) =>
+        Object.assign(new EventTarget(), {
+          matches:
+            width >= Number(/min-width:\s*(\d+)px/u.exec(query)?.[1] ?? 0),
+          media: query,
+        }),
+      ),
+    );
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await waitFor(() =>
+      expect(document.querySelector('[data-plan-body]')).not.toBeNull(),
+    );
+    const tiles = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].map(
+        (tile) => tile.dataset.planTile!,
+      );
+    const before = new Set(tiles());
+    await fireEvent.click(
+      document.querySelector('[data-plan-body] .add-build:not(:disabled)')!,
+    );
+    await fireEvent.click(
+      document.querySelector(
+        '.facility-picker-dialog [data-facility-id="orbital_outpost_civilian"]',
+      )!,
+    );
+    await fireEvent.click(document.querySelector('[data-add-to-plan]')!);
+    const [added] = tiles().filter((id) => !before.has(id));
+    expect(added).toBeTruthy();
+    await fireEvent.click(
+      document.querySelector(`[data-plan-tile="${added}"]`)!,
+    );
+    const card = document.querySelector<HTMLElement>(
+      `[data-plan-site-card="${added}"]`,
+    )!;
+    // Haul knows the member's sites once it has answered.
+    const button = await within(card).findByRole('button', {
+      name: 'Docked? Build it',
+    });
+    expect(button).toBeVisible();
+    await fireEvent.click(button);
+    expect(within(card).getByTestId('plan-docked-box')).toHaveTextContent(
+      'Have you placed step 51',
     );
   },
   HEAVY,

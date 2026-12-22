@@ -11,7 +11,7 @@
   import type { CheckPlan } from './auto-order';
   import BuildOrder from './BuildOrder.svelte';
   import { resolvePlanLocations } from './locations';
-  import { moveSiteTo, updateSite, type PlannerModel } from './model';
+  import { moveSiteTo, type PlannerModel } from './model';
 
   let {
     initial,
@@ -58,9 +58,6 @@
     model = moveSiteTo(model, id, toIndex);
     checked = answerFor(model);
     return true;
-  }}
-  onupdate={(id, patch) => {
-    model = updateSite(model, id, patch);
   }}
   {checkPlan}
   onrearrange={(next) => {

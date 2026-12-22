@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Docked? Build it": the box that opens under a step of the plan when the
+  // "Docked? Build it": the box that opens at the foot of a build's card when the
   // member says they have placed that step in the game.
   //
   // The game never says what kind of facility a construction site is, or
@@ -37,7 +37,7 @@
     step: PlannerSite;
     /** The step's place in the plan, counted from 0. */
     index: number;
-    /** The step as the build order names it. */
+    /** The step as its card names it. */
     label: string;
     /** The member's real sites in this system. */
     sites: readonly HaulSite[];

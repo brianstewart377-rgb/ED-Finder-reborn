@@ -667,6 +667,7 @@ it(
     // "Docked? Build it": the link, and the step being built under the
     // site's name, are one step to undo.
     await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await openCard(step.site_id);
     await fireEvent.click(
       await screen.findByTestId(`plan-docked-${step.site_id}`),
     );
