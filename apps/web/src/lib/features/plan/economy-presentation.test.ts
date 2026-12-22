@@ -212,7 +212,7 @@ describe('economy colours', () => {
 });
 
 describe('the strongest economy of a port', () => {
-  it('is the strongest one, and follows Now and After the plan', () => {
+  it('is the strongest one, and follows Built so far and Whole plan built', () => {
     expect(strongestEconomies(port('now', 'site-31').economies)).toEqual([
       'Extraction',
     ]);
@@ -222,7 +222,7 @@ describe('the strongest economy of a port', () => {
   });
 
   it('names every economy level with the strongest, in the engine order', () => {
-    // After the plan this port's High Tech and Industrial are both 140%.
+    // Whole plan built this port's High Tech and Industrial are both 140%.
     expect(strongestEconomies(port('after_plan', 'site-05').economies)).toEqual(
       ['HighTech', 'Industrial'],
     );

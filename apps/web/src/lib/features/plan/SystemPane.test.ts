@@ -967,7 +967,7 @@ describe('economies on the system layout', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  it("gives a port the square of its strongest economy in the Summary's view, and follows Now and After the plan", async () => {
+  it("gives a port the square of its strongest economy in the Summary's view, and follows Built so far and Whole plan built", async () => {
     const { rerender } = render(SystemPane, realProps({ view: 'now' }));
     expect(square(31)).toHaveAttribute('data-economy', 'Extraction');
     expect(square(31)).toHaveAttribute('title', 'Extraction economy');
@@ -1042,7 +1042,7 @@ describe('economies on the system layout', () => {
     // Under its own line, in its own row of the list.
     expect(bar.previousElementSibling).toBe(siteButton(31));
     expect(bar).toHaveAccessibleName(
-      'Economies after the plan: Tourism 290%, Extraction 185%, Industrial 140%, High Tech 40%, Agriculture 35%, Military 25%, Refinery 5%',
+      'Economies with the whole plan built: Tourism 290%, Extraction 185%, Industrial 140%, High Tech 40%, Agriculture 35%, Military 25%, Refinery 5%',
     );
     const total = 2.9 + 1.85 + 1.4 + 0.4 + 0.35 + 0.25 + 0.05;
     expect(segments(bar)).toEqual(
@@ -1081,7 +1081,7 @@ describe('economies on the system layout', () => {
     ).toEqual(ports('now', 'main'));
     expect(barFor(container, 'site-44')).toBeNull();
     expect(barFor(container, 'site-31')).toHaveAccessibleName(
-      /^Economies now: Extraction 180%, Industrial 140%/,
+      /^Economies built so far: Extraction 180%, Industrial 140%/,
     );
     await rerender(realProps({ view: 'after_plan' }));
     expect(barFor(container, 'site-44')).not.toBeNull();
@@ -1121,7 +1121,7 @@ describe('economies on the system layout', () => {
     const bar = barFor(container, 'site-31')!;
     expect(bar).toHaveAttribute('data-economy-chart', 'links');
     expect(bar).toHaveAccessibleName(
-      'Market links after the plan: Tourism — strong 2, weak 10; High Tech — strong 0, weak 8; Agriculture — strong 0, weak 7; Military — strong 0, weak 5; Extraction — strong 0, weak 1; Refinery — strong 0, weak 1',
+      'Market links with the whole plan built: Tourism — strong 2, weak 10; High Tech — strong 0, weak 8; Agriculture — strong 0, weak 7; Military — strong 0, weak 5; Extraction — strong 0, weak 1; Refinery — strong 0, weak 1',
     );
     // Tourism: 2 strong × 8 + 10 weak = 26 of 48.
     expect(segments(bar)[0]).toEqual([

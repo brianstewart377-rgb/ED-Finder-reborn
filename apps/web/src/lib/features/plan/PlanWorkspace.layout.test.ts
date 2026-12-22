@@ -102,10 +102,10 @@ function seed(plan: PlannerModel = model) {
 
 async function open(activeTab: PlanTab = 'system-layout') {
   render(PlanWorkspaceTestHost, { systemId: SYSTEM, activeTab });
-  await screen.findAllByRole('tab', { name: 'System layout' });
-  // Plan's check has answered: the build order tab counts the blocked steps.
+  await screen.findAllByRole('region', { name: 'System layout' });
+  // Plan's check has answered: the Build order button counts the blocked steps.
   await vi.waitFor(() =>
-    expect(document.getElementById('plan-tab-build-order')).toHaveTextContent(
+    expect(document.getElementById('plan-tool-order')).toHaveTextContent(
       '6 blocked',
     ),
   );
@@ -203,11 +203,11 @@ describe('where the card and the Summary go', () => {
       expect(cardColumn()).toContainElement(siteCard());
       // Left to right, and in the order Tab goes: the plan, the card, the
       // Summary with its points and Needs attention, saying which figures
-      // they are (Now / After the plan is chosen in the command bar).
+      // they are (Built so far / Whole plan built is chosen in the command bar).
       expect(cardColumn()!.nextElementSibling).toBe(aside());
       expect(aside()).toContainElement(summary());
       expect(summary()!.querySelector('[data-summary-view]')).toHaveTextContent(
-        'After the plan',
+        'Whole plan built',
       );
       expect(
         within(summary()!).getByRole('list', { name: 'Needs attention (6)' }),
@@ -247,7 +247,7 @@ describe('where the card and the Summary go', () => {
       expect(summaryPanel()).not.toBeVisible();
       expect(bar).toHaveAttribute('aria-expanded', 'false');
       expect(words(bar)).toBe(
-        'Summary Points after the plan: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
+        'Summary Points with the whole plan built: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
       );
 
       // Pressing it opens the Summary as a side panel, a section of it, and
@@ -286,7 +286,10 @@ describe('where the card and the Summary go', () => {
       // In the command bar, beside the two views, above the bodies: not a
       // row of its own. No Summary column at all.
       expect(bar.parentElement).toHaveAttribute('data-plan-command-bar');
-      expect(bar.previousElementSibling).toHaveAttribute('role', 'tablist');
+      expect(bar.previousElementSibling).toHaveAttribute(
+        'id',
+        'plan-tool-order',
+      );
       expect(aside()).toBeNull();
       expect(summaryPanel()).not.toBeVisible();
       expect(summaryPanel()).toContainElement(summary());
@@ -338,13 +341,13 @@ describe('where the card and the Summary go', () => {
       await fireEvent.click(
         within(document.querySelector<HTMLElement>('.plan-more')!).getByRole(
           'button',
-          { name: 'Now' },
+          { name: 'Built so far' },
         ),
       );
       const t3 = strip()!.querySelector('[data-plan-strip-balance="3"]')!;
       expect(t3).toHaveClass('short');
       expect(words(t3)).toBe('T3 \u221212 short');
-      expect(strip()).toHaveTextContent('Points now:');
+      expect(strip()).toHaveTextContent('Points built so far:');
     },
     HEAVY,
   );
@@ -368,10 +371,7 @@ describe('going to a site or a body from the Summary', () => {
       ).toHaveFocus();
       expect(tile('site-28')).toHaveAttribute('aria-pressed', 'true');
       expect(scrolled).toContain(tile('site-28'));
-      expect(document.getElementById('plan-tab-system-layout')).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      expect(screen.getByTestId('plan-panel-order')).not.toBeVisible();
       expect(screen.queryByRole('dialog')).toBeNull();
       // Why is still a button on the card.
       expect(
@@ -382,7 +382,7 @@ describe('going to a site or a body from the Summary', () => {
   );
 
   it(
-    'in Build order, brings the step into view instead, and stays there',
+    'with Build order open, brings the step into view instead, and the panel stays',
     async () => {
       windowWidth(1568);
       await open('build-order');
@@ -396,10 +396,7 @@ describe('going to a site or a body from the Summary', () => {
       await vi.waitFor(() => expect(scrolled).toContain(step));
       expect(siteCard()).toHaveAttribute('data-plan-site-card', 'site-48');
       expect(step).toHaveClass('selected');
-      expect(document.getElementById('plan-tab-build-order')).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
+      expect(screen.getByTestId('plan-panel-order')).toBeVisible();
     },
     HEAVY,
   );
@@ -521,19 +518,20 @@ describe('going to a site or a body from the Summary', () => {
 
 describe('the keyboard', () => {
   it(
-    'starts the planner with links past the header to the bodies and to the Summary',
+    'starts the planner with links past the header to the bodies, the build order and the Summary',
     async () => {
       windowWidth(1568);
       await open();
       const stops = tabStops();
       const main = document.querySelector('main')!;
-      const first = stops.filter((stop) => main.contains(stop)).slice(0, 2);
+      const first = stops.filter((stop) => main.contains(stop)).slice(0, 3);
       expect(first.map((link) => link.textContent)).toEqual([
         'Skip to bodies',
+        'Skip to build order',
         'Skip to Summary',
       ]);
 
-      await fireEvent.click(first[1]);
+      await fireEvent.click(first[2]);
       expect(screen.getByRole('heading', { name: 'Summary' })).toHaveFocus();
       await fireEvent.click(first[0]);
       expect(
@@ -544,17 +542,19 @@ describe('the keyboard', () => {
   );
 
   it(
-    'skips to the first step in Build order, and opens the Summary’s panel on a phone',
+    'opens Build order from its skip link, at the first step, and the Summary’s panel on a phone',
     async () => {
       windowWidth(390);
-      await open('build-order');
+      await open();
       const toOrder = screen.getByRole('link', { name: 'Skip to build order' });
       await fireEvent.click(toOrder);
+      expect(screen.getByTestId('plan-panel-order')).toBeVisible();
       expect(document.getElementById('plan-step-site-01')).toHaveFocus();
       await fireEvent.click(
         screen.getByRole('link', { name: 'Skip to Summary' }),
       );
       expect(summaryPanel()).toBeVisible();
+      expect(screen.getByTestId('plan-panel-order')).not.toBeVisible();
       expect(
         within(summaryPanel()).getByRole('heading', { name: 'Summary' }),
       ).toHaveFocus();

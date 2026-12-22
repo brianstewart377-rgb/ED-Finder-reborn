@@ -46,7 +46,6 @@ describe('build order rows', () => {
       onfilter: vi.fn(),
       onselectsite: vi.fn(),
       onmoveto: vi.fn(() => true),
-      onupdate: vi.fn(),
     });
   }
 
@@ -148,7 +147,6 @@ function renderReal(
     model: PlannerModel;
     cardSite: string | null;
     realSites: readonly HaulSite[] | null;
-    onlink: (siteId: string, marketId: number) => void;
     askingOffHaul: number | null;
   }> = {},
 ) {
@@ -166,7 +164,6 @@ function renderReal(
     selectedSite: null,
     filter: 'All',
     onfilter: vi.fn(),
-    onupdate: vi.fn(),
     ...props,
     onselectsite,
     onmoveto,
@@ -309,7 +306,7 @@ describe('build order points columns', () => {
   it('ends with the totals after the plan', async () => {
     const { container, rerender } = renderReal();
     expect(screen.getByTestId('build-order-total')).toHaveTextContent(
-      /^Total after the plan: T2 5 · T3 6$/,
+      /^Total with the whole plan built: T2 5 · T3 6$/,
     );
     expect(
       container.querySelector('[data-testid="build-order-total"] .negative'),
@@ -326,7 +323,7 @@ describe('a step being built', () => {
     const { container } = renderReal();
     // site-13, a Security Station being built: it has cost its Tier 2
     // point, and earns its Tier 3 point once finished (the catalogue's).
-    // The plan check counts that point in "After the plan" but not on the
+    // The plan check counts that point in "Whole plan built" but not on the
     // step, so its running totals stay as they are.
     expect(shownPoints('site-13')).toEqual(['−1', '+1', '−4', '6']);
     expect(tierCell('site-13', 3).querySelector('.later')).toHaveTextContent(
@@ -335,10 +332,10 @@ describe('a step being built', () => {
     expect(tierCell('site-13', 2).querySelector('.later')).toBeNull();
     expect(tierCell('site-13', 3)).toHaveAttribute(
       'title',
-      '+1 T3 when finished: counted in the total after the plan',
+      '+1 T3 when finished: counted in the total with the whole plan built',
     );
     expect(tierCell('site-13', 3)).toHaveTextContent(
-      'Earns 1 Tier 3 point when finished, counted in the total after the plan.',
+      'Earns 1 Tier 3 point when finished, counted in the total with the whole plan built.',
     );
     expect(row('site-13').querySelector('[data-step-later]')).toHaveTextContent(
       /^\+1 T3 when finished$/,
@@ -670,36 +667,52 @@ describe('build order drag and keyboard moves', () => {
     expect(onmoveto).toHaveBeenCalledExactlyOnceWith('site-50', 47);
   });
 
-  it('scrolls the page on while a step is held near the top or bottom of the window', async () => {
-    layOutRows();
+  it('scrolls the side panel it is in, not the page, while a step is held near its top or bottom', async () => {
+    // The panel from 0 to 700 px, its Close bar the top 60 px of it; the rows
+    // are the same 12 px each.
+    const boxes = layOutRows();
+    const rows = boxes.getMockImplementation()!;
+    const box = (top: number, bottom: number) =>
+      ({ top, bottom, height: bottom - top }) as DOMRect;
+    boxes.mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.plan-side-panel')) return box(0, 700);
+      if (this.matches('.plan-side-panel-bar')) return box(0, 60);
+      return rows.call(this);
+    });
     const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => {
       frames.push(frame);
       return frames.length;
     });
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    renderReal();
+    const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const { container } = renderReal();
+    const panel = document.createElement('aside');
+    panel.className = 'plan-side-panel';
+    panel.innerHTML = '<div class="plan-side-panel-bar"></div>';
+    container.append(panel);
+    panel.append(document.getElementById('plan-build-order')!);
+    panel.scrollTop = 200;
     await fireEvent.pointerDown(grip('site-17'), {
       ...pointer,
       button: 0,
       clientY: middleOf(16),
     });
     frames.shift()!(0);
-    expect(scrollBy).not.toHaveBeenCalled();
-    await fireEvent.pointerMove(grip('site-17'), {
-      ...pointer,
-      clientY: window.innerHeight - 4,
-    });
+    expect(panel.scrollTop).toBe(200);
+    // 4 px from the panel's foot.
+    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 696 });
     frames.shift()!(0);
-    expect(scrollBy).toHaveBeenLastCalledWith(0, 11);
-    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 8 });
+    expect(panel.scrollTop).toBe(211);
+    // Just under its Close bar, which covers the rows above it.
+    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 68 });
     frames.shift()!(0);
-    expect(scrollBy).toHaveBeenLastCalledWith(0, -10);
+    expect(panel.scrollTop).toBe(201);
     await fireEvent.pointerUp(grip('site-17'), pointer);
-    // Once dropped it stops.
+    // Once dropped it stops, and the page behind never moved.
     frames.shift()?.(0);
-    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(panel.scrollTop).toBe(201);
+    expect(page).not.toHaveBeenCalled();
   });
 
   it('drags with a finger too', async () => {
@@ -879,14 +892,14 @@ describe('a row as lean as Raven Colonial’s Order list', () => {
   );
   const here: HaulSite = { ...newer, system_id64: realBodies.system_id64 };
 
-  it('holds the handle, step, state, name with what and where, the result and the figures, and nothing more to press than "Docked? Build it"', () => {
-    const { container } = renderReal({ realSites: [here], onlink: vi.fn() });
+  it('holds the handle, step, state, name with what and where, the result and the figures, and nothing more to press', () => {
+    const { container } = renderReal({ realSites: [here] });
     const planned = row('site-17');
     expect(
       [...planned.querySelectorAll('button')].map((button) =>
         button.getAttribute('aria-label'),
       ),
-    ).toEqual(['Reorder Tourism T2 L', null, 'Docked? Build it: Tourism T2 L']);
+    ).toEqual(['Reorder Tourism T2 L', null]);
     expect(planned.querySelector('.step-number')).toHaveTextContent(/^17$/);
     expect(planned.querySelector('.step-state')).toHaveTextContent('Planned');
     expect(planned.querySelector('h3 button')).toHaveTextContent(
@@ -897,22 +910,24 @@ describe('a row as lean as Raven Colonial’s Order list', () => {
     );
     expect(planned.querySelector('.evaluation-value')).toHaveTextContent('OK');
     expect(shownPoints('site-17')).toEqual(['−1', '+2', '2', '−7']);
-    // "Docked? Build it" is last, after the figures.
+    // The row's end, for how far along a real site is, comes after the
+    // figures, and is empty for a step that is no real site yet.
     const end = planned.querySelector('.step-end')!;
-    expect(end.querySelector('.docked-open')).not.toBeNull();
+    expect(end).toBeEmptyDOMElement();
     expect(
       planned.querySelector('.step-points')!.compareDocumentPosition(end) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(end.nextElementSibling).toBeNull();
-    // Down the whole list, each row has only its handle, its name and that
-    // link to press: no Why?, Edit, Move up or Move down, and no form.
+    // Down the whole list, each row has only its handle and its name to
+    // press: no "Docked? Build it" (it is on the build's card), Why?, Edit,
+    // Move up or Move down, and no form.
     for (const item of container.querySelectorAll<HTMLElement>(
       'li[data-plan-site]',
     ))
       for (const button of item.querySelectorAll('button'))
         expect(
-          button.matches('[data-step-grip], [data-step-open], .docked-open'),
+          button.matches('[data-step-grip], [data-step-open]'),
           `${item.dataset.planSite}: ${button.textContent}`,
         ).toBe(true);
     expect(
@@ -954,8 +969,8 @@ describe('a row as lean as Raven Colonial’s Order list', () => {
     expect(screen.getByTestId('card-open')).toHaveTextContent('site-13');
   });
 
-  it('has no accessibility problems, with "Docked? Build it" on the rows and a step’s Move up and Move down shown', async () => {
-    renderReal({ realSites: [here], onlink: vi.fn(), cardSite: 'site-17' });
+  it('has no accessibility problems, with a site not in the plan yet and a step’s Move up and Move down shown', async () => {
+    renderReal({ realSites: [here], cardSite: 'site-17' });
     await fireEvent.click(grip('site-26'));
     // On the page the build order is inside the page's landmarks.
     expect(
@@ -966,7 +981,7 @@ describe('a row as lean as Raven Colonial’s Order list', () => {
   }, 30_000);
 });
 
-describe('"Docked? Build it": saying on a step which real site it is', () => {
+describe('the member’s real sites here', () => {
   // EDDI's two real construction-site lists, on the two real orbital sites of
   // one system: the newer reading first.
   const [newer, older] = realSites().filter(
@@ -978,11 +993,9 @@ describe('"Docked? Build it": saying on a step which real site it is', () => {
     {
       joined = {},
       change = () => {},
-      onlook,
     }: {
       joined?: Record<string, string>;
       change?: (fixture: ReturnType<typeof compactPlanFixture>) => void;
-      onlook?: () => void;
     } = {},
   ) {
     const fixture = compactPlanFixture(2, 3);
@@ -991,8 +1004,6 @@ describe('"Docked? Build it": saying on a step which real site it is', () => {
       site.slot_kind = 'orbital';
     });
     change(fixture);
-    const onupdate = vi.fn();
-    const onlink = vi.fn();
     render(BuildOrder, {
       model: fixture.model,
       facilities: fixture.facilities,
@@ -1007,64 +1018,11 @@ describe('"Docked? Build it": saying on a step which real site it is', () => {
       onfilter: vi.fn(),
       onselectsite: vi.fn(),
       onmoveto: vi.fn(),
-      onupdate,
       realSites: realSitesHere,
       joined,
-      onlink,
-      onlook,
     });
-    return { fixture, onupdate, onlink };
+    return { fixture };
   }
-  const opener = (siteId: string) =>
-    screen.getByTestId(`plan-docked-${siteId}`);
-
-  it('is on every planned step for a member, on a step being built only when Haul has a site it could be, and a visitor has none', () => {
-    const { fixture } = renderWith([newer, older], {
-      change: (made) => {
-        made.model.sites[1].status = 'building';
-        made.model.sites[2].status = 'complete';
-      },
-    });
-    const [first, second, third] = fixture.model.sites;
-    for (const site of [first, second]) {
-      const button = opener(site.site_id);
-      expect(button).toHaveTextContent('Docked? Build it');
-      expect(button).toHaveAttribute('aria-expanded', 'false');
-      // A quiet link at the row's end, after the figures.
-      expect(button.closest('.step-end')).not.toBeNull();
-      expect(button.closest('.step-site')).toBeNull();
-      expect(button.closest('li')).toHaveAttribute(
-        'data-plan-site',
-        site.site_id,
-      );
-    }
-    // A finished step has nothing to start.
-    expect(screen.queryByTestId(`plan-docked-${third.site_id}`)).toBeNull();
-    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
-    cleanup();
-    // With no site of the member's here, only the planned steps have it.
-    const none = renderWith([], {
-      change: (made) => {
-        made.model.sites[1].status = 'building';
-      },
-    });
-    expect(opener(none.fixture.model.sites[0].site_id)).toBeTruthy();
-    expect(
-      screen.queryByTestId(
-        `plan-docked-${none.fixture.model.sites[1].site_id}`,
-      ),
-    ).toBeNull();
-    cleanup();
-    // Not signed in, or the sites not known yet: no button at all.
-    const visitor = renderWith(null);
-    expect(
-      screen.queryByTestId(
-        `plan-docked-${visitor.fixture.model.sites[0].site_id}`,
-      ),
-    ).toBeNull();
-    expect(screen.queryByTestId('plan-docked-notice')).toBeNull();
-  });
-
   it('says once, above the steps, which sites being built here are not in the plan yet', () => {
     renderWith([newer, older]);
     const notice = screen.getByTestId('plan-docked-notice');
@@ -1073,7 +1031,9 @@ describe('"Docked? Build it": saying on a step which real site it is', () => {
     );
     expect(notice).toHaveTextContent(newer.site_name ?? '');
     expect(notice).toHaveTextContent(older.site_name ?? '');
-    expect(notice).toHaveTextContent('press “Docked? Build it”');
+    expect(notice).toHaveTextContent(
+      'Press the name of the build it is, then “Docked? Build it” at the foot of its card.',
+    );
     // Above the list, not in any step.
     expect(notice.closest('li')).toBeNull();
     cleanup();
@@ -1097,117 +1057,35 @@ describe('"Docked? Build it": saying on a step which real site it is', () => {
     expect(screen.queryByTestId('plan-docked-notice')).toBeNull();
   });
 
-  it('opens under its step, offers the site docked at last first, and links it on "Yes, this is it"', async () => {
-    const { fixture, onupdate, onlink } = renderWith([older, newer]);
-    const step = fixture.model.sites[1];
-    await fireEvent.click(opener(step.site_id));
-    const box = screen.getByTestId('plan-docked-box');
-    expect(box.closest('li')).toHaveAttribute('data-plan-site', step.site_id);
-    expect(opener(step.site_id)).toHaveAttribute('aria-expanded', 'true');
-    expect(box).toHaveTextContent('Have you placed step 2');
-    const choices = within(box).getAllByRole('radio') as HTMLInputElement[];
-    expect(choices.map((choice) => Number(choice.value))).toEqual([
-      newer.market_id,
-      older.market_id,
-    ]);
-    // The newest is chosen already, and the hand is on it.
-    expect(choices[0].checked).toBe(true);
-    await vi.waitFor(() => expect(choices[0]).toHaveFocus());
-    // Nothing is linked by opening it.
-    expect(onlink).not.toHaveBeenCalled();
-    expect(onupdate).not.toHaveBeenCalled();
-    await fireEvent.click(within(box).getByTestId('plan-docked-yes'));
-    expect(onlink).toHaveBeenCalledTimes(1);
-    expect(onlink).toHaveBeenCalledWith(step.site_id, newer.market_id);
-    // The step is now being built, and has the game's name for it.
-    expect(onupdate).toHaveBeenCalledWith(step.site_id, {
-      status: 'building',
-      name: newer.site_name,
-    });
-    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
-  });
-
-  it("links the other site when the member picks it, and keeps the step's own name when asked", async () => {
-    const { fixture, onupdate, onlink } = renderWith([older, newer]);
-    const step = fixture.model.sites[2];
-    await fireEvent.click(opener(step.site_id));
-    await fireEvent.click(
-      screen.getByTestId(`plan-docked-site-${older.market_id}`),
-    );
-    await fireEvent.click(screen.getByTestId('plan-docked-rename'));
-    await fireEvent.click(screen.getByTestId('plan-docked-yes'));
-    expect(onlink).toHaveBeenCalledWith(step.site_id, older.market_id);
-    expect(onupdate).toHaveBeenCalledWith(step.site_id, {
-      status: 'building',
-    });
-  });
-
-  it('is left alone by Cancel and by Escape, and the hand goes back to the button', async () => {
-    const { fixture, onupdate, onlink } = renderWith([newer]);
-    const step = fixture.model.sites[0];
-    await fireEvent.click(opener(step.site_id));
-    await fireEvent.click(screen.getByTestId('plan-docked-no'));
-    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
-    await vi.waitFor(() => expect(opener(step.site_id)).toHaveFocus());
-    await fireEvent.click(opener(step.site_id));
-    await fireEvent.keyDown(screen.getByTestId('plan-docked-yes'), {
-      key: 'Escape',
-    });
-    expect(screen.queryByTestId('plan-docked-box')).toBeNull();
-    expect(onlink).not.toHaveBeenCalled();
-    expect(onupdate).not.toHaveBeenCalled();
-  });
-
-  it('says what to do when Haul has no site for the step, and can look again', async () => {
-    const onlook = vi.fn();
-    // The only site here is in orbit, and the step is on the surface.
-    const { fixture, onlink } = renderWith([newer], {
-      onlook,
+  it('has "Docked? Build it" on no row, whatever the step’s status: it is on the build’s card', () => {
+    renderWith([newer, older], {
       change: (made) => {
-        made.model.sites[1].slot_kind = 'surface';
+        made.model.sites[1].status = 'building';
+        made.model.sites[2].status = 'complete';
       },
     });
-    const step = fixture.model.sites[1];
-    await fireEvent.click(opener(step.site_id));
-    const box = screen.getByTestId('plan-docked-box');
-    expect(box).toHaveTextContent(
-      'Haul has no construction site of yours in this system that is not already a step of the plan.',
-    );
-    expect(box).toHaveTextContent(
-      '1 other site here is in orbit, and this step is on the surface, so it cannot be this step.',
-    );
-    expect(box).toHaveTextContent('Dock at the site with EDMC running');
-    expect(within(box).queryByTestId('plan-docked-yes')).toBeNull();
-    await fireEvent.click(within(box).getByTestId('plan-docked-look'));
-    expect(onlook).toHaveBeenCalledTimes(1);
-    expect(onlink).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('li[data-plan-site]')).toHaveLength(3);
+    expect(
+      screen.queryByRole('button', { name: /Docked\? Build it/u }),
+    ).toBeNull();
   });
 
-  it('shows on a linked step how far along the real site is, in place of the button', () => {
+  it('shows on a linked step, quietly at its row’s end, how far along the real site is', () => {
     const { fixture } = renderWith([newer, older], {
       change: (made) => {
         made.model.sites[1].status = 'building';
       },
-      joined: {},
+      joined: { [String(newer.market_id)]: 'site-2' },
     });
-    cleanup();
-    const linked = renderWith([newer, older], {
-      change: (made) => {
-        made.model.sites[1].status = 'building';
-      },
-      joined: {
-        [String(newer.market_id)]: fixture.model.sites[1].site_id,
-      },
-    });
-    const step = linked.fixture.model.sites[1];
+    const step = fixture.model.sites[1];
+    expect(step.site_id).toBe('site-2');
     const chip = screen.getByTestId(`plan-real-site-${step.site_id}`);
     expect(chip).toHaveTextContent(
       `In game: ${Math.floor(newer.progress * 100 + 1e-9)}%`,
     );
     expect(chip.getAttribute('title')).toContain(newer.site_name);
-    expect(screen.queryByTestId(`plan-docked-${step.site_id}`)).toBeNull();
-    // The other steps still have the button, and the other site to offer.
-    expect(opener(linked.fixture.model.sites[0].site_id)).toBeTruthy();
+    expect(chip.closest('.step-end')).not.toBeNull();
+    // The other site is still to be said.
     expect(screen.getByTestId('plan-docked-notice')).toHaveTextContent(
       older.site_name ?? '',
     );
@@ -1244,9 +1122,7 @@ describe('a site the card is asking about taking off Haul', () => {
       onfilter: vi.fn(),
       onselectsite: vi.fn(),
       onmoveto: vi.fn(),
-      onupdate: vi.fn(),
       realSites: [newer, older],
-      onlink: vi.fn(),
     };
     const { rerender } = render(BuildOrder, {
       ...props,

@@ -54,7 +54,7 @@
     facilities: PlanFacilityV1[];
     locations: PlannerLocation[];
     evaluation: PlanEvaluationV1 | null;
-    /** Now or After the plan, as chosen in the command bar. */
+    /** Built so far or Whole plan built, as chosen in the command bar. */
     view: 'now' | 'after_plan';
     error: string;
     canRetry?: boolean;
@@ -167,7 +167,7 @@
     <h2 id="plan-summary-title" tabindex="-1">Summary</h2>
     <!-- Which figures: the choice is in the command bar at the top. -->
     <span class="summary-view" data-summary-view
-      >{view === 'now' ? 'Now' : 'After the plan'}</span
+      >{view === 'now' ? 'Built so far' : 'Whole plan built'}</span
     >
   </div>
   {#if !model.sites.length}<p class="plan-muted">
@@ -309,7 +309,7 @@
             >
               <dt>Still to haul</dt>
               {#if view === 'now'}<dd class="plan-muted">
-                  counted for “After the plan” only
+                  counted for “Whole plan built” only
                 </dd>{:else if haulLeft.builds === 0}<dd>
                   nothing: no build is only planned
                 </dd>{:else}<dd>{stillToHaulText(haulLeft)}</dd>{/if}

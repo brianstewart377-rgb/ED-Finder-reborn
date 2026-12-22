@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -72,7 +73,11 @@ function kept(): PlannerModel {
   return recordToPlanner(record!);
 }
 const order = (plan: PlannerModel) => plan.sites.map((site) => site.site_id);
-const undo = () => screen.getByRole('button', { name: 'Undo' });
+/** Undo in the panel itself: the panel covers the command bar's own. */
+const undo = () =>
+  within(screen.getByTestId('plan-panel-order')).getByRole('button', {
+    name: 'Undo',
+  });
 const auto = () =>
   screen.getByRole('button', { name: 'Put in a buildable order' });
 
@@ -164,6 +169,41 @@ it(
     expect(undo()).toBeDisabled();
     // The account went with the order it was about.
     expect(screen.queryByTestId('plan-order-result')).toBeNull();
+  },
+  HEAVY,
+);
+
+it(
+  'keeps working with Build order closed, and has what it did when the panel is opened again',
+  async () => {
+    render(PlanWorkspaceTestHost, {
+      systemId: SYSTEM,
+      activeTab: 'build-order',
+    });
+    await waitFor(
+      () => expect(auto()).toHaveAttribute('aria-disabled', 'false'),
+      { timeout: 10_000 },
+    );
+    // The checks it makes wait until the panel is closed.
+    let go!: () => void;
+    const closed = new Promise<void>((done) => (go = done));
+    vi.mocked(evaluateV3Plan).mockImplementation(async (request) => {
+      await closed;
+      return answer(request);
+    });
+    await fireEvent.click(auto());
+    expect(screen.getByTestId('plan-order-progress')).toBeVisible();
+    await fireEvent.click(screen.getByTestId('plan-panel-order-close'));
+    expect(screen.getByTestId('plan-panel-order')).not.toBeVisible();
+    go();
+    await waitFor(() => expect(order(kept())).toEqual(REAL_END), {
+      timeout: 10_000,
+    });
+    await fireEvent.click(document.getElementById('plan-tool-order')!);
+    expect(screen.getByTestId('plan-order-result')).toBeVisible();
+    expect(screen.getByTestId('plan-order-result')).toHaveTextContent(
+      'Moved 9 steps.',
+    );
   },
   HEAVY,
 );

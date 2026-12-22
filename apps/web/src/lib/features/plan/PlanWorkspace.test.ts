@@ -154,20 +154,21 @@ function mockWidth(wide: boolean) {
   return { media, matchMedia };
 }
 
-function buildOrderTab() {
-  // The Review pop-out has a tab of the same name; this is the page's own tab.
-  const [tab] = screen
-    .getAllByRole('tab', { name: 'Build order' })
-    .filter((candidate) => !candidate.closest('[role="dialog"]'));
-  return tab;
+function orderButton() {
+  return document.getElementById('plan-tool-order')!;
 }
-
-function systemLayoutTab() {
-  return screen.getByRole('tab', { name: 'System layout' });
+function orderPanel() {
+  return screen.getByTestId('plan-panel-order');
 }
 
 async function openBuildOrder() {
-  await fireEvent.click(buildOrderTab());
+  if (orderButton().getAttribute('aria-expanded') === 'false')
+    await fireEvent.click(orderButton());
+  await tick();
+}
+async function closeBuildOrder() {
+  if (orderButton().getAttribute('aria-expanded') === 'true')
+    await fireEvent.click(screen.getByTestId('plan-panel-order-close'));
   await tick();
 }
 
@@ -414,7 +415,7 @@ describe('Raven layout import', () => {
     expect(notes).toHaveTextContent('Test System Lost Moon');
 
     await openBuildOrder();
-    const order = screen.getByRole('tabpanel', { name: 'Build order' });
+    const order = screen.getByRole('complementary', { name: 'Build order' });
     expect(
       within(order)
         .getAllByRole('heading', { level: 3 })
@@ -428,8 +429,8 @@ describe('Raven layout import', () => {
       within(notes).getByRole('button', { name: 'Dismiss' }),
     );
     expect(screen.queryByText('Import notes (1)')).not.toBeInTheDocument();
-    expect(buildOrderTab()).toHaveAccessibleName('Build order');
-    expect(buildOrderTab()).toHaveTextContent('(3)');
+    expect(orderButton()).toHaveAccessibleName('Build order (3)');
+    expect(orderButton()).toHaveTextContent('(3)');
     // The Summary says which body the build in progress is on, shortened by
     // the system's name.
     expect(
@@ -699,9 +700,9 @@ describe('Raven layout import', () => {
   });
 });
 
-describe('Plan task tabs', () => {
+describe('Build order’s side panel', () => {
   it.each(['bodies', 'catalogue'] as const)(
-    'waits for %s to load before exposing task tabs and their panels',
+    'waits for %s to load before showing the Build order button and its panel',
     async (resource) => {
       const bodyRequest = deferred<PlanBodiesV1>();
       const catalogueRequest = deferred<typeof catalogue>();
@@ -718,28 +719,31 @@ describe('Plan task tabs', () => {
       }
       render(PlanWorkspaceTestHost);
       await advance(0);
-      expect(screen.queryByRole('tablist', { name: 'Plan tasks' })).toBeNull();
+      expect(orderButton()).toBeNull();
       // (The header's copy buttons have a status of their own, said when a
       // copy is made, so the loading one is found by its words.)
       expect(
         screen.getByText(/Loading planner catalogue and system bodies/),
       ).toHaveAttribute('role', 'status');
-      expect(screen.queryByRole('tabpanel')).toBeNull();
+      expect(screen.queryByTestId('plan-panel-order')).toBeNull();
+      expect(
+        screen.queryByRole('region', { name: 'System layout' }),
+      ).toBeNull();
 
       bodyRequest.resolve(bodyData);
       catalogueRequest.resolve(catalogue);
       await advance(0);
-      expect(buildOrderTab()).toBeEnabled();
+      expect(orderButton()).toBeEnabled();
       await openBuildOrder();
-      expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
+      expect(orderButton()).toHaveAttribute('aria-expanded', 'true');
       expect(
-        screen.getByRole('tabpanel', { name: 'Build order' }),
+        screen.getByRole('complementary', { name: 'Build order' }),
       ).toBeVisible();
     },
   );
 
   it.each(['bodies', 'catalogue'] as const)(
-    'keeps unavailable task panels out of navigation when %s fail',
+    'has no Build order button when %s fail',
     async (resource) => {
       if (resource === 'bodies') {
         queryClient.removeQueries({
@@ -759,119 +763,79 @@ describe('Plan task tabs', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(
         'The catalogue or system bodies could not be loaded.',
       );
-      expect(screen.queryByRole('tablist', { name: 'Plan tasks' })).toBeNull();
-      expect(screen.queryByRole('tabpanel')).toBeNull();
+      expect(orderButton()).toBeNull();
+      expect(screen.queryByTestId('plan-panel-order')).toBeNull();
+      expect(
+        screen.queryByRole('region', { name: 'System layout' }),
+      ).toBeNull();
     },
   );
 
-  it('labels the tablist and links one selected tab to each retained, inert hidden panel', async () => {
+  it('is opened by its button, which counts the builds and the blocked ones, and shut by it, Close and Escape, with focus back on the button', async () => {
     seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
-    render(PlanWorkspaceTestHost);
-    await advance(250);
-    const list = screen.getByRole('tablist', { name: 'Plan tasks' });
-    expect(within(list).getAllByRole('tab')).toHaveLength(2);
-    const layout = systemLayoutTab();
-    const order = buildOrderTab();
-    const layoutPanel = document.getElementById('plan-system-layout')!;
-    const orderPanel = document.getElementById('plan-build-order')!;
-    for (const [tab, panel] of [
-      [layout, layoutPanel],
-      [order, orderPanel],
-    ]) {
-      expect(tab).toHaveAttribute('aria-controls', panel.id);
-      expect(panel).toHaveAttribute('role', 'tabpanel');
-      expect(panel).toHaveAttribute('aria-labelledby', tab.id);
-    }
-    expect(layout).toHaveAttribute('aria-selected', 'true');
-    expect(layout).toHaveAttribute('tabindex', '0');
-    expect(order).toHaveAttribute('aria-selected', 'false');
-    expect(order).toHaveAttribute('tabindex', '-1');
-    expect(order).toHaveAccessibleName('Build order');
-    expect(order).toHaveTextContent('1 blocked');
-    expect(orderPanel).toHaveAttribute('hidden');
-    expect(orderPanel).toHaveProperty('inert', true);
-    expect(layoutPanel).not.toHaveAttribute('hidden');
-    expect(layoutPanel).toHaveProperty('inert', false);
-
-    await openBuildOrder();
-    expect(order).toHaveFocus();
-    expect(order).toHaveAttribute('aria-selected', 'true');
-    expect(order).toHaveAttribute('tabindex', '0');
-    expect(layout).toHaveAttribute('aria-selected', 'false');
-    expect(layout).toHaveAttribute('tabindex', '-1');
-    expect(layoutPanel).toHaveAttribute('hidden');
-    expect(layoutPanel).toHaveProperty('inert', true);
-    expect(orderPanel).not.toHaveAttribute('hidden');
-    expect(orderPanel).toHaveProperty('inert', false);
-    expect(
-      screen.getByRole('complementary', { name: 'Summary' }),
-    ).toBeVisible();
-  });
-
-  it('uses Arrow keys, Home and End for automatic activation and roving focus', async () => {
     const ontabchange = vi.fn();
     render(PlanWorkspaceTestHost, { ontabchange });
-    const layout = systemLayoutTab();
-    const order = buildOrderTab();
-    layout.focus();
-    for (const [key, tab, value] of [
-      ['ArrowRight', order, 'build-order'],
-      ['ArrowRight', layout, 'system-layout'],
-      ['ArrowLeft', order, 'build-order'],
-      ['Home', layout, 'system-layout'],
-      ['End', order, 'build-order'],
-    ] as const) {
-      await fireEvent.keyDown(document.activeElement!, { key });
-      expect(tab).toHaveFocus();
-      expect(tab).toHaveAttribute('aria-selected', 'true');
-      expect(tab).toHaveAttribute('tabindex', '0');
-      expect(ontabchange).toHaveBeenLastCalledWith(value);
-      expect(
-        screen.getAllByRole('tab').filter((item) => item.tabIndex === 0),
-      ).toEqual([tab]);
+    await advance(250);
+    const button = orderButton();
+    const panel = orderPanel();
+    expect(button).toHaveAccessibleName('Build order (1) · 1 blocked');
+    expect(button).toHaveAttribute('aria-controls', panel.id);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).not.toBeVisible();
+    const close = screen.getByTestId('plan-panel-order-close');
+    for (const shut of [
+      () => fireEvent.click(button),
+      () => fireEvent.click(close),
+      () => fireEvent.keyDown(close, { key: 'Escape' }),
+    ]) {
+      await fireEvent.click(button);
+      expect(panel).toBeVisible();
+      expect(panel).toHaveAccessibleName('Build order');
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(close).toHaveFocus();
+      expect(ontabchange).toHaveBeenLastCalledWith('build-order');
+      await shut();
+      expect(panel).not.toBeVisible();
+      expect(button).toHaveFocus();
+      expect(ontabchange).toHaveBeenLastCalledWith('system-layout');
     }
-    const tab = new KeyboardEvent('keydown', {
-      key: 'Tab',
-      bubbles: true,
-      cancelable: true,
-    });
-    order.dispatchEvent(tab);
-    expect(tab.defaultPrevented).toBe(false);
-    expect(order).toHaveFocus();
+    // One panel at a time, as the others.
+    await fireEvent.click(button);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Port economies' }),
+    );
+    expect(panel).not.toBeVisible();
+    expect(screen.getByTestId('plan-panel-economies')).toBeVisible();
+    expect(ontabchange).toHaveBeenLastCalledWith('system-layout');
+    await fireEvent.click(button);
+    expect(panel).toBeVisible();
+    expect(screen.getByTestId('plan-panel-economies')).not.toBeVisible();
   });
 
-  it('restores the supplied task on remount without consulting the retired toggle preference', async () => {
-    localStorage.setItem('ed-finder.plan.buildOrderOpen', 'true');
-    const first = render(PlanWorkspaceTestHost);
-    expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
-    await openBuildOrder();
-    first.unmount();
-    const second = render(PlanWorkspaceTestHost, { activeTab: 'build-order' });
-    expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tabpanel', { name: 'Build order' })).toBeVisible();
-    second.unmount();
-    render(PlanWorkspaceTestHost, { activeTab: 'system-layout' });
-    expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
+  it('is open from the first for an old link, without taking focus, and Escape shuts it even so', async () => {
+    const ontabchange = vi.fn();
+    render(PlanWorkspaceTestHost, { activeTab: 'build-order', ontabchange });
+    await advance(0);
+    expect(orderPanel()).toBeVisible();
+    expect(orderButton()).toHaveAttribute('aria-expanded', 'true');
+    expect(document.body).toHaveFocus();
+    expect(ontabchange).not.toHaveBeenCalled();
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(orderPanel()).not.toBeVisible();
+    expect(ontabchange).toHaveBeenCalledExactlyOnceWith('system-layout');
   });
 
   it.each([false, true])(
-    'shows only the selected main task at wide layout=%s',
+    'leaves System layout and the Summary where they are at wide layout=%s',
     async (wide) => {
       mockWidth(wide);
       render(PlanWorkspaceTestHost);
-      const layout = screen.getByRole('tabpanel', { name: 'System layout' });
+      const layout = screen.getByRole('region', { name: 'System layout' });
       await openBuildOrder();
-      expect(layout).toHaveAttribute('hidden');
-      expect(layout).toHaveProperty('inert', true);
-      expect(
-        screen.queryByRole('tabpanel', { name: 'System layout' }),
-      ).toBeNull();
-      expect(
-        screen.getByRole('tabpanel', { name: 'Build order' }),
-      ).toBeVisible();
-      // Beside the plan on a wide screen; on a narrow one, the strip at the
-      // top opens it.
+      expect(layout).toBeVisible();
+      expect(layout).toHaveProperty('inert', false);
+      expect(orderPanel()).toBeVisible();
       if (wide)
         expect(
           screen.getByRole('complementary', { name: 'Summary' }),
@@ -883,58 +847,12 @@ describe('Plan task tabs', () => {
     },
   );
 
-  it('retains an open slot editor and its value while suspending its keyboard trap on the hidden tab', async () => {
-    render(PlanWorkspaceTestHost);
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Orbital slots on Test System A: 0 used, unknown total',
-      }),
-    );
-    const editor = screen.getByRole('dialog', {
-      name: 'Orbital slots on Test System A',
-    });
-    await fireEvent.click(
-      within(editor).getByRole('button', { name: 'Increase orbital slots' }),
-    );
-    const stored = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
-    editor.focus();
-    await fireEvent.pointerDown(buildOrderTab());
-    await openBuildOrder();
-    expect(editor).toBeInTheDocument();
-    expect(editor).not.toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(buildOrderTab()).toHaveFocus();
-    const tab = new KeyboardEvent('keydown', {
-      key: 'Tab',
-      bubbles: true,
-      cancelable: true,
-    });
-    buildOrderTab().dispatchEvent(tab);
-    expect(tab.defaultPrevented).toBe(false);
-    expect(buildOrderTab()).toHaveFocus();
-    expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).toBe(stored);
-
-    await fireEvent.click(systemLayoutTab());
-    expect(
-      screen.getByRole('dialog', { name: 'Orbital slots on Test System A' }),
-    ).toBe(editor);
-    expect(
-      within(editor).getByLabelText('Orbital slot total'),
-    ).toHaveTextContent('1');
-    expect(
-      screen.getByRole('button', {
-        name: 'Orbital slots on Test System A: 0 used, 1 total',
-      }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    await fireEvent.click(within(editor).getByRole('button', { name: 'Done' }));
-  });
-
-  it('retains selected body/site, build filter, the card opened from Build order and scroll without mutating or refetching', async () => {
+  it('retains selected body/site, build filter, the card opened from Build order and how far down it was, closed and opened again, without mutating or refetching', async () => {
     const record = seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
     render(PlanWorkspaceTestHost);
     await advance(300);
-    const layout = screen.getByRole('tabpanel', { name: 'System layout' });
+    const layout = screen.getByRole('region', { name: 'System layout' });
     const body = layout.querySelector<HTMLElement>('[data-plan-body="1"]')!;
     await fireEvent.click(body.querySelector('.body-name')!);
     const chip = within(body).getByRole('button', { name: /^Step 1,/ });
@@ -953,9 +871,8 @@ describe('Plan task tabs', () => {
     expect(
       screen.queryByRole('region', { name: 'Selected site: Primary port' }),
     ).toBeNull();
-    layout.scrollTop = 91;
     await openBuildOrder();
-    const order = screen.getByRole('tabpanel', { name: 'Build order' });
+    const order = screen.getByRole('complementary', { name: 'Build order' });
     const step = order.querySelector<HTMLElement>(
       '[data-plan-site="imported-port"]',
     )!;
@@ -980,11 +897,13 @@ describe('Plan task tabs', () => {
       evaluateV3Plan,
     ].map((fn) => vi.mocked(fn).mock.calls.length);
 
-    await fireEvent.click(systemLayoutTab());
+    await closeBuildOrder();
+    // A browser may forget how far a panel out of sight was scrolled.
+    order.scrollTop = 0;
     await openBuildOrder();
     await advance(1000);
     expect(document.getElementById('plan-system-layout')).toBe(layout);
-    expect(document.getElementById('plan-build-order')).toBe(order);
+    expect(orderPanel()).toBe(order);
     expect(document.getElementById('plan-step-imported-port')).toBe(step);
     expect(body).toHaveClass('selected');
     expect(step).toHaveClass('selected');
@@ -993,7 +912,6 @@ describe('Plan task tabs', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect(name).toHaveAttribute('aria-pressed', 'true');
     expect(card).toBeVisible();
-    expect(layout.scrollTop).toBe(91);
     expect(order.scrollTop).toBe(173);
     expect(get(colonyProjects).value.state.projects[record.id]).toEqual(before);
     expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).toBe(stored);
@@ -1004,26 +922,25 @@ describe('Plan task tabs', () => {
     ).toEqual(reads);
   });
 
-  it('moves focus out of a hidden panel when the active tab changes externally', async () => {
+  it('moves focus out of the panel to its button when the address closes it', async () => {
     seedPrimary();
     const view = render(PlanWorkspaceTestHost, { activeTab: 'build-order' });
-    const order = screen.getByRole('tabpanel', { name: 'Build order' });
+    const order = screen.getByRole('complementary', { name: 'Build order' });
     within(order).getByRole('button', { name: 'Primary port' }).focus();
     await view.rerender({ activeTab: 'system-layout' });
     await tick();
-    expect(order).toHaveAttribute('hidden');
-    expect(order).toHaveProperty('inert', true);
-    expect(systemLayoutTab()).toHaveFocus();
+    expect(order).not.toBeVisible();
+    expect(orderButton()).toHaveFocus();
     expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
   });
 
-  it('keeps the active task when Escape closes Why and returns to its visible opener, and a second Escape closes the card back to the step', async () => {
+  it('keeps the panel open when Escape closes Why and returns to its visible opener, and a second Escape closes the card back to the step', async () => {
     seedPrimary();
     vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
     render(PlanWorkspaceTestHost);
     await advance(250);
     await openBuildOrder();
-    const order = screen.getByRole('tabpanel', { name: 'Build order' });
+    const order = screen.getByRole('complementary', { name: 'Build order' });
     // Why? is on the card, which the step's name opens.
     const name = within(order).getByRole('button', { name: 'Primary port' });
     await fireEvent.click(name);
@@ -1036,8 +953,7 @@ describe('Plan task tabs', () => {
     expect(screen.getByRole('dialog')).toHaveFocus();
     await fireEvent.keyDown(why, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(order).not.toHaveAttribute('hidden');
-    expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
+    expect(order).toBeVisible();
     expect(why).toHaveFocus();
     // Escape again, in the card, closes it: the hand goes back to the
     // step's name, and Build order stays.
@@ -1046,13 +962,13 @@ describe('Plan task tabs', () => {
     expect(
       screen.queryByRole('region', { name: 'Selected site: Primary port' }),
     ).toBeNull();
-    expect(order).not.toHaveAttribute('hidden');
+    expect(order).toBeVisible();
     expect(name).toHaveFocus();
     expect(name).toHaveAttribute('aria-pressed', 'false');
   });
 
   it.each(['Close', 'Escape'] as const)(
-    'returns focus to its opener on the card when %s closes Why after the task changed',
+    'returns focus to its opener on the card when %s closes Why after Build order closed',
     async (action) => {
       seedPrimary();
       vi.mocked(evaluateV3Plan).mockResolvedValue(blockedPrimary());
@@ -1060,12 +976,11 @@ describe('Plan task tabs', () => {
         activeTab: 'build-order',
       });
       await advance(250);
-      // Why? is on the card, which stays in view on either task.
+      // Why? is on the card, which stays in view without the panel.
       await fireEvent.click(
-        within(screen.getByRole('tabpanel', { name: 'Build order' })).getByRole(
-          'button',
-          { name: 'Primary port' },
-        ),
+        within(
+          screen.getByRole('complementary', { name: 'Build order' }),
+        ).getByRole('button', { name: 'Primary port' }),
       );
       await advance(0);
       const why = within(
@@ -1088,7 +1003,7 @@ describe('Plan task tabs', () => {
       }
       await advance(0);
       expect(screen.queryByRole('dialog')).toBeNull();
-      expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
+      expect(orderPanel()).not.toBeVisible();
       expect(why).toHaveFocus();
       expect(document.activeElement?.closest('[hidden], [inert]')).toBeNull();
     },
@@ -1108,7 +1023,7 @@ describe('Plan task tabs', () => {
       }),
     );
     await advance(0);
-    expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
+    expect(orderPanel()).toBeVisible();
     const card = document.querySelector(
       '[data-plan-site-card="imported-port"]',
     )!;
@@ -1125,7 +1040,7 @@ describe('Plan task tabs', () => {
     await openBuildOrder();
     await fireEvent.click(unknownSlotsBody('A'));
     await advance(0);
-    expect(buildOrderTab()).toHaveAttribute('aria-selected', 'true');
+    expect(orderPanel()).toBeVisible();
     const card = document.querySelector<HTMLElement>(
       '[data-plan-body-card="1"]',
     )!;
@@ -1345,19 +1260,21 @@ describe('Review and DRAFT export', () => {
     expect(primary).toHaveLength(1);
     expect(primary[0]).toHaveAccessibleName('Review & export');
     // The actions at the end of the command bar are actions only; Now /
-    // After the plan is earlier in the bar, beside the two views, and the
+    // Whole plan built is earlier in the bar, beside the two views, and the
     // Summary only says which it shows.
     const actions = document.querySelector('.plan-header-actions')!;
     expect(
-      within(actions as HTMLElement).queryByRole('button', { name: 'Now' }),
+      within(actions as HTMLElement).queryByRole('button', {
+        name: 'Built so far',
+      }),
     ).toBeNull();
     const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
     expect(
-      within(bar).getByRole('group', { name: 'Points shown' }),
+      within(bar).getByRole('group', { name: 'Builds counted' }),
     ).toBeVisible();
     const summary = document.querySelector<HTMLElement>('[data-plan-summary]')!;
     expect(
-      within(summary).queryByRole('group', { name: 'Points shown' }),
+      within(summary).queryByRole('group', { name: 'Builds counted' }),
     ).toBeNull();
   });
 
@@ -1426,24 +1343,19 @@ describe('Review and DRAFT export', () => {
       {
         link: '[data-review-kind="unknown-slot"][data-body-ref="1"][data-slot-kind="orbital"]',
         target: '[data-plan-body="1"] [data-slot-kind="orbital"]',
-        tab: 'system-layout',
       },
       {
         link: '[data-review-kind="prediction"][data-body-ref="2"]',
         target: '[data-plan-body="2"] [data-slot-kind="surface"]',
-        tab: 'system-layout',
       },
       {
         link: '[data-review-kind="missing-data"][data-body-ref="3"]',
         target: '[data-plan-body="3"] .body-name',
-        tab: 'system-layout',
       },
     ];
-    for (const { link, target, tab } of cases) {
-      // Start on the other task so every link must activate its destination.
-      await fireEvent.click(
-        tab === 'system-layout' ? buildOrderTab() : systemLayoutTab(),
-      );
+    for (const { link, target } of cases) {
+      // Build order would cover the body: it closes for the link.
+      await openBuildOrder();
       const control = document.querySelector<HTMLElement>(target)!;
       const scrollIntoView = vi.fn();
       Object.defineProperty(control, 'scrollIntoView', {
@@ -1453,7 +1365,8 @@ describe('Review and DRAFT export', () => {
       const review = await openReview();
       await fireEvent.click(review.querySelector<HTMLElement>(link)!);
       await advance(0);
-      expect(ontabchange).toHaveBeenLastCalledWith(tab);
+      expect(ontabchange).toHaveBeenLastCalledWith('system-layout');
+      expect(orderPanel()).not.toBeVisible();
       reviewClosed();
       expect(control).toBeVisible();
       expect(control).toHaveFocus();
@@ -1462,8 +1375,8 @@ describe('Review and DRAFT export', () => {
     }
 
     // A build opens its card where the member already is, as the Summary's
-    // shortcuts do, rather than switching to Build order: there its step is
-    // brought into view, and in System layout its tile.
+    // shortcuts do: with Build order open its step is brought into view, and
+    // otherwise its tile, without opening the panel for it.
     const build = async () =>
       (await openReview()).querySelector<HTMLElement>(
         '[data-review-kind="build"][data-site-id="imported-port"]',
@@ -1472,9 +1385,7 @@ describe('Review and DRAFT export', () => {
       ['build-order', '#plan-step-imported-port'],
       ['system-layout', '[data-plan-tile="imported-port"]'],
     ] as const) {
-      await fireEvent.click(
-        tab === 'build-order' ? buildOrderTab() : systemLayoutTab(),
-      );
+      await (tab === 'build-order' ? openBuildOrder() : closeBuildOrder());
       ontabchange.mockClear();
       const shown = document.querySelector<HTMLElement>(target)!;
       const scrollIntoView = vi.fn();
@@ -1485,9 +1396,9 @@ describe('Review and DRAFT export', () => {
       await fireEvent.click(await build());
       await advance(0);
       expect(ontabchange).not.toHaveBeenCalled();
-      expect(document.getElementById(`plan-tab-${tab}`)).toHaveAttribute(
-        'aria-selected',
-        'true',
+      expect(orderButton()).toHaveAttribute(
+        'aria-expanded',
+        String(tab === 'build-order'),
       );
       reviewClosed();
       expect(
@@ -1540,13 +1451,9 @@ describe('Review and DRAFT export', () => {
     expect(
       within(review).getByRole('button', { name: 'Export plan (draft)' }),
     ).toBeEnabled();
-    // The page's own task panels are not mounted yet (the Review pop-out has
-    // its own tab panels).
-    expect(
-      screen
-        .queryAllByRole('tabpanel')
-        .filter((panel) => !review.contains(panel)),
-    ).toEqual([]);
+    // The page's own editors are not mounted yet.
+    expect(screen.queryByRole('region', { name: 'System layout' })).toBeNull();
+    expect(screen.queryByTestId('plan-panel-order')).toBeNull();
 
     catalogueRequest.resolve(catalogue);
     await advance(0);
@@ -1556,7 +1463,7 @@ describe('Review and DRAFT export', () => {
     });
     await fireEvent.click(orbital);
     await advance(0);
-    expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
+    expect(orderPanel()).not.toBeVisible();
     expect(
       document.querySelector('[data-plan-body="1"] [data-slot-kind="orbital"]'),
     ).toHaveFocus();
@@ -1636,7 +1543,7 @@ describe('Review and DRAFT export', () => {
     Object.defineProperty(tile, 'scrollIntoView', { value: scrollIntoView });
     await fireEvent.click(invalid);
     await advance(0);
-    expect(systemLayoutTab()).toHaveAttribute('aria-selected', 'true');
+    expect(orderPanel()).not.toBeVisible();
     expect(
       document.querySelector('[data-plan-site-card="imported-port"] h2'),
     ).toHaveFocus();
@@ -1646,7 +1553,6 @@ describe('Review and DRAFT export', () => {
     expect(review).not.toBeInTheDocument();
 
     vi.mocked(evaluateV3Plan).mockResolvedValue(evaluated(23));
-    await fireEvent.click(systemLayoutTab());
     await editOrbitalSlots();
     await advance(300);
     const again = await openReview();
@@ -1962,7 +1868,7 @@ describe('planner workspace evaluation and browser state', () => {
     });
     render(PlanWorkspaceTestHost);
     const systemPane = within(
-      screen.getByRole('tabpanel', { name: 'System layout' }),
+      screen.getByRole('region', { name: 'System layout' }),
     );
     const orbital = systemPane.getByRole('button', {
       name: 'Orbital slots on Test System A 1: 1 used, 0 total, over capacity',
@@ -1978,10 +1884,9 @@ describe('planner workspace evaluation and browser state', () => {
     // On its card, opened from its name in Build order.
     await openBuildOrder();
     await fireEvent.click(
-      within(screen.getByRole('tabpanel', { name: 'Build order' })).getByRole(
-        'button',
-        { name: 'Second build' },
-      ),
+      within(
+        screen.getByRole('complementary', { name: 'Build order' }),
+      ).getByRole('button', { name: 'Second build' }),
     );
     await advance(0);
     const facility = within(
@@ -2188,15 +2093,15 @@ describe('planner workspace evaluation and browser state', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(PlanWorkspaceTestHost);
     await advance(250);
-    expect(buildOrderTab()).toHaveAccessibleName('Build order');
-    expect(buildOrderTab()).toHaveTextContent('1 blocked');
+    expect(orderButton()).toHaveAccessibleName('Build order (1) · 1 blocked');
+    expect(orderButton()).toHaveTextContent('1 blocked');
     await openMore();
     await fireEvent.click(screen.getByRole('button', { name: 'Abandon plan' }));
     await advance(1000);
     // The greyed last evaluation stays in the Summary, but the header must not
     // present its blocked count as current, least of all for an empty plan.
-    expect(buildOrderTab()).toHaveTextContent('(0)');
-    expect(buildOrderTab()).not.toHaveTextContent('blocked');
+    expect(orderButton()).toHaveTextContent('(0)');
+    expect(orderButton()).not.toHaveTextContent('blocked');
   });
 
   it('opens the proposal, the economies and the cargo as side panels from the toolbar, one at a time', async () => {
@@ -2381,7 +2286,7 @@ describe('planner workspace evaluation and browser state', () => {
       expect(stored.state.projects[record.id]).toEqual(updated);
       expect(
         within(
-          screen.getByRole('tabpanel', { name: 'Build order' }),
+          screen.getByRole('complementary', { name: 'Build order' }),
         ).queryAllByRole('heading', { level: 3 }),
       ).toHaveLength(0);
       expect(screen.getByText('Plan abandoned.')).toHaveAttribute(
@@ -2524,7 +2429,7 @@ describe('planner workspace evaluation and browser state', () => {
           record.id
         ].build_plan_placements.map((site) => site.site_id),
       ).toEqual(['primary', 'third', 'second']);
-      const order = screen.getByRole('tabpanel', { name: 'Build order' });
+      const order = screen.getByRole('complementary', { name: 'Build order' });
       expect(
         within(order)
           .getAllByRole('heading', { level: 3 })
@@ -2719,10 +2624,9 @@ describe('planner workspace evaluation and browser state', () => {
     );
     await openBuildOrder();
     await fireEvent.click(
-      within(screen.getByRole('tabpanel', { name: 'Build order' })).getByRole(
-        'button',
-        { name: 'Imported port' },
-      ),
+      within(
+        screen.getByRole('complementary', { name: 'Build order' }),
+      ).getByRole('button', { name: 'Imported port' }),
     );
     await advance(0);
     const card = screen.getByRole('region', {

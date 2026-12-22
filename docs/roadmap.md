@@ -262,6 +262,13 @@ orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes
 them for one plan at a time). The owner agreed on 2 December that it should
 be done; the table it needs has to have its design agreed first.
 
+- **Inspect starts with a search (22 December).** With no system chosen it is
+  a page to look one up on: the name search, then the systems looked at
+  recently, pinned and watched, and planned in this browser. A system that
+  cannot be found says so plainly, with the search there to try again. It used
+  to say "Choose a valid system" and little else. It is to be called System,
+  and the map to have a page of its own.
+
 ## Also now: Haul
 
 A shopping list of what your builds are still short of, and where to buy
@@ -863,6 +870,13 @@ Raven's code, catalogue or numbers.
   commander, because a site or claim is kept for the account and not for the
   commander, which needs a new column and the owner's agreement; and a system
   claimed but not yet docked in.
+- Build order is a side panel (22 December, the owner's choice: wanted "just
+  when you wanted to see what to build next"). System layout is always the
+  page, and a button opens the order over it; on a wide screen a step's card
+  stands beside the order, and on a narrow one in its place. "Docked? Build
+  it" is on a build's card only, as Raven has it, and no longer on the rows.
+  The two views are called "Built so far" and "Whole plan built" (they were
+  "Now" and "After the plan"; older entries here use the old names).
 - System stats in the Summary (21 December): see step P4 below.
 - The card beside the Summary, and one way to go to a site (21 December, from
   the same look over the page). On a screen 1,400 px or wider an open site

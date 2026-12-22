@@ -249,8 +249,8 @@ describe('Review & export', () => {
         .map((item) => item.textContent),
     ).toEqual(['Planned: 1', 'Being built: 1', 'Finished: 1', 'Demolished: 0']);
     for (const [name, t2, t3] of [
-      ['Now', -3, 9],
-      ['After the plan', 14, -2],
+      ['Built so far', -3, 9],
+      ['Whole plan built', 14, -2],
     ] as const) {
       const balances = screen.getByRole('region', { name });
       expect(balances.querySelectorAll('dt')).toHaveLength(2);

@@ -107,12 +107,17 @@ function kept(system = SYSTEM): PlannerModel {
 /** The page, once it has its bodies and catalogue. */
 async function openPage() {
   const view = render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   return view;
 }
 
-const undo = () => screen.getByRole('button', { name: 'Undo' });
-const redo = () => screen.getByRole('button', { name: 'Redo' });
+// The command bar's own; Build order's panel has the same two at its top.
+const inBar = (name: string) =>
+  within(
+    document.querySelector<HTMLElement>('.plan-header-actions')!,
+  ).getByRole('button', { name });
+const undo = () => inBar('Undo');
+const redo = () => inBar('Redo');
 const said = () =>
   document.querySelector('main > p.plan-sr-only[aria-live="polite"]')!;
 const balance = (tier: 2 | 3) =>
@@ -228,7 +233,7 @@ it(
   'shows the points balance for the view chosen in the command bar, and a balance below nothing as short',
   async () => {
     await openPage();
-    // After the plan (the Summary's first view): 5 Tier 2 and 6 Tier 3.
+    // Whole plan built (the Summary's first view): 5 Tier 2 and 6 Tier 3.
     await waitFor(() => expect(balance(2)).toHaveTextContent('T2 +5'));
     expect(balance(3)).toHaveTextContent('T3 +6');
     for (const tier of [2, 3] as const) {
@@ -237,16 +242,18 @@ it(
     }
     expect(balance(2)).toHaveAttribute(
       'title',
-      'Tier 2 points after the plan: +5',
+      'Tier 2 points with the whole plan built: +5',
     );
     expect(balance(2)!.parentElement).toHaveTextContent(
-      'Points after the plan:',
+      'Points with the whole plan built:',
     );
 
-    // Now: 1 Tier 2, and Tier 3 is 12 short. (Now / After the plan is in
+    // Now: 1 Tier 2, and Tier 3 is 12 short. (Built so far / Whole plan built is in
     // the command bar, no longer beside the Summary's heading.)
     const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
-    await fireEvent.click(within(bar).getByRole('button', { name: 'Now' }));
+    await fireEvent.click(
+      within(bar).getByRole('button', { name: 'Built so far' }),
+    );
     expect(balance(2)).toHaveTextContent('T2 +1');
     expect(balance(2)).not.toHaveClass('short');
     expect(balance(3)).toHaveTextContent('T3 −12 short');
@@ -256,12 +263,12 @@ it(
     );
     expect(balance(3)).toHaveAttribute(
       'title',
-      'Tier 3 points now: −12, short by 12',
+      'Tier 3 points built so far: −12, short by 12',
     );
-    expect(balance(2)!.parentElement).toHaveTextContent('Points now:');
+    expect(balance(2)!.parentElement).toHaveTextContent('Points built so far:');
 
     await fireEvent.click(
-      within(bar).getByRole('button', { name: 'After the plan' }),
+      within(bar).getByRole('button', { name: 'Whole plan built' }),
     );
     expect(balance(3)).toHaveTextContent('T3 +6');
     expect(balance(3)).not.toHaveClass('short');
@@ -438,7 +445,7 @@ it(
     expect(undo().title).toMatch(/^Undo: Orbital slots on .+ set to 3$/);
     // The order, from Build order: a press of the step's handle gives Move
     // up.
-    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     const step = document.getElementById(`plan-step-${LAST.site_id}`)!;
     await fireEvent.click(
       within(step).getByRole('button', { name: /^Reorder / }),
@@ -465,7 +472,7 @@ it(
   'undoes and redoes a status and a name changed on a step’s card, one step each',
   async () => {
     await openPage();
-    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
     const card = await openCard(LAST.site_id);
     await fireEvent.change(
       within(card).getByRole('combobox', { name: 'Status' }),
@@ -554,7 +561,7 @@ it(
     // quick: its star's orbital count raised one at a time, once more than
     // is kept.
     render(PlanWorkspaceTestHost, { systemId: LP_634_1 });
-    await screen.findAllByRole('tab', { name: 'System layout' });
+    await screen.findAllByRole('region', { name: 'System layout' });
     await fireEvent.click(
       document.querySelector(
         `[data-plan-body="${LP_634_1}"] [data-slot-kind="orbital"]`,
@@ -666,7 +673,8 @@ it(
 
     // "Docked? Build it": the link, and the step being built under the
     // site's name, are one step to undo.
-    await fireEvent.click(screen.getByRole('tab', { name: 'Build order' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Build order/ }));
+    await openCard(step.site_id);
     await fireEvent.click(
       await screen.findByTestId(`plan-docked-${step.site_id}`),
     );

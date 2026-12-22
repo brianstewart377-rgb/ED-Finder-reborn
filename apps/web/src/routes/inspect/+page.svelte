@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createQuery } from '@tanstack/svelte-query';
   import { replaceState } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -10,12 +11,18 @@
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import { queryClient, queryKeys } from '$lib/api/query';
-  import type { SystemDetail as SystemDetailData } from '$lib/api/client';
+  import {
+    ApiError,
+    getSystem,
+    type SystemDetail as SystemDetailData,
+  } from '$lib/api/client';
   import { findHome, findOptions } from '$lib/features/explore/find-home';
   import {
     navigateWithAnchor,
     readExploreAnchor,
   } from '$lib/features/explore/navigation';
+  import { rememberSystem } from '$lib/persistence/recent-systems';
+  import SystemLookUp from './SystemLookUp.svelte';
 
   const rawSystem = $derived(page.url.searchParams.get('system'));
   const urlTab = $derived(parseInspectTab(page.url.searchParams.get('tab')));
@@ -41,6 +48,25 @@
     } catch {
       return null;
     }
+  });
+  // SystemDetail asks for the system; this only watches the same answer, and
+  // never asks itself.
+  const detail = createQuery(() => ({
+    queryKey: queryKeys.system(systemId ?? ('' as Id64)),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getSystem(systemId!, signal),
+    enabled: false,
+  }));
+  // 404: we have no such system. 422: a number no system can have. Any other
+  // trouble is SystemDetail's to show, with its Retry.
+  const notFound = $derived(
+    systemId !== null &&
+      detail.error instanceof ApiError &&
+      (detail.error.status === 404 || detail.error.status === 422),
+  );
+  $effect(() => {
+    if (systemId && detail.data?.id64 === systemId)
+      rememberSystem({ id64: systemId, name: detail.data.name });
   });
   const backHref = $derived(exploreHref());
   // Back to the search Inspect was opened from; "results" only if there was one.
@@ -106,8 +132,11 @@
 
 <svelte:head><title>Inspect — ED-Finder V3</title></svelte:head>
 <WorkspaceHeader />
-<main class="inspect-page product-page" class:inspect-wide={tab === 'bodies'}>
-  {#if systemId}
+<main
+  class="inspect-page product-page"
+  class:inspect-wide={systemId && !notFound && tab === 'bodies'}
+>
+  {#if systemId && !notFound}
     <!-- The actions sit above the system card, as in the concept: Back to
          Explore at the left, the forward actions at the right. -->
     <nav class="detail-actions inspect-actions" aria-label="System actions">
@@ -134,22 +163,18 @@
       autofocusHeading
     />
   {:else}
-    <section
-      class="system-detail invalid"
-      data-invalid-system={rawSystem ?? ''}
-    >
-      <p class="eyebrow">Inspect</p>
-      <h1>Choose a valid system</h1>
-      <p class="state-copy" role="alert">
-        {#if rawSystem}
-          <code>{rawSystem}</code> is not a canonical unsigned 64-bit system identifier.
-        {:else}
-          Inspect opens a system by its exact ID64. Start in Explore to choose
-          one.
-        {/if}
-      </p>
-      <a class="primary-button" href={resolve(findHome())}>Explore systems</a>
-    </section>
+    {#if page.url.searchParams.get('from')}
+      <nav class="detail-actions inspect-actions" aria-label="System actions">
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- exploreHref resolves the Explore route -->
+        <a
+          class="secondary-button"
+          href={backHref}
+          onclick={(event) => followExplore(event, backHref)}>{backLabel}</a
+        >
+        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      </nav>
+    {/if}
+    <SystemLookUp asked={rawSystem || null} />
   {/if}
 </main>
 

@@ -85,7 +85,7 @@ function fixture() {
 }
 
 describe('port economy bars', () => {
-  it('shows evaluate shares in Now and After the plan rows, Primary Port first and remaining ports in build order', () => {
+  it('shows evaluate shares in Built so far and Whole plan built rows, Primary Port first and remaining ports in build order', () => {
     const data = fixture();
     // Returned snapshot ordering is deliberately different from build order.
     data.evaluation.economies.after_plan.reverse();
@@ -97,15 +97,17 @@ describe('port economy bars', () => {
     expect(
       within(ports[0] as HTMLElement).getByText('Primary Port'),
     ).toBeVisible();
-    expect(within(ports[0] as HTMLElement).getByText('Now')).toBeVisible();
     expect(
-      within(ports[0] as HTMLElement).getByText('After the plan'),
+      within(ports[0] as HTMLElement).getByText('Built so far'),
+    ).toBeVisible();
+    expect(
+      within(ports[0] as HTMLElement).getByText('Whole plan built'),
     ).toBeVisible();
     const before = screen.getByRole('button', {
-      name: 'Now: Extraction 40%. Up 30 after the plan. Open economy rules.',
+      name: 'Built so far: Extraction 40%. Up 30 with the whole plan built. Open economy rules.',
     });
     const after = screen.getByRole('button', {
-      name: 'After the plan: Extraction 70%. Up 30 from now. Open economy rules.',
+      name: 'Whole plan built: Extraction 70%. Up 30 from what is built so far. Open economy rules.',
     });
     expect(before).toHaveStyle('width: 40%');
     expect(after).toHaveStyle('width: 70%');
@@ -129,12 +131,12 @@ describe('port economy bars', () => {
     render(EconomyBars, data);
     expect(
       screen.getByRole('button', {
-        name: 'Now: Extraction 150%. Open economy rules.',
+        name: 'Built so far: Extraction 150%. Open economy rules.',
       }),
     ).toHaveStyle('width: 66.66666666666666%');
     expect(
       screen.getByRole('button', {
-        name: 'After the plan: Extraction 150%. Open economy rules.',
+        name: 'Whole plan built: Extraction 150%. Open economy rules.',
       }),
     ).toHaveStyle('width: 66.66666666666666%');
     expect(
@@ -172,17 +174,23 @@ describe('port economy bars', () => {
     ];
     const { container } = render(EconomyBars, data);
     expect(
-      screen.getByRole('button', { name: /Now: Extraction 40%/ }),
-    ).toHaveAttribute('data-economy-change', 'Up 6 after the plan');
+      screen.getByRole('button', { name: /Built so far: Extraction 40%/ }),
+    ).toHaveAttribute('data-economy-change', 'Up 6 with the whole plan built');
     expect(
-      screen.getByRole('button', { name: /After the plan: Extraction 46%/ }),
-    ).toHaveAttribute('data-economy-change', 'Up 6 from now');
+      screen.getByRole('button', { name: /Whole plan built: Extraction 46%/ }),
+    ).toHaveAttribute('data-economy-change', 'Up 6 from what is built so far');
     expect(
-      screen.getByRole('button', { name: /Now: Tourism 20%/ }),
-    ).toHaveAttribute('data-economy-change', 'Disappears after the plan');
+      screen.getByRole('button', { name: /Built so far: Tourism 20%/ }),
+    ).toHaveAttribute(
+      'data-economy-change',
+      'Disappears with the whole plan built',
+    );
     expect(
-      screen.getByRole('button', { name: /After the plan: Agriculture 10%/ }),
-    ).toHaveAttribute('data-economy-change', 'Appears after the plan');
+      screen.getByRole('button', { name: /Whole plan built: Agriculture 10%/ }),
+    ).toHaveAttribute(
+      'data-economy-change',
+      'Appears with the whole plan built',
+    );
     for (const segment of container.querySelectorAll(
       '[data-economy-name="Industrial"], [data-economy-name="Military"]',
     ))
@@ -308,7 +316,9 @@ describe('port economy bars', () => {
     // The legend still says every one of them.
     expect(
       within(
-        now.querySelector('[aria-label="Now economy legend"]') as HTMLElement,
+        now.querySelector(
+          '[aria-label="Built so far economy legend"]',
+        ) as HTMLElement,
       ).getAllByRole('listitem'),
     ).toHaveLength(4);
   });
@@ -380,7 +390,7 @@ describe('port economy bars', () => {
     ];
     render(EconomyBars, data);
     const segment = screen.getByRole('button', {
-      name: 'Now: Extraction 100%. Open economy rules.',
+      name: 'Built so far: Extraction 100%. Open economy rules.',
     });
     expect(segment).not.toHaveAttribute('tabindex', '-1');
     segment.focus();
@@ -422,7 +432,9 @@ describe('port economy bars', () => {
 
   it('offers hover breakdowns and explicitly says when a contribution is not returned', async () => {
     render(EconomyBars, fixture());
-    const segment = screen.getByRole('button', { name: /Now: Extraction 40%/ });
+    const segment = screen.getByRole('button', {
+      name: /Built so far: Extraction 40%/,
+    });
     await fireEvent.mouseEnter(segment);
     const tooltip = screen.getByRole('tooltip');
     expect(within(tooltip).getAllByText('None returned')).toHaveLength(4);
@@ -446,7 +458,7 @@ describe('port economy bars', () => {
       segments[1].style.getPropertyValue('--economy-colour'),
     );
     const unknown = screen.getByRole('button', {
-      name: /After the plan: New returned kind 10%/,
+      name: /Whole plan built: New returned kind 10%/,
     });
     expect(unknown.style.getPropertyValue('--economy-colour')).toContain(
       '--text-muted',
@@ -469,7 +481,7 @@ describe('port economy bars', () => {
       'They may not match the plan now.',
     );
     expect(
-      screen.getByRole('button', { name: /Now: Extraction 40%/ }),
+      screen.getByRole('button', { name: /Built so far: Extraction 40%/ }),
     ).toBeVisible();
     await rerender({ model: { ...data.model, sites: [] } });
     expect(screen.getByText('Add a port to see its economies.')).toBeVisible();
@@ -507,17 +519,17 @@ describe('the words, on a real plan', () => {
         .getAllByRole('listitem')
         .map((line) => line.textContent!.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'Tourism 275% Up 135 from now',
-      'Agriculture 170% Up 70 from now',
-      'High Tech 40% Up 20 from now',
-      'Military 25% Up 15 from now',
-      'Extraction 5% Appears after the plan',
+      'Tourism 275% Up 135 from what is built so far',
+      'Agriculture 170% Up 70 from what is built so far',
+      'High Tech 40% Up 20 from what is built so far',
+      'Military 25% Up 15 from what is built so far',
+      'Extraction 5% Appears with the whole plan built',
       'Refinery 5%',
     ]);
     expect(port).not.toHaveTextContent('HighTech');
     expect(
       within(after).getByRole('button', {
-        name: /^After the plan: High Tech 40%/,
+        name: /^Whole plan built: High Tech 40%/,
       }),
     ).toBeInTheDocument();
     // The note is right under the bar, before the names and figures.

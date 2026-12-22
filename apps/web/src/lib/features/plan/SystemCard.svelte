@@ -1,7 +1,7 @@
 <script lang="ts">
   // One system on Plan's opening page: how many builds are finished, being
   // built and planned there, and, when a plan is kept in this browser, its
-  // construction points and system stats now.
+  // construction points and system stats so far.
   //
   // The figures are Plan's own check of the plan, asked for only once the
   // card has been on the screen for a moment, and kept, so that scrolling
@@ -184,12 +184,15 @@
     <div class="card-figures" aria-busy={figures.isFetching}>
       {#if points}
         <p class="card-points" data-card-points>
-          <span class="card-muted">Points now</span>
+          <span class="card-muted">Points so far</span>
           {@render tierPoints(2, points.t2)}
           <span aria-hidden="true">·</span>
           {@render tierPoints(3, points.t3)}
         </p>
-        {#if stats}<dl class="card-stats" aria-label="System stats now">
+        {#if stats}<dl
+            class="card-stats"
+            aria-label="System stats, built so far"
+          >
             {#each STAT_ROWS as [key, name] (key)}
               {@const value = stats[key]}
               {@const direction = statDirection(value)}

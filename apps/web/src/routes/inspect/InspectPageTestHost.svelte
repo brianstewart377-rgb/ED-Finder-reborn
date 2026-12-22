@@ -2,8 +2,10 @@
   import { QueryClientProvider } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
   import { queryClient } from '$lib/api/query';
+  import { providePersistenceContext } from '$lib/persistence/context';
   import InspectPage from './+page.svelte';
 
+  providePersistenceContext();
   type TestPage = { url: URL; state: App.PageState };
   let { initialPage, installPage } = $props<{
     initialPage?: TestPage;
