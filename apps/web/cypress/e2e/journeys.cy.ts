@@ -173,6 +173,7 @@ describe('What a visitor does', () => {
       theSystemsPageAnswers();
       visit('/');
       cy.contains('h1', 'Find your next').should('be.visible');
+      cy.document().its('readyState').should('eq', 'complete');
       cy.window().then((win) =>
         win.location.assign(`/inspect?tab=stations&system=${LP_634_1}`),
       );
