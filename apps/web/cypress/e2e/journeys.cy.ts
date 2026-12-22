@@ -48,6 +48,27 @@ function visit(path: string): void {
   cy.visit(path, { onBeforeLoad: withoutGraphics });
 }
 
+/**
+ * Changes the address, as a script does. Chrome takes a page that a script
+ * leaves within a few milliseconds of its loading for one that was only passed
+ * through, and drops it from the history, so "back" then misses it. That never
+ * happens to a person's click. So this waits until the page has been there for
+ * a tenth of a second.
+ */
+function changeAddress(path: string): void {
+  cy.window().should((win) => {
+    const [page] = win.performance.getEntriesByType(
+      'navigation',
+    ) as PerformanceNavigationTiming[];
+    expect(page.loadEventEnd, 'loaded').to.be.greaterThan(0);
+    expect(
+      win.performance.now() - page.loadEventEnd,
+      'time since it loaded',
+    ).to.be.greaterThan(100);
+  });
+  cy.window().then((win) => win.location.assign(path));
+}
+
 /** The answers every journey needs: nobody is signed in, and nothing is watched. */
 function aSignedOutVisitor(): void {
   // Defined first, so it is asked last: Cypress tries the newest rule first.
@@ -304,9 +325,7 @@ describe('What a visitor does', () => {
     theSystemsPageAnswers();
     visit('/');
     cy.contains('h1', 'Find your next').should('be.visible');
-    cy.window().then((win) =>
-      win.location.assign(`/inspect?tab=stations&system=${LP_634_1}`),
-    );
+    changeAddress(`/inspect?tab=stations&system=${LP_634_1}`);
     cy.contains('h1', 'LP 634-1');
     cy.location('pathname').should('eq', '/system');
     cy.location('search').should('eq', `?tab=stations&system=${LP_634_1}`);
@@ -322,9 +341,7 @@ describe('What a visitor does', () => {
 
     // What stood behind the # comes along: the oldest links kept the system
     // there, and it is read on the new page.
-    cy.window().then((win) =>
-      win.location.assign(`/plan?tab=bodies#system/${LP_634_1}`),
-    );
+    changeAddress(`/plan?tab=bodies#system/${LP_634_1}`);
     cy.contains('h1', 'LP 634-1');
     cy.location('pathname').should('eq', '/system');
     cy.location('search').should('eq', `?tab=bodies&system=${LP_634_1}`);
