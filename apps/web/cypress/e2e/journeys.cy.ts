@@ -222,18 +222,24 @@ describe('What a visitor does', () => {
   it('changes the look on two pages, and is met by it on the next visit', () => {
     const lookIs = (name: string) =>
       cy.document().its('documentElement.dataset.look').should('eq', name);
-    /** Where everything in the header and the page's own heading stands. */
+    /** How far down the page the header, its menu and switch, and Home's
+     *  heading, form and cards stand. */
     const places = () =>
       cy
-        .document()
-        .then((page) =>
+        .window()
+        .then((win) =>
           [
             '.workspace-header',
             '.workspace-header nav',
             '.look-switch',
             'h1',
+            '.home-find-form',
+            '.home-steps',
           ].map((one) =>
-            Math.round(page.querySelector(one)!.getBoundingClientRect().top),
+            Math.round(
+              win.document.querySelector(one)!.getBoundingClientRect().top +
+                win.scrollY,
+            ),
           ),
         );
     cy.viewport(1568, 1000);
@@ -290,6 +296,7 @@ describe('What a visitor does', () => {
         expect($key[0].getBoundingClientRect().right).to.be.at.most(390);
         expect($key[0].getBoundingClientRect().height).to.be.at.least(24);
       });
+    cy.injectAxe();
     cy.checkA11y();
   });
 
