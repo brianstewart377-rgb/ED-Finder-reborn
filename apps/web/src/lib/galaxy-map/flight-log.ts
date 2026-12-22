@@ -7,7 +7,11 @@
  * A day's route joins its stops one jump at a time. "My journeys" draws every
  * day at once, so there only the trips over 1,000 ly are lines.
  */
-import type { JournalFlightDay, JournalFlightStop } from '$lib/api/client';
+import type {
+  JournalFlightDay,
+  JournalFlightDeath,
+  JournalFlightStop,
+} from '$lib/api/client';
 import { credits } from '$lib/features/exobiology/my-samples';
 import type { MapAim } from './GalaxyMap.svelte';
 import {
@@ -206,6 +210,30 @@ export function stopMarks(stop: JournalFlightStop): StopMark[] {
       : []),
   ];
 }
+
+const counted = (number: number, one: string, many: string): string =>
+  `${number.toLocaleString('en-GB')} ${number === 1 ? one : many}`;
+
+/** One death, for the day's list: when, and what went with it unsold where the
+ *  journals say. What a scan pays is an estimate, so the sum is "about". */
+export function deathNote(death: JournalFlightDeath, timeZone: string): string {
+  const died = `You died here at ${clock(death.at, timeZone)}.`;
+  const { samples = 0, bodies = 0, worth_cr = 0 } = death.lost ?? {};
+  const what = [
+    samples ? counted(samples, 'sample', 'samples') : null,
+    bodies ? counted(bodies, 'scanned body', 'scanned bodies') : null,
+  ].filter((part) => part);
+  return what.length
+    ? `${died} Lost unsold: ${what.join(' and ')}, worth about ${credits(worth_cr)}.`
+    : died;
+}
+
+/** What stands before a stop the route does not lead to: after a death the
+ *  member came back wherever that was; else the journals have a gap. */
+export const gapNote = (day: JournalFlightDay, place: number): string =>
+  day.stops[place - 1].deaths.length
+    ? 'You set off again from somewhere else'
+    : 'Some of the way is not in your journals';
 
 /** Whether some of the way to a stop is not in the journals. */
 export const gapBefore = (day: JournalFlightDay, place: number): boolean =>

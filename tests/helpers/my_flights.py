@@ -20,6 +20,7 @@ import uuid
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from edfinder_api.exobiology import my_samples
 from edfinder_api.exobiology.my_samples import SALES, sale_income
 from edfinder_api.journal import flight_log, trips
 from tests.helpers import exobiology_systems as galaxy, my_journal as j
@@ -38,6 +39,10 @@ def place(name: str) -> tuple[float, float, float]:
 
 def at(name: str) -> dict[str, Any]:
     return {"StarSystem": name, "SystemAddress": BY_NAME[name]["id64"]}
+
+
+def at_time(when: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(when)
 
 
 def jump(start: str, end: str, when: str, **fields: Any) -> dict[str, Any]:
@@ -104,6 +109,14 @@ STORY: dict[uuid.UUID, list[dict[str, Any]]] = {
         jump(AWAY, YU_P, "2026-11-30T12:00:00Z"),
         scan(YU_P, 2, "2026-11-30T12:00:10Z"),
         j.sale(["Bacterium Aurasus"], "2026-11-30T12:40:00Z"),
+        # A ship lost with a sample and scans aboard, and the next flight from
+        # wherever the commander came back.
+        j.mapped(j.YU_P_D4, "2026-11-30T12:55:00Z"),
+        scan(YU_P, 35, "2026-11-30T12:56:00Z", **NEW),
+        j.sampled("Stratum Tectonicas", j.YU_P_D4, "2026-11-30T13:20:00Z", logged=False),
+        j.changed(j.DIED, "2026-11-30T13:31:00Z"),
+        j.changed(j.REBUY, "2026-11-30T13:32:00Z"),
+        jump(HOME, ETA, "2026-11-30T14:05:00Z"),
     ],
 }
 
@@ -132,6 +145,14 @@ def known(systems: set[str]) -> list[dict[str, Any]]:
     return found
 
 
+def losses(lines: list[dict[str, Any]], deaths: list[dt.datetime], commander: uuid.UUID = j.FIRST,
+           lived_in: frozenset[str] = frozenset()) -> dict[dt.datetime, my_samples.Lost | None]:
+    """What ``my_samples.lost_in`` gives for these journals."""
+    until = my_samples.carried(j.rows(lines, commander), deaths).until
+    return {at: my_samples.lost(mine, j.unsold_scans(lines, mine, commander, at), lived_in)
+            for at, mine in until.items()}
+
+
 def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
              commander: uuid.UUID = j.FIRST) -> dict[str, Any]:
     """What ``flight_log.one_day`` gives for these journals."""
@@ -145,6 +166,7 @@ def read_day(lines: list[dict[str, Any]], day: str, zone: str = "UTC",
         stops = flight_log.stops_from(wanted, jumps[-1] if jumps else None)
         flight_log.only_first_scans(stops, frozenset(
             (one["system_id64"], one["body_id"]) for one in earlier if one["event_type"] == "Scan"))
+        flight_log.tell_what_was_lost(stops, losses(lines, [at for stop in stops for at in stop.deaths], commander))
     flight_log.fill_in(stops, known({stop.system_id64 or "" for stop in stops}))
     return {"commander_id": str(commander), "time_zone": zone, "day": day, **flight_log.day_from(stops)}
 

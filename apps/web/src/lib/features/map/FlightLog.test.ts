@@ -661,6 +661,19 @@ describe('whose log it is', () => {
       },
     );
     await waitFor(() => expect(button(/30 Nov 2026/u)).toBeInTheDocument());
+    // This one lost a ship that day: a sentence in the list, and no warning.
+    await waitFor(() =>
+      expect(
+        [...log().querySelectorAll('[data-flight-death]')].map(
+          (line) => line.textContent,
+        ),
+      ).toEqual([
+        'You died here at 13:31. Lost unsold: 1 sample and 2 scanned bodies, worth about 95.3 M.',
+      ]),
+    );
+    expect(log()).toHaveTextContent('You set off again from somewhere else');
+    expect(log()).not.toHaveTextContent('not in your journals');
+    expect(within(log()).queryByRole('alert')).toBeNull();
     unmount();
     open('/map?log=latest');
     await theDay();

@@ -220,6 +220,20 @@ class JournalFlightPosition(V1Model):
     z: float
 
 
+class JournalFlightLost(V1Model):
+    # What was not sold yet: finished samples always, scanned bodies where the
+    # ship was lost. What it was worth is an estimate.
+    samples: int = Field(ge=0)
+    bodies: int = Field(ge=0)
+    worth_cr: int = Field(ge=0)
+
+
+class JournalFlightDeath(V1Model):
+    at: str
+    # None when the journals do not say, or it could not be added up in time.
+    lost: JournalFlightLost | None
+
+
 class JournalFlightStop(V1Model):
     # None when the journals do not say where the member was.
     system_id64: str | None
@@ -242,6 +256,7 @@ class JournalFlightStop(V1Model):
     samples: list[str]
     sold_samples_cr: int = Field(ge=0)
     sold_scans_cr: int = Field(ge=0)
+    deaths: list[JournalFlightDeath]
 
 
 class JournalFlightDay(V1Model):

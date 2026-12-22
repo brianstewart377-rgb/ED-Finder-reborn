@@ -3151,6 +3151,35 @@ export type JournalFlightDays = {
 };
 
 /**
+ * JournalFlightDeath
+ */
+export type JournalFlightDeath = {
+    /**
+     * At
+     */
+    at: string;
+    lost: JournalFlightLost | null;
+};
+
+/**
+ * JournalFlightLost
+ */
+export type JournalFlightLost = {
+    /**
+     * Samples
+     */
+    samples: number;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+};
+
+/**
  * JournalFlightPosition
  */
 export type JournalFlightPosition = {
@@ -3225,6 +3254,10 @@ export type JournalFlightStop = {
      * Sold Scans Cr
      */
     sold_scans_cr: number;
+    /**
+     * Deaths
+     */
+    deaths: Array<JournalFlightDeath>;
 };
 
 /**

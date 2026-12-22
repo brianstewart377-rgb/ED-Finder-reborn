@@ -26,7 +26,9 @@
     clock,
     dayInWords,
     daysOfMonth,
+    deathNote,
     gapBefore,
+    gapNote,
     monthsOf,
     nameOfStop,
     placeOfStop,
@@ -361,7 +363,7 @@
         <ol class="route">
           {#each stops as stop, at (at)}
             {#if gapBefore(day, at)}
-              <li class="gap">Some of the way is not in your journals</li>
+              <li class="gap">{gapNote(day, at)}</li>
             {/if}
             {@render line(stop, day.time_zone)}
           {/each}
@@ -428,6 +430,9 @@
           {/each}
         </ul>
       {/if}
+      {#each stop.deaths as death (death.at)}
+        <p data-flight-death>{deathNote(death, timeZone)}</p>
+      {/each}
     </div>
   </li>
 {/snippet}

@@ -16,6 +16,10 @@ Two questions: which days have anything in them, and what happened on one.
 - A body counts as the member's first discovery when the game said nobody had
   found it and this commander had not scanned it on an earlier day: until the
   scans are sold, the game says the same at every visit.
+- A death is told where the member was, with what went unsold with it where
+  the journals say (exobiology/my_samples.py). Who did it is not read, and
+  neither is what coming back cost: members were told that ED-Finder is sent
+  that they died and whether they kept their ship, and no more.
 - The table keeps only the first of two equal lines about a mapped planet or a
   sample (journal/identity.py), so doing either again does not show.
 """
@@ -31,13 +35,13 @@ from typing import Any
 
 import asyncpg
 
-from edfinder_api.exobiology.my_samples import SALES, sale_income
+from edfinder_api.exobiology.my_samples import SALES, Lost, lost_in, sale_income
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.journal.firsts import JUMPS, QUERY_TIMEOUT_SECONDS
 
 UTC_ZONE = 'UTC'
 # What puts a day in the log.
-_EVENT_TYPES = (*JUMPS, 'Scan', 'SAAScanComplete', 'ScanOrganic', *SALES)
+_EVENT_TYPES = (*JUMPS, 'Scan', 'SAAScanComplete', 'ScanOrganic', *SALES, 'Died')
 # More days than the game is old, by far, and more lines than one day has.
 MAX_DAYS = 10_000
 MAX_EVENTS = 20_000
@@ -81,7 +85,7 @@ EVENTS_SQL = '''
     SELECT e.event_type, e.event_timestamp,
            e.event_key->>'SystemAddress' AS system_id64,
            e.event_key->>'BodyID' AS body_id,
-           e.event_payload AS payload
+           CASE WHEN e.event_type = 'Died' THEN '{}'::jsonb ELSE e.event_payload END AS payload
       FROM v3_private.journal_event e
      WHERE e.owner_account_id = $1
        AND e.owner_commander_id = $2
@@ -169,6 +173,8 @@ class Stop:
     samples: list[str] = field(default_factory=list)
     sold_samples_cr: int = 0
     sold_scans_cr: int = 0
+    # Each death here, and what it took; None where that is not known.
+    deaths: dict[dt.datetime, Lost | None] = field(default_factory=dict)
 
 
 def _position(value: object) -> Position | None:
@@ -233,8 +239,15 @@ def stops_from(rows: Iterable[Row], before: Row | None = None) -> list[Stop]:
             stop.sold_samples_cr += sale_income(kind, line)
         elif kind in SALES:
             stop.sold_scans_cr += sale_income(kind, line)
+        elif kind == 'Died':
+            stop.deaths[row['event_timestamp']] = None
         stop.system_name = stop.system_name or _text(line.get('StarSystem'))
     return stops
+
+
+def tell_what_was_lost(stops: Iterable[Stop], losses: Mapping[dt.datetime, Lost | None]) -> None:
+    for stop in stops:
+        stop.deaths = {at: losses.get(at) for at in stop.deaths}
 
 
 def only_first_scans(stops: Sequence[Stop], before: frozenset[tuple[str, str]]) -> None:
@@ -288,6 +301,10 @@ def day_from(stops: list[Stop]) -> dict[str, Any]:
             'samples': stop.samples,
             'sold_samples_cr': stop.sold_samples_cr,
             'sold_scans_cr': stop.sold_scans_cr,
+            'deaths': [{
+                'at': at.isoformat(),
+                'lost': took and {'samples': took.samples, 'bodies': took.bodies, 'worth_cr': took.worth_cr},
+            } for at, took in stop.deaths.items()],
         } for stop in stops],
     }
 
@@ -362,6 +379,9 @@ async def one_day(
                 SCANNED_BEFORE_SQL, account_id, commander_id, [one[0] for one in new], [one[1] for one in new],
                 first_at, timeout=QUERY_TIMEOUT_SECONDS) if new else []
             only_first_scans(stops, frozenset((row['system_id64'], row['body_id']) for row in seen))
+            # Few days have one, so few days ask for more than their own lines.
+            if deaths := [at for stop in stops for at in stop.deaths]:
+                tell_what_was_lost(stops, await lost_in(conn, account_id, commander_id, deaths))
         numbers = sorted({int(stop.system_id64) for stop in stops if stop.system_id64})
         known = await conn.fetch(
             systems_sql(galaxy_schema), [one for one in numbers if one <= BIGGEST_ID],
