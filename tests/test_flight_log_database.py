@@ -187,7 +187,11 @@ def test_only_the_lines_wanted_are_looked_at(long_records, mode):
     me, day, zone = upload.MINE, date(2026, 12, 1), "Europe/Paris"
     started = datetime(2026, 12, 1, tzinfo=timezone.utc)
     a_day = 24 * 60 // MINUTES_APART
-    bodies = [[str(1000 + n // 7) for n in range(200)], [str(n) for n in range(200)]]
+    # 200 bodies the member had scanned before that day, one line each: were
+    # there none, the plan would show nothing read. (EXPLAIN rounds the rows of
+    # one turn, so fewer than one in two turns can show as none at all.)
+    scanned = [n for n in range(3_000, 4_000) if n % 7 in (1, 2, 3)][:200]
+    bodies = [[str(1000 + n // 7) for n in scanned], [str(n) for n in scanned]]
     # Each statement, the indexes that suit it, and the most lines it may look at.
     statements = [
         (flight_log.DAYS_SQL, flight_log.days_values(me, me, zone), BY_TIME, 417 * 20),
@@ -205,6 +209,7 @@ def test_only_the_lines_wanted_are_looked_at(long_records, mode):
         read = sum((node["Actual Rows"] + node.get("Rows Removed by Filter", 0)) * node["Actual Loops"]
                    for node in looks)
         assert 0 < read <= most, (statement, read)
+    assert read >= len(scanned), "every one of the bodies was scanned before"
 
 
 def test_the_list_of_days_has_every_day_of_a_long_record(long_records):
