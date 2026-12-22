@@ -31,6 +31,23 @@ export const queryKeys = {
       'systems-history',
       systems.join(','),
     ] as const,
+  /** The days of the account's flight log, for one of its commanders. */
+  flightDays: (accountId: string, commanderId: string | null) =>
+    [...queryKeys.auth(), accountId, 'flight-days', commanderId] as const,
+  flightDay: (
+    accountId: string,
+    commanderId: string,
+    day: string,
+    timeZone: string,
+  ) =>
+    [
+      ...queryKeys.auth(),
+      accountId,
+      'flight-day',
+      commanderId,
+      day,
+      timeZone,
+    ] as const,
   /** One system by the account's journals: the visits, and body by body. */
   journalFirsts: (accountId: string, id64: Id64) =>
     [...queryKeys.auth(), accountId, 'journal-firsts', id64] as const,

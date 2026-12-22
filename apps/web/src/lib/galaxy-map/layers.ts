@@ -195,12 +195,13 @@ export const MAP_LAYERS = [
     id: 'journeys',
     name: JOURNEYS_GROUP,
     about:
-      'The systems you have visited, from your imported journals. Only you see them.',
+      'Every system you have visited, all days at once, from your journals. Only you see them.',
     startsOn: false,
     draw: ({ journeys }) => (journeys ? journeysDrawing(journeys) : null),
     says: ({ journeys }) =>
       journeys ? `${journeys.length.toLocaleString('en-GB')} systems` : '',
-    list: ({ journeys }) => (journeys ? lastVisitedFirst(journeys) : []),
+    // The flight log is its list, a day at a time.
+    list: () => [],
     tells: ({ journeys }, id64) => {
       const journey = journeys?.find((one) => one.id64 === id64);
       return journey ? visitsInWords(journey) : null;
@@ -226,16 +227,3 @@ export const MAP_SWITCHES: readonly Readonly<{
   id: MapLayerId | MapLookId;
   startsOn: boolean;
 }>[] = [...MAP_LAYERS, ...MAP_LOOKS];
-
-const inOrder = new WeakMap<readonly Journey[], readonly MapSystem[]>();
-function lastVisitedFirst(journeys: readonly Journey[]): readonly MapSystem[] {
-  const known = inOrder.get(journeys);
-  if (known) return known;
-  const sorted = [...journeys]
-    .sort((one, other) =>
-      (other.lastVisit ?? '').localeCompare(one.lastVisit ?? ''),
-    )
-    .map(({ id64, name, x, y, z }) => ({ id64, name, x, y, z, star: null }));
-  inOrder.set(journeys, sorted);
-  return sorted;
-}

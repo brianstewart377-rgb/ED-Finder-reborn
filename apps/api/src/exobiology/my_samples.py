@@ -180,6 +180,17 @@ def _records(value: object) -> list[dict[str, Any]]:
     return [one for one in value if isinstance(one, dict)] if isinstance(value, list) else []
 
 
+SALES: Final = ("SellOrganicData", "SellExplorationData", "MultiSellExplorationData")
+
+
+def sale_income(kind: str, line: Mapping[str, Any]) -> int:
+    """What the member was paid by one line of a sale. The flight log
+    (journal/flight_log.py) adds sales up by it too."""
+    if kind == "SellOrganicData":
+        return sum(_credits(entry.get("Value")) + _credits(entry.get("Bonus")) for entry in _records(line.get("BioData")))
+    return _credits(line.get("TotalEarnings")) or _credits(line.get("BaseValue")) + _credits(line.get("Bonus"))
+
+
 # -- one commander's lines, in the order they were written -------------------------------
 
 
@@ -261,7 +272,7 @@ def carried(rows: Rows) -> Carried:
     for place, row in enumerate(rows):
         kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
         month = found.months.setdefault(at.astimezone(timezone.utc).strftime("%Y-%m"), [0, 0]) if (
-            kind in ("SellOrganicData", "SellExplorationData", "MultiSellExplorationData")) else [0, 0]
+            kind in SALES) else [0, 0]
         if kind == "ScanOrganic":
             going = found.unfinished
             one = _sample(row, 1, None)
@@ -273,8 +284,8 @@ def carried(rows: Rows) -> Carried:
             else:
                 found.unfinished = _sample(row, 1 if line.get("ScanType") == "Log" else 2, going)
         elif kind == "SellOrganicData":
+            month[0] += sale_income(kind, line)
             for entry in _records(line.get("BioData")):
-                month[0] += _credits(entry.get("Value")) + _credits(entry.get("Bonus"))
                 _take_sold(samples, entry)
         elif kind == "Died":
             lost = _ship_lost(rows, place)
@@ -282,8 +293,7 @@ def carried(rows: Rows) -> Carried:
             if lost:
                 found.ship_lost_at = at
         elif kind in ("SellExplorationData", "MultiSellExplorationData"):
-            month[1] += _credits(line.get("TotalEarnings")) or (
-                _credits(line.get("BaseValue")) + _credits(line.get("Bonus")))
+            month[1] += sale_income(kind, line)
             systems = (line.get("Systems") if kind == "SellExplorationData"
                        else [one.get("SystemName") for one in _records(line.get("Discovered"))])
             if isinstance(systems, list):
