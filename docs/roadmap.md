@@ -262,6 +262,13 @@ orbital-slot range. ED-Finder keeps no such counts yet (the Plan page takes
 them for one plan at a time). The owner agreed on 2 December that it should
 be done; the table it needs has to have its design agreed first.
 
+- **Inspect starts with a search (22 December).** With no system chosen it is
+  a page to look one up on: the name search, then the systems looked at
+  recently, pinned and watched, and planned in this browser. A system that
+  cannot be found says so plainly, with the search there to try again. It used
+  to say "Choose a valid system" and little else. It is to be called System,
+  and the map to have a page of its own.
+
 ## Also now: Haul
 
 A shopping list of what your builds are still short of, and where to buy
