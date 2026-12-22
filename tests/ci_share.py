@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-QUICK, SLOW, CONTAINERS = 1, 40, 400
+QUICK, SLOW, CONTAINERS = 1, 40, 110
 
 
 def weight(source: str, name: str = "") -> int:
