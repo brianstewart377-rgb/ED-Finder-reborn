@@ -288,6 +288,18 @@
   const portGoods = $derived(
     evaluation?.goods?.[view].find((port) => port.site_id === site.site_id),
   );
+  /** A port that starts with its body's economies, at a body whose kind Plan
+   * does not know: nothing is said of its goods, rather than that it has
+   * none. (An industrial outpost, say, starts with its own.) */
+  const kindUnknown = $derived(
+    portEconomy?.economies.length === 0 ||
+      (!!facility?.is_colony_port &&
+        !!evaluation?.economies.notes.some(
+          (note) =>
+            ['unknown_body_kind', 'unknown_body_ref'].includes(note.code) &&
+            note.body_ref === site.body_ref,
+        )),
+  );
   /** The economy it is drawn in on the page. */
   const economy = $derived(
     buildEconomy(facility, portEconomy?.economies ?? []),
@@ -899,15 +911,22 @@
   {#if goods && portGoods && bodies.economy_facts_generation_id != null}
     <section class="site-card-part" aria-labelledby={`${id}-sells`}>
       <h3 id={`${id}-sells`}>What it sells · {viewLabel}</h3>
-      <div class:stale>
-        <PortSells
-          port={portGoods}
-          table={goods}
-          place={site.slot_kind}
-          economies={portEconomy?.economies ?? []}
-          {facilities}
-        />
-      </div>
+      {#if kindUnknown}
+        <p class="plan-muted">
+          Not known: Plan has no record of what kind of body this is, and so of
+          the economies a port here starts with.
+        </p>
+      {:else}
+        <div class:stale>
+          <PortSells
+            port={portGoods}
+            table={goods}
+            place={site.slot_kind}
+            economies={portEconomy?.economies ?? []}
+            {facilities}
+          />
+        </div>
+      {/if}
     </section>
   {/if}
 

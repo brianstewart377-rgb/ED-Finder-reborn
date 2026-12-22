@@ -145,6 +145,25 @@ describe('what it sells, on the card', () => {
     expect(items('Too close to call')).toEqual(['Steel']);
   });
 
+  it('says it does not know, where the kind of body is not known', () => {
+    const unknown = structuredClone(evaluation) as PlanEvaluationV1;
+    // The engine's own note for such a body: a Coriolis's, and an industrial
+    // outpost's, which starts with its own economy whatever the body.
+    for (const id of ['site-04', 'site-08'])
+      unknown.economies.notes.push({
+        code: 'unknown_body_kind',
+        site_id: null,
+        body_ref: model.sites.find((site) => site.site_id === id)!.body_ref,
+        message: 'Body kind is unknown; no inherited own economies.',
+      });
+    show('site-08', { evaluation: unknown });
+    expect(card()).toHaveTextContent('27 of 55');
+    cleanup();
+    show('site-04', { evaluation: unknown });
+    expect(card()).toHaveTextContent(/^What it sells.*Not known: Plan has no/);
+    expect(card()).not.toHaveTextContent('of 55');
+  });
+
   it('is not there for a build that is no port, or an API that sends none', () => {
     show('site-06');
     expect(screen.queryByRole('region', { name: /^What it sells/ })).toBeNull();

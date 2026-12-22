@@ -300,8 +300,8 @@ export function reserveRangeWords(numbers: EconomyCardNumbers): string | null {
 /**
  * The guide's table of third economies (p. 72): green and yellow in its own
  * words. What it calls "incompatible" is said more softly: at real ports (docs/
- * development/what-ports-sell.md) the two strongest economies kept every one
- * of their goods beside any third, and only the third's own were in doubt.
+ * development/what-ports-sell.md) the two strongest economies had their goods
+ * on sale beside any third, and only the third's own were in doubt.
  */
 export const COLOUR_WORDS: Readonly<
   Record<
