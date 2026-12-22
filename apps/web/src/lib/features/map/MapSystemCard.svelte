@@ -72,7 +72,7 @@
 </script>
 
 <section
-  class="map-card"
+  class="map-card cut-main"
   aria-labelledby="map-card-name"
   data-map-card={system.id64}
 >
@@ -134,10 +134,10 @@
 <style>
   .map-card {
     width: min(21rem, calc(100% - 1.5rem));
-    padding: 0.75rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius);
-    background: var(--panel);
+    padding: 0.9rem 1rem 1rem;
+    border: 1.5px solid var(--float-line);
+    border-radius: var(--radius-float);
+    background: var(--float-face);
     box-shadow: var(--shadow-panel);
     font-size: 0.85rem;
   }
@@ -150,15 +150,15 @@
     flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: 1rem;
-    text-transform: none;
-    letter-spacing: 0.01em;
+    color: var(--title);
+    font-size: 1.3rem;
+    line-height: 1.15;
     overflow-wrap: anywhere;
   }
   .stellar-glyph {
-    width: 1.5rem;
-    height: 1.5rem;
-    flex-basis: 1.5rem;
+    width: 2.1rem;
+    height: 2.1rem;
+    flex-basis: 2.1rem;
   }
   .map-card-close {
     display: grid;

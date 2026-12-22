@@ -169,8 +169,9 @@
 
 <style>
   h2 {
-    margin: 0 0 0.5rem;
-    font-size: 0.95rem;
+    margin: 0 0 0.6rem;
+    font-size: 1.25rem;
+    line-height: 1.2;
   }
   ul,
   ol {
@@ -180,7 +181,18 @@
   }
   .layers {
     display: grid;
-    gap: 0.9rem;
+    gap: 0.5rem;
+  }
+  /* Each layer on a plate of its own; one that is on has a lit edge. */
+  .layers > li {
+    padding: 0.45rem 0.75rem 0.6rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--row-face);
+    transition: border-color 0.16s var(--ease);
+  }
+  .layers > li:has(> [aria-checked='true']) {
+    border-color: var(--number-line);
   }
   .layer-switch {
     display: flex;
@@ -193,37 +205,42 @@
     border-radius: var(--radius-sm);
     background: none;
     color: var(--text);
-    font-size: 0.9rem;
-    font-weight: 600;
+    font-family: var(--font-hud);
+    font-size: 1.05rem;
+    font-weight: 700;
     text-align: left;
     cursor: pointer;
   }
   .knob {
     position: relative;
-    flex: 0 0 2.25rem;
-    height: 1.25rem;
+    flex: 0 0 2.4rem;
+    height: 1.3rem;
     margin-left: auto;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-pill);
-    background: var(--panel-sunken);
+    background: var(--well-face);
   }
   .knob::after {
     position: absolute;
     top: 0.125rem;
     left: 0.125rem;
-    width: 0.875rem;
-    height: 0.875rem;
-    border-radius: 50%;
+    width: 0.925rem;
+    height: 0.925rem;
+    border-radius: calc(var(--radius-pill) - 3px);
     background: var(--text-muted);
     content: '';
+    transition: transform 0.18s var(--ease);
+  }
+  .layer-switch:hover > .knob {
+    border-color: var(--key-line-lit);
   }
   [aria-checked='true'] > .knob {
     border-color: var(--accent);
     background: var(--accent);
   }
   [aria-checked='true'] > .knob::after {
-    left: 1.125rem;
     background: var(--accent-text);
+    transform: translateX(1.1rem);
   }
   button:focus-visible,
   summary:focus-visible,
@@ -233,7 +250,7 @@
   }
   .about {
     margin: 0.1rem 0 0.25rem;
-    color: var(--text-dim);
+    color: var(--text-muted);
     font-size: 0.78rem;
     line-height: 1.4;
   }
@@ -266,8 +283,11 @@
   }
   .systems {
     position: relative;
-    max-height: 14rem;
+    display: grid;
+    gap: 0.25rem;
+    max-height: 16rem;
     overflow: auto;
+    scrollbar-width: thin;
   }
   .systems li {
     display: flex;
@@ -281,21 +301,32 @@
   .systems [data-map-pick] {
     flex: 1;
     min-width: 0;
-    padding: 0.25rem 0.35rem;
-    border: 0;
+    min-height: 2.1rem;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: none;
+    background: var(--well-face);
     color: var(--text);
     font-size: 0.82rem;
     text-align: left;
     cursor: pointer;
   }
-  .systems [data-map-pick]:hover {
-    background: var(--panel-raised);
+  .systems [data-map-pick]:is(:hover, :focus-visible) {
+    border-color: var(--key-line-lit);
+    background: var(--menu-lit-face);
+  }
+  .systems [data-map-pick]:active {
+    background: var(--neon-soft);
   }
   .looks {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 0.5rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .layers > li,
+    .knob::after {
+      transition: none;
+    }
   }
 </style>

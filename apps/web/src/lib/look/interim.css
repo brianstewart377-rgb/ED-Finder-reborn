@@ -3,14 +3,6 @@
    rules dress them until each page is rebuilt with the parts in
    lib/components/kit. Take a page's lines out when that is done. */
 
-/* The map's panel. */
-#main-content .map-tools {
-  border: var(--bezel) solid transparent;
-  border-radius: var(--radius-frame);
-  corner-shape: var(--shape-frame);
-  background: var(--frame-face);
-  box-shadow: var(--shadow-frame);
-}
 /* A line of Find's results opens its details: a row, not one great key. */
 #main-content .result-select {
   border-color: transparent;

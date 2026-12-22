@@ -15,6 +15,8 @@
   import { SOL_ID64, type AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
   import Term from '$lib/features/explore/Term.svelte';
@@ -201,6 +203,18 @@
         })
       : [],
   );
+  /** What the map is on, in the page's header. */
+  const facts = $derived.by((): string => {
+    const words = [
+      ...(chosen ? [`Around ${chosen.name}`] : []),
+      ...(kept?.systems.length
+        ? [
+            `${kept.systems.length} ${kept.systems.length === 1 ? 'system' : 'systems'} from Find`,
+          ]
+        : []),
+    ];
+    return words.join(' · ') || 'The whole galaxy, with your own systems on it';
+  });
   /** Where a distance is told from: the search's system, the chosen one, Sol. */
   const measuredFrom = $derived(
     [
@@ -301,47 +315,46 @@
 </script>
 
 <svelte:head>
-  <title>Map — ED-Finder</title>
+  <title>Map · ED-Finder</title>
   <meta
     name="description"
     content="The Elite Dangerous galaxy, with your search results on it"
   />
 </svelte:head>
 
+{#snippet back()}
+  <Key
+    kind="main"
+    href={`${kept!.pathname}${kept!.search}`}
+    data-back-to-results
+    onclick={backToResults}
+  >
+    {#snippet icon()}<ArrowLeft aria-hidden="true" size={17} />{/snippet}
+    Back to results
+  </Key>
+{/snippet}
+
 <WorkspaceHeader />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main class="map-page" onkeydown={keydown}>
-  <h1 class="map-sr-only">Map</h1>
+  <PageHeader title="Map" {facts} actions={kept ? back : undefined} />
   <div class="map-stage" class:panel-hidden={!panelOpen}>
     <aside
       id="map-tools"
-      class="map-tools"
+      class="kit-panel map-tools"
       aria-label="Map tools"
       hidden={!panelOpen}
     >
-      <div class="map-tools-top">
-        {#if kept}
-          <!-- eslint-disable svelte/no-navigation-without-resolve -- Find's own address, as it was -->
-          <a
-            class="secondary-button back"
-            href={`${kept.pathname}${kept.search}`}
-            data-back-to-results
-            onclick={backToResults}
-            ><ArrowLeft aria-hidden="true" size={15} /> Back to results</a
-          >
-          <!-- eslint-enable svelte/no-navigation-without-resolve -->
-        {/if}
-        <button
-          bind:this={hidePanel}
-          type="button"
-          class="quiet-button hide"
-          aria-controls="map-tools"
-          aria-expanded="true"
-          data-map-panel-hide
-          onclick={() => void togglePanel(false)}
-          ><PanelLeftClose aria-hidden="true" size={15} /> Hide</button
-        >
-      </div>
+      <button
+        bind:this={hidePanel}
+        type="button"
+        class="quiet-button hide"
+        aria-controls="map-tools"
+        aria-expanded="true"
+        data-map-panel-hide
+        onclick={() => void togglePanel(false)}
+        ><PanelLeftClose aria-hidden="true" size={15} /> Hide</button
+      >
       <section aria-labelledby="map-go-title">
         <h2 id="map-go-title">Go to a system</h2>
         <SystemSearchBox
@@ -539,7 +552,7 @@
     </aside>
 
     <section
-      class="map-window"
+      class="kit-panel map-window"
       aria-label={chosenSystem.name
         ? `${chosenSystem.name} · Galaxy map`
         : 'Galaxy map'}
@@ -604,27 +617,21 @@
   .map-page {
     display: flex;
     flex: 1;
-    width: calc(100% - 1rem);
+    flex-direction: column;
+    width: min(100rem, calc(100% - 2rem));
     min-height: 0;
     margin-inline: auto;
-    padding: 0.5rem 0;
-  }
-  .map-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    padding: 0 0 1rem;
   }
   .map-stage {
     position: relative;
     display: grid;
     flex: 1;
-    grid-template-columns: 19rem minmax(0, 1fr);
+    grid-template-columns: 20.5rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    gap: 0.5rem;
+    gap: 1rem;
     min-width: 0;
+    min-height: 0;
   }
   .map-stage.panel-hidden {
     grid-template-columns: minmax(0, 1fr);
@@ -634,40 +641,35 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 1.1rem;
+    gap: 1.25rem;
     min-height: 0;
-    padding: 0.75rem;
+    padding: 0.8rem 0.9rem 1rem;
     overflow: auto;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--panel);
-    background-image: var(--panel-gloss);
+    scrollbar-width: thin;
   }
   .map-tools[hidden] {
     display: none;
   }
-  .map-tools-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .map-tools-top > *,
+  .hide,
   .show {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    min-height: 2.25rem;
+    min-height: 2.1rem;
     margin: 0;
-    padding: 0.35rem 0.75rem;
+    padding: 0.3rem 0.75rem;
     font-size: 0.8rem;
   }
+  /* In the line of the first heading. */
   .hide {
-    margin-left: auto;
+    position: absolute;
+    top: 0.7rem;
+    right: 0.9rem;
   }
   .map-tools h2 {
-    margin: 0 0 0.5rem;
-    font-size: 0.95rem;
+    margin: 0 0 0.7rem;
+    font-size: 1.25rem;
+    line-height: 1.5;
   }
   .camera {
     display: flex;
@@ -721,13 +723,13 @@
     display: flex;
     min-width: 0;
     min-height: 0;
+    padding: 0.35rem;
   }
   .show {
     position: absolute;
     top: 0.75rem;
     left: 0.75rem;
     z-index: 3;
-    background: var(--panel);
   }
   /* Only the card itself takes presses: the rest is the map's. */
   .card-place {
@@ -745,8 +747,25 @@
   }
   @media (max-width: 900px) {
     .map-page {
-      width: calc(100% - 0.5rem);
-      padding: 0.25rem 0;
+      width: calc(100% - 1rem);
+      padding-bottom: 0.5rem;
+    }
+    /* The map has little enough room: its header stays one short row. */
+    .map-page :global(.kit-page-header) {
+      flex-wrap: nowrap;
+      padding-block: 0.4rem 0.6rem;
+    }
+    .map-page :global(.kit-page-header > *) {
+      flex: 0 1 auto;
+    }
+    .map-page :global(.kit-page-header > .actions) {
+      flex: none;
+      margin-left: auto;
+    }
+    .map-page :global(.kit-key.main) {
+      min-height: 2.4rem;
+      padding-inline: 0.8rem;
+      font-size: 0.85rem;
     }
     .map-stage,
     .map-stage.panel-hidden {
