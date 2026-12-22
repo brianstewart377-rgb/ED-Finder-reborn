@@ -175,7 +175,7 @@ def test_what_the_listener_saw_is_read_with_the_planets(galaxy):
         replace(first, is_landable=True),
         replace(second, is_landable=True, signals={**second.signals, "Biological": 2}, signals_at=later,
                 genera=frozenset({"Bacterial", "Stratum"})),
-        replace(third, is_landable=True, seen={"Stratum_07_K": day}),
+        replace(third, is_landable=True, seen={"Stratum_07_K": day}, mapped=True),
         replace(fourth, is_landable=True, seen={"Stratum_07_K": later}), *plain.planets[4:]]
     assert found.walks_recorded
 

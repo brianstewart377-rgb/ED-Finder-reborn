@@ -47,7 +47,11 @@ class Bonus:
 
 
 def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
-    """Which measured group the planet is in: the strongest sign first."""
+    """Which measured group the planet is in: the strongest sign first. That
+    somebody has discovered it is no sign at all: the site knows of hardly a
+    planet that nobody has."""
+    if planet.mapped:
+        return "mapped"
     if planet.genera or planet.seen:
         return "genus_list"
     if planet.signals.get("Biological"):

@@ -98,6 +98,10 @@ class Planet:
     # The species players logged there, by the game's name ("Stratum_07_K"),
     # and when each was first seen.
     seen: Mapping[str, datetime] = field(default_factory=dict)
+    # Whether the game has said that someone had mapped it (v3_observe). False
+    # where it has not: "not mapped" was true on that day and no longer, so it
+    # is not used.
+    mapped: bool = False
 
 
 @dataclass(frozen=True)

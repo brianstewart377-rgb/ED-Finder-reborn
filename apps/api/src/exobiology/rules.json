@@ -14,12 +14,13 @@
     "free_fades": "A record that nobody had walked on a planet is certain on the day (60 of 60 samples sold from such planets in 2026 paid the bonus). How fast planets are walked on after that has not been measured. So the worth fades evenly, over recent_years, down to that of a planet of the same group with no record: \"recent_upload\" at the least, because somebody was in the system. Where someone has mapped the planet or logged life on it since, it fades at once.",
     "free_fades_source": "The groups are the measured ones below. The even fading over two years is a working rule, because the group's own figure is about systems visited in the last two years.",
     "walked": {
+      "mapped": {"walked": 31, "of": 48},
       "genus_list": {"walked": 7, "of": 11},
       "signals": {"walked": 18, "of": 34},
       "recent_upload": {"walked": 20, "of": 58},
       "nothing_recent": {"walked": 17, "of": 192}
     },
-    "walked_source": "How many planets with life had been walked on, by what the public records said beforehand: 338 planets in 156 systems, from game journals, 20 December 2026. The groups overlap and the counts are small, so the ranking uses (walked + 1) / (of + 2)."
+    "walked_source": "How many planets with life had been walked on, by what the public records said beforehand: 338 planets in 156 systems, from game journals, 20 December 2026. The groups overlap and the counts are small, so the ranking uses (walked + 1) / (of + 2). \"mapped\" is the one group that goes by the game's own word (WasMapped on the first scan) and not by the public records: 31 of the 48 planets it called mapped had been walked on, and 6 of the 289 it called not mapped. It is one figure for every planet: the lighter ones (up to 0.45 g) had 28 of 35 and the heavier 3 of 13, from too few systems to go by."
   },
   "time": {
     "minutes_per_jump": 1.2,

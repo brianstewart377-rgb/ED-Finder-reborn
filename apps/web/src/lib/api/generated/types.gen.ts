@@ -1664,7 +1664,7 @@ export type ExobiologyBonus = {
     /**
      * Basis
      */
-    basis: 'walked_on' | 'not_walked_on' | 'genus_list' | 'signals' | 'recent_upload' | 'nothing_recent';
+    basis: 'walked_on' | 'not_walked_on' | 'mapped' | 'genus_list' | 'signals' | 'recent_upload' | 'nothing_recent';
     /**
      * Measured Walked
      */

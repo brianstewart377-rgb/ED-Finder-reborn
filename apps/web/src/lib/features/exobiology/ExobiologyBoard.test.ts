@@ -587,6 +587,20 @@ describe('the words', () => {
     expect(bonusReason(since)).toContain('logged life here since');
   });
 
+  it('gives what is known of a planet as the reason for the odds, with the count behind them', () => {
+    const odds = (basis: ExobiologyTarget['bonus']['basis']) =>
+      bonusReason(
+        as({
+          bonus: { chance: 0.52, basis, measured_walked: 31, measured: 48 },
+        }),
+      );
+    expect(odds('mapped')).toBe(
+      'An estimate: ED-Finder has no record of who has walked here. The game says someone has mapped this planet. Of 48 planets like that, 31 had been walked on.',
+    );
+    for (const one of ['signals', 'recent_upload', 'nothing_recent'] as const)
+      expect(odds(one)).not.toContain('mapped');
+  });
+
   it('says whether the site keeps a record of who walked where', async () => {
     for (const [walks_recorded, said] of [
       [false, 'no record yet of who has walked where'],

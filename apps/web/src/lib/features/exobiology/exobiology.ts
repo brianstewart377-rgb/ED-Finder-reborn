@@ -171,6 +171,7 @@ export function bonusReason(target: ExobiologyTarget): string {
   if (basis === 'walked_on')
     return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there: about 1 time in ${Math.round(1 / chance)}.`;
   const sign = {
+    mapped: 'The game says someone has mapped this planet.',
     genus_list: 'Someone has mapped this planet or logged life on it.',
     signals: 'Its life has been counted, so someone has been close.',
     recent_upload:

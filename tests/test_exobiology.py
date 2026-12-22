@@ -531,8 +531,8 @@ def told(found: targets.Found, name: str, **rows) -> targets.Target:
     return planets_of(targets.ranked(ALONE, replace(found, planets=planets, walked=walked), 30, NOW)).get(name)
 
 
-def flag(walked, first=None, free=None) -> dict:
-    return {"walked": walked, "first_seen_walked_at": first, "last_seen_free_at": free}
+def flag(walked, first=None, free=None, mapped=None) -> dict:
+    return {"walked": walked, "first_seen_walked_at": first, "last_seen_free_at": free, "mapped": mapped}
 
 
 def life(count, when, origin="system_scan", genera=None) -> dict:
@@ -552,6 +552,31 @@ def test_walked_on_or_free_as_the_listener_says(found, listed):
     # An app that does not say is not a "no".
     said_nothing = told(found, MAPPED, flags=[flag(None)])
     assert said_nothing.walked == ranking.Walked() and said_nothing.bonus == listed[MAPPED].bonus
+
+
+def test_mapped_by_somebody_is_a_group_of_its_own(found, listed):
+    """Whatever else is known of the planet: 31 of 48 the game called mapped
+    had been walked on. "Not mapped" was true on that day only, and adds
+    nothing."""
+    for name in (MAPPED, LONG_AGO, "Bleia Eork XF-L d9-8 B 6", "NGC 3324 Sector UU-F c11-4 1"):
+        bonus = told(found, name, flags=[flag(None, mapped=True)]).bonus
+        assert (bonus.basis, bonus.walked, bonus.of) == ("mapped", 31, 48)
+        assert bonus.chance == pytest.approx(1 - 32 / 50 * 0.75)
+        for said in (False, None):
+            assert told(found, name, flags=[flag(None, mapped=said)]).bonus == listed[name].bonus
+    # It was worth more when all that was known was that nobody had been near.
+    assert told(found, LONG_AGO, flags=[flag(None, mapped=True)]).pay_cr < listed[LONG_AGO].pay_cr
+
+
+def test_mapped_but_seen_free_fades_to_what_a_mapped_planet_is_worth(found):
+    def chance(days, mapped):
+        return told(found, LONG_AGO, flags=[flag(False, free=NOW - timedelta(days=days), mapped=mapped)]).bonus.chance
+    assert chance(0, True) == chance(0, False) == 1
+    assert chance(365.25, True) == pytest.approx(1 - 0.5 * 32 / 50 * 0.75)
+    assert chance(365.25, True) < chance(365.25, False)
+    # Known to be walked on is the last word.
+    walked = told(found, LONG_AGO, flags=[flag(True, first=NOW, mapped=True)]).bonus
+    assert (walked.basis, walked.chance) == ("walked_on", 0.25)
 
 
 def test_a_map_or_a_find_after_it_was_seen_free_takes_the_certainty_away(found, listed):

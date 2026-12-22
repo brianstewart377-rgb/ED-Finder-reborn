@@ -76,7 +76,8 @@ class ExobiologyWalked(_Model):
 class ExobiologyBonus(_Model):
     # The chance, from 0 to 1, that the first-time bonus is still there.
     chance: float
-    basis: Literal["walked_on", "not_walked_on", "genus_list", "signals", "recent_upload", "nothing_recent"]
+    basis: Literal["walked_on", "not_walked_on", "mapped", "genus_list", "signals", "recent_upload",
+                   "nothing_recent"]
     # Of ``measured`` planets with the same signs, ``measured_walked`` had been
     # walked on. None where a record says it was walked on.
     measured_walked: Optional[int] = None
