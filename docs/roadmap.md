@@ -1026,8 +1026,16 @@ agreed to its tables, and to making it a tab of its own, on 22 December.
   once walked on is final. It has its own thread and connection, so it cannot
   hold up the station sightings. The nightly small backup holds all of it.
   Measure the rows a day after a week: 2 to 5 GB a year is an estimate.
-- **2. The Exobiology tab**: a ranked list around a system, worked out from the
-  galaxy's body facts.
+- **2. The Exobiology tab (22 December).** Signed-in members get a ranked list
+  around a system (filled in from their newest uploaded journal, or typed):
+  the chance the life is there, its worth with the first-time bonus counted,
+  the jumps, and whether the bonus is likely still there. One press opens the
+  reasons and what to check before landing. It is worked out when it is asked,
+  within the limits in `CLAUDE.md`. It covers Stratum Tectonicas, the one
+  species with measured chances. Next here: the other 11 species, for which
+  the owner has rules made from sightings ("can grow here", with no chance);
+  planets of one system taken as one stop, since they share the jumps; and how
+  long a search takes on the Pi.
 - **3. Walked on or free, in that list**, from the tables of step 1.
 - **4. The plugin** says of each planet scanned whether it is free, and shows
   the next target.
