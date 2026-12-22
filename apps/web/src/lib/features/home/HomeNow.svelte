@@ -189,9 +189,9 @@
   <div class="find">
     {#if failed.length > 0}
       <p class="failed" role="alert" data-testid="now-failed">
-        <span
-          >{failed.map((one) => one.what).join(' and ')} could not be read just now.</span
-        >
+        Could not be read just now: {failed
+          .map((one) => one.what)
+          .join(' and ')}.
         <Key onclick={() => failed.forEach((one) => void one.again())}
           >Try again</Key
         >
@@ -236,12 +236,6 @@
     gap: 0.4rem 0.9rem;
     margin: 0 0 0.8rem;
     font-size: 0.9rem;
-  }
-  .failed span::first-letter {
-    text-transform: uppercase;
-  }
-  .failed span {
-    display: inline-block;
   }
   /* With room, the build has most of the page and the rest stands beside it. */
   @media (min-width: 1080px) {
