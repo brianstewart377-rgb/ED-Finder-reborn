@@ -26,6 +26,7 @@
   import PlanIcon from './PlanIcon.svelte';
   import { PLAN_WORDS, restatesStatus, resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
+  import { planAccount } from './account/plan-account.svelte';
 
   let {
     model,
@@ -671,8 +672,10 @@
     <h3>Before you export</h3>
     <ul class="review-notes">
       <li>
-        Your plan stays in this browser. Exporting saves a separate copy as a
-        file.
+        {planAccount.onAccount
+          ? 'Your plan stays on your account.'
+          : 'Your plan stays in this browser.'} Exporting saves a separate copy as
+        a file.
       </li>
       <li>
         The file holds the system ID64, your planned builds in order with their

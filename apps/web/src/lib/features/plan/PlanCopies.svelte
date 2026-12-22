@@ -3,6 +3,7 @@
   // the More menu), and the side panel that lists them, where each can be
   // opened over the plan, renamed or deleted.
   import { tick } from 'svelte';
+  import { planAccount } from './account/plan-account.svelte';
   import { registerPopout } from '$lib/components/popout-stack';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import { planCopies } from '$lib/persistence/stores';
@@ -196,7 +197,7 @@
     panelError = '';
     if (
       !window.confirm(
-        `Delete the copy “${copy.name}”? It cannot be brought back. The current plan stays as it is.`,
+        `Delete the copy “${copy.name}”${planAccount.onAccount ? ' from your account, on every device' : ''}? It cannot be brought back. The current plan stays as it is.`,
       )
     )
       return;
@@ -214,7 +215,9 @@
 <SidePanel
   id="plan-panel-copies"
   heading={`Copies of this plan (${copies.length} of ${MAX_COPIES})`}
-  subtitle="Kept in this browser only. Export plan (draft) makes a file."
+  subtitle={planAccount.onAccount
+    ? 'Kept on your account, with the plan. Export plan (draft) makes a file.'
+    : 'Kept in this browser only. Export plan (draft) makes a file.'}
   label="Copies of this plan"
   {open}
   {trigger}

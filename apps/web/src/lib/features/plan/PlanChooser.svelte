@@ -1,7 +1,7 @@
 <script lang="ts">
   // Plan's opening page: any system by name, then a card for every system the
   // member is colonising: the ones Haul has seen them dock at a construction
-  // site in, and the ones with a plan kept in this browser.
+  // site in, and the ones they have a plan for.
   import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
@@ -24,8 +24,9 @@
     colonyProjects,
     commanderShown,
     planFavourites,
+    planLinks,
   } from '$lib/persistence/stores';
-  import { HAUL_SITES_KEY, followsTheGame, loadJoined } from './haul-sites';
+  import { HAUL_SITES_KEY, followsTheGame } from './haul-sites';
   import {
     favouritesFirst,
     systemOverviews,
@@ -33,6 +34,9 @@
     totalCounts,
   } from './overview';
   import { noPlanText } from './no-plan';
+  import PlanAccountNotice from './account/PlanAccountNotice.svelte';
+  import PlanKept from './account/PlanKept.svelte';
+  import { planAccount } from './account/plan-account.svelte';
   import PlanIcon from './PlanIcon.svelte';
   import SystemCard from './SystemCard.svelte';
 
@@ -53,14 +57,14 @@
   planFavourites.hydrate();
   const favourites = $derived($planFavourites.value);
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
-  const joined = loadJoined(storage);
+  planLinks.hydrate();
   const follow = followsTheGame(storage);
   const haul = $derived($auth.authenticated ? all.data : undefined);
   const systems = $derived(
     systemOverviews(
       $colonyProjects.value.state.projects,
       haul?.sites ?? [],
-      joined,
+      $planLinks.value,
       follow,
     ),
   );
@@ -83,7 +87,11 @@
   );
   const totals = $derived(totalCounts(shown));
   const noPlan = $derived(
-    noPlanText(shown.filter(({ plan }) => !plan).length, shown.length),
+    noPlanText(
+      shown.filter(({ plan }) => !plan).length,
+      shown.length,
+      planAccount.onAccount,
+    ),
   );
 
   let grid = $state<HTMLUListElement>();
@@ -132,6 +140,7 @@
 
 <main class="product-page plan-chooser">
   <PageHeader title="Colony planner" {facts} {switches} />
+  <PlanAccountNotice />
   {#if problem}<p role="alert">{problem}</p>{/if}
 
   <section class="kit-panel plan-choose-any" aria-labelledby="plan-choose-any">
@@ -152,6 +161,9 @@
   <section aria-labelledby="plan-choose-yours">
     <div class="plan-choose-bar">
       <h2 id="plan-choose-yours">Your systems</h2>
+      {#if systems.some((system) => system.plan)}<span class="plan-choose-kept"
+          >Plans: <PlanKept /></span
+        >{/if}
       {#if systems.length > 0}<CommanderSwitch {commanders} />{/if}
       {#if systems.length > 0}
         <div class="plan-choose-only">
@@ -169,12 +181,16 @@
         </div>
       {/if}
     </div>
-    {#if $auth.loading}
+    {#if planAccount.waiting}
+      <p role="status">Reading your plans…</p>
+    {:else if $auth.loading}
       <p role="status">Loading your account…</p>
     {:else if !$auth.authenticated}
       <p class="state-copy" data-testid="plan-choose-sign-in">
-        Sign in, with the button above, to see the systems Haul knows you are
-        building in.
+        Sign in, with the button above, to see the plans on your account and the
+        systems Haul knows you are building in.{planAccount.onAccount
+          ? ''
+          : ' Until then, plans are kept in this browser.'}
       </p>
     {:else if all.isPending}
       <p role="status">Loading your systems…</p>
@@ -183,7 +199,7 @@
         <p class="state-copy">
           Your construction sites could not be read just now.
           {systems.length
-            ? 'Only the plans kept in this browser are shown.'
+            ? 'Only the systems you have a plan for are shown.'
             : 'You can still open a system by name above.'}
         </p>
         <button
@@ -300,7 +316,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: 0.5rem 1.5rem;
     margin: 0 0.35rem 0.75rem;
   }
@@ -308,12 +323,20 @@
     margin: 1rem 0.35rem 0;
     font-size: 0.85rem;
   }
+  .plan-choose-kept {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
   /* Beside the heading; "Favourites only" keeps the far end. */
   .plan-choose-bar > :global(.commander-switch) {
     margin-right: auto;
   }
   .plan-choose-only {
     display: flex;
+    margin-left: auto;
     align-items: center;
     gap: 0.6rem;
     font-size: 0.9rem;

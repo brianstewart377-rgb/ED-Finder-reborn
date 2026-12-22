@@ -106,7 +106,7 @@
         title: notes.onAccount ? 'Saved systems' : 'Pinned and watched',
         picks: saved,
       },
-      { key: 'planned', title: 'Plans kept in this browser', picks: planned },
+      { key: 'planned', title: 'Your plans', picks: planned },
     ].filter((list) => list.picks.length > 0),
   );
 

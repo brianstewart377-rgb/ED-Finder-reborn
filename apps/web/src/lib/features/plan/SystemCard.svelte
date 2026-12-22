@@ -1,6 +1,6 @@
 <script lang="ts">
   // One system on Plan's opening page: how many builds are finished, being
-  // built and planned there, and, when a plan is kept in this browser, its
+  // built and planned there, and, when the member has a plan there, its
   // construction points and system stats so far.
   //
   // The figures are Plan's own check of the plan, asked for only once the

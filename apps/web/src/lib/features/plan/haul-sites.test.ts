@@ -1,4 +1,6 @@
+import { get } from 'svelte/store';
 import { describe, expect, it } from 'vitest';
+import { planLinks } from '$lib/persistence/stores';
 import {
   SHIP_MARKET,
   SHIP_SYSTEM,
@@ -10,12 +12,10 @@ import {
   countsText,
   followsTheGame,
   linkPatch,
-  loadJoined,
   planStep,
   plainName,
   progressText,
   rememberFollowing,
-  saveJoined,
   siteOfStep,
   siteSlotKind,
   sitesBySystem,
@@ -185,21 +185,23 @@ describe('saying which step a real site is', () => {
   });
 
   it('keeps what was said in this browser, and copes with what cannot be read', () => {
+    const kept = () => {
+      planLinks.hydrate();
+      return get(planLinks).value;
+    };
     localStorage.clear();
-    expect(loadJoined(localStorage)).toEqual({});
-    saveJoined(localStorage, { '5': 'one' });
-    expect(loadJoined(localStorage)).toEqual({ '5': 'one' });
+    expect(kept()).toEqual({});
+    planLinks.set({ '5': 'one' });
+    expect(kept()).toEqual({ '5': 'one' });
     localStorage.setItem(
       'edfinder.plan.joined-sites',
       JSON.stringify({ '5': 'one', '6': 7 }),
     );
-    expect(loadJoined(localStorage)).toEqual({ '5': 'one' });
-    for (const kept of ['{not json', '[1]', 'null', '"x"']) {
-      localStorage.setItem('edfinder.plan.joined-sites', kept);
-      expect(loadJoined(localStorage)).toEqual({});
+    expect(kept()).toEqual({ '5': 'one' });
+    for (const text of ['{not json', '[1]', 'null', '"x"']) {
+      localStorage.setItem('edfinder.plan.joined-sites', text);
+      expect(kept()).toEqual({});
     }
-    expect(loadJoined(null)).toEqual({});
-    expect(() => saveJoined(null, { '5': 'one' })).not.toThrow();
   });
 
   describe('saying which real site a step is, from the step ("Docked? Build it")', () => {

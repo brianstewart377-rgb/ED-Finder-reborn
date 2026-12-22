@@ -12,6 +12,7 @@ import { queryClient } from '$lib/api/query';
 import { getPlanSystem, getV3PlanCatalogue, listV3PlanBodies } from '$lib/api';
 import { colonyProjects, selectedSystem } from '$lib/persistence/stores';
 import { parseId64 } from '$lib/domain/id64';
+import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 import { compactPlanFixture } from '$lib/features/plan/__fixtures__/compact-plan';
 import { v3System } from '$lib/api/v3-system-fixtures';
 import PlanPageTestHost from './PlanPageTestHost.svelte';
@@ -86,6 +87,34 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   queryClient.clear();
+});
+
+describe("a member's own plans", () => {
+  afterEach(() => {
+    planAccount.waiting = false;
+    planAccount.shown = null;
+  });
+
+  it('are not shown, nor an empty plan to work on, before it is known whose they are', async () => {
+    planAccount.waiting = true;
+    renderPage();
+    expect(screen.getByText('Reading your plans…')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'System layout' })).toBeNull();
+    planAccount.waiting = false;
+    expect(
+      await screen.findByRole('region', { name: 'System layout' }),
+    ).toBeVisible();
+  });
+
+  it('start on a fresh page when they are somebody else’s: Undo leads back to nobody’s plan', async () => {
+    renderPage();
+    const before = await screen.findByRole('region', { name: 'System layout' });
+    planAccount.shown = 'another member';
+    await tick();
+    const after = await screen.findByRole('region', { name: 'System layout' });
+    expect(after).not.toBe(before);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+  });
 });
 
 describe('Plan task URL integration', () => {

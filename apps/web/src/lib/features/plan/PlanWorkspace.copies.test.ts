@@ -23,7 +23,7 @@ import {
 } from '$lib/api';
 import { queryClient } from '$lib/api/query';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
-import { colonyProjects, planCopies } from '$lib/persistence/stores';
+import { colonyProjects, planCopies, planLinks } from '$lib/persistence/stores';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
 import real from './__fixtures__/plan-propose-real.json';
@@ -319,4 +319,28 @@ it(
     expect(within(box).queryByRole('textbox')).toBeNull();
   },
   HEAVY,
+);
+
+it(
+  'brings back which real site a build was, with the copy that said so, and Undo takes it off',
+  { timeout: HEAVY },
+  async () => {
+    const step = model.sites[1].site_id;
+    planLinks.set({ '3700000001': step, '3700000002': 'of another plan' });
+    expect(saveCopy('v3', model)).toBe('');
+    planLinks.set({ '3700000002': 'of another plan' });
+    seed(shorter);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await openPage();
+    await choose('Open a copy…');
+    await press('Open v3');
+    await waitFor(() => expect(planKey(kept())).toBe(planKey(model)));
+    expect(planLinks.latest()).toEqual({
+      '3700000001': step,
+      '3700000002': 'of another plan',
+    });
+    await fireEvent.click(undo());
+    expect(planKey(kept())).toBe(planKey(shorter));
+    expect(planLinks.latest()).toEqual({ '3700000002': 'of another plan' });
+  },
 );

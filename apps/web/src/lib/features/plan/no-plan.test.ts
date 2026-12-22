@@ -20,4 +20,11 @@ describe('what is said once of the systems with no plan', () => {
       expect(said).toContain('Import from Raven');
     }
   });
+
+  it('says where the plans of a member are, once they are on the account', () => {
+    expect(noPlanText(2, 5, true)).toContain(
+      'have no plan on your account yet',
+    );
+    expect(noPlanText(1, 1, true)).toContain('has no plan on your account yet');
+  });
 });

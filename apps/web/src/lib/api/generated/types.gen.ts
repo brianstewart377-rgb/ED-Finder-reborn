@@ -723,6 +723,311 @@ export type CarrierLinkRequest = {
 };
 
 /**
+ * ColonyPlanBuild
+ */
+export type ColonyPlanBuildInput = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string | null;
+    /**
+     * Slot Kind
+     */
+    slot_kind: 'orbital' | 'surface';
+    /**
+     * Status
+     */
+    status: 'planned' | 'building' | 'complete' | 'demolished';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Layout
+     */
+    layout?: string | null;
+};
+
+/**
+ * ColonyPlanBuild
+ */
+export type ColonyPlanBuildOutput = {
+    /**
+     * Site Id
+     */
+    site_id: string;
+    /**
+     * Facility Id
+     */
+    facility_id: string;
+    /**
+     * Body Ref
+     */
+    body_ref: string | null;
+    /**
+     * Slot Kind
+     */
+    slot_kind: 'orbital' | 'surface';
+    /**
+     * Status
+     */
+    status: 'planned' | 'building' | 'complete' | 'demolished';
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Layout
+     */
+    layout?: string | null;
+};
+
+/**
+ * ColonyPlanContent
+ */
+export type ColonyPlanContentInput = {
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Sites
+     */
+    sites: Array<ColonyPlanBuildInput>;
+    /**
+     * Slots
+     */
+    slots: {
+        [key: string]: ColonyPlanSlots;
+    };
+    /**
+     * Links
+     */
+    links: {
+        [key: string]: unknown | string;
+    };
+    kept_as?: ColonyPlanCopyLabelInput | null;
+};
+
+/**
+ * ColonyPlanContent
+ */
+export type ColonyPlanContentOutput = {
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Sites
+     */
+    sites: Array<ColonyPlanBuildOutput>;
+    /**
+     * Slots
+     */
+    slots: {
+        [key: string]: unknown | ColonyPlanSlots;
+    };
+    /**
+     * Links
+     */
+    links: {
+        [key: string]: unknown | string;
+    };
+    kept_as?: ColonyPlanCopyLabelOutput | null;
+};
+
+/**
+ * ColonyPlanCopyLabel
+ */
+export type ColonyPlanCopyLabelInput = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Saved At
+     */
+    saved_at: string;
+};
+
+/**
+ * ColonyPlanCopyLabel
+ */
+export type ColonyPlanCopyLabelOutput = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Saved At
+     */
+    saved_at: string;
+};
+
+/**
+ * ColonyPlanKept
+ */
+export type ColonyPlanKept = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Copy Id
+     */
+    copy_id: string | null;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * There
+     */
+    there: boolean;
+    /**
+     * Changed At
+     */
+    changed_at: string;
+    /**
+     * Save Id
+     */
+    save_id: string | null;
+    plan: ColonyPlanContentOutput | null;
+};
+
+/**
+ * ColonyPlanList
+ */
+export type ColonyPlanList = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Plans
+     */
+    plans: Array<ColonyPlanVersion>;
+    /**
+     * Favourites
+     */
+    favourites: Array<string>;
+};
+
+/**
+ * ColonyPlanSave
+ */
+export type ColonyPlanSave = {
+    plan: ColonyPlanContentInput;
+    /**
+     * Was
+     */
+    was: number;
+    /**
+     * Save Id
+     */
+    save_id: string;
+};
+
+/**
+ * ColonyPlanSaved
+ */
+export type ColonyPlanSaved = {
+    /**
+     * Saved
+     */
+    saved: boolean;
+    now: ColonyPlanKept | null;
+};
+
+/**
+ * ColonyPlanSlots
+ */
+export type ColonyPlanSlots = {
+    /**
+     * Orbital Slots
+     */
+    orbital_slots: number | null;
+    /**
+     * Surface Slots
+     */
+    surface_slots: number | null;
+};
+
+/**
+ * ColonyPlanStar
+ */
+export type ColonyPlanStar = {
+    /**
+     * Favourite
+     */
+    favourite: boolean;
+};
+
+/**
+ * ColonyPlanVersion
+ */
+export type ColonyPlanVersion = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Copy Id
+     */
+    copy_id: string | null;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * There
+     */
+    there: boolean;
+};
+
+/**
+ * ColonyPlanWanted
+ */
+export type ColonyPlanWanted = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Copy Id
+     */
+    copy_id?: string | null;
+};
+
+/**
+ * ColonyPlansRead
+ */
+export type ColonyPlansRead = {
+    /**
+     * Plans
+     */
+    plans: Array<ColonyPlanKept>;
+};
+
+/**
+ * ColonyPlansWanted
+ */
+export type ColonyPlansWanted = {
+    /**
+     * Plans
+     */
+    plans: Array<ColonyPlanWanted>;
+};
+
+/**
  * ContributionRow
  */
 export type ContributionRow = {
@@ -8049,3 +8354,229 @@ export type AddSystemBookmarksResponses = {
 };
 
 export type AddSystemBookmarksResponse = AddSystemBookmarksResponses[keyof AddSystemBookmarksResponses];
+
+export type GetMyPlansData = {
+    body?: never;
+    headers: {
+        /**
+         * X-Plans-Of
+         *
+         * The account the browser has the plans of.
+         */
+        'X-Plans-Of': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/my-plans';
+};
+
+export type GetMyPlansErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMyPlansError = GetMyPlansErrors[keyof GetMyPlansErrors];
+
+export type GetMyPlansResponses = {
+    /**
+     * Successful Response
+     */
+    200: ColonyPlanList;
+};
+
+export type GetMyPlansResponse = GetMyPlansResponses[keyof GetMyPlansResponses];
+
+export type ReadMyPlansData = {
+    body: ColonyPlansWanted;
+    headers: {
+        /**
+         * X-Plans-Of
+         *
+         * The account the browser has the plans of.
+         */
+        'X-Plans-Of': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/my-plans/read';
+};
+
+export type ReadMyPlansErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReadMyPlansError = ReadMyPlansErrors[keyof ReadMyPlansErrors];
+
+export type ReadMyPlansResponses = {
+    /**
+     * Successful Response
+     */
+    200: ColonyPlansRead;
+};
+
+export type ReadMyPlansResponse = ReadMyPlansResponses[keyof ReadMyPlansResponses];
+
+export type PutMyPlanData = {
+    body: ColonyPlanSave;
+    headers: {
+        /**
+         * X-Plans-Of
+         *
+         * The account the browser has the plans of.
+         */
+        'X-Plans-Of': string;
+    };
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/my-plans/{system_id64}/plan';
+};
+
+export type PutMyPlanErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutMyPlanError = PutMyPlanErrors[keyof PutMyPlanErrors];
+
+export type PutMyPlanResponses = {
+    /**
+     * Successful Response
+     */
+    200: ColonyPlanSaved;
+};
+
+export type PutMyPlanResponse = PutMyPlanResponses[keyof PutMyPlanResponses];
+
+export type DeleteMyPlanCopyData = {
+    body?: never;
+    headers: {
+        /**
+         * X-Plans-Of
+         *
+         * The account the browser has the plans of.
+         */
+        'X-Plans-Of': string;
+    };
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+        /**
+         * Copy Id
+         */
+        copy_id: string;
+    };
+    query?: never;
+    url: '/api/v1/my-plans/{system_id64}/copies/{copy_id}';
+};
+
+export type DeleteMyPlanCopyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteMyPlanCopyError = DeleteMyPlanCopyErrors[keyof DeleteMyPlanCopyErrors];
+
+export type DeleteMyPlanCopyResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteMyPlanCopyResponse = DeleteMyPlanCopyResponses[keyof DeleteMyPlanCopyResponses];
+
+export type PutMyPlanCopyData = {
+    body: ColonyPlanSave;
+    headers: {
+        /**
+         * X-Plans-Of
+         *
+         * The account the browser has the plans of.
+         */
+        'X-Plans-Of': string;
+    };
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+        /**
+         * Copy Id
+         */
+        copy_id: string;
+    };
+    query?: never;
+    url: '/api/v1/my-plans/{system_id64}/copies/{copy_id}';
+};
+
+export type PutMyPlanCopyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PutMyPlanCopyError = PutMyPlanCopyErrors[keyof PutMyPlanCopyErrors];
+
+export type PutMyPlanCopyResponses = {
+    /**
+     * Successful Response
+     */
+    200: ColonyPlanSaved;
+};
+
+export type PutMyPlanCopyResponse = PutMyPlanCopyResponses[keyof PutMyPlanCopyResponses];
+
+export type StarMyPlanData = {
+    body: ColonyPlanStar;
+    headers: {
+        /**
+         * X-Plans-Of
+         *
+         * The account the browser has the plans of.
+         */
+        'X-Plans-Of': string;
+    };
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: number;
+    };
+    query?: never;
+    url: '/api/v1/my-plans/{system_id64}/favourite';
+};
+
+export type StarMyPlanErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StarMyPlanError = StarMyPlanErrors[keyof StarMyPlanErrors];
+
+export type StarMyPlanResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type StarMyPlanResponse = StarMyPlanResponses[keyof StarMyPlanResponses];

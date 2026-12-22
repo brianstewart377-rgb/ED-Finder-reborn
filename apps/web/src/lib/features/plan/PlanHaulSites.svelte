@@ -34,6 +34,7 @@
     facilityName = (id: string) => id,
     count = $bindable(0),
     links: given,
+    hold = false,
   }: {
     systemId: Id64;
     model: PlannerModel;
@@ -47,13 +48,16 @@
      * over the one it shares with the build order; alone, the panel keeps
      * its own. */
     links?: SiteLinks;
+    /** The plan is just being read from the member's account: it moves on by
+     * itself only after that, so that it is the newest one that does. */
+    hold?: boolean;
   } = $props();
 
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let follow = $state(followsTheGame(storage));
   // Which step the member has said a real site is, by the site's number.
   // svelte-ignore state_referenced_locally
-  const links = given ?? createSiteLinks(storage);
+  const links = given ?? createSiteLinks();
   const joined = $derived(links.joined);
   const join = (marketId: number, stepId: string | null): void =>
     links.join(marketId, stepId);
@@ -100,7 +104,7 @@
   );
 
   $effect(() => {
-    if (!follow) return;
+    if (!follow || hold) return;
     for (const row of rows) {
       if (!row.planned || row.index === null || !row.next) continue;
       const key = `${row.planned.site_id}:${row.next}`;

@@ -74,6 +74,9 @@
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import PlanCargo from './PlanCargo.svelte';
   import PlanCopies from './PlanCopies.svelte';
+  import PlanAccountNotice from './account/PlanAccountNotice.svelte';
+  import PlanKept from './account/PlanKept.svelte';
+  import { planAccount } from './account/plan-account.svelte';
   import { keepOpened, openedNow, type PlanCopy } from './copies';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
@@ -167,9 +170,7 @@
   );
   // Which step the member has said each real site is: one record, shared by
   // the build order and "Your sites".
-  const siteLinks = createSiteLinks(
-    typeof localStorage === 'undefined' ? null : localStorage,
-  );
+  const siteLinks = createSiteLinks();
   // The real site a step's card is asking about taking off Haul, once the
   // step is set to demolished: Build order does not list it meanwhile as a
   // site not in the plan.
@@ -897,8 +898,10 @@
   }
 
   $effect(() => {
-    const snapshot = request;
+    // Checked again when the question is another one, not each time the plan
+    // is read afresh from where it is kept.
     const fingerprint = requestKey;
+    const snapshot = untrack(() => request);
     canRetry = false;
     retryAt = 0;
     retryEvaluation = null;
@@ -965,7 +968,8 @@
     };
   });
 
-  /** Keeps a plan in this browser: every change, undo and redo comes here. */
+  /** Keeps a plan in this browser, from where it goes to the member's
+   * account: every change, undo and redo comes here. */
   function save(next: PlannerModel): boolean {
     const projects = $colonyProjects.value;
     const nextRecord = plannerToRecord(next, record, { systemName });
@@ -990,9 +994,22 @@
     const lastStep = past.at(-1);
     change((current) => replacePlan(current, plan), `“${copy.name}” opened`);
     if (planKey(model) !== planKey(plan)) return false;
+    // The copy's own links to real sites, for the sites that no step of the
+    // opened plan has.
+    const steps = new Set(plan.sites.map((site) => site.site_id));
+    const links = Object.entries(copy.links).flatMap(([market, stepId]) => {
+      const now = siteLinks.joined[market] ?? null;
+      if (!steps.has(stepId) || (now !== null && steps.has(now))) return [];
+      const marketId = Number(market);
+      siteLinks.join(marketId, stepId);
+      return [{ marketId, stepId: now }];
+    });
     const step = past.at(-1);
     if (step && step !== lastStep)
-      past = [...past.slice(0, -1), { ...step, openedCopy: was }];
+      past = [
+        ...past.slice(0, -1),
+        { ...step, openedCopy: was, ...(links.length ? { links } : {}) },
+      ];
     keepOpened(systemId, copy.id);
     return true;
   }
@@ -1244,7 +1261,7 @@
     if (!model.sites.length || primaryProtected) return;
     if (
       !window.confirm(
-        `Abandon this plan? All ${model.sites.length} sites for ${systemName} will be removed, as if the claim were cancelled. Slot counts are kept.`,
+        `Abandon this plan? All ${model.sites.length} sites for ${systemName} will be removed${planAccount.onAccount ? ', on every device you sign in on' : ''}, as if the claim were cancelled. Slot counts are kept.`,
       )
     )
       return;
@@ -1887,9 +1904,7 @@
                 what="ID64"
               /></span
             >
-            <span title="Export plan, in More, makes a file to keep"
-              >Kept in this browser</span
-            >
+            <PlanKept />
             <a class="plan-change-system" href={resolve('/build')}
               >Choose another system</a
             >
@@ -1907,6 +1922,10 @@
       {/snippet}
     </PageHeader>
   </div>
+  <PlanAccountNotice
+    system={systemId}
+    oncopies={() => void openPanel('copies')}
+  />
   <!-- One row of commands under the title, as on Raven Colonial, that stays
        at the top of the window while the plan scrolls: Build order, Built so
        far or Whole plan built, the other side panels, then what to do with
@@ -2013,7 +2032,7 @@
               aria-haspopup="dialog"
               onkeydown={moreKeydown}
               disabled={!model.sites.length}
-              title="Keep the plan as it is now under a name, in this browser"
+              title="Keep the plan as it is now under a name"
               onclick={() => {
                 closeMore();
                 copies?.saveCopy();
@@ -2354,6 +2373,7 @@
         {model}
         bind:count={siteCount}
         links={linksWithUndo}
+        hold={planAccount.looking}
         onstatus={(id, status) =>
           change((current) => updateSite(current, id, { status }))}
         onstep={goToStep}

@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { LogIn, LogOut, UserRound } from '@lucide/svelte';
   import { auth } from '$lib/auth/auth';
+  import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 
   let signingOut = $state(false);
 
@@ -17,7 +18,9 @@
   async function signOut() {
     signingOut = true;
     try {
+      await planAccount.beforeSignOut();
       await auth.signOut();
+      planAccount.putAway();
     } catch {
       // The auth store exposes the failure so the account controls can retry.
     } finally {
