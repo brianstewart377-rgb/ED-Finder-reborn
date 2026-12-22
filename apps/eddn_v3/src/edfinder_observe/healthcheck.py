@@ -1,8 +1,10 @@
 """Container health probe: ``python -m edfinder_observe.healthcheck``.
 
 Probes /healthz on the configured metrics bind address (a wildcard bind is
-probed on loopback). Exit 0 when healthy, 1 otherwise. Reads only the two
-metrics variables; never the database URL.
+probed on loopback). Exit 0 when healthy, 1 otherwise. Prints what the worker
+said, which is a reason and counts only: Docker keeps it, and
+deploy/eddn_check.py reads the line about planets from there. Reads only the
+two metrics variables; never the database URL.
 """
 from __future__ import annotations
 
@@ -29,9 +31,11 @@ def main() -> int:
     try:
         url = probe_url(os.environ)
         with urllib.request.urlopen(url, timeout=4) as response:  # nosemgrep: dynamic-urllib-use-detected -- fixed http scheme and /healthz path; host validated as an IPv4 literal and port as an integer by probe_url
+            print(response.read(4096).decode('utf-8', 'replace').strip())
             return 0 if response.status == 200 else 1
     except urllib.error.HTTPError as error:
         # The worker answered, and said it is not healthy (503).
+        print(error.read(4096).decode('utf-8', 'replace').strip())
         error.close()
         return 1
     except (urllib.error.URLError, OSError, ValueError):

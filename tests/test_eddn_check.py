@@ -18,6 +18,7 @@ nothing else would say.
 from __future__ import annotations
 
 import importlib.util
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -29,6 +30,9 @@ from tests.test_deploy_docker import base_image
 from tests.test_deploy_docker import docker as real_docker
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps" / "eddn_v3" / "src"))
+from edfinder_observe.metrics import Metrics  # noqa: E402
+
 _spec = importlib.util.spec_from_file_location("eddn_check", ROOT / "deploy" / "eddn_check.py")
 tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tool)
@@ -37,12 +41,15 @@ _spec.loader.exec_module(tool)
 class PlayedBack:
     """Docker, answering "how is the listener?" with one fixed answer."""
 
-    def __init__(self, answer: tuple[int, str], restart: tuple[int, str] = (0, "edfinder-eddn")) -> None:
-        self.answer, self.restart = answer, restart
+    def __init__(self, answer: tuple[int, str], restart: tuple[int, str] = (0, "edfinder-eddn"),
+                 health_log: str = "ok") -> None:
+        self.answer, self.restart, self.health_log = answer, restart, health_log
         self.asked: list[list[str]] = []
 
     def __call__(self, arguments):
         self.asked.append(list(arguments))
+        if tool.SAID_FORMAT in arguments:
+            return 0, self.health_log
         return self.restart if arguments[0] == "restart" else self.answer
 
     @property
@@ -73,8 +80,31 @@ def test_a_healthy_listener_is_left_alone(capsys):
     code, said = run(docker, capsys=capsys)
     assert code == 0 and said == "The listener is running and healthy.\n"
     assert docker.restarts == []
-    # One question, about the listener's container and nothing else.
-    assert docker.asked == [["inspect", "--type", "container", "--format", tool.FORMAT, "edfinder-eddn"]]
+    # Two questions, about the listener's container and nothing else.
+    assert docker.asked == [["inspect", "--type", "container", "--format", wanted, "edfinder-eddn"]
+                            for wanted in (tool.FORMAT, tool.SAID_FORMAT)]
+
+
+def test_what_the_listener_says_about_planets_is_passed_on(capsys):
+    """Its own words (metrics.planets), newest last, as Docker keeps them."""
+    metrics = Metrics(clock=lambda: 1000.0)
+    waiting = metrics.planets()
+    metrics.body_tables_missing(12)
+    docker = PlayedBack((0, "running healthy 0"), health_log="ok\n%s\n\nok\n%s\n" % (waiting, metrics.planets()))
+    code, said = run(docker, capsys=capsys)
+    assert code == 0
+    assert "About planets, it says: waiting for migration 042. Since the start: 0 flag" in said
+    assert "12 sightings lost or left out" in said and "nothing to save yet" not in said
+
+
+def test_planet_sightings_that_cannot_be_saved_fail_the_run_without_a_restart(capsys):
+    metrics = Metrics(clock=lambda: 1000.0)
+    metrics.body_flush_failure(4)
+    docker = PlayedBack((0, "running healthy 0"), health_log="ok\n%s\n" % metrics.planets())
+    code, said = run(docker, capsys=capsys)
+    assert code == 1
+    assert "FAILING (4 failed writes in a row)" in said and "station sightings are not affected" in said
+    assert docker.restarts == []
 
 
 def test_a_listener_that_has_just_started_is_given_time(capsys):

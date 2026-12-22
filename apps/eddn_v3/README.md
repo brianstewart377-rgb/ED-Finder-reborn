@@ -38,6 +38,8 @@ station state:
    per batch, with parameterised SQL, as the restricted `v3_station_observer`
    role (`SET ROLE` on the existing application credential).
 
+6. Keeps what the feed says about planets as well ("Planets", below).
+
 It writes `v3_observe` only. It never touches canonical (`v3_gen_*`), derived
 (`v3_derived`, `v3_spatial`), application (`v3_app`) or V2 relations. It is
 **not** the V2 listener (`apps/eddn`), **not** the API-lifespan simulation
@@ -46,6 +48,53 @@ automation or journal-import canonical promotion.
 
 EDDN carries no colonisation events. Colonisation shows up only indirectly, as
 station types (construction depots) and as economy/service changes over time.
+
+## Planets
+
+Migration `042` adds three tables and a view. Messages that are not dockings
+are offered to `body_recorder`, which reads five kinds and ignores the rest:
+
+| Message | Kept in | Kept when |
+|---|---|---|
+| `journal/1` `Scan` | `body_flag_sighting` | the planet can be landed on and has an atmosphere |
+| `journal/1` `SAASignalsFound` | `body_signal_sighting` | it has biological signals |
+| `fssbodysignals/1` `FSSBodySignals` | `body_signal_sighting` | it has biological signals |
+| `codexentry/1` `CodexEntry` | `codex_sighting` | the entry is something alive |
+| `scanorganic/1` `ScanOrganic` | `codex_sighting` | `Log` or `Sample` (EDDN itself refuses `Analyse`, which can name the wrong planet) |
+
+- **A missing `WasFootfalled` is "not known", never "not walked".** About four
+  scans in ten come from apps that never send it.
+- **Walked is final.** A "not walked" for a planet known to be walked on is
+  counted (`body_walked_contradicted_total`) and not written. A sample taken
+  on foot counts as walked.
+- Old game versions, messages from too long ago and malformed ones are treated
+  as for the stations.
+- `body_flags_current` is each planet now: walked or not, when first seen
+  walked, when last seen free (right to within a week), mapped, discovered.
+
+**What keeps it small.** The same news twice adds no row. A planet gets one
+row for its first scan, at most one more each time a flag is first seen true,
+and "still not walked" at most once a week. (A walked report from before the
+earliest one stored is also written; those can be no more than a day old.)
+Life signals are one row for each different answer about a planet, and
+species one row for each species on each planet, for ever. So the tables grow
+with the number of planets players visit, not with the number of messages.
+There is no fixed ceiling and nothing is deleted.
+
+A row of flags takes about 200 bytes with its index, one of life signals
+about 350, one of a species about 235 (measured on PostgreSQL 16 with made-up
+rows of realistic lengths). The plan's estimate of 2 to 5 GB a year rests on
+one capture of the live feed, 7.5 minutes long on 20 December 2026: about
+330,000 planet scans a day, a fifth of them repeats. How many of those planets
+can be landed on and have an atmosphere was not measured; 2 to 5 GB of flags
+means between a tenth and a quarter of them. The listener's counters say what
+the real share is.
+
+**It cannot hurt the station sightings.** It has its own buffer, thread and
+database connection. A failed write is tried again, less and less often (5
+minutes at most), and changes neither `/healthz`'s verdict nor the restart
+rule. What cannot be saved is counted by reason in `body_lost_total`. Before
+migration `042` that reason is `no_tables`.
 
 ## Privacy
 
@@ -90,7 +139,16 @@ does not carry).
 | `EDDN_V3_HEALTH_STALE_SECONDS` | 300 | 30–86400 |
 | `EDDN_V3_LOG_LEVEL` | `INFO` | DEBUG, INFO, WARNING, ERROR |
 
+The planets use the same settings, each for its own buffer and writes.
+
 ## Liveness and metrics
+
+`/healthz` has a second line on how the planet sightings are, in counts since
+the start; the health check prints it, and `deploy/eddn_check.py` reads it.
+The counters behind it are the `body_*` ones on `/metrics`: messages by event,
+those skipped and rejected by reason, whether kept scans said walked, not
+walked or nothing (`body_scans_kept_total`), rows added by table, repeats,
+contradictions, and what was lost.
 
 `GET /metrics` (Prometheus text) and `GET /healthz` on the metrics port. The
 container HEALTHCHECK runs `python -m edfinder_observe.healthcheck`, which
@@ -158,7 +216,7 @@ written here in October for the old server, and what became of it:
 
 ```bash
 # from the repository root, with the CPython 3.14 test venv
-python -m pytest tests/test_eddn_v3_worker.py tests/test_eddn_v3_station_sightings_pg18.py -q
+python -m pytest tests/test_eddn_v3_worker.py tests/test_eddn_v3_bodies.py tests/test_eddn_v3_station_sightings_pg18.py tests/test_eddn_v3_bodies_pg18.py -q
 ```
 
 The PostgreSQL tests apply `sql/v3/migrations/001_v3_baseline.sql` and the

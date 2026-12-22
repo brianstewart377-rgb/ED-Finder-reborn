@@ -4,7 +4,9 @@
 # game events to as they fly. This container listens to it and keeps one row
 # each time a station's state changes: its system, name, type, economies,
 # services and landing pads. Fleet carriers are left out. It never stores who
-# sent a message. What it does and does not keep: apps/eddn_v3/README.md.
+# sent a message. Since migration 042 it also keeps what the feed says about
+# planets (walked on, life signals, species seen), apart from the stations.
+# What it does and does not keep: apps/eddn_v3/README.md.
 #
 # It writes to the schema v3_observe only, as a role that can add sightings
 # and nothing else. Nothing on the site reads them yet: they are evidence

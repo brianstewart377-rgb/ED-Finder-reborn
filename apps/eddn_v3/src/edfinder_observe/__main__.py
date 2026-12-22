@@ -12,6 +12,7 @@ import signal
 import sys
 import threading
 
+from .body_recorder import BodyPostgresWriter, BodyRecorder
 from .config import ConfigError, load_config
 from .metrics import Metrics, serve_metrics
 from .sightings import SeenWatermarks
@@ -24,6 +25,10 @@ from .worker import (
 )
 
 log = logging.getLogger('edfinder_observe')
+
+# How long a stop waits for the last planet sightings. The station sightings
+# have been saved by then; Docker allows 30 s in all (deploy/pi/eddn.yml).
+PLANETS_STOP_SECONDS = 8.0
 
 
 def main() -> int:
@@ -49,11 +54,14 @@ def main() -> int:
                            config.health_stale_seconds)
     writer = PostgresWriter(config.database_url,
                             seen=SeenWatermarks(config.watermark_max_stations))
+    planets_writer = BodyPostgresWriter(config.database_url)
+    planets = BodyRecorder(config, writer=planets_writer, metrics=metrics)
+    planets.start(stop)
     worker = Worker(
         config,
         subscriber_factory=lambda url: ZmqSubscriber(
             url, max_message_bytes=config.max_message_bytes),
-        writer=writer, metrics=metrics, stop_event=stop)
+        writer=writer, metrics=metrics, stop_event=stop, planets=planets)
     try:
         worker.run()
         return 0
@@ -64,6 +72,11 @@ def main() -> int:
         log.error('%s', exc)
         return 4
     finally:
+        stop.set()          # also when the station loop ended by itself
+        if planets.join(PLANETS_STOP_SECONDS):
+            planets_writer.close()
+        else:
+            log.warning('the last planet sightings were still being saved at the stop')
         server.shutdown()
         writer.close()
 

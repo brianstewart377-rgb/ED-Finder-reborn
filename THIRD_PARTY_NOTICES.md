@@ -257,6 +257,9 @@ and `Events/ColonisationConstructionDepotEvent.cs`, commit
 EDDI's `Tests/ShipMonitorTests.cs` at the same commit, also only as test data, and
 `tests/fixtures/haul/eddi-fighter-loadout.jsonl` the `Loadout` line in EDDI's
 `Tests/Properties/fighterLoadout.json`.
+`tests/fixtures/eddn_bodies/eddi-journal-samples.jsonl` holds sixteen lines about
+planets and species from EDDI's `Events` and `Tests/JournalMonitorTests.cs` at commit
+`1b927c6d9e15120749ce0347483c5e3c74f480a5`, also only as test data.
 
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
 as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.

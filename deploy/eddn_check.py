@@ -30,6 +30,13 @@ timer too:
 
     sudo systemctl disable --now edfinder-eddn-check.timer
 
+The listener also saves what the feed says about planets (walked on, life
+signals, species), apart from the station sightings, and says how that is
+going on a line of its own in its health check. A healthy listener that cannot
+save them makes this run count as failed, so an email follows, but it is not
+started afresh: that would interrupt the station sightings, and the listener
+tries again by itself.
+
 Being the one look that runs all day, it also asks systemd whether any of
 ED-Finder's timers has stopped. A timer that cannot start its job ("Failed to
 queue unit startup job") is marked failed, and from then on it never goes off:
@@ -60,6 +67,11 @@ COMMAND_SECONDS = 120
 FORMAT = ("{{.State.Status}} "
           "{{if .State.Health}}{{.State.Health.Status}} {{.State.Health.FailingStreak}}"
           "{{else}}none 0{{end}}")
+
+# What the listener's health check printed, oldest first (Docker keeps the last
+# five), and how its line about planets starts.
+SAID_FORMAT = "{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}\n{{end}}{{end}}"
+PLANETS = "planets: "
 
 # ED-Finder's own timers, as systemd is asked for them.
 TIMERS = "edfinder-*.timer"
@@ -141,6 +153,20 @@ def look(ask: Docker) -> Tuple[str, str, int]:
     return parts[0], parts[1], int(parts[2])
 
 
+def planets(ask: Docker) -> Tuple[bool, List[str]]:
+    """How a healthy listener's planet sightings are: whether that is well, and
+    the line it said. Nothing, and well, from a build that says no such line."""
+    code, printed = ask(["inspect", "--type", "container", "--format", SAID_FORMAT, CONTAINER])
+    said = [line for line in printed.splitlines() if line.startswith(PLANETS)] if code == 0 else []
+    if not said:
+        return True, []
+    line = "About planets, it says: %s" % said[-1][len(PLANETS):]
+    if not said[-1].startswith(PLANETS + "FAILING"):
+        return True, [line]
+    return False, [line, "The station sightings are not affected, and it was not started afresh. "
+                         "To see why: sudo docker logs --tail 50 %s" % CONTAINER]
+
+
 def check(ask: Docker, restart: bool) -> Tuple[bool, List[str]]:
     """Look, restart the listener if it is running and unhealthy, and say what was found.
 
@@ -159,8 +185,12 @@ def check(ask: Docker, restart: bool) -> Tuple[bool, List[str]]:
             "It was not started from here, in case it was stopped on purpose.",
             "To start it: sudo docker compose -f /opt/edfinder/eddn.yml up -d"]
     if health in ("healthy", "starting"):
-        return True, ["The listener is running and %s." % (
+        lines = ["The listener is running and %s." % (
             "healthy" if health == "healthy" else "has just started")]
+        if health == "starting":
+            return True, lines
+        well, more = planets(ask)
+        return well, lines + more
     if health == "none":
         return False, ["The listener is running, but its image has no health check, "
                        "so nothing can say whether it is working."]

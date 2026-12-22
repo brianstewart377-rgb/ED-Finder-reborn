@@ -389,7 +389,7 @@ It also runs from a command line, with no database and no web server:
 machine, and `python -m edfinder_api.layout_solver stops REQUEST.json`
 prints a request's range and how long it took.
 
-## The EDDN listener (station sightings)
+## The EDDN listener (stations, and what is said about planets)
 
 EDDN is the public live feed that players' tools send their game events to.
 The listener (`apps/eddn_v3`) keeps one row each time a station's state
@@ -397,6 +397,16 @@ changes: its system, name, type, economies, services and landing pads. Fleet
 carriers are left out, and who sent a message is never stored. Nothing on the
 site reads the sightings yet. They are gathered now because they can only be
 gathered as they happen.
+
+Since migration `042` it also keeps what the feed says about planets: which
+have been walked on, mapped and discovered (planets that can be landed on and
+have an atmosphere only), how many life signals they have and of which kinds,
+and which species were seen or sampled there. "Walked on" is final, and a
+message that does not say is kept as "not known", never as "no". This is saved
+apart from the station sightings, so trouble there cannot hold those up. What
+is kept, and what keeps it small, is in `apps/eddn_v3/README.md`. Until `042`
+is applied the listener counts what it had to leave out, and does the rest of
+its work as before.
 
 It is separate from the site: its own image, its own container
 (`deploy/pi/eddn.yml`), its own settings file, and it writes to its own part
@@ -417,6 +427,18 @@ To see how it is doing: `sudo python3 /opt/edfinder/pi_report.py` lists it
 with the other containers and says so if it is unhealthy. It counts as
 unhealthy when a write has failed or the feed has been silent for five
 minutes, and restarts itself after five failed writes in a row.
+
+To see that it is saving what is said about planets, on the Pi (it prints
+`ok` and one line beginning `planets: recording`, with counts since the
+listener last started):
+
+```bash
+sudo docker exec edfinder-eddn python -m edfinder_observe.healthcheck
+```
+
+Trouble with the planets alone does not make the listener unhealthy, since a
+restart would interrupt the station sightings. The half-hourly check below
+reads that line, fails its run if it says `FAILING`, and does not restart it.
 
 Docker starts the listener again when it stops, but does nothing about one
 that is still running and no longer working. So `deploy/eddn_check.py` asks
@@ -447,7 +469,7 @@ of thing:
 | Command | What it does |
 |---|---|
 | `check` | Says what a backup would do and whether there is room. Changes nothing. |
-| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`) and the machine's settings files that hold no password or key. A few megabytes and a minute. |
+| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`), what the EDDN listener has gathered (`v3_observe`, in a file of its own) and the machine's settings files that hold no password or key. It began as a few megabytes and a minute, and grows with what the listener gathers. |
 | `full` | Backs up the whole database in one file. The galaxy could be built again from Spansh's files, but that takes days; this brings it back in hours. Tens of gigabytes and a few hours. |
 | `status` | Lists the backups that are there, and says if the newest is older than it should be. |
 
@@ -522,6 +544,14 @@ there and empty (after the galaxy has been rebuilt, say):
 
 ```bash
 docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 --data-only --exit-on-error < /var/backups/edfinder/small/edfinder-small-<date>/users.dump
+```
+
+And to bring back what the listener has gathered (the station sightings and
+what was said about planets), into a database whose tables are there and
+empty:
+
+```bash
+docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 --data-only --exit-on-error < /var/backups/edfinder/small/edfinder-small-<date>/sightings.dump
 ```
 
 The tests restore both kinds and count the rows. A restore of the real
