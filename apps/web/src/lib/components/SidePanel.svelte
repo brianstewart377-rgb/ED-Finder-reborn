@@ -188,9 +188,8 @@
     box-sizing: border-box;
     /* A page whose own columns stand beside the panel sets the width. */
     width: min(var(--side-panel-width, 34rem), 100%);
-    border-left: 1px solid var(--line);
-    background: var(--panel);
-    box-shadow: -0.75rem 0 2rem rgb(0 0 0 / 0.45);
+    background: var(--side-face);
+    box-shadow: var(--shadow-side);
   }
   .side-panel.wide {
     width: min(52rem, 100%);
@@ -213,8 +212,10 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.85rem 1.25rem 0.75rem;
-    border-bottom: 1px solid var(--line);
+    padding: 0.85rem 1.25rem 0.85rem;
+    --heading: var(--heading-on-plate);
+    background: var(--plate-face);
+    box-shadow: var(--shadow-plate);
   }
   header > div:first-child {
     min-width: 0;
@@ -226,10 +227,10 @@
   }
   header p {
     margin: 0.15rem 0 0;
-    color: var(--text-muted);
+    color: var(--text-on-plate);
   }
   h2:focus-visible {
-    outline: 2px solid var(--focus);
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
   .side-panel-actions {
@@ -238,7 +239,7 @@
     gap: 0.35rem;
   }
   .side-panel-body:focus-visible {
-    outline: 2px solid var(--focus);
+    outline: 3px solid var(--focus);
     outline-offset: -2px;
   }
   .side-panel-body {
@@ -246,6 +247,11 @@
     overflow-y: auto;
     /* The page behind keeps its place when the panel's end is reached. */
     overscroll-behavior: contain;
-    padding: 1rem 1.25rem 2rem;
+    margin: 0.75rem;
+    padding: 1rem 1rem 2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow-well);
   }
 </style>

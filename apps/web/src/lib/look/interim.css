@@ -1,0 +1,81 @@
+/* Pages that have not been rebuilt on the kit yet. Their own styles paint a few
+   surfaces flat, and win over the shared ones by where they are written; these
+   rules dress them until each page is rebuilt with the parts in
+   lib/components/kit. Take a page's lines out when that is done. */
+
+/* The map's panel, and Haul's goods. */
+#main-content :is(.map-tools, .haul-needs) {
+  border: var(--bezel) solid transparent;
+  border-radius: var(--radius-frame);
+  corner-shape: var(--shape-frame);
+  background: var(--frame-face);
+  box-shadow: var(--shadow-frame);
+}
+#main-content .haul-needs {
+  padding: 0.75rem 0.9rem;
+}
+/* A line of Find's results opens its details: a row, not one great key. */
+#main-content .result-select {
+  border-color: transparent;
+  background: var(--row-face);
+  box-shadow: none;
+  font-weight: 400;
+}
+#main-content .result-select:is(:hover, :focus-visible) {
+  border-color: var(--key-line-lit);
+}
+#main-content .result-select:active {
+  color: var(--text);
+  transform: none;
+}
+/* Haul's builds: metal cards, each with its screen sunk in. */
+#main-content .haul-system {
+  border: 1.5px solid var(--tile-line);
+  border-radius: var(--radius);
+  background: var(--tile-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-tile);
+}
+#main-content .haul-system-count small {
+  color: var(--text);
+}
+#main-content .haul-build {
+  border-color: var(--field-line);
+  background: var(--well-face);
+  box-shadow: var(--shadow-well);
+}
+#main-content .haul-build[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--number-face);
+}
+/* Exobiology's next stop and its list. */
+#main-content .exo-next {
+  border: var(--bezel) solid transparent;
+  border-radius: var(--radius-frame);
+  corner-shape: var(--shape-frame);
+  background: var(--frame-face);
+  box-shadow: var(--shadow-frame);
+}
+#main-content .exo-table {
+  border-radius: var(--radius);
+  background: var(--well-face);
+  box-shadow: var(--shadow-screen-flat);
+}
+#main-content .exo-next-line strong,
+#main-content .system-card h3 {
+  font-family: var(--font-hud);
+  font-weight: 700;
+}
+/* The picked tile keeps its own words readable: a light behind it and a bar. */
+#main-content .plan-tile[aria-pressed='true'] {
+  background: var(--neon-soft);
+  color: var(--text);
+}
+/* The small + that adds a build: fifty of them on a page, so no glow, and in
+   the shape of a key. */
+#main-content .add-build {
+  border-radius: var(--radius-sm);
+  background: var(--key-face);
+  background-origin: border-box;
+  box-shadow: none;
+}

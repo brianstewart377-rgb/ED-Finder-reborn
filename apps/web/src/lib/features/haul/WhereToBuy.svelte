@@ -688,7 +688,7 @@
     gap: 0.4rem;
     padding: 0.15rem 0.6rem;
     border: 1px solid var(--accent);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     background: var(--panel-raised);
     white-space: nowrap;
   }
@@ -807,7 +807,6 @@
   .haul-stations thead th {
     color: var(--text-muted);
     font-size: 0.8rem;
-    text-transform: uppercase;
   }
   .haul-stations .station-row th,
   .haul-stations .station-row td {
@@ -861,7 +860,6 @@
   .haul-sellers thead th {
     color: var(--text-muted);
     font-size: 0.8rem;
-    text-transform: uppercase;
   }
   .haul-sellers .none {
     color: var(--text-muted);

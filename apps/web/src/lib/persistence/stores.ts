@@ -17,6 +17,7 @@ import {
   fcCodec,
   generateSyncKey,
   id64StringCodec,
+  lookCodec,
   myWorkCodec,
   nullableCodec,
   opaqueJsonCodec,
@@ -30,6 +31,7 @@ import {
   type ExobiologyChoices,
   type ExpansionPlanCollection,
   type FcState,
+  type Look,
   type MyWorkCollection,
   type PinnedEntry,
   type PlanFavourites,
@@ -195,6 +197,16 @@ export const planCopies = createPersistedStore<PlanCopiesCollection>({
   key: PERSISTENCE_KEYS.planCopies,
   initial: () => ({ state: { copies: {}, opened: {} }, version: 1 }),
   codec: planCopiesCodec,
+  crossTab: CROSS_TAB,
+});
+/**
+ * Which look the site wears: Steel or HUD. This browser's own, not synced with
+ * a profile; every open tab follows it.
+ */
+export const look = createPersistedStore<Look>({
+  key: PERSISTENCE_KEYS.look,
+  initial: () => 'steel',
+  codec: lookCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

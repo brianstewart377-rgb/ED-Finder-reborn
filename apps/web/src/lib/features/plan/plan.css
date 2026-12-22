@@ -11,16 +11,24 @@
 .plan-workspace select {
   font: inherit;
   color: inherit;
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  background: var(--panel-raised);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-key);
+  corner-shape: var(--shape-key);
+  background: var(--well-face);
   padding: 0.45rem 0.65rem;
   min-width: 0;
   max-width: 100%;
 }
+.plan-workspace button {
+  border-color: var(--key-line);
+  background: var(--key-face);
+  background-origin: border-box;
+}
 .plan-workspace button[aria-pressed='true'] {
-  border-color: var(--neon);
-  background: var(--neon-soft);
+  border-color: var(--pick-on-line);
+  background: var(--pick-on-face);
+  background-origin: border-box;
+  color: var(--pick-on-text);
 }
 .plan-header nav,
 .plan-header-actions,
@@ -39,7 +47,7 @@
   margin-bottom: 0.25rem;
 }
 .build-order-blocked {
-  color: var(--accent);
+  color: var(--danger-text);
 }
 .plan-title {
   display: flex;
@@ -378,9 +386,11 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  background: var(--panel-raised);
+  border: 1px solid var(--key-line);
+  border-radius: var(--radius-key);
+  corner-shape: var(--shape-key);
+  background: var(--key-face);
+  background-origin: border-box;
   cursor: pointer;
   list-style: none;
 }
@@ -399,7 +409,7 @@
   border-color: var(--neon);
 }
 .plan-more summary:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .plan-more-panel {
@@ -423,9 +433,9 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: 0.4rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
+  border: 1px solid var(--float-line);
+  border-radius: var(--radius);
+  background: var(--float-face);
   box-shadow: var(--shadow-panel);
 }
 /* While System layout's own controls are held under the bar too
@@ -465,9 +475,11 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid var(--line);
-  border-radius: 0.45rem;
-  background: var(--panel-raised);
+  border: 1px solid var(--key-line);
+  border-radius: var(--radius-key);
+  corner-shape: var(--shape-key);
+  background: var(--key-face);
+  background-origin: border-box;
   color: inherit;
   text-decoration: none;
   white-space: nowrap;
@@ -482,15 +494,21 @@
 /* Review & export is the page's one primary action. The kit's orange skin loses
    to the workspace's own button rule above, so it is set here. */
 .plan-header-actions .plan-review-button {
-  border-color: var(--accent);
-  background: linear-gradient(135deg, var(--accent), var(--accent-hi));
+  border: 1.5px solid var(--main-line);
+  border-radius: var(--radius-main);
+  corner-shape: var(--shape-main);
+  background: var(--main-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main);
   color: var(--accent-text);
-  font-weight: 650;
+  font-family: var(--font-hud);
+  font-weight: 700;
 }
 .plan-header-actions .plan-review-button:hover,
 .plan-header-actions .plan-review-button:focus-visible {
-  border-color: var(--accent-hi);
-  box-shadow: var(--accent-glow);
+  background: var(--main-face-lit);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main-lit);
 }
 /* The command bar: one row under the title that stays at the top of the
    window while the plan scrolls, as Raven Colonial's does. It sits under
@@ -507,11 +525,9 @@
   gap: 0.4rem 0.6rem;
   margin-bottom: 0.75rem;
   padding: 0.3rem 0.4rem;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--panel);
-  background-image: var(--panel-gloss);
-  box-shadow: var(--shadow-panel);
+  background: var(--plate-face);
+  box-shadow: var(--shadow-plate);
 }
 .plan-command-bar.menu-open {
   z-index: 55;
@@ -599,7 +615,7 @@
   min-height: 2.25rem;
   overflow: hidden;
   padding-block: 0.15rem;
-  background: var(--panel-raised);
+  background: var(--well-face);
 }
 .plan-summary-strip.bar > * {
   flex-shrink: 0;
@@ -801,24 +817,18 @@
   padding: 0.35rem;
   width: fit-content;
   max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
 }
 .plan-task-tabs [role='tab'] {
   min-height: 44px;
-  font-family: var(--font-hud, inherit);
-  border-radius: var(--radius-sm);
-  border-color: transparent;
-  color: var(--text-muted);
+  color: var(--pick-text);
+  background: var(--pick-off);
 }
 .plan-task-tabs [role='tab'][aria-selected='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--neon) 10%, var(--panel-raised));
+  color: var(--pick-on-text);
+  background: var(--pick-on-face);
 }
 .plan-task-tabs [role='tab']:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 .plan-columns {
@@ -829,11 +839,6 @@
 }
 .plan-pane {
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-  background-image: var(--panel-gloss);
-  box-shadow: var(--shadow-panel);
   padding: 0.65rem;
 }
 .plan-workspace [hidden] {
@@ -884,9 +889,6 @@
   flex-wrap: nowrap;
   width: fit-content;
   gap: 0;
-  padding: 0.15rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
 }
 .plan-view-label {
   padding-inline: 0.5rem 0.2rem;
@@ -896,15 +898,16 @@
 }
 .plan-workspace .plan-view > button {
   padding: 0.25rem 0.7rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  background: var(--pick-off);
+  color: var(--pick-text);
   font-size: 0.85rem;
   white-space: nowrap;
 }
 .plan-workspace .plan-view > button[aria-pressed='true'] {
-  border-color: var(--neon);
-  background: var(--neon-soft);
+  background: var(--pick-on-face);
+  color: var(--pick-on-text);
 }
 .plan-pane h2 {
   font-family: var(--font-hud, inherit);
@@ -1009,8 +1012,8 @@
   font-size: 0.8rem;
 }
 .blocked {
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel)) !important;
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line)) !important;
+  background: color-mix(in srgb, var(--alarm) 20%, var(--panel)) !important;
+  border-color: color-mix(in srgb, var(--alarm) 75%, var(--line)) !important;
 }
 .stale {
   /* Keep pending/last-good text readable; opacity breaks text contrast. */
@@ -1036,20 +1039,24 @@
 }
 .plan-totals > div {
   padding: 0.7rem;
-  background: var(--panel);
-  background-image: var(--panel-gloss);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-panel);
+  background: var(--number-face);
+  border: 1px solid var(--number-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-well);
 }
 .plan-totals dt {
-  color: var(--text-muted);
+  color: var(--heading);
   font-size: 0.8rem;
 }
 .plan-totals dd {
-  margin: 0.3rem 0 0;
-  font-size: 2rem;
+  margin: 0.2rem 0 0;
+  color: var(--number);
+  font-family: var(--font-hud);
+  font-size: 2.6rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: var(--number-glow);
 }
 .plan-totals small {
   display: block;
@@ -1164,7 +1171,7 @@
   overflow-x: auto;
 }
 .review-table-wrap:focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .review-build-table {
@@ -1259,6 +1266,8 @@
     max-height: calc(100dvh - var(--plan-bar-height, 3.25rem) - 1.5rem);
     overflow: auto;
     scrollbar-gutter: stable;
+    /* Room for a frame's lit outline, which a scrolling box would cut off. */
+    padding: 3px 3px 14px;
   }
 }
 /* From 1400 px an open card has a column of its own, between the plan and
@@ -1311,10 +1320,9 @@
   width: 100%;
   min-height: 44px;
   padding: 0.35rem 0.65rem;
-  border-color: var(--line);
+  border-color: var(--field-line);
   border-radius: var(--radius);
-  background: var(--panel);
-  background-image: var(--panel-gloss);
+  background: var(--well-face);
   text-align: left;
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;

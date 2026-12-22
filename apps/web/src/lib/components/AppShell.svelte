@@ -5,6 +5,7 @@
   import { get } from 'svelte/store';
   import { auth } from '$lib/auth/auth';
   import { parseId64, type Id64 } from '$lib/domain/id64';
+  import { wearLook } from '$lib/look/look';
   import { usePersistenceContext } from '$lib/persistence/context';
   import { hydrateApplicationStores } from '$lib/persistence/stores';
   import { applyLegacyHash } from '$lib/routing/legacy-hash';
@@ -53,6 +54,7 @@
     if (persistenceReady) establishUrlSelection();
   });
 
+  onMount(wearLook);
   onMount(() => {
     hydrateApplicationStores();
     establishUrlSelection();

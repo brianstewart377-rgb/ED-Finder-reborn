@@ -31,6 +31,7 @@ export const PERSISTENCE_KEYS = {
   planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
   planFavourites: 'ed-finder:plan-favourites:v1',
   planCopies: 'ed-finder:plan-copies:v1',
+  look: 'ed-finder:look:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -58,6 +59,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planStatsWeighting,
   PERSISTENCE_KEYS.planFavourites,
   PERSISTENCE_KEYS.planCopies,
+  PERSISTENCE_KEYS.look,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1193,6 +1195,12 @@ export const planChartsCodec = rawStringCodec(
     value === 'links' ||
     value === 'none',
 );
+/** The site's two looks. app.html reads the same two words before anything is
+ * drawn, so a third needs adding there too. */
+export type Look = 'steel' | 'hud';
+export const lookCodec = rawStringCodec(
+  (value) => value === 'steel' || value === 'hud',
+) as Codec<Look>;
 /** Plan's System layout shown as the body tree or as a table of builds. */
 export const planSystemViewCodec = rawStringCodec(
   (value) => value === 'bodies' || value === 'table',

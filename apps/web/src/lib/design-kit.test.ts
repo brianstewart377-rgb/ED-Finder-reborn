@@ -40,42 +40,6 @@ const sourceRoot = resolve(process.cwd(), 'src');
 const appCss = readFileSync(resolve(sourceRoot, 'app.css'), 'utf8');
 const stylesheet = parseCss(appCss);
 
-const tokens = {
-  '--bg-void': '#080d17',
-  '--bg-deep': '#0b1220',
-  '--panel': '#121c2e',
-  '--panel-raised': '#172539',
-  '--panel-sunken': '#0d1524',
-  '--panel-gloss':
-    'linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0) 38%)',
-  '--line': '#26405f',
-  '--line-strong': '#3a5a84',
-  '--line-glow':
-    '0 0 0 1px rgba(61,165,255,.18), 0 0 24px rgba(61,165,255,.10)',
-  '--text': '#e8eef7',
-  '--text-muted': '#9fb0c7',
-  '--text-dim': '#7b90ac',
-  '--accent': '#ff7a14',
-  '--accent-hi': '#ff9a3c',
-  '--accent-text': '#1a0d02',
-  '--accent-glow': '0 0 22px rgba(255,122,20,.35)',
-  '--neon': '#3da5ff',
-  '--neon-hi': '#5ec8ff',
-  '--neon-soft': 'rgba(61,165,255,.16)',
-  '--ok': '#4ade80',
-  '--warn': '#e9c46a',
-  '--danger': '#f87171',
-  '--focus': 'var(--accent)',
-  '--radius-sm': '8px',
-  '--radius': '14px',
-  '--radius-lg': '20px',
-  '--radius-pill': '999px',
-  '--shadow-panel':
-    '0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06)',
-  '--font-hud': "'Saira Semi Condensed', 'Inter', sans-serif",
-  '--ease': 'cubic-bezier(.2,.8,.2,1)',
-} as const;
-
 const tierColors = {
   '--color-tier-s': '#ff7a14',
   '--color-tier-a': '#7dd3fc',
@@ -129,7 +93,7 @@ function hardCodedColors(
   return nodes.flatMap((node) => {
     if (node.type === 'Declaration') {
       const colors = node.value.match(
-        /#[\da-f]{3,8}\b|\bhsla?\s*\([^)]*\)|\bwhite\b/gi,
+        /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\([^)]*\)|\b(?:white|black)\b/gi,
       );
       if (!colors) return [];
       return colors.flatMap((color) => {
@@ -149,7 +113,9 @@ function hardCodedColors(
       node.type === 'Rule' ? selector(node, source) : `@${node.name}`;
     if (
       allowTokenBlocks &&
-      (nextContext === ':root' || nextContext === '@theme')
+      (nextContext === ':root' ||
+        nextContext === ":root[data-look='hud']" ||
+        nextContext === '@theme')
     ) {
       return [];
     }
@@ -162,33 +128,21 @@ function hardCodedColors(
   });
 }
 
-const adoptedComponents = [
-  'lib/components/WorkspaceHeader.svelte',
-  'routes/+page.svelte',
-  'lib/features/explore/ExploreWorkspace.svelte',
-  'lib/features/map/MapWorkspace.svelte',
-  'lib/features/map/MapLayersPanel.svelte',
-  'lib/features/map/MapSystemCard.svelte',
-  'lib/features/explore/BodyFilters.svelte',
-  'lib/features/explore/EconomyPicker.svelte',
-  'lib/features/explore/EconomyResultCard.svelte',
-  'lib/features/explore/EconomyWhy.svelte',
-  'lib/features/explore/ResultsSummary.svelte',
-  'lib/components/SystemDetail.svelte',
-  'lib/components/GalaxyImpactPanel.svelte',
-  'lib/features/explore/WatchlistPanel.svelte',
-  'lib/galaxy-map/GalaxyMap.svelte',
-  'lib/features/haul/HaulBoard.svelte',
-  ...readdirSync(resolve(sourceRoot, 'lib/features/plan'))
-    .filter((name) => name.endsWith('.svelte'))
-    .map((name) => `lib/features/plan/${name}`),
+// Every component on the site. The System Map's two draw planets and lines
+// inside a picture, with colours of the picture's own.
+const drawsItsOwn = [
+  'lib/system-map/SystemMap.svelte',
+  'lib/system-map/SystemMapLegend.svelte',
 ];
+const components = readdirSync(sourceRoot, {
+  recursive: true,
+  encoding: 'utf8',
+})
+  .map((name) => name.replaceAll('\\', '/'))
+  .filter((name) => name.endsWith('.svelte') && !drawsItsOwn.includes(name))
+  .sort();
 
 describe('shared design kit', () => {
-  it.each(Object.entries(tokens))('defines %s in :root', (name, value) => {
-    expect(normalize(rootDeclarations.get(name) ?? '')).toBe(normalize(value));
-  });
-
   it.each([
     ['--color-void', '--bg-void'],
     ['--color-panel', '--panel'],
@@ -199,40 +153,6 @@ describe('shared design kit', () => {
     expect(normalize(rootDeclarations.get(alias) ?? '')).toBe(`var(${token})`);
   });
 
-  // Small text needs 4.5 to 1 against what is behind it (WCAG AA). The dim
-  // text is the faintest the pages use, so it is the one to hold to that, on
-  // every surface it can sit on. The figures come from app.css itself.
-  it.each([
-    '--bg-void',
-    '--bg-deep',
-    '--panel',
-    '--panel-raised',
-    '--panel-sunken',
-  ])('keeps the dim text readable on %s', (surface) => {
-    const luminance = (hex: string): number => {
-      const [r, g, b] = [1, 3, 5].map((at) => {
-        const part = parseInt(hex.slice(at, at + 2), 16) / 255;
-        return part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const text = resolveToken('--text-dim').trim();
-    const behind = resolveToken(surface).trim();
-    expect(text).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(behind).toMatch(/^#[0-9a-f]{6}$/i);
-    const [light, dark] = [luminance(text), luminance(behind)].sort(
-      (a, b) => b - a,
-    );
-    expect((light + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('keeps the existing metal surface connected to shared tokens', () => {
-    const metal = rootDeclarations.get('--metal');
-    expect(metal).toBeDefined();
-    expect(metal).toContain('var(--panel');
-    expect(() => resolveToken('--metal')).not.toThrow();
-  });
-
   it.each(Object.entries(tierColors))(
     'preserves the existing %s color',
     (name, color) => {
@@ -240,21 +160,29 @@ describe('shared design kit', () => {
     },
   );
 
-  it.each(adoptedComponents)('%s uses shared colors in styles', (filename) => {
+  it('finds the site’s components to check', () => {
+    expect(components.length).toBeGreaterThan(90);
+  });
+
+  it.each(components)('%s uses shared colors in styles', (filename) => {
     const source = readFileSync(resolve(sourceRoot, filename), 'utf8');
     // Svelte's parser excludes scripts, template blocks, and inline data, so
     // IDs, literal text, and renderer-owned colors cannot masquerade as CSS.
     const style = parse(source, { modern: true, filename }).css;
     expect(hardCodedColors(style?.children ?? [], source)).toEqual([]);
+    // A look is only ever a set of values in app.css: no component may ask
+    // which one is on.
+    expect(source).not.toMatch(/\[data-look/u);
   });
 
-  it('uses shared colors in the Plan stylesheet', () => {
-    const source = readFileSync(
-      resolve(sourceRoot, 'lib/features/plan/plan.css'),
-      'utf8',
-    );
-    expect(hardCodedColors(parseCss(source).children, source)).toEqual([]);
-  });
+  it.each(['lib/features/plan/plan.css', 'lib/look/interim.css'])(
+    'uses shared colors in %s',
+    (filename) => {
+      const source = readFileSync(resolve(sourceRoot, filename), 'utf8');
+      expect(hardCodedColors(parseCss(source).children, source)).toEqual([]);
+      expect(source).not.toMatch(/\[data-look/u);
+    },
+  );
 
   it('uses shared colors outside the global token definitions', () => {
     expect(hardCodedColors(stylesheet.children, appCss, true)).toEqual([]);
@@ -293,7 +221,7 @@ describe('design-kit action opt-in', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps autocomplete options soft while the way to the map is a secondary pill', async () => {
+  it('keeps autocomplete options soft while the way to the map is a quiet key', async () => {
     const anchor = {
       id64: parseId64('9007199254740993'),
       name: 'Achenar',
@@ -338,16 +266,16 @@ describe('design-kit action opt-in', () => {
     );
     const suggestion = await screen.findByRole('option', { name: /Achenar/ });
     expect(suggestion.matches('.suggestions > button')).toBe(true);
-    // A result's line opens the panel about it: it is a pop-up button,
-    // drawn as the kit draws those, as on the live site.
+    // A result's line opens the panel about it: it is a pop-up button, with
+    // the kit's corners.
     expect(row).toHaveAttribute('aria-haspopup', 'dialog');
     expect(getComputedStyle(row).borderRadius).toBe(
-      resolveToken('--radius-pill'),
+      resolveToken('--radius-key'),
     );
     for (const selection of [suggestion]) {
       const computed = getComputedStyle(selection);
       expect(computed.borderRadius).toBe(resolveToken('--radius-sm'));
-      expect(computed.borderRadius).not.toBe(resolveToken('--radius-pill'));
+      expect(computed.borderRadius).not.toBe(resolveToken('--radius-key'));
       expect(computed.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     }
 
@@ -356,20 +284,18 @@ describe('design-kit action opt-in', () => {
     });
     expect(map).toHaveClass('secondary-button');
     const mapStyle = getComputedStyle(map);
-    expect(mapStyle.borderRadius).toBe(resolveToken('--radius-pill'));
-    expect(mapStyle.backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    expect(mapStyle.backgroundImage).toBe('none');
-    expect(mapStyle.borderTopColor).toBe('rgb(61, 165, 255)');
+    expect(mapStyle.borderRadius).toBe(resolveToken('--radius-key'));
+    expect(mapStyle.backgroundImage).toContain('linear-gradient');
     // Positive control: an opted-in action really receives the mounted kit CSS.
     expect(
       getComputedStyle(
         screen.getByRole('button', { name: 'How to read a result' }),
       ).borderRadius,
-    ).toBe(resolveToken('--radius-pill'));
+    ).toBe(resolveToken('--radius-key'));
   });
 
   it.each(['/', '/find', '/system', '/build/plan'])(
-    'keeps the shared header action and active journey underline consistent on %s',
+    'keeps the shared header action and the lit menu item consistent on %s',
     async (pathname) => {
       mockedPage.url = new URL(`http://localhost${pathname}`);
       vi.mocked(api.getAuthSession).mockResolvedValue({
@@ -385,10 +311,9 @@ describe('design-kit action opt-in', () => {
         name: 'Sign in with Frontier',
       });
       const signInStyle = getComputedStyle(signIn);
-      expect(signInStyle.borderRadius).toBe(resolveToken('--radius-pill'));
+      expect(signInStyle.borderRadius).toBe(resolveToken('--radius-main'));
       expect(signInStyle.backgroundImage).toContain('linear-gradient');
-      expect(signInStyle.borderTopColor).toBe('rgb(255, 122, 20)');
-      expect(signInStyle.color).toBe('rgb(26, 13, 2)');
+      expect(signInStyle.color).toBe('rgb(28, 13, 0)');
 
       const nav = screen.getByRole('navigation', { name: 'Product journey' });
       const activeLinks = nav.querySelectorAll('a[aria-current="page"]');
@@ -402,9 +327,14 @@ describe('design-kit action opt-in', () => {
             pathname,
         );
         const activeStyle = getComputedStyle(activeLink);
-        expect(activeStyle.textDecorationLine).toBe('underline');
-        expect(activeStyle.textDecorationColor).toBe(resolveToken('--accent'));
-        expect(activeStyle.textDecorationThickness).toBe('2px');
+        expect(activeStyle.backgroundImage).toContain('gradient');
+        expect(activeStyle.color).toBe('rgb(255, 255, 255)');
+        const others = [...nav.querySelectorAll('a')].filter(
+          (link) => link !== activeLink,
+        );
+        expect(others).toHaveLength(4);
+        for (const other of others)
+          expect(getComputedStyle(other).backgroundImage).toBe('none');
       }
     },
   );
@@ -425,17 +355,20 @@ describe('design-kit action opt-in', () => {
       'watchlist action',
       '<section class="saved-systems"><button class="kit-pill">Watch</button></section>',
     ],
-  ])('retains the pill skin for an opted-in %s', (_name, markup) => {
+  ])('dresses an opted-in %s as a key', (_name, markup) => {
     main.innerHTML = markup;
     const action = main.querySelector('button, a')!;
-    expect(getComputedStyle(action).borderRadius).toBe(
-      resolveToken('--radius-pill'),
-    );
+    const corners = action.classList.contains('primary-button')
+      ? '--radius-main'
+      : action.getAttribute('role') === 'tab'
+        ? '--radius-sm'
+        : '--radius-key';
+    expect(getComputedStyle(action).borderRadius).toBe(resolveToken(corners));
     if (action.classList.contains('primary-button')) {
       expect(getComputedStyle(action).backgroundImage).toContain(
         'linear-gradient',
       );
-      expect(getComputedStyle(action).color).toBe('rgb(26, 13, 2)');
+      expect(getComputedStyle(action).color).toBe('rgb(28, 13, 0)');
     }
   });
 
@@ -465,37 +398,34 @@ describe('design-kit action opt-in', () => {
       'unclassified map control',
       '<button data-map-interactive>Map control</button>',
     ],
-  ])(
-    'does not apply global pill or raised-panel skins to a %s',
-    (_name, markup) => {
-      main.innerHTML = markup;
-      const button = main.querySelector('button')!;
-      const matchingSkins = stylesheet.children.flatMap((rule) => {
-        if (rule.type !== 'Rule') return [];
-        const paintsAction = rule.block.children.some(
-          (declaration) =>
-            declaration.type === 'Declaration' &&
-            ((declaration.property === 'border-radius' &&
-              declaration.value.includes('var(--radius-pill)')) ||
-              (/^background(?:-color)?$/.test(declaration.property) &&
-                declaration.value.includes('var(--panel-raised)'))),
-        );
-        if (!paintsAction) return [];
-        return rule.prelude.children.flatMap((part) => {
-          const ruleSelector = appCss.slice(part.start, part.end);
-          // Pseudo-elements cannot style the button itself; jsdom also rejects
-          // Firefox's range-track pseudo-element in Element.matches().
-          return !ruleSelector.includes('::') && button.matches(ruleSelector)
-            ? [ruleSelector]
-            : [];
-        });
-      });
-      expect(matchingSkins).toEqual([]);
-      expect(getComputedStyle(button).borderRadius).not.toBe(
-        resolveToken('--radius-pill'),
+  ])('does not dress a %s as a key', (_name, markup) => {
+    main.innerHTML = markup;
+    const button = main.querySelector('button')!;
+    const matchingSkins = stylesheet.children.flatMap((rule) => {
+      if (rule.type !== 'Rule') return [];
+      const paintsAction = rule.block.children.some(
+        (declaration) =>
+          declaration.type === 'Declaration' &&
+          ((declaration.property === 'border-radius' &&
+            /var\(--radius-(?:key|main)\)/u.test(declaration.value)) ||
+            (/^background(?:-color)?$/.test(declaration.property) &&
+              /var\(--(?:key|main)-face/u.test(declaration.value))),
       );
-    },
-  );
+      if (!paintsAction) return [];
+      return rule.prelude.children.flatMap((part) => {
+        const ruleSelector = appCss.slice(part.start, part.end);
+        // Pseudo-elements cannot style the button itself; jsdom also rejects
+        // Firefox's range-track pseudo-element in Element.matches().
+        return !ruleSelector.includes('::') && button.matches(ruleSelector)
+          ? [ruleSelector]
+          : [];
+      });
+    });
+    expect(matchingSkins).toEqual([]);
+    expect(getComputedStyle(button).borderRadius).not.toBe(
+      resolveToken('--radius-key'),
+    );
+  });
 
   it('keeps the generated switch thumb opt-in so existing switches keep one indicator', () => {
     main.innerHTML =

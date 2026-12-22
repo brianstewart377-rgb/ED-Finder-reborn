@@ -169,25 +169,19 @@
   }
   label {
     display: block;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.3rem;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.78rem;
+    line-height: 1.5;
   }
   input {
     width: 100%;
-    min-height: 3rem;
-    padding: 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-sunken);
-    color: var(--text);
+    min-height: 2.6rem;
+    padding: 0 0.7rem;
+    font-size: 0.9rem;
   }
   input::placeholder {
     color: var(--text-muted);
-  }
-  input:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
   }
   .suggestions {
     position: absolute;
@@ -197,10 +191,6 @@
     left: 0;
     max-height: 18rem;
     overflow: auto;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    box-shadow: var(--shadow-panel);
   }
   .suggestions p {
     margin: 0;
@@ -215,7 +205,7 @@
     padding: 0.75rem;
     border: 0;
     border-radius: var(--radius-sm);
-    background: var(--panel);
+    background: none;
     color: var(--text);
     text-align: left;
     cursor: pointer;

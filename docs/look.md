@@ -1,0 +1,72 @@
+# The look: Steel and HUD
+
+The site has one layout and one set of parts, in two looks. The switch in the
+header, **Steel | HUD**, changes colours, metal, corners, buttons, gauges,
+lettering and the logo. It never moves anything.
+
+## How it works
+
+- `apps/web/src/app.css` starts with two blocks of names and values ("tokens").
+  `:root` is Steel, and what a page shows before anyone has chosen.
+  `:root[data-look='hud']` gives the same names their HUD values.
+- `apps/web/src/app.html` puts the kept look on `<html>` before anything is
+  drawn, so the other one never flashes past. `lib/look/look.ts` keeps it from
+  then on, in every open tab. It is kept in this browser only
+  (`ed-finder:look:v1`).
+- Below the tokens, `app.css` paints the shared parts from them: frames, keys,
+  switches, tabs, fields. A page that uses those classes, or the components
+  below, has both looks with nothing more to do.
+
+## Rules
+
+1. **No colour outside the tokens.** A test reads every component and fails on
+   a `#...`, `rgb()`, `white` or `black`.
+2. **No component asks which look is on.** If the two must differ, that is a new
+   token with two values. Where they need different drawings (the logo, a
+   gauge), both are in the page and a token shows one.
+3. **Nothing may move between the looks.** A width, height or gap is never a
+   HUD value of its own.
+4. **Words can be read**: 4.5 to 1 against anything they stand on, 3 to 1 for
+   large numbers. `lib/look/tokens.test.ts` works it out from `app.css`; add a
+   pair there for a new kind of surface.
+5. **It runs beside the game.** Nothing moves by itself, no blur, no filter over
+   a large area. Movement answers a press, and stops for anyone who has asked
+   their computer for less of it.
+
+## Which token
+
+| For                            | Use                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| A solid colour behind words    | `--panel`, `--panel-raised`, `--panel-sunken`                           |
+| A whole background             | the `...-face` names: `--frame-face`, `--plate-face`, `--well-face`     |
+| Words                          | `--text`, `--text-muted`; on metal `--text-on-plate`                    |
+| A page's name, a panel's name  | `--title`, `--heading`; on metal `--heading-on-plate`                   |
+| Lit, chosen, a link            | `--accent`, `--neon`, `--neon-hi`, `--neon-soft`                        |
+| Good, careful, bad             | `--ok`, `--warn`, `--danger`; a filled alarm is `--alarm` or `--hazard` |
+| Corners                        | a `--radius-...` and, for a cut corner, the `--shape-...` beside it     |
+| Headings, menus, large numbers | `--font-hud`                                                            |
+
+`corner-shape` cuts HUD's corners. A browser that does not know it shows small
+round corners instead.
+
+## The parts (`apps/web/src/lib/components/kit`)
+
+| Part                   | What it is                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `PageHeader`           | The top of a page: name, facts, switches, and its one main action at the right |
+| `Panel`                | A frame round a dark screen; `sunk` is a screen inside a frame                 |
+| `Key`                  | A button, or a link that looks like one: `main`, `quiet`, `danger`             |
+| `Switch`               | A choice of a few, side by side; with addresses, a way between pages           |
+| `Field`, `Select`      | A box to fill in or choose from, with its name above                           |
+| `Badge`                | A word that says how something stands: plain, `good`, `quiet`, `bad`           |
+| `Gauge`                | One figure on an instrument: a `level`, or a `balance` either side of nothing  |
+| `StatBar`, `BigNumber` | One line to compare by; the figure a panel is about                            |
+| `SystemName`           | A system's name with its copy button                                           |
+
+The side panel (`components/SidePanel.svelte`) and the explained word
+(`explore/Term.svelte`) are part of the kit too. The shared classes
+(`primary-button`, `secondary-button`, `quiet-button`, `kit-pill`, `panel`,
+`panel-heading`, `plan-pane`) wear the same paint.
+
+`lib/look/interim.css` dresses the pages that are not rebuilt yet. When a page
+is rebuilt, take its lines out.

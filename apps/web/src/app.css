@@ -1,19 +1,54 @@
 @import 'tailwindcss';
+@import './lib/look/interim.css';
 
-/* Self-hosted Google Fonts / Saira Project; licence in static/fonts. */
+/* The site's own copies of three open fonts; their licences are beside them in
+   static/fonts. Inter is for reading. Headings, menus and large numbers are in
+   Saira Semi Condensed in the Steel look and Chakra Petch in the HUD look; a
+   browser fetches only the one it is showing. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 750;
+  font-display: swap;
+  src: url('/fonts/Inter-latin.woff2') format('woff2');
+}
 @font-face {
   font-family: 'Saira Semi Condensed';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/fonts/SairaSemiCondensed-SemiBold.ttf') format('truetype');
+  src: url('/fonts/SairaSemiCondensed-SemiBold.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Saira Semi Condensed';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/fonts/SairaSemiCondensed-Bold.ttf') format('truetype');
+  src: url('/fonts/SairaSemiCondensed-Bold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/ChakraPetch-SemiBold.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/ChakraPetch-Bold.woff2') format('woff2');
+}
+/* What shows until Inter has arrived, made as wide as Inter is, so that lines
+   do not break differently when it does. */
+@font-face {
+  font-family: 'Inter stand-in';
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 107%;
+  ascent-override: 90%;
+  descent-override: 22.5%;
+  line-gap-override: 0%;
 }
 
 @theme inline {
@@ -21,50 +56,304 @@
   --color-panel: var(--panel);
   --color-signal: var(--accent);
   --color-cyan: var(--neon);
-  --font-sans: 'Inter', 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', 'Inter stand-in', 'Segoe UI', sans-serif;
 }
+
+/* The two looks. Every colour, surface, edge, corner, glow and font on the site
+   is one of these names. The first block is Steel, which is also what a page
+   shows before anyone has chosen; the second gives the same names their HUD
+   values. app.html puts data-look on <html> before the page is drawn.
+   docs/look.md says what each name is for. */
 :root {
   color-scheme: dark;
-  --font-sans: 'Inter', 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', 'Inter stand-in', 'Segoe UI', sans-serif;
   font-family: var(--font-sans);
   background: var(--bg-void);
   color: var(--text);
+  scrollbar-color: var(--line-strong) transparent;
 
-  --bg-void: #080d17;
-  --bg-deep: #0b1220;
-  --panel: #121c2e;
-  --panel-raised: #172539;
-  --panel-sunken: #0d1524;
-  --panel-gloss: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.1),
-    rgba(255, 255, 255, 0) 38%
-  );
-  --line: #26405f;
-  --line-strong: #3a5a84;
-  --line-glow:
-    0 0 0 1px rgba(61, 165, 255, 0.18), 0 0 24px rgba(61, 165, 255, 0.1);
-  --text: #e8eef7;
-  --text-muted: #9fb0c7;
-  --text-dim: #7b90ac;
+  /* Behind the text: solid colours. */
+  --bg-void: #070c15;
+  --bg-deep: #0a111d;
+  --panel: #0b121e;
+  --panel-raised: #1c2738;
+  --panel-sunken: #060a12;
+  --line: #2b3b52;
+  --line-strong: #5f7a9e;
+
+  /* Text and signals. */
+  --text: #f4f1ea;
+  --text-muted: #b3c1d4;
+  --text-dim: #93a5bd;
+  --text-on-plate: #e6ecf4;
+  --title: #ffffff;
+  --heading: #ffab4d;
+  --heading-on-plate: #ffe4c6;
   --accent: #ff7a14;
-  --accent-hi: #ff9a3c;
-  --accent-text: #1a0d02;
-  --accent-glow: 0 0 22px rgba(255, 122, 20, 0.35);
-  --neon: #3da5ff;
-  --neon-hi: #5ec8ff;
-  --neon-soft: rgba(61, 165, 255, 0.16);
-  --ok: #4ade80;
-  --warn: #e9c46a;
-  --danger: #f87171;
-  --focus: var(--accent);
-  --radius-sm: 8px;
-  --radius: 14px;
-  --radius-lg: 20px;
-  --radius-pill: 999px;
-  --shadow-panel:
-    0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --accent-hi: #ffa23c;
+  --accent-text: #1c0d00;
+  --neon: #ffa23c;
+  --neon-hi: #ffc46b;
+  --neon-soft: rgba(255, 122, 20, 0.2);
+  --cool: #9cc0ee;
+  --ok: #4fe08a;
+  --warn: #ffd166;
+  --danger: #ff7561;
+  --alarm: #ff4b33;
+  --focus: #ffc46b;
+
+  /* Lettering. */
   --font-hud: 'Saira Semi Condensed', 'Inter', sans-serif;
+
+  /* Corners. The shapes are for HUD's cut corners; a browser that cannot cut
+     them rounds them. */
+  --radius-sm: 9px;
+  --radius: 13px;
+  --radius-lg: 18px;
+  --radius-pill: 10px;
+  --radius-frame: 20px;
+  --radius-key: 10px;
+  --radius-main: 13px;
+  --radius-float: 14px;
+  --radius-end: 9px;
+  --shape-frame: round;
+  --shape-key: round;
+  --shape-main: round;
+
+  /* Surfaces: each is a whole background. */
+  --grain: url('/assets/brushed-metal.webp');
+  --panel-gloss: radial-gradient(
+    34rem 22rem at 0 0,
+    rgba(255, 122, 20, 0.17),
+    rgba(255, 122, 20, 0) 72%
+  );
+  --page-scene:
+    radial-gradient(
+      1300px 700px at 12% -60px,
+      rgba(255, 112, 14, 0.42),
+      transparent 72%
+    ),
+    radial-gradient(
+      1000px 700px at 100% 420px,
+      rgba(40, 110, 220, 0.26),
+      transparent 72%
+    ),
+    linear-gradient(180deg, rgba(7, 12, 21, 0.58), #070c15 96%),
+    url('/assets/home-hero-black-hole-960.webp') 50% 20% / cover;
+  --bezel: 8px;
+  --frame-face:
+    var(--panel-gloss) padding-box,
+    linear-gradient(#070d17, #0a111d) padding-box, var(--grain) border-box,
+    radial-gradient(
+        120% 130% at 0 0,
+        rgba(255, 112, 14, 0.62),
+        rgba(255, 112, 14, 0.2) 48%,
+        transparent 78%
+      )
+      border-box,
+    radial-gradient(
+        90% 120% at 100% 100%,
+        rgba(255, 112, 14, 0.5),
+        transparent 70%
+      )
+      border-box,
+    linear-gradient(180deg, #66778f, #36435a 45%, #232d3c) border-box;
+  --shadow-frame:
+    inset 0 0 0 1.5px rgba(255, 122, 20, 0.62), inset 0 8px 22px #000000,
+    0 -1px 0 #a9b8cc, 0 0 0 1px #03060b, 0 0 20px rgba(255, 122, 20, 0.18),
+    0 14px 30px -8px #000000;
+  --radius-screen: 12px;
+  --shadow-screen-flat: inset 0 3px 8px #000000, 0 0 0 1px #2b3b52;
+  --shadow-screen:
+    inset 0 0 0 1.5px rgba(255, 122, 20, 0.75), inset 0 8px 22px #000000;
+  --plate-face:
+    var(--grain),
+    radial-gradient(
+      40rem 9rem at 0 0,
+      rgba(255, 112, 14, 0.22),
+      rgba(255, 112, 14, 0) 75%
+    ),
+    linear-gradient(180deg, #35425a, #232d3c);
+  --shadow-plate:
+    inset 0 1px 0 rgba(169, 184, 204, 0.75), inset 0 -2px 0 #050910,
+    0 0 0 1px #03060b, 0 8px 20px -6px #000000;
+  --metal: var(--plate-face);
+  --row-face: linear-gradient(180deg, #1b2536, #111927);
+  --tile-line: transparent;
+  --tile-face:
+    var(--grain),
+    radial-gradient(
+      120% 130% at 0 0,
+      rgba(255, 112, 14, 0.34),
+      rgba(255, 112, 14, 0.12) 48%,
+      transparent 78%
+    ),
+    radial-gradient(
+      90% 120% at 100% 100%,
+      rgba(255, 112, 14, 0.28),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #2f3b50, #212b3a 45%, #0e141e);
+  --shadow-tile: var(--shadow-plate);
+  --well-face: linear-gradient(#060a12, #060a12);
+  --shadow-well: inset 0 3px 8px #000000, 0 1px 0 rgba(255, 255, 255, 0.17);
+  --field-line: #1b2636;
+  --float-face: var(--panel-gloss), linear-gradient(180deg, #121b2a, #0a111d);
+  --float-line: rgba(255, 122, 20, 0.75);
+  --shadow-panel:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 14px 34px rgba(0, 0, 0, 0.7),
+    0 0 22px rgba(255, 122, 20, 0.22);
+  --side-face: var(--grain), linear-gradient(90deg, #2f3b4c, #131b27 45%);
+  --shadow-side:
+    inset 2px 0 0 #ff7a14, -6px 0 34px rgba(255, 122, 20, 0.35),
+    -30px 0 60px #000000;
+  --line-glow:
+    0 0 0 1px rgba(255, 140, 50, 0.6), 0 0 24px rgba(255, 122, 20, 0.34);
+  --accent-glow: 0 0 26px rgba(255, 122, 20, 0.55);
+  --title-glow: 0 0 26px rgba(255, 122, 20, 0.75), 0 2px 2px #000000;
+
+  /* Keys: how one looks, lit under the pointer, and pressed. */
+  --key-text: #f4f7fb;
+  --key-line: transparent;
+  --key-line-lit: rgba(255, 162, 60, 0.75);
+  --key-face:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.36) 0 1px,
+      rgba(255, 255, 255, 0) 1px calc(100% - 2px),
+      rgba(0, 0, 0, 0.42) calc(100% - 2px)
+    ),
+    linear-gradient(180deg, #56657b, #323f52 55%, #242e3d);
+  --key-face-lit:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.5) 0 1px,
+      rgba(255, 255, 255, 0) 1px calc(100% - 2px),
+      rgba(0, 0, 0, 0.42) calc(100% - 2px)
+    ),
+    linear-gradient(180deg, #5f6f87, #3f4e65 55%, #2e3a4c);
+  --key-face-down: linear-gradient(180deg, #242e3d, #323f52);
+  --key-text-down: #ffffff;
+  --shadow-key: 0 2px 0 #04070c, 0 3px 6px rgba(0, 0, 0, 0.55);
+  --shadow-key-lit: 0 3px 0 #04070c, 0 4px 14px rgba(255, 122, 20, 0.4);
+  --shadow-key-down: inset 0 3px 6px rgba(0, 0, 0, 0.6);
+  --key-lift: translateY(-1px);
+  --key-sink: translateY(2px);
+  --main-face: linear-gradient(180deg, #ffb45c, #ff7a14 52%, #f06400);
+  --main-face-lit: linear-gradient(180deg, #ffc27a, #ff8a2c 52%, #f97010);
+  --main-line: transparent;
+  --shadow-main:
+    inset 0 2px 0 rgba(255, 235, 205, 0.75),
+    inset 0 -3px 0 rgba(120, 40, 0, 0.4), 0 3px 0 #5c2500,
+    0 0 26px rgba(255, 122, 20, 0.5);
+  --shadow-main-lit:
+    inset 0 2px 0 rgba(255, 240, 220, 0.9),
+    inset 0 -3px 0 rgba(120, 40, 0, 0.4), 0 4px 0 #5c2500,
+    0 0 40px rgba(255, 140, 40, 0.85);
+  --shadow-main-down:
+    inset 0 3px 8px rgba(110, 35, 0, 0.65), 0 0 16px rgba(255, 122, 20, 0.6);
+  --danger-text: #ffd9d2;
+  --danger-line: rgba(255, 75, 51, 0.85);
+  --danger-face: linear-gradient(180deg, #6b2418, #3d120b);
+  --danger-face-lit: linear-gradient(180deg, #8a2c1c, #531810);
+
+  /* A choice of a few, and the menu: the one that is on is lit. */
+  --pick-text: #c9d4e2;
+  --pick-line: transparent;
+  --pick-off: none;
+  --pick-on-text: #ffffff;
+  --pick-on-line: transparent;
+  --pick-on-face: linear-gradient(180deg, #5f6f87, #313e51);
+  --shadow-pick-on:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -3px 0 #ff7a14,
+    0 2px 5px #000000, 0 5px 14px -2px rgba(255, 122, 20, 0.6);
+  --menu-face: var(--well-face);
+  --shadow-menu: var(--shadow-well);
+  --menu-text: #d5deea;
+  --menu-line: transparent;
+  --menu-item-face: none;
+  --menu-lit-line: transparent;
+  --menu-lit-face: linear-gradient(180deg, #212b3a, #0e141e);
+  --menu-on-text: #ffffff;
+  --menu-on-line: rgba(255, 140, 50, 0.75);
+  --menu-on-face:
+    radial-gradient(
+      80% 90% at 50% 110%,
+      rgba(255, 122, 20, 0.64),
+      rgba(255, 122, 20, 0.24) 70%
+    ),
+    linear-gradient(#2b1a10, #2b1a10);
+  --shadow-menu-on:
+    inset 0 1px 0 rgba(255, 190, 120, 0.5), 0 0 18px rgba(255, 122, 20, 0.45);
+
+  /* The plate the header stands on. */
+  --header-inset: 0.625rem 1rem 0;
+  --header-inset-phone: 0.45rem 0.5rem 0;
+  --header-radius: 20px;
+  --header-face:
+    var(--grain),
+    radial-gradient(620px 120px at 8% 0, rgba(255, 140, 40, 0.5), transparent),
+    linear-gradient(180deg, #55657c, #2a3546 50%, #141b27);
+  --shadow-header: var(--shadow-plate);
+  --header-foot-inset: auto 2.6rem -2px;
+  --header-foot-height: 3px;
+  --header-foot: linear-gradient(
+    90deg,
+    #ff7a14,
+    #ffc46b 40%,
+    #ff7a14 75%,
+    transparent
+  );
+  --header-foot-glow: 0 0 16px 2px rgba(255, 122, 20, 0.7);
+
+  /* Marks. */
+  --badge-text: #ffc46b;
+  --badge-line: rgba(255, 196, 107, 0.6);
+  --badge-face: #2a1b08;
+  --badge-good-text: #8df3b6;
+  --badge-good-line: rgba(79, 224, 138, 0.65);
+  --badge-good-face: #0b2618;
+  --badge-quiet-text: #cbd6e4;
+  --badge-quiet-line: rgba(160, 180, 210, 0.5);
+  --badge-quiet-face: #18222f;
+  --badge-bad-text: #ffd2c8;
+  --badge-bad-line: #ff4b33;
+  --badge-bad-face: #4a1208;
+  --hazard: repeating-linear-gradient(135deg, #5e1408 0 7px, #3a0c05 7px 14px);
+
+  /* Gauges. A dial and a scale are both in the page; one is shown. */
+  --gauge-dial: block;
+  --gauge-scale: none;
+  --gauge-number-top: 70%;
+  --gauge-rest: #38260f;
+  --gauge-face: #1c1006;
+  --gauge-rim: rgba(255, 150, 60, 0.5);
+  --gauge-tick: #ffc98a;
+  --gauge-number: #ffa23c;
+  --gauge-low: #ff4b33;
+  --gauge-high: #38d67a;
+  --bar-rest: #1a2434;
+  --bar-face: linear-gradient(90deg, #ff7a14, #ffc46b);
+  --bar-cool-face: linear-gradient(90deg, #8fb4e6, #dbe9ff);
+  --bar-cut: none;
+  --bar-radius: 5px;
+  --number: #ff962e;
+  --number-glow: 0 0 24px rgba(255, 122, 20, 0.55);
+  --number-face: linear-gradient(180deg, #2d1503, #160a02);
+  --number-line: rgba(255, 122, 20, 0.55);
+
+  /* The logo: both are in the page; one is shown. */
+  --logo-steel: flex;
+  --logo-hud: none;
+  --logo-steel-1: #ffffff;
+  --logo-steel-2: #cfd9e6;
+  --logo-steel-3: #9fb0c6;
+  --logo-steel-4: #e8eef6;
+  --logo-hot: #ff8a26;
+  --logo-star: #ff8a26;
+  --logo-glow: drop-shadow(0 2px 0 #060a10)
+    drop-shadow(0 0 10px rgba(255, 122, 20, 0.5));
+
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Compatibility aliases for existing components and Tailwind utilities. */
@@ -73,28 +362,234 @@
   --color-signal: var(--accent);
   --color-cyan: var(--neon);
   --muted: var(--text-muted);
-  --metal: var(--panel-gloss), var(--panel);
 
   /* Tier identity stays fixed when the application palette changes. */
-  --color-tier-s: var(--accent);
+  --color-tier-s: #ff7a14;
   --color-tier-a: #7dd3fc;
   --color-tier-b: #86d99c;
   --color-tier-c: #e9c46a;
   --color-tier-d: #a6acb4;
 }
+
+:root[data-look='hud'] {
+  --bg-void: #080402;
+  --bg-deep: #100703;
+  --panel: #160a04;
+  --panel-raised: #2c1508;
+  --panel-sunken: #0c0603;
+  --line: #63340f;
+  --line-strong: #b85a14;
+
+  --text: #fff1df;
+  --text-muted: #e6c096;
+  --text-dim: #c99c6c;
+  --text-on-plate: #ffe2c0;
+  --title: #ff9d3b;
+  --heading: #ffbf47;
+  --heading-on-plate: #ffbf47;
+  --accent: #ff7a14;
+  --accent-hi: #ff9d3b;
+  --accent-text: #160800;
+  --neon: #ffbf47;
+  --neon-hi: #ffd07a;
+  --neon-soft: rgba(255, 140, 40, 0.22);
+  --cool: #fff1df;
+  --ok: #6ef09a;
+  --warn: #ffd54a;
+  --danger: #ff7a66;
+  --alarm: #ff3d2e;
+  --focus: #ffe08a;
+
+  --font-hud: 'Chakra Petch', 'Inter', sans-serif;
+
+  --radius-sm: 5px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 4px;
+  --radius-frame: 6px 24px;
+  --radius-key: 4px 10px 4px 4px;
+  --radius-main: 5px 14px;
+  --radius-float: 5px 16px;
+  --radius-end: 10px;
+  --shape-frame: round bevel round bevel;
+  --shape-key: round bevel round round;
+  --shape-main: round bevel round bevel;
+
+  --panel-gloss: linear-gradient(
+    180deg,
+    rgba(96, 44, 12, 0.72),
+    rgba(40, 18, 6, 0.25) 24rem,
+    rgba(16, 7, 3, 0) 48rem
+  );
+  --page-scene:
+    radial-gradient(
+      1300px 700px at 60% -80px,
+      rgba(255, 110, 10, 0.4),
+      transparent 72%
+    ),
+    linear-gradient(180deg, rgba(40, 18, 4, 0.62), #080402 94%),
+    url('/assets/home-hero-black-hole-960.webp') 60% 20% / cover;
+  --frame-face:
+    linear-gradient(180deg, #ff7a14 0 2px, transparent 2px) border-box,
+    linear-gradient(180deg, #3a1b09, #1a0c05 26rem, #100703) border-box;
+  --shadow-frame: 0 0 0 1.5px #b85a14, 0 0 26px rgba(255, 110, 10, 0.3);
+  --radius-screen: 3px 18px;
+  --shadow-screen-flat: 0 0 0 1.5px #63340f;
+  --shadow-screen: inset 0 0 0 1.5px #ff7a14;
+  --plate-face:
+    linear-gradient(0deg, #ff7a14 0 1px, transparent 1px), var(--grain),
+    linear-gradient(180deg, #45230f, #26120a);
+  --shadow-plate:
+    inset 0 0 0 1px rgba(255, 140, 40, 0.28), 0 6px 20px -4px rgba(0, 0, 0, 0.8);
+  --row-face: linear-gradient(180deg, #2e1608, #1a0c05);
+  --tile-line: #b85a14;
+  --tile-face: linear-gradient(180deg, #3c1c08, #100703);
+  --shadow-tile: 0 0 26px rgba(255, 110, 10, 0.28);
+  --well-face: linear-gradient(#120703, #120703);
+  --shadow-well: 0 0 0 0 transparent;
+  --field-line: #b85a14;
+  --float-face: linear-gradient(180deg, #331808, #140904);
+  --float-line: #ffbf47;
+  --shadow-panel:
+    0 14px 34px rgba(0, 0, 0, 0.75), 0 0 26px rgba(255, 140, 40, 0.34);
+  --side-face: var(--grain), linear-gradient(90deg, #2b1507, #0e0603 60%);
+  --shadow-side:
+    inset 2px 0 0 #ff7a14, -10px 0 50px rgba(255, 110, 10, 0.45),
+    -30px 0 60px #000000;
+  --line-glow: 0 0 0 1px #ffbf47, 0 0 22px rgba(255, 140, 40, 0.5);
+  --accent-glow: 0 0 34px rgba(255, 140, 40, 0.85);
+  --title-glow: 0 0 26px rgba(255, 122, 20, 0.8);
+
+  --key-text: #ffe6c8;
+  --key-line: #b85a14;
+  --key-line-lit: #ffbf47;
+  --key-face: linear-gradient(180deg, #3a1d0b, #1c0d05);
+  --key-face-lit: linear-gradient(180deg, #6b340f, #341706);
+  --key-face-down: linear-gradient(#ff7a14, #ff7a14);
+  --key-text-down: #160800;
+  --shadow-key: 0 0 0 0 transparent;
+  --shadow-key-lit: 0 0 16px rgba(255, 140, 40, 0.55);
+  --shadow-key-down: 0 0 10px rgba(255, 140, 40, 0.55);
+  --key-lift: none;
+  --key-sink: scale(0.96);
+  --main-face: linear-gradient(180deg, #ffc06d, #ff7a14);
+  --main-face-lit: linear-gradient(180deg, #ffd08d, #ff9238);
+  --main-line: #ffd9a6;
+  --shadow-main: 0 0 26px rgba(255, 122, 20, 0.6);
+  --shadow-main-lit: 0 0 44px rgba(255, 140, 40, 0.95);
+  --shadow-main-down: 0 0 14px rgba(255, 122, 20, 0.6);
+  --danger-text: #ffdad3;
+  --danger-line: #ff3d2e;
+  --danger-face: linear-gradient(180deg, #5c0a03, #330502);
+  --danger-face-lit: linear-gradient(180deg, #8f1206, #5c0a03);
+
+  --pick-text: #ffd3a3;
+  --pick-on-text: #160800;
+  --pick-on-face: linear-gradient(180deg, #ffb65c, #ff7a14);
+  --shadow-pick-on: 0 0 14px rgba(255, 122, 20, 0.5);
+  --menu-face: none;
+  --shadow-menu: none;
+  --menu-text: #ffdcb4;
+  --menu-line: #b85a14;
+  --menu-item-face: linear-gradient(#160a04, #160a04);
+  --menu-lit-line: #ffbf47;
+  --menu-lit-face: linear-gradient(#3a1d0b, #3a1d0b);
+  --menu-on-text: #160800;
+  --menu-on-line: #ffd49b;
+  --menu-on-face: linear-gradient(180deg, #ffb65c, #ff7a14);
+  --shadow-menu-on: 0 0 26px rgba(255, 122, 20, 0.7);
+
+  --header-inset: 0;
+  --header-inset-phone: 0;
+  --header-radius: 0;
+  --header-face:
+    repeating-linear-gradient(90deg, #ffbf47 0 1px, transparent 1px 10px) 0
+      100% / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, #ffbf47 0 1.5px, transparent 1.5px 50px) 0
+      100% / 100% 10px no-repeat,
+    var(--grain), linear-gradient(180deg, #4a2812, #2a1508 55%, #150a04);
+  --shadow-header: 0 8px 34px -4px rgba(255, 110, 10, 0.75);
+  --header-foot-inset: auto 0 -2px;
+  --header-foot-height: 2px;
+  --header-foot: linear-gradient(#ff7a14, #ff7a14);
+  --header-foot-glow: none;
+
+  --badge-text: #ffd07a;
+  --badge-line: #ffbf47;
+  --badge-face: #241103;
+  --badge-good-text: #a5f8c0;
+  --badge-good-line: #6ef09a;
+  --badge-good-face: #082011;
+  --badge-quiet-text: #f1d3b3;
+  --badge-quiet-line: #b98d62;
+  --badge-quiet-face: #241103;
+  --badge-bad-text: #210300;
+  --badge-bad-line: #ff3d2e;
+  --badge-bad-face: #ff5a48;
+  --hazard: repeating-linear-gradient(135deg, #8f1206 0 8px, #5c0a03 8px 16px);
+
+  --gauge-dial: none;
+  --gauge-scale: block;
+  --gauge-number-top: 37%;
+  --gauge-rest: #4a260c;
+  --gauge-face: #160a04;
+  --gauge-rim: #b85a14;
+  --gauge-tick: #ffbf47;
+  --gauge-number: #ffbf47;
+  --gauge-low: #ff3d2e;
+  --gauge-high: #6ef09a;
+  --bar-rest: #4a260c;
+  --bar-face: linear-gradient(#ff7a14, #ff7a14);
+  --bar-cool-face: linear-gradient(#fff1df, #fff1df);
+  --bar-cut: repeating-linear-gradient(
+    90deg,
+    #000000 0 5px,
+    transparent 5px 7px
+  );
+  --bar-radius: 0;
+  --number: #ff9d3b;
+  --number-glow: 0 0 26px rgba(255, 122, 20, 0.6);
+  --number-face: linear-gradient(180deg, #2b1407, #140903);
+  --number-line: #b85a14;
+
+  --logo-steel: none;
+  --logo-hud: flex;
+  --logo-hot: #ff7a14;
+  --logo-star: #ffbf47;
+  --logo-glow: drop-shadow(0 0 9px rgba(255, 122, 20, 0.7));
+}
+/* A browser that cannot cut a corner gives HUD small round ones instead of
+   large uneven ones. */
+@supports not (corner-shape: bevel) {
+  :root[data-look='hud'] {
+    --radius-frame: 6px;
+    --radius-key: 4px;
+    --radius-main: 5px;
+    --radius-float: 6px;
+    --radius-end: 4px;
+  }
+}
 * {
   box-sizing: border-box;
 }
 body {
+  position: relative;
+  /* The margin of what comes first stays inside: the picture starts at the
+     window's own top. */
+  display: flow-root;
   margin: 0;
   min-width: 320px;
-  background:
-    radial-gradient(
-      ellipse 70rem 40rem at 90% 0%,
-      color-mix(in srgb, var(--accent) 6%, transparent),
-      transparent 70%
-    ),
-    var(--color-void);
+}
+/* The picture behind the top of every page. It is painted once and stays
+   still: nothing in it moves, blurs or repaints as the page scrolls. */
+body::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 56rem;
+  background: var(--page-scene);
+  pointer-events: none;
 }
 a {
   color: inherit;
@@ -108,8 +603,8 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 :focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 /* A heading the page moves focus to when it opens (Inspect's system name,
    Plan's Build order), so a screen reader starts there. It is not a
@@ -134,38 +629,8 @@ a {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
   flex-shrink: 0;
   text-decoration: none;
-  letter-spacing: 0.08em;
-}
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: var(--radius-sm);
-  background: var(--metal);
-  color: var(--color-signal);
-  box-shadow:
-    inset 0 1px color-mix(in srgb, var(--text) 7%, transparent),
-    0 0 22px color-mix(in srgb, var(--accent) 6%, transparent);
-}
-.brand-name {
-  color: var(--text);
-  font-size: 1.2rem;
-  font-weight: 750;
-}
-.brand-name strong {
-  color: var(--color-signal);
-}
-.brand-name small {
-  display: block;
-  margin-top: 0.25rem;
-  color: var(--muted);
-  font-size: 0.55rem;
-  letter-spacing: 0.14em;
 }
 nav {
   display: flex;
@@ -180,67 +645,74 @@ nav a:hover,
 nav a:focus-visible {
   color: var(--text);
 }
-nav a[aria-current='page'] {
-  color: var(--text);
-  text-decoration-color: var(--color-signal);
-  text-decoration-line: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.45rem;
-}
-/* The header lines up with the page under it: each page's width is repeated
-   here, so their edges meet. A page not listed keeps it 92rem wide. */
-:root {
-  --top-bars-width: min(92rem, calc(100% - 2rem));
-}
-:root:has(.home-page) {
-  --top-bars-width: min(80rem, calc(100% - 6rem));
-}
-:root:has(.product-page) {
-  --top-bars-width: min(100rem, calc(100% - 2rem));
-}
-:root:has(.inspect-page) {
-  --top-bars-width: min(74rem, calc(100% - 2rem));
-}
-:root:has(.explore-page),
-:root:has(.map-page) {
-  --top-bars-width: calc(100% - 1rem);
-}
-:root:has(.plan-workspace) {
-  --top-bars-width: min(1800px, calc(100% - 1.5rem));
-}
-:root:has(.inspect-page.inspect-wide) {
-  --top-bars-width: calc(100% - 2rem);
-}
-@media (max-width: 900px) {
-  :root:has(.home-page) {
-    --top-bars-width: calc(100% - 4rem);
-  }
-  :root:has(.explore-page),
-  :root:has(.map-page) {
-    --top-bars-width: calc(100% - 0.5rem);
-  }
-}
-@media (max-width: 640px) {
-  :root:has(.home-page) {
-    --top-bars-width: calc(100% - 3rem);
-  }
-}
+/* The header: a plate (steel, or HUD's strip with a scale along its foot),
+   and the menu in one row on it. The plate is a layer of its own, so what is
+   on it stays put whichever plate it is. */
 .workspace-header {
-  width: var(--top-bars-width);
-  min-height: 6rem;
-  margin-inline: auto;
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  padding-block: 1rem;
-  border-bottom: 1px solid var(--line);
+  gap: 1rem 1.6rem;
+  min-height: 5.5rem;
+  padding: 0.625rem max(2.1rem, calc((100% - 1800px) / 2)) 0;
+}
+.workspace-header::before,
+.workspace-header::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: var(--header-inset);
+  margin-inline: auto;
+  max-width: 1836px;
+  border-radius: var(--header-radius);
+  background: var(--header-face);
+  box-shadow: var(--shadow-header);
+}
+.workspace-header::after {
+  inset: var(--header-foot-inset);
+  height: var(--header-foot-height);
+  border-radius: 3px;
+  background: var(--header-foot);
+  box-shadow: var(--header-foot-glow);
 }
 .workspace-header nav {
+  flex-wrap: nowrap;
+  gap: 0.3rem;
   margin-right: auto;
-  margin-left: 2rem;
-  gap: 1.5rem;
-  font-size: 0.92rem;
+  padding: 0.3rem;
+  border-radius: 15px;
+  background: var(--menu-face);
+  box-shadow: var(--shadow-menu);
+  font-family: var(--font-hud);
+  font-size: 1.06rem;
+  font-weight: 700;
+}
+.workspace-header nav a {
+  display: grid;
+  place-items: center;
+  min-height: 2.6rem;
+  padding: 0 1.1rem;
+  border: 1.5px solid var(--menu-line);
+  border-radius: var(--radius-main);
+  corner-shape: var(--shape-main);
+  background: var(--menu-item-face);
+  color: var(--menu-text);
+  white-space: nowrap;
+}
+.workspace-header nav a:hover {
+  border-color: var(--menu-lit-line);
+  background: var(--menu-lit-face);
+  color: var(--text);
+}
+.workspace-header nav a:active {
+  transform: translateY(2px);
+}
+.workspace-header nav a[aria-current='page'] {
+  border-color: var(--menu-on-line);
+  background: var(--menu-on-face);
+  box-shadow: var(--shadow-menu-on);
+  color: var(--menu-on-text);
 }
 main,
 footer {
@@ -252,16 +724,13 @@ footer {
   max-width: 54rem;
 }
 .eyebrow {
-  color: var(--color-signal);
-  font-size: 0.75rem;
+  color: var(--heading);
+  font-size: 0.85rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 h1 {
-  font-size: clamp(3rem, 8vw, 6.5rem);
-  line-height: 0.94;
-  letter-spacing: 0.06em;
+  font-size: clamp(2.6rem, 7vw, 4.75rem);
+  line-height: 1;
   margin: 1rem 0;
 }
 h2 {
@@ -289,8 +758,7 @@ h2 {
 }
 .status-panel dt {
   color: var(--text-dim);
-  font-size: 0.75rem;
-  text-transform: uppercase;
+  font-size: 0.8rem;
 }
 .status-panel dd {
   margin: 0.25rem 0;
@@ -368,10 +836,13 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   max-width: 15rem;
-  color: var(--accent-hi);
+  color: var(--text-on-plate);
   text-decoration: none;
+}
+.commander-link:hover {
+  color: var(--title);
 }
 .commander-link[aria-current='page'] {
   text-decoration: underline;
@@ -388,36 +859,81 @@ h2 {
 .commander-link svg {
   flex-shrink: 0;
 }
-@media (max-width: 900px) {
+.workspace-header .account-controls {
+  flex-wrap: nowrap;
+}
+@media (max-width: 1240px) {
   .workspace-header {
-    flex-wrap: wrap;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
   }
-  .workspace-header nav {
-    margin-left: auto;
-    margin-right: 0;
+  .workspace-header nav a {
+    padding: 0 0.7rem;
   }
-  .workspace-header .account-controls {
-    width: 100%;
-    justify-content: flex-end;
+  /* The person's picture and Sign out's stay; the words are still said. */
+  .workspace-header :is(.commander-names, .sign-out-word) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .workspace-header .commander-link {
+    justify-content: center;
+    min-width: 2.5rem;
   }
 }
-@media (max-width: 600px) {
+/* Two rows: the logo, the look and the account, then the menu. */
+@media (max-width: 1000px) {
+  .workspace-header {
+    flex-wrap: wrap;
+    padding: 1.05rem 1.6rem 0.75rem;
+  }
+  .workspace-header .brand {
+    margin-right: auto;
+  }
   .workspace-header nav {
-    gap: 1rem;
+    order: 3;
+    width: 100%;
+    margin: 0;
   }
-  .brand-name {
-    font-size: 1rem;
+  .workspace-header nav a {
+    flex: 1 1 auto;
   }
-  .brand-name small {
-    font-size: 0.48rem;
+}
+@media (max-width: 640px) {
+  .workspace-header {
+    --header-inset: var(--header-inset-phone);
+    gap: 0.5rem 0.4rem;
+    padding: 0.85rem 1rem 0.95rem;
   }
-  .brand-mark {
-    width: 2.3rem;
-    height: 2.3rem;
+  .workspace-header nav {
+    gap: 0.15rem;
+    font-size: 0.875rem;
+  }
+  .workspace-header nav a {
+    padding: 0 0.3rem;
   }
   .workspace-header .account-controls {
-    justify-content: flex-start;
+    gap: 0.1rem;
+  }
+  .workspace-header .account-controls :is(.quiet-button, .primary-button) {
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+  }
+  .workspace-header .sign-in-rest {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* The narrowest phones: the mark without the letters. */
+@media (max-width: 370px) {
+  .workspace-header .brand-word {
+    display: none;
   }
 }
 .secondary-button:disabled,
@@ -455,8 +971,7 @@ footer {
 .system-detail h1 {
   margin: 0.55rem 0 0;
   font-size: clamp(1.7rem, 3vw, 3.2rem);
-  line-height: 1;
-  letter-spacing: 0.06em;
+  line-height: 1.05;
 }
 .product-intro > p {
   display: none;
@@ -688,7 +1203,7 @@ footer {
   width: 2.8rem;
   height: 2.8rem;
   flex: 0 0 2.8rem;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: radial-gradient(
     circle,
     var(--text) 0 6%,
@@ -764,8 +1279,6 @@ footer {
   margin-bottom: 0.5rem;
   color: var(--muted);
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .detail-grid dd {
   margin: 0;
@@ -898,8 +1411,6 @@ footer {
 .system-body-card dt {
   color: var(--text-dim);
   font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .system-body-card dd {
   margin: 0.2rem 0 0;
@@ -970,8 +1481,6 @@ footer {
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .rating-potential {
   display: flex;
@@ -1011,8 +1520,6 @@ footer {
 .rating-facts dt {
   color: var(--muted);
   font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .rating-facts dd {
   margin: 0.2rem 0 0;
@@ -1059,8 +1566,6 @@ footer {
   .rating-table thead th,
   .rating-contributions thead th {
     font-size: 0.75rem;
-    letter-spacing: 0;
-    text-transform: none;
   }
   .rating-table tbody th {
     font-size: 0.9rem;
@@ -1190,48 +1695,110 @@ footer {
   }
 }
 
-/* Shared application elements. Keep layout in the feature styles, and keep
-   these skins outside Tailwind's reset layer. */
-:where(#main-content, .overlay) :is(h1, h2, .eyebrow) {
+/* The kit: the site's shared parts, painted from the tokens above, so that a
+   page takes a look on as soon as it uses them. Keep layout in the feature
+   styles, and keep these skins outside Tailwind's reset layer. */
+:where(#main-content, .overlay) :is(h1, h2, h3, .eyebrow) {
   font-family: var(--font-hud);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.eyebrow {
   font-weight: 700;
 }
+:where(#main-content, .overlay) h1 {
+  color: var(--title);
+  text-shadow: var(--title-glow);
+}
+:where(#main-content, .overlay) h2 {
+  color: var(--heading);
+}
+/* Cut corners for a part that has a shape of its own. They are round in Steel,
+   and in a browser that cannot cut them. */
+.cut-frame,
+.cut-frame::after {
+  corner-shape: var(--shape-frame);
+}
+.cut-key {
+  corner-shape: var(--shape-key);
+}
+.cut-main {
+  corner-shape: var(--shape-main);
+}
+/* A frame: a metal bezel round a dark screen, or HUD's lit outline with two cut
+   corners. Both are the element's own border, so nothing moves between them. */
 :where(#main-content, .overlay)
   :is(
     .panel,
+    .kit-panel,
     .status-panel,
     .identity-panel,
     .tool-card,
-    .finder-bar,
     .results-panel,
+    .finder-panel,
     .system-detail,
-    .system-map-panel,
     .dialog,
-    .suggestions,
     .plan-pane
+  ) {
+  border: var(--bezel) solid transparent;
+  border-radius: var(--radius-frame);
+  corner-shape: var(--shape-frame);
+  background: var(--frame-face);
+  box-shadow: var(--shadow-frame);
+}
+/* A frame inside a frame is a plain sunk screen. */
+:where(#main-content, .overlay)
+  :is(
+    .finder-bar,
+    .system-map-panel,
+    .dialog .system-detail,
+    .side-panel .plan-pane,
+    .plan-side-panel .plan-pane
   ),
 .identity-list li {
-  background: var(--panel);
-  background-image: var(--panel-gloss);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
+  background: var(--well-face);
+  box-shadow: var(--shadow-well);
+}
+/* What floats over the page: a list of suggestions, a pop-out, a menu. */
+:where(#main-content, .overlay)
+  :is(.suggestions, [role='dialog'][aria-modal='false']:not(.side-panel)) {
+  border: 1.5px solid var(--float-line);
+  border-radius: var(--radius-float);
+  corner-shape: var(--shape-main);
+  background: var(--float-face);
   box-shadow: var(--shadow-panel);
 }
 .tool-card:hover,
 .tool-card:focus-visible {
-  border-color: var(--line-strong);
-  box-shadow: var(--shadow-panel), var(--line-glow);
+  box-shadow: var(--shadow-frame), var(--line-glow);
 }
-/* Pill skins are opt-in actions. List selection, map labels and arbitrary
+/* A tile: a whole panel that is one link, on metal. */
+:where(#main-content, .overlay) .kit-tile {
+  --text-muted: var(--text-on-plate);
+  --heading: var(--heading-on-plate);
+  display: block;
+  border: 1.5px solid var(--tile-line);
+  border-radius: var(--radius-frame);
+  corner-shape: var(--shape-frame);
+  background: var(--tile-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-tile);
+}
+:where(#main-content, .overlay) .kit-tile:is(:hover, :focus-visible) {
+  border-color: var(--key-line-lit);
+  box-shadow: var(--shadow-tile), var(--line-glow);
+}
+/* A plate: metal with words on it. */
+:where(#main-content, .overlay) :is(.panel-heading, .kit-plate) {
+  --text-muted: var(--text-on-plate);
+  --heading: var(--heading-on-plate);
+  background: var(--plate-face);
+  box-shadow: var(--shadow-plate);
+}
+/* Keys are opt-in actions. List selection, map labels and arbitrary
    data-map-interactive controls retain their feature-owned shape and paint. */
-:where(#main-content, .overlay, .account-controls)
+:where(#main-content, .overlay, .workspace-header)
   :is(
     .kit-pill,
+    .kit-key,
     .primary-button,
     .secondary-button,
     .quiet-button,
@@ -1239,33 +1806,36 @@ footer {
     .add-build,
     .dialog-close,
     .rating-why,
-    button:where([aria-haspopup='dialog'], [role='tab']),
+    button:where([aria-haspopup='dialog']),
     :where(
         .camera-toolbar,
         .product-region-actions,
         .map-layer-controls,
         .plan-header-actions,
-        .plan-view,
         .pane-heading,
         .picker-heading,
         .body-filters-dialog > header,
         .body-filters-dialog .footer-actions,
         .applied-filters,
-        .filter-chip,
         .slot-editor .stepper,
         .slot-editor .editor-actions
       )
       > button
   ) {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--panel-raised);
-  color: var(--text);
+  border: 1.5px solid var(--key-line);
+  border-radius: var(--radius-key);
+  corner-shape: var(--shape-key);
+  background: var(--key-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-key);
+  color: var(--key-text);
+  font-weight: 600;
   cursor: pointer;
 }
-:where(#main-content, .overlay, .account-controls)
+:where(#main-content, .overlay, .workspace-header)
   :is(
     .kit-pill,
+    .kit-key,
     .primary-button,
     .secondary-button,
     .quiet-button,
@@ -1273,19 +1843,17 @@ footer {
     .add-build,
     .dialog-close,
     .rating-why,
-    button:where([aria-haspopup='dialog'], [role='tab']),
+    button:where([aria-haspopup='dialog']),
     :where(
         .camera-toolbar,
         .product-region-actions,
         .map-layer-controls,
         .plan-header-actions,
-        .plan-view,
         .pane-heading,
         .picker-heading,
         .body-filters-dialog > header,
         .body-filters-dialog .footer-actions,
         .applied-filters,
-        .filter-chip,
         .slot-editor .stepper,
         .slot-editor .editor-actions
       )
@@ -1294,89 +1862,232 @@ footer {
     :hover,
     :focus-visible
   ) {
-  border-color: var(--line-strong);
-  box-shadow: var(--line-glow);
+  border-color: var(--key-line-lit);
+  background: var(--key-face-lit);
+  background-origin: border-box;
+  box-shadow: var(--shadow-key-lit);
+  transform: var(--key-lift);
 }
-:where(#main-content, .overlay, .account-controls)
+:where(#main-content, .overlay, .workspace-header)
   :is(
-    .primary,
+    .kit-pill,
+    .kit-key,
     .primary-button,
+    .secondary-button,
+    .quiet-button,
     .apply,
     .add-build,
+    .dialog-close,
+    .rating-why,
+    button:where([aria-haspopup='dialog']),
+    :where(
+        .camera-toolbar,
+        .product-region-actions,
+        .map-layer-controls,
+        .plan-header-actions,
+        .pane-heading,
+        .picker-heading,
+        .body-filters-dialog > header,
+        .body-filters-dialog .footer-actions,
+        .applied-filters,
+        .slot-editor .stepper,
+        .slot-editor .editor-actions
+      )
+      > button
+  ):where(:not(:disabled):not([aria-disabled='true'])):active {
+  background: var(--key-face-down);
+  background-origin: border-box;
+  box-shadow: var(--shadow-key-down);
+  color: var(--key-text-down);
+  transform: var(--key-sink);
+}
+/* The page's main action. */
+:where(#main-content, .overlay, .workspace-header)
+  :is(
+    .primary,
+    .kit-key.main,
+    .primary-button,
+    .apply,
     .facility-picker button[data-facility-id],
     .why-drawer .payers button
   ) {
-  border-color: var(--accent);
-  background: linear-gradient(135deg, var(--accent), var(--accent-hi));
+  border: 1.5px solid var(--main-line);
+  border-radius: var(--radius-main);
+  corner-shape: var(--shape-main);
+  background: var(--main-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main);
   color: var(--accent-text);
 }
-:where(#main-content, .overlay, .account-controls)
+:where(#main-content, .overlay, .workspace-header)
+  :is(.kit-key.main, .primary-button) {
+  font-family: var(--font-hud);
+  font-weight: 700;
+}
+:where(#main-content, .overlay, .workspace-header)
   :is(
     .primary,
+    .kit-key.main,
     .primary-button,
     .apply,
-    .add-build,
     .facility-picker button[data-facility-id],
     .why-drawer .payers button
-  ):not(:disabled):not([aria-disabled='true']):is(:hover, :focus-visible) {
-  border-color: var(--accent-hi);
-  box-shadow: var(--accent-glow);
+  ):where(:not(:disabled):not([aria-disabled='true'])):is(
+    :hover,
+    :focus-visible
+  ) {
+  border-color: var(--main-line);
+  background: var(--main-face-lit);
+  background-origin: border-box;
+  box-shadow: var(--shadow-main-lit);
+  transform: var(--key-lift);
 }
-:where(#main-content, .overlay, .account-controls)
-  :is(.secondary-button, .quiet-button) {
-  border-color: var(--neon);
-  background: transparent;
-  color: var(--neon-hi);
+:where(#main-content, .overlay, .workspace-header)
+  :is(
+    .primary,
+    .kit-key.main,
+    .primary-button,
+    .apply,
+    .facility-picker button[data-facility-id],
+    .why-drawer .payers button
+  ):where(:not(:disabled):not([aria-disabled='true'])):active {
+  box-shadow: var(--shadow-main-down);
+  color: var(--accent-text);
 }
-:where(#main-content, .overlay, .account-controls)
-  :is(.secondary-button, .quiet-button):not(:disabled):not(
-    [aria-disabled='true']
-  ):is(:hover, :focus-visible) {
-  border-color: var(--neon-hi);
-  background: var(--neon-soft);
+/* One that takes something away. */
+:where(#main-content, .overlay, .workspace-header)
+  .kit-key.danger {
+  border-color: var(--danger-line);
+  background: var(--danger-face);
+  background-origin: border-box;
+  color: var(--danger-text);
 }
-:where(#main-content, .overlay, .account-controls)
+:where(#main-content, .overlay, .workspace-header)
+  .kit-key.danger:where(:not(:disabled):not([aria-disabled='true'])):is(
+    :hover,
+    :focus-visible
+  ) {
+  border-color: var(--danger-line);
+  background: var(--danger-face-lit);
+  background-origin: border-box;
+}
+:where(#main-content, .overlay, .workspace-header)
   :is(button, a):is(:disabled, [aria-disabled='true']) {
   opacity: 0.55;
   box-shadow: none;
   cursor: not-allowed;
 }
-:where(#main-content, .overlay) [role='tablist'] {
-  border-bottom: 1px solid var(--line);
+/* A key that stays down, such as Strongest or Purest: lit while it is on. */
+:is(#main-content, .overlay)
+  :is(
+    .kit-pill,
+    .kit-key,
+    .secondary-button,
+    .quiet-button
+  )[aria-pressed='true'] {
+  border-color: var(--pick-on-line);
+  background: var(--pick-on-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-pick-on);
+  color: var(--pick-on-text);
 }
-:where(#main-content, .overlay) [role='tab'] {
-  border-color: transparent;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-muted);
-  box-shadow: none;
+/* A choice of a few, one of them on: tabs, and the kit's Switch. */
+:where(#main-content, .overlay, .workspace-header)
+  :is([role='tablist'], .kit-switch-row, .plan-view) {
+  padding: 0.25rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-main);
+  corner-shape: var(--shape-main);
+  background: var(--well-face);
+  box-shadow: var(--shadow-well);
 }
-:where(#main-content, .overlay) [role='tab'][aria-selected='true'] {
+:where(#main-content, .overlay, .workspace-header)
+  :is([role='tab'], .kit-switch-row > :is(a, button), .plan-view > button) {
+  border: 1px solid var(--pick-line);
+  border-radius: var(--radius-sm);
+  corner-shape: var(--shape-main);
+  background: var(--pick-off);
+  color: var(--pick-text);
+  font-family: var(--font-hud);
+  font-weight: 700;
+  cursor: pointer;
+}
+:where(#main-content, .overlay, .workspace-header)
+  :is([role='tab'], .kit-switch-row > :is(a, button), .plan-view > button):not(
+    :disabled
+  ):is(:hover, :focus-visible) {
+  background: var(--menu-lit-face);
   color: var(--text);
-  background: transparent;
-  box-shadow: inset 0 -2px var(--accent);
 }
-:where(#main-content, .overlay)
-  [role='tab']:not(:disabled):is(:hover, :focus-visible) {
-  border-color: transparent;
-  color: var(--text);
-  box-shadow: inset 0 -2px var(--line-strong);
-}
-:where(#main-content, .overlay)
-  [role='tab'][aria-selected='true']:not(:disabled):is(:hover, :focus-visible) {
-  box-shadow: inset 0 -2px var(--accent);
+:where(#main-content, .overlay, .workspace-header)
+  :is(
+    [role='tab'][aria-selected='true'],
+    .kit-switch-row > :is([aria-pressed='true'], [aria-current='page']),
+    .plan-view > button[aria-pressed='true']
+  ):not(:disabled) {
+  border-color: var(--pick-on-line);
+  background: var(--pick-on-face);
+  background-origin: border-box;
+  box-shadow: var(--shadow-pick-on);
+  color: var(--pick-on-text);
 }
 :where(#main-content, .overlay) :is(.kit-chip, .filter-chip, .paused-label) {
-  border: 1px solid var(--neon);
+  border: 1px solid var(--badge-line);
   border-radius: var(--radius-pill);
-  background: var(--neon-soft);
-  color: var(--neon-hi);
+  corner-shape: var(--shape-key);
+  background: var(--badge-face);
+  color: var(--badge-text);
 }
 :where(#main-content, .overlay) .filter-chip button {
   border: 0;
   background: transparent;
   color: inherit;
 }
+/* The first and last follow the row's own cut corners. */
+:where(#main-content, .overlay, .workspace-header)
+  :is([role='tablist'], .kit-switch-row, .plan-view)
+  > :first-child {
+  border-bottom-left-radius: var(--radius-end);
+}
+:where(#main-content, .overlay, .workspace-header)
+  :is(.kit-switch-row, .plan-view)
+  > :last-child {
+  border-top-right-radius: var(--radius-end);
+}
+/* The browser's own bar, for a share of something done. */
+:where(#main-content, .overlay) :is(meter, progress) {
+  appearance: none;
+  height: 0.55rem;
+  border: 0;
+  border-radius: var(--bar-radius);
+  background: var(--bar-rest);
+  mask-image: var(--bar-cut);
+}
+:where(#main-content, .overlay) meter::-webkit-meter-inner-element {
+  display: block;
+}
+:where(#main-content, .overlay) meter::-webkit-meter-bar {
+  height: 100%;
+  border: 0;
+  border-radius: var(--bar-radius);
+  background: var(--bar-rest);
+}
+:where(#main-content, .overlay) meter::-webkit-meter-optimum-value {
+  background: var(--bar-face);
+}
+:where(#main-content, .overlay) meter::-moz-meter-bar {
+  background: var(--bar-face);
+}
+:where(#main-content, .overlay) progress::-webkit-progress-bar {
+  background: var(--bar-rest);
+}
+:where(#main-content, .overlay) progress::-webkit-progress-value {
+  background: var(--bar-face);
+}
+:where(#main-content, .overlay) progress::-moz-progress-bar {
+  background: var(--bar-face);
+}
+/* Fields are sunk into what they are on. */
 :where(#main-content, .overlay) :is(input, select, textarea) {
   font: inherit;
   color: var(--text);
@@ -1389,25 +2100,29 @@ footer {
     ),
     select,
     textarea
-  ) {
-  background: var(--panel-sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  ),
+.search-control {
+  background: var(--well-face);
+  background-origin: border-box;
+  border: 1.5px solid var(--field-line);
+  border-radius: var(--radius-key);
+  corner-shape: var(--shape-key);
+  box-shadow: var(--shadow-well);
+}
+:where(#main-content, .overlay) select option {
+  background: var(--panel-raised);
+  color: var(--text);
 }
 /* The autocomplete remains one composite field with its original footprint. */
-.search-control {
-  background: var(--panel-sunken);
-  border-color: var(--line);
-  border-radius: var(--radius-sm);
-}
 .search-control input {
   border: 0;
   background: transparent;
   border-radius: 0;
+  box-shadow: none;
 }
 :where(#main-content, .overlay) :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
 }
 :where(#main-content, .overlay) input[type='range'] {
   appearance: none;
@@ -1417,39 +2132,30 @@ footer {
 }
 :where(#main-content, .overlay)
   input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--neon-soft);
+  height: 6px;
+  border-radius: var(--bar-radius);
+  background: var(--bar-rest);
 }
 :where(#main-content, .overlay) input[type='range']::-moz-range-track {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--neon-soft);
+  height: 6px;
+  border-radius: var(--bar-radius);
+  background: var(--bar-rest);
 }
 :where(#main-content, .overlay) input[type='range']::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
   border: 1px solid var(--accent-hi);
   border-radius: var(--radius-pill);
-  background: var(--accent);
+  background: var(--main-face);
 }
 :where(#main-content, .overlay) input[type='range']::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
   border: 1px solid var(--accent-hi);
   border-radius: var(--radius-pill);
-  background: var(--accent);
-}
-:where(#main-content, .overlay) [role='dialog'][aria-modal='false'] {
-  background: var(--panel);
-  background-image: var(--panel-gloss);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow:
-    var(--shadow-panel),
-    0 24px 64px color-mix(in srgb, var(--bg-void) 85%, transparent);
+  background: var(--main-face);
 }
 /* Opt-in switch skin: existing switches (MapLayers' .layer-switch) keep
    their own track and thumb markup. */
@@ -1459,7 +2165,7 @@ footer {
   min-width: 2.6rem;
   height: 1.4rem;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--panel-sunken);
 }
@@ -1493,11 +2199,12 @@ footer {
 }
 /* Only interaction paint changes animate; no layout or automatic entrances. */
 @media (prefers-reduced-motion: no-preference) {
-  :where(#main-content, .overlay)
+  :where(#main-content, .overlay, .workspace-header)
     :is(button, a, input, select, textarea):not(:disabled):not(
       [aria-disabled='true']
-    ):is(:hover, :focus-visible) {
+    ) {
     transition:
+      transform 90ms var(--ease),
       color 160ms var(--ease),
       background-color 180ms var(--ease),
       border-color 180ms var(--ease),
@@ -1505,7 +2212,8 @@ footer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :where(#main-content, .overlay) :is(button, a, input, select, textarea) {
+  :where(#main-content, .overlay, .workspace-header)
+    :is(button, a, input, select, textarea) {
     transition: none;
   }
 }

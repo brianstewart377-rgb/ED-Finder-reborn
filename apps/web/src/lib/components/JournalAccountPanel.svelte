@@ -500,7 +500,7 @@
     cursor: not-allowed;
   }
   .journal-file-input:focus-visible + label.secondary-button {
-    outline: 2px solid var(--color-cyan, #4dd0e1);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
   .journal-file-status {

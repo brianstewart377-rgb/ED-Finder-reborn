@@ -301,7 +301,6 @@
     padding: 0;
     color: var(--text-dim);
     font-size: 0.8rem;
-    text-transform: uppercase;
   }
   .fit-carriers button {
     display: grid;
@@ -396,7 +395,6 @@
   .fit-load thead th {
     color: var(--text-dim);
     font-size: 0.8rem;
-    text-transform: uppercase;
     white-space: normal;
     vertical-align: bottom;
   }
