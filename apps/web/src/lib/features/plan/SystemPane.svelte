@@ -792,6 +792,7 @@
               aria-label={look.words}
               title={look.words}
               data-body-kind={look.kind ?? (look.belt ? 'belt' : 'unknown')}
+              data-body-class={look.bodyClass}
             ></span>
             <button
               type="button"

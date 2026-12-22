@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
 import { planOf } from '$lib/system-map/recorded-systems';
 import real from './__fixtures__/plan-propose-real.json';
+import { classedPlan } from './__fixtures__/recorded-classes';
 import { bodyLook } from './body-colours';
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerSite } from './model';
@@ -346,6 +347,53 @@ describe('SystemSchematic, each body in the colour of its type', () => {
       items: drawn,
       looks: (ref: string) => looks.get(ref) ?? null,
     });
+    const result = await axe.run(container);
+    expect(result.violations).toEqual([]);
+  });
+
+  it('draws each star and gas giant in the colour of its class, and names the class, where Plan’s answer gives it', async () => {
+    // Maia again, with each body's class as Plan's answer now sends it.
+    const classed = flattenBodyTree(buildBodyTree(classedPlan('maia')));
+    const classedLooks = new Map(
+      classed.map((location) => [location.body_ref, bodyLook(location)]),
+    );
+    const { container } = render(SystemSchematic, {
+      items: drawn,
+      systemName: 'Maia',
+      looks: (ref: string) => classedLooks.get(ref) ?? null,
+    });
+    const starColours = new Set<string>();
+    const words = new Set<string>();
+    for (const item of drawn) {
+      const look = classedLooks.get(item.body_ref)!;
+      const cell = document.querySelector<HTMLElement>(
+        `[data-schematic-body="${CSS.escape(item.body_ref)}"]`,
+      )!;
+      const disc = cell.querySelector<HTMLElement>('.schematic-disc')!;
+      expect(disc.style.getPropertyValue('--body-colour')).toBe(
+        look.colour ?? '',
+      );
+      if (look.bodyClass)
+        expect(disc).toHaveAttribute('data-body-class', look.bodyClass);
+      else expect(disc).not.toHaveAttribute('data-body-class');
+      expect(within(cell).getByRole('button')).toHaveAttribute(
+        'title',
+        `${item.name}, ${look.words}`,
+      );
+      if (look.star) starColours.add(look.colour!);
+      words.add(look.words);
+    }
+    expect(words).toContain('B-type star (blue-white)');
+    expect(words).toContain('Y-type brown dwarf');
+    expect(words).toContain('Black hole');
+    // Without the class, Plan told three kinds of star apart; with it, more.
+    const before = new Set(
+      drawn
+        .map((item) => looks.get(item.body_ref)!)
+        .filter((look) => look.star)
+        .map((look) => look.colour),
+    );
+    expect(starColours.size).toBeGreaterThan(before.size);
     const result = await axe.run(container);
     expect(result.violations).toEqual([]);
   });

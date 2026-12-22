@@ -3,12 +3,21 @@
   // body's line and a build's line can show, in words. Each mark means one
   // thing on this page (✗ is Blocked; Demolished is a struck-out circle).
   import { ECONOMY_COLOURS, economyWords } from './economy-presentation';
-  import { BODY_COLOURS, BODY_KINDS, bodyKindWords } from './body-colours';
+  import {
+    BODY_COLOURS,
+    BODY_KINDS,
+    SHADE_COLOURS,
+    SHADE_GROUPS,
+    shadeWords,
+  } from './body-colours';
   import PlanIcon from './PlanIcon.svelte';
   import { resultLabel } from './presentation';
   import { STATUS_LABELS } from './site-card';
 
   let { hidden = false }: { hidden?: boolean } = $props();
+
+  /** The kinds of body, as against the classes of star and gas giant. */
+  const kinds = new Set<string>(BODY_KINDS);
 
   /** Each economy colour once, with the economies drawn in it. */
   const colours: { colour: string; names: string[] }[] = [];
@@ -107,7 +116,8 @@
         shaded part.
       </dd>
     </div>
-    <div>
+    <!-- The colours take the key's whole width: there are many of them. -->
+    <div class="key-body-colours">
       <dt>
         <span
           class="key-disc"
@@ -116,25 +126,34 @@
         ></span><span class="plan-sr-only">Coloured circle</span>
       </dt>
       <dd>
-        The body, in the colour of its type. Rest the pointer on it for the type
-        in words; the body's card has it too.
-        <ul class="key-colours" aria-label="Body colours">
-          {#each BODY_KINDS as kind (kind)}
-            <li data-body-kind={kind}>
-              <span
-                class="key-disc"
-                class:dark={kind === 'black_hole'}
-                style:--body-colour={BODY_COLOURS[kind]}
-                aria-hidden="true"
-              ></span>
-              {bodyKindWords(kind)}
-            </li>
-          {/each}
-          <li data-body-kind="unknown">
-            <span class="key-disc unknown" aria-hidden="true"></span>
-            Not known
-          </li>
-        </ul>
+        The body, in the colour of its type; a star or a gas giant in the colour
+        of its class. Rest the pointer on it for the type in words; the body's
+        card has it too.
+        {#each SHADE_GROUPS as group (group.name)}
+          <span class="key-colours-name" aria-hidden="true">{group.name}</span>
+          <ul class="key-colours" aria-label={group.label}>
+            {#each group.shades as shade (shade)}
+              <li
+                data-body-kind={kinds.has(shade) ? shade : undefined}
+                data-body-class={kinds.has(shade) ? undefined : shade}
+              >
+                <span
+                  class="key-disc"
+                  class:dark={shade === 'black_hole'}
+                  style:--body-colour={SHADE_COLOURS[shade]}
+                  aria-hidden="true"
+                ></span>
+                {shadeWords(shade)}
+              </li>
+            {/each}
+            {#if group.name === 'Other bodies'}
+              <li data-body-kind="unknown">
+                <span class="key-disc unknown" aria-hidden="true"></span>
+                Not known
+              </li>
+            {/if}
+          </ul>
+        {/each}
       </dd>
     </div>
   </dl>
@@ -304,6 +323,15 @@
     margin: 0.3rem 0 0;
     padding: 0;
     list-style: none;
+  }
+  .key-body-colours {
+    grid-column: 1 / -1;
+  }
+  .key-colours-name {
+    display: block;
+    margin: 0.4rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.75rem;
   }
   .key-colours li {
     display: inline-flex;

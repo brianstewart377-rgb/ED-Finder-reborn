@@ -23,10 +23,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlanBodiesV1, PlanEvaluationV1, PlanFacilityV1 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
 import evaluated from './__fixtures__/plan-evaluate-real.json';
+import { classedPlan } from './__fixtures__/recorded-classes';
 import {
   BODY_COLOURS,
-  BODY_KINDS,
   bodyKindWords,
+  bodyLook,
+  SHADE_COLOURS,
+  SHADE_GROUPS,
+  shadeWords,
   type BodyKind,
 } from './body-colours';
 import { buildBodyTree, flattenBodyTree } from './locations';
@@ -494,40 +498,133 @@ describe('each body in the colour of its type', () => {
     HEAVY,
   );
 
+  /** The key's lists of colours, open, and each entry in them. */
+  async function keyEntries(): Promise<HTMLElement[]> {
+    const key = document.querySelector<HTMLDetailsElement>('.plan-key')!;
+    await fireEvent.click(within(key).getByText('What the marks mean'));
+    return SHADE_GROUPS.flatMap((group) => [
+      ...within(key)
+        .getByRole('list', { name: group.label })
+        .querySelectorAll<HTMLElement>('li'),
+    ]);
+  }
+  const entryColour = (entry: HTMLElement) =>
+    entry
+      .querySelector<HTMLElement>('.key-disc')!
+      .style.getPropertyValue('--body-colour');
+  /** Each circle on the page is in the key, in the same colour and words. */
+  function expectEveryCircleInTheKey(entries: HTMLElement[]) {
+    const discs = [
+      ...document.querySelectorAll<HTMLElement>(
+        '.plan-body-tree .body-disc[data-body-kind]:not(.belt)',
+      ),
+    ];
+    expect(discs.length).toBeGreaterThan(5);
+    for (const disc of discs) {
+      const entry = entries.find((item) =>
+        disc.dataset.bodyClass
+          ? item.dataset.bodyClass === disc.dataset.bodyClass
+          : item.dataset.bodyKind === disc.dataset.bodyKind,
+      )!;
+      expect(entry, disc.getAttribute('aria-label')!).toBeTruthy();
+      expect(entryColour(entry)).toBe(
+        disc.style.getPropertyValue('--body-colour'),
+      );
+      // "K-type star" for "K-type star (yellow-orange)"; "Gas giant, class
+      // not known" for "Gas giant".
+      const [said, keyed] = [
+        disc.getAttribute('aria-label')!.toLowerCase(),
+        entry.textContent!.trim().toLowerCase(),
+      ];
+      expect(said.includes(keyed) || keyed.includes(said), said).toBe(true);
+    }
+  }
+
   it(
     'lists every body colour with its words in "What the marks mean", as the circles on the page have them',
     async () => {
       render(SystemPane, props());
-      const key = document.querySelector<HTMLDetailsElement>('.plan-key')!;
-      await fireEvent.click(within(key).getByText('What the marks mean'));
-      const list = within(key).getByRole('list', { name: 'Body colours' });
-      const entries = [...list.querySelectorAll<HTMLElement>('li')];
+      const entries = await keyEntries();
       expect(entries.map((entry) => entry.textContent!.trim())).toEqual([
-        ...BODY_KINDS.map(bodyKindWords),
+        ...SHADE_GROUPS.flatMap((group) => group.shades.map(shadeWords)),
         'Not known',
       ]);
-      for (const kind of BODY_KINDS) {
-        const entry = entries.find((item) => item.dataset.bodyKind === kind)!;
-        expect(
-          entry
-            .querySelector<HTMLElement>('.key-disc')!
-            .style.getPropertyValue('--body-colour'),
-        ).toBe(BODY_COLOURS[kind]);
-      }
-      // Each circle on the page is in the key, in the same colour and words.
-      for (const disc of document.querySelectorAll<HTMLElement>(
-        '.plan-body-tree .body-disc[data-body-kind]:not(.belt)',
-      )) {
-        const entry = entries.find(
-          (item) => item.dataset.bodyKind === disc.dataset.bodyKind,
+      for (const group of SHADE_GROUPS)
+        for (const shade of group.shades) {
+          const entry = entries.find(
+            (item) =>
+              item.dataset.bodyKind === shade ||
+              item.dataset.bodyClass === shade,
+          )!;
+          expect(entryColour(entry), shade).toBe(SHADE_COLOURS[shade]);
+        }
+      // This plan's answer has no class: its circles are the kinds' colours.
+      expect(
+        document.querySelectorAll('.plan-body-tree [data-body-class]'),
+      ).toHaveLength(0);
+      expectEveryCircleInTheKey(entries);
+    },
+    HEAVY,
+  );
+
+  it(
+    'colours each star and gas giant by its class where Plan’s answer gives one, says the class in words, and has it in the key',
+    async () => {
+      // Maia, as the live site answered for it, with each body's class: a B
+      // star, a black hole, L, T and Y brown dwarfs, a red dwarf, and Class
+      // III, IV and V gas giants.
+      const maia = classedPlan('maia');
+      const { container } = render(
+        SystemPane,
+        props({
+          bodies: maia,
+          model: { system_id64: maia.system_id64, sites: [], slots: {} },
+          systemName: 'Maia',
+          evaluation: null,
+        }),
+      );
+      const classes = new Set<string>();
+      for (const location of flattenBodyTree(buildBodyTree(maia))) {
+        if (location.kind === 'belt') continue;
+        const look = bodyLook(location);
+        const disc = bodyRow(location.body_ref).querySelector<HTMLElement>(
+          '.body-disc',
         )!;
-        expect(entry.textContent!.trim()).toBe(disc.getAttribute('aria-label'));
-        expect(
-          entry
-            .querySelector<HTMLElement>('.key-disc')!
-            .style.getPropertyValue('--body-colour'),
-        ).toBe(disc.style.getPropertyValue('--body-colour'));
+        expect(disc).toHaveAccessibleName(look.words);
+        expect(disc).toHaveAttribute('title', look.words);
+        expect(disc.style.getPropertyValue('--body-colour')).toBe(look.colour);
+        if (look.bodyClass) {
+          classes.add(look.bodyClass);
+          expect(disc).toHaveAttribute('data-body-class', look.bodyClass);
+        } else expect(disc).not.toHaveAttribute('data-body-class');
       }
+      expect([...classes].sort()).toEqual(
+        [
+          'star_b',
+          'star_l',
+          'star_m',
+          'star_t',
+          'star_y',
+          'gas_giant_iii',
+          'gas_giant_iv',
+          'gas_giant_v',
+        ].sort(),
+      );
+      const star = (name: string) =>
+        bodyRow(
+          flattenBodyTree(buildBodyTree(maia)).find(
+            (location) => location.name === name,
+          )!.body_ref,
+        ).querySelector('.body-disc');
+      expect(star('Maia A')).toHaveAccessibleName('B-type star (blue-white)');
+      expect(star('Maia A 2')).toHaveAccessibleName('T-type brown dwarf');
+      expect(star('Maia B')).toHaveAccessibleName('Black hole');
+      expect(star('Maia A 1')).toHaveAccessibleName('Class V gas giant');
+      expectEveryCircleInTheKey(await keyEntries());
+      const result = await axe.run(container, {
+        rules: { 'color-contrast': { enabled: false } },
+      });
+      expect(result.violations).toEqual([]);
     },
     HEAVY,
   );

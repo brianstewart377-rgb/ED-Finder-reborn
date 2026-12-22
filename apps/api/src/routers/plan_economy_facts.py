@@ -68,6 +68,19 @@ def economy_kind(body_class: str | None, spectral_class: str | None = None) -> B
     return 'other_star' if spectral else None
 
 
+def own_class(body_class: str | None, body_type: str | None) -> str | None:
+    """A body's class as Look Up reports it (routers/v3.py, ``bodies``): its
+    own sub-type, or None where the galaxy tables hold only its plain type.
+
+    bodies.body_class holds Spansh's sub-type where Spansh gave one, and
+    otherwise the plain type (star, planet, barycentre, belt_cluster) or
+    "Unknown" (migration 027). Look Up drops that fallback in its SQL
+    (``nullif(body_class, coalesce(public_code, 'Unknown'))``); this is the
+    same rule, so both routes give the same class for a body.
+    """
+    return None if body_class == (body_type or 'Unknown') else body_class
+
+
 def _words(value: str | None) -> str:
     return ' '.join((value or '').casefold().split())
 

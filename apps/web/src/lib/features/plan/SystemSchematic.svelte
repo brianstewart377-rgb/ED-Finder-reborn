@@ -185,6 +185,7 @@
                   data-body-kind={look
                     ? (look.kind ?? (look.belt ? 'belt' : 'unknown'))
                     : undefined}
+                  data-body-class={look?.bodyClass}
                 ></span>
               </span>
               <span class="schematic-name"

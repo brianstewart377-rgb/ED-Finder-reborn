@@ -10,6 +10,10 @@ import type {
   PlanRequestV1,
   PlanSystemBodyV1,
 } from '$lib/api';
+import {
+  stellarFamilyFromCatalogue,
+  stellarPresentation,
+} from '$lib/spatial/stellar-presentation';
 import { facilityFitsLocation, type PlannerLocation } from './locations';
 import { facilitySlotKind, toPlanRequest, type PlannerModel } from './model';
 
@@ -48,11 +52,172 @@ export const KIND_WORDS: Readonly<
   icy_body: 'Icy body',
 };
 
-/** "Water world (planet)", "White dwarf (star)", "Star", or "Not known". */
+/**
+ * A star's class or a gas giant's, each drawn in a colour of its own
+ * (body-colours.ts). White dwarfs, neutron stars and black holes keep their
+ * kind's colour, and every other star (Wolf-Rayet, carbon, T Tauri, Herbig)
+ * the colour every star had before Plan's bodies answer sent the class.
+ */
+export const STAR_CLASSES = [
+  'star_o',
+  'star_b',
+  'star_a',
+  'star_f',
+  'star_g',
+  'star_k',
+  'star_m',
+  'star_l',
+  'star_t',
+  'star_y',
+] as const;
+export const GAS_GIANT_CLASSES = [
+  'gas_giant_i',
+  'gas_giant_ii',
+  'gas_giant_iii',
+  'gas_giant_iv',
+  'gas_giant_v',
+  'helium_gas_giant',
+  'water_life_gas_giant',
+  'ammonia_life_gas_giant',
+  'water_giant',
+] as const;
+export type BodyClass =
+  (typeof STAR_CLASSES)[number] | (typeof GAS_GIANT_CLASSES)[number];
+
+/** The body's class: the one its colour is for, if any, and in words. */
+export interface BodyClassWords {
+  /** Null for a white dwarf, a neutron star, a black hole or another star. */
+  key: BodyClass | null;
+  /** "K-type star (yellow-orange)", "Class II gas giant". */
+  words: string;
+}
+
+type ClassFacts = Pick<
+  PlanSystemBodyV1,
+  'body_type' | 'body_class' | 'spectral_class'
+>;
+
+const ROMAN = { i: 'I', ii: 'II', iii: 'III', iv: 'IV', v: 'V' } as const;
+
+/** A gas giant's class from the galaxy data's ("Class II gas giant"). */
+function gasGiantClass(given: string): BodyClassWords | null {
+  const text = given
+    .toLowerCase()
+    .replace(/[\s-]+/g, ' ')
+    .trim();
+  if (text.startsWith('water giant'))
+    return { key: 'water_giant', words: 'Water giant' };
+  if (!text.includes('gas giant')) return null;
+  const roman = text.match(/\bclass (iii|ii|iv|i|v)\b/)?.[1] as
+    keyof typeof ROMAN | undefined;
+  if (roman)
+    return {
+      key: `gas_giant_${roman}`,
+      words: `Class ${ROMAN[roman]} gas giant`,
+    };
+  if (text.includes('water based life'))
+    return {
+      key: 'water_life_gas_giant',
+      words: 'Gas giant with water-based life',
+    };
+  if (text.includes('ammonia based life'))
+    return {
+      key: 'ammonia_life_gas_giant',
+      words: 'Gas giant with ammonia-based life',
+    };
+  if (text.startsWith('helium'))
+    return {
+      key: 'helium_gas_giant',
+      words: text.startsWith('helium rich')
+        ? 'Helium-rich gas giant'
+        : 'Helium gas giant',
+    };
+  return null;
+}
+
+/** The words in a star class's brackets: "yellow-orange", "red dwarf". */
+function starColourWords(given: string | null): string | null {
+  const inside = given?.match(/\(([^)]+)\)/)?.[1]?.trim();
+  return inside
+    ? inside.toLowerCase().replace(/super giant/g, 'supergiant')
+    : null;
+}
+
+/**
+ * The body's class, from what the galaxy data calls it (body_class: Spansh's
+ * sub-type, "K (Yellow-Orange) Star") or, for a star with none, its
+ * spectral class ("K4"). The star classes are read as the galaxy maps read
+ * them (stellarFamilyFromCatalogue). Null when Plan's answer has neither (an
+ * older API), or says nothing this page knows.
+ */
+export function bodyClassWords(body: ClassFacts): BodyClassWords | null {
+  const given = body.body_class?.trim() || null;
+  const spectral = body.spectral_class?.trim() || null;
+  const giant = given ? gasGiantClass(given) : null;
+  if (giant) return giant;
+  // A planet's class says what planet it is; only a star has a star class.
+  const type = body.body_type?.trim().toLowerCase();
+  if (type && type !== 'star') return null;
+  let family = stellarFamilyFromCatalogue(given);
+  const fromGiven = family !== 'unknown';
+  if (!fromGiven && spectral) family = stellarFamilyFromCatalogue(spectral);
+  if (family === 'unknown') return null;
+  if (/^[OBAFGKM]$/.test(family)) {
+    const colour = fromGiven ? starColourWords(given) : null;
+    return {
+      key: `star_${family.toLowerCase()}` as BodyClass,
+      words: `${family}-type star${colour ? ` (${colour})` : ''}`,
+    };
+  }
+  if (/^[LTY]$/.test(family))
+    return {
+      key: `star_${family.toLowerCase()}` as BodyClass,
+      words: `${family}-type brown dwarf`,
+    };
+  if (family === 'white-dwarf') {
+    // "White Dwarf (DA) Star", or "DA6": the letters after the D.
+    const letters =
+      given?.match(/\((D[A-Z]*)\)/i)?.[1] ??
+      spectral?.match(/^(D[A-Z]*)\d*(?:\.\d+)?$/i)?.[1];
+    return {
+      key: null,
+      words: letters
+        ? `${letters.toUpperCase()}-type white dwarf`
+        : 'White dwarf',
+    };
+  }
+  if (family === 'neutron') return { key: null, words: 'Neutron star' };
+  if (family === 'black-hole') return { key: null, words: 'Black hole' };
+  if (family === 'supermassive-black-hole')
+    return { key: null, words: 'Supermassive black hole' };
+  // Any other star: what the galaxy data calls it ("Wolf-Rayet NC star",
+  // "MS-type star"), or what the galaxy map calls its kind ("Carbon star").
+  return {
+    key: null,
+    words: fromGiven
+      ? given!.replace(/\s+star$/i, ' star')
+      : family === 'TTS'
+        ? 'T Tauri star'
+        : family === 'AeBe'
+          ? 'Herbig Ae/Be star'
+          : stellarPresentation({ type: spectral }).label,
+  };
+}
+
+/**
+ * "Water world (planet)", "White dwarf (star)", "Star", or "Not known"; with
+ * the class where Plan's answer has it: "K-type star (yellow-orange)",
+ * "Class II gas giant (planet)".
+ */
 export function bodyTypeWords(body: PlanSystemBodyV1): string {
   const type = body.body_type?.trim()
     ? sentence(body.body_type.trim().replace(/[_-]+/g, ' ').toLowerCase())
     : null;
+  const known = bodyClassWords(body)?.words;
+  if (known)
+    return type && !known.toLowerCase().includes(type.toLowerCase())
+      ? `${known} (${type.toLowerCase()})`
+      : known;
   const kind = body.economy_kind ? KIND_WORDS[body.economy_kind] : null;
   if (kind && type) return `${kind} (${type.toLowerCase()})`;
   return kind ?? type ?? NOT_KNOWN;
@@ -61,7 +226,9 @@ export function bodyTypeWords(body: PlanSystemBodyV1): string {
 /**
  * The heading of a body's card: what the body is called in the body list,
  * said as a body ("Body 4", "Star B"), and what kind it is ("Icy body",
- * "Gas giant", "Star", "Asteroid belt") where that is known.
+ * "Class II gas giant", "K-type star (yellow-orange)", "Asteroid belt")
+ * where that is known. With no class in Plan's answer, its kind alone ("Gas
+ * giant", "Star").
  */
 export function bodyCardHeading(
   location: PlannerLocation,
@@ -77,6 +244,8 @@ export function bodyCardHeading(
       ? `${star ? 'Star' : 'Body'} ${shortName}`
       : shortName;
   if (!body) return { name, kind: null };
+  const known = bodyClassWords(body)?.words;
+  if (known) return { name, kind: known };
   const kind = body.economy_kind ? KIND_WORDS[body.economy_kind] : null;
   const type = body.body_type?.trim()
     ? sentence(body.body_type.trim().replace(/[_-]+/g, ' ').toLowerCase())

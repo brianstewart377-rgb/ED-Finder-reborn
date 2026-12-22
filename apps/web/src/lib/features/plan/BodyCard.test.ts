@@ -19,6 +19,7 @@ import type {
 } from '$lib/api';
 import real from './__fixtures__/plan-propose-real.json';
 import ports from './__fixtures__/plan-port-start-real.json';
+import { classedPlan } from './__fixtures__/recorded-classes';
 import lp634 from '../../../../cypress/fixtures/journeys/lp-634-1/plan-bodies.json';
 import BodyCardTestHost from './BodyCardTestHost.svelte';
 import { economyColour } from './economy-presentation';
@@ -246,6 +247,43 @@ describe('what the body is', () => {
       'System reserves': 'Pristine',
     });
     expect(features()).toEqual({ Rings: '2 asteroid belts' });
+  });
+
+  it('says a star’s class and a gas giant’s in its heading and Type line, where Plan’s answer has them', async () => {
+    // Real systems, with each body's class as Plan's answer now sends it.
+    const cases = [
+      [
+        'LP 634-1',
+        'LP 634-1',
+        'DA-type white dwarf',
+        'DA-type white dwarf (star)',
+      ],
+      [
+        'lhs3447',
+        'LHS 3447',
+        'K-type star (yellow-orange)',
+        'K-type star (yellow-orange)',
+      ],
+      ['sol', 'Jupiter', 'Class I gas giant', 'Class I gas giant (planet)'],
+    ] as const;
+    for (const [system, name, heading, type] of cases) {
+      const classed = classedPlan(system);
+      const found = resolvePlanLocations(classed).find(
+        (location) => location.name === name,
+      )!;
+      show(found, {
+        model: { system_id64: classed.system_id64, sites: [], slots: {} },
+        bodies: classed,
+        systemName: name === 'Jupiter' ? 'Sol' : name,
+      });
+      expect(card()).toHaveAccessibleName(
+        `Selected body: ${name} · ${heading}`,
+      );
+      expect(facts()).toMatchObject({ Type: type });
+      if (system === 'lhs3447')
+        expect(await axe.run(document.body)).toHaveProperty('violations', []);
+      cleanup();
+    }
   });
 
   it('says what a belt is, and gives it only an orbital slot', () => {

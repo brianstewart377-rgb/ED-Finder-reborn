@@ -16,12 +16,24 @@ import {
 import lpBodies from '../../../../cypress/fixtures/journeys/lp-634-1/bodies.json';
 import lpPlanBodies from '../../../../cypress/fixtures/journeys/lp-634-1/plan-bodies.json';
 import real from './__fixtures__/plan-propose-real.json';
-import { bodyCardHeading } from './body-card';
+import { CLASSED, classedPlan } from './__fixtures__/recorded-classes';
+import {
+  bodyCardHeading,
+  bodyClassWords,
+  bodyTypeWords,
+  GAS_GIANT_CLASSES,
+  STAR_CLASSES,
+  type BodyClass,
+} from './body-card';
 import {
   BODY_COLOURS,
   BODY_KINDS,
   bodyKindWords,
   bodyLook,
+  CLASS_COLOURS,
+  SHADE_COLOURS,
+  SHADE_GROUPS,
+  shadeWords,
   type BodyKind,
 } from './body-colours';
 import { buildBodyTree, flattenBodyTree } from './locations';
@@ -134,10 +146,11 @@ describe('the colour of a body', () => {
     expect(checked).toBeGreaterThan(150);
   });
 
-  it('draws the stars and the planets in colours of their own, one for each kind', () => {
-    const colours = Object.values(BODY_COLOURS);
+  it('draws the stars and the planets in colours of their own, one for each kind and class', () => {
+    const colours = Object.values(SHADE_COLOURS);
     expect(new Set(colours).size).toBe(colours.length);
     expect(BODY_KINDS).toHaveLength(14);
+    expect(colours).toHaveLength(14 + 10 + 9);
     // The colour is a colour, not a word the browser would not draw.
     for (const colour of colours) expect(colour).toMatch(/^#[0-9a-f]{6}$/);
   });
@@ -212,11 +225,483 @@ describe('the colour of a body', () => {
       'a chosen body': mix(token('--neon'), token('--panel'), 0.04),
     };
     for (const [surface, behind] of Object.entries(surfaces))
-      for (const [kind, colour] of Object.entries(BODY_COLOURS))
+      for (const [kind, colour] of Object.entries(SHADE_COLOURS))
         expect(
           contrast(colour, behind),
           `${kind} on ${surface}`,
         ).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('the colour and words of a star’s class and a gas giant’s', () => {
+  const lookOf = (name: string, body: string) => {
+    const location = locationsOf(classedPlan(name)).find(
+      (item) => item.name === body,
+    )!;
+    expect(location, body).toBeTruthy();
+    return bodyLook(location);
+  };
+
+  it('colours every body of the real systems by its class where Plan’s answer gives one, as its kind says', () => {
+    const seen = new Set<string>();
+    let classed = 0;
+    for (const system of CLASSED) {
+      for (const location of locationsOf(system.plan)) {
+        if (location.kind === 'belt') continue;
+        const body = location.body!;
+        const look = bodyLook(location);
+        const found = bodyClassWords(body);
+        expect(look.words, location.name).toBe(
+          bodyCardHeading(location, location.name).kind,
+        );
+        expect(look.bodyClass).toBe(found?.key ?? null);
+        expect(look.colour, location.name).toBe(
+          found?.key
+            ? CLASS_COLOURS[found.key]
+            : BODY_COLOURS[body.economy_kind!],
+        );
+        if (found) {
+          classed += 1;
+          expect(look.words).toBe(found.words);
+        }
+        // Plan's own kind of the body, worked out by the API from the same
+        // class, agrees with the class the page reads.
+        const key = found?.key ?? '';
+        if (/^star_[obafgkm]$/.test(key))
+          expect(body.economy_kind).toBe('other_star');
+        if (/^star_[lty]$/.test(key))
+          expect(body.economy_kind).toBe('brown_dwarf');
+        if (key && !key.startsWith('star_'))
+          expect(body.economy_kind).toBe('gas_giant');
+        if (!key && body.body_type === 'star')
+          expect(body.economy_kind).not.toBe('other_star');
+        expect(look.star).toBe(body.body_type === 'star');
+        if (key) seen.add(key);
+      }
+    }
+    // Every one of the 34 stars and gas giants of the seven systems.
+    expect(classed).toBe(34);
+    // The classes these real systems have: all but O stars, Class II,
+    // helium and water giants, which none of them has.
+    expect([...seen].sort()).toEqual(
+      [
+        'star_a',
+        'star_b',
+        'star_f',
+        'star_g',
+        'star_k',
+        'star_l',
+        'star_m',
+        'star_t',
+        'star_y',
+        'gas_giant_i',
+        'gas_giant_iii',
+        'gas_giant_iv',
+        'gas_giant_v',
+        'water_life_gas_giant',
+        'ammonia_life_gas_giant',
+      ].sort(),
+    );
+  });
+
+  it.each([
+    ['sol', 'Sol', 'G-type star (white-yellow)', 'star_g'],
+    ['lhs3447', 'LHS 3447', 'K-type star (yellow-orange)', 'star_k'],
+    ['polaris', 'Polaris A', 'F-type star (white supergiant)', 'star_f'],
+    ['altair', 'Altair', 'A-type star (blue-white)', 'star_a'],
+    ['maia', 'Maia A', 'B-type star (blue-white)', 'star_b'],
+    ['alphaCentauri', 'Proxima Centauri', 'M-type star (red dwarf)', 'star_m'],
+    ['maia', 'Maia A 6', 'L-type brown dwarf', 'star_l'],
+    ['maia', 'Maia A 2', 'T-type brown dwarf', 'star_t'],
+    ['maia', 'Maia B 1', 'Y-type brown dwarf', 'star_y'],
+    ['maia', 'Maia B', 'Black hole', null],
+    ['LP 634-1', 'LP 634-1', 'DA-type white dwarf', null],
+    ['sol', 'Jupiter', 'Class I gas giant', 'gas_giant_i'],
+    ['polaris', 'Polaris B 1', 'Class III gas giant', 'gas_giant_iii'],
+    ['maia', 'Maia A 5 a', 'Class IV gas giant', 'gas_giant_iv'],
+    ['maia', 'Maia A 1', 'Class V gas giant', 'gas_giant_v'],
+    [
+      'lhs3447',
+      'LHS 3447 B 1',
+      'Gas giant with water-based life',
+      'water_life_gas_giant',
+    ],
+    [
+      'lhs3447',
+      'LHS 3447 B 2',
+      'Gas giant with ammonia-based life',
+      'ammonia_life_gas_giant',
+    ],
+    ['sol', 'Earth', 'Earth-like world', null],
+  ])('says %s’s %s is a %s', (system, name, words, key) => {
+    const look = lookOf(system, name);
+    expect(look.words).toBe(words);
+    expect(look.bodyClass).toBe(key);
+    if (key) expect(look.colour).toBe(CLASS_COLOURS[key as BodyClass]);
+  });
+
+  it('looks exactly as before when Plan’s answer has no class, as an older API’s has not', () => {
+    let compared = 0;
+    for (const system of CLASSED) {
+      const classed = locationsOf(system.plan);
+      for (const old of [
+        // The answer as recorded, without the two fields at all.
+        system.plan.bodies.map(
+          (body) =>
+            Object.fromEntries(
+              Object.entries(body).filter(
+                ([field]) =>
+                  field !== 'body_class' && field !== 'spectral_class',
+              ),
+            ) as typeof body,
+        ),
+        // And with them sent empty.
+        system.plan.bodies.map((body) => ({
+          ...body,
+          body_class: null,
+          spectral_class: null,
+        })),
+      ]) {
+        const before = locationsOf({ ...system.plan, bodies: old });
+        for (const [at, location] of before.entries()) {
+          const look = bodyLook(location);
+          expect(look.bodyClass).toBeNull();
+          if (location.kind === 'belt') continue;
+          const kind = location.body!.economy_kind!;
+          expect(look).toMatchObject({
+            kind,
+            colour: BODY_COLOURS[kind],
+            words: bodyKindWords(kind),
+          });
+          expect(bodyTypeWords(location.body!)).not.toMatch(/-type|Class /);
+          // With the class, the stars and gas giants look different.
+          if (bodyLook(classed[at]).bodyClass) {
+            expect(bodyLook(classed[at]).colour).not.toBe(look.colour);
+            compared += 1;
+          }
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(40);
+  });
+
+  // Every class Spansh's galaxy file can give a body, as the importer lists
+  // them from Spansh's own schema (with the Frontier spellings it accepts),
+  // and the class the importer itself gives each star.
+  const vocabulary = readFileSync(
+    resolve(
+      process.cwd(),
+      '../importer/src/v3_spansh_classified/classification.py',
+    ),
+    'utf8',
+  );
+  function pythonDict(name: string): [string, string][] {
+    const block = vocabulary.match(
+      new RegExp(`^${name}: dict\\[str, str\\] = \\{\\n([\\s\\S]*?)^\\}`, 'm'),
+    );
+    if (!block) throw new Error(`No ${name} in the importer`);
+    return [...block[1].matchAll(/^\s+"([^"]+)": "([^"]+)",$/gm)].map(
+      (found) => [found[1], found[2]],
+    );
+  }
+  const starSubTypes = pythonDict('STAR_SUBTYPE_TO_SPECTRAL_CLASS');
+  const planetSubTypes = pythonDict('PLANET_CLASS_TO_PUBLIC_CODE');
+
+  it('gives every star sub-type in Spansh’s galaxy file the class the importer gives it, in plain words', () => {
+    expect(starSubTypes).toHaveLength(43);
+    const words: Record<string, string> = {};
+    for (const [subType, family] of starSubTypes) {
+      const found = bodyClassWords({
+        body_type: 'star',
+        body_class: subType,
+        spectral_class: null,
+      });
+      expect(found, subType).not.toBeNull();
+      // The importer's class: a letter for an ordinary star or a brown
+      // dwarf, which has a colour of its own; a name for any other.
+      expect(found!.key, subType).toBe(
+        /^[OBAFGKMLTY]$/.test(family) ? `star_${family.toLowerCase()}` : null,
+      );
+      words[subType] = found!.words;
+    }
+    expect(words).toEqual({
+      'A (Blue-White super giant) Star': 'A-type star (blue-white supergiant)',
+      'A (Blue-White) Star': 'A-type star (blue-white)',
+      'B (Blue-White super giant) Star': 'B-type star (blue-white supergiant)',
+      'B (Blue-White) Star': 'B-type star (blue-white)',
+      'Black Hole': 'Black hole',
+      'C Star': 'C star',
+      'CJ Star': 'CJ star',
+      'CN Star': 'CN star',
+      'F (White super giant) Star': 'F-type star (white supergiant)',
+      'F (White) Star': 'F-type star (white)',
+      'G (White-Yellow super giant) Star':
+        'G-type star (white-yellow supergiant)',
+      'G (White-Yellow) Star': 'G-type star (white-yellow)',
+      'Herbig Ae/Be Star': 'Herbig Ae/Be star',
+      'K (Yellow-Orange giant) Star': 'K-type star (yellow-orange giant)',
+      'K (Yellow-Orange) Star': 'K-type star (yellow-orange)',
+      'L (Brown dwarf) Star': 'L-type brown dwarf',
+      'M (Red dwarf) Star': 'M-type star (red dwarf)',
+      'M (Red giant) Star': 'M-type star (red giant)',
+      'M (Red super giant) Star': 'M-type star (red supergiant)',
+      'MS-type Star': 'MS-type star',
+      'Neutron Star': 'Neutron star',
+      'O (Blue-White) Star': 'O-type star (blue-white)',
+      'S-type Star': 'S-type star',
+      'Supermassive Black Hole': 'Supermassive black hole',
+      'T (Brown dwarf) Star': 'T-type brown dwarf',
+      'T Tauri Star': 'T Tauri star',
+      'White Dwarf (D) Star': 'D-type white dwarf',
+      'White Dwarf (DA) Star': 'DA-type white dwarf',
+      'White Dwarf (DAB) Star': 'DAB-type white dwarf',
+      'White Dwarf (DAV) Star': 'DAV-type white dwarf',
+      'White Dwarf (DAZ) Star': 'DAZ-type white dwarf',
+      'White Dwarf (DB) Star': 'DB-type white dwarf',
+      'White Dwarf (DBV) Star': 'DBV-type white dwarf',
+      'White Dwarf (DBZ) Star': 'DBZ-type white dwarf',
+      'White Dwarf (DC) Star': 'DC-type white dwarf',
+      'White Dwarf (DCV) Star': 'DCV-type white dwarf',
+      'White Dwarf (DQ) Star': 'DQ-type white dwarf',
+      'Wolf-Rayet C Star': 'Wolf-Rayet C star',
+      'Wolf-Rayet N Star': 'Wolf-Rayet N star',
+      'Wolf-Rayet NC Star': 'Wolf-Rayet NC star',
+      'Wolf-Rayet O Star': 'Wolf-Rayet O star',
+      'Wolf-Rayet Star': 'Wolf-Rayet star',
+      'Y (Brown dwarf) Star': 'Y-type brown dwarf',
+    });
+  });
+
+  it('gives every gas giant sub-type in Spansh’s galaxy file its class, and every other planet none', () => {
+    expect(planetSubTypes).toHaveLength(30);
+    const found = Object.fromEntries(
+      planetSubTypes.map(([subType]) => [
+        subType,
+        bodyClassWords({
+          body_type: 'planet',
+          body_class: subType,
+          spectral_class: null,
+        }),
+      ]),
+    );
+    const giant = (key: BodyClass, words: string) => ({ key, words });
+    expect(found).toEqual({
+      'Ammonia world': null,
+      'Class I gas giant': giant('gas_giant_i', 'Class I gas giant'),
+      'Class II gas giant': giant('gas_giant_ii', 'Class II gas giant'),
+      'Class III gas giant': giant('gas_giant_iii', 'Class III gas giant'),
+      'Class IV gas giant': giant('gas_giant_iv', 'Class IV gas giant'),
+      'Class V gas giant': giant('gas_giant_v', 'Class V gas giant'),
+      'Earth-like world': null,
+      'Gas giant with ammonia-based life': giant(
+        'ammonia_life_gas_giant',
+        'Gas giant with ammonia-based life',
+      ),
+      'Gas giant with water-based life': giant(
+        'water_life_gas_giant',
+        'Gas giant with water-based life',
+      ),
+      'Helium gas giant': giant('helium_gas_giant', 'Helium gas giant'),
+      'Helium-rich gas giant': giant(
+        'helium_gas_giant',
+        'Helium-rich gas giant',
+      ),
+      'High metal content world': null,
+      'Icy body': null,
+      'Metal-rich body': null,
+      'Rocky Ice world': null,
+      'Rocky body': null,
+      'Water giant': giant('water_giant', 'Water giant'),
+      'Water world': null,
+      'Earthlike body': null,
+      'High metal content body': null,
+      'Metal rich body': null,
+      'Rocky ice body': null,
+      'Gas giant with water based life': giant(
+        'water_life_gas_giant',
+        'Gas giant with water-based life',
+      ),
+      'Gas giant with ammonia based life': giant(
+        'ammonia_life_gas_giant',
+        'Gas giant with ammonia-based life',
+      ),
+      'Sudarsky class I gas giant': giant('gas_giant_i', 'Class I gas giant'),
+      'Sudarsky class II gas giant': giant(
+        'gas_giant_ii',
+        'Class II gas giant',
+      ),
+      'Sudarsky class III gas giant': giant(
+        'gas_giant_iii',
+        'Class III gas giant',
+      ),
+      'Sudarsky class IV gas giant': giant(
+        'gas_giant_iv',
+        'Class IV gas giant',
+      ),
+      'Sudarsky class V gas giant': giant('gas_giant_v', 'Class V gas giant'),
+      'Helium rich gas giant': giant(
+        'helium_gas_giant',
+        'Helium-rich gas giant',
+      ),
+    });
+    // Each class of gas giant is in the list.
+    expect(
+      new Set(Object.values(found).map((item) => item?.key ?? null)),
+    ).toEqual(new Set([null, ...GAS_GIANT_CLASSES]));
+  });
+
+  it.each<[string, BodyClass | null, string | undefined]>([
+    // As Spansh's file gives a star's spectral class, and as the importer
+    // stores it from Spansh's sub-type (its own value for each).
+    ['G2', 'star_g', 'G-type star'],
+    ['K4', 'star_k', 'K-type star'],
+    ['B6', 'star_b', 'B-type star'],
+    ['L3', 'star_l', 'L-type brown dwarf'],
+    ['Y3', 'star_y', 'Y-type brown dwarf'],
+    ['DA6', null, 'DA-type white dwarf'],
+    ['N0', null, 'Neutron star'],
+    ['H0', null, 'Black hole'],
+    ...[...new Set(starSubTypes.map(([, family]) => family))].map(
+      (family) =>
+        [
+          family,
+          (/^[OBAFGKMLTY]$/.test(family)
+            ? `star_${family.toLowerCase()}`
+            : null) as BodyClass | null,
+          (
+            {
+              O: 'O-type star',
+              B: 'B-type star',
+              A: 'A-type star',
+              F: 'F-type star',
+              G: 'G-type star',
+              K: 'K-type star',
+              M: 'M-type star',
+              L: 'L-type brown dwarf',
+              T: 'T-type brown dwarf',
+              Y: 'Y-type brown dwarf',
+              'black-hole': 'Black hole',
+              'supermassive-black-hole': 'Supermassive black hole',
+              neutron: 'Neutron star',
+              'white-dwarf': 'White dwarf',
+              carbon: 'Carbon star',
+              'wolf-rayet': 'Wolf-Rayet star',
+              'T Tauri': 'T Tauri star',
+              AeBe: 'Herbig Ae/Be star',
+            } as Record<string, string | undefined>
+          )[family],
+        ] as [string, BodyClass | null, string | undefined],
+    ),
+  ])(
+    'reads a star of no sub-type by its spectral class %s',
+    (spectral, key, words) => {
+      expect(words).toBeTruthy();
+      expect(
+        bodyClassWords({
+          body_type: 'star',
+          body_class: null,
+          spectral_class: spectral,
+        }),
+      ).toEqual({ key, words });
+      // A planet has no spectral class to go by.
+      expect(
+        bodyClassWords({
+          body_type: 'planet',
+          body_class: null,
+          spectral_class: spectral,
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it('says the class in the body card’s Type line once, with what the body is', () => {
+    const type = (name: string, body: string) =>
+      bodyTypeWords(
+        locationsOf(classedPlan(name)).find((item) => item.name === body)!
+          .body!,
+      );
+    expect(type('lhs3447', 'LHS 3447')).toBe('K-type star (yellow-orange)');
+    expect(type('maia', 'Maia A 6')).toBe('L-type brown dwarf (star)');
+    expect(type('LP 634-1', 'LP 634-1')).toBe('DA-type white dwarf (star)');
+    expect(type('sol', 'Jupiter')).toBe('Class I gas giant (planet)');
+    expect(type('sol', 'Earth')).toBe('Earth-like world (planet)');
+  });
+
+  it('colours the stars from blue (O) to red (M), and each class apart from the others of its group', () => {
+    // Warmer at each step: more red than green and blue.
+    const warmth = (colour: string) => {
+      const [r, g, b] = channels(colour);
+      return r - (g + b) / 2;
+    };
+    const ordinary = STAR_CLASSES.slice(0, 7).map((key) => CLASS_COLOURS[key]);
+    for (const [at, colour] of ordinary.entries())
+      if (at > 0)
+        expect(warmth(colour), STAR_CLASSES[at]).toBeGreaterThan(
+          warmth(ordinary[at - 1]),
+        );
+    expect(hsl(CLASS_COLOURS.star_o).hue).toBeGreaterThan(200);
+    expect(hsl(CLASS_COLOURS.star_o).hue).toBeLessThan(240);
+    expect(hsl(CLASS_COLOURS.star_g).hue).toBeGreaterThan(45);
+    expect(hsl(CLASS_COLOURS.star_g).hue).toBeLessThan(60);
+    expect(hsl(CLASS_COLOURS.gas_giant_iii).hue).toBeGreaterThan(190);
+    expect(hsl(CLASS_COLOURS.water_life_gas_giant).hue).toBeGreaterThan(150);
+    // Each colour of a group is told apart from the rest of the group by at
+    // least 15 (the distance between two colours as the eye sees them,
+    // CIELAB), the kinds a class takes the place of included.
+    for (const group of SHADE_GROUPS)
+      for (const [at, one] of group.shades.entries())
+        for (const other of group.shades.slice(at + 1))
+          expect(
+            distance(SHADE_COLOURS[one], SHADE_COLOURS[other]),
+            `${one} and ${other}`,
+          ).toBeGreaterThanOrEqual(15);
+  });
+
+  it('says in the key what each colour is, and that the kind a class replaces is for a body of no known class', () => {
+    expect(SHADE_GROUPS.flatMap((group) => group.shades).sort()).toEqual(
+      Object.keys(SHADE_COLOURS).sort(),
+    );
+    expect(SHADE_GROUPS.map((group) => group.shades.map(shadeWords))).toEqual([
+      [
+        'O-type star',
+        'B-type star',
+        'A-type star',
+        'F-type star',
+        'G-type star',
+        'K-type star',
+        'M-type star',
+        'L-type brown dwarf',
+        'T-type brown dwarf',
+        'Y-type brown dwarf',
+        'White dwarf',
+        'Neutron star',
+        'Black hole',
+        'Any other star, or class not known',
+        'Brown dwarf, class not known',
+      ],
+      [
+        'Class I gas giant',
+        'Class II gas giant',
+        'Class III gas giant',
+        'Class IV gas giant',
+        'Class V gas giant',
+        'Helium-rich gas giant',
+        'Gas giant with water-based life',
+        'Gas giant with ammonia-based life',
+        'Water giant',
+        'Gas giant, class not known',
+      ],
+      [
+        'Earth-like world',
+        'Water world',
+        'Ammonia world',
+        'High metal content world',
+        'Metal-rich body',
+        'Rocky body',
+        'Rocky ice body',
+        'Icy body',
+      ],
+    ]);
   });
 });
 
@@ -270,4 +755,19 @@ function hsl(hex: string): { hue: number; saturation: number; light: number } {
         ? (b - r) / range + 2
         : (r - g) / range + 4;
   return { hue: hue * 60, saturation, light };
+}
+function distance(a: string, b: string): number {
+  const lab = (hex: string) => {
+    const [r, g, b] = channels(hex).map((part) =>
+      part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4,
+    );
+    const f = (t: number) =>
+      t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+    const y = f(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const [one, other] = [lab(a), lab(b)];
+  return Math.hypot(...one.map((part, at) => part - other[at]));
 }
