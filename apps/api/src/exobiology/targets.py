@@ -23,23 +23,29 @@ How it is read, by indexes the database already has:
      no first-time bonus in a populated system.
   2. Their planets of the right kind, one system at a time
      (``bodies_system_idx``). Written as a lookup for each system, so that
-     PostgreSQL never reads the table of 599 million bodies whole.
+     PostgreSQL never reads the table of 599 million bodies whole. The right
+     kind is a short list of ``Window``s, made from the rules.
   3. For the planets found only: their signals, the genera a surface map
-     listed, and the other bodies of their systems, for the star.
+     listed, what their atmosphere is made of where a rule asks, the other
+     bodies of their systems, and what the listener has seen there
+     (sightings.py).
+
+Planets of one system share the way there, so the list is one of systems: a
+``Stop`` is a system with its targets, ranked as one trip.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 import hashlib
 import math
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import ranking, rules
+from edfinder_api.exobiology import cells, ranking, rules, sightings
 from edfinder_api.fake_systems import not_fake_sql
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -94,23 +100,101 @@ class Found:
     systems: Mapping[int, System]
     planets: Sequence[rules.Planet]
     neighbours: Mapping[int, Mapping[int, rules.Neighbour]]
+    # Who has walked where, by planet; one left out is unknown.
+    walked: Mapping[int, ranking.Walked] = field(default_factory=dict)
+    # Whether the site keeps a record of that yet (migration 042).
+    walks_recorded: bool = False
+
+
+class Window(NamedTuple):
+    """One kind of planet to read: what the rules of a species come to in
+    columns of ``bodies``. The rest of the rules is applied afterwards."""
+
+    body_class: str
+    atmosphere_id: int
+    min_gravity_g: float
+    max_gravity_g: float
+    min_temperature_k: float
+    max_temperature_k: float
+    min_distance_ls: float
+    # 1: it must have volcanism; -1: it must have none; 0: either.
+    volcanism: int
+
+
+def windows(species: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str]) -> list[Window]:
+    """The kinds of planet any of the species is looked for on."""
+    thin = {number: gas for number, name in atmospheres.items() if (gas := cells.thin_gas(name)) is not None}
+    found = []
+    for one in species:
+        for cell in one.get("grows", ()):
+            need = (-1 if cell["volcanism"] == [cells.NO_VOLCANISM]
+                    else 1 if cells.NO_VOLCANISM not in cell["volcanism"] else 0)
+            found += [Window(kind, number, *cell["gravity_g"], *cell["temperature_k"],
+                             cell.get("min_distance_ls", 0.0), need)
+                      for kind in cell["body_classes"]
+                      for number, gas in thin.items() if gas == cell["atmosphere"].casefold()]
+        if "grows" not in one:
+            found += [Window(kind, number, 0.0, math.inf, float(one["min_temperature_k"]), math.inf, 0.0, 0)
+                      for kind in one["body_classes"] for number in thin]
+    return found
+
+
+def asks_for_sulphur_dioxide(species: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether a rule of any of them looks at what the atmosphere is made of."""
+    return any("min_sulphur_dioxide_pct" in cell for one in species for cell in one.get("grows", ()))
+
+
+# How sure it is that something worth landing for is there: it is known (a
+# measured chance, a sighting, or its genus on a map); it can grow there and
+# there is life; it can grow there and nobody has counted the life.
+KNOWN, POSSIBLE, NOT_COUNTED = "known", "possible", "not_counted"
+_EVIDENCE: Final = (KNOWN, POSSIBLE, NOT_COUNTED)
+
+
+@dataclass(frozen=True)
+class Find:
+    """One species on one planet."""
+
+    species: Mapping[str, Any]
+    likely: rules.Likely
+    # Whether it is in the planet's worth (``_counted``).
+    counted: bool
 
 
 @dataclass(frozen=True)
 class Target:
     planet: rules.Planet
-    system: System
-    planets_known: int
-    also_here: int
-    likely: rules.Likely
+    # Those that count first.
+    finds: Sequence[Find]
+    evidence: str
     walked: ranking.Walked
     bonus: ranking.Bonus
-    jumps: int
-    worth: ranking.Worth
+    # The pay to expect where the evidence is "known"; otherwise the pay if
+    # the best species that can grow there is there.
+    pay_cr: float
+    landing_minutes: float
 
     @property
     def pressure_atm(self) -> float | None:
         return true_atmospheres(self.planet.stored_pressure)
+
+
+@dataclass(frozen=True)
+class Stop:
+    """A system, and the targets in it as one trip."""
+
+    system: System
+    jumps: int
+    planets_known: int
+    # That of its best target; only targets as sure as that are in its worth.
+    evidence: str
+    targets: Sequence[Target]
+    pay_cr: float
+    minutes: float
+
+    @property
+    def cr_per_hour(self) -> float:
+        return self.pay_cr / self.minutes * 60
 
 
 # -- the statements -------------------------------------------------------------------
@@ -134,29 +218,42 @@ SELECT s.id64, s.name, sqrt({_SQUARED}) AS distance
  LIMIT $7
 """
 
+VOLCANISM_SQL = "SELECT volcanism_type_id, display_name FROM v3_vocab.volcanism_type"
 ATMOSPHERES_SQL = "SELECT atmosphere_classification_id, display_name FROM v3_vocab.atmosphere_classification"
 
-# $1 the systems, nearest first; $2 the kinds of planet; $3 the thin
-# atmospheres; $4 the coldest; $5 Odyssey's release; $6 one more than the most
-# planets taken. OFFSET 0 keeps the inner query a lookup made for one system.
+# $1 the systems, nearest first; $2 Odyssey's release; $3 one more than the
+# most planets taken; $4 the number of "No volcanism"; $5 to $12 the windows,
+# column by column (``Window``). OFFSET 0 keeps the inner query a lookup made
+# for one system.
 PLANETS_SQL = """
 SELECT planet.*
   FROM unnest($1::bigint[]) WITH ORDINALITY AS wanted(system_id64, place)
  CROSS JOIN LATERAL (
-    SELECT b.body_pk, b.system_id64, b.name, b.body_class, b.atmosphere_classification_id, b.is_landable,
-           b.surface_gravity_g, b.surface_temperature_k, b.surface_pressure_atm,
+    SELECT b.body_pk, b.system_id64, b.frontier_body_id, b.name, b.body_class, b.atmosphere_classification_id,
+           b.volcanism_type_id, b.is_landable, b.surface_gravity_g, b.surface_temperature_k, b.surface_pressure_atm,
            b.distance_from_arrival_ls, b.source_updated_at
       FROM {schema}.bodies b
      WHERE b.system_id64 = wanted.system_id64
        AND b.lifecycle_state = 'ACTIVE'
-       AND b.body_class = ANY($2::text[])
-       AND b.atmosphere_classification_id = ANY($3::smallint[])
-       AND b.surface_temperature_k >= $4
-       AND (b.is_landable OR b.source_updated_at < $5)
+       AND b.body_class = ANY($5::text[])
+       AND b.atmosphere_classification_id = ANY($6::smallint[])
+       AND (b.is_landable OR b.source_updated_at < $2)
+       AND EXISTS (
+           SELECT 1
+             FROM unnest($5::text[], $6::smallint[], $7::float8[], $8::float8[], $9::float8[], $10::float8[],
+                         $11::float8[], $12::smallint[])
+                  AS fits(body_class, atmosphere, min_g, max_g, min_k, max_k, min_ls, volcanism)
+            WHERE fits.body_class = b.body_class
+              AND fits.atmosphere = b.atmosphere_classification_id
+              AND b.surface_gravity_g BETWEEN fits.min_g AND fits.max_g
+              AND b.surface_temperature_k BETWEEN fits.min_k AND fits.max_k
+              AND coalesce(b.distance_from_arrival_ls, 0) >= fits.min_ls
+              AND (fits.volcanism = 0
+                   OR (fits.volcanism = 1) = (b.volcanism_type_id IS NOT NULL AND b.volcanism_type_id <> $4)))
     OFFSET 0
  ) planet
  ORDER BY wanted.place, planet.body_pk
- LIMIT $6
+ LIMIT $3
 """
 
 SIGNALS_SQL = """
@@ -171,6 +268,13 @@ SELECT listed.body_pk, genus.display_name AS genus
   FROM {schema}.body_genus_current listed
   JOIN v3_vocab.genus genus USING (genus_id)
  WHERE listed.body_pk = ANY($1::bigint[])
+"""
+
+# Read only where a species needs it (Recepta).
+SULPHUR_DIOXIDE_SQL = """
+SELECT made_of.body_pk, (made_of.atmosphere->>'Sulphur dioxide')::float8 AS pct
+  FROM {schema}.body_composition made_of
+ WHERE made_of.body_pk = ANY($1::bigint[])
 """
 
 NEIGHBOURS_SQL = """
@@ -192,8 +296,9 @@ async def start_system(connection: asyncpg.Connection, schema: str, id64: int) -
     return await connection.fetchrow(START_SQL.format(schema=schema), id64)
 
 
-def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str],
-                 signals: Sequence[Mapping[str, Any]], genera: Sequence[Mapping[str, Any]]) -> list[rules.Planet]:
+def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, str], volcanism: Mapping[int, str],
+                 signals: Sequence[Mapping[str, Any]], genera: Sequence[Mapping[str, Any]],
+                 sulphur_dioxide: Sequence[Mapping[str, Any]] = ()) -> list[rules.Planet]:
     """The planets, with their signals and genera, in the order of ``rows``."""
     counts: dict[int, dict[str, int]] = {}
     seen: dict[int, datetime] = {}
@@ -203,6 +308,7 @@ def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, st
         seen[row["body_pk"]] = max(seen.get(row["body_pk"], row["observed_at"]), row["observed_at"])
     for row in genera:
         listed.setdefault(row["body_pk"], set()).add(row["genus"])
+    shares = {row["body_pk"]: row["pct"] for row in sulphur_dioxide}
     return [rules.Planet(
         body_pk=row["body_pk"], system_id64=row["system_id64"], name=row["name"], body_class=row["body_class"],
         atmosphere=atmospheres.get(row["atmosphere_classification_id"]), is_landable=row["is_landable"],
@@ -210,6 +316,8 @@ def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, st
         stored_pressure=row["surface_pressure_atm"], distance_from_arrival_ls=row["distance_from_arrival_ls"],
         updated_at=row["source_updated_at"], signals=counts.get(row["body_pk"], {}),
         signals_at=seen.get(row["body_pk"]), genera=frozenset(listed.get(row["body_pk"], ())),
+        volcanism=volcanism.get(row["volcanism_type_id"]), sulphur_dioxide_pct=shares.get(row["body_pk"]),
+        frontier_body_id=row["frontier_body_id"],
     ) for row in rows]
 
 
@@ -227,7 +335,7 @@ def neighbours_from(rows: Sequence[Mapping[str, Any]]) -> dict[int, dict[int, ru
     return found
 
 
-async def read(connection: asyncpg.Connection, schema: str, species: Mapping[str, Any],
+async def read(connection: asyncpg.Connection, schema: str, species: Sequence[Mapping[str, Any]],
                centre: Sequence[float], radius_ly: float, account_id: uuid.UUID) -> Found:
     """Everything one search needs, in one read-only picture of the database."""
     async with connection.transaction(isolation="repeatable_read", readonly=True):
@@ -242,10 +350,12 @@ async def read(connection: asyncpg.Connection, schema: str, species: Mapping[str
         systems = {row["id64"]: System(row["id64"], row["name"], float(row["distance"])) for row in rows}
         atmospheres = {row["atmosphere_classification_id"]: row["display_name"]
                        for row in await connection.fetch(ATMOSPHERES_SQL)}
-        thin = [number for number, name in atmospheres.items() if rules.is_thin(name)]
+        volcanism = {row["volcanism_type_id"]: row["display_name"] for row in await connection.fetch(VOLCANISM_SQL)}
+        quiet = next(number for number, name in volcanism.items()
+                     if cells.volcanism_kind(name) == cells.NO_VOLCANISM)
         planets = await connection.fetch(
-            PLANETS_SQL.format(schema=schema), list(systems), species["body_classes"], thin,
-            float(species["min_temperature_k"]), rules.ODYSSEY, PLANETS_MAX + 1)
+            PLANETS_SQL.format(schema=schema), list(systems), rules.ODYSSEY, PLANETS_MAX + 1, quiet,
+            *map(list, zip(*windows(species, atmospheres), strict=True)))
         if len(planets) > PLANETS_MAX:
             searched = systems[planets[PLANETS_MAX]["system_id64"]].distance_ly
             planets = planets[:PLANETS_MAX]
@@ -253,42 +363,91 @@ async def read(connection: asyncpg.Connection, schema: str, species: Mapping[str
         homes = list(dict.fromkeys(row["system_id64"] for row in planets))
         signals = await connection.fetch(SIGNALS_SQL.format(schema=schema), bodies)
         genera = await connection.fetch(GENERA_SQL.format(schema=schema), bodies)
+        sulphur_dioxide = (await connection.fetch(SULPHUR_DIOXIDE_SQL.format(schema=schema), bodies)
+                           if asks_for_sulphur_dioxide(species) else ())
         neighbours = await connection.fetch(NEIGHBOURS_SQL.format(schema=schema), homes)
-    return Found(systems_looked_at=len(systems), searched_ly=searched, systems=systems,
-                 planets=planets_from(planets, atmospheres, signals, genera),
-                 neighbours=neighbours_from(neighbours))
+        recorded = await sightings.ready(connection)
+        seen = await sightings.read(connection, homes) if recorded else sightings.Sightings()
+    known, walked = sightings.apply(
+        planets_from(planets, atmospheres, volcanism, signals, genera, sulphur_dioxide), seen)
+    return Found(systems_looked_at=len(systems), searched_ly=searched, systems=systems, planets=known,
+                 neighbours=neighbours_from(neighbours), walked=walked, walks_recorded=recorded)
 
 
 # -- the list -------------------------------------------------------------------------
 
 
-def ranked(species: Mapping[str, Any], found: Found, jump_range_ly: float, now: datetime,
-           walked: Mapping[int, ranking.Walked] | None = None) -> list[Target]:
-    """The targets, best credits an hour first. ``walked`` is what is known of
-    who has walked where, by planet; one left out is unknown."""
-    walked = walked or {}
-    kept = []
+def _counted(found: Sequence[tuple[Mapping[str, Any], rules.Likely]]) -> list[Find]:
+    """The species of one planet, those in its worth first.
+
+    What is known counts, and what only can grow there does not add to it. A
+    planet has one species of a genus: where a map lists a genus and two of it
+    can grow there, the less well paid counts. Where nothing is known, only
+    the best paid that can grow there counts: nothing says how many of them
+    there are.
+    """
+    known = any(likely.known for _, likely in found)
+    best = {}
+    for species, likely in sorted(found, key=lambda one: (one[0]["value_cr"], one[0]["name"])):
+        if likely.known:
+            best.setdefault(species["genus"], species)
+        elif not known:
+            best["any"] = species
+    finds = [Find(species, likely, any(species is one for one in best.values())) for species, likely in found]
+    return sorted(finds, key=lambda one: (not one.counted, not one.likely.known,
+                                          -one.likely.weight * one.species["value_cr"], one.species["name"]))
+
+
+def _target(planet: rules.Planet, finds: Sequence[Find], walked: ranking.Walked, still_there: ranking.Bonus) -> Target:
+    counting = [one for one in finds if one.counted]
+    first = counting[0].likely
+    evidence = KNOWN if first.known else NOT_COUNTED if first.biological_signals is None else POSSIBLE
+    return Target(planet=planet, finds=finds, evidence=evidence, walked=walked, bonus=still_there,
+                  pay_cr=sum(one.likely.weight * ranking.pay(one.species["value_cr"], still_there)
+                             for one in counting),
+                  landing_minutes=ranking.landing_minutes(sum(one.likely.weight for one in counting)))
+
+
+def ranked(species: Sequence[Mapping[str, Any]], found: Found, jump_range_ly: float, now: datetime) -> list[Stop]:
+    """The stops: first those where something is known to be there or its
+    chance has been measured, then those where something can grow and there is
+    life, then those where nobody has counted the life. Within each, the best
+    credits an hour first, the trip as a whole."""
+    in_system: dict[int, list[Target]] = {}
     for planet in found.planets:
         bodies = found.neighbours.get(planet.system_id64, {})
-        likely = rules.likely(species, planet, bodies)
-        if likely is not None:
-            kept.append((planet, bodies, likely))
-    in_system: dict[int, int] = {}
-    for planet, _, _ in kept:
-        in_system[planet.system_id64] = in_system.get(planet.system_id64, 0) + 1
-    targets = []
-    for planet, bodies, likely in kept:
-        system = found.systems[planet.system_id64]
-        known = sum(1 for body in bodies.values() if body.kind == "planet")
-        step = walked.get(planet.body_pk, ranking.Walked())
-        still_there = ranking.bonus(step, ranking.sign(planet, bodies.values(), now))
-        count = ranking.jumps(system.distance_ly, jump_range_ly)
-        targets.append(Target(
-            planet=planet, system=system, planets_known=known, also_here=in_system[planet.system_id64] - 1,
-            likely=likely, walked=step, bonus=still_there, jumps=count,
-            worth=ranking.worth(species["value_cr"], likely.chance, still_there, count, known)))
-    targets.sort(key=lambda one: (-one.worth.cr_per_hour, one.system.distance_ly, one.planet.body_pk))
-    return targets
+        likely = [(one, judged) for one in species if (judged := rules.judge(one, planet, bodies)) is not None]
+        if likely:
+            walked = found.walked.get(planet.body_pk, ranking.Walked())
+            still_there = ranking.bonus(walked, ranking.sign(planet, bodies.values(), now), now)
+            in_system.setdefault(planet.system_id64, []).append(
+                _target(planet, _counted(likely), walked, still_there))
+    stops = []
+    for id64, targets in in_system.items():
+        targets.sort(key=lambda one: (_EVIDENCE.index(one.evidence), -one.pay_cr, one.planet.body_pk))
+        evidence = targets[0].evidence
+        counting = [one for one in targets if one.evidence == evidence]
+        system = found.systems[id64]
+        planets_known = sum(1 for body in found.neighbours.get(id64, {}).values() if body.kind == "planet")
+        jumps = ranking.jumps(system.distance_ly, jump_range_ly)
+        stops.append(Stop(
+            system=system, jumps=jumps, planets_known=planets_known, evidence=evidence, targets=targets,
+            pay_cr=sum(one.pay_cr for one in counting),
+            minutes=ranking.trip_minutes(jumps, planets_known) + sum(one.landing_minutes for one in counting)))
+    stops.sort(key=lambda one: (_EVIDENCE.index(one.evidence), -round(one.cr_per_hour), one.system.distance_ly,
+                                one.system.id64))
+    return stops
+
+
+def listed(stops: Sequence[Stop]) -> list[Stop]:
+    """The best stops, whole, with at most ``TARGETS_MAX`` targets in all."""
+    kept, targets = [], 0
+    for stop in stops:
+        targets += len(stop.targets)
+        if kept and targets > TARGETS_MAX:
+            break
+        kept.append(stop)
+    return kept
 
 
 # -- where the pilot was last seen ----------------------------------------------------

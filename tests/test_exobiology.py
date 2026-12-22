@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 import json
 import math
 import os
@@ -29,26 +29,40 @@ os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.exobiology import ranking, rules, targets  # noqa: E402
+from edfinder_api.exobiology import cells, ranking, rules, sightings, targets  # noqa: E402
 from edfinder_api.rate_limits import rate_limit_exceeded_handler  # noqa: E402
 from edfinder_api.routers import exobiology as route  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from v3_spansh.contracts import macro_grid_key  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORDED_ANSWER = ROOT / "apps/web/cypress/fixtures/journeys/exobiology-near-eta-carinae.json"
+JOURNEYS = ROOT / "apps/web/cypress/fixtures/journeys"
+# The choice, the fixture file and the system each recorded answer is about.
+RECORDED_ANSWERS = {
+    "exobiology-near-eta-carinae.json": ("stratum-tectonicas", "spansh-system-dumps", real.ETA_CARINAE),
+    "exobiology-high-value.json": ("high-value", "spansh-species-sightings", real.STOCK_14),
+}
 STRATUM = rules.SPECIES["stratum-tectonicas"]
+ALONE, EVERYTHING = rules.CHOICES["stratum-tectonicas"].species, rules.CHOICES["high-value"].species
 NOW = real.RECORDED
 
 
 @pytest.fixture(scope="module")
 def found() -> targets.Found:
-    return real.found_near(STRATUM)
+    return real.found_near(ALONE)
+
+
+def planets_of(stops) -> dict[str, targets.Target]:
+    return {one.planet.name: one for stop in stops for one in stop.targets}
 
 
 @pytest.fixture(scope="module")
 def listed(found) -> dict[str, targets.Target]:
-    return {one.planet.name: one for one in targets.ranked(STRATUM, found, 30, NOW)}
+    return planets_of(targets.ranked(ALONE, found, 30, NOW))
+
+
+def stratum(target: targets.Target) -> rules.Likely:
+    return next(one.likely for one in target.finds if one.species is STRATUM)
 
 
 def planet(found: targets.Found, name: str) -> rules.Planet:
@@ -64,17 +78,17 @@ def judged(found: targets.Found, one: rules.Planet) -> rules.Likely | None:
 
 @pytest.mark.parametrize("name", ["A 5", "B 6", "B 7", "B 8"])
 def test_a_planet_whose_surface_map_lists_stratum_is_certain(listed, name):
-    one = listed[f"Bleia Eork XR-U c19-6 {name}"]
-    assert (one.likely.chance, one.likely.basis, one.likely.biological_signals) == (1.0, "genus_list", 5)
+    one = stratum(listed[f"Bleia Eork XR-U c19-6 {name}"])
+    assert (one.chance, one.basis, one.biological_signals) == (1.0, "genus_list", 5)
 
 
 def test_a_planet_where_players_logged_stratum_tectonicas_is_listed(listed):
     """The record's own landmarks name the species; the rules, which do not
     read them, say 99 in 100. Its star is class K; the companion that star
     goes round with is class G, which must not rule it out."""
-    one = listed["Bleia Eork XF-L d9-8 B 6"]
-    assert (one.likely.chance, one.likely.basis, one.likely.biological_signals) == (0.99, "signals", 2)
-    assert one.likely.star == rules.Star("fits", "K")
+    one = stratum(listed["Bleia Eork XF-L d9-8 B 6"])
+    assert (one.chance, one.basis, one.biological_signals) == (0.99, "signals", 2)
+    assert one.star == rules.Star("fits", "K")
 
 
 @pytest.mark.parametrize("name, star", [("Bleia Eork WF-L d9-9 A 1", "G"), ("Bleia Eork WF-L d9-9 A 2", "G"),
@@ -102,7 +116,7 @@ def test_too_heavy_to_have_been_measured_is_not_listed(found, listed):
                                           ("NGC 3324 Sector UU-F c11-2 1", 159.694839)])
 def test_a_planet_colder_than_165_k_is_never_given_a_chance(found, name, kelvin):
     """Even one with 3 biological signals (the second)."""
-    warm = real.found_near({**STRATUM, "min_temperature_k": 150.0})
+    warm = real.found_near([{**STRATUM, "min_temperature_k": 150.0}])
     one = planet(warm, name)
     assert one.temperature_k == pytest.approx(kelvin)
     assert judged(warm, one) is None
@@ -216,19 +230,38 @@ def test_damaged_parents_do_not_go_round_for_ever():
 # -- the bonus, the pay and the time ---------------------------------------------------
 
 
-def test_walked_on_is_one_input_and_unknown_until_there_is_a_record(found, listed):
+def test_walked_on_is_unknown_until_there_is_a_record_and_changes_only_its_planet(found, listed):
     assert {(one.walked.state, one.walked.seen_at) for one in listed.values()} == {("unknown", None)}
     name = "Bleia Eork XR-U c19-6 A 5"
     pk, seen = listed[name].planet.body_pk, NOW - timedelta(days=2)
     after = {}
     for state in ("yes", "no"):
-        ranked = targets.ranked(STRATUM, found, 30, NOW, {pk: ranking.Walked(state, seen)})
-        after[state] = next(one for one in ranked if one.planet.name == name)
+        now = planets_of(targets.ranked(ALONE, replace(found, walked={pk: ranking.Walked(state, seen)}), 30, NOW))
+        after[state] = now[name]
         assert after[state].walked == ranking.Walked(state, seen)
-        assert {one.walked.state for one in ranked if one.planet.name != name} == {"unknown"}
+        assert {one.walked.state for other, one in now.items() if other != name} == {"unknown"}
     # A walk lowers the chance; it does not end it.
-    assert (after["yes"].bonus.chance, after["no"].bonus.chance) == (0.5, 1.0)
-    assert after["yes"].worth.cr_per_hour < listed[name].worth.cr_per_hour < after["no"].worth.cr_per_hour
+    assert after["yes"].bonus.chance == 0.5 and after["no"].bonus.chance == pytest.approx(1, abs=0.001)
+    assert after["yes"].pay_cr < listed[name].pay_cr < after["no"].pay_cr
+
+
+@pytest.mark.parametrize("group, days, visited, chance", [
+    ("nothing_recent", 0, False, 1.0),
+    # Half of two years: half of the way to 20 of 58, for somebody was there.
+    ("nothing_recent", 365.25, False, 1 - 0.5 * 21 / 60 * 0.5), ("recent_upload", 365.25, False, 1 - 0.5 * 21 / 60 * 0.5),
+    ("recent_upload", 730.5, False, 1 - 21 / 60 * 0.5), ("recent_upload", 4000, False, 1 - 21 / 60 * 0.5),
+    ("signals", 730.5, False, 1 - 19 / 36 * 0.5),
+    # Mapped since it was seen free: no better than one with no record.
+    ("genus_list", 1, True, 1 - 8 / 13 * 0.5),
+    # A clock that is a little ahead makes nothing better than certain.
+    ("signals", -1, False, 1.0),
+])
+def test_seen_free_is_worth_less_the_older_it_is(group, days, visited, chance):
+    walked = ranking.Walked("no", NOW - timedelta(days=days), visited)
+    assert ranking.bonus(walked, group, NOW).chance == pytest.approx(chance)
+    # Never worse than knowing nothing at all of a planet somebody was near.
+    group = "recent_upload" if group == "nothing_recent" else group
+    assert ranking.bonus(walked, group, NOW).chance >= ranking.bonus(ranking.Walked(), group, NOW).chance - 1e-9
 
 
 @pytest.mark.parametrize("name, group, walked, of", [
@@ -248,16 +281,16 @@ def test_an_old_record_is_shown_but_not_ranked_by(found, listed):
     name = "Bleia Eork ZM-U c19-0 B 6"
     younger = [replace(one, updated_at=rules.ODYSSEY + timedelta(days=1), is_landable=True)
                if one.name == name else one for one in found.planets]
-    again = {one.planet.name: one for one in targets.ranked(STRATUM, replace(found, planets=younger), 30, NOW)}
-    assert listed[name].likely.landing == "old_record" and again[name].likely.landing == "yes"
-    assert again[name].worth == listed[name].worth
+    again = planets_of(targets.ranked(ALONE, replace(found, planets=younger), 30, NOW))
+    assert stratum(listed[name]).landing == "old_record" and stratum(again[name]).landing == "yes"
+    assert again[name].pay_cr == listed[name].pay_cr
 
 
 def test_the_pay_and_the_minutes_by_hand():
     """2 jumps, 9 planets, 99 in 100, an even chance of the bonus."""
-    worth = ranking.worth(19_010_800, 0.99, ranking.Bonus(0.5, "walked_on"), 2, 9)
-    assert worth.expected_cr == round(0.99 * 19_010_800 * 3)
-    assert worth.minutes == round(1.2 * 2 + 0.83 + 0.083 * 9 + 0.99 * 37.5, 1) == 41.1
+    assert ranking.pay(19_010_800, ranking.Bonus(0.5, "walked_on")) == 19_010_800 * 3
+    assert ranking.trip_minutes(2, 9) + ranking.landing_minutes(0.99) == pytest.approx(
+        1.2 * 2 + 0.83 + 0.083 * 9 + 0.99 * 37.5) == pytest.approx(41.102)
     assert ranking.with_bonus(19_010_800) == 95_054_000
 
 
@@ -267,13 +300,35 @@ def test_jumps(distance, reach, count):
 
 
 def test_the_order_is_credits_an_hour_and_a_longer_jump_range_never_costs(found, listed):
-    ranked = targets.ranked(STRATUM, found, 30, NOW)
-    rates = [one.worth.cr_per_hour for one in ranked]
-    assert len(ranked) == 41 and rates == sorted(rates, reverse=True)
-    further = {one.planet.name: one for one in targets.ranked(STRATUM, found, 80, NOW)}
-    assert all(further[name].jumps <= one.jumps for name, one in listed.items())
+    stops = targets.ranked(ALONE, found, 30, NOW)
+    rates = [round(one.cr_per_hour) for one in stops]
+    assert len(listed) == 41 and rates == sorted(rates, reverse=True)
+    further = {one.system.id64: one for one in targets.ranked(ALONE, found, 80, NOW)}
+    assert all(further[one.system.id64].jumps <= one.jumps for one in stops)
     assert {one.jumps for one in further.values()} == {1}
-    assert listed["Bleia Eork XR-U c19-6 A 5"].also_here == 3
+
+
+def test_planets_of_one_system_are_one_stop_and_share_the_way_there(found, listed):
+    stops = targets.ranked(ALONE, found, 30, NOW)
+    assert len({one.system.id64 for one in stops}) == len(stops) < len(listed)
+    stop = next(one for one in stops if one.system.name == "Bleia Eork XR-U c19-6")
+    assert {one.planet.name[len("Bleia Eork XR-U c19-6 "):] for one in stop.targets} == {"A 5", "B 6", "B 7", "B 8"}
+    # Four landings, each certain, and one trip: not four trips.
+    assert stop.pay_cr == pytest.approx(sum(one.pay_cr for one in stop.targets))
+    assert stop.minutes == pytest.approx(ranking.trip_minutes(stop.jumps, stop.planets_known) + 4 * 37.5)
+    alone = replace(found, planets=[one for one in found.planets if one.name == "Bleia Eork XR-U c19-6 A 5"])
+    single = targets.ranked(ALONE, alone, 30, NOW)[0]
+    assert stop.cr_per_hour > single.cr_per_hour
+
+
+def test_the_list_is_cut_between_stops(found, monkeypatch):
+    stops = targets.ranked(ALONE, found, 30, NOW)
+    for most in (1, 5, 12, 41):
+        monkeypatch.setattr(targets, "TARGETS_MAX", most)
+        kept = targets.listed(stops)
+        count = sum(len(one.targets) for one in kept)
+        assert kept == stops[:len(kept)] and (count <= most or len(kept) == 1)
+        assert len(kept) == len(stops) or count + len(stops[len(kept)].targets) > most
 
 
 def test_the_pressure_is_the_true_one(listed):
@@ -284,6 +339,269 @@ def test_the_pressure_is_the_true_one(listed):
     for name, one in listed.items():
         assert one.pressure_atm == pytest.approx(given[name], rel=1e-9), name
         assert 0 < one.pressure_atm <= 0.1, name
+
+
+# -- the other high-value species -----------------------------------------------------
+
+# Real planets on which players logged the species, as Spansh lists them
+# (tests/fixtures/exobiology/README.md).
+LOGGED = {
+    "cactoida-vermis": "NGC 3293 Sector AQ-X c1-3 D 2", "clypeus-speculumi": "NGC 3324 Sector MI-S d4-8 6 a",
+    "concha-biconcavis": "Graea Eork CA-E c0 4 a", "fonticulua-fluctus": "NGC 3324 Sector TJ-Q c5-3 1 e",
+    "fonticulua-segmentatus": "Blae Eork YS-Z b33-0 3 a", "fumerola-extremus": "Stock 14 Sector MS-T c3-0 1 d a",
+    "recepta-conditivus": "NGC 3324 Sector QP-L b22-1 BC 5", "recepta-deltahedronix": "Col 228 Sector UT-R d4-3 2 e a",
+    "tussock-stigmasis": "NGC 3293 Sector HC-U c3-2 10 e", "tussock-virgam": "Bleia Eork GY-S c20-2 A 1 a",
+}
+
+
+@pytest.fixture(scope="module")
+def everywhere() -> targets.Found:
+    """What is read for every species, in the systems of both files."""
+    near = real.found_near(EVERYTHING)
+    far = real.found_near(EVERYTHING, start=real.STOCK_14, radius_ly=100_000, name="spansh-species-sightings")
+    return targets.Found(systems_looked_at=0, searched_ly=0, systems={**near.systems, **far.systems},
+                         planets=[*near.planets, *far.planets], neighbours={**near.neighbours, **far.neighbours})
+
+
+def grows_on(one: rules.Planet) -> set[str]:
+    return {name for name, species in cells.SPECIES.items() if cells.home(species, one)}
+
+
+def test_each_species_can_grow_where_players_logged_it(everywhere):
+    assert set(LOGGED) == set(cells.SPECIES) and len(EVERYTHING) == 11
+    for species, name in LOGGED.items():
+        assert species in grows_on(planet(everywhere, name)), species
+
+
+COUNTS = {"cactoida-vermis": 4, "clypeus-speculumi": 1, "concha-biconcavis": 1, "fonticulua-fluctus": 1,
+          "fonticulua-segmentatus": 1, "fumerola-extremus": 2, "recepta-conditivus": 3, "recepta-deltahedronix": 3,
+          "tussock-stigmasis": 1, "tussock-virgam": 4}
+
+
+def test_which_species_can_grow_on_the_real_planets(everywhere):
+    """What the ranges say of every planet read. The same answers came from the
+    table's own checker (observed_match.py, which is not in the repository) on
+    these and on 2,000 more real planets."""
+    counts: dict[str, int] = {}
+    for one in everywhere.planets:
+        for species in grows_on(one):
+            counts[species] = counts.get(species, 0) + 1
+    assert counts == COUNTS
+
+
+@pytest.mark.parametrize("name, change", [
+    ("recepta-deltahedronix", {"sulphur_dioxide_pct": 1.0}), ("recepta-deltahedronix", {"sulphur_dioxide_pct": None}),
+    ("clypeus-speculumi", {"distance_from_arrival_ls": 2094.0}), ("clypeus-speculumi", {"distance_from_arrival_ls": None}),
+    ("fumerola-extremus", {"volcanism": "No volcanism"}), ("fumerola-extremus", {"volcanism": None}),
+    ("fumerola-extremus", {"volcanism": "Minor Water Geysers"}),
+    ("concha-biconcavis", {"volcanism": "Minor Water Geysers"}), ("concha-biconcavis", {"gravity_g": 0.28}),
+    ("concha-biconcavis", {"temperature_k": 53.1}), ("concha-biconcavis", {"gravity_g": None}),
+    ("concha-biconcavis", {"temperature_k": None}), ("concha-biconcavis", {"body_class": "Icy body"}),
+    ("concha-biconcavis", {"atmosphere": "Nitrogen"}), ("concha-biconcavis", {"atmosphere": "Thin Neon"}),
+    # The stored pressure is 101,325 times too small; this is what 0.01
+    # atmospheres looks like in the table, just outside the range.
+    ("concha-biconcavis", {"stored_pressure": 0.01 / 101_325}),
+])
+def test_one_thing_outside_the_range_rules_a_species_out(everywhere, name, change):
+    one = planet(everywhere, LOGGED[name])
+    assert name in grows_on(one) and name not in grows_on(replace(one, **change))
+
+
+def test_a_pressure_nobody_recorded_and_a_hot_thin_atmosphere_rule_nothing_out(everywhere):
+    one = planet(everywhere, LOGGED["tussock-stigmasis"])
+    assert "tussock-stigmasis" in grows_on(replace(one, stored_pressure=None))
+    assert "tussock-stigmasis" in grows_on(replace(one, atmosphere="Hot thin Sulphur dioxide"))
+
+
+def test_no_planet_a_species_can_grow_on_is_left_unread(everywhere):
+    """What PostgreSQL is asked for never leaves out a planet a species can
+    grow on (tests/helpers/exobiology_systems.py asks the same)."""
+    read = {one.body_pk for one in everywhere.planets}
+    for name in ("spansh-system-dumps", "spansh-species-sightings"):
+        for one in every_planet(name):
+            if (one.is_landable or one.updated_at < rules.ODYSSEY) and grows_on(one):
+                assert one.body_pk in read, one.name
+
+
+def every_planet(name: str) -> list[rules.Planet]:
+    """Every planet with a thin atmosphere, in no window at all."""
+    wide = [{"grows": [{"atmosphere": gas, "body_classes": [kind], "gravity_g": [0, 99], "temperature_k": [0, 9999],
+                        "volcanism": ["none", "any"]}
+                       for gas in ("Ammonia", "Argon", "Carbon dioxide", "Methane", "Neon", "Neon-rich", "Nitrogen",
+                                   "Oxygen", "Sulphur dioxide", "Water")
+                       for kind in ("High metal content world", "Rocky body", "Rocky Ice world", "Icy body")]}]
+    start = next(iter(real.records(name)))
+    return list(real.found_near(wide, start=start, radius_ly=100_000, name=name).planets)
+
+
+def on(one: rules.Planet, species: str = "concha-biconcavis", **change) -> rules.Likely | None:
+    return rules.can_grow(cells.SPECIES[species], replace(one, **change))
+
+
+def test_what_is_known_of_a_species_without_a_measured_chance(everywhere):
+    """Logged there, or its genus on a map: there. Life counted: possible.
+    None: no. And never a chance."""
+    one = replace(planet(everywhere, LOGGED["concha-biconcavis"]), signals={}, signals_at=None, genera=frozenset())
+    day = NOW - timedelta(days=1)
+    counted = {"signals": {"Biological": 2}, "signals_at": day}
+    answers = {
+        "not_counted": on(one), "signals": on(one, **counted),
+        "genus_list": on(one, **counted, genera=frozenset({"Concha", "Bacterium"})),
+        "seen": on(one, seen={"Conchas_04_Ytterbium": day}),
+    }
+    for basis, likely in answers.items():
+        assert (likely.basis, likely.chance, likely.sightings) == (basis, None, 1032)
+        assert likely.known is (basis in ("genus_list", "seen"))
+    assert answers["seen"].seen_at == day
+    assert on(one, signals={"Biological": 0, "Geological": 3}, signals_at=day) is None
+    assert on(one, **counted, genera=frozenset({"Bacterium"})) is None
+    # Another Concha was logged there, and a planet has one of a genus.
+    assert on(one, **counted, genera=frozenset({"Concha"}), seen={"Conchas_01_K": day}) is None
+    # Something else was logged: that says nothing about it.
+    assert on(one, seen={"Bacterial_04_K": day}).basis == "not_counted"
+    assert on(one, is_landable=False) is None
+
+
+def test_a_planet_where_several_can_grow(everywhere):
+    """The planet where both Cactoida Vermis and Tussock Virgam can grow, and
+    Recepta's two species where both can."""
+    def finds(name: str, **change):
+        one = replace(planet(everywhere, name), genera=frozenset(), **change)
+        stops = targets.ranked(EVERYTHING, replace(everywhere, planets=[one]), 30, NOW)
+        target = stops[0].targets[0]
+        assert stops[0].evidence == target.evidence
+        return target, {find.species["name"]: find.counted for find in target.finds}
+
+    two = "Bleia Eork GY-S c20-2 A 1 a"
+    # Nothing is known: only the best paid counts.
+    target, counted = finds(two, signals={"Biological": 1}, signals_at=NOW)
+    assert counted == {"Cactoida Vermis": True, "Tussock Virgam": False} and target.evidence == "possible"
+    assert target.pay_cr == pytest.approx(ranking.pay(16_202_800, target.bonus))
+    # One was logged: it alone counts, though the other pays more.
+    target, counted = finds(two, signals={}, signals_at=None, seen={"Tussocks_14_F": NOW})
+    assert counted == {"Tussock Virgam": True, "Cactoida Vermis": False} and target.evidence == "known"
+    assert target.pay_cr == pytest.approx(ranking.pay(14_313_700, target.bonus))
+    # Both were: both count, and it takes twice as long.
+    target, counted = finds(two, seen={"Tussocks_14_F": NOW, "Cactoid_03_F": NOW})
+    assert set(counted.values()) == {True} and target.landing_minutes == 75
+    assert target.pay_cr == pytest.approx(ranking.pay(16_202_800 + 14_313_700, target.bonus))
+    # A map that lists Recepta means one Recepta, not two, and the cheaper one
+    # to be careful: on this real planet players logged Conditivus.
+    one = planet(everywhere, LOGGED["recepta-conditivus"])
+    assert one.genera == {"Recepta", "Bacterium"} and "recepta-deltahedronix" in grows_on(one)
+    target = targets.ranked(EVERYTHING, replace(everywhere, planets=[one]), 30, NOW)[0].targets[0]
+    counting = [find.species["name"] for find in target.finds if find.counted]
+    assert counting == ["Recepta Conditivus"] and target.landing_minutes == 37.5
+
+
+def test_what_is_known_comes_before_what_only_can_grow(everywhere):
+    # Two planets as they were before anyone counted their life.
+    uncounted = {LOGGED["concha-biconcavis"], LOGGED["fumerola-extremus"]}
+    planets = [replace(one, signals={}, signals_at=None, genera=frozenset()) if one.name in uncounted else one
+               for one in everywhere.planets]
+    stops = targets.ranked(EVERYTHING, replace(everywhere, planets=planets), 30, NOW)
+    order = [("known", "possible", "not_counted").index(one.evidence) for one in stops]
+    assert order == sorted(order) and set(order) == {0, 1, 2}
+    for kind in {one.evidence for one in stops}:
+        rates = [round(one.cr_per_hour) for one in stops if one.evidence == kind]
+        assert rates == sorted(rates, reverse=True)
+    for stop in stops:
+        counting = [one for one in stop.targets if one.evidence == stop.evidence]
+        assert stop.pay_cr == pytest.approx(sum(one.pay_cr for one in counting))
+        assert stop.targets[:len(counting)] == counting
+        for one in stop.targets:
+            for find in one.finds:
+                assert (find.likely.chance is None) is (find.species is not STRATUM)
+
+
+# -- what the listener has seen --------------------------------------------------------
+
+MAPPED = "Bleia Eork XR-U c19-6 A 5"
+LONG_AGO = "Bleia Eork ZM-U c19-0 B 6"
+
+
+def told(found: targets.Found, name: str, **rows) -> targets.Target:
+    """The planet's target once these rows about it are in the listener's
+    tables."""
+    one = planet(found, name)
+    where = {"system_id64": one.system_id64, "body_id": one.frontier_body_id, "body_name": one.name}
+    kept = sightings.Sightings(**{table: [{**where, **row} for row in given] for table, given in rows.items()})
+    planets, walked = sightings.apply(found.planets, kept)
+    return planets_of(targets.ranked(ALONE, replace(found, planets=planets, walked=walked), 30, NOW)).get(name)
+
+
+def flag(walked, first=None, free=None) -> dict:
+    return {"walked": walked, "first_seen_walked_at": first, "last_seen_free_at": free}
+
+
+def life(count, when, origin="system_scan", genera=None) -> dict:
+    return {"biological_count": count, "origin": origin, "genera": genera, "source_record_ts": when}
+
+
+def test_nothing_seen_changes_nothing(found):
+    assert sightings.apply(found.planets, sightings.Sightings()) == (list(found.planets), {})
+
+
+def test_walked_on_or_free_as_the_listener_says(found, listed):
+    day = NOW - timedelta(days=1)
+    walked = told(found, MAPPED, flags=[flag(True, first=day, free=day - timedelta(days=9))])
+    assert (walked.walked, walked.bonus.chance) == (ranking.Walked("yes", day), 0.5)
+    free = told(found, MAPPED, flags=[flag(False, free=day)])
+    assert free.walked == ranking.Walked("no", day) and free.bonus.chance > 0.99
+    # An app that does not say is not a "no".
+    said_nothing = told(found, MAPPED, flags=[flag(None)])
+    assert said_nothing.walked == ranking.Walked() and said_nothing.bonus == listed[MAPPED].bonus
+
+
+def test_a_map_or_a_find_after_it_was_seen_free_takes_the_certainty_away(found, listed):
+    free, later = NOW - timedelta(days=5), NOW - timedelta(days=4)
+    for rows in ({"life": [life(5, later, "surface_map", ["Stratum"])]},
+                 {"seen": [{"species_code": "Stratum_07_K", "source_record_ts": later}]}):
+        since = told(found, MAPPED, flags=[flag(False, free=free)], **rows)
+        assert since.walked.visited_since and since.bonus.chance == pytest.approx(listed[MAPPED].bonus.chance)
+    # A count from the system scan is made from far away.
+    scan = told(found, MAPPED, flags=[flag(False, free=free)], life=[life(5, later)])
+    assert not scan.walked.visited_since
+
+
+def test_a_planet_the_listener_kept_can_be_landed_on(found, listed):
+    """It keeps only those; the galaxy's record of this one is too old to
+    know."""
+    assert stratum(listed[LONG_AGO]).landing == "old_record"
+    assert stratum(told(found, LONG_AGO, flags=[flag(False, free=NOW)])).landing == "yes"
+
+
+def test_the_newest_count_and_the_newest_map_are_used(found, listed):
+    assert stratum(listed[LONG_AGO]).basis == "gravity"
+    two = stratum(told(found, LONG_AGO, life=[life(1, NOW - timedelta(days=3)), life(2, NOW)]))
+    assert (two.chance, two.basis, two.biological_signals) == (0.99, "signals", 2)
+    # The game's own names for the genera; a map without Stratum ends it.
+    names = ["Bacterial", "Stratum"]
+    assert stratum(told(found, LONG_AGO, life=[life(2, NOW, "surface_map", names)])).basis == "genus_list"
+    assert told(found, LONG_AGO, life=[life(1, NOW, "surface_map", ["Bacterial"])]) is None
+    # One older than the galaxy's own record adds nothing.
+    old = planet(found, MAPPED).signals_at - timedelta(days=1)
+    assert told(found, MAPPED, life=[life(1, old, "surface_map", ["Bacterial"])]) == listed[MAPPED]
+
+
+def test_a_logged_stratum_tectonicas_is_there_and_somebody_was(found, listed):
+    seen = told(found, LONG_AGO, seen=[{"species_code": "Stratum_07_K", "source_record_ts": NOW}])
+    assert (stratum(seen).chance, stratum(seen).basis, stratum(seen).seen_at) == (1.0, "seen", NOW)
+    assert seen.bonus.basis == "genus_list" and seen.bonus.chance < listed[LONG_AGO].bonus.chance
+    # Some apps give the planet's name and not its number.
+    unnumbered = told(found, LONG_AGO, seen=[{"species_code": "Stratum_07_K", "source_record_ts": NOW,
+                                              "body_id": None}])
+    assert unnumbered == seen
+    # Another species logged there says nothing about Stratum.
+    other = told(found, LONG_AGO, seen=[{"species_code": "Bacterial_04_K", "source_record_ts": NOW}])
+    assert stratum(other) == stratum(listed[LONG_AGO])
+
+
+def test_what_was_seen_wins_over_the_star_and_the_weight(found):
+    """Under a class G star, where it is almost never found."""
+    name = "Bleia Eork WF-L d9-9 A 1"
+    seen = stratum(told(found, name, seen=[{"species_code": "Stratum_07_G", "source_record_ts": NOW}]))
+    assert (seen.basis, seen.star.state) == ("seen", "blocked")
 
 
 def test_every_rule_and_number_says_where_it_is_from():
@@ -303,6 +621,14 @@ def test_every_rule_and_number_says_where_it_is_from():
         for key in ("value", "body_classes", "min_temperature", "star", "chance_if_genus_listed",
                     "chance_by_signals", "chance_by_gravity"):
             assert f"{key}_source" in one
+    assert {"grows_source", "value_source", "code_source", "sample_spacing_source"} <= set(cells.TABLE)
+    for one in cells.SPECIES.values():
+        assert one["grows"] and one["name"].startswith(one["genus"]) and one["species_code"].startswith(one["genus_code"])
+        for cell in one["grows"]:
+            assert cell["sightings"] >= 5
+            for span in ("gravity_g", "temperature_k", "pressure_atm"):
+                low, high = cell[span]
+                assert 0 <= low < high
 
 
 # -- the cells ------------------------------------------------------------------------
@@ -373,8 +699,8 @@ def site(monkeypatch, found):
     asked = []
 
     async def read(_, schema, species, centre, radius_ly, account_id):
-        asked.append((schema, species["id"], centre, radius_ly, account_id))
-        return found
+        asked.append((schema, [one["id"] for one in species], centre, radius_ly, account_id))
+        return found if len(species) == 1 else real.found_near(species)
 
     monkeypatch.setattr(route, "get_request_user", who_is_asking)
     monkeypatch.setattr(route, "current_generation_schema", the_galaxy)
@@ -406,21 +732,37 @@ def test_the_answer(site, listed):
     response = site(**ASKED)
     assert response.status_code == 200
     answer = response.json()
-    assert site.asked == [("v3_gen_test", "stratum-tectonicas", (1.0, 2.0, 3.0), 60, MEMBER)]
+    assert site.asked == [("v3_gen_test", ["stratum-tectonicas"], (1.0, 2.0, 3.0), 60, MEMBER)]
     assert answer["start"] == {"id64": str(real.ETA_CARINAE), "name": "Eta Carinae"}
-    assert (answer["total"], len(answer["targets"]), answer["systems_looked_at"]) == (41, 41, 33)
-    assert [one["rank"] for one in answer["targets"]] == list(range(1, 42))
-    assert {one["body_name"] for one in answer["targets"]} == set(listed)
-    for one in answer["targets"]:
-        assert one["walked"] == {"state": "unknown", "seen_at": None}
-        assert isinstance(one["system"]["id64"], str) and isinstance(one["body_id"], str)
-    assert answer["species"]["value_with_bonus_cr"] == 5 * answer["species"]["value_cr"] == 95_054_000
+    stops = answer["stops"]
+    assert (answer["total"], answer["total_stops"], answer["systems_looked_at"]) == (41, len(stops), 33)
+    assert [one["rank"] for one in stops] == list(range(1, len(stops) + 1))
+    assert all(isinstance(one["system"]["id64"], str) for one in stops)
+    planets = [one for stop in stops for one in stop["targets"]]
+    assert len(planets) == 41 and {one["body_name"] for one in planets} == set(listed)
+    for one in planets:
+        assert one["walked"] == {"state": "unknown", "seen_at": None, "visited_since": False}
+        assert isinstance(one["body_id"], str) and len(one["finds"]) == 1
+    assert answer["walks_recorded"] is False
+    species, = answer["looking_for"]["species"]
+    assert species["value_with_bonus_cr"] == 5 * species["value_cr"] == 95_054_000
+
+
+def test_all_the_high_value_species_are_one_more_choice(site):
+    answer = site(**ASKED, species="high-value").json()
+    assert site.asked[0][1] == list(rules.SPECIES)
+    assert answer["looking_for"]["name"] == "All high-value species" and answer["total"] > 41
+    finds = [find for stop in answer["stops"] for one in stop["targets"] for find in one["finds"]]
+    assert {find["name"] for find in finds if find["chance"] is not None} == {"Stratum Tectonicas"}
+    assert len({find["name"] for find in finds}) > 1
+    assert site(**ASKED, species="stratum-cucumisis").status_code == 422
 
 
 def test_the_list_is_cut_and_says_how_many_there_are(site, monkeypatch):
     monkeypatch.setattr(targets, "TARGETS_MAX", 5)
     answer = site(**ASKED).json()
-    assert (answer["total"], len(answer["targets"])) == (41, 5)
+    assert answer["total"] == 41 and answer["total_stops"] > len(answer["stops"])
+    assert sum(len(one["targets"]) for one in answer["stops"]) <= 5
 
 
 def test_only_members_and_nothing_is_read_for_anyone_else(site):
@@ -468,20 +810,25 @@ def test_the_limits_are_the_ones_the_project_rules_state():
         assert said in text, said
 
 
-def test_the_browser_journeys_answer_is_this_codes_own():
-    """The Cypress journey plays an answer recorded from these real systems
-    by this code; it must stay what the code answers.
-    To record it again:
+@pytest.mark.parametrize("file", RECORDED_ANSWERS)
+def test_the_browser_journeys_answers_are_this_codes_own(file):
+    """The Cypress journeys play answers recorded from these real systems by
+    this code; they must stay what the code answers.
+    To record them again:
     PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_exobiology"""
-    assert json.loads(RECORDED_ANSWER.read_text(encoding="utf-8")) == recorded()
+    assert json.loads((JOURNEYS / file).read_text(encoding="utf-8")) == recorded(file)
 
 
-def recorded() -> dict:
-    """Within 50 ly, as the page asks unless told otherwise."""
-    found = real.found_near(STRATUM, radius_ly=50)
-    return route.answer(STRATUM, route.ExobiologyPlace(id64=str(real.ETA_CARINAE), name="Eta Carinae"),
-                        50, 30, found, datetime(2026, 12, 22, 2, 0, tzinfo=timezone.utc)).model_dump(mode="json")
+def recorded(file: str) -> dict:
+    """Within 50 ly, as the page asks unless told otherwise, with no table of
+    the listener's there."""
+    choice, dumps, start = RECORDED_ANSWERS[file]
+    chosen = rules.CHOICES[choice]
+    found = real.found_near(chosen.species, start=start, radius_ly=50, name=dumps)
+    return route.answer(chosen, route.ExobiologyPlace(id64=str(start), name=real.records(dumps)[start]["name"]),
+                        50, 30, found, NOW).model_dump(mode="json")
 
 
 if __name__ == "__main__":
-    RECORDED_ANSWER.write_text(json.dumps(recorded(), indent=2) + "\n", encoding="utf-8")
+    for file_ in RECORDED_ANSWERS:
+        (JOURNEYS / file_).write_text(json.dumps(recorded(file_), indent=2) + "\n", encoding="utf-8")
