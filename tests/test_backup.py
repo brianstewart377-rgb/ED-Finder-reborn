@@ -248,8 +248,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 118
-    assert "DONE:" in said and "118 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 121
+    assert "DONE:" in said and "121 tables" in said
 
     # Bring it back into an empty database, and count.
     live = row_counts(kit.galaxy.conninfo)
@@ -257,8 +257,9 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # until 031 added the two of Find's facts for each system, 112 until 034
     # added the nine of Haul, 121 until 036 dropped Ratings V4's seven, 116
     # until 040 added the one that holds each commander's hold size, 117 until
-    # 041 added the builds a member has removed from their Haul list.
-    assert len(live) == 118
+    # 041 added the builds a member has removed from their Haul list, 118 until
+    # 042 added the listener's three about planets.
+    assert len(live) == 121
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -353,7 +354,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     (name,) = kit.names("small")
     assert tool.SMALL_NAME.match(name)
     folder = kit.directory / "small" / name
-    assert sorted(item.name for item in folder.iterdir()) == ["about.json", "settings.tar.gz", "users.dump"]
+    assert sorted(item.name for item in folder.iterdir()) == [
+        "about.json", "settings.tar.gz", "sightings.dump", "users.dump"]
     about = json.loads((folder / "about.json").read_text())
     # The tables of the two schemas: 26 until migration 034 added the plugin
     # keys and Haul's four private tables, 037 added the claimed systems,
@@ -361,6 +363,10 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     # removed from their list.
     assert about["tables"] == 35 and about["schemas"] == ["v3_identity", "v3_private"]
     assert "35 tables" in said
+    # What the listener has gathered: the station sightings and, since 042, the
+    # three about planets. The fifth table there is filled by migration 030.
+    assert about["sightings_tables"] == 4 and about["sightings_schemas"] == ["v3_observe"]
+    assert "4 of sightings" in said
 
     # The settings come back byte for byte, in a file only its owner can read.
     assert stat.S_IMODE((folder / "settings.tar.gz").stat().st_mode) == 0o600
@@ -394,6 +400,60 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
                            "--data-only", "--exit-on-error", stdin=handle)
     assert done.returncode == 0, done.stderr.decode()[-500:]
     assert live.execute("SELECT * FROM v3_identity.role ORDER BY 1").fetchall() == roles
+
+
+def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
+    """It can only be gathered as it happens, so it is in the nightly backup.
+    It is brought back into a database that has every table, as the README
+    says, the rows of migration 030's own table among them."""
+    conninfo = kit.galaxy.conninfo
+    body = ("INSERT INTO v3_observe.body_flag_sighting (system_id64, body_id, walked, source_record_ts, observed_at) "
+            "VALUES (%s, 1, true, now(), now())")
+    with psycopg.connect(conninfo) as live:
+        for system in (11, 12):
+            live.execute(body, (system,))
+        live.execute("INSERT INTO v3_observe.codex_sighting (system_id64, body_id, origin, species_code, "
+                     "source_record_ts, observed_at) VALUES (11, 1, 'sampled', 'Stratum_07_K', now(), now())")
+        live.execute("INSERT INTO v3_observe.body_signal_sighting (system_id64, body_id, origin, biological_count, "
+                     "genera, source_record_ts, observed_at) VALUES (11, 1, 'surface_map', 1, '{Stratum}', now(), now())")
+    before = {name: rows for name, rows in row_counts(conninfo).items() if name.startswith("v3_observe.")}
+    assert before["v3_observe.body_flag_sighting"] >= 2 and len(before) == 5
+    code, said = kit.run("small", capsys)
+    assert code == 0, said
+    (name,) = kit.names("small")
+
+    fresh = "backup_restore_" + uuid4().hex
+    migrations = Path(__file__).resolve().parents[1] / "sql" / "v3" / "migrations"
+    with psycopg.connect(DSN, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(fresh)))
+        try:
+            target = make_conninfo(DSN, dbname=fresh)
+            with psycopg.connect(target, autocommit=True) as empty:
+                for number in ("001", "030", "042"):
+                    (path,) = migrations.glob(number + "_*.sql")
+                    empty.execute(path.read_text(encoding="utf-8"))
+            with open(kit.directory / "small" / name / "sightings.dump", "rb") as handle:
+                done = kit.program("pg_restore", "-U", kit.settings["user"], "-d", fresh,
+                                   "--data-only", "--exit-on-error", stdin=handle)
+            assert done.returncode == 0, done.stderr.decode()[-500:]
+            after = {name: rows for name, rows in row_counts(target).items() if name.startswith("v3_observe.")}
+            assert after == before
+        finally:
+            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(fresh)))
+
+
+def test_a_sightings_schema_that_is_not_there_is_said_and_can_be_switched_off(kit, capsys, monkeypatch):
+    monkeypatch.setenv("EDFINDER_BACKUP_SIGHTINGS_SCHEMAS", "v3_gone")
+    code, said = kit.run("small", capsys)
+    assert code == 1 and "pg_dump stopped with an error" in said and "v3_gone" in said
+    assert kit.names("small") == []
+    code, said = kit.run("check", capsys)
+    assert code == 1 and "the database has no tables in v3_gone" in said
+    monkeypatch.setenv("EDFINDER_BACKUP_SIGHTINGS_SCHEMAS", "")
+    code, said = kit.run("small", capsys)
+    assert code == 0, said
+    (name,) = kit.names("small")
+    assert not (kit.directory / "small" / name / "sightings.dump").exists()
 
 
 def test_the_default_settings_to_copy_hold_no_password_or_key():
@@ -660,6 +720,7 @@ def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
     assert "The small backup: 35 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "And in it, what the listener has gathered: 4 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)
     assert code == 0 and said.count("none yet") == 2

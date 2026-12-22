@@ -1,6 +1,6 @@
-# Back up what cannot be made again: everything users have written, and this
-# machine's settings files (deploy/backup.py small). A few megabytes and a
-# minute. Started every night by edfinder-backup-small.timer.
+# Back up what cannot be made again: everything users have written, what the
+# EDDN listener has gathered, and this machine's settings files
+# (deploy/backup.py small). Started every night by edfinder-backup-small.timer.
 [Unit]
 Description=ED-Finder: back up what users have written, and the settings
 After=docker.service

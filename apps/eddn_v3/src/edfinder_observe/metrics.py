@@ -5,6 +5,11 @@ the last-successful-flush timestamp only moves on a successful flush, a failed
 flush is counted and never advances it, and the consecutive-failure count
 resets on the next success. /healthz turns unhealthy while any flush failure
 is outstanding or the relay has been silent for longer than the stale window.
+
+The sightings of planets (body_recorder) are counted apart and never change
+/healthz's verdict: an unhealthy listener is restarted, and that would take
+the station sightings down with them. /healthz says how they are on a second
+line instead, which deploy/eddn_check.py reads and reports.
 """
 from __future__ import annotations
 
@@ -21,6 +26,19 @@ REJECT_REASONS = (
     'invalid_body', 'invalid_distance', 'invalid_header', 'invalid_source',
     'invalid_source_fields', 'incomplete_state', 'other',
 )
+BODY_EVENTS = ('Scan', 'SAASignalsFound', 'FSSBodySignals', 'CodexEntry', 'ScanOrganic')
+BODY_SKIP_REASONS = ('legacy', 'not_a_planet', 'not_landable', 'no_atmosphere', 'no_flags',
+                     'no_life', 'not_life', 'unreliable_sample')
+BODY_REJECT_REASONS = (
+    'invalid_timestamp', 'invalid_system_id64', 'invalid_body', 'invalid_header',
+    'invalid_flag', 'invalid_scan_type', 'invalid_signals', 'invalid_species', 'invalid_position',
+    'other',
+)
+BODY_LOST_REASONS = ('no_tables', 'buffer_full', 'refused', 'stopped')
+BODY_TABLES = ('body_flag_sighting', 'body_signal_sighting', 'codex_sighting')
+# Planet sightings that have waited this long with no write even tried: the
+# thread that saves them is no longer running.
+BODY_STUCK_SECONDS = 900.0
 
 
 class Metrics:
@@ -45,6 +63,20 @@ class Metrics:
         self.last_message_received_at = 0.0
         self.last_flush_attempt_at = 0.0
         self.last_successful_flush_at = 0.0
+        self.body_messages_total = dict.fromkeys(BODY_EVENTS, 0)
+        self.body_skipped_total = dict.fromkeys(BODY_SKIP_REASONS, 0)
+        self.body_rejected_total = dict.fromkeys(BODY_REJECT_REASONS, 0)
+        self.body_lost_total = dict.fromkeys(BODY_LOST_REASONS, 0)
+        self.body_walked_flags_total = {'true': 0, 'false': 0, 'missing': 0}
+        self.body_rows_total = dict.fromkeys(BODY_TABLES, 0)
+        self.body_repeated_total = 0
+        self.body_walked_contradicted_total = 0
+        self.body_buffered_rows = 0
+        self.body_flush_failures_total = 0
+        self.body_consecutive_flush_failures = 0
+        self.body_no_tables = False
+        self.body_last_flush_attempt_at = 0.0
+        self.body_last_successful_flush_at = 0.0
 
     # -- recording ---------------------------------------------------------
 
@@ -96,7 +128,84 @@ class Metrics:
             self.consecutive_flush_failures += 1
             return self.consecutive_flush_failures
 
+    # -- recording what is said about planets ------------------------------
+
+    def body_message(self, event: str) -> None:
+        with self._lock:
+            self.body_messages_total[event] += 1
+
+    def body_skipped(self, reason: str) -> None:
+        with self._lock:
+            self.body_skipped_total[reason] += 1
+
+    def body_rejected(self, reason: str) -> None:
+        with self._lock:
+            key = reason if reason in self.body_rejected_total else 'other'
+            self.body_rejected_total[key] += 1
+
+    def body_walked_flag(self, walked: bool | None) -> None:
+        with self._lock:
+            self.body_walked_flags_total[
+                'missing' if walked is None else 'true' if walked else 'false'] += 1
+
+    def body_waiting(self, rows: int) -> None:
+        with self._lock:
+            self.body_buffered_rows = rows
+
+    def body_lost(self, reason: str, rows: int) -> None:
+        with self._lock:
+            self.body_lost_total[reason] += rows
+
+    def body_flush_attempt(self) -> None:
+        with self._lock:
+            self.body_last_flush_attempt_at = self._clock()
+
+    def body_tables_missing(self, rows: int) -> None:
+        with self._lock:
+            self.body_no_tables = True
+            self.body_consecutive_flush_failures = 0
+            self.body_lost_total['no_tables'] += rows
+
+    def body_flush_failure(self, consecutive: int) -> None:
+        with self._lock:
+            self.body_flush_failures_total += 1
+            self.body_consecutive_flush_failures = consecutive
+
+    def body_flush_success(self, result) -> None:
+        with self._lock:
+            self.body_rows_total['body_flag_sighting'] += result.flags_written
+            self.body_rows_total['body_signal_sighting'] += result.signals_written
+            self.body_rows_total['codex_sighting'] += result.species_written
+            self.body_repeated_total += result.repeated
+            self.body_walked_contradicted_total += result.walked_contradicted
+            self.body_no_tables = False
+            self.body_consecutive_flush_failures = 0
+            self.body_last_successful_flush_at = self._clock()
+
     # -- reading -----------------------------------------------------------
+
+    def planets(self) -> str:
+        """How the planet sightings are, in one line of counts since the start."""
+        with self._lock:
+            now = self._clock()
+            lost = sum(self.body_lost_total.values())
+            tried = self.body_last_flush_attempt_at or self.started_at
+            if self.body_consecutive_flush_failures:
+                state = f'FAILING ({self.body_consecutive_flush_failures} failed writes in a row)'
+            elif self.body_buffered_rows and now - tried > BODY_STUCK_SECONDS:
+                state = 'FAILING (nothing has tried to save them for over 15 minutes)'
+            elif self.body_no_tables:
+                state = 'waiting for migration 042'
+            elif self.body_last_successful_flush_at:
+                state = f'recording, last saved {now - self.body_last_successful_flush_at:.0f} s ago'
+            else:
+                state = 'nothing to save yet'
+            rows, walked = self.body_rows_total, self.body_walked_flags_total
+            return (f'planets: {state}. Since the start: {rows["body_flag_sighting"]} flag, '
+                    f'{rows["body_signal_sighting"]} life-signal and {rows["codex_sighting"]} species '
+                    f'rows added; {lost} sightings lost or left out; {self.body_buffered_rows} waiting. '
+                    f'Scans kept said walked {walked["true"]}, not walked {walked["false"]}, '
+                    f'nothing {walked["missing"]}.')
 
     def health(self, stale_seconds: float) -> tuple[bool, str]:
         with self._lock:
@@ -155,6 +264,37 @@ class Metrics:
                  'Unix time a non-empty flush last started (0 = never).', self.last_flush_attempt_at)
             emit(p + 'last_successful_flush_timestamp_seconds', 'gauge',
                  'Unix time of the last successful flush (0 = never).', self.last_successful_flush_at)
+            for event, value in self.body_messages_total.items():
+                emit(p + 'body_messages_total', 'counter', 'Messages about planets received.',
+                     value, f'{{event="{event}"}}')
+            for reason, value in self.body_skipped_total.items():
+                emit(p + 'body_messages_skipped_total', 'counter',
+                     'Messages about planets ignored by design.', value, f'{{reason="{reason}"}}')
+            for reason, value in self.body_rejected_total.items():
+                emit(p + 'body_messages_rejected_total', 'counter',
+                     'Messages about planets failing validation.', value, f'{{reason="{reason}"}}')
+            for said, value in self.body_walked_flags_total.items():
+                emit(p + 'body_scans_kept_total', 'counter',
+                     'Scans of landable planets with an atmosphere, by what they said of footfall.',
+                     value, f'{{walked="{said}"}}')
+            for table, value in self.body_rows_total.items():
+                emit(p + 'body_rows_inserted_total', 'counter', 'Rows written about planets.',
+                     value, f'{{table="{table}"}}')
+            emit(p + 'body_repeated_total', 'counter', 'Planet sightings that said nothing new.',
+                 self.body_repeated_total)
+            emit(p + 'body_walked_contradicted_total', 'counter',
+                 'Scans saying "not walked" of a planet known to be walked on (not kept).',
+                 self.body_walked_contradicted_total)
+            for reason, value in self.body_lost_total.items():
+                emit(p + 'body_lost_total', 'counter', 'Planet sightings not saved.',
+                     value, f'{{reason="{reason}"}}')
+            emit(p + 'body_buffer_rows', 'gauge', 'Planet sightings waiting to be saved.',
+                 self.body_buffered_rows)
+            emit(p + 'body_flush_failures_total', 'counter', 'Failed writes of planet sightings.',
+                 self.body_flush_failures_total)
+            emit(p + 'body_last_successful_flush_timestamp_seconds', 'gauge',
+                 'Unix time planet sightings were last saved (0 = never).',
+                 self.body_last_successful_flush_at)
             return '\n'.join(lines) + '\n'
 
 
@@ -169,7 +309,7 @@ def serve_metrics(metrics: Metrics, host: str, port: int,
                 content_type = 'text/plain; version=0.0.4; charset=utf-8'
             elif self.path == '/healthz':
                 healthy, reason = metrics.health(stale_seconds)
-                status, body = (200 if healthy else 503), reason + '\n'
+                status, body = (200 if healthy else 503), f'{reason}\n{metrics.planets()}\n'
                 content_type = 'text/plain; charset=utf-8'
             else:
                 status, body, content_type = 404, 'not found\n', 'text/plain; charset=utf-8'

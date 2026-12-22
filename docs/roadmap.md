@@ -1012,6 +1012,26 @@ Raven's code, catalogue or numbers.
 | S4 | Stat floors, such as "security at least medium" | To do |
 | S5 | The solver on the Plan page. Decided on 9 December: its main control is a slider from the cheapest layout to the strongest, not a hauling budget, with a switch to fill every free slot. Each stop leads with its number of builds and what it adds, then trips and carrier loads; tonnes are the smaller figure. (a) The solver works out that range from one request. (b) A route the page can call. (c) The slider on the page | (a) Built 9 December (`stops.py`, and `stops` on the command line). One request gives the stops, least cargo first: the cheapest layout that gives every port the market asked for; the strongest there is, with the least cargo that builds it; and the layouts between, at eight rates of cargo for strength. With the fill switch every stop uses every slot that can be used. Where a market cannot be reached, every stop comes as near it as a layout can, and says so. A stop that saves under a hundredth of the cargo of the next stronger one is left out, and the range says how many were: the owner's first range on the Pi was two layouts of 90 builds, 241 t apart in 255,918 t, which is no choice. Plan's engine confirms every stop. On the machine it was built on, the range for either real test system takes one to two seconds. (b) Built 9 December: `POST /api/v1/plan/propose` takes the plan the page sends to be checked, the market wanted at each port, and the switches for fill, keeping the member's planned sites, and predicted ground slots. It is the one thing the site works out when it is asked, so: only a signed-in member may ask; one range at a time; 20 seconds for the whole range (`PLAN_SOLVER_SECONDS`; 0 turns it off) on one processor thread; off the web server's own loop; and the solver is loaded on first use, not when the API starts. The answer says how long the range took, which is the speed trial (S0) wherever the site runs. (c) Built 9 December: the pane "Have Plan propose builds", between the port economies and the cargo. A member chooses a body's port and what it should sell first and second, for as many ports as wanted; presses the button; and gets the layouts as a table and a slider, which opens at the strongest. Each stop gives its number of builds, each asked-about port's economies, trips at the hold of the member's ship as Haul knows it, carrier loads, and tonnes; then its steps in build order, each with what it adds. Weak links are made plain, because a weak link is 5% whatever is built: each economy says how much of its figure they give, and a layout says how many of its builds add to the asked-about ports only by weak links, or not at all (in the live test on 9 December, one market on the second real system with every slot filled was 81 builds, 72 of them weak links only). "Take these steps into my plan" puts them in the plan as planned sites, after a warning where the member's planned sites are replaced. Fill every free slot is on to begin with. What was asked is kept in the browser for each system. Live on the Pi since 9 December (build `7c6295154ef0`). Timed there the same day: 0.3 to 2.1 seconds a range (S0). The two changes that followed from those first ranges (a stop that saves next to nothing left out; weak links made plain) went live that evening (build `f3326802cac2`). Not done: carrier loads are counted at a fleet carrier's whole 25,000 t until Haul knows the member's own carrier (Haul's step 7); a port on the ground below an orbital one cannot be asked about from the page, though the route takes it; and the lead a first economy must keep is the usual 0.5 |
 
+## Exobiology
+
+The owner's plan (20 December): a list of nearby planets where high-value life
+is likely and the first-sale bonus probably still there, best first. The owner
+agreed to its tables, and to making it a tab of its own, on 22 December.
+
+- **1. Keep what the feed says about planets (22 December; migration 042 is for
+  the owner to apply, before the new listener).** The EDDN listener also keeps
+  which landable planets with an atmosphere have been walked on or mapped, how
+  many life signals a planet has, and which species were seen. It can only be
+  gathered as it happens. "Not said" is kept as not known, never as "no", and
+  once walked on is final. It has its own thread and connection, so it cannot
+  hold up the station sightings. The nightly small backup holds all of it.
+  Measure the rows a day after a week: 2 to 5 GB a year is an estimate.
+- **2. The Exobiology tab**: a ranked list around a system, worked out from the
+  galaxy's body facts.
+- **3. Walked on or free, in that list**, from the tables of step 1.
+- **4. The plugin** says of each planet scanned whether it is free, and shows
+  the next target.
+
 ## Next, in this order
 
 1. **The map's other two jobs.** All of a player's colonies on the map,

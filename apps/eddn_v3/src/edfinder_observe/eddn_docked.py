@@ -117,6 +117,25 @@ def parse_timestamp(value: object) -> datetime:
     return parsed.astimezone(UTC)
 
 
+def message_times(
+    header: Mapping[str, object],
+    message: Mapping[str, object],
+    *,
+    received_at: datetime,
+    max_event_age: timedelta,
+    max_clock_skew: timedelta,
+) -> tuple[datetime, datetime]:
+    """The game's own time and the gateway's, both inside the window around now."""
+    gateway_ts = parse_timestamp(header.get('gatewayTimestamp'))
+    event_ts = parse_timestamp(message.get('timestamp'))
+    oldest = received_at - max_event_age
+    newest = received_at + max_clock_skew
+    if (event_ts > gateway_ts + max_clock_skew or event_ts < gateway_ts - max_event_age
+            or not oldest <= event_ts <= newest or not oldest <= gateway_ts <= newest):
+        raise SightingRejected('invalid_timestamp')
+    return event_ts, gateway_ts
+
+
 def economy_name(token: object) -> object:
     """``$economy_Industrial;`` -> ``Industrial``; anything else unchanged."""
     if isinstance(token, str):
@@ -149,13 +168,9 @@ def normalise_docked(
     if not is_live_game_version(game_version):
         raise Filtered('legacy')
 
-    gateway_ts = parse_timestamp(header.get('gatewayTimestamp'))
-    event_ts = parse_timestamp(message.get('timestamp'))
-    oldest = received_at - max_event_age
-    newest = received_at + max_clock_skew
-    if (event_ts > gateway_ts + max_clock_skew or event_ts < gateway_ts - max_event_age
-            or not oldest <= event_ts <= newest or not oldest <= gateway_ts <= newest):
-        raise SightingRejected('invalid_timestamp')
+    event_ts, gateway_ts = message_times(
+        header, message, received_at=received_at, max_event_age=max_event_age,
+        max_clock_skew=max_clock_skew)
 
     # Every hashed state field must be present. A missing list is unknown, not
     # empty: treating it as empty would record a spurious removal and then a

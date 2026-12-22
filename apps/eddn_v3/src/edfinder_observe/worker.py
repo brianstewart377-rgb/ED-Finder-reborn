@@ -1,5 +1,8 @@
 """The EDDN relay loop: subscribe, filter Docked, buffer, flush change-only rows.
 
+What is not a docking is offered to ``body_recorder``, which keeps what is
+said about planets on a thread of its own; this loop never waits for it.
+
 This is the V3 EDDN station-sighting worker. It is not the V2 listener
 (apps/eddn) and not the API-lifespan simulation ingest
 (apps/api/src/ingest/eddn_client.py): it writes only v3_observe, never
@@ -12,7 +15,7 @@ import logging
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Protocol
 
@@ -66,6 +69,13 @@ RECEIVE_QUEUE_BYTE_BUDGET = 128 * 1024 * 1024
 def receive_high_water_mark(max_message_bytes: int) -> int:
     """Message-count queue limit that keeps the queue within the byte budget."""
     return max(1, RECEIVE_QUEUE_BYTE_BUDGET // max(1, max_message_bytes))
+
+
+class PlanetMessages(Protocol):
+    """Takes the messages the station path does not want (body_recorder).
+    It must return at once and never raise."""
+
+    def offer(self, frame: Mapping[str, object], received_at: datetime) -> None: ...
 
 
 class ZmqSubscriber:
@@ -133,10 +143,13 @@ class PostgresWriter:
 
     def __call__(self, batch: Sequence[StationSighting]) -> WriteResult:
         try:
-            return record_sightings(self._connection(), batch, seen=self.seen)
+            return self._record(batch)
         except BaseException:
             self.close()
             raise
+
+    def _record(self, batch: Sequence[StationSighting]) -> WriteResult:
+        return record_sightings(self._connection(), batch, seen=self.seen)
 
     def close(self) -> None:
         if self._conn is not None:
@@ -164,10 +177,12 @@ class Worker:
         clock: Callable[[], float] = time.monotonic,
         wall_clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         wait: Callable[[float], bool] | None = None,
+        planets: PlanetMessages | None = None,
     ):
         self.config = config
         self._factory = subscriber_factory
         self._writer = writer
+        self._planets = planets
         self.metrics = metrics
         self.stop_event = stop_event or threading.Event()
         self._clock = clock
@@ -191,6 +206,9 @@ class Worker:
             )
         except Filtered as exc:
             self.metrics.filtered(exc.reason)
+            if self._planets is not None and exc.reason in ('schema', 'event'):
+                # Not a docking. It may be about a planet, which is saved apart.
+                self._planets.offer(frame, self._wall())
             return
         except SightingRejected as exc:
             self.metrics.rejected(exc.reason)
