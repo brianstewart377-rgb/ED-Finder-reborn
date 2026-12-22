@@ -225,7 +225,8 @@ def test_only_the_members_own_rows_are_looked_into(many_members, mode):
         (my_samples.READ_TO_SQL, [account, commanders], ""),
         (my_samples.SCANS_SQL, [account, commanders, commanders, since, commanders, ["Sol"], since,
                                 my_samples.BODIES_MAX + 1], ""),
-        (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "BodyID"),
+        # By the system, or by the system and the body: there is an index for each.
+        (my_samples.NAMES_SQL, [account, systems, ["1"] * len(systems)], "SystemAddress"),
         (my_samples.SAMPLED_SQL, [account, systems], "SystemAddress"),
     ]
     indexes = leading_columns(many_members, "v3_private.journal_event")
