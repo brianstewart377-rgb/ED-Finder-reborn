@@ -2076,6 +2076,55 @@ export type HaulCarrier = {
 };
 
 /**
+ * HaulColoniesAnswer
+ */
+export type HaulColoniesAnswer = {
+    /**
+     * Colonies
+     */
+    colonies: Array<HaulColony>;
+    /**
+     * Claims Known
+     */
+    claims_known: boolean;
+    /**
+     * Planned
+     */
+    planned: Array<PlannedSystem>;
+};
+
+/**
+ * HaulColony
+ */
+export type HaulColony = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    place?: SystemPlace | null;
+    /**
+     * Claimed At
+     */
+    claimed_at?: string | null;
+    /**
+     * Building
+     */
+    building: number;
+    /**
+     * Complete
+     */
+    complete: number;
+    /**
+     * Left T
+     */
+    left_t: number;
+};
+
+/**
  * HaulCommanderHold
  */
 export type HaulCommanderHold = {
@@ -2521,6 +2570,28 @@ export type HealthResponse = {
 };
 
 /**
+ * JournalBodyDone
+ */
+export type JournalBodyDone = {
+    /**
+     * Scanned
+     */
+    scanned: boolean;
+    /**
+     * Mapped
+     */
+    mapped: boolean;
+    /**
+     * Landed
+     */
+    landed: boolean;
+    /**
+     * Sampled
+     */
+    sampled: Array<string>;
+};
+
+/**
  * JournalBodyFact
  */
 export type JournalBodyFact = {
@@ -2549,6 +2620,7 @@ export type JournalBodyFirsts = {
     discovered: JournalBodyFact | null;
     mapped: JournalBodyFact | null;
     walked: JournalBodyFact | null;
+    done: JournalBodyDone;
 };
 
 /**
@@ -2570,9 +2642,81 @@ export type JournalSystemFirsts = {
      */
     system_id64: string;
     /**
+     * Visits
+     */
+    visits: number;
+    /**
+     * First Visited At
+     */
+    first_visited_at: string | null;
+    /**
+     * Last Visited At
+     */
+    last_visited_at: string | null;
+    /**
+     * Every Body Scanned
+     */
+    every_body_scanned: boolean;
+    /**
      * Bodies
      */
     bodies: Array<JournalBodyFirsts>;
+};
+
+/**
+ * JournalSystemHistory
+ */
+export type JournalSystemHistory = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Visits
+     */
+    visits: number;
+    /**
+     * First Visited At
+     */
+    first_visited_at: string;
+    /**
+     * Last Visited At
+     */
+    last_visited_at: string;
+    /**
+     * Bodies Scanned
+     */
+    bodies_scanned: number;
+    /**
+     * Every Body Scanned
+     */
+    every_body_scanned: boolean;
+};
+
+/**
+ * JournalSystemsAsked
+ */
+export type JournalSystemsAsked = {
+    /**
+     * Systems
+     */
+    systems: Array<string>;
+};
+
+/**
+ * JournalSystemsHistory
+ */
+export type JournalSystemsHistory = {
+    /**
+     * Systems
+     */
+    systems: Array<JournalSystemHistory>;
+    /**
+     * Bodies On Record
+     */
+    bodies_on_record: {
+        [key: string]: number;
+    };
 };
 
 /**
@@ -3937,6 +4081,21 @@ export type PlanTotalsV1 = {
 };
 
 /**
+ * PlannedSystem
+ */
+export type PlannedSystem = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name: string;
+    place: SystemPlace;
+};
+
+/**
  * PluginBatch
  */
 export type PluginBatch = {
@@ -4404,6 +4563,24 @@ export type StatusResponse = {
      * Reason
      */
     reason?: string | null;
+};
+
+/**
+ * SystemPlace
+ */
+export type SystemPlace = {
+    /**
+     * X
+     */
+    x: number;
+    /**
+     * Y
+     */
+    y: number;
+    /**
+     * Z
+     */
+    z: number;
 };
 
 /**
@@ -5876,6 +6053,31 @@ export type GetJournalSystemFirstsResponses = {
 
 export type GetJournalSystemFirstsResponse = GetJournalSystemFirstsResponses[keyof GetJournalSystemFirstsResponses];
 
+export type GetJournalSystemsHistoryData = {
+    body: JournalSystemsAsked;
+    path?: never;
+    query?: never;
+    url: '/api/v1/journal/systems/history';
+};
+
+export type GetJournalSystemsHistoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalSystemsHistoryError = GetJournalSystemsHistoryErrors[keyof GetJournalSystemsHistoryErrors];
+
+export type GetJournalSystemsHistoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalSystemsHistory;
+};
+
+export type GetJournalSystemsHistoryResponse = GetJournalSystemsHistoryResponses[keyof GetJournalSystemsHistoryResponses];
+
 export type GetV3JournalTravelHeatmapData = {
     body?: never;
     path?: never;
@@ -6277,6 +6479,38 @@ export type GetHaulSitesResponses = {
 };
 
 export type GetHaulSitesResponse = GetHaulSitesResponses[keyof GetHaulSitesResponses];
+
+export type GetHaulColoniesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Planned
+         *
+         * Systems the browser keeps a plan for, comma separated: only looked up, never kept.
+         */
+        planned?: string;
+    };
+    url: '/api/v1/haul/colonies';
+};
+
+export type GetHaulColoniesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulColoniesError = GetHaulColoniesErrors[keyof GetHaulColoniesErrors];
+
+export type GetHaulColoniesResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulColoniesAnswer;
+};
+
+export type GetHaulColoniesResponse = GetHaulColoniesResponses[keyof GetHaulColoniesResponses];
 
 export type GetHaulSellersData = {
     body?: never;

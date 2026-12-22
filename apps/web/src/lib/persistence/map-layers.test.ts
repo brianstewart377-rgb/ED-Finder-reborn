@@ -8,6 +8,9 @@ import { PERSISTENCE_KEYS } from './storage';
 /** Every switch as a new visitor finds it. */
 const AS_NEW = {
   density: true,
+  colonies: true,
+  planned: false,
+  been: false,
   results: true,
   stars: true,
   journeys: false,
@@ -122,6 +125,26 @@ describe('map layer preferences', () => {
     preferences.hydrate();
     expect(get(preferences)).toMatchObject({
       value: { ...AS_NEW, density: false, journeys: true },
+      diagnostic: null,
+    });
+  });
+
+  it('keeps what was saved before the member’s own layers were there', () => {
+    localStorage.setItem(
+      PERSISTENCE_KEYS.mapLayers,
+      '{"version":1,"density":true,"results":false,"stars":false,"journeys":true,"names":true,"regions":true,"nebulae":false,"grid":true}',
+    );
+    const preferences = createMapLayerPreferences();
+    preferences.hydrate();
+    expect(get(preferences)).toMatchObject({
+      value: {
+        ...AS_NEW,
+        results: false,
+        stars: false,
+        journeys: true,
+        nebulae: false,
+        grid: true,
+      },
       diagnostic: null,
     });
   });

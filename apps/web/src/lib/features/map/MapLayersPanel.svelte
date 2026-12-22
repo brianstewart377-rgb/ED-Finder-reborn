@@ -2,6 +2,7 @@
   // The Map page's layers and how the map looks, drawn from the plain lists
   // in $lib/galaxy-map/layers.ts. Nothing here is about any one layer.
   import type { Snippet } from 'svelte';
+  import CopyText from '$lib/components/CopyText.svelte';
   import {
     MAP_LAYERS,
     MAP_LOOKS,
@@ -19,6 +20,8 @@
     data,
     on,
     hidden,
+    signedIn,
+    signedOutHint,
     status,
     onswitch,
     onhide,
@@ -29,6 +32,10 @@
     on: MapLayerPreferences;
     /** The groups of a layer that are switched off by themselves. */
     hidden: ReadonlySet<string>;
+    /** Whether the layers about the member's own systems are there. */
+    signedIn: boolean;
+    /** Said in their place when they are not. */
+    signedOutHint: Snippet;
     /** How a layer stands: words, and a Retry or a link where one helps. */
     status: Snippet<[MapLayerId, string]>;
     onswitch: (id: MapLayerId | MapLookId) => void;
@@ -38,26 +45,29 @@
   } = $props();
 
   const layers = $derived(
-    MAP_LAYERS.map((layer: MapLayer & { id: MapLayerId }) => {
-      const drawing = on[layer.id] ? layer.draw(data) : null;
-      const counts: Record<string, number> = {};
-      for (const { groups } of drawing?.systems ?? [])
-        for (const name of groups) counts[name] = (counts[name] ?? 0) + 1;
-      return {
-        ...layer,
-        groups: (drawing?.groups ?? []).map((group) => ({
-          ...group,
-          count: counts[group.name] ?? 0,
-        })),
-        systems: drawing ? layer.list(data) : [],
-        words: layer.says(data),
-      };
-    }),
+    MAP_LAYERS.filter((layer: MapLayer) => signedIn || !layer.signedInOnly).map(
+      (layer: MapLayer & { id: MapLayerId }) => {
+        const drawing = on[layer.id] ? layer.draw(data) : null;
+        const counts: Record<string, number> = {};
+        for (const { groups } of drawing?.systems ?? [])
+          for (const name of groups) counts[name] = (counts[name] ?? 0) + 1;
+        return {
+          ...layer,
+          groups: (drawing?.groups ?? []).map((group) => ({
+            ...group,
+            count: counts[group.name] ?? 0,
+          })),
+          systems: drawing ? layer.list(data) : [],
+          words: layer.says(data),
+        };
+      },
+    ),
   );
 </script>
 
 <section aria-labelledby="map-layers-title">
   <h2 id="map-layers-title">Layers</h2>
+  {@render signedOutHint()}
   <ul class="layers">
     {#each layers as layer (layer.id)}
       <li data-map-layer={layer.id}>
@@ -107,22 +117,27 @@
           </details>
         {/if}
         {#if layer.systems.length}
-          <details data-map-list={layer.id}>
+          <details data-map-list={layer.id} open={layer.notes !== undefined}>
             <summary
-              >{layer.systems.length > LISTED
-                ? `First ${LISTED} of ${layer.systems.length.toLocaleString('en-GB')} systems`
-                : layer.systems.length === 1
-                  ? 'The 1 system'
-                  : `The ${layer.systems.length} systems`}</summary
+              >{layer.notes
+                ? `${layer.notes.title} (${layer.systems.length > LISTED ? `first ${LISTED} of ` : ''}${layer.systems.length.toLocaleString('en-GB')})`
+                : layer.systems.length > LISTED
+                  ? `First ${LISTED} of ${layer.systems.length.toLocaleString('en-GB')} systems`
+                  : layer.systems.length === 1
+                    ? 'The 1 system'
+                    : `The ${layer.systems.length} systems`}</summary
             >
             <ol class="systems">
               {#each layer.systems.slice(0, LISTED) as system (system.id64)}
+                {@const note = layer.notes?.of(data, system.id64)}
                 <li>
                   <button
                     type="button"
                     data-map-pick={system.id64}
-                    onclick={() => onpick(system.id64)}>{system.name}</button
-                  >
+                    onclick={() => onpick(system.id64)}
+                    >{system.name}{#if note}<span class="note">{note}</span
+                      >{/if}</button
+                  >{#if layer.notes}<CopyText text={system.name} />{/if}
                 </li>
               {/each}
             </ol>
@@ -250,11 +265,22 @@
     margin-top: 0.25rem;
   }
   .systems {
+    position: relative;
     max-height: 14rem;
     overflow: auto;
   }
-  .systems button {
-    width: 100%;
+  .systems li {
+    display: flex;
+    align-items: center;
+  }
+  .note {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+  }
+  .systems [data-map-pick] {
+    flex: 1;
+    min-width: 0;
     padding: 0.25rem 0.35rem;
     border: 0;
     border-radius: var(--radius-sm);
@@ -264,7 +290,7 @@
     text-align: left;
     cursor: pointer;
   }
-  .systems button:hover {
+  .systems [data-map-pick]:hover {
     background: var(--panel-raised);
   }
   .looks {

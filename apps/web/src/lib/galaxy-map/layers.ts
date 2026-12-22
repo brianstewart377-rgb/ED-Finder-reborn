@@ -10,7 +10,7 @@
  *  3. In `features/map/MapWorkspace.svelte`, fill that field in `mapData`
  *     (ask for the data only while the layer's switch is on).
  * Its switch, its colour key, its list of systems and its saved choice come
- * with it.
+ * with it. A list can say something under each name (`notes`).
  *
  * The order matters twice: it is the order in the panel, and a system that
  * two layers hold is drawn in the colour of the first of them.
@@ -28,6 +28,23 @@ import {
   type MapSystem,
   type Showing,
 } from './map-content';
+import {
+  beenDrawing,
+  beenInWords,
+  beenOnCard,
+  COLONIES_GROUP,
+  coloniesDrawing,
+  coloniesInWords,
+  colonyNote,
+  plannedDrawing,
+  plannedNote,
+  BEEN_ABOUT,
+  stillToScan,
+  stillToScanNote,
+  type BeenHere,
+  type Colony,
+  type PlannedSystem,
+} from './my-systems';
 
 /** The results Find handed over, as the map needs them. */
 export type ResultsOnMap = Readonly<{
@@ -43,6 +60,10 @@ export type MapData = Readonly<{
   /** The chosen system and the real stars in range of it. */
   showing: Showing | null;
   journeys: readonly Journey[] | null;
+  colonies: readonly Colony[] | null;
+  /** The systems that have only a plan, kept in this browser. */
+  planned: readonly PlannedSystem[] | null;
+  been: BeenHere | null;
 }>;
 
 export type MapLayer = Readonly<{
@@ -52,17 +73,92 @@ export type MapLayer = Readonly<{
   about: string;
   /** Whether it is on until the visitor says otherwise. */
   startsOn: boolean;
+  /** About the member's own systems: not there at all when signed out. */
+  signedInOnly?: boolean;
   /** What it puts on the map, or null when there is nothing to put. */
   draw: (data: MapData) => MapDrawing | null;
   /** How it stands, in a few words under its switch. */
   says: (data: MapData) => string;
   /** Its systems in the order its list shows them, first the one most wanted. */
   list: (data: MapData) => readonly MapSystem[];
+  /**
+   * For a list that is worth reading by itself: its name, and what it says
+   * under a system. It starts open, and each name can be copied.
+   */
+  notes?: Readonly<{
+    title: string;
+    of: (data: MapData, id64: string) => string | null;
+  }>;
   /** What it says of one system on that system's card, or null. */
   tells: (data: MapData, id64: string) => string | null;
 }>;
 
 export const MAP_LAYERS = [
+  {
+    id: 'colonies',
+    name: COLONIES_GROUP,
+    about: 'The systems you have claimed. Only you see them.',
+    startsOn: true,
+    signedInOnly: true,
+    draw: ({ colonies }) => (colonies ? coloniesDrawing(colonies) : null),
+    says: ({ colonies }) => (colonies ? coloniesInWords(colonies) : ''),
+    list: ({ colonies }) =>
+      colonies?.flatMap(({ place }) => (place ? [place] : [])) ?? [],
+    notes: {
+      title: 'Your colonies',
+      of: ({ colonies }, id64) => {
+        const colony = colonies?.find((one) => one.id64 === id64);
+        return colony ? colonyNote(colony) : null;
+      },
+    },
+    tells: ({ colonies }, id64) => {
+      const colony = colonies?.find((one) => one.id64 === id64);
+      return colony ? `Your colony · ${colonyNote(colony)}` : null;
+    },
+  },
+  {
+    id: 'planned',
+    name: 'Planned too',
+    about: 'Systems with only a plan. Plans are kept in this browser.',
+    startsOn: false,
+    signedInOnly: true,
+    draw: ({ planned }) => (planned ? plannedDrawing(planned) : null),
+    says: ({ planned }) =>
+      planned
+        ? planned.length
+          ? `${planned.length} ${planned.length === 1 ? 'system' : 'systems'}`
+          : 'No other plans in this browser.'
+        : '',
+    list: ({ planned }) => planned ?? [],
+    tells: ({ planned }, id64) => {
+      const plan = planned?.find((one) => one.id64 === id64);
+      return plan ? plannedNote(plan) : null;
+    },
+  },
+  {
+    id: 'been',
+    name: "Where I've been",
+    about: BEEN_ABOUT,
+    startsOn: false,
+    signedInOnly: true,
+    draw: ({ been, results, showing }) =>
+      been
+        ? beenDrawing(been, [
+            ...(results?.systems ?? []),
+            ...(showing ? [showing.chosen, ...showing.stars] : []),
+          ])
+        : null,
+    says: ({ been, showing }) => (been ? beenInWords(been, showing) : ''),
+    list: ({ been, showing }) => (been ? stillToScan(been, showing) : []),
+    notes: {
+      title: 'Still to scan',
+      of: ({ been, showing }, id64) =>
+        been ? stillToScanNote(been, showing, id64) : null,
+    },
+    // My journeys says the visits too, when it is on.
+    tells: ({ been, journeys }, id64) =>
+      been ? beenOnCard(been, id64, journeys === null) : null,
+  },
   {
     id: 'results',
     name: RESULTS_GROUP,

@@ -8,6 +8,7 @@ import type {
   HaulBuild,
   HaulBuildRemoved,
   HaulCarrier,
+  HaulColoniesAnswer,
   HaulCommanderHold,
   HaulGood,
   HaulGoodSellers,
@@ -25,6 +26,7 @@ import type {
 import {
   deleteHaulBuild as deleteHaulBuildCall,
   getHaul as getHaulCall,
+  getHaulColonies as getHaulColoniesCall,
   getHaulSellers as getHaulSellersCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
   getHaulSites as getHaulSitesCall,
@@ -38,6 +40,7 @@ export type {
   HaulBuild,
   HaulBuildRemoved,
   HaulCarrier,
+  HaulColoniesAnswer,
   HaulCommanderHold,
   HaulGood,
   HaulGoodSellers,
@@ -147,6 +150,20 @@ export const getHaulSites = async (
   signal?: AbortSignal,
 ): Promise<HaulSitesAnswer> =>
   (await getHaulSitesCall({ throwOnError: true, signal })).data;
+
+/** Every system the member has claimed, where it is, and how its builds stand;
+ * and where the systems in `planned` are, which only this browser knows of. */
+export const getHaulColonies = async (
+  planned: readonly string[] = [],
+  signal?: AbortSignal,
+): Promise<HaulColoniesAnswer> =>
+  (
+    await getHaulColoniesCall({
+      ...(planned.length ? { query: { planned: planned.join(',') } } : {}),
+      throwOnError: true,
+      signal,
+    })
+  ).data;
 
 /** Keeps what the member typed for what their own carrier holds, good by
  * good. The journal's later transfers are added to it. */

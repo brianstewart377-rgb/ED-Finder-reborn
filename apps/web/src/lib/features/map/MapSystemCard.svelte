@@ -16,6 +16,7 @@
     from,
     facts,
     search,
+    haul = false,
     onaround,
     onclose,
   }: {
@@ -26,6 +27,8 @@
     facts: readonly string[];
     /** Find's last search, for "Find near here"; null for none. */
     search: string | null;
+    /** Whether Haul has builds of the member's there. */
+    haul?: boolean;
     /** Given when the stars around it are not the ones on the map. */
     onaround?: () => void;
     onclose: () => void;
@@ -106,6 +109,12 @@
       class="secondary-button"
       href={resolve(`/build/plan?system=${system.id64}`)}>Plan here</a
     >
+    {#if haul}
+      <a
+        class="secondary-button"
+        href={resolve(`/build/haul?system=${system.id64}`)}>Haul</a
+      >
+    {/if}
     <!-- eslint-disable svelte/no-navigation-without-resolve -- findNearHref resolves Find's address -->
     <a class="secondary-button" href={nearHref} onclick={findNear}
       >Find near here</a

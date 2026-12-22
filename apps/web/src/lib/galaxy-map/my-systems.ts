@@ -1,0 +1,299 @@
+/**
+ * The member's own systems on the galaxy map, and what is said of them: their
+ * colonies, the systems they have only planned, and where they have been.
+ * Kept apart from the map itself, as `./map-content.ts` is. Only the member
+ * ever sees any of it.
+ *
+ * On this map colour means the kind of star, so a colony has a ring round it
+ * too. A system the member has been in is a disc and one they have not is a
+ * glow.
+ *
+ * "Not in the journals you have uploaded" is all that can be said of a system
+ * the journals do not mention: never "not visited".
+ */
+import {
+  JOURNEY_LINE_COLOUR,
+  JOURNEYS_COLOUR,
+  RANGE_LY,
+  visitsInWords,
+  type MapDrawing,
+  type MapLine,
+  type MapSystem,
+  type Rgb,
+  type Showing,
+} from './map-content';
+import type { JournalSystemsHistory } from '$lib/api/client';
+
+/** A system the member has claimed, or has a construction site in. */
+export type Colony = Readonly<{
+  id64: string;
+  name: string;
+  /** Null when our galaxy data does not have the system. */
+  place: MapSystem | null;
+  claimedAt: string | null;
+  building: number;
+  finished: number;
+  /** Tonnes still to deliver to the builds under way. */
+  left: number;
+}>;
+
+/** A system with a plan kept in this browser, and its builds planned. */
+export type PlannedSystem = MapSystem & Readonly<{ builds: number }>;
+
+/** What the member's journals say of one system. */
+export type Been = Readonly<{
+  id64: string;
+  visits: number;
+  firstVisit: string | null;
+  lastVisit: string | null;
+  bodiesScanned: number;
+  /** The game's own line said that every body had been found. */
+  everyBody: boolean;
+}>;
+
+/** The systems that were asked about, and the ones the journals mention. */
+export type BeenHere = Readonly<{
+  asked: ReadonlySet<string>;
+  been: ReadonlyMap<string, Been>;
+  /** How many bodies our data has, by system. */
+  onRecord: ReadonlyMap<string, number>;
+}>;
+
+/** The site's answer about the systems it was asked about. */
+export function beenHereFrom(
+  asked: readonly string[],
+  answer: JournalSystemsHistory,
+): BeenHere {
+  return {
+    asked: new Set(asked),
+    been: new Map(
+      answer.systems.map((one) => [
+        one.system_id64,
+        {
+          id64: one.system_id64,
+          visits: one.visits,
+          firstVisit: one.first_visited_at,
+          lastVisit: one.last_visited_at,
+          bodiesScanned: one.bodies_scanned,
+          everyBody: one.every_body_scanned,
+        },
+      ]),
+    ),
+    onRecord: new Map(Object.entries(answer.bodies_on_record)),
+  };
+}
+
+export const COLONIES_GROUP = 'My colonies';
+/** The site's own orange. */
+export const COLONIES_COLOUR: Rgb = [255, 122, 20];
+/** The ring round a colony: wide enough to see with its 15 ly around it. */
+const RING_LY = 2;
+const RING_POINTS = 32;
+export const PLANNED_GROUP = 'Planned';
+/** The site's own blue. */
+export const PLANNED_COLOUR: Rgb = [61, 165, 255];
+export const BEEN_GROUPS = {
+  notInJournals: 'Not in your journals',
+  visited: 'Visited',
+  everyBody: 'Every body scanned by you',
+} as const;
+/** The site's own yellow: what is left to do stands out. */
+const NOT_IN_JOURNALS_COLOUR: Rgb = [233, 196, 106];
+
+/** What the colonies' figures cannot say, for the page to say. */
+export const COLONIES_LIMITS =
+  'All the commanders on your account are shown together. A claim you gave up stays in the list. A build counts as finished once you have docked there afterwards.';
+
+const count = (value: number) => value.toLocaleString('en-GB');
+const several = (value: number, one: string, more: string) =>
+  `${count(value)} ${value === 1 ? one : more}`;
+const inARow = (parts: readonly (string | null)[]) =>
+  parts.filter((part) => part).join(' · ');
+
+export function day(stamp: string): string {
+  return new Date(stamp).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** The colonies' ring: a line of points round it, level with the galaxy. */
+function ringRound({ name, x, y, z }: MapSystem): MapLine {
+  return {
+    name: `Your colony ${name}`,
+    points: Array.from({ length: RING_POINTS + 1 }, (_, step) => {
+      const turn = (step * 2 * Math.PI) / RING_POINTS;
+      return [x + RING_LY * Math.cos(turn), y, z + RING_LY * Math.sin(turn)];
+    }),
+    color: COLONIES_COLOUR,
+    width: 2,
+    categories: [COLONIES_GROUP],
+  };
+}
+
+/** The colonies whose place is known. The others are only listed. */
+export function coloniesDrawing(colonies: readonly Colony[]): MapDrawing {
+  const placed = colonies.flatMap(({ place }) => (place ? [place] : []));
+  return {
+    groups: [
+      { name: COLONIES_GROUP, color: COLONIES_COLOUR, markerStyle: 'disc' },
+    ],
+    systems: placed.map((system) => ({ system, groups: [COLONIES_GROUP] })),
+    lines: placed.map(ringRound),
+  };
+}
+
+export function coloniesInWords(colonies: readonly Colony[]): string {
+  const sum = (key: 'building' | 'left') =>
+    colonies.reduce((total, one) => total + one[key], 0);
+  return inARow([
+    several(colonies.length, 'system', 'systems'),
+    `${count(sum('building'))} being built`,
+    `${count(sum('left'))} t to deliver`,
+  ]);
+}
+
+/** A colony's line in the list, under its name. */
+export function colonyNote(colony: Colony): string {
+  return inARow([
+    colony.claimedAt && `Claimed ${day(colony.claimedAt)}`,
+    colony.building ? `${count(colony.building)} being built` : null,
+    colony.finished ? `${count(colony.finished)} finished` : null,
+    colony.building ? `${count(colony.left)} t to deliver` : null,
+    colony.building || colony.finished ? null : 'no builds known yet',
+  ]);
+}
+
+export function plannedDrawing(planned: readonly PlannedSystem[]): MapDrawing {
+  return {
+    groups: [
+      { name: PLANNED_GROUP, color: PLANNED_COLOUR, markerStyle: 'disc' },
+    ],
+    systems: planned.map(({ id64, name, x, y, z, star }) => ({
+      system: { id64, name, x, y, z, star },
+      groups: [PLANNED_GROUP],
+    })),
+  };
+}
+
+export const plannedNote = ({ builds }: PlannedSystem): string =>
+  `${several(builds, 'build', 'builds')} planned`;
+
+type BeenState = keyof typeof BEEN_GROUPS;
+
+/** Where a system stands, or null for one that was not asked about. */
+function stateOf(here: BeenHere, id64: string): BeenState | null {
+  if (!here.asked.has(id64)) return null;
+  const been = here.been.get(id64);
+  if (!been) return 'notInJournals';
+  return been.everyBody ? 'everyBody' : 'visited';
+}
+
+/** The systems asked about, each in the group that says where it stands. */
+export function beenDrawing(
+  here: BeenHere,
+  systems: readonly MapSystem[],
+): MapDrawing {
+  return {
+    groups: [
+      { name: BEEN_GROUPS.notInJournals, color: NOT_IN_JOURNALS_COLOUR },
+      {
+        name: BEEN_GROUPS.visited,
+        color: JOURNEYS_COLOUR,
+        markerStyle: 'disc',
+      },
+      {
+        name: BEEN_GROUPS.everyBody,
+        color: JOURNEY_LINE_COLOUR,
+        markerStyle: 'disc',
+      },
+    ],
+    systems: systems.flatMap((system) => {
+      const state = stateOf(here, system.id64);
+      return state ? [{ system, groups: [BEEN_GROUPS[state]] }] : [];
+    }),
+  };
+}
+
+/** How many of the systems asked about stand each way. */
+export function beenInWords(here: BeenHere, showing: Showing | null): string {
+  const been = [...here.been.values()];
+  const every = been.filter((one) => one.everyBody).length;
+  return inARow([
+    `${count(been.length - every)} visited`,
+    `${count(every)} with every body scanned`,
+    `${count(here.asked.size - been.length)} not in the journals you have uploaded`,
+    showing?.stars.some((star) => !here.asked.has(star.id64))
+      ? 'only the nearest stars are marked'
+      : null,
+  ]);
+}
+
+/**
+ * The systems in range of the chosen one that the journals do not say were
+ * scanned whole, nearest first, the chosen one at the top.
+ */
+export function stillToScan(
+  here: BeenHere,
+  showing: Showing | null,
+): readonly MapSystem[] {
+  if (!showing) return [];
+  return [showing.chosen, ...showing.stars].filter((system) => {
+    const state = stateOf(here, system.id64);
+    return state === 'visited' || state === 'notInJournals';
+  });
+}
+
+function onRecordInWords(here: BeenHere, id64: string): string | null {
+  const bodies = here.onRecord.get(id64);
+  if (bodies === undefined) return null;
+  return bodies === 0
+    ? 'no bodies on record'
+    : `${several(bodies, 'body', 'bodies')} on record`;
+}
+
+/** The line under a system still to scan. */
+export function stillToScanNote(
+  here: BeenHere,
+  showing: Showing | null,
+  id64: string,
+): string {
+  const star = showing?.stars.find((one) => one.id64 === id64);
+  const been = here.been.get(id64);
+  return inARow([
+    star ? `${star.distance.toFixed(2)} ly` : 'The chosen system',
+    been
+      ? `visited, ${count(been.bodiesScanned)} scanned`
+      : 'not in your journals',
+    onRecordInWords(here, id64),
+  ]);
+}
+
+/** What a system's card says of it. */
+export function beenOnCard(
+  here: BeenHere,
+  id64: string,
+  saysVisits: boolean,
+): string | null {
+  const state = stateOf(here, id64);
+  if (!state) return null;
+  const onRecord = onRecordInWords(here, id64);
+  const been = here.been.get(id64);
+  if (!been) return inARow(['Not in the journals you have uploaded', onRecord]);
+  const scanned = been.everyBody
+    ? 'Every body scanned by you'
+    : inARow([
+        `${several(been.bodiesScanned, 'body', 'bodies')} scanned by you`,
+        onRecord,
+      ]);
+  return saysVisits ? `${visitsInWords(been)} ${scanned}` : scanned;
+}
+
+/** Find's tag, in full. */
+export const beenTagInFull = (been: Been): string =>
+  `${visitsInWords(been)} By the journals you have uploaded.`;
+
+/** What "Where I've been" shows, in a sentence. */
+export const BEEN_ABOUT = `The stars within ${RANGE_LY} ly of the chosen system, and Find's results, by what the journals you have uploaded say.`;

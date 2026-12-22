@@ -19,6 +19,8 @@
 // promises to cope with: "The rest of the site works without it." What is
 // around the map (its panel, the card of a system, the way back to Find) is.
 
+import solBox from '../../src/lib/galaxy-map/fixtures/map-systems-sol-box.json';
+
 const SOL = '10477373803';
 const LP_634_1 = '6131166483162';
 
@@ -1488,6 +1490,113 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-checklist]').scrollIntoView().should('be.visible');
     nothingScrollsSideways();
   });
+});
+
+// ---------------------------------------------------------------------------
+// What a member does on the Map page: their own systems, beside the map. The
+// map itself needs a graphics card, so what is looked at here is the panel:
+// long lists that scroll inside it, at a desk and on a phone.
+//
+// The systems are real, from the live site's answer for the space around Sol.
+// The member is made up, and so is what they have claimed and visited.
+// ---------------------------------------------------------------------------
+
+describe('What a member does on the Map page', () => {
+  const systems = solBox.response.systems.slice(0, 20);
+  const [first] = systems;
+
+  beforeEach(() => {
+    unanswered = [];
+  });
+  afterEach(() => {
+    cy.then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const) {
+    it(`looks through their colonies and what is still to scan, ${width} wide`, () => {
+      cy.viewport(width, height);
+      cy.intercept({ url: '/api/**' }, (request) => {
+        unanswered.push(`${request.method} ${new URL(request.url).pathname}`);
+        request.reply({ statusCode: 501, body: {} });
+      });
+      cy.intercept('GET', '/api/v1/auth/session', {
+        fixture: 'journeys/haul/session-member.json',
+      });
+      cy.intercept('GET', /^\/api\/v2\/watchlist\//u, (request) => {
+        const key = new URL(request.url).pathname.split('/').pop();
+        request.reply({ sync_key: key, watchlist: [] });
+      });
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: systems.map((one) => ({
+          system_id64: String(one.id64),
+          system_name: one.name,
+          place: { x: one.x, y: one.y, z: one.z },
+          claimed_at: '2026-11-14T01:51:22Z',
+          building: 1,
+          complete: 2,
+          left_t: 830,
+        })),
+      }).as('colonies');
+      cy.intercept('POST', '/api/v1/journal/systems/history', {
+        systems: [],
+        bodies_on_record: { [String(first.id64)]: 40 },
+      }).as('history');
+      cy.visit('/map', { onBeforeLoad: withoutGraphics });
+      cy.wait('@colonies');
+      const openPanel = () => {
+        if (width < 900) cy.contains('button', 'Search and layers').click();
+      };
+      openPanel();
+      cy.get('[data-map-list=colonies] [data-map-pick]').should(
+        'have.length',
+        20,
+      );
+      // The lists scroll inside the panel: the page stays the window's size.
+      const theWindowIsTheWholePage = () =>
+        cy.window().should((page) => {
+          const { scrollWidth, scrollHeight } = page.document.documentElement;
+          expect(scrollWidth, 'width of the page').to.be.at.most(width);
+          expect(scrollHeight, 'height of the page').to.be.at.most(height);
+        });
+      theWindowIsTheWholePage();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+
+      // One of them, and what is still to scan around it. The map cannot
+      // draw here, so no stars are asked for: the colony itself is listed.
+      cy.contains('[data-map-pick]', first.name).click();
+      cy.get('[data-map-card]').within(() => {
+        cy.contains('Your colony');
+        cy.contains('a', 'Haul').should(
+          'have.attr',
+          'href',
+          `/build/haul?system=${first.id64}`,
+        );
+        cy.contains('button', 'Show the stars around it').click();
+      });
+      openPanel();
+      cy.get('[data-layer-switch=been]').click();
+      cy.wait('@history')
+        .its('request.body')
+        .should('deep.equal', { systems: [String(first.id64)] });
+      cy.get('[data-map-list=been] [data-map-pick]')
+        .should('have.length', 1)
+        .and('contain.text', 'not in your journals')
+        .and('contain.text', '40 bodies on record');
+      cy.checkA11y('#map-tools');
+      theWindowIsTheWholePage();
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

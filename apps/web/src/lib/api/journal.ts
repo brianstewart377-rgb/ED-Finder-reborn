@@ -15,6 +15,7 @@ import {
   getJournalFilesToSendAgain,
   getJournalGalaxyImpact,
   getJournalSystemFirsts,
+  getJournalSystemsHistory,
   getV3JournalSummary,
   listJournalGalaxyContributions,
   listVerifiedCommanders,
@@ -43,7 +44,24 @@ export const importVerifiedJournals = async (
 export const getFilesToSendAgain = async (signal?: AbortSignal) =>
   (await getJournalFilesToSendAgain({ throwOnError: true, signal })).data.files;
 
-/** What the account's own journals say of who was at each body first. */
+/** The most systems asked about at once: the API's own limit. */
+export const SYSTEMS_ASKED_AT_ONCE = 500;
+
+/** What the account's own journals say of many systems. */
+export const getSystemsHistory = async (
+  systems: readonly string[],
+  signal?: AbortSignal,
+) =>
+  (
+    await getJournalSystemsHistory({
+      body: { systems: [...systems] },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** What the account's own journals say of one system: the visits, what was
+ *  done at each body, and who was there first. */
 export const getSystemFirsts = async (id64: string, signal?: AbortSignal) =>
   (
     await getJournalSystemFirsts({

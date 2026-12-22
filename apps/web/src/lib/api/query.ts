@@ -20,7 +20,18 @@ export const queryKeys = {
   auth: () => [...queryKeys.all, 'auth'] as const,
   galaxyImpact: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'galaxy-impact'] as const,
-  /** Who was at each body of a system first, by the account's journals. */
+  /** The systems the account has claimed; `planned` are the browser's plans. */
+  colonies: (accountId: string, planned: readonly string[]) =>
+    [...queryKeys.auth(), accountId, 'colonies', planned.join(',')] as const,
+  /** What the account has done in each of some systems, by its journals. */
+  systemsHistory: (accountId: string, systems: readonly string[]) =>
+    [
+      ...queryKeys.auth(),
+      accountId,
+      'systems-history',
+      systems.join(','),
+    ] as const,
+  /** One system by the account's journals: the visits, and body by body. */
   journalFirsts: (accountId: string, id64: Id64) =>
     [...queryKeys.auth(), accountId, 'journal-firsts', id64] as const,
   health: () => [...queryKeys.all, 'health'] as const,

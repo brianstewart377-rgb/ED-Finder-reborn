@@ -8,6 +8,7 @@ import {
 } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { tick } from 'svelte';
+import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
@@ -28,6 +29,8 @@ import {
 import solBox from '$lib/galaxy-map/fixtures/map-systems-sol-box.json';
 import { MAP_LAYERS, MAP_LOOKS } from '$lib/galaxy-map/layers';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { emptyPlan, plannerToRecord } from '$lib/features/plan/model';
+import { colonyProjects } from '$lib/persistence/stores';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
 
@@ -61,6 +64,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCatalogueViewportSystems: vi.fn(),
   getCommanderTravelHeatmap: vi.fn(),
   getCommanderJournalSummary: vi.fn(),
+  getHaulColonies: vi.fn(),
+  getSystemsHistory: vi.fn(),
   getAuthSession: vi.fn(),
   getWatchlist: vi.fn(),
 }));
@@ -163,6 +168,24 @@ async function theMap(nth = 0): Promise<FakeMap> {
   await waitFor(() => expect(fakeMaps.length).toBeGreaterThan(nth));
   return fakeMaps[nth];
 }
+/** Who the site will say is signed in, once the page asks. */
+function aMember(account_id = 'account-a'): void {
+  vi.mocked(api.getAuthSession).mockResolvedValue({
+    authenticated: true,
+    user: { account_id, commander_name: 'CMDR Test', is_owner: false },
+  });
+}
+async function signIn(account_id?: string): Promise<void> {
+  aMember(account_id);
+  await auth.bootstrap();
+}
+async function signOut(): Promise<void> {
+  vi.mocked(api.getAuthSession).mockResolvedValue({
+    authenticated: false,
+    user: null,
+  });
+  await auth.bootstrap();
+}
 const card = (name: string) => screen.findByRole('region', { name });
 const tools = () => document.getElementById('map-tools')!;
 const layer = (name: string) => screen.getByRole('switch', { name });
@@ -219,6 +242,15 @@ beforeEach(() => {
     last_imported_at: null,
     event_counts: {},
   });
+  vi.mocked(api.getHaulColonies).mockResolvedValue({
+    colonies: [],
+    claims_known: false,
+    planned: [],
+  });
+  vi.mocked(api.getSystemsHistory).mockResolvedValue({
+    systems: [],
+    bodies_on_record: {},
+  });
   vi.mocked(api.getAuthSession).mockResolvedValue({
     authenticated: false,
     user: null,
@@ -229,8 +261,9 @@ beforeEach(() => {
   }));
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await signOut();
   queryClient.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -708,6 +741,7 @@ describe('the card of a system pressed on the map', () => {
 
 describe('the Layers panel', () => {
   it('has a switch for every layer in the list, and one for each look', async () => {
+    await signIn();
     open('/map');
     await theMap();
     expect(
@@ -809,18 +843,6 @@ describe('the Layers panel', () => {
 });
 
 describe('My journeys on the map', () => {
-  async function signIn(): Promise<void> {
-    vi.mocked(api.getAuthSession).mockResolvedValue({
-      authenticated: true,
-      user: {
-        account_id: 'account-a',
-        commander_name: 'CMDR Test',
-        is_owner: false,
-      },
-    });
-    await auth.bootstrap();
-  }
-
   const journeysSwitch = () =>
     screen.getByRole('switch', { name: 'My journeys' });
 
@@ -1208,5 +1230,403 @@ describe('My journeys on the map', () => {
     expect(
       vi.mocked(api.getCommanderTravelHeatmap).mock.calls.length,
     ).toBeGreaterThan(1);
+  });
+});
+
+// Real systems. Who has claimed or visited them is this test's own.
+const at4 = ({ x, y, z }: { x: number; y: number; z: number }) => ({ x, y, z });
+const BARNARD = SOL_BOX.systems.find((one) => one.name === "Barnard's Star")!;
+const status = (layerId: string) =>
+  document.querySelector<HTMLElement>(`[data-map-status="${layerId}"]`)!;
+const listed = (layerId: string) => [
+  ...document.querySelectorAll<HTMLElement>(
+    `[data-map-list="${layerId}"] [data-map-pick]`,
+  ),
+];
+
+describe('My colonies on the map', () => {
+  const ALPHA_COLONY = {
+    system_id64: ALPHA.id64,
+    system_name: 'Alpha Centauri',
+    place: at4(ALPHA),
+    claimed_at: '2026-11-14T01:51:22Z',
+    building: 2,
+    complete: 1,
+    left_t: 12_345,
+  };
+  const colonies = (
+    more: Partial<api.HaulColoniesAnswer> = {},
+  ): api.HaulColoniesAnswer => ({
+    colonies: [ALPHA_COLONY],
+    claims_known: true,
+    planned: [],
+    ...more,
+  });
+
+  it('tells a signed-out visitor in one line, with no layer and nothing asked', async () => {
+    await signOut();
+    open(`/map?system=${SOL.id64}`);
+    await theMap();
+    const hint = document.querySelector('[data-map-signed-out]')!;
+    expect(hint.textContent!.replace(/\s+/gu, ' ').trim()).toBe(
+      'Sign in to see your colonies and where you’ve been.',
+    );
+    expect(within(tools()).getAllByRole('switch')).toHaveLength(
+      MAP_LAYERS.filter((one) => !('signedInOnly' in one)).length,
+    );
+    expect(screen.queryByRole('switch', { name: 'My colonies' })).toBeNull();
+    expect(api.getHaulColonies).not.toHaveBeenCalled();
+    expect(api.getSystemsHistory).not.toHaveBeenCalled();
+  });
+
+  it('shows each with a ring, a line in the list, and a card with its three pages', async () => {
+    aMember();
+    vi.mocked(api.getHaulColonies).mockResolvedValue(colonies());
+    open('/map');
+    const map = await theMap();
+    await waitFor(() =>
+      expect(map.namesIn('My colonies')).toEqual(['Alpha Centauri']),
+    );
+    expect(map.lines).toHaveLength(1);
+    expect(document.querySelector('[data-map-signed-out]')).toBeNull();
+    expect(status('colonies')).toHaveTextContent(
+      '1 system · 2 being built · 12,345 t to deliver',
+    );
+    const [line] = listed('colonies');
+    expect(line).toBeVisible();
+    expect(line).toHaveTextContent(
+      'Claimed 14 Nov 2026 · 2 being built · 1 finished · 12,345 t to deliver',
+    );
+    await fireEvent.click(line);
+    const shown = await card('Alpha Centauri');
+    expect(shown).toHaveTextContent('Your colony · Claimed 14 Nov 2026');
+    const link = (name: string) => within(shown).getByRole('link', { name });
+    expect(link('System page')).toHaveAttribute(
+      'href',
+      `/system?system=${ALPHA.id64}`,
+    );
+    expect(link('Plan here')).toHaveAttribute(
+      'href',
+      `/build/plan?system=${ALPHA.id64}`,
+    );
+    expect(link('Haul')).toHaveAttribute(
+      'href',
+      `/build/haul?system=${ALPHA.id64}`,
+    );
+    expect(api.getHaulColonies).toHaveBeenCalledTimes(1);
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('has no Haul link where nothing is being built', async () => {
+    aMember();
+    vi.mocked(api.getHaulColonies).mockResolvedValue(
+      colonies({ colonies: [{ ...ALPHA_COLONY, building: 0, left_t: 0 }] }),
+    );
+    open('/map');
+    await theMap();
+    await waitFor(() => expect(listed('colonies')).toHaveLength(1));
+    await fireEvent.click(listed('colonies')[0]);
+    expect(
+      within(await card('Alpha Centauri')).queryByRole('link', {
+        name: 'Haul',
+      }),
+    ).toBeNull();
+  });
+
+  it('lists one whose place is not known, and never puts it at Sol', async () => {
+    aMember();
+    vi.mocked(api.getHaulColonies).mockResolvedValue(
+      colonies({
+        colonies: [
+          { ...ALPHA_COLONY, place: null },
+          { ...ALPHA_COLONY, system_id64: '5', place: { x: 0, y: 0, z: 0 } },
+        ],
+      }),
+    );
+    open('/map');
+    const map = await theMap();
+    const list = await screen.findByRole('list', {
+      name: 'Colonies that are not on the map',
+    });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(list).toHaveTextContent('we do not know where it is');
+    expect(map.namesIn('My colonies')).toEqual([]);
+    expect(map.lines).toEqual([]);
+  });
+
+  it('says how to begin with none, and warns while no claim is known', async () => {
+    aMember();
+    open('/map');
+    await theMap();
+    await waitFor(() =>
+      expect(status('colonies')).toHaveTextContent('Send past journals'),
+    );
+    expect(document.querySelector('[data-map-claims-unknown]')).toBeNull();
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.getHaulColonies).mockResolvedValue(
+      colonies({ claims_known: false }),
+    );
+    open('/map');
+    await theMap(1);
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-map-claims-unknown]'),
+      ).toHaveTextContent('other commanders’ systems'),
+    );
+  });
+
+  it('says so when they could not be read, and tries again when asked', async () => {
+    aMember();
+    vi.mocked(api.getHaulColonies).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(api.getHaulColonies).mockResolvedValue(colonies());
+    open('/map');
+    const map = await theMap();
+    await waitFor(() =>
+      expect(status('colonies')).toHaveTextContent('Could not be read'),
+    );
+    await fireEvent.click(
+      within(status('colonies')).getByRole('button', { name: 'Retry' }),
+    );
+    await waitFor(() => expect(map.namesIn('My colonies')).toHaveLength(1));
+  });
+
+  it('never leaves one account’s colonies on the map for another', async () => {
+    aMember('account-a');
+    vi.mocked(api.getHaulColonies).mockResolvedValue(colonies());
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn('My colonies')).toHaveLength(1));
+    vi.mocked(api.getHaulColonies).mockReturnValue(new Promise(() => {}));
+    await signIn('account-b');
+    await waitFor(() => expect(map.namesIn('My colonies')).toHaveLength(0));
+    expect(listed('colonies')).toHaveLength(0);
+    await signOut();
+    await waitFor(() =>
+      expect(screen.queryByRole('switch', { name: 'My colonies' })).toBeNull(),
+    );
+  });
+
+  it('Planned too adds the systems with only a plan in this browser', async () => {
+    aMember();
+    for (const system of [ALPHA, BARNARD]) {
+      const record = plannerToRecord({
+        ...emptyPlan(system.id64),
+        sites: [
+          {
+            schema: 'cpe_site_v1',
+            site_id: 'one',
+            facility_id: 'orbital_outpost_commercial',
+            body_ref: null,
+            slot_kind: 'orbital',
+            status: 'planned',
+            name: '',
+          },
+        ],
+      });
+      colonyProjects.set({
+        ...get(colonyProjects).value,
+        state: {
+          projects: {
+            ...get(colonyProjects).value.state.projects,
+            [record.id]: record,
+          },
+        },
+      });
+    }
+    vi.mocked(api.getHaulColonies).mockImplementation(async (planned = []) =>
+      colonies({
+        planned: [ALPHA, BARNARD]
+          .filter((one) => planned.includes(one.id64))
+          .map((one) => ({
+            system_id64: one.id64,
+            system_name: one.name,
+            place: at4(one),
+          })),
+      }),
+    );
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn('My colonies')).toHaveLength(1));
+    // Not told which systems are planned until it is asked to show them.
+    expect(vi.mocked(api.getHaulColonies).mock.calls[0][0]).toEqual([]);
+    await fireEvent.click(layer('Planned too'));
+    // The colony is not there twice.
+    await waitFor(() =>
+      expect(map.namesIn('Planned')).toEqual(["Barnard's Star"]),
+    );
+    expect(map.namesIn('My colonies')).toEqual(['Alpha Centauri']);
+    map.playerSelects(BARNARD.id64);
+    expect(await card("Barnard's Star")).toHaveTextContent('1 build planned');
+  });
+});
+
+describe('Where I’ve been', () => {
+  const history = (
+    system: { id64: string },
+    more: Partial<api.JournalSystemsHistory['systems'][number]> = {},
+  ) => ({
+    system_id64: system.id64,
+    visits: 2,
+    first_visited_at: '2026-12-01T10:00:00Z',
+    last_visited_at: '2026-12-04T10:00:00Z',
+    bodies_scanned: 3,
+    every_body_scanned: false,
+    ...more,
+  });
+  const beenSwitch = () => layer("Where I've been");
+
+  it('marks the stars around the chosen system and lists what is still to scan', async () => {
+    aMember();
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    vi.mocked(api.getSystemsHistory).mockResolvedValue({
+      systems: [history(SOL, { every_body_scanned: true }), history(ALPHA)],
+      bodies_on_record: { [ALPHA.id64]: 6, [BARNARD.id64]: 0 },
+    });
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    expect(api.getSystemsHistory).not.toHaveBeenCalled();
+    await fireEvent.click(beenSwitch());
+    await waitFor(() =>
+      expect(map.namesIn('Visited')).toEqual(['Alpha Centauri']),
+    );
+    expect(map.namesIn('Every body scanned by you')).toEqual(['Sol']);
+    expect(map.namesIn('Not in your journals')).toHaveLength(49);
+    // One question for all 51.
+    expect(api.getSystemsHistory).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.getSystemsHistory).mock.calls[0][0]).toHaveLength(51);
+    expect(status('been')).toHaveTextContent(
+      '1 visited · 1 with every body scanned · 49 not in the journals you have uploaded',
+    );
+    // The live site's answer has a system called "Test" 1 ly from Sol.
+    const [, first, second] = listed('been');
+    expect(first).toHaveTextContent(
+      'Alpha Centauri4.38 ly · visited, 3 scanned · 6 bodies on record',
+    );
+    expect(second).toHaveTextContent(
+      "Barnard's Star5.95 ly · not in your journals · no bodies on record",
+    );
+    expect(
+      within(second.closest('li')!).getByRole('button', {
+        name: "Copy Barnard's Star",
+      }),
+    ).toBeInTheDocument();
+    await fireEvent.click(second);
+    expect(await card("Barnard's Star")).toHaveTextContent(
+      'Not in the journals you have uploaded',
+    );
+    expect(document.body.textContent).not.toMatch(/never visited/iu);
+  });
+
+  it('left on, asks once: when the stars are in, not before', async () => {
+    aMember();
+    let arrive!: (box: api.CatalogueViewportResponse) => void;
+    vi.mocked(api.getCatalogueViewportSystems).mockReturnValue(
+      new Promise((resolve) => (arrive = resolve)),
+    );
+    localStorage.setItem(
+      PERSISTENCE_KEYS.mapLayers,
+      '{"version":1,"density":true,"journeys":false,"been":true}',
+    );
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() =>
+      expect(status('been')).toHaveTextContent('Reading your journals'),
+    );
+    expect(api.getSystemsHistory).not.toHaveBeenCalled();
+    arrive(SOL_BOX);
+    await waitFor(() =>
+      expect(map.namesIn('Not in your journals')).toHaveLength(51),
+    );
+    expect(api.getSystemsHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('works with the layer of stars switched off', async () => {
+    aMember();
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await fireEvent.click(layer('Stars within 15 ly'));
+    await fireEvent.click(beenSwitch());
+    await waitFor(() =>
+      expect(map.namesIn('Not in your journals')).toHaveLength(51),
+    );
+    expect(map.spheres).toHaveLength(0);
+    expect(status('been')).toHaveTextContent(
+      'None of these is in the journals you have uploaded.',
+    );
+  });
+
+  it('says so when the journals could not be read, and marks nothing', async () => {
+    aMember();
+    vi.mocked(api.getSystemsHistory).mockRejectedValue(new Error('offline'));
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await fireEvent.click(beenSwitch());
+    await waitFor(() =>
+      expect(status('been')).toHaveTextContent('could not be read'),
+    );
+    expect(map.groups.has('Not in your journals')).toBe(false);
+    expect(listed('been')).toHaveLength(0);
+  });
+
+  it('still lists the chosen system where the map cannot start', async () => {
+    aMember();
+    failNextMap('WebGL2 is not available.');
+    open(`/map?system=${SOL.id64}`);
+    await screen.findByRole('alert');
+    await fireEvent.click(beenSwitch());
+    await waitFor(() => expect(listed('been')).toHaveLength(1));
+    expect(listed('been')[0]).toHaveTextContent('Sol');
+    expect(api.getSystemsHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('tags Find’s results, with one question for the page, and marks them on the map', async () => {
+    aMember();
+    vi.mocked(api.getSystemsHistory).mockResolvedValue({
+      systems: [history(THIRD)],
+      bodies_on_record: {},
+    });
+    open(NEAR_SOL, { anchor: SOL });
+    const list = await results();
+    const tag = await within(list).findByText("You've been here");
+    expect(tag.closest('[data-system-result]')).toBe(line(list, THIRD));
+    expect(tag).toHaveAttribute(
+      'title',
+      expect.stringContaining('last on 4 Dec 2026'),
+    );
+    expect(within(list).getAllByText("You've been here")).toHaveLength(1);
+    expect(api.getSystemsHistory).toHaveBeenCalledExactlyOnceWith(
+      ROWS.map((row) => row.id64),
+      expect.anything(),
+    );
+    await fireEvent.click(
+      screen.getByRole('link', { name: 'Show all on map' }),
+    );
+    const map = await theMap();
+    await fireEvent.click(beenSwitch());
+    await waitFor(() => expect(map.namesIn('Visited')).toEqual([THIRD.name]));
+    expect(map.namesIn('Not in your journals')).toHaveLength(9);
+  });
+
+  it('tags nothing in Find for another account, or signed out', async () => {
+    aMember('account-a');
+    vi.mocked(api.getSystemsHistory).mockResolvedValue({
+      systems: [history(THIRD)],
+      bodies_on_record: {},
+    });
+    open(NEAR_SOL, { anchor: SOL });
+    const list = await results();
+    await within(list).findByText("You've been here");
+    vi.mocked(api.getSystemsHistory).mockReturnValue(new Promise(() => {}));
+    await signIn('account-b');
+    await waitFor(() =>
+      expect(within(list).queryByText("You've been here")).toBeNull(),
+    );
+    const asked = vi.mocked(api.getSystemsHistory).mock.calls.length;
+    await signOut();
+    expect(within(list).queryByText("You've been here")).toBeNull();
+    expect(api.getSystemsHistory).toHaveBeenCalledTimes(asked);
   });
 });
