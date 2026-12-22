@@ -110,6 +110,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.95,
               "basis": "signals",
               "sightings": null,
@@ -119,6 +120,7 @@
             }
           ],
           "biological_signals": 4,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -173,6 +175,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.95,
               "basis": "signals",
               "sightings": null,
@@ -182,6 +185,7 @@
             }
           ],
           "biological_signals": 5,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -236,6 +240,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
@@ -245,6 +250,7 @@
             }
           ],
           "biological_signals": 2,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -299,6 +305,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
@@ -313,6 +320,7 @@
               "value_cr": 16202800,
               "value_with_bonus_cr": 81014000,
               "sample_spacing_m": 300,
+              "grows_on": null,
               "chance": null,
               "basis": "genus_list",
               "sightings": 13347,
@@ -327,6 +335,7 @@
               "value_cr": 14313700,
               "value_with_bonus_cr": 71568500,
               "sample_spacing_m": 200,
+              "grows_on": null,
               "chance": null,
               "basis": "genus_list",
               "sightings": 13197,
@@ -336,6 +345,7 @@
             }
           ],
           "biological_signals": 7,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -390,6 +400,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.21,
               "basis": "signals",
               "sightings": null,
@@ -399,6 +410,7 @@
             }
           ],
           "biological_signals": 1,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -453,6 +465,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.12,
               "basis": "gravity",
               "sightings": null,
@@ -462,6 +475,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -516,6 +530,7 @@
               "value_cr": 16202800,
               "value_with_bonus_cr": 81014000,
               "sample_spacing_m": 100,
+              "grows_on": "fumaroles",
               "chance": null,
               "basis": "signals",
               "sightings": 2208,
@@ -525,6 +540,7 @@
             }
           ],
           "biological_signals": 4,
+          "geological_signals": 3,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -560,6 +576,7 @@
               "value_cr": 16202800,
               "value_with_bonus_cr": 81014000,
               "sample_spacing_m": 100,
+              "grows_on": "fumaroles",
               "chance": null,
               "basis": "signals",
               "sightings": 2208,
@@ -569,6 +586,7 @@
             }
           ],
           "biological_signals": 4,
+          "geological_signals": 3,
           "walked": {
             "state": "unknown",
             "seen_at": null,

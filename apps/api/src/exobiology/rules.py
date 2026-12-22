@@ -102,6 +102,9 @@ class Planet:
     # where it has not: "not mapped" was true on that day and no longer, so it
     # is not used.
     mapped: bool = False
+    # How many geological signals the galaxy's record has: 0 where it lists
+    # others and none of these, None where nobody has counted any.
+    geological_signals: int | None = None
 
 
 @dataclass(frozen=True)

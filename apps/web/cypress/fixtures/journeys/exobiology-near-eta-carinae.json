@@ -50,6 +50,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.97,
               "basis": "gravity",
               "sightings": null,
@@ -59,6 +60,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -97,6 +99,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.97,
               "basis": "gravity",
               "sightings": null,
@@ -106,6 +109,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -160,6 +164,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -169,6 +174,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -207,6 +213,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -216,6 +223,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -254,6 +262,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -263,6 +272,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -317,6 +327,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.97,
               "basis": "gravity",
               "sightings": null,
@@ -326,6 +337,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -380,6 +392,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -389,6 +402,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -427,6 +441,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -436,6 +451,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -490,6 +506,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.72,
               "basis": "gravity",
               "sightings": null,
@@ -499,6 +516,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -553,6 +571,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -562,6 +581,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -616,6 +636,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -625,6 +646,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -679,6 +701,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -688,6 +711,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -726,6 +750,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.12,
               "basis": "gravity",
               "sightings": null,
@@ -735,6 +760,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -773,6 +799,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.12,
               "basis": "gravity",
               "sightings": null,
@@ -782,6 +809,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -836,6 +864,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.41,
               "basis": "gravity",
               "sightings": null,
@@ -845,6 +874,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -883,6 +913,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.21,
               "basis": "signals",
               "sightings": null,
@@ -892,6 +923,7 @@
             }
           ],
           "biological_signals": 1,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -946,6 +978,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.95,
               "basis": "signals",
               "sightings": null,
@@ -955,6 +988,7 @@
             }
           ],
           "biological_signals": 3,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -993,6 +1027,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.95,
               "basis": "signals",
               "sightings": null,
@@ -1002,6 +1037,7 @@
             }
           ],
           "biological_signals": 3,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1056,6 +1092,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.99,
               "basis": "signals",
               "sightings": null,
@@ -1065,6 +1102,7 @@
             }
           ],
           "biological_signals": 2,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1119,6 +1157,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
@@ -1128,6 +1167,7 @@
             }
           ],
           "biological_signals": 5,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1166,6 +1206,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
@@ -1175,6 +1216,7 @@
             }
           ],
           "biological_signals": 5,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1213,6 +1255,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
@@ -1222,6 +1265,7 @@
             }
           ],
           "biological_signals": 5,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1260,6 +1304,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 1.0,
               "basis": "genus_list",
               "sightings": null,
@@ -1269,6 +1314,7 @@
             }
           ],
           "biological_signals": 5,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1323,6 +1369,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.21,
               "basis": "signals",
               "sightings": null,
@@ -1332,6 +1379,7 @@
             }
           ],
           "biological_signals": 1,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1386,6 +1434,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.21,
               "basis": "signals",
               "sightings": null,
@@ -1395,6 +1444,7 @@
             }
           ],
           "biological_signals": 1,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1449,6 +1499,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.21,
               "basis": "signals",
               "sightings": null,
@@ -1458,6 +1509,7 @@
             }
           ],
           "biological_signals": 1,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1512,6 +1564,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.21,
               "basis": "signals",
               "sightings": null,
@@ -1521,6 +1574,7 @@
             }
           ],
           "biological_signals": 1,
+          "geological_signals": 0,
           "walked": {
             "state": "unknown",
             "seen_at": null,
@@ -1575,6 +1629,7 @@
               "value_cr": 19010800,
               "value_with_bonus_cr": 95054000,
               "sample_spacing_m": 500,
+              "grows_on": null,
               "chance": 0.12,
               "basis": "gravity",
               "sightings": null,
@@ -1584,6 +1639,7 @@
             }
           ],
           "biological_signals": null,
+          "geological_signals": null,
           "walked": {
             "state": "unknown",
             "seen_at": null,

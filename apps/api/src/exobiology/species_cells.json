@@ -6,6 +6,7 @@
   "value_source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). Spansh gives the same ten prices beside players' sightings (read on 22 December 2026).",
   "code_source": "The game's own names: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicSpecies.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
   "sample_spacing_source": "The game's own minimum distance between samples: EDDI, https://github.com/EDCD/EDDI, DataDefinitions/OrganicGenus.cs at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0).",
+  "grows_on_source": "Canonn's codex, https://canonn.science/codex/fumerola/ (\"Extremophile organisms located in regions with active fumaroles\"); the Odyssey Biological and Geological Guide on Frontier's forum, https://forums.frontier.co.uk/threads/odyssey-biological-and-geological-guide.582693/ (the plant and the fumarole are one); and a player's log on Inara (found on fumaroles, some of which have none). Read on 22 December 2026. One other guide puts Fumerola on rocks on flat ground. They tie none of the other species here to a geological site.",
   "species": [
     {
       "id": "cactoida-vermis",
@@ -78,6 +79,7 @@
       "species_code": "Fumerolas_02",
       "value_cr": 16202800,
       "sample_spacing_m": 100,
+      "grows_on": "fumaroles",
       "grows": [
         {"atmosphere": "Methane", "sightings": 2208, "body_classes": ["Rocky body", "High metal content world"], "gravity_g": [0.0420965, 0.128304], "temperature_k": [76.8149, 108.799], "pressure_atm": [0.0101473, 0.100262], "volcanism": ["silicate", "metallic", "rocky"]},
         {"atmosphere": "Ammonia", "sightings": 273, "body_classes": ["Rocky body", "Rocky Ice world", "High metal content world"], "gravity_g": [0.0355825, 0.0815384], "temperature_k": [161.082, 177.006], "pressure_atm": [0.00166009, 0.0136685], "volcanism": ["silicate", "metallic", "rocky"]},

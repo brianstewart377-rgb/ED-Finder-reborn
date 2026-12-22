@@ -339,6 +339,7 @@ def planets_from(rows: Sequence[Mapping[str, Any]], atmospheres: Mapping[int, st
         signals_at=seen.get(row["body_pk"]), genera=frozenset(listed.get(row["body_pk"], ())),
         volcanism=volcanism.get(row["volcanism_type_id"]), sulphur_dioxide_pct=shares.get(row["body_pk"]),
         frontier_body_id=row["frontier_body_id"],
+        geological_signals=counts[row["body_pk"]].get("Geological", 0) if row["body_pk"] in counts else None,
     ) for row in rows]
 
 

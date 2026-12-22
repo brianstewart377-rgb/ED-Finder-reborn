@@ -30,7 +30,7 @@
   import { exobiology } from '$lib/persistence/stores';
   import ChanceDial from './ChanceDial.svelte';
   import {
-    bonusBadge,
+    bonusChip,
     chanceText,
     countedNames,
     DISTANCES,
@@ -577,14 +577,14 @@
   {#if !target.sampled_at}
     <span class="chance"
       >{chanceText(target.finds[0])}
-      {#if lifeText(target)}<small>{lifeText(target)}</small>{/if}</span
+      {#if lifeText(target)}<small>· {lifeText(target)}</small>{/if}</span
     >
   {/if}
 {/snippet}
 
 {#snippet bonus(target: ExobiologyTarget)}
   {#if !target.sampled_at}
-    {@const badge = bonusBadge(target, now)}
+    {@const badge = bonusChip(target, now)}
     <span class="bonus"
       ><Badge tone={TONES[badge.tone]}>{badge.text}</Badge></span
     >

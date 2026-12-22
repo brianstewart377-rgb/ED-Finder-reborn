@@ -524,11 +524,17 @@ LONG_AGO = "Bleia Eork ZM-U c19-0 B 6"
 def told(found: targets.Found, name: str, **rows) -> targets.Target:
     """The planet's target once these rows about it are in the listener's
     tables."""
+    return planets_of(targets.ranked(ALONE, told_planets(found, name, **rows), 30, NOW)).get(name)
+
+
+def told_planets(found: targets.Found, name: str, **rows) -> targets.Found:
+    """What was found, once these rows about one planet are in the listener's
+    tables."""
     one = planet(found, name)
     where = {"system_id64": one.system_id64, "body_id": one.frontier_body_id, "body_name": one.name}
     kept = sightings.Sightings(**{table: [{**where, **row} for row in given] for table, given in rows.items()})
     planets, walked = sightings.apply(found.planets, kept)
-    return planets_of(targets.ranked(ALONE, replace(found, planets=planets, walked=walked), 30, NOW)).get(name)
+    return replace(found, planets=planets, walked=walked)
 
 
 def flag(walked, first=None, free=None, mapped=None) -> dict:
@@ -647,7 +653,7 @@ def test_every_rule_and_number_says_where_it_is_from():
         for key in ("value", "body_classes", "min_temperature", "star", "chance_if_genus_listed",
                     "chance_by_signals", "chance_by_gravity"):
             assert f"{key}_source" in one
-    assert {"grows_source", "value_source", "code_source", "sample_spacing_source"} <= set(cells.TABLE)
+    assert {"grows_source", "value_source", "code_source", "sample_spacing_source", "grows_on_source"} <= set(cells.TABLE)
     for one in cells.SPECIES.values():
         assert one["grows"] and one["name"].startswith(one["genus"]) and one["species_code"].startswith(one["genus_code"])
         for cell in one["grows"]:
@@ -834,6 +840,28 @@ def test_the_limits_are_the_ones_the_project_rules_state():
     for said in (f"{targets.RADIUS_MAX_LY} ly", f"{targets.SYSTEMS_MAX:,} systems", f"{targets.PLANETS_MAX} planets",
                  f"{targets.TARGETS_MAX} targets", f"{targets.STATEMENT_TIMEOUT_MS // 1000} seconds a statement"):
         assert said in text, said
+
+
+def test_fumerola_grows_on_fumaroles_and_the_page_is_told_how_many_geological_signals_there_are():
+    planets = [target for stop in recorded("exobiology-high-value.json")["stops"] for target in stop["targets"]]
+    tied = {find["name"]: find["grows_on"] for target in planets for find in target["finds"]}
+    assert {name for name, place in tied.items() if place} == {"Fumerola Extremus"}
+    assert [name for name, one in cells.SPECIES.items() if "grows_on" in one] == ["fumerola-extremus"]
+    # The two planets it can grow on have three each, by their own records.
+    assert {one["geological_signals"] for one in planets if one["finds"][0]["grows_on"]} == {3}
+
+
+def test_no_geological_signal_is_known_only_where_signals_were_counted(found):
+    known = {bool(one.signals): set() for one in found.planets}
+    for one in found.planets:
+        known[bool(one.signals)].add(one.geological_signals)
+    # A list of signals with none of this kind says there are none; no list
+    # says nothing.
+    assert known[False] == {None} and None not in known[True] and 0 in known[True]
+    # The listener counts life only, which says nothing of the rest.
+    name = next(one.name for one in found.planets if not one.signals)
+    counted = planet(told_planets(found, name, life=[life(2, NOW)]), name)
+    assert counted.signals and counted.geological_signals is None
 
 
 @pytest.mark.parametrize("file", RECORDED_ANSWERS)

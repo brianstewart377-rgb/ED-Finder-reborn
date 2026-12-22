@@ -100,6 +100,9 @@ class ExobiologyFind(_Model):
     value_cr: int
     value_with_bonus_cr: int
     sample_spacing_m: int
+    # The kind of place it is tied to, where it is: the vents of a geological
+    # site.
+    grows_on: Optional[Literal["fumaroles"]] = None
     # From 0 to 1. None where how often it is there has not been measured.
     chance: Optional[float] = None
     # What says it may be there: it was logged there; a surface map lists its
@@ -128,6 +131,7 @@ class ExobiologyTarget(_Model):
     finds: list[ExobiologyFind]
     # None where they have not been counted.
     biological_signals: Optional[int] = None
+    geological_signals: Optional[int] = None
     walked: ExobiologyWalked
     bonus: ExobiologyBonus
     # The pay to expect, all chances counted; or, where nothing is known to be
@@ -340,10 +344,10 @@ def _target(one: targets.Target) -> ExobiologyTarget:
         finds=[ExobiologyFind(
             species_id=find.species["id"], name=find.species["name"], genus=find.species["genus"],
             value_cr=find.species["value_cr"], value_with_bonus_cr=ranking.with_bonus(find.species["value_cr"]),
-            sample_spacing_m=find.species["sample_spacing_m"],
+            sample_spacing_m=find.species["sample_spacing_m"], grows_on=find.species.get("grows_on"),
             chance=find.likely.chance, basis=find.likely.basis, sightings=find.likely.sightings,
             seen_at=find.likely.seen_at, counted=find.counted, sampled_at=find.sampled_at) for find in one.finds],
-        biological_signals=first.biological_signals,
+        biological_signals=first.biological_signals, geological_signals=planet.geological_signals,
         walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
                                 visited_since=one.walked.visited_since),
         bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,

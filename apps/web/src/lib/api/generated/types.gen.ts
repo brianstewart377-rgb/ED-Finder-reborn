@@ -1720,6 +1720,10 @@ export type ExobiologyFind = {
      */
     sample_spacing_m: number;
     /**
+     * Grows On
+     */
+    grows_on?: 'fumaroles' | null;
+    /**
      * Chance
      */
     chance?: number | null;
@@ -2033,6 +2037,10 @@ export type ExobiologyTarget = {
      * Biological Signals
      */
     biological_signals?: number | null;
+    /**
+     * Geological Signals
+     */
+    geological_signals?: number | null;
     walked: ExobiologyWalked;
     bonus: ExobiologyBonus;
     /**

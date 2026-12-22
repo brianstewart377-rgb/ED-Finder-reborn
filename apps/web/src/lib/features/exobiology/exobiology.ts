@@ -60,8 +60,9 @@ export type BonusBadge = Readonly<{
   tone: 'good' | 'fair' | 'poor';
 }>;
 
-/** The first-time bonus in a word. Only a record says whether anyone has
- * walked there; without one these are odds, and "likely" says so. */
+/** The first-time bonus in a word, to stand after its name. Only a record says
+ * whether anyone has walked there; without one these are odds, and "likely"
+ * says so. */
 export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
   const { state, seen_at, visited_since } = target.walked;
   const likely = target.bonus.chance >= 0.9;
@@ -74,6 +75,15 @@ export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
   return likely
     ? { text: 'Likely', tone: 'good' }
     : { text: 'Maybe', tone: 'fair' };
+}
+
+/** The same where its name is not beside it, as on a planet's line: "Maybe"
+ * alone would be about the species. "Walked on" can only be the planet. */
+export function bonusChip(target: ExobiologyTarget, now: Date): BonusBadge {
+  const badge = bonusBadge(target, now);
+  return target.walked.state === 'yes'
+    ? badge
+    : { ...badge, text: `Bonus: ${badge.text.toLowerCase()}` };
 }
 
 const day = new Intl.DateTimeFormat('en-GB', {
@@ -382,7 +392,12 @@ export function whatToCheck(target: ExobiologyTarget): string {
     [...new Set(target.finds.map((find) => find.genus))],
     'or',
   );
+  const where =
+    target.geological_signals !== 0 &&
+    target.finds.every((find) => find.grows_on === 'fumaroles')
+      ? ' at a geological site'
+      : '';
   return signals === null
-    ? `${land}if it has life, map it, and land for ${genera}.`
-    : `${land}map it, and land for ${genera}.`;
+    ? `${land}if it has life, map it, and land${where} for ${genera}.`
+    : `${land}map it, and land${where} for ${genera}.`;
 }
