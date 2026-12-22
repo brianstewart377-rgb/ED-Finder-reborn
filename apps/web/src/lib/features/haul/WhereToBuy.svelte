@@ -294,20 +294,25 @@
               : "Search near (leave empty for the build's system)"}
           />
         {/key}
-        {#each placed as carrier (carrier.carrier_id)}
-          {@const system = carrierSystem(carrier)}
-          {#if system}
-            <button
-              type="button"
-              class="secondary-button near-carrier"
-              aria-pressed={String(near?.id64) === carrier.system_id64}
-              onclick={() => nearCarrier(carrier, system)}
-              data-testid={`haul-near-carrier-${carrier.carrier_id}`}
-              >Near {placed.length > 1 ? carrierName(carrier) : 'your carrier'},
-              in {system}</button
-            >
-          {/if}
-        {/each}
+        {#if placed.length}
+          <div class="near-carriers">
+            {#each placed as carrier (carrier.carrier_id)}
+              {@const system = carrierSystem(carrier)}
+              {#if system}
+                <button
+                  type="button"
+                  class="secondary-button"
+                  aria-pressed={String(near?.id64) === carrier.system_id64}
+                  onclick={() => nearCarrier(carrier, system)}
+                  data-testid={`haul-near-carrier-${carrier.carrier_id}`}
+                  >Near {placed.length > 1
+                    ? carrierName(carrier)
+                    : 'your carrier'}, in {system}</button
+                >
+              {/if}
+            {/each}
+          </div>
+        {/if}
       </div>
       <label>
         <input
@@ -794,6 +799,18 @@
     display: block;
     min-height: 0;
     font-size: 0.78rem;
+  }
+  .near-carriers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+  }
+  .near-carriers button {
+    max-width: 100%;
+    margin: 0;
+    font-size: 0.8rem;
+    text-align: left;
   }
   .where-controls legend {
     float: left;

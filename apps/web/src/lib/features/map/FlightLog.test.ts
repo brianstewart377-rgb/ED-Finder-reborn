@@ -9,6 +9,7 @@ import {
 import axe from 'axe-core';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
@@ -21,7 +22,9 @@ import {
 } from '$lib/galaxy-map/fake-almanac';
 import { FLIGHT_GROUP, systemsOfDay } from '$lib/galaxy-map/flight-log';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { TRIP_GROUP } from '$lib/galaxy-map/trip';
 import story from '../../../../cypress/fixtures/journeys/flight-log.json';
+import trips from '../../../../cypress/fixtures/journeys/trips.json';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
 import { forgetFlightCommander } from './flight-log.svelte';
 
@@ -45,6 +48,8 @@ vi.mock(
 vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({ nebulae: {} }));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  addTrip: vi.fn(),
+  changeTrip: vi.fn(),
   getAuthSession: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getCommanderJournalSummary: vi.fn(),
@@ -53,7 +58,10 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getFlightDays: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
+  getTrip: vi.fn(),
+  getTrips: vi.fn(),
   getWatchlist: vi.fn(),
+  removeTrip: vi.fn(),
 }));
 
 const [ONE, TWO] = Object.keys(story.days) as (keyof typeof story.days)[];
@@ -63,6 +71,10 @@ const FLOWN = story.day as unknown as Record<
   Record<string, api.JournalFlightDay>
 >;
 const LONG = FLOWN[ONE]['2026-12-20'];
+const TRIPS = trips.trips as Record<string, api.JournalTrips>;
+const [GOING, WHOLE] = Object.values(
+  trips.trip,
+) as unknown as api.JournalTripFlown[];
 
 let phone = false;
 const history: string[] = [];
@@ -134,6 +146,12 @@ beforeEach(async () => {
   );
   vi.mocked(api.getFlightDay).mockImplementation(
     async (day, commander) => FLOWN[commander][day],
+  );
+  vi.mocked(api.getTrips).mockImplementation(
+    async (commander) => TRIPS[commander],
+  );
+  vi.mocked(api.getTrip).mockImplementation(async (id) =>
+    [GOING, WHOLE].find((one) => one.trip.trip_id === id)!,
   );
   vi.mocked(api.getHaulColonies).mockResolvedValue({
     colonies: [],
@@ -395,6 +413,237 @@ describe('going from day to day', () => {
     expect(stops()).toHaveLength(60);
     await fireEvent.click(button('Show all 300'));
     expect(stops()).toHaveLength(300);
+  });
+});
+
+describe('named trips', () => {
+  const theTrip = (trip: api.JournalTripFlown) =>
+    `/map?log=${trip.trip.trip_id}`;
+  const sums = () => log().querySelector('[data-trip-sums]')!;
+  const box = (name: string | RegExp) => within(log()).getByLabelText(name);
+  const type = (name: string, value: string) =>
+    fireEvent.input(box(name), { target: { value } });
+
+  it('are listed with their days, and one opens with its sums and its route', async () => {
+    open('/map?log=latest');
+    const map = await theMap();
+    await theDay();
+    expect(api.getTrip).not.toHaveBeenCalled();
+    await fireEvent.click(button('Trips'));
+    // The day's route goes with the day.
+    await waitFor(() => expect(map.lines).toHaveLength(0));
+    const listed = within(log()).getAllByRole('listitem');
+    expect(listed.map((one) => one.textContent!.replace(/\s+/gu, ' '))).toEqual(
+      [
+        expect.stringContaining('To the nebula Since 20 Dec 2026 Still going'),
+        expect.stringContaining(
+          'Carina, the long way 17 Dec 2026 to 20 Dec 2026',
+        ),
+      ],
+    );
+    await fireEvent.click(button(/Carina, the long way/u));
+    await waitFor(() => expect(sums()).not.toBeNull());
+    for (const [name, value] of [
+      ['Jumps', '9'],
+      ['Light years', '329'],
+      ['Bodies scanned', '14'],
+      ['First discoveries', '9'],
+      ['Samples', '3'],
+      ['Earned', '72.9 M'],
+    ])
+      expect(
+        [...sums().children].find((one) => one.textContent!.includes(name)),
+      ).toHaveTextContent(value);
+    // Two lines: the journal between two of its days was lost.
+    await waitFor(() => expect(map.lines).toHaveLength(2));
+    expect(map.namesIn(TRIP_GROUP)).toHaveLength(6);
+    expect(log()).toHaveTextContent('Some of the way is not in your journals.');
+    // One flight to the day, and one to all of the trip.
+    expect(map.flights).toHaveLength(2);
+    expect(button('Show whole route')).toBeInTheDocument();
+    expect(history).toEqual([
+      'instead /map?log=trips',
+      `instead ${theTrip(WHOLE)}`,
+    ]);
+    expect(api.getTrip).toHaveBeenCalledExactlyOnceWith(
+      WHOLE.trip.trip_id,
+      'Europe/London',
+      expect.anything(),
+    );
+    expect((await axe.run(log())).violations).toEqual([]);
+  });
+
+  it('opens by its address, whosever it is, and goes to one of its days', async () => {
+    vi.mocked(api.getTrip).mockResolvedValue({
+      ...WHOLE,
+      trip: { ...WHOLE.trip, commander_id: TWO },
+    });
+    open(theTrip(WHOLE));
+    const map = await theMap();
+    await waitFor(() => expect(map.lines).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        within(log()).getByRole('combobox', { name: 'Commander' }),
+      ).toHaveValue(TWO),
+    );
+    cleanup();
+    forgetFlightCommander();
+    vi.mocked(api.getTrip).mockResolvedValue(WHOLE);
+    queryClient.clear();
+    open(theTrip(WHOLE));
+    await waitFor(() => expect(sums()).not.toBeNull());
+    await fireEvent.click(within(log()).getByText('Its 3 days with flights'));
+    await fireEvent.click(button('19 December 2026'));
+    await theDay();
+    expect(history.at(-1)).toBe('instead /map?log=2026-12-19');
+  });
+
+  it('are named from the day that is open, and still going with no last day', async () => {
+    vi.mocked(api.addTrip).mockResolvedValue(GOING.trip);
+    open('/map?log=2026-12-19');
+    await theDay();
+    await fireEvent.click(await within(log()).findByText('Start a trip here'));
+    expect(box('Name')).toHaveFocus();
+    expect(box('First day')).toHaveValue('2026-12-19');
+    expect(box(/Last day/u)).toHaveValue('');
+    // A name first.
+    await fireEvent.click(button('Start trip'));
+    expect(within(log()).getByRole('alert')).toHaveTextContent('a name');
+    await type('Name', '  To the nebula ');
+    await fireEvent.click(button('Start trip'));
+    await waitFor(() => expect(sums()).not.toBeNull());
+    expect(api.addTrip).toHaveBeenCalledExactlyOnceWith({
+      name: 'To the nebula',
+      first_day: '2026-12-19',
+      last_day: null,
+      commander_id: ONE,
+    });
+    expect(history.at(-1)).toBe(`instead ${theTrip(GOING)}`);
+  });
+
+  it('keep what was typed when the site refuses it, and say why', async () => {
+    vi.mocked(api.addTrip).mockRejectedValue(
+      new ApiError(409, 'conflict', { detail: 'You have 200 trips.' }),
+    );
+    open('/map?log=2026-12-19');
+    await theDay();
+    await fireEvent.click(await within(log()).findByText('Start a trip here'));
+    await type('Name', 'One more');
+    await fireEvent.click(button('Start trip'));
+    await waitFor(() =>
+      expect(within(log()).getByRole('alert')).toHaveTextContent(
+        'You have 200 trips.',
+      ),
+    );
+    expect(box('Name')).toHaveValue('One more');
+    await fireEvent.click(button('Cancel'));
+    await tick();
+    expect(button('Start a trip here')).toHaveFocus();
+  });
+
+  it('are shown on each of their days, and one still going can be ended there', async () => {
+    vi.mocked(api.changeTrip).mockResolvedValue(GOING.trip);
+    open('/map?log=2026-12-20');
+    await theDay();
+    await waitFor(() => expect(button('To the nebula')).toBeInTheDocument());
+    expect(button('Carina, the long way')).toBeInTheDocument();
+    // Only the one that is still going can be ended.
+    expect(within(log()).queryAllByText('End here')).toHaveLength(1);
+    await fireEvent.click(button('End To the nebula here'));
+    expect(api.changeTrip).toHaveBeenCalledExactlyOnceWith(GOING.trip.trip_id, {
+      name: 'To the nebula',
+      first_day: '2026-12-20',
+      last_day: '2026-12-20',
+    });
+    await waitFor(() => expect(api.getTrips).toHaveBeenCalledTimes(2));
+    await fireEvent.click(button('Older: 19 December 2026'));
+    await waitFor(() =>
+      expect(within(log()).queryByText('To the nebula')).toBeNull(),
+    );
+    expect(button('Carina, the long way')).toBeInTheDocument();
+  });
+
+  it('can be changed, and deleted after a second word', async () => {
+    vi.mocked(api.changeTrip).mockResolvedValue(WHOLE.trip);
+    vi.mocked(api.removeTrip).mockResolvedValue();
+    open(theTrip(WHOLE));
+    await waitFor(() => expect(sums()).not.toBeNull());
+    await fireEvent.click(button('Change'));
+    expect(box('Name')).toHaveValue('Carina, the long way');
+    await type('First day', '2026-12-21');
+    await fireEvent.click(button('Save'));
+    expect(within(log()).getByRole('alert')).toHaveTextContent(
+      'The last day is before the first.',
+    );
+    expect(api.changeTrip).not.toHaveBeenCalled();
+    await type('First day', '2026-12-18');
+    await type('Name', 'Carina');
+    await fireEvent.click(button('Save'));
+    await waitFor(() =>
+      expect(api.changeTrip).toHaveBeenCalledExactlyOnceWith(
+        WHOLE.trip.trip_id,
+        { name: 'Carina', first_day: '2026-12-18', last_day: '2026-12-20' },
+      ),
+    );
+    // Its sums are asked for again: they are of other days now.
+    await waitFor(() => expect(api.getTrip).toHaveBeenCalledTimes(2));
+    await fireEvent.click(await within(log()).findByText('Delete'));
+    await waitFor(() => expect(button('Keep it')).toHaveFocus());
+    expect(log()).toHaveTextContent('your journals stay');
+    expect(api.removeTrip).not.toHaveBeenCalled();
+    await fireEvent.click(button('Delete trip'));
+    await waitFor(() => expect(history.at(-1)).toBe('instead /map?log=trips'));
+    expect(api.removeTrip).toHaveBeenCalledExactlyOnceWith(WHOLE.trip.trip_id);
+  });
+
+  it('say when a long route is thinned, when one is too long, and when it is gone', async () => {
+    vi.mocked(api.getTrip).mockResolvedValueOnce({ ...WHOLE, one_in: 3 });
+    open(theTrip(WHOLE));
+    await waitFor(() =>
+      expect(log()).toHaveTextContent('the map has every 3rd stop of it'),
+    );
+    for (const [status, said] of [
+      [422, 'too many jumps to add up'],
+      [404, 'You have no such trip'],
+      [503, 'could not be added up just now'],
+    ] as const) {
+      cleanup();
+      queryClient.clear();
+      vi.mocked(api.getTrip).mockRejectedValue(new ApiError(status, 'no', {}));
+      open(theTrip(WHOLE));
+      await waitFor(() => expect(log()).toHaveTextContent(said));
+      expect(sums()).toBeNull();
+    }
+  });
+
+  it('are not offered while the site has no place for them, and the days work', async () => {
+    vi.mocked(api.getTrips).mockResolvedValue({ ready: false, trips: [] });
+    open('/map?log=latest');
+    await theDay();
+    expect(within(log()).queryByText('Start a trip here')).toBeNull();
+    await fireEvent.click(button('Trips'));
+    expect(log()).toHaveTextContent('Trips are not ready on this site yet.');
+  });
+
+  it('go with the sign-in, from the panel and the map', async () => {
+    open(theTrip(WHOLE));
+    const map = await theMap();
+    await waitFor(() => expect(map.lines).toHaveLength(2));
+    vi.mocked(api.getFlightDays).mockReturnValue(new Promise(() => {}));
+    vi.mocked(api.getTrip).mockReturnValue(new Promise(() => {}));
+    await aMember('account-b');
+    await waitFor(() => expect(map.lines).toHaveLength(0));
+    expect(log()).not.toHaveTextContent('Carina, the long way');
+  });
+
+  it('are the chosen commander’s own', async () => {
+    open('/map?log=trips');
+    await waitFor(() => expect(button(/To the nebula/u)).toBeInTheDocument());
+    await fireEvent.change(
+      within(log()).getByRole('combobox', { name: 'Commander' }),
+      { target: { value: TWO } },
+    );
+    await waitFor(() => expect(log()).toHaveTextContent('No trips yet.'));
   });
 });
 

@@ -9,8 +9,14 @@ import {
   apiRequest,
   canonicalApiPath,
 } from '@ed-finder/api-client/core';
-import type { V3JournalImportRequest } from './generated';
+import type {
+  JournalTripDays,
+  JournalTripNew,
+  V3JournalImportRequest,
+} from './generated';
 import {
+  addJournalTrip,
+  changeJournalTrip,
   createVerifiedJournalImport,
   getJournalFilesToSendAgain,
   getJournalFlightDay,
@@ -18,10 +24,13 @@ import {
   getJournalGalaxyImpact,
   getJournalSystemFirsts,
   getJournalSystemsHistory,
+  getJournalTrip,
+  getJournalTrips,
   getV3JournalSummary,
   listJournalGalaxyContributions,
   listVerifiedCommanders,
   offerJournalGalaxyFacts,
+  removeJournalTrip,
   withdrawJournalGalaxyContribution,
 } from './generated/sdk.gen';
 
@@ -103,6 +112,49 @@ export const getFlightDay = async (
       signal,
     })
   ).data;
+
+/** The trips a member has named for one of their commanders, the newest
+ *  first. */
+export const getTrips = async (commanderId: string, signal?: AbortSignal) =>
+  (
+    await getJournalTrips({
+      query: { commander_id: commanderId },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** One trip: its route for the map, and its sums, worked out now. */
+export const getTrip = async (
+  id: string,
+  timeZone: string,
+  signal?: AbortSignal,
+) =>
+  (
+    await getJournalTrip({
+      path: { trip_id: id },
+      query: { time_zone: timeZone },
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+export const addTrip = async (body: JournalTripNew) =>
+  (await addJournalTrip({ body, throwOnError: true })).data;
+
+export const changeTrip = async (id: string, body: JournalTripDays) =>
+  (
+    await changeJournalTrip({
+      path: { trip_id: id },
+      body,
+      throwOnError: true,
+    })
+  ).data;
+
+/** Forgets the trip's name and days. The journals stay. */
+export const removeTrip = async (id: string): Promise<void> => {
+  await removeJournalTrip({ path: { trip_id: id }, throwOnError: true });
+};
 
 export const offerGalaxyFacts = async (
   importId: string,

@@ -24,7 +24,12 @@ const timeZone = (): string =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 export function createFlightLog(
-  shown: () => Readonly<{ open: boolean; day: string | null }>,
+  shown: () => Readonly<{
+    open: boolean;
+    day: string | null;
+    /** Trips are on the screen in place of a day. */
+    trips: boolean;
+  }>,
 ) {
   const session = fromStore(auth);
   const accountId = $derived(
@@ -69,13 +74,15 @@ export function createFlightLog(
       queryKey: queryKeys.flightDay(account, whose, day, zone),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getFlightDay(day, whose, zone, signal),
-      enabled: shown().open && open !== null,
+      enabled: shown().open && !shown().trips && open !== null,
       staleTime: 60_000,
       retry: 0,
     };
   });
   const flown = $derived(
-    !shown().open || open === null || answer.isError ? null : answer.data,
+    !shown().open || shown().trips || open === null || answer.isError
+      ? null
+      : answer.data,
   );
 
   return {
@@ -107,6 +114,9 @@ export function createFlightLog(
     /** Every day of the log, newest first. */
     get days(): readonly string[] {
       return days?.days ?? [];
+    },
+    get timeZone() {
+      return days?.time_zone ?? 'UTC';
     },
     /** The day that is open: "2026-12-20". */
     get open() {

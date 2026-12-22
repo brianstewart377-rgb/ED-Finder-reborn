@@ -1165,9 +1165,14 @@ and exobiology, so that the site is a one-stop shop. In this order:
   owner has not agreed to them: landings and codex entries. The log itself
   (#361) is beside the map, a day at a time, with the route drawn. It needed
   no table.
-- **6. Notes (22 December, built, migration `045`); where my carriers are, and
-  named trips, to come.** Each of those needs a table, so the owner's agreement
-  first.
+- **6. Notes, where my carriers are, and named trips (22 December, built).**
+  Notes are migration `045`; the other two are migration `046` (#366).
+  Where a carrier is shows in Haul's carrier panel and on the map. It comes from
+  docking at it; its jumps come too when the member ticks "Tell ED-Finder where
+  my fleet carrier is" in the plugin (0.8.0, off to start with). Frontier's own
+  answer is not used for it: members agreed to that being asked for the goods
+  only. A trip is a name and two days in the flight log; its route and its
+  figures are worked out from the journals each time. Trips may overlap.
 
 ## Next, in this order
 

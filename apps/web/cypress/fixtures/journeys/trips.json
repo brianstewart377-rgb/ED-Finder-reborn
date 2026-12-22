@@ -1,0 +1,245 @@
+{
+  "trips": {
+    "00000000-0000-0000-0000-000000000065": {
+      "ready": true,
+      "trips": [
+        {
+          "trip_id": "00000000-0000-0000-0000-0000000000c9",
+          "commander_id": "00000000-0000-0000-0000-000000000065",
+          "name": "To the nebula",
+          "first_day": "2026-12-20",
+          "last_day": null
+        },
+        {
+          "trip_id": "00000000-0000-0000-0000-0000000000ca",
+          "commander_id": "00000000-0000-0000-0000-000000000065",
+          "name": "Carina, the long way",
+          "first_day": "2026-12-17",
+          "last_day": "2026-12-20"
+        }
+      ]
+    },
+    "00000000-0000-0000-0000-000000000066": {
+      "ready": true,
+      "trips": []
+    }
+  },
+  "trip": {
+    "00000000-0000-0000-0000-0000000000c9": {
+      "trip": {
+        "trip_id": "00000000-0000-0000-0000-0000000000c9",
+        "commander_id": "00000000-0000-0000-0000-000000000065",
+        "name": "To the nebula",
+        "first_day": "2026-12-20",
+        "last_day": null
+      },
+      "time_zone": "Europe/London",
+      "jumps": 6,
+      "light_years": 252.4,
+      "systems": 6,
+      "bodies_scanned": 13,
+      "first_discoveries": 8,
+      "samples": 3,
+      "earned_cr": 72875486,
+      "route": [
+        {
+          "system_id64": "11304103",
+          "system_name": "Eta Carinae",
+          "at": null,
+          "position": {
+            "x": 7339.25,
+            "y": -84.625,
+            "z": 2327.6875
+          },
+          "joined": false
+        },
+        {
+          "system_id64": "1195645015202",
+          "system_name": "NGC 3324 Sector UU-F c11-4",
+          "at": "2026-12-20T18:58:00+00:00",
+          "position": {
+            "x": 7326.3125,
+            "y": -88.875,
+            "z": 2328.96875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "2968493304129",
+          "system_name": "NGC 3324 Sector JO-N b21-1",
+          "at": "2026-12-20T19:06:00+00:00",
+          "position": {
+            "x": 7336.21875,
+            "y": -71.5625,
+            "z": 2312.1875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "630496135763",
+          "system_name": "NGC 3324 Sector YU-P d5-18",
+          "at": "2026-12-20T19:14:00+00:00",
+          "position": {
+            "x": 7319.40625,
+            "y": -114.3125,
+            "z": 2327.125
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "at": "2026-12-20T20:22:00+00:00",
+          "position": {
+            "x": 7375.75,
+            "y": -75.96875,
+            "z": 2301.46875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "371145512106",
+          "system_name": "Bleia Eork YR-U c19-1",
+          "at": "2026-12-20T21:20:00+00:00",
+          "position": {
+            "x": 7381.125,
+            "y": -74.25,
+            "z": 2345.84375
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "11304103",
+          "system_name": "Eta Carinae",
+          "at": "2026-12-20T22:15:00+00:00",
+          "position": {
+            "x": 7339.25,
+            "y": -84.625,
+            "z": 2327.6875
+          },
+          "joined": true
+        }
+      ],
+      "one_in": 1
+    },
+    "00000000-0000-0000-0000-0000000000ca": {
+      "trip": {
+        "trip_id": "00000000-0000-0000-0000-0000000000ca",
+        "commander_id": "00000000-0000-0000-0000-000000000065",
+        "name": "Carina, the long way",
+        "first_day": "2026-12-17",
+        "last_day": "2026-12-20"
+      },
+      "time_zone": "Europe/London",
+      "jumps": 9,
+      "light_years": 328.8,
+      "systems": 6,
+      "bodies_scanned": 14,
+      "first_discoveries": 9,
+      "samples": 3,
+      "earned_cr": 72875486,
+      "route": [
+        {
+          "system_id64": "11304103",
+          "system_name": "Eta Carinae",
+          "at": "2026-12-17T21:40:00+00:00",
+          "position": {
+            "x": 7339.25,
+            "y": -84.625,
+            "z": 2327.6875
+          },
+          "joined": false
+        },
+        {
+          "system_id64": "1195645015202",
+          "system_name": "NGC 3324 Sector UU-F c11-4",
+          "at": "2026-12-17T21:52:00+00:00",
+          "position": {
+            "x": 7326.3125,
+            "y": -88.875,
+            "z": 2328.96875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "11304103",
+          "system_name": "Eta Carinae",
+          "at": "2026-12-19T23:50:00+00:00",
+          "position": {
+            "x": 7339.25,
+            "y": -84.625,
+            "z": 2327.6875
+          },
+          "joined": false
+        },
+        {
+          "system_id64": "1195645015202",
+          "system_name": "NGC 3324 Sector UU-F c11-4",
+          "at": "2026-12-20T18:58:00+00:00",
+          "position": {
+            "x": 7326.3125,
+            "y": -88.875,
+            "z": 2328.96875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "2968493304129",
+          "system_name": "NGC 3324 Sector JO-N b21-1",
+          "at": "2026-12-20T19:06:00+00:00",
+          "position": {
+            "x": 7336.21875,
+            "y": -71.5625,
+            "z": 2312.1875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "630496135763",
+          "system_name": "NGC 3324 Sector YU-P d5-18",
+          "at": "2026-12-20T19:14:00+00:00",
+          "position": {
+            "x": 7319.40625,
+            "y": -114.3125,
+            "z": 2327.125
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "371145512098",
+          "system_name": "NGC 3324 Sector WU-F c11-1",
+          "at": "2026-12-20T20:22:00+00:00",
+          "position": {
+            "x": 7375.75,
+            "y": -75.96875,
+            "z": 2301.46875
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "371145512106",
+          "system_name": "Bleia Eork YR-U c19-1",
+          "at": "2026-12-20T21:20:00+00:00",
+          "position": {
+            "x": 7381.125,
+            "y": -74.25,
+            "z": 2345.84375
+          },
+          "joined": true
+        },
+        {
+          "system_id64": "11304103",
+          "system_name": "Eta Carinae",
+          "at": "2026-12-20T22:15:00+00:00",
+          "position": {
+            "x": 7339.25,
+            "y": -84.625,
+            "z": 2327.6875
+          },
+          "joined": true
+        }
+      ],
+      "one_in": 1
+    }
+  }
+}

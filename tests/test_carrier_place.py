@@ -398,6 +398,9 @@ def test_a_jump_with_the_member_aboard_counts_from_the_plugin_and_from_an_upload
     """Through the store of journals, which never says so to Haul by itself."""
     from tests import test_plugin_journal as journals
 
+    # That file's addresses, with this file's member.
+    monkeypatch.setattr(journals, "MINE", MINE)
+
     def body(at: str) -> dict:
         line = json.dumps(changed(JUMPED, at)).encode() + b"\n"
         whose = json.dumps(commander(MY_FID, "2026-12-20T08:00:00Z")).encode() + b"\n"

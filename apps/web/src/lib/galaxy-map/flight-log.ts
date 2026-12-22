@@ -26,8 +26,15 @@ export const FLIGHT_GROUP = "The day's flights";
 export const FLIGHT_COLOUR: Rgb = [244, 241, 234];
 export const FLIGHT_LINE_WIDTH_PX = 3;
 
+/** A stop as the map needs it: of a day, or of a trip. */
+type RouteStop = Pick<
+  JournalFlightStop,
+  'system_id64' | 'system_name' | 'position' | 'joined'
+> &
+  Partial<Pick<JournalFlightStop, 'star_class'>>;
+
 /** A stop's system, or null when nobody knows where it is. */
-export function placeOfStop(stop: JournalFlightStop): MapSystem | null {
+export function placeOfStop(stop: RouteStop): MapSystem | null {
   return stop.system_id64 === null
     ? null
     : chosenFromFind({
@@ -38,21 +45,27 @@ export function placeOfStop(stop: JournalFlightStop): MapSystem | null {
       });
 }
 
-/** The day's systems, each once. */
-export function systemsOfDay(day: JournalFlightDay): MapSystem[] {
+/** The systems of some stops, each once. */
+export function systemsOfStops(stops: readonly RouteStop[]): MapSystem[] {
   const found = new Map<string, MapSystem>();
-  for (const stop of day.stops) {
+  for (const stop of stops) {
     const system = placeOfStop(stop);
     if (system && !found.has(system.id64)) found.set(system.id64, system);
   }
   return [...found.values()];
 }
 
+export const systemsOfDay = (day: JournalFlightDay): MapSystem[] =>
+  systemsOfStops(day.stops);
+
 /** The route: one line for each run of stops with no gap in it. */
-export function routeOfDay(day: JournalFlightDay): MapLine[] {
+export function routeLines(
+  stops: readonly RouteStop[],
+  group: string,
+): MapLine[] {
   const runs: MapSystem[][] = [];
   let before: MapSystem | null = null;
-  for (const stop of day.stops) {
+  for (const stop of stops) {
     const system = placeOfStop(stop);
     if (system && before && stop.joined) {
       if (runs.at(-1)?.at(-1) !== before) runs.push([before]);
@@ -65,9 +78,12 @@ export function routeOfDay(day: JournalFlightDay): MapLine[] {
     points: run.map(({ x, y, z }) => [x, y, z] as const),
     color: FLIGHT_COLOUR,
     width: FLIGHT_LINE_WIDTH_PX,
-    categories: [FLIGHT_GROUP],
+    categories: [group],
   }));
 }
+
+export const routeOfDay = (day: JournalFlightDay): MapLine[] =>
+  routeLines(day.stops, FLIGHT_GROUP);
 
 export function flightDrawing(day: JournalFlightDay): MapDrawing {
   return {

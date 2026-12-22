@@ -37,6 +37,11 @@ export const queryKeys = {
   /** The days of the account's flight log, for one of its commanders. */
   flightDays: (accountId: string, commanderId: string | null) =>
     [...queryKeys.auth(), accountId, 'flight-days', commanderId] as const,
+  /** The named trips of one of the account's commanders, and one of them. */
+  trips: (accountId: string, commanderId: string) =>
+    [...queryKeys.auth(), accountId, 'trips', commanderId] as const,
+  trip: (accountId: string, tripId: string, timeZone: string) =>
+    [...queryKeys.auth(), accountId, 'trip', tripId, timeZone] as const,
   flightDay: (
     accountId: string,
     commanderId: string,

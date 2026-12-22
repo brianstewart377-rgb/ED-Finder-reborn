@@ -341,6 +341,32 @@
       "delete_withdraw_behavior": "Delete the row when the member removes both the bookmark and the note; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest text of a note is kept, so a backup holds one for each system; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Named trips",
+      "schema": "v3_private",
+      "relation": "trip",
+      "relation_fq": "v3_private.trip",
+      "logical_domain": "The trips a member has named in their flight log: a name and two days, and which of their commanders flew it",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id; commander_id names the commander.",
+      "export_behavior": "Include the name, the first day and the last day.",
+      "delete_withdraw_behavior": "Delete the row when the member deletes the trip; the rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "What was done on a trip is not kept with it; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Fleet carrier and where it is",
+      "schema": "v3_private",
+      "relation": "haul_carrier",
+      "relation_fq": "v3_private.haul_carrier",
+      "logical_domain": "A member's own fleet carrier: its call sign, its cargo total, the system it was last seen in and the jump last asked for",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id; journal_fid names the commander.",
+      "export_behavior": "Include the call sign, the totals, the system, the time it was seen and the jump.",
+      "delete_withdraw_behavior": "Delete the member's rows with the account.",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the latest place is kept, so a backup holds one for each carrier; backups expire under the nightly retention."
     }
   ]
 }

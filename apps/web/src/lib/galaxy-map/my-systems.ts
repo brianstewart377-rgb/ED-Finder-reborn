@@ -110,8 +110,9 @@ const RING_POINTS = 32;
 export const CARRIERS_GROUP = 'My carriers';
 /** Violet: no star class has it. */
 export const CARRIERS_COLOUR: Rgb = [201, 128, 255];
-/** From its middle to a corner: inside a colony's ring it would be hidden. */
-const CORNER_LY = 3.2;
+/** From its middle to a corner: outside a colony's ring, and outside the map's
+ *  own mark for what it is centred on. */
+const CORNER_LY = 5;
 export const PLANNED_GROUP = 'Planned';
 /** The site's own blue. */
 export const PLANNED_COLOUR: Rgb = [61, 165, 255];
