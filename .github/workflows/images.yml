@@ -205,11 +205,13 @@ jobs:
           set -euo pipefail
           # The images share layers and are sent at the same time. GitHub's
           # store sometimes loses track of one of those ("unknown blob").
-          # Sending again is safe: what has arrived is not sent twice.
-          for try in 1 2 3; do
+          # Sending again is safe: what has arrived is not sent twice, so each
+          # try gets further. Three were too few on 22 December 2026: each
+          # stopped at another layer.
+          for try in 1 2 3 4 5 6 7 8 9 10; do
             if docker push "$EXACT"; then exit 0; fi
-            echo "::warning::Upload $try of 3 failed."
-            sleep $((try * 10))
+            echo "::warning::Upload $try of 10 failed."
+            sleep 6
           done
           exit 1
 
