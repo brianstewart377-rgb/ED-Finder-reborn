@@ -119,7 +119,8 @@ const points = (count: number, tier: Tier) =>
  * screen reader. A demolished site is not counted.
  */
 export function stepPoints(step: PlanStepV1): { shown: string; said: string } {
-  if (step.result === 'IGNORED') return { shown: '–', said: 'Not counted.' };
+  if (step.result === 'IGNORED')
+    return { shown: 'not counted', said: 'Not counted.' };
   const shown: string[] = [];
   const said: string[] = [];
   for (const tier of [2, 3] as const) {

@@ -283,10 +283,10 @@ async def share_stop_page(id64: int = ShareId64, *, request: Request,
     # The advertised card is pinned to the generation this page describes.
     img_url = f"{base}/api/share/og/{id64}?generation={generation_id}"
     if system is None:
-        return _plain_page(404, "System not found — ED Finder",
+        return _plain_page(404, "System not found · ED Finder",
                            f"No catalogue system exists for id64 {id64}.", sys_url)
 
-    title = f"{system.name} — ED Finder"
+    title = f"{system.name} · ED Finder"
     desc = (f"Coordinates {system.x:.1f} / {system.y:.1f} / {system.z:.1f} ly · "
             f"{_summary(system)}")
 
@@ -298,7 +298,7 @@ async def share_stop_page(id64: int = ShareId64, *, request: Request,
   <title>{_html_escape(title)}</title>
   <meta name="description" content="{_html_escape(desc)}">
 
-  <!-- OpenGraph — Facebook, Discord, Slack, LinkedIn, etc. -->
+  <!-- OpenGraph: Facebook, Discord, Slack, LinkedIn, etc. -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="{_html_escape(title)}">
   <meta property="og:description" content="{_html_escape(desc)}">
@@ -308,7 +308,7 @@ async def share_stop_page(id64: int = ShareId64, *, request: Request,
   <meta property="og:url" content="{_html_escape(sys_url)}">
   <meta property="og:site_name" content="ED Finder">
 
-  <!-- Twitter Card — Twitter / X -->
+  <!-- Twitter Card: Twitter / X -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{_html_escape(title)}">
   <meta name="twitter:description" content="{_html_escape(desc)}">

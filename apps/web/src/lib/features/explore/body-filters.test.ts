@@ -96,7 +96,7 @@ describe('body-count filters', () => {
     expect(JSON.stringify(normalized)).not.toContain('weight');
     for (const { key, label } of BODY_FILTER_OPTIONS) {
       expect(bodyFilterLabel(key, normalized[key]!)).toMatch(
-        new RegExp(`^${label} \\d+–\\d+$`),
+        new RegExp(`^${label} \\d+ to \\d+$`),
       );
     }
   });
@@ -104,7 +104,7 @@ describe('body-count filters', () => {
   it('labels lower, upper, closed and exact ranges', () => {
     expect(bodyFilterLabel('elw_count', { min: 1 })).toBe('Earth-like ≥ 1');
     expect(bodyFilterLabel('landable_count', { min: 2, max: 5 })).toBe(
-      'Landable 2–5',
+      'Landable 2 to 5',
     );
     expect(bodyFilterLabel('ring_count', { max: 3 })).toBe('Rings ≤ 3');
     expect(bodyFilterLabel('neutron_count', { min: 0, max: 0 })).toBe(

@@ -162,7 +162,7 @@ class Settings(BaseSettings):
             raise ValueError(
                 "CORS_ORIGINS must be set explicitly (e.g. "
                 "'https://ed-finder.app,https://www.ed-finder.app'). "
-                "Wildcard '*' is rejected as defence in depth — admin "
+                "Wildcard '*' is rejected as defence in depth: admin "
                 "endpoints accept bearer tokens and a wildcard CORS "
                 "policy enables token-leak vectors."
             )

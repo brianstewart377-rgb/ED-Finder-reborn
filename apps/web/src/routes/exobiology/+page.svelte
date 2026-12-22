@@ -3,7 +3,7 @@
   import ExobiologyViews from '$lib/features/exobiology/ExobiologyViews.svelte';
 </script>
 
-<svelte:head><title>Exobiology — ED-Finder</title></svelte:head>
+<svelte:head><title>Exobiology · ED-Finder</title></svelte:head>
 <WorkspaceHeader />
 <main class="product-page exo-page">
   <ExobiologyViews />

@@ -458,7 +458,7 @@ describe('the layouts', () => {
     );
     expect(
       within(screen.getByTestId('plan-propose-stops')).getAllByRole('row')[5],
-    ).toHaveTextContent('79330%410%–20');
+    ).toHaveTextContent('79330%410%not known20');
   });
 
   it('says which market no layout reaches, and by how much', async () => {

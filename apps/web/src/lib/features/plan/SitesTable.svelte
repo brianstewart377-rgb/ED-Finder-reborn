@@ -261,7 +261,7 @@
   </p>
   {#if !model.sites.length}
     <p class="plan-empty sites-empty">
-      No builds yet — add one with + on a body.
+      No builds yet. Add one with + on a body.
       <button type="button" onclick={onshowbodies}>Show the bodies</button>
     </p>
   {:else}
@@ -482,7 +482,7 @@
                                   facilities,
                                   site.layout,
                                 )
-                              : site.facility_id} — choose one that fits</option
+                              : site.facility_id} (choose one that fits)</option
                           >{/if}
                         {#each ['orbital', 'surface'] as kind (kind)}
                           {@const group = options.filter(
@@ -541,7 +541,7 @@
                   >
                     {#if !step}<span class="plan-muted">Not checked yet</span
                       >{:else if restatesStatus(site.status, step.result)}<span
-                        aria-hidden="true">–</span
+                        aria-hidden="true">-</span
                       ><span class="plan-sr-only"
                         >{resultLabel[step.result]}</span
                       >{:else}<PlanIcon kind={step.result} />
@@ -558,7 +558,7 @@
                     {#if locks}<span
                         class="plan-muted"
                         title={PRIMARY_PORT_PROTECTION}
-                        ><span aria-hidden="true">–</span><span
+                        ><span aria-hidden="true">-</span><span
                           class="plan-sr-only"
                           >The Primary Port can't be removed</span
                         ></span

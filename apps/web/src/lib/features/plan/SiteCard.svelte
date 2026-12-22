@@ -655,7 +655,7 @@
             disabled
             >{facility
               ? facilityOptionLabel(facility, facilities)
-              : site.facility_id} — choose one that fits</option
+              : site.facility_id} (choose one that fits)</option
           >{/if}
         {#each ['orbital', 'surface'] as kind (kind)}
           {@const group = facilityOptions.filter(
@@ -704,8 +704,8 @@
           })}
       >
         {#if nonCurrent}<option value={site.body_ref} disabled
-            >{locationLabel(site.body_ref, locations, bodies, systemName)} — no longer
-            current</option
+            >{locationLabel(site.body_ref, locations, bodies, systemName)} (no longer
+            current)</option
           >{/if}
         <option value="">Unplaced</option>
         {#each bodyOptions as option (option.body_ref)}<option
@@ -946,11 +946,11 @@
                       ></span>{economyWords(row.economy)}</th
                     >
                     <td
-                      >{row.strong || '–'}
+                      >{row.strong}
                       <SnapshotChange change={row.strong_change} /></td
                     >
                     <td
-                      >{row.weak || '–'}
+                      >{row.weak}
                       <SnapshotChange change={row.weak_change} /></td
                     >
                   </tr>

@@ -56,7 +56,7 @@
 </script>
 
 <svelte:head>
-  <title>ED-Finder — Find your next frontier</title>
+  <title>ED-Finder: find your next frontier</title>
   <meta
     name="description"
     content="Discover promising Elite Dangerous systems. Compare colony potential and plan what comes next."

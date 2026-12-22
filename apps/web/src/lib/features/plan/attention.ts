@@ -214,7 +214,7 @@ export function attentionItems({
         add(
           `blocked-${reason}-${key}`,
           names.length
-            ? `Missing a prerequisite — needs ${anyOf(names)}:`
+            ? `Missing a prerequisite (needs ${anyOf(names)}):`
             : message,
           needing.map((step) => sitePill(step)),
           true,

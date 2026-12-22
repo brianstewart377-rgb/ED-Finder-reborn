@@ -257,7 +257,7 @@ function parseLayout(input: unknown): RavenImportResult {
   if (!/^\d{1,19}$/.test(id64)) {
     error(
       'invalid_id64',
-      'id64 must be 1–19 digits (use a string for large id64 values).',
+      'id64 must be 1 to 19 digits (use a string for large id64 values).',
     );
   }
 

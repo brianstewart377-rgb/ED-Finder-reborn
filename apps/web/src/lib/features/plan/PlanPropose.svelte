@@ -546,7 +546,7 @@
                       )}</td
                     >
                   {/each}
-                  <td>{tripsShort(item.tonnes, ships) ?? '–'}</td>
+                  <td>{tripsShort(item.tonnes, ships) ?? 'not known'}</td>
                   <td>{carrierLoads(item.tonnes).toLocaleString('en')}</td>
                   <td>{tonnes(item.tonnes)}</td>
                 </tr>

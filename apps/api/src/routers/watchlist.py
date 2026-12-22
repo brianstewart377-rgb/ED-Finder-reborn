@@ -120,7 +120,7 @@ async def remove_watchlist(
 # ---------------------------------------------------------------------------
 _GONE_BODY = {
     'type':   'https://ed-finder.app/problem/sync-key-required',
-    'title':  'Endpoint moved — sync_key required',
+    'title':  'Endpoint moved: sync_key required',
     'status': 410,
     'detail':
         'The unscoped watchlist surface was retired in v3.5 (audit §H1). '

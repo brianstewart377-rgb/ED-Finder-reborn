@@ -324,7 +324,7 @@ const steps = (count: number) => `${count} ${count === 1 ? 'step' : 'steps'}`;
 
 /**
  * The account, in words: "Moved 4 steps. Still blocked: Step 31
- * Dodecahedron — no later step earns Tier 3 points."
+ * Dodecahedron (no later step earns Tier 3 points)."
  */
 export function autoOrderWords(
   result: AutoOrderResult,
@@ -342,6 +342,6 @@ export function autoOrderWords(
     ? ` ${rest.length === 1 ? '1 more step' : `${rest.length} more steps`} further down ${rest.length === 1 ? 'is' : 'are'} also blocked.`
     : '';
   if (result.stop === 'stuck' && result.stuck)
-    return `${count ? `Moved ${steps(count)}.` : 'Nothing could be moved.'} Still blocked: ${step(first.site)} — ${whyStuck(result.stuck, names)}.${more}`;
-  return `${count ? `Moved ${steps(count)}, then` : 'Nothing was moved:'} stopped after ${result.checks} checks. Still blocked: ${step(first.site)} — ${stillWhy(first)}.${more}`;
+    return `${count ? `Moved ${steps(count)}.` : 'Nothing could be moved.'} Still blocked: ${step(first.site)} (${whyStuck(result.stuck, names)}).${more}`;
+  return `${count ? `Moved ${steps(count)}, then` : 'Nothing was moved:'} stopped after ${result.checks} checks. Still blocked: ${step(first.site)} (${stillWhy(first)}).${more}`;
 }

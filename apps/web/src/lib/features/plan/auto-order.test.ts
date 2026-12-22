@@ -138,7 +138,7 @@ describe('putting a real plan in a buildable order', () => {
       ),
     ).toEqual(['OK', 'OK', 'OK', 'OK']);
     expect(autoOrderWords(result, names)).toBe(
-      'Moved 9 steps. Still blocked: Step 48 Dodecahedron — no later step earns Tier 3 points. 1 more step further down is also blocked.',
+      'Moved 9 steps. Still blocked: Step 48 Dodecahedron (no later step earns Tier 3 points). 1 more step further down is also blocked.',
     );
     expect(progress.at(-1)).toEqual({ checks: 10, moves: 9, waiting: 0 });
     // After each check, and after each move.
@@ -201,7 +201,7 @@ describe('putting a real plan in a buildable order', () => {
     ).toBe('OK');
     expect(result.stop).toBe('limit');
     expect(autoOrderWords(result, names)).toBe(
-      'Moved 1 step, then stopped after 2 checks. Still blocked: Step 26 Space Bar — needs more Tier 2 points. 5 more steps further down are also blocked.',
+      'Moved 1 step, then stopped after 2 checks. Still blocked: Step 26 Space Bar (needs more Tier 2 points). 5 more steps further down are also blocked.',
     );
   });
 
@@ -244,7 +244,7 @@ describe('putting a real plan in a buildable order', () => {
     expect(still.map(([id]) => id)).not.toContain('site-36'); // No free slot.
     expect(still).toHaveLength(10);
     expect(autoOrderWords(result, names)).toBe(
-      'Nothing could be moved. Still blocked: Step 17 Tourism T2 L — no later step is the Satellite it needs first. 9 more steps further down are also blocked.',
+      'Nothing could be moved. Still blocked: Step 17 Tourism T2 L (no later step is the Satellite it needs first). 9 more steps further down are also blocked.',
     );
   });
 
@@ -261,7 +261,7 @@ describe('putting a real plan in a buildable order', () => {
       later: 2,
     });
     expect(autoOrderWords(result, names)).toBe(
-      'Nothing could be moved. Still blocked: Step 47 Dodecahedron — it needs 7 more Tier 3 points, and the later steps earn only 2. 1 more step further down is also blocked.',
+      'Nothing could be moved. Still blocked: Step 47 Dodecahedron (it needs 7 more Tier 3 points, and the later steps earn only 2). 1 more step further down is also blocked.',
     );
   });
 

@@ -233,7 +233,7 @@ export function marketLinkSegments(
     .map((count) => ({
       name: count.name,
       share: width(count) / total,
-      title: `${economyWords(count.name)} — strong ${count.strong}, weak ${count.weak}`,
+      title: `${economyWords(count.name)}: strong ${count.strong}, weak ${count.weak}`,
     }))
     .sort((a, b) => b.share - a.share);
 }

@@ -47,7 +47,7 @@
   });
 </script>
 
-<svelte:head><title>Plan — ED-Finder</title></svelte:head>
+<svelte:head><title>Plan · ED-Finder</title></svelte:head>
 <WorkspaceHeader />
 {#if systemId && planAccount.waiting}
   <main class="product-page"><p role="status">Reading your plans…</p></main>

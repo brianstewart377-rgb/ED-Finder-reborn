@@ -176,7 +176,7 @@ describe('commander slot editor', () => {
       name: 'Surface slots on A: not available',
     });
     expect(trigger).toBeDisabled();
-    expect(trigger).toHaveTextContent('–');
+    expect(trigger).toHaveTextContent(/^0$/);
     await fireEvent.click(trigger);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

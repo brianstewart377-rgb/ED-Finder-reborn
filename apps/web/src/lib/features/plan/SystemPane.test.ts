@@ -1130,15 +1130,15 @@ describe('economies on the system layout', () => {
     const bar = barFor(container, 'site-31')!;
     expect(bar).toHaveAttribute('data-economy-chart', 'links');
     expect(bar).toHaveAccessibleName(
-      'Market links with the whole plan built: Tourism — strong 2, weak 10; High Tech — strong 0, weak 8; Agriculture — strong 0, weak 7; Military — strong 0, weak 5; Extraction — strong 0, weak 1; Refinery — strong 0, weak 1',
+      'Market links with the whole plan built: Tourism: strong 2, weak 10; High Tech: strong 0, weak 8; Agriculture: strong 0, weak 7; Military: strong 0, weak 5; Extraction: strong 0, weak 1; Refinery: strong 0, weak 1',
     );
     // Tourism: 2 strong × 8 + 10 weak = 26 of 48.
     expect(segments(bar)[0]).toEqual([
-      'Tourism — strong 2, weak 10',
+      'Tourism: strong 2, weak 10',
       `${(26 / 48) * 100}%`,
     ]);
     expect(segments(bar)[1]).toEqual([
-      'High Tech — strong 0, weak 8',
+      'High Tech: strong 0, weak 8',
       `${(8 / 48) * 100}%`,
     ]);
   });

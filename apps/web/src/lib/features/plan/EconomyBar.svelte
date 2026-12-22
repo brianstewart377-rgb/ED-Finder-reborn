@@ -179,7 +179,7 @@
         role="tooltip"
       >
         <strong
-          >{economyWords(active.name)}: {economyPercent(active.strength)} — {label}</strong
+          >{economyWords(active.name)}: {economyPercent(active.strength)} ({label})</strong
         >
         <dl>
           {#each Object.entries(CONTRIBUTION_LABELS) as [kind, title] (kind)}

@@ -825,9 +825,9 @@ describe('Review & export on a real plan', () => {
         .map((cell) => cell.textContent!.trim());
     // Step 13 is being built, step 2 finished, step 7 demolished, step 17
     // planned (and OK).
-    expect(cells(12).slice(2)).toEqual(['Being built', '–Counted']);
-    expect(cells(1).slice(2)).toEqual(['Finished', '–Counted']);
-    expect(cells(6).slice(2)).toEqual(['Demolished', '–Ignored']);
+    expect(cells(12).slice(2)).toEqual(['Being built', '-Counted']);
+    expect(cells(1).slice(2)).toEqual(['Finished', '-Counted']);
+    expect(cells(6).slice(2)).toEqual(['Demolished', '-Ignored']);
     expect(cells(16).slice(2)).toEqual(['Planned', 'OK']);
     // The names are the picker's.
     expect(within(rows[2]).getByRole('rowheader')).toHaveTextContent(

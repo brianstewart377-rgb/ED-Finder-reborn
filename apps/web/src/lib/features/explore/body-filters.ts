@@ -117,7 +117,7 @@ export function bodyFilterLabel(
   if (range.min !== undefined && range.max !== undefined)
     return range.min === range.max
       ? `${label} = ${range.min}`
-      : `${label} ${range.min}–${range.max}`;
+      : `${label} ${range.min} to ${range.max}`;
   if (range.min !== undefined) return `${label} ≥ ${range.min}`;
   if (range.max !== undefined) return `${label} ≤ ${range.max}`;
   return label;

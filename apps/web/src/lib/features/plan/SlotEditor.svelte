@@ -168,7 +168,7 @@
   >
     <PlanIcon {kind} />
     <strong
-      >{disabled ? '–' : `${used}/${guessed ? '~' : ''}${value ?? '?'}`}</strong
+      >{disabled ? '0' : `${used}/${guessed ? '~' : ''}${value ?? '?'}`}</strong
     >{#if showSource && !guessed}<Pencil
         size={8}
         aria-hidden="true"

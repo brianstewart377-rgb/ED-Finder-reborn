@@ -80,7 +80,7 @@ def body_filter_bounds(raw_body_filters: dict | None) -> dict[str, int]:
         if key not in _KNOWN_BODY_FILTER_KEYS:
             raise HTTPException(
                 422,
-                f"Unsupported body filter '{key}' — no v3_app.system_search "
+                f"Unsupported body filter '{key}': no v3_app.system_search "
                 "projection exists for it.",
             )
 

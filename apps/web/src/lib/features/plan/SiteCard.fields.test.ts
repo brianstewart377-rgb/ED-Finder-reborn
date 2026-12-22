@@ -176,7 +176,7 @@ describe('the facilities a card offers', () => {
       expect(select).toHaveValue(facility_id);
       expect(
         within(select).getByRole('option', {
-          name: `${name} — choose one that fits`,
+          name: `${name} (choose one that fits)`,
         }),
       ).toBeDisabled();
       expect(optionValues(select)).toEqual([
@@ -271,7 +271,7 @@ describe('the bodies a card offers', () => {
       expect(body).toHaveValue(ref);
       expect(
         within(body).getByRole('option', {
-          name: `${locationLabel} — no longer current`,
+          name: `${locationLabel} (no longer current)`,
         }),
       ).toBeDisabled();
       expect(

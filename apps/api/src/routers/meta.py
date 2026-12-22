@@ -77,7 +77,7 @@ async def health(pool: asyncpg.Pool = Depends(get_pool)):
     except asyncio.TimeoutError:
         raise HTTPException(
             503,
-            detail='database probe timed out after 2s — pool likely exhausted',
+            detail='database probe timed out after 2s: pool likely exhausted',
         )
     except Exception as e:
         # The reason goes to the log. The browser gets a fixed sentence: the
