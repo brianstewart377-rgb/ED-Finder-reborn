@@ -359,10 +359,10 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     about = json.loads((folder / "about.json").read_text())
     # The tables of the two schemas: 26 until migration 034 added the plugin
     # keys and Haul's four private tables, 037 added the claimed systems,
-    # 040 added each commander's hold size and 041 the builds a member has
-    # removed from their list.
-    assert about["tables"] == 35 and about["schemas"] == ["v3_identity", "v3_private"]
-    assert "35 tables" in said
+    # 040 added each commander's hold size, 041 the builds a member has
+    # removed from their list and 043 the system each commander is in.
+    assert about["tables"] == 36 and about["schemas"] == ["v3_identity", "v3_private"]
+    assert "36 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
     # three about planets. The fifth table there is filled by migration 030.
     assert about["sightings_tables"] == 4 and about["sightings_schemas"] == ["v3_observe"]
@@ -719,7 +719,7 @@ def test_the_list_of_drives_is_read_for_the_backup_folder_only(tmp_path):
 def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
-    assert "The small backup: 35 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "The small backup: 36 tables (v3_identity, v3_private)." in said and "READY." in said
     assert "And in it, what the listener has gathered: 4 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)

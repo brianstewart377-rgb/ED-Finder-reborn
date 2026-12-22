@@ -315,6 +315,19 @@
       "delete_withdraw_behavior": "Delete the row when the member removes the link, unlinks the Frontier sign-in or closes the account.",
       "retention_class": "SECURITY_CREDENTIAL",
       "backup_deletion_ledger_behavior": "Backups hold only the locked key, and the key that locks it is kept outside the backups; backups expire under the nightly retention, and a restore must remove the rows of links removed since."
+    },
+    {
+      "data_class": "Commander's present system",
+      "schema": "v3_private",
+      "relation": "commander_position",
+      "relation_fq": "v3_private.commander_position",
+      "logical_domain": "The system each of a member's commanders was last in, sent by the EDMC plugin only while the member has chosen to",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id; journal_fid names the commander.",
+      "export_behavior": "Include the commander's Frontier ID, the system and the time.",
+      "delete_withdraw_behavior": "Delete the member's rows when they untick the box in the plugin or cancel their last plugin key; the rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the latest system is kept, so a backup holds one for each commander; backups expire under the nightly retention, and a restore must remove the rows of members who have stopped since."
     }
   ]
 }
