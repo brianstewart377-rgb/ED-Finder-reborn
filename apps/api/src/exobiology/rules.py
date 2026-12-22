@@ -266,12 +266,12 @@ def _life_signals(planet: Planet) -> int | None:
     return planet.signals.get("Biological", 0) if counted else None
 
 
-def _seen(species: Mapping[str, Any], planet: Planet) -> tuple[bool, datetime | None]:
-    """Whether something of the species' genus was logged on the planet, and
-    when the species itself was. A planet has one species of a genus, so
+def logged(species: Mapping[str, Any], seen: Mapping[str, datetime]) -> tuple[bool, datetime | None]:
+    """Whether something of the species' genus is among what was logged on a
+    planet, and when the species itself was. A planet has one species of a genus, so
     another one of the same genus means this one is not there."""
     genus, code = f"{species['genus_code']}_".casefold(), species["species_code"].casefold()
-    of_genus = {name.casefold(): when for name, when in planet.seen.items() if name.casefold().startswith(genus)}
+    of_genus = {name.casefold(): when for name, when in seen.items() if name.casefold().startswith(genus)}
     times = [when for name, when in of_genus.items() if name == code or name.startswith(f"{code}_")]
     return bool(of_genus), min(times, default=None)
 
@@ -307,7 +307,7 @@ def likely(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neig
     if landing is None:
         return None
     star = deciding_star(planet.body_pk, bodies, species["blocked_star_classes"])
-    genus_seen, seen_at = _seen(species, planet)
+    genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
         return Likely(1.0, BASIS_SEEN, _life_signals(planet), star, landing, seen_at=seen_at)
     if genus_seen or _never_landable(species, planet):
@@ -328,7 +328,7 @@ def can_grow(species: Mapping[str, Any], planet: Planet) -> Likely | None:
     if landing is None or cell is None:
         return None
     signals = _life_signals(planet)
-    genus_seen, seen_at = _seen(species, planet)
+    genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
         basis = BASIS_SEEN
     elif genus_seen or signals == 0 or (planet.genera and species["genus"] not in planet.genera):

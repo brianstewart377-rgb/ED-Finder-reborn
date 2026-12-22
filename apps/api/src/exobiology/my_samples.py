@@ -1,0 +1,537 @@
+"""What a member is carrying and has not sold, and what they have sold, month
+by month. From the journals they uploaded, and from nothing else.
+
+Worked out when it is asked, from the member's own rows of
+``v3_private.journal_event`` by the indexes that table has. Nothing is stored.
+
+What the lines say, and what they do not:
+
+  * A sample is whole at its ``Analyse`` line, after three scans. The tool
+    holds one species at a time: starting on another throws an unfinished one
+    away, so only the newest unfinished one can still be going.
+  * ``SellOrganicData`` names each sample sold by species and variant, not by
+    the planet it is from. With several alike on board and fewer sold, one
+    whose bonus agrees with the sale goes first, then the oldest.
+  * A cartographic sale names systems. It takes every scan made there before.
+  * After ``Died``, the game's next ``Resurrect`` says how the member came
+    back: "recover" and "rejoin" are for a member who was on foot or in an SRV.
+    Players report that every unsold sample goes with any death, and the scans
+    only with the ship. Frontier has not said. Where the line is missing or
+    says anything else, the ship counts as lost.
+  * The table keeps the first of two equal ``ScanOrganic`` or
+    ``SAAScanComplete`` lines about one planet (journal/identity.py), so a
+    species sampled a second time on the same planet is not seen.
+
+What a sample pays is a list of prices (species_prices.json). What a scan pays
+is an estimate (scan_values.json).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+from typing import Any, Final
+import uuid
+
+import asyncpg
+
+from edfinder_api.exobiology.rules import RULES
+from edfinder_api.journal.commanders import verified_commanders
+
+PRICES: Final[dict[str, dict[str, Any]]] = {
+    code.casefold(): one for code, one in json.loads(
+        Path(__file__).with_name("species_prices.json").read_text(encoding="utf-8"))["species"].items()}
+SCANS: Final[dict[str, Any]] = json.loads(Path(__file__).with_name("scan_values.json").read_text(encoding="utf-8"))
+MULTIPLIER: Final[int] = RULES["bonus"]["multiplier"]
+
+STATEMENT_TIMEOUT_MS: Final = 5_000
+# Far more than one member has; past them the answer is refused, not cut.
+EVENTS_MAX: Final = 200_000
+# Bodies not sold yet: past this the worth is "at least".
+BODIES_MAX: Final = 50_000
+# The best paid of the samples are listed; the sums count them all.
+LISTED_MAX: Final = 500
+
+ON_FOOT: Final = frozenset({"recover", "rejoin"})
+BEFORE_ANY_JOURNAL: Final = datetime(2014, 1, 1, tzinfo=timezone.utc)
+BIGGEST_ID: Final = (1 << 63) - 1
+_EVENTS: Final = ("ScanOrganic", "SellOrganicData", "Died", "Resurrect", "SellExplorationData",
+                  "MultiSellExplorationData", "SAAScanComplete")
+
+BONUS_YES, BONUS_NO, BONUS_UNKNOWN = "yes", "no", "unknown"
+
+# -- the statements -------------------------------------------------------------------
+
+# Who killed the member is nobody's business here, so it is not read.
+EVENTS_SQL = """
+SELECT e.owner_commander_id AS commander_id, e.event_type, e.event_timestamp,
+       e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
+       CASE WHEN e.event_type = 'Died' THEN '{}'::jsonb ELSE e.event_payload END AS payload
+  FROM v3_private.journal_event e
+ WHERE e.owner_account_id = $1
+   AND e.owner_commander_id = ANY($2::uuid[])
+   AND e.event_type = ANY($3::text[])
+ ORDER BY e.event_timestamp, e.source_offset, e.journal_event_id
+ LIMIT $4
+"""
+
+READ_TO_SQL = """
+SELECT mine.commander_id,
+       (SELECT max(e.event_timestamp)
+          FROM v3_private.journal_event e
+         WHERE e.owner_account_id = $1 AND e.owner_commander_id = mine.commander_id) AS read_to
+  FROM unnest($2::uuid[]) AS mine(commander_id)
+"""
+
+# The bodies scanned since the ship was last lost ($3, $4) whose system has not
+# been sold since the first scan of them ($5 to $7). A body pays once, so a
+# scan of one that was sold before adds nothing. What a scan from a navigation
+# beacon says was bought with no flying, and is not counted.
+SCANS_SQL = """
+WITH scans AS (
+    SELECT e.owner_commander_id AS commander_id,
+           e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
+           e.event_timestamp AS scanned_at, e.event_payload->>'StarSystem' AS system_name,
+           e.event_payload->'PlanetClass' AS planet_class, e.event_payload->'TerraformState' AS terraform_state,
+           e.event_payload->'MassEM' AS earth_masses, e.event_payload->'StarType' AS star_type,
+           e.event_payload->'StellarMass' AS solar_masses,
+           e.event_payload->'WasDiscovered' AS was_discovered, e.event_payload->'WasMapped' AS was_mapped
+      FROM v3_private.journal_event e
+     WHERE e.owner_account_id = $1
+       AND e.owner_commander_id = ANY($2::uuid[])
+       AND e.event_type = 'Scan'
+       AND e.event_payload->>'ScanType' IS DISTINCT FROM 'NavBeaconDetail'
+), bodies AS (
+    SELECT DISTINCT ON (commander_id, system_id64, body_id) scans.*,
+           max(scanned_at) OVER (PARTITION BY commander_id, system_id64, body_id) AS last_scanned_at
+      FROM scans
+     ORDER BY commander_id, system_id64, body_id, scanned_at
+)
+SELECT bodies.*
+  FROM bodies
+  JOIN unnest($3::uuid[], $4::timestamptz[]) AS mine(commander_id, since)
+    ON mine.commander_id = bodies.commander_id
+  LEFT JOIN unnest($5::uuid[], $6::text[], $7::timestamptz[]) AS sold(commander_id, system_name, sold_at)
+    ON sold.commander_id = bodies.commander_id AND sold.system_name = bodies.system_name
+ WHERE bodies.last_scanned_at > mine.since
+   AND (sold.sold_at IS NULL OR sold.sold_at < bodies.scanned_at)
+ LIMIT $8
+"""
+
+# What the member's own journals call a planet. ``ScanOrganic`` has only its
+# numbers.
+NAMES_SQL = """
+SELECT wanted.system_id64, wanted.body_id, named.body_name, named.system_name
+  FROM unnest($2::text[], $3::text[]) AS wanted(system_id64, body_id)
+ CROSS JOIN LATERAL (
+    SELECT coalesce(e.event_payload->>'BodyName', e.event_payload->>'Body') AS body_name,
+           e.event_payload->>'StarSystem' AS system_name
+      FROM v3_private.journal_event e
+     WHERE e.owner_account_id = $1
+       AND e.event_type IN ('Scan', 'SAASignalsFound', 'SAAScanComplete', 'ApproachBody', 'Touchdown', 'Disembark')
+       AND e.event_key->>'SystemAddress' = wanted.system_id64
+       AND e.event_key->>'BodyID' = wanted.body_id
+     ORDER BY e.event_payload->>'StarSystem' IS NULL, e.event_timestamp DESC
+     LIMIT 1
+ ) named
+"""
+
+# There is no first-time bonus where people live.
+LIVED_IN_SQL = "SELECT system_id64 FROM v3_state.system_state WHERE system_id64 = ANY($1::bigint[]) AND population > 0"
+
+# For the target list: the species the member has finished on a planet, for
+# the systems of the list only.
+SAMPLED_SQL = """
+SELECT e.event_key->>'SystemAddress' AS system_id64, e.event_key->>'BodyID' AS body_id,
+       e.event_key->>'Species' AS species, min(e.event_timestamp) AS sampled_at
+  FROM v3_private.journal_event e
+ WHERE e.owner_account_id = $1
+   AND e.event_type = 'ScanOrganic'
+   AND e.event_key->>'SystemAddress' = ANY($2::text[])
+   AND e.event_key->>'ScanType' = 'Analyse'
+ GROUP BY 1, 2, 3
+"""
+
+
+class TooManyLines(RuntimeError):
+    """More lines than one answer may read."""
+
+
+Rows = Sequence[Mapping[str, Any]]
+
+_SPECIES = re.compile(r"\$?Codex_Ent_(\w+?)_Name;?", re.IGNORECASE)
+
+
+def species_code(name: object) -> str:
+    """"$Codex_Ent_Stratum_07_Name;" is "stratum_07"; "" where there is none."""
+    found = _SPECIES.fullmatch(name.strip()) if isinstance(name, str) else None
+    return found.group(1).casefold() if found else ""
+
+
+def _credits(value: object) -> int:
+    """An amount as the game writes one; anything else is nothing."""
+    return int(value) if type(value) in (int, float) and 0 < value < 1e15 else 0  # type: ignore[operator]
+
+
+def _records(value: object) -> list[dict[str, Any]]:
+    return [one for one in value if isinstance(one, dict)] if isinstance(value, list) else []
+
+
+# -- one commander's lines, in the order they were written -------------------------------
+
+
+@dataclass(frozen=True)
+class Sample:
+    system_id64: str
+    body_id: str
+    species: str
+    variant: str
+    # As the member's own game calls it, for a species with no price here.
+    called: str | None
+    at: datetime
+    # Whether the game said the species had been logged on the planet before.
+    was_logged: bool | None
+    # 3 is whole. An unfinished one cannot be sold.
+    scans: int = 3
+
+
+@dataclass(frozen=True)
+class Death:
+    at: datetime
+    ship_lost: bool
+
+
+@dataclass
+class Carried:
+    """What one commander's lines come to."""
+
+    samples: list[Sample] = field(default_factory=list)
+    unfinished: Sample | None = None
+    last_death: Death | None = None
+    ship_lost_at: datetime | None = None
+    # When each system's scans were last sold.
+    sold: dict[str, datetime] = field(default_factory=dict)
+    # The bodies mapped, when, and whether with few enough probes.
+    mapped: dict[tuple[str, str], tuple[datetime, bool]] = field(default_factory=dict)
+    # Income by month ("2026-01"): from samples, from scans.
+    months: dict[str, list[int]] = field(default_factory=dict)
+
+
+def _sample(row: Mapping[str, Any], scans: int, before: Sample | None) -> Sample:
+    line = row["payload"]
+    logged = line.get("WasLogged")
+    if before is not None and before.was_logged is not None:
+        logged = before.was_logged
+    return Sample(row["system_id64"] or "", row["body_id"] or "", species_code(line.get("Species")),
+                  species_code(line.get("Variant")), line.get("Species_Localised"), row["event_timestamp"],
+                  logged if isinstance(logged, bool) else None, scans)
+
+
+def _place(sample: Sample) -> tuple[str, str, str]:
+    return sample.system_id64, sample.body_id, sample.species
+
+
+def _take_sold(samples: dict[tuple[str, str, str], Sample], entry: Mapping[str, Any]) -> None:
+    """Takes the sample a line of a sale is about out of ``samples``."""
+    species, variant = species_code(entry.get("Species")), species_code(entry.get("Variant"))
+    alike = [one for one in samples.values() if one.species == species]
+    alike = [one for one in alike if one.variant == variant] or alike
+    if alike:
+        paid_bonus = _credits(entry.get("Bonus")) > 0
+        sold = min(alike, key=lambda one: (one.was_logged is paid_bonus, one.was_logged is None, one.at))
+        del samples[_place(sold)]
+
+
+def _ship_lost(rows: Rows, after: int) -> bool:
+    """Whether the ship went with the death at ``after``."""
+    for row in rows[after + 1:]:
+        if row["event_type"] == "Resurrect":
+            return str(row["payload"].get("Option")).casefold() not in ON_FOOT
+        if row["event_type"] == "Died":
+            break
+    return True
+
+
+def carried(rows: Rows) -> Carried:
+    """What is left of one commander's lines, given oldest first."""
+    found, samples = Carried(), {}
+    for place, row in enumerate(rows):
+        kind, at, line = row["event_type"], row["event_timestamp"], row["payload"]
+        month = found.months.setdefault(at.astimezone(timezone.utc).strftime("%Y-%m"), [0, 0]) if (
+            kind in ("SellOrganicData", "SellExplorationData", "MultiSellExplorationData")) else [0, 0]
+        if kind == "ScanOrganic":
+            going = found.unfinished
+            one = _sample(row, 1, None)
+            if going is not None and _place(going) != _place(one):
+                going = None
+            if line.get("ScanType") == "Analyse":
+                samples[_place(one)] = _sample(row, 3, going)
+                found.unfinished = None
+            else:
+                found.unfinished = _sample(row, 1 if line.get("ScanType") == "Log" else 2, going)
+        elif kind == "SellOrganicData":
+            for entry in _records(line.get("BioData")):
+                month[0] += _credits(entry.get("Value")) + _credits(entry.get("Bonus"))
+                _take_sold(samples, entry)
+        elif kind == "Died":
+            lost = _ship_lost(rows, place)
+            samples, found.unfinished, found.last_death = {}, None, Death(at, lost)
+            if lost:
+                found.ship_lost_at = at
+        elif kind in ("SellExplorationData", "MultiSellExplorationData"):
+            month[1] += _credits(line.get("TotalEarnings")) or (
+                _credits(line.get("BaseValue")) + _credits(line.get("Bonus")))
+            systems = (line.get("Systems") if kind == "SellExplorationData"
+                       else [one.get("SystemName") for one in _records(line.get("Discovered"))])
+            if isinstance(systems, list):
+                found.sold.update({name: at for name in systems if isinstance(name, str)})
+        elif kind == "SAAScanComplete":
+            probes, target = line.get("ProbesUsed"), line.get("EfficiencyTarget")
+            few = isinstance(probes, int) and isinstance(target, int) and probes <= target
+            found.mapped[(row["system_id64"], row["body_id"])] = (at, few)
+    found.samples = list(samples.values())
+    return found
+
+
+# -- what a scan pays ------------------------------------------------------------------
+
+
+def _number(value: object) -> float | None:
+    return float(value) if type(value) in (int, float) and 0 <= value < 1e9 else None  # type: ignore[operator]
+
+
+def scan_worth(scan: Mapping[str, Any], mapped: bool = False, few_probes: bool = False) -> float | None:
+    """About what one body's scan pays; None for what is neither star nor
+    planet, or has no mass on its line."""
+    if isinstance(scan["star_type"], str):
+        mass, rule, kind = _number(scan["solar_masses"]), SCANS["stars"], scan["star_type"]
+        if mass is None:
+            return None
+        k = (rule["k_black_hole_or_neutron"] if kind in ("H", "N")
+             else rule["k_white_dwarf"] if kind.startswith("D") else rule["k_other"])
+        return k + mass * k / rule["divider"]
+    mass, rule = _number(scan["earth_masses"]), SCANS["planets"]
+    if mass is None or not isinstance(scan["planet_class"], str):
+        return None
+    kind = scan["planet_class"].strip().casefold()
+    k = rule["k"].get(kind, rule["k_other"])
+    if scan["terraform_state"] in ("Terraformable", "Terraformed"):
+        k += rule["k_terraformable"].get(kind, rule["k_terraformable_other"])
+    # Not known counts as somebody else: rather too little than too much.
+    discovered, first_map = scan["was_discovered"] is False, scan["was_mapped"] is False
+    # Not discovered, yet mapped: a body near where people have always lived,
+    # which pays neither extra.
+    old_bubble = discovered and not first_map
+    times = 1.0
+    if mapped:
+        times = rule["mapped_first_and_discovered"] if discovered and first_map else (
+            rule["mapped_first"] if first_map else rule["mapped"])
+    worth = max(rule["least"], (k + k * rule["q"] * mass ** rule["mass_power"]) * times)
+    if mapped:
+        if not old_bubble:
+            worth += max(worth * rule["mapped_extra"], rule["mapped_extra_least"])
+        if few_probes:
+            worth *= rule["mapped_with_few_probes"]
+    return worth * rule["first_discovery"] if discovered and not old_bubble else worth
+
+
+# -- the answer -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Unsold:
+    """One sample, with its place and its price."""
+
+    sample: Sample
+    name: str
+    system_name: str | None
+    body_name: str | None
+    value_cr: int | None
+    bonus: str
+
+    @property
+    def worth_cr(self) -> int:
+        """What it adds to the sum: the bonus only where the game itself said
+        that nobody had logged the species there."""
+        if self.value_cr is None or self.sample.scans < 3:
+            return 0
+        return self.value_cr * (MULTIPLIER if self.bonus == BONUS_YES else 1)
+
+
+@dataclass(frozen=True)
+class Scans:
+    """The scans not sold yet, as an estimate."""
+
+    systems: int
+    bodies: int
+    mapped: int
+    worth_cr: int
+    # False where there are more than were added up.
+    complete: bool
+
+
+@dataclass(frozen=True)
+class View:
+    """What one commander, or all of the member's together, have."""
+
+    commander: str | None
+    read_to: datetime | None
+    samples: Sequence[Unsold]
+    unfinished: Sequence[Unsold]
+    # None where they could not be added up in time.
+    scans: Scans | None
+    last_death: Death | None
+    months: Mapping[str, tuple[int, int]]
+
+    @property
+    def samples_cr(self) -> int:
+        return sum(one.worth_cr for one in self.samples)
+
+    @property
+    def total_cr(self) -> int:
+        return self.samples_cr + (self.scans.worth_cr if self.scans else 0)
+
+
+def bonus(sample: Sample, lived_in: bool) -> str:
+    if lived_in or sample.was_logged is True:
+        return BONUS_NO
+    return BONUS_YES if sample.was_logged is False else BONUS_UNKNOWN
+
+
+@dataclass(frozen=True)
+class Read:
+    """Everything read for one member."""
+
+    # The member's commanders, by number: their names.
+    commanders: Mapping[uuid.UUID, str]
+    read_to: Mapping[uuid.UUID, datetime | None]
+    carried: Mapping[uuid.UUID, Carried]
+    # None where they could not be read in time.
+    scans: Rows | None
+    names: Mapping[tuple[str, str], tuple[str | None, str | None]] = field(default_factory=dict)
+    lived_in: frozenset[str] = frozenset()
+
+
+def _unsold(sample: Sample, read: Read) -> Unsold:
+    price = PRICES.get(sample.species, {})
+    body_name, system_name = read.names.get((sample.system_id64, sample.body_id), (None, None))
+    return Unsold(sample, price.get("name") or sample.called or sample.species or "Not known", system_name, body_name,
+                  price.get("value_cr"), bonus(sample, sample.system_id64 in read.lived_in))
+
+
+def _scans(rows: Rows, mine: Carried, complete: bool) -> Scans:
+    since = mine.ship_lost_at or BEFORE_ANY_JOURNAL
+    systems, bodies, mapped, worth = set(), 0, 0, 0.0
+    for row in rows:
+        at, few = mine.mapped.get((row["system_id64"], row["body_id"]), (since, False))
+        value = scan_worth(row, at > since, few)
+        if value is not None:
+            systems.add(row["system_id64"])
+            bodies, mapped, worth = bodies + 1, mapped + (at > since), worth + value
+    return Scans(len(systems), bodies, mapped, round(worth), complete)
+
+
+def views(read: Read) -> list[View]:
+    """All of the member's commanders together, then each apart; one alone has
+    no "together"."""
+    rows: dict[uuid.UUID, list[Mapping[str, Any]]] = {number: [] for number in read.commanders}
+    complete = read.scans is None or len(read.scans) <= BODIES_MAX
+    for row in (read.scans or ())[:BODIES_MAX]:
+        rows[row["commander_id"]].append(row)
+    each = []
+    for number, name in read.commanders.items():
+        mine = read.carried.get(number, Carried())
+        samples = sorted((_unsold(one, read) for one in mine.samples),
+                         key=lambda one: (-one.worth_cr, one.name, one.sample.at))
+        each.append(View(
+            name, read.read_to.get(number), samples,
+            [_unsold(mine.unfinished, read)] if mine.unfinished else [],
+            None if read.scans is None else _scans(rows[number], mine, complete), mine.last_death,
+            {month: (sums[0], sums[1]) for month, sums in sorted(mine.months.items()) if any(sums)}))
+    return [_together(each), *each] if len(each) > 1 else each
+
+
+def _together(each: Sequence[View]) -> View:
+    months: dict[str, tuple[int, int]] = {}
+    for view in each:
+        for month, (samples, scans) in view.months.items():
+            before = months.get(month, (0, 0))
+            months[month] = (before[0] + samples, before[1] + scans)
+    scans = [view.scans for view in each if view.scans is not None]
+    return View(
+        commander=None, read_to=max((view.read_to for view in each if view.read_to), default=None),
+        samples=sorted((one for view in each for one in view.samples),
+                       key=lambda one: (-one.worth_cr, one.name, one.sample.at)),
+        unfinished=[one for view in each for one in view.unfinished],
+        scans=None if len(scans) < len(each) else Scans(
+            sum(one.systems for one in scans), sum(one.bodies for one in scans), sum(one.mapped for one in scans),
+            sum(one.worth_cr for one in scans), all(one.complete for one in scans)),
+        # One commander's death says nothing of what another carries.
+        last_death=None, months=dict(sorted(months.items())))
+
+
+# -- the reading ----------------------------------------------------------------------
+
+
+def by_commander(rows: Iterable[Mapping[str, Any]]) -> dict[uuid.UUID, Carried]:
+    lines: dict[uuid.UUID, list[Mapping[str, Any]]] = {}
+    for row in rows:
+        lines.setdefault(row["commander_id"], []).append(row)
+    return {commander: carried(mine) for commander, mine in lines.items()}
+
+
+async def _unsold_scans(connection: asyncpg.Connection, account_id: uuid.UUID, commanders: Sequence[uuid.UUID],
+                        found: Mapping[uuid.UUID, Carried]) -> Rows | None:
+    lost = [(found[one].ship_lost_at if one in found else None) or BEFORE_ANY_JOURNAL for one in commanders]
+    sold = [(one, name, at) for one, mine in found.items() for name, at in mine.sold.items()]
+    try:
+        async with connection.transaction():
+            return await connection.fetch(
+                SCANS_SQL, account_id, commanders, commanders, lost,
+                *([one[column] for one in sold] for column in range(3)), BODIES_MAX + 1)
+    except asyncpg.QueryCanceledError:
+        # The samples are what the page is for: they are shown without.
+        return None
+
+
+async def read(connection: asyncpg.Connection, account_id: uuid.UUID) -> Read:
+    """The member's own rows, and those of nobody else, in one read-only
+    picture of the database."""
+    async with connection.transaction(isolation="repeatable_read", readonly=True):
+        await connection.execute("SET LOCAL jit = off")
+        await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
+        commanders = {row["commander_id"]: row["commander_name"]
+                      for row in await verified_commanders(connection, account_id)}
+        numbers = list(commanders)
+        if not numbers:
+            return Read({}, {}, {}, ())
+        rows = await connection.fetch(EVENTS_SQL, account_id, numbers, list(_EVENTS), EVENTS_MAX + 1)
+        if len(rows) > EVENTS_MAX:
+            raise TooManyLines
+        read_to = {row["commander_id"]: row["read_to"]
+                   for row in await connection.fetch(READ_TO_SQL, account_id, numbers)}
+        found = by_commander(rows)
+        places = sorted({(one.system_id64, one.body_id) for mine in found.values()
+                         for one in (*mine.samples, *([mine.unfinished] if mine.unfinished else ()))})
+        names = await connection.fetch(NAMES_SQL, account_id, [one[0] for one in places], [one[1] for one in places])
+        systems = sorted({int(one[0]) for one in places if one[0].isdigit() and int(one[0]) <= BIGGEST_ID})
+        lived_in = await connection.fetch(LIVED_IN_SQL, systems)
+        scans = await _unsold_scans(connection, account_id, numbers, found)
+    return Read(commanders, read_to, found, scans,
+                {(row["system_id64"], row["body_id"]): (row["body_name"], row["system_name"]) for row in names},
+                frozenset(str(row["system_id64"]) for row in lived_in))
+
+
+async def sampled_in(connection: asyncpg.Connection, account_id: uuid.UUID,
+                     systems: Sequence[int]) -> dict[tuple[int, int], dict[str, datetime]]:
+    """What the member has already sampled in these systems: for each planet,
+    by the game's own numbers, the species and when."""
+    found: dict[tuple[int, int], dict[str, datetime]] = {}
+    for row in await connection.fetch(SAMPLED_SQL, account_id, [str(one) for one in systems]):
+        code = species_code(row["species"])
+        if code and row["body_id"] is not None:
+            found.setdefault((int(row["system_id64"]), int(row["body_id"])), {})[code] = row["sampled_at"]
+    return found

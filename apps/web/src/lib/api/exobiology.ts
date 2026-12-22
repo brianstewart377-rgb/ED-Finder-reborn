@@ -1,21 +1,31 @@
 // The Exobiology page's data: the systems near one where a valuable species
-// is likely, best first, each with its planets, and where the member was last seen.
+// is likely, best first, each with its planets, where the member was last seen,
+// and what they carry unsold and have sold.
 // Offered to the app through ./client, like everything in this folder.
 import type {
   ExobiologyFind,
+  ExobiologyHolding,
+  ExobiologyIncome,
   ExobiologyLastSeen,
+  ExobiologyMySamples,
+  ExobiologySample,
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
 } from './generated';
 import {
   getExobiologyLastSeen as getExobiologyLastSeenCall,
+  getExobiologyMySamples as getExobiologyMySamplesCall,
   getExobiologyTargets as getExobiologyTargetsCall,
 } from './generated/sdk.gen';
 
 export type {
   ExobiologyFind,
+  ExobiologyHolding,
+  ExobiologyIncome,
   ExobiologyLastSeen,
+  ExobiologyMySamples,
+  ExobiologySample,
   ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
@@ -52,3 +62,10 @@ export const getExobiologyLastSeen = async (
   signal?: AbortSignal,
 ): Promise<ExobiologyLastSeen> =>
   (await getExobiologyLastSeenCall({ throwOnError: true, signal })).data;
+
+/** What the member has not sold yet, and what they have sold month by month,
+ * from the journals they uploaded. */
+export const getExobiologyMySamples = async (
+  signal?: AbortSignal,
+): Promise<ExobiologyMySamples> =>
+  (await getExobiologyMySamplesCall({ throwOnError: true, signal })).data;

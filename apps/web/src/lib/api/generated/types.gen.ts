@@ -1371,6 +1371,20 @@ export type ExobiologyBonus = {
 };
 
 /**
+ * ExobiologyDeath
+ */
+export type ExobiologyDeath = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Ship Lost
+     */
+    ship_lost: boolean;
+};
+
+/**
  * ExobiologyFind
  *
  * One species on one planet.
@@ -1420,6 +1434,82 @@ export type ExobiologyFind = {
      * Counted
      */
     counted: boolean;
+    /**
+     * Sampled At
+     */
+    sampled_at?: string | null;
+};
+
+/**
+ * ExobiologyHolding
+ *
+ * What one commander has, or all of the member's together.
+ */
+export type ExobiologyHolding = {
+    /**
+     * Commander
+     */
+    commander?: string | null;
+    /**
+     * Read To
+     */
+    read_to?: string | null;
+    /**
+     * Samples
+     */
+    samples: Array<ExobiologySample>;
+    /**
+     * Samples Total
+     */
+    samples_total: number;
+    /**
+     * Samples Cr
+     */
+    samples_cr: number;
+    /**
+     * Samples With Bonus
+     */
+    samples_with_bonus: number;
+    /**
+     * Samples Bonus Unknown
+     */
+    samples_bonus_unknown: number;
+    /**
+     * Samples Without Price
+     */
+    samples_without_price: number;
+    /**
+     * Unfinished
+     */
+    unfinished: Array<ExobiologySample>;
+    scans?: ExobiologyUnsoldScans | null;
+    /**
+     * Total Cr
+     */
+    total_cr: number;
+    last_death?: ExobiologyDeath | null;
+    /**
+     * Income
+     */
+    income: Array<ExobiologyIncome>;
+};
+
+/**
+ * ExobiologyIncome
+ */
+export type ExobiologyIncome = {
+    /**
+     * Month
+     */
+    month: string;
+    /**
+     * Samples Cr
+     */
+    samples_cr: number;
+    /**
+     * Scans Cr
+     */
+    scans_cr: number;
 };
 
 /**
@@ -1456,6 +1546,16 @@ export type ExobiologyLookingFor = {
 };
 
 /**
+ * ExobiologyMySamples
+ */
+export type ExobiologyMySamples = {
+    /**
+     * Holdings
+     */
+    holdings: Array<ExobiologyHolding>;
+};
+
+/**
  * ExobiologyPlace
  */
 export type ExobiologyPlace = {
@@ -1467,6 +1567,54 @@ export type ExobiologyPlace = {
      * Name
      */
     name: string;
+};
+
+/**
+ * ExobiologySample
+ *
+ * One sample not sold yet.
+ */
+export type ExobiologySample = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Body Name
+     */
+    body_name?: string | null;
+    /**
+     * Scans
+     */
+    scans: number;
+    /**
+     * Scanned At
+     */
+    scanned_at: string;
+    /**
+     * Value Cr
+     */
+    value_cr?: number | null;
+    /**
+     * Value With Bonus Cr
+     */
+    value_with_bonus_cr?: number | null;
+    /**
+     * Bonus
+     */
+    bonus: 'yes' | 'no' | 'unknown';
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
 };
 
 /**
@@ -1615,6 +1763,10 @@ export type ExobiologyTarget = {
      * Record Before Odyssey
      */
     record_before_odyssey: boolean;
+    /**
+     * Sampled At
+     */
+    sampled_at?: string | null;
 };
 
 /**
@@ -1655,6 +1807,34 @@ export type ExobiologyTargets = {
      * Stops
      */
     stops: Array<ExobiologyStop>;
+};
+
+/**
+ * ExobiologyUnsoldScans
+ *
+ * The scans not sold yet. The worth is an estimate.
+ */
+export type ExobiologyUnsoldScans = {
+    /**
+     * Systems
+     */
+    systems: number;
+    /**
+     * Bodies
+     */
+    bodies: number;
+    /**
+     * Mapped
+     */
+    mapped: number;
+    /**
+     * Worth Cr
+     */
+    worth_cr: number;
+    /**
+     * Complete
+     */
+    complete: boolean;
 };
 
 /**
@@ -6413,3 +6593,19 @@ export type GetExobiologyLastSeenResponses = {
 };
 
 export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof GetExobiologyLastSeenResponses];
+
+export type GetExobiologyMySamplesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/exobiology/my-samples';
+};
+
+export type GetExobiologyMySamplesResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyMySamples;
+};
+
+export type GetExobiologyMySamplesResponse = GetExobiologyMySamplesResponses[keyof GetExobiologyMySamplesResponses];

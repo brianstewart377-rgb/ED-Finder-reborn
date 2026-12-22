@@ -8,7 +8,12 @@ species or for all the high-value ones, one entry for each system. Worked out wh
 ``GET /api/v1/exobiology/last-seen``: the newest system the member's own
 journals or plugin put them in, to start the search from.
 
-Signed-in members only. The first is limited as Find's searches are.
+``GET /api/v1/exobiology/my-samples``: what the member has not sold yet, and
+what they have sold, month by month, from the journals they uploaded
+(``edfinder_api.exobiology.my_samples``).
+
+Signed-in members only. The first and the last are limited as Find's searches
+are.
 """
 from __future__ import annotations
 
@@ -17,18 +22,20 @@ import time
 from typing import Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
+from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import ranking, rules, targets
+from edfinder_api.exobiology import my_samples, ranking, rules, targets
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 
 NOT_READY = "The galaxy is not ready on this site yet."
+NOT_READ = "Your journals could not be read right now. Please try again."
 TOO_SLOW = "That search took too long. Try a smaller distance, or try again in a minute."
 
 
@@ -103,6 +110,8 @@ class ExobiologyFind(_Model):
     seen_at: Optional[datetime] = None
     # Whether it is in the planet's worth.
     counted: bool
+    # When the member sampled it there, by the journals they uploaded.
+    sampled_at: Optional[datetime] = None
 
 
 class ExobiologyTarget(_Model):
@@ -134,6 +143,9 @@ class ExobiologyTarget(_Model):
     landing: Literal["yes", "old_record"]
     record_at: Optional[datetime] = None
     record_before_odyssey: bool
+    # When the member had sampled everything that counts there: nothing is
+    # left to do. None while something is.
+    sampled_at: Optional[datetime] = None
 
 
 class ExobiologyStop(_Model):
@@ -165,7 +177,8 @@ class ExobiologyTargets(_Model):
     searched_ly: float
     # Whether the site keeps a record of who has walked where.
     walks_recorded: bool
-    # How many targets and systems there are; the list holds the best.
+    # How many targets and systems there are, less what the member has sampled;
+    # the list holds the best, and then those they have sampled.
     total: int
     total_stops: int
     stops: list[ExobiologyStop]
@@ -180,6 +193,118 @@ class ExobiologyLastSeen(_Model):
     source: Optional[Literal["plugin", "journal", "construction_site"]] = None
 
 
+class ExobiologySample(_Model):
+    """One sample not sold yet."""
+
+    name: str
+    # A system's number does not fit a JavaScript number, so it is text.
+    system_id64: str
+    # None where the member's journals do not say what it is called.
+    system_name: Optional[str] = None
+    body_name: Optional[str] = None
+    # Of three. Only a whole sample can be sold.
+    scans: int
+    scanned_at: datetime
+    # Without the first-time bonus, and with it. None where the price is not
+    # known.
+    value_cr: Optional[int] = None
+    value_with_bonus_cr: Optional[int] = None
+    # "yes": the game said nobody had logged the species there; "no": somebody
+    # had, or people live in the system; "unknown": the line does not say.
+    bonus: Literal["yes", "no", "unknown"]
+    # What it adds to the sum: with the bonus only where that is "yes".
+    worth_cr: int
+
+
+class ExobiologyUnsoldScans(_Model):
+    """The scans not sold yet. The worth is an estimate."""
+
+    systems: int
+    bodies: int
+    mapped: int
+    worth_cr: int
+    # False where there are more than were added up.
+    complete: bool
+
+
+class ExobiologyDeath(_Model):
+    at: datetime
+    # False where the member was on foot or in an SRV, and kept the scans.
+    ship_lost: bool
+
+
+class ExobiologyIncome(_Model):
+    # "2026-01", by the game's clock.
+    month: str
+    samples_cr: int
+    scans_cr: int
+
+
+class ExobiologyHolding(_Model):
+    """What one commander has, or all of the member's together."""
+
+    # None for all of them together.
+    commander: Optional[str] = None
+    # The newest line of the journals the member uploaded.
+    read_to: Optional[datetime] = None
+    # The best paid of them, and how many there are.
+    samples: list[ExobiologySample]
+    samples_total: int
+    samples_cr: int
+    # Samples that are counted with the bonus, and those whose bonus is not
+    # known; and those whose price is not known, which are not in the sum.
+    samples_with_bonus: int
+    samples_bonus_unknown: int
+    samples_without_price: int
+    # Begun and not finished: one for each commander at most.
+    unfinished: list[ExobiologySample]
+    # None where they could not be added up in time.
+    scans: Optional[ExobiologyUnsoldScans] = None
+    # The samples and the scans.
+    total_cr: int
+    last_death: Optional[ExobiologyDeath] = None
+    # Only months with a sale, oldest first.
+    income: list[ExobiologyIncome]
+
+
+class ExobiologyMySamples(_Model):
+    # All of the member's commanders together, then each apart. One alone is
+    # just that one; none where no commander is linked.
+    holdings: list[ExobiologyHolding]
+
+
+def my_samples_answer(read: my_samples.Read) -> ExobiologyMySamples:
+    """The answer, from what was read."""
+    return ExobiologyMySamples(holdings=[_holding(one) for one in my_samples.views(read)])
+
+
+def _holding(view: my_samples.View) -> ExobiologyHolding:
+    priced = [one for one in view.samples if one.value_cr is not None]
+    return ExobiologyHolding(
+        commander=view.commander, read_to=view.read_to,
+        samples=[_sample(one) for one in view.samples[:my_samples.LISTED_MAX]],
+        samples_total=len(view.samples), samples_cr=view.samples_cr,
+        samples_with_bonus=sum(one.bonus == my_samples.BONUS_YES for one in priced),
+        samples_bonus_unknown=sum(one.bonus == my_samples.BONUS_UNKNOWN for one in priced),
+        samples_without_price=len(view.samples) - len(priced),
+        unfinished=[_sample(one) for one in view.unfinished],
+        scans=view.scans and ExobiologyUnsoldScans(
+            systems=view.scans.systems, bodies=view.scans.bodies, mapped=view.scans.mapped,
+            worth_cr=view.scans.worth_cr, complete=view.scans.complete),
+        total_cr=view.total_cr,
+        last_death=view.last_death and ExobiologyDeath(at=view.last_death.at, ship_lost=view.last_death.ship_lost),
+        income=[ExobiologyIncome(month=month, samples_cr=samples, scans_cr=scans)
+                for month, (samples, scans) in view.months.items()])
+
+
+def _sample(one: my_samples.Unsold) -> ExobiologySample:
+    return ExobiologySample(
+        name=one.name, system_id64=one.sample.system_id64, system_name=one.system_name, body_name=one.body_name,
+        scans=one.sample.scans, scanned_at=one.sample.at, value_cr=one.value_cr,
+        value_with_bonus_cr=None if one.value_cr is None else ranking.with_bonus(one.value_cr),
+        bonus=one.bonus, worth_cr=one.worth_cr)
+
+
 def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,
            found: targets.Found, now: datetime) -> ExobiologyTargets:
     """The answer, from what was read."""
@@ -192,7 +317,8 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
         start=start, radius_ly=radius_ly, jump_range_ly=jump_range_ly,
         systems_looked_at=found.systems_looked_at, searched_ly=round(found.searched_ly, 1),
         walks_recorded=found.walks_recorded,
-        total=sum(len(one.targets) for one in stops), total_stops=len(stops),
+        total=sum(target.sampled_at is None for one in stops for target in one.targets),
+        total_stops=sum(not one.sampled for one in stops),
         stops=[_stop(place, one) for place, one in enumerate(targets.listed(stops), start=1)])
 
 
@@ -215,7 +341,7 @@ def _target(one: targets.Target) -> ExobiologyTarget:
             value_cr=find.species["value_cr"], value_with_bonus_cr=ranking.with_bonus(find.species["value_cr"]),
             sample_spacing_m=find.species["sample_spacing_m"],
             chance=find.likely.chance, basis=find.likely.basis, sightings=find.likely.sightings,
-            seen_at=find.likely.seen_at, counted=find.counted) for find in one.finds],
+            seen_at=find.likely.seen_at, counted=find.counted, sampled_at=find.sampled_at) for find in one.finds],
         biological_signals=first.biological_signals,
         walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
                                 visited_since=one.walked.visited_since),
@@ -225,7 +351,8 @@ def _target(one: targets.Target) -> ExobiologyTarget:
         atmosphere=planet.atmosphere, pressure_atm=one.pressure_atm,
         star=star and ExobiologyStar(state=star.state, star_class=star.star_class),
         landing=first.landing, record_at=planet.updated_at,
-        record_before_odyssey=planet.updated_at is not None and planet.updated_at < rules.ODYSSEY)
+        record_before_odyssey=planet.updated_at is not None and planet.updated_at < rules.ODYSSEY,
+        sampled_at=one.sampled_at)
 
 
 async def _member(request: Request):
@@ -289,3 +416,23 @@ async def exobiology_last_seen(request: Request, pool: asyncpg.Pool = Depends(ge
         return ExobiologyLastSeen()
     return ExobiologyLastSeen(system=ExobiologyPlace(id64=str(seen.id64), name=seen.name),
                               seen_at=seen.seen_at, source=seen.source)
+
+
+@router.get("/my-samples", response_model=ExobiologyMySamples, operation_id="getExobiologyMySamples")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_my_samples(request: Request, response: Response,
+                                pool: asyncpg.Pool = Depends(get_pool)) -> ExobiologyMySamples:
+    """What the member carries and has not sold, and what they have sold."""
+    user = await _member(request)
+    private = {"Cache-Control": "private, no-store"}
+    response.headers.update(private)
+    started = time.monotonic()
+    try:
+        async with pool.acquire() as connection:
+            found = await my_samples.read(connection, user.account_id)
+        result = await run_cpu_bound(my_samples_answer, found)
+    except (asyncpg.exceptions.QueryCanceledError, my_samples.TooManyLines, CpuWorkBusy) as error:
+        log.warning("exobiology: a member's samples could not be read: %s", type(error).__name__)
+        raise HTTPException(503, NOT_READ, headers=private) from error
+    log_slow("exobiology_my_samples", (time.monotonic() - started) * 1000)
+    return result

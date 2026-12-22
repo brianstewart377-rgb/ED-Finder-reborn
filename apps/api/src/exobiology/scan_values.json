@@ -1,0 +1,38 @@
+{
+  "about": "Roughly what Universal Cartographics pays for a scan nobody has sold yet, read by exobiology/my_samples.py. It is a sum players worked out, not Frontier's own figures, so everything made from it is shown as an estimate. The game multiplies the pay of a planet that can be terraformed by how well it can, which no journal says: it is counted at its best. What is paid for finding or mapping every body of a system is left out.",
+  "source": "EDDI, https://github.com/EDCD/EDDI, DataDefinitions/Body.cs (estimateBodyValue and estimateStarValue) at commit 1b927c6d9e15120749ce0347483c5e3c74f480a5 (Apache License 2.0). EDDI gives the credit for the sum to MattG's thread on Frontier's forum, https://forums.frontier.co.uk/threads/exploration-value-formulae.232000/.",
+  "planets": {
+    "q": 0.56591828,
+    "mass_power": 0.2,
+    "least": 500,
+    "k": {
+      "ammonia world": 96932,
+      "earthlike body": 64831,
+      "water world": 64831,
+      "metal rich body": 21790,
+      "high metal content body": 9654,
+      "sudarsky class i gas giant": 1656,
+      "sudarsky class ii gas giant": 9654
+    },
+    "k_other": 300,
+    "k_terraformable": {
+      "earthlike body": 116295,
+      "water world": 116295,
+      "high metal content body": 100677
+    },
+    "k_terraformable_other": 93328,
+    "first_discovery": 2.6,
+    "mapped": 3.3333333333,
+    "mapped_first": 8.0956,
+    "mapped_first_and_discovered": 3.699622554,
+    "mapped_extra": 0.3,
+    "mapped_extra_least": 555,
+    "mapped_with_few_probes": 1.25
+  },
+  "stars": {
+    "divider": 66.25,
+    "k_other": 1200,
+    "k_black_hole_or_neutron": 22628,
+    "k_white_dwarf": 14057
+  }
+}

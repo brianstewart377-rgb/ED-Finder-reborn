@@ -1,0 +1,424 @@
+"""What a member carries unsold and has sold (edfinder_api/exobiology/my_samples.py),
+and what they have sampled already on the target list.
+
+The journal lines are real ones, most of them CHANGED to another time, planet
+or species (tests/helpers/my_journal.py says how). No database: what
+PostgreSQL chooses is checked in tests/test_my_samples_database.py.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import uuid
+
+import asyncpg
+import httpx
+import pytest
+from fastapi import FastAPI
+
+os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
+
+from edfinder_api.auth import AuthenticatedUser  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.exobiology import my_samples, rules, targets  # noqa: E402
+from edfinder_api.routers import exobiology as route  # noqa: E402
+from tests.helpers import exobiology_systems as real, my_journal as j  # noqa: E402
+from tests.helpers.eddn_bodies import line as body_line  # noqa: E402
+
+FIXTURE = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/exobiology-my-samples.json"
+DAY = "2026-12-{:02}T12:00:00Z".format
+
+
+def carried(*lines) -> my_samples.Carried:
+    return my_samples.carried(j.rows(list(lines)))
+
+
+def on_board(*lines) -> list[tuple[str, str]]:
+    """The species and the planet of each sample left."""
+    return [(my_samples.PRICES[one.species]["name"], one.body_id) for one in carried(*lines).samples]
+
+
+def view(*lines, lived_in=()) -> my_samples.View:
+    (found,) = my_samples.views(j.read_from({j.FIRST: list(lines)}, frozenset(lived_in)))
+    return found
+
+
+# -- the prices -----------------------------------------------------------------------
+
+
+def test_every_sample_of_the_real_sales_was_paid_as_the_list_says():
+    sold = [*j.BIG_SALE["BioData"], *j.SMALL_SALE["BioData"]]
+    assert len(sold) == 62
+    for entry in sold:
+        price = my_samples.PRICES[my_samples.species_code(entry["Species"])]
+        assert (price["name"], price["value_cr"]) == (entry["Species_Localised"], entry["Value"])
+        # The bonus comes on top of the ordinary pay: five times in all.
+        assert entry["Bonus"] in (0, (my_samples.MULTIPLIER - 1) * entry["Value"])
+
+
+def test_the_list_agrees_with_the_prices_the_target_list_uses():
+    for species in rules.SPECIES.values():
+        price = my_samples.PRICES[species["species_code"].casefold()]
+        assert (price["name"], price["value_cr"]) == (species["name"], species["value_cr"])
+
+
+def test_the_figures_say_where_they_are_from():
+    folder = Path(my_samples.__file__).parent
+    for name in ("species_prices.json", "scan_values.json"):
+        said = json.loads((folder / name).read_text(encoding="utf-8"))["source"]
+        assert "github.com/EDCD/EDDI" in said and "Apache License 2.0" in said
+
+
+def test_a_species_with_no_price_is_shown_and_not_counted():
+    unheard_of = j.changed(j.ANALYSED, DAY(1), Species="$Codex_Ent_Nobody_01_Name;", Species_Localised="Nobody Unum")
+    found = view(unheard_of)
+    assert [(one.name, one.value_cr, one.worth_cr) for one in found.samples] == [("Nobody Unum", None, 0)]
+    assert found.total_cr == 0
+
+
+# -- what is on board -----------------------------------------------------------------
+
+
+def test_a_sample_is_whole_at_its_third_scan():
+    log = body_line("ScanOrganic", ScanType="Log")
+    assert carried(log).samples == [] and carried(log).unfinished.scans == 1
+    stages = [j.sampled("Frutexa Acus", j.WU_F_A2, DAY(day), stage)
+              for day, stage in enumerate(("Log", "Sample", "Analyse"), start=1)]
+    assert carried(*stages[:2]).unfinished.scans == 2
+    whole = carried(*stages)
+    assert whole.unfinished is None and [one.scans for one in whole.samples] == [3]
+
+
+def test_starting_on_another_species_throws_the_unfinished_one_away():
+    lines = (j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), "Sample"),
+             j.sampled("Tussock Cultro", j.WU_F_A2, DAY(2), "Log"))
+    assert carried(*lines).unfinished.species == "tussocks_04"
+    done = carried(*lines, j.sampled("Tussock Cultro", j.WU_F_A2, DAY(3)))
+    assert done.unfinished is None and len(done.samples) == 1
+
+
+def test_what_the_game_said_of_one_species_is_not_said_of_the_next():
+    lines = (j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), "Log", logged=False),
+             j.sampled("Tussock Cultro", j.WU_F_A2, DAY(2), "Log"), j.sampled("Tussock Cultro", j.WU_F_A2, DAY(3)))
+    assert carried(*lines).samples[0].was_logged is None
+
+
+def test_the_same_species_on_two_planets_is_two_samples_and_on_one_planet_one():
+    twice = [j.sampled("Concha Labiata", place, DAY(day)) for day, place in ((1, j.WU_F_A2), (2, j.WU_F_A3), (3, j.WU_F_A3))]
+    assert on_board(*twice) == [("Concha Labiata", "19"), ("Concha Labiata", "20")]
+
+
+# -- a sale ---------------------------------------------------------------------------
+
+THREE = (j.sampled("Concha Labiata", j.WU_F_A2, DAY(1), logged=True),
+         j.sampled("Concha Labiata", j.WU_F_A3, DAY(2), logged=False),
+         j.sampled("Frutexa Acus", j.YR_U_3, DAY(3)))
+
+
+def test_a_sale_takes_what_it_names_and_leaves_the_rest():
+    assert on_board(*THREE, j.sale(["Concha Labiata", "Concha Labiata"], DAY(4))) == [("Frutexa Acus", "4")]
+    assert on_board(*THREE, j.sale(["Stratum Tectonicas"], DAY(4))) == [
+        ("Concha Labiata", "19"), ("Concha Labiata", "20"), ("Frutexa Acus", "4")]
+
+
+def test_a_sale_before_the_sample_takes_nothing():
+    assert len(on_board(*THREE, j.sale(["Frutexa Acus"], DAY(2)))) == 3
+
+
+def test_one_of_two_alike_is_told_by_its_bonus():
+    """The real sale paid the bonus for this one, so the planet where the
+    species had been logged before is not the one that was sold."""
+    assert j.sold_entry("Concha Labiata")["Bonus"] > 0
+    left = on_board(*THREE, j.sale(["Concha Labiata"], DAY(4)))
+    assert left == [("Concha Labiata", "19"), ("Frutexa Acus", "4")]
+    none = {**j.sold_entry("Concha Labiata"), "Bonus": 0}
+    assert on_board(*THREE, j.changed(j.BIG_SALE, DAY(4), BioData=[none])) == [
+        ("Concha Labiata", "20"), ("Frutexa Acus", "4")]
+
+
+def test_with_nothing_to_tell_two_alike_by_the_oldest_goes():
+    alike = [j.sampled("Concha Labiata", place, DAY(day)) for day, place in ((2, j.WU_F_A2), (1, j.WU_F_A3))]
+    assert on_board(*alike, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "19")]
+
+
+def test_another_colour_of_the_species_is_taken_only_when_there_is_no_better():
+    grey, other = (j.changed(j.sampled("Concha Labiata", place, DAY(day)), DAY(day), Variant=variant)
+                   for day, place, variant in ((2, j.WU_F_A2, j.sold_entry("Concha Labiata")["Variant"]),
+                                               (1, j.WU_F_A3, "$Codex_Ent_Conchas_03_K_Name;")))
+    assert on_board(grey, other, j.sale(["Concha Labiata"], DAY(4))) == [("Concha Labiata", "20")]
+    assert on_board(other, j.sale(["Concha Labiata"], DAY(4))) == []
+
+
+# -- a death --------------------------------------------------------------------------
+
+ABOARD = (j.scanned(j.WU_F_A2, DAY(1)), j.sampled("Concha Labiata", j.WU_F_A2, DAY(1)),
+          j.sampled("Frutexa Acus", j.WU_F_A2, DAY(2), "Log"))
+
+
+@pytest.mark.parametrize("came_back, ship_lost", [
+    ([j.changed(j.RECOVER, DAY(4))], False), ([j.changed(j.RECOVER, DAY(4), Option="rejoin")], False),
+    ([j.changed(j.REBUY, DAY(4))], True), ([j.changed(j.REBUY, DAY(4), Option="something new")], True),
+    ([], True),
+    # The next way back belongs to the next death.
+    ([j.changed(j.DIED, DAY(5)), j.changed(j.RECOVER, DAY(6))], True)])
+def test_every_death_takes_the_samples_and_a_lost_ship_the_scans(came_back, ship_lost):
+    found = view(*ABOARD, j.changed(j.DIED, DAY(3)), *came_back)
+    assert found.samples == found.unfinished == []
+    assert found.scans.bodies == (0 if ship_lost else 1)
+    assert found.last_death.ship_lost is (ship_lost and len(came_back) < 2)
+
+
+def test_what_is_sampled_after_a_death_is_on_board():
+    after = j.sampled("Frutexa Acus", j.WU_F_A2, DAY(5))
+    assert on_board(*ABOARD, j.changed(j.DIED, DAY(3)), j.changed(j.REBUY, DAY(4)), after) == [("Frutexa Acus", "19")]
+
+
+# -- the bonus ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("logged, lived_in, bonus, worth", [
+    (False, False, "yes", 5 * 7_774_700), (True, False, "no", 7_774_700), (None, False, "unknown", 7_774_700),
+    # Nobody gets the bonus where people live. The real sale of 2026 paid none
+    # for the species the real line before it had called not logged.
+    (False, True, "no", 7_774_700)])
+def test_the_bonus_is_counted_only_where_the_game_said_nobody_had_logged_it(logged, lived_in, bonus, worth):
+    found = view(j.sampled("Frutexa Acus", j.WU_F_A2, DAY(1), logged=logged), lived_in=[j.WU_F_A2[0]] if lived_in else ())
+    assert [(one.bonus, one.worth_cr) for one in found.samples] == [(bonus, worth)]
+
+
+def test_what_the_first_of_the_three_scans_said_counts():
+    log, last = (j.sampled("Frutexa Acus", j.WU_F_A2, DAY(day), stage, logged=logged)
+                 for day, stage, logged in ((1, "Log", False), (2, "Analyse", None)))
+    assert view(log, last).samples[0].bonus == "yes"
+
+
+# -- the scans ------------------------------------------------------------------------
+
+
+def test_a_real_star_is_worth_what_eddi_says():
+    """EDDI's own test of this line (Tests/JournalMonitorTests.cs) says 1,204."""
+    assert round(my_samples.scan_worth(j.scan_row(j.STAR))) == 1204
+
+
+def test_a_real_planet_by_hand():
+    """High metal content, 2.428317 Earth masses, found and mapped before."""
+    plain = 9654 + 9654 * 0.56591828 * 2.428317 ** 0.2
+    scan = j.scan_row(j.PLANET)
+    assert my_samples.scan_worth(scan) == pytest.approx(plain)
+    assert my_samples.scan_worth(scan, mapped=True) == pytest.approx(plain * 3.3333333333 * 1.3)
+    assert my_samples.scan_worth(scan, mapped=True, few_probes=True) == pytest.approx(plain * 3.3333333333 * 1.3 * 1.25)
+    new = {**scan, "was_discovered": False, "was_mapped": False}
+    assert my_samples.scan_worth(new) == pytest.approx(plain * 2.6)
+    assert my_samples.scan_worth(new, mapped=True) == pytest.approx(plain * 3.699622554 * 1.3 * 2.6)
+    assert my_samples.scan_worth({**new, "was_discovered": True}, mapped=True) == pytest.approx(plain * 8.0956 * 1.3)
+    better = 9654 + 100677
+    assert my_samples.scan_worth({**scan, "terraform_state": "Terraformable"}) == pytest.approx(
+        plain / 9654 * better)
+    # Not said is not "I was first".
+    assert my_samples.scan_worth({**scan, "was_discovered": None, "was_mapped": None}) == pytest.approx(plain)
+    assert my_samples.scan_worth({**new, "was_discovered": None}) == pytest.approx(plain)
+
+
+def test_a_small_body_pays_the_least_and_a_belt_nothing():
+    scan = j.scan_row(j.PLANET)
+    assert my_samples.scan_worth({**scan, "planet_class": "Icy body", "earth_masses": 0.001}) == 500
+    assert my_samples.scan_worth({**scan, "planet_class": None}) is None
+    assert view(j.changed(j.PLANET, DAY(1), PlanetClass=None)).scans.bodies == 0
+
+
+def test_a_map_from_before_the_ship_was_lost_is_lost_too():
+    before, after = (view(j.changed(j.DIED, DAY(2)), j.scanned(j.WU_F_A2, DAY(3)), j.mapped(j.WU_F_A2, DAY(day))).scans
+                     for day in (1, 4))
+    assert (before.mapped, after.mapped) == (0, 1) and after.worth_cr > before.worth_cr
+
+
+def test_too_many_scans_to_add_up_say_so(monkeypatch):
+    monkeypatch.setattr(my_samples, "BODIES_MAX", 1)
+    scans = view(j.scanned(j.WU_F_A2, DAY(1)), j.scanned(j.WU_F_A3, DAY(1))).scans
+    assert (scans.bodies, scans.complete) == (1, False)
+
+
+# -- the income -----------------------------------------------------------------------
+
+
+def test_the_income_of_the_real_sales_by_month():
+    paid = sum(one["Value"] + one["Bonus"] for one in j.BIG_SALE["BioData"])
+    assert view(j.BIG_SALE, j.SMALL_SALE, j.SCANS_SOLD, j.OLD_SCANS_SOLD).months == {
+        "2016-09": (0, 65_018), "2018-11": (0, 3_229_186), "2023-08": (paid, 0), "2026-01": (2_642_096, 0)}
+
+
+def test_what_was_really_paid_goes_before_the_two_parts_of_it():
+    """A crew's or a carrier's share makes them differ. A line from before the
+    site kept TotalEarnings has only the parts."""
+    assert view(j.changed(j.SCANS_SOLD, DAY(1), TotalEarnings=2_000_000)).months == {"2026-12": (0, 2_000_000)}
+    assert view(j.changed(j.SCANS_SOLD, DAY(1), TotalEarnings=None)).months == {"2026-12": (0, 3_229_186)}
+
+
+def test_the_month_is_the_games_own():
+    assert list(view(j.changed(j.SCANS_SOLD, "2026-11-30T23:59:59Z"), j.changed(j.SCANS_SOLD, "2026-12-01T00:00:00Z"))
+                .months) == ["2026-11", "2026-12"]
+
+
+# -- the answer -----------------------------------------------------------------------
+
+
+def recorded() -> dict:
+    return route.my_samples_answer(j.read_from(j.STORY)).model_dump(mode="json")
+
+
+def test_the_browser_journeys_answer_is_this_codes_own():
+    """To record it again:
+    PYTHONPATH=apps/api/src:apps/importer/src python -m tests.test_my_samples"""
+    assert json.loads(FIXTURE.read_text(encoding="utf-8")) == recorded()
+
+
+def test_all_commanders_together_are_the_sum_of_each():
+    together, first, second = recorded()["holdings"]
+    assert (together["commander"], first["commander"], second["commander"]) == (None, "Test Pilot", "Second Pilot")
+    for key in ("samples_total", "samples_cr", "samples_with_bonus", "samples_bonus_unknown", "total_cr"):
+        assert together[key] == first[key] + second[key], key
+    assert together["scans"]["worth_cr"] == first["scans"]["worth_cr"] + second["scans"]["worth_cr"]
+    assert first["total_cr"] == first["samples_cr"] + first["scans"]["worth_cr"] == 108_146_755
+    income = [{one["month"]: (one["samples_cr"], one["scans_cr"]) for one in view_["income"]}
+              for view_ in (together, first, second)]
+    assert income[0]["2026-10"] == income[2]["2026-10"] and income[0]["2026-11"] == income[1]["2026-11"]
+    # The scan from before the death on foot is still there; its sample is not.
+    assert first["scans"]["bodies"] == 5 and "Tubus Compagibus" not in {one["name"] for one in first["samples"]}
+
+
+def test_scans_that_could_not_be_read_in_time_leave_the_samples():
+    read = replace(j.read_from(j.STORY), scans=None)
+    for one in route.my_samples_answer(read).holdings:
+        assert one.scans is None and one.total_cr == one.samples_cr > 0
+
+
+def test_a_member_with_no_commander_or_no_journal():
+    assert my_samples.views(my_samples.Read({}, {}, {}, ())) == []
+    (nothing,) = my_samples.views(my_samples.Read({j.FIRST: "Test Pilot"}, {j.FIRST: None}, {}, ()))
+    assert (nothing.read_to, nothing.total_cr, nothing.samples, nothing.months) == (None, 0, [], {})
+
+
+@pytest.fixture
+def ask(monkeypatch):
+    limiter.reset()
+
+    async def who_is_asking(request):
+        return request.headers.get("X-Test-Member") and AuthenticatedUser(
+            account_id=uuid.UUID(int=7), commander_name=None, is_owner=False,
+            recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
+
+    class Pool:
+        def acquire(self):
+            return self
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return False
+
+    monkeypatch.setattr(route, "get_request_user", who_is_asking)
+
+    def get(reads, signed_in=True):
+        monkeypatch.setattr(my_samples, "read", reads)
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(route.router)
+        app.dependency_overrides[get_pool] = Pool
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://exo.test") as client:
+                return await client.get("/api/v1/exobiology/my-samples",
+                                        headers={"X-Test-Member": "1"} if signed_in else {})
+        return asyncio.run(run())
+    yield get
+    limiter.reset()
+
+
+def test_the_address_is_for_the_member_alone(ask):
+    asked = []
+
+    async def reads(_, account_id):
+        asked.append(account_id)
+        return j.read_from(j.STORY)
+
+    assert ask(reads, signed_in=False).status_code == 401 and asked == []
+    response = ask(reads)
+    assert response.json() == recorded() and asked == [uuid.UUID(int=7)]
+    assert response.headers["cache-control"] == "private, no-store"
+
+
+@pytest.mark.parametrize("trouble", [asyncpg.exceptions.QueryCanceledError("canceled"), my_samples.TooManyLines()])
+def test_journals_that_cannot_be_read_say_so(ask, trouble):
+    async def reads(*_):
+        raise trouble
+
+    response = ask(reads)
+    assert response.status_code == 503 and "could not be read" in response.json()["detail"]
+
+
+# -- the target list ------------------------------------------------------------------
+
+STRATUM, EVERYTHING = (rules.CHOICES[choice].species for choice in ("stratum-tectonicas", "high-value"))
+WHEN = real.RECORDED - timedelta(days=9)
+
+
+def with_sampled(found: targets.Found, **mine: str) -> targets.Found:
+    """The search, by a member who has sampled ``species`` on the planet."""
+    numbers = {one.name: one.body_pk for one in found.planets}
+    return replace(found, sampled={numbers[name]: {species: WHEN for species in these.split()}
+                                   for name, these in mine.items()})
+
+
+def ranked(species, found):
+    return targets.ranked(species, found, 30, real.RECORDED)
+
+
+def planet_on(stops, name: str) -> targets.Target:
+    return next(target for stop in stops for target in stop.targets if target.planet.name == name)
+
+
+def test_a_sampled_planet_adds_nothing_to_its_trip_and_a_finished_system_comes_last():
+    found = real.found_near(STRATUM)
+    before = ranked(STRATUM, found)
+    first, alone = before[0], before[2]
+    assert (len(first.targets), len(alone.targets)) == (2, 1)
+    names = [first.targets[0].planet.name, alone.targets[0].planet.name]
+    after = ranked(STRATUM, with_sampled(found, **{name: "stratum_07" for name in names}))
+    assert [planet_on(after, name).sampled_at for name in names] == [WHEN, WHEN]
+    stop = next(one for one in after if one.system == first.system)
+    assert stop.targets[-1].planet.name == names[0] and stop.pay_cr == first.targets[1].pay_cr
+    assert after[-1].system == alone.system and after[-1].sampled and not after[-2].sampled
+    answer = route.answer(rules.CHOICES["stratum-tectonicas"], route.ExobiologyPlace(id64="1", name="x"), 60, 30,
+                          with_sampled(found, **{name: "stratum_07" for name in names}), real.RECORDED)
+    assert (answer.total, answer.total_stops) == (sum(len(one.targets) for one in before) - 2, len(before) - 1)
+    assert sum(target.sampled_at == WHEN for one in answer.stops for target in one.targets) >= 1
+
+
+def test_another_species_of_the_genus_rules_this_one_out():
+    found = real.found_near(STRATUM)
+    name = ranked(STRATUM, found)[0].targets[0].planet.name
+    after = ranked(STRATUM, with_sampled(found, **{name: "stratum_02"}))
+    assert name not in {target.planet.name for stop in after for target in stop.targets}
+
+
+def test_a_planet_with_more_left_to_sample_stays_for_the_rest():
+    found = real.found_near(EVERYTHING, start=real.STOCK_14, name="spansh-species-sightings")
+    before = next(target for stop in ranked(EVERYTHING, found) for target in stop.targets
+                  if sum(one.counted for one in target.finds) > 1)
+    mine, *others = [one for one in before.finds if one.counted]
+    name = before.planet.name
+    after = planet_on(ranked(EVERYTHING, with_sampled(found, **{name: mine.species["species_code"].casefold()})), name)
+    assert after.sampled_at is None
+    assert [one.species["id"] for one in after.finds if one.counted] == [one.species["id"] for one in others]
+    (done,) = [one for one in after.finds if one.sampled_at]
+    assert done.species is mine.species and not done.counted and after.pay_cr < before.pay_cr
+
+
+if __name__ == "__main__":
+    FIXTURE.write_text(json.dumps(recorded(), indent=2) + "\n", encoding="utf-8")

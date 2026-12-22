@@ -7,10 +7,22 @@ the sample lines in EDDI's source and tests at commit
 `Events/OrganicDataSoldEvent.cs`), with C#'s way of writing quotes undone. EDDI
 is under the Apache License 2.0; see `THIRD_PARTY_NOTICES.md`.
 
+`eddi-sales-scans-and-deaths.jsonl`: eight more lines from the same source and
+commit, copied unchanged in the same way: a sale of 60 samples and the step
+back after a death (`Events/OrganicDataSoldEvent.cs`, `Events/RespawnedEvent.cs`
+and `Tests/CrimeMonitorTests.cs`), a mapped planet
+(`Events/BodyMappedEvent.cs`), and a sale of scans, two scans and a death
+(`Tests/JournalMonitorTests.cs`). They do not follow on from each other, so
+`tests/helpers/my_journal.py` changes the time and place of most of them, and
+says so.
+
 The scans, samples and codex entries the tests use are in `../eddn_bodies`.
 
 Still wanted as real lines, from a journal of 2025 or later:
 
+- one member's own run of lines: three scans of a species (with `WasLogged`),
+  the sale of it, and a death with the unsold samples that went with it. It
+  would show whether `WasLogged` tells the bonus, and what a death takes.
 - a `Scan` that has `WasFootfalled` in it, once `true` and once `false`. Until
   there is one, the tests put the field on the real `Scan` line and say so.
 

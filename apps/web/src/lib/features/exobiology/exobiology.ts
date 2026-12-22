@@ -211,10 +211,10 @@ function count(number: number, word: string): string {
 }
 
 export function totalLine(answer: ExobiologyTargets): string {
-  const best =
-    answer.total_stops > answer.stops.length
-      ? `, the best ${answer.stops.length} listed`
-      : '';
+  const shown = answer.stops.filter(
+    (stop) => unsampled(stop).length > 0,
+  ).length;
+  const best = answer.total_stops > shown ? `, the best ${shown} listed` : '';
   return `${count(answer.total, 'planet')} in ${count(answer.total_stops, 'system')} within ${answer.radius_ly} ly of ${answer.start.name}${best}`;
 }
 
@@ -238,12 +238,35 @@ export function payRange(answer: ExobiologyTargets): {
 
 export type Marks = Readonly<Record<string, ExobiologyMark>>;
 
-/** The planets of a stop that are not marked. */
+/** The planets of a stop where the member has something left to sample. */
+export function unsampled(stop: ExobiologyStop): ExobiologyTarget[] {
+  return stop.targets.filter((target) => !target.sampled_at);
+}
+
+/** The planets of a stop that are neither marked nor sampled already. */
 export function openPlanets(
   stop: ExobiologyStop,
   marks: Marks,
 ): ExobiologyTarget[] {
-  return stop.targets.filter((target) => marks[target.body_id] === undefined);
+  return unsampled(stop).filter(
+    (target) => marks[target.body_id] === undefined,
+  );
+}
+
+/** Why a system is off the list, in a word. */
+export function offTheList(stop: ExobiologyStop, marks: Marks): string {
+  const left = unsampled(stop);
+  if (left.length === 0) return 'Sampled';
+  return left.every((target) => marks[target.body_id] === 'skip')
+    ? 'Skipped'
+    : 'Done';
+}
+
+/** What the box that shows the rest says. */
+export function showLeftOut(marked: number, sampled: number): string {
+  if (sampled === 0) return `Show the ${marked} you marked`;
+  if (marked === 0) return `Show the ${sampled} you have sampled`;
+  return `Show the ${marked + sampled} you marked or have sampled`;
 }
 
 /** What the planets still to do at a stop are worth together. As on the

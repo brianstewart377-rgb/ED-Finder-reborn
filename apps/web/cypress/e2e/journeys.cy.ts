@@ -1437,6 +1437,43 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-go]').should('be.visible');
   });
 
+  // fixtures/journeys/exobiology-my-samples.json is what the site's own code
+  // says of real journal lines, most of them moved to another time and place
+  // (tests/test_my_samples.py holds the file to the code).
+  it('sees what they would lose and what they earned, at a desk and on a phone', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.intercept('GET', '/api/v1/exobiology/my-samples', {
+      fixture: 'journeys/exobiology-my-samples.json',
+    });
+    cy.contains('[role=tab]', 'My samples').click();
+    cy.get('[data-testid=exo-lose]').should(
+      'contain.text',
+      'If you die now you lose about 120 M',
+    );
+    cy.get('[data-testid=exo-sample]').should('have.length', 5);
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('[data-testid=exo-month]').eq(7).focus();
+    cy.get('[data-testid=exo-income-said]').should(
+      'contain.text',
+      'August 2026: 57.9 M from samples',
+    );
+    cy.contains('summary', 'Every month in figures').click();
+    cy.contains('[data-testid=exo-income-table] tr', 'August 2023').should(
+      'be.visible',
+    );
+    cy.checkA11y();
+    nothingScrollsSideways();
+    cy.viewport(390, 844);
+    nothingScrollsSideways();
+    cy.get('[data-testid=exo-commander]').select('Second Pilot');
+    cy.get('[data-testid=exo-sample]').should('have.length', 1);
+    // The search is as it was left.
+    cy.contains('[role=tab]', 'Targets').click();
+    cy.get('[data-testid=exo-row]').should('have.length', 15);
+  });
+
   it('fits a phone, list and panel', () => {
     cy.viewport(390, 844);
     aMemberFindsTargets();
