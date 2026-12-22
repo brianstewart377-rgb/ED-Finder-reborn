@@ -35,6 +35,7 @@ const NOTHING: MapData = {
   showing: null,
   journeys: null,
   colonies: null,
+  carriers: null,
   planned: null,
   been: null,
 };

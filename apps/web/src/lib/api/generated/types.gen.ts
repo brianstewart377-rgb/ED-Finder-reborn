@@ -2084,6 +2084,76 @@ export type HaulCarrier = {
 };
 
 /**
+ * HaulCarrierJump
+ *
+ * A jump that was asked for. Not that it was made.
+ */
+export type HaulCarrierJump = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Leaves At
+     */
+    leaves_at: string;
+};
+
+/**
+ * HaulCarrierPlace
+ */
+export type HaulCarrierPlace = {
+    /**
+     * Carrier Id
+     */
+    carrier_id: string;
+    /**
+     * Callsign
+     */
+    callsign: string;
+    /**
+     * Commander Name
+     */
+    commander_name?: string | null;
+    /**
+     * System Id64
+     */
+    system_id64?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    place?: SystemPlace | null;
+    /**
+     * Distance Ly
+     */
+    distance_ly?: number | null;
+    jump?: HaulCarrierJump | null;
+};
+
+/**
+ * HaulCarriersAnswer
+ */
+export type HaulCarriersAnswer = {
+    /**
+     * Ready
+     */
+    ready: boolean;
+    /**
+     * Carriers
+     */
+    carriers: Array<HaulCarrierPlace>;
+};
+
+/**
  * HaulClaim
  *
  * A system the member has claimed, and which of their commanders did.
@@ -7204,6 +7274,38 @@ export type GetHaulColoniesResponses = {
 };
 
 export type GetHaulColoniesResponse = GetHaulColoniesResponses[keyof GetHaulColoniesResponses];
+
+export type GetHaulCarriersData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * To
+         *
+         * A system's number, to say how far each carrier is from it
+         */
+        to?: string | null;
+    };
+    url: '/api/v1/haul/carriers';
+};
+
+export type GetHaulCarriersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulCarriersError = GetHaulCarriersErrors[keyof GetHaulCarriersErrors];
+
+export type GetHaulCarriersResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulCarriersAnswer;
+};
+
+export type GetHaulCarriersResponse = GetHaulCarriersResponses[keyof GetHaulCarriersResponses];
 
 export type GetHaulSellersData = {
     body?: never;

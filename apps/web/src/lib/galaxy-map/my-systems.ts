@@ -1,11 +1,12 @@
 /**
  * The member's own systems on the galaxy map, and what is said of them: their
- * colonies, the systems they have only planned, and where they have been.
+ * colonies, their fleet carriers, the systems they have only planned, and where
+ * they have been.
  * Kept apart from the map itself, as `./map-content.ts` is. Only the member
  * ever sees any of it.
  *
  * On this map colour means the kind of star, so a colony has a ring round it
- * too. A system the member has been in is a disc and one they have not is a
+ * too, and a carrier a square standing on its corner. A system the member has been in is a disc and one they have not is a
  * glow.
  *
  * "Not in the journals you have uploaded" is all that can be said of a system
@@ -41,6 +42,21 @@ export type Colony = Readonly<{
 
 /** A system with a plan kept in this browser, and its builds planned. */
 export type PlannedSystem = MapSystem & Readonly<{ builds: number }>;
+
+/** One of the member's own fleet carriers, and what is said of it. */
+export type Carrier = Readonly<{
+  id: string;
+  /** Its call sign, and whose it is where that is known. */
+  name: string;
+  /** The system it was last seen in; null while nobody knows. */
+  system: string | null;
+  /** Null when our galaxy data does not have that system. */
+  place: MapSystem | null;
+  /** "seen 2 hours ago". */
+  seen: string | null;
+  /** A jump that was asked for, in words. */
+  jump: string | null;
+}>;
 
 /** What the member's journals say of one system. */
 export type Been = Readonly<{
@@ -91,6 +107,11 @@ export const COLONIES_COLOUR: Rgb = [255, 122, 20];
 /** The ring round a colony: wide enough to see with its 15 ly around it. */
 const RING_LY = 2;
 const RING_POINTS = 32;
+export const CARRIERS_GROUP = 'My carriers';
+/** Violet: no star class has it. */
+export const CARRIERS_COLOUR: Rgb = [201, 128, 255];
+/** From its middle to a corner: inside a colony's ring it would be hidden. */
+const CORNER_LY = 3.2;
 export const PLANNED_GROUP = 'Planned';
 /** The site's own blue. */
 export const PLANNED_COLOUR: Rgb = [61, 165, 255];
@@ -167,6 +188,57 @@ export function colonyNote(colony: Colony): string {
     colony.building ? `${count(colony.left)} t to deliver` : null,
     colony.building || colony.finished ? null : 'no builds known yet',
   ]);
+}
+
+/** The square round a carrier's system, upright, so that it is never taken for
+ *  a colony's ring, which lies level with the galaxy. */
+function squareRound({ name, x, y, z }: MapSystem, carrier: string): MapLine {
+  return {
+    name: `Your carrier ${carrier} in ${name}`,
+    points: [
+      [x, y + CORNER_LY, z],
+      [x + CORNER_LY, y, z],
+      [x, y - CORNER_LY, z],
+      [x - CORNER_LY, y, z],
+      [x, y + CORNER_LY, z],
+    ],
+    color: CARRIERS_COLOUR,
+    width: 2,
+    categories: [CARRIERS_GROUP],
+  };
+}
+
+/** The systems with a carrier in them, each once. */
+export const carriersPlaces = (carriers: readonly Carrier[]): MapSystem[] => [
+  ...new Map(
+    carriers.flatMap(({ place }) => (place ? [[place.id64, place]] : [])),
+  ).values(),
+];
+
+export function carriersDrawing(carriers: readonly Carrier[]): MapDrawing {
+  return {
+    groups: [
+      { name: CARRIERS_GROUP, color: CARRIERS_COLOUR, markerStyle: 'disc' },
+    ],
+    systems: carriersPlaces(carriers).map((system) => ({
+      system,
+      groups: [CARRIERS_GROUP],
+    })),
+    lines: carriers.flatMap(({ place, name }) =>
+      place ? [squareRound(place, name)] : [],
+    ),
+  };
+}
+
+/** What the list, or the card, says of the carriers in a system. */
+export function carriersNote(
+  carriers: readonly Carrier[],
+  id64: string,
+): string | null {
+  const here = carriers.filter((one) => one.place?.id64 === id64);
+  return here.length
+    ? here.map((one) => inARow([one.name, one.seen, one.jump])).join('; ')
+    : null;
 }
 
 export function plannedDrawing(planned: readonly PlannedSystem[]): MapDrawing {

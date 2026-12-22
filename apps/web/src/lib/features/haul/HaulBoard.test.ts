@@ -26,6 +26,7 @@ import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
+  getHaulCarriers: vi.fn(),
   putCarrierStock: vi.fn(),
   removeHaulBuild: vi.fn(),
   getHaulSellers: vi.fn(),
@@ -597,7 +598,12 @@ describe('the Haul page', () => {
         within(panel)
           .getAllByRole('heading', { level: 3 })
           .map((heading) => heading.textContent),
-      ).toEqual(['From Frontier', 'From EDMC', 'Type it yourself']);
+      ).toEqual([
+        'Where it is',
+        'From Frontier',
+        'From EDMC',
+        'Type it yourself',
+      ]);
       const consent = within(panel).getByTestId('haul-carrier-link-consent');
       expect(consent).toBeVisible();
       expect(consent).toHaveTextContent(CONSENT_LINE);
@@ -606,6 +612,48 @@ describe('the Haul page', () => {
         within(panel).getByText(/Enable Fleetcarrier CAPI Queries/),
       ).toBeVisible();
       expect(within(panel).getByTestId('haul-carrier-type')).toBeVisible();
+    });
+
+    it('says where the carrier is, and how far from the system being hauled to', async () => {
+      const [build] = answerFor(257).builds;
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...answerFor(257),
+        builds: [{ ...build, system_id64: '3', system_name: 'Test System' }],
+      });
+      vi.mocked(api.getCarrierLink).mockResolvedValue(links());
+      vi.mocked(api.getHaulCarriers).mockRejectedValueOnce(new Error('away'));
+      render(HaulBoard);
+      await fireEvent.click(await screen.findByTestId('haul-carrier-open'));
+      const where = within(screen.getByTestId('haul-carrier-where'));
+      const again = await where.findByRole('button', { name: 'Try again' });
+      vi.mocked(api.getHaulCarriers).mockResolvedValue({
+        ready: true,
+        carriers: [
+          {
+            carrier_id: '3700000007',
+            callsign: 'AAA-000',
+            commander_name: 'Test Pilot',
+            system_id64: '1694121347427',
+            system_name: 'HR 3635',
+            seen_at: ago(1 / 12),
+            distance_ly: 612.4,
+          },
+        ],
+      });
+      await fireEvent.click(again);
+      await where.findByText('HR 3635');
+      expect(api.getHaulCarriers).toHaveBeenLastCalledWith('3');
+      const said = screen.getByTestId('haul-carrier-where');
+      expect(said).toHaveTextContent('AAA-000, Test Pilot');
+      expect(said).toHaveTextContent('seen 2 hours ago');
+      expect(said).toHaveTextContent(
+        '612.4 ly from Test System: 2 carrier jumps',
+      );
+      expect(
+        where.getByRole('button', { name: /copy hr 3635/iu }),
+      ).toBeVisible();
+      // Asked when a panel that says it opens, not with every look at Haul.
+      expect(api.getHaulCarriers).toHaveBeenCalledTimes(2);
     });
 
     it('opens by itself only when the member is back from Frontier, and only once', async () => {

@@ -9,6 +9,7 @@ import { PERSISTENCE_KEYS } from './storage';
 const AS_NEW = {
   density: true,
   colonies: true,
+  carriers: true,
   planned: false,
   been: false,
   results: true,

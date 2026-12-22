@@ -13,6 +13,10 @@ of, finished ones too, for Plan to list beside a system's plan.
 ``GET /api/v1/haul/colonies``: every system the member has claimed, where it
 is, and how its builds stand, for the Map page (``edfinder_api.haul.colonies``).
 
+``GET /api/v1/haul/carriers``: the member's own fleet carriers, where each is
+and when that was seen (``edfinder_api.haul.carrier_place``), for the Haul page
+and the map.
+
 ``PUT /api/v1/haul/carrier/stock`` (step 7): what the member types for what
 their own carrier holds, good by good. The journal gives only transfers, so
 this is the starting figure they add to.
@@ -30,19 +34,22 @@ Until migration 034 has been applied the addresses answer 503.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import math
 from typing import Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, carrier, claims, colonies, removed, sellers
+from edfinder_api.haul import builds, carrier, carrier_place, claims, colonies, removed, sellers
 from edfinder_api.journal.commanders import verified_commanders
+from edfinder_api.journal.flight_log import SOL_ID64
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/haul", tags=["haul"])
@@ -391,6 +398,94 @@ async def get_haul_colonies(
         claims_known=claims_known, my_commanders=my_commanders,
         planned=[PlannedSystem(system_id64=str(one), system_name=where[one].name, place=place_of(one))
                  for one in dict.fromkeys(wanted) if one in where])
+
+
+class HaulCarrierJump(BaseModel):
+    """A jump that was asked for. Not that it was made."""
+    model_config = ConfigDict(extra="forbid")
+
+    system_id64: str
+    system_name: Optional[str] = None
+    leaves_at: datetime
+
+
+class HaulCarrierPlace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    carrier_id: str
+    callsign: str
+    # The commander it belongs to, when known.
+    commander_name: Optional[str] = None
+    # Where it was last seen, and when. Empty until a line of the game's says.
+    system_id64: Optional[str] = None
+    system_name: Optional[str] = None
+    seen_at: Optional[datetime] = None
+    # Empty when the galaxy data does not have the system.
+    place: Optional[SystemPlace] = None
+    # To the system asked about, when both places are known.
+    distance_ly: Optional[float] = None
+    # Gone once a line places the carrier after it was to leave.
+    jump: Optional[HaulCarrierJump] = None
+
+
+class HaulCarriersAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # False until the site's database has room for where carriers are.
+    ready: bool
+    # One for each commander of the member's who is known to own one.
+    carriers: list[HaulCarrierPlace]
+
+
+@router.get("/carriers", response_model=HaulCarriersAnswer, operation_id="getHaulCarriers")
+async def get_haul_carriers(
+    request: Request, response: Response,
+    to: Optional[str] = Query(None, pattern=r"^[1-9][0-9]{0,18}$",
+                              description="A system's number, to say how far each carrier is from it"),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulCarriersAnswer:
+    """Where the member's own fleet carriers are. Only the member's own."""
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    response.headers["Cache-Control"] = "private, no-store"
+    goal = int(to) if to is not None and int(to) < 1 << 63 else None
+    galaxy = await current_generation_schema(pool)
+    async with pool.acquire() as conn:
+        if not await carrier_place.ready(conn):
+            return HaulCarriersAnswer(ready=False, carriers=[])
+        names = {c["journal_fid"]: c["commander_name"] for c in await verified_commanders(conn, user.account_id)}
+        found = await carrier_place.load(conn, user.account_id, names)
+        where = await colonies.places(conn, galaxy, [
+            number for one in found for number in (one.system_id64, one.jump_system_id64) if number is not None
+        ] + ([goal] if goal is not None else []))
+    return HaulCarriersAnswer(ready=True, carriers=[_carrier_place(one, names, where, goal) for one in found])
+
+
+def _carrier_place(one: carrier_place.CarrierRow, names: Mapping[str, Optional[str]],
+                   where: Mapping[int, colonies.Place], goal: Optional[int]) -> HaulCarrierPlace:
+    def placed(system: Optional[int]) -> Optional[tuple[float, float, float]]:
+        found = where.get(system) if system is not None else None
+        # A place that is not known is kept as Sol's.
+        if found is None or not (found.x or found.y or found.z or system == SOL_ID64):
+            return None
+        return found.x, found.y, found.z
+
+    here, there = placed(one.system_id64), placed(goal)
+
+    def name(system: Optional[int], said: Optional[str]) -> Optional[str]:
+        return where[system].name if system is not None and system in where else said
+
+    return HaulCarrierPlace(
+        carrier_id=str(one.carrier_id), callsign=one.callsign,
+        commander_name=names.get(one.journal_fid) if one.journal_fid else None,
+        system_id64=None if one.system_id64 is None else str(one.system_id64),
+        system_name=name(one.system_id64, one.system_name), seen_at=one.seen_at,
+        place=SystemPlace(x=here[0], y=here[1], z=here[2]) if here else None,
+        distance_ly=round(math.dist(here, there), 2) if here and there else None,
+        jump=HaulCarrierJump(system_id64=str(one.jump_system_id64), leaves_at=one.jump_leaves_at,
+                             system_name=name(one.jump_system_id64, one.jump_system_name))
+        if one.jump_system_id64 is not None and one.jump_leaves_at is not None else None)
 
 
 class HaulOffer(BaseModel):

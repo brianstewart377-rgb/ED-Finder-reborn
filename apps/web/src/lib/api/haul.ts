@@ -8,6 +8,8 @@ import type {
   HaulBuild,
   HaulBuildRemoved,
   HaulCarrier,
+  HaulCarrierPlace,
+  HaulCarriersAnswer,
   HaulColoniesAnswer,
   HaulCommander,
   HaulCommanderHold,
@@ -27,6 +29,7 @@ import type {
 import {
   deleteHaulBuild as deleteHaulBuildCall,
   getHaul as getHaulCall,
+  getHaulCarriers as getHaulCarriersCall,
   getHaulColonies as getHaulColoniesCall,
   getHaulSellers as getHaulSellersCall,
   getHaulSellersTogether as getHaulSellersTogetherCall,
@@ -41,6 +44,8 @@ export type {
   HaulBuild,
   HaulBuildRemoved,
   HaulCarrier,
+  HaulCarrierPlace,
+  HaulCarriersAnswer,
   HaulColoniesAnswer,
   HaulCommander,
   HaulCommanderHold,
@@ -162,6 +167,20 @@ export const getHaulColonies = async (
   (
     await getHaulColoniesCall({
       ...(planned.length ? { query: { planned: planned.join(',') } } : {}),
+      throwOnError: true,
+      signal,
+    })
+  ).data;
+
+/** Where each of the member's own fleet carriers was last seen, and how far
+ * that is from the system `to`, when it is given. */
+export const getHaulCarriers = async (
+  to: string | null = null,
+  signal?: AbortSignal,
+): Promise<HaulCarriersAnswer> =>
+  (
+    await getHaulCarriersCall({
+      ...(to ? { query: { to } } : {}),
       throwOnError: true,
       signal,
     })

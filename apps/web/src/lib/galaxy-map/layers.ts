@@ -32,6 +32,10 @@ import {
   beenDrawing,
   beenInWords,
   beenOnCard,
+  CARRIERS_GROUP,
+  carriersDrawing,
+  carriersNote,
+  carriersPlaces,
   COLONIES_GROUP,
   coloniesDrawing,
   coloniesInWords,
@@ -42,6 +46,7 @@ import {
   stillToScan,
   stillToScanNote,
   type BeenHere,
+  type Carrier,
   type Colony,
   type PlannedSystem,
 } from './my-systems';
@@ -61,6 +66,7 @@ export type MapData = Readonly<{
   showing: Showing | null;
   journeys: readonly Journey[] | null;
   colonies: readonly Colony[] | null;
+  carriers: readonly Carrier[] | null;
   /** The systems that have only a plan, kept in this browser. */
   planned: readonly PlannedSystem[] | null;
   been: BeenHere | null;
@@ -114,6 +120,26 @@ export const MAP_LAYERS = [
     tells: ({ colonies }, id64) => {
       const colony = colonies?.find((one) => one.id64 === id64);
       return colony ? `Your colony · ${colonyNote(colony)}` : null;
+    },
+  },
+  {
+    id: 'carriers',
+    name: CARRIERS_GROUP,
+    about: 'Where your fleet carriers were last seen. Only you see them.',
+    startsOn: true,
+    signedInOnly: true,
+    draw: ({ carriers }) => (carriers ? carriersDrawing(carriers) : null),
+    // The list under it has all there is to say.
+    says: () => '',
+    list: ({ carriers }) => (carriers ? carriersPlaces(carriers) : []),
+    notes: {
+      title: 'Your carriers',
+      of: ({ carriers }, id64) =>
+        carriers ? carriersNote(carriers, id64) : null,
+    },
+    tells: ({ carriers }, id64) => {
+      const note = carriers && carriersNote(carriers, id64);
+      return note ? `Your carrier · ${note}` : null;
     },
   },
   {

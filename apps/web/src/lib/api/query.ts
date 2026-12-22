@@ -23,6 +23,9 @@ export const queryKeys = {
   /** The systems the account has claimed; `planned` are the browser's plans. */
   colonies: (accountId: string, planned: readonly string[]) =>
     [...queryKeys.auth(), accountId, 'colonies', planned.join(',')] as const,
+  /** Where the account's own fleet carriers are. */
+  carriers: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'carriers'] as const,
   /** What the account has done in each of some systems, by its journals. */
   systemsHistory: (accountId: string, systems: readonly string[]) =>
     [

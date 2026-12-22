@@ -864,6 +864,38 @@ describe('where to buy', () => {
     });
   });
 
+  it('searches near the member’s own carrier in one press, where its place is known', async () => {
+    vi.mocked(api.getHaulSellers).mockResolvedValue(answer);
+    const [sol] = spanshRecords();
+    const carrier = (
+      carrier_id: string,
+      place: api.HaulCarrierPlace['place'],
+    ) => ({
+      carrier_id,
+      callsign: 'AAA-000',
+      system_id64: String(sol.id64),
+      system_name: sol.name,
+      place,
+    });
+    render(WhereToBuy, {
+      marketId: SITE,
+      needs,
+      carriers: [carrier('1', sol.coords), carrier('2', null)],
+    });
+    expect(screen.queryByTestId('haul-near-carrier-2')).toBeNull();
+    const near = screen.getByTestId('haul-near-carrier-1');
+    expect(near).toHaveTextContent(`Near your carrier, in ${sol.name}`);
+    await fireEvent.click(near);
+    expect(near).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('combobox', { name: /Search near/ })).toHaveValue(
+      sol.name,
+    );
+    await findStations();
+    expect(vi.mocked(api.getHaulSellers).mock.calls[0][1]).toMatchObject({
+      nearId64: String(sol.id64),
+    });
+  });
+
   it('says when the build’s needs have changed since the last search', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();

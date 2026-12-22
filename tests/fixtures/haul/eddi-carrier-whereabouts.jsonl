@@ -1,0 +1,5 @@
+{ "timestamp":"2025-03-19T19:02:10Z", "event":"CarrierLocation", "CarrierID":3700000007, "StarSystem":"HR 3635", "SystemAddress":1694121347427, "BodyID":1 }
+{ "timestamp":"2020-06-12T11:01:40Z", "event":"CarrierJumpRequest", "CarrierID":3700000007, "CarrierType":"FleetCarrier", "SystemName":"Shinrarta Dezhra", "SystemAddress":3932277478106, "BodyID":16, "DepartureTime":"2023-05-22T09:09:57Z" }
+{ "timestamp":"2020-05-11T18:56:09Z", "event":"CarrierJumpRequest", "CarrierID":3700000007, "SystemName":"Hemang", "Body":"Hemang A 2 a", "SystemAddress":4756709905082, "BodyID":7 }
+{ "timestamp":"2020-05-11T18:53:47Z", "event":"CarrierJumpCancelled", "CarrierID":3700000007 }
+{"timestamp": "2024-10-19T19:54:13Z", "event": "CarrierJump", "Docked": true, "StationName": "AAA-000", "StationType": "FleetCarrier", "MarketID": 3700000007, "Taxi": false, "Multicrew": false, "StarSystem": "HR 6421", "SystemAddress": 27076330676, "StarPos": [-114.78125, 80.71875, -4.875], "Body": "HR 6421 4 a", "BodyID": 18, "BodyType": "Planet"}

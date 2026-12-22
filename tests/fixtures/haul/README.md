@@ -56,3 +56,15 @@ its money, crew and pack sections removed, as above. The made-up call sign has
 the real one's shape (four characters, no dash), and the `SpaceUsage` block is
 unchanged: no cargo, and far more room than a fleet carrier has.
 `tests/test_haul_page.py` sends it.
+
+`eddi-carrier-whereabouts.jsonl`: five lines about where a fleet carrier is, from
+EDDI at the same commit: a `CarrierLocation` (March 2025), a `CarrierJumpRequest`
+of 2020 and a `CarrierJumpCancelled` from the samples in its `Events`, a
+`CarrierJump` (October 2024) from
+[`Events/CarrierJumpedEvent.cs`](https://github.com/EDCD/EDDI/blob/a3572ab7a3a541c4b1834738d1d85c6f69dd4202/Events/CarrierJumpedEvent.cs),
+and the `CarrierJumpRequest` with a time to leave in
+[`Tests/JournalMonitorTests.cs`](https://github.com/EDCD/EDDI/blob/a3572ab7a3a541c4b1834738d1d85c6f69dd4202/Tests/JournalMonitorTests.cs)
+(line 1601; EDDI's own test gives it a time three years after the line's). The
+carrier's number and call sign are replaced with the made-up ones above, and the
+`CarrierJump` line is without what it says of the system's factions and economy
+and the carrier's services. `tests/test_carrier_place.py` sends them.

@@ -64,6 +64,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCatalogueViewportSystems: vi.fn(),
   getCommanderTravelHeatmap: vi.fn(),
   getCommanderJournalSummary: vi.fn(),
+  getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
   getSystemsHistory: vi.fn(),
   getSystemNotes: vi.fn(),
@@ -247,6 +248,10 @@ beforeEach(() => {
     colonies: [],
     claims_known: false,
     planned: [],
+  });
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
   });
   vi.mocked(api.getSystemsHistory).mockResolvedValue({
     systems: [],
@@ -1241,6 +1246,115 @@ const listed = (layerId: string) => [
   ),
 ];
 
+describe('My carriers on the map', () => {
+  const HOUR = 3_600_000;
+  const carrier = (
+    more: Partial<api.HaulCarrierPlace> = {},
+  ): api.HaulCarrierPlace => ({
+    carrier_id: '3700000007',
+    callsign: 'AAA-000',
+    commander_name: 'Test Pilot',
+    system_id64: ALPHA.id64,
+    system_name: 'Alpha Centauri',
+    seen_at: new Date(Date.now() - 2 * HOUR).toISOString(),
+    place: at4(ALPHA),
+    ...more,
+  });
+  const known = (...carriers: api.HaulCarrierPlace[]) =>
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({ ready: true, carriers });
+
+  it('shows where each was last seen, with a shape of its own, in the list and on the card', async () => {
+    aMember();
+    known(carrier());
+    open('/map');
+    const map = await theMap();
+    await waitFor(() =>
+      expect(map.namesIn('My carriers')).toEqual(['Alpha Centauri']),
+    );
+    expect(map.lines).toHaveLength(1);
+    const [line] = listed('carriers');
+    expect(line).toHaveTextContent('AAA-000, Test Pilot · seen 2 hours ago');
+    await fireEvent.click(line);
+    expect(await card('Alpha Centauri')).toHaveTextContent(
+      'Your carrier · AAA-000, Test Pilot · seen 2 hours ago',
+    );
+    expect((await axe.run(tools())).violations).toEqual([]);
+  });
+
+  it('lists one that cannot be drawn, and never at Sol', async () => {
+    aMember();
+    known(
+      carrier({
+        system_id64: '1694121347427',
+        system_name: 'HR 3635',
+        place: null,
+      }),
+      carrier({
+        carrier_id: '3700000011',
+        callsign: 'CCC-000',
+        system_id64: null,
+        system_name: null,
+        seen_at: null,
+        place: null,
+      }),
+    );
+    open('/map');
+    const map = await theMap();
+    const left = await screen.findByRole('list', {
+      name: 'Carriers that are not on the map',
+    });
+    const [placeless, unseen] = within(left).getAllByRole('listitem');
+    expect(placeless).toHaveTextContent('HR 3635');
+    expect(placeless).toHaveTextContent('we do not know where it is');
+    expect(unseen).toHaveTextContent('CCC-000');
+    expect(unseen).toHaveTextContent('Not seen yet. Dock at it');
+    expect(map.namesIn('My carriers')).toEqual([]);
+  });
+
+  it('says how to have one known, when the site is not ready, and when it fails', async () => {
+    aMember();
+    open('/map');
+    await theMap();
+    await waitFor(() =>
+      expect(status('carriers')).toHaveTextContent('Open Carrier Management'),
+    );
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.getHaulCarriers).mockResolvedValue({
+      ready: false,
+      carriers: [],
+    });
+    open('/map');
+    await waitFor(() =>
+      expect(status('carriers')).toHaveTextContent('Not ready on this site'),
+    );
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.getHaulCarriers).mockRejectedValue(new Error('away'));
+    open('/map');
+    await waitFor(() =>
+      expect(status('carriers')).toHaveTextContent('Could not be read'),
+    );
+    known(carrier());
+    await fireEvent.click(
+      within(status('carriers')).getByRole('button', { name: 'Retry' }),
+    );
+    await waitFor(() => expect(listed('carriers')).toHaveLength(1));
+  });
+
+  it('never leaves one account’s carrier on the map for another', async () => {
+    aMember();
+    known(carrier());
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn('My carriers')).toHaveLength(1));
+    vi.mocked(api.getHaulCarriers).mockReturnValue(new Promise(() => {}));
+    await signIn('account-b');
+    await waitFor(() => expect(map.namesIn('My carriers')).toHaveLength(0));
+    expect(listed('carriers')).toHaveLength(0);
+  });
+});
+
 describe('My colonies on the map', () => {
   const ALPHA_COLONY = {
     system_id64: ALPHA.id64,
@@ -1266,13 +1380,14 @@ describe('My colonies on the map', () => {
     await theMap();
     const hint = document.querySelector('[data-map-signed-out]')!;
     expect(hint.textContent!.replace(/\s+/gu, ' ').trim()).toBe(
-      'Sign in to see your colonies and where you’ve been.',
+      'Sign in to see your colonies, your carriers and where you’ve been.',
     );
     expect(within(tools()).getAllByRole('switch')).toHaveLength(
       MAP_LAYERS.filter((one) => !('signedInOnly' in one)).length,
     );
     expect(screen.queryByRole('switch', { name: 'My colonies' })).toBeNull();
     expect(api.getHaulColonies).not.toHaveBeenCalled();
+    expect(api.getHaulCarriers).not.toHaveBeenCalled();
     expect(api.getSystemsHistory).not.toHaveBeenCalled();
   });
 

@@ -1399,6 +1399,27 @@ function aMemberOpensHaul(): void {
   cy.intercept('GET', '/api/v1/haul/carrier-link', {
     fixture: 'journeys/haul/carrier-link.json',
   });
+  // One of the two carriers, last seen in a system of the game's own journal
+  // line (tests/fixtures/haul/eddi-carrier-whereabouts.jsonl).
+  cy.intercept('GET', '/api/v1/haul/carriers*', {
+    ready: true,
+    carriers: [
+      {
+        carrier_id: '3700000011',
+        callsign: 'ABC-011',
+        commander_name: 'Test Commander One',
+        system_id64: '1694121347427',
+        system_name: 'HR 3635',
+        seen_at: new Date(AN_HOUR_AFTER - 2 * 3_600_000).toISOString(),
+        distance_ly: 612.4,
+        jump: {
+          system_id64: '3932277478106',
+          system_name: 'Shinrarta Dezhra',
+          leaves_at: new Date(AN_HOUR_AFTER + 900_000).toISOString(),
+        },
+      },
+    ],
+  });
   // Only the date is held: the page's own timers run as usual.
   cy.clock(AN_HOUR_AFTER, ['Date']);
   // The address Haul had until December 2026, which every member's EDMC
@@ -1652,6 +1673,10 @@ describe('What a member does on the Haul page', () => {
       .should('contain.text', 'Carrier: updated')
       .click();
     cy.get(panel).should('be.visible').contains('Your carrier');
+    cy.get('[data-testid=haul-carrier-where]')
+      .should('contain.text', 'HR 3635')
+      .and('contain.text', 'seen 2 hours ago')
+      .and('contain.text', 'Jumping to Shinrarta Dezhra at');
     // It keeps to the right: the names of the goods stay in view.
     cy.get(panel).should(($panel) => {
       const box = $panel[0].getBoundingClientRect();
@@ -2014,6 +2039,20 @@ describe('What a member does on the Map page', () => {
       request.reply({ sync_key: key, watchlist: [] });
     });
     aMembersNotes();
+    cy.intercept('GET', '/api/v1/haul/carriers*', {
+      ready: true,
+      carriers: [
+        {
+          carrier_id: '3700000007',
+          callsign: 'AAA-000',
+          commander_name: 'Test Pilot',
+          system_id64: String(first.id64),
+          system_name: first.name,
+          seen_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+          place: { x: first.x, y: first.y, z: first.z },
+        },
+      ],
+    });
   }
 
   // fixtures/journeys/flight-log.json is what the site's own code says of a
@@ -2146,6 +2185,7 @@ describe('What a member does on the Map page', () => {
       cy.contains('[data-map-pick]', first.name).click();
       cy.get('[data-map-card]').within(() => {
         cy.contains('Your colony');
+        cy.contains('Your carrier · AAA-000, Test Pilot · seen 2 hours ago');
         cy.contains('a', 'Haul').should(
           'have.attr',
           'href',

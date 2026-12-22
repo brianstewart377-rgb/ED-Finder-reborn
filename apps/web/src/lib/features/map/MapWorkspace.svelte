@@ -64,6 +64,7 @@
   import { leftToBrowser, mapHref } from './map-href';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
+  import { createMyCarriers } from './my-carriers.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
 
@@ -129,6 +130,7 @@
   const myJourneys = createMyJourneys(() => on.journeys);
   const myColonies = createMyColonies(() => on);
   const myNotes = createMyNotes();
+  const myCarriers = createMyCarriers(() => on.carriers);
   /** None come for a map that could not start: then there is no waiting. */
   const starsOnTheWay = $derived(
     showing?.starsState === 'loading' && phase !== 'failed',
@@ -149,11 +151,15 @@
     showing,
     journeys: myJourneys.journeys,
     colonies: myColonies.colonies,
+    carriers: myCarriers.carriers,
     planned: myColonies.planned,
     been: beenHere.here,
   });
   const nowhere = $derived(
     mapData.colonies?.filter((colony) => colony.place === null) ?? [],
+  );
+  const offTheMap = $derived(
+    mapData.carriers?.filter((carrier) => carrier.place === null) ?? [],
   );
   const content = $derived(
     mapContent([
@@ -488,8 +494,8 @@
         {#snippet signedOutHint()}
           {#if !$auth.loading && !$auth.authenticated && !$auth.error}
             <p class="layer-status signed-out" data-map-signed-out>
-              <a href={resolve('/account')}>Sign in</a> to see your colonies and where
-              you’ve been.
+              <a href={resolve('/account')}>Sign in</a> to see your colonies, your
+              carriers and where you’ve been.
             </p>
           {/if}
         {/snippet}
@@ -544,6 +550,45 @@
                         >{colonyNote(colony)} · not on the map: we do not know where
                         it is</span
                       >
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            {/if}
+          {:else if layer === 'carriers'}
+            {#if on.carriers}
+              <p class="layer-status" role="status" data-map-status="carriers">
+                {#if myCarriers.state === 'error'}
+                  Could not be read just now
+                  {@render retry(myCarriers.retry)}
+                {:else if myCarriers.state === 'loading'}
+                  Looking for your carriers…
+                {:else if myCarriers.state === 'not-ready'}
+                  Not ready on this site yet
+                {:else if !mapData.carriers?.length}
+                  None known yet. Open Carrier Management in the game with EDMC
+                  running.
+                {/if}
+              </p>
+              {#if offTheMap.length}
+                <ul
+                  class="nowhere"
+                  aria-label="Carriers that are not on the map"
+                >
+                  {#each offTheMap as carrier (carrier.id)}
+                    <li>
+                      {#if carrier.system}
+                        {carrier.system}<CopyText text={carrier.system} />
+                        <span
+                          >{[carrier.name, carrier.seen, carrier.jump]
+                            .filter((part) => part)
+                            .join(' · ')} · not on the map: we do not know where it
+                          is</span
+                        >
+                      {:else}
+                        {carrier.name}
+                        <span>Not seen yet. Dock at it with EDMC running.</span>
+                      {/if}
                     </li>
                   {/each}
                 </ul>

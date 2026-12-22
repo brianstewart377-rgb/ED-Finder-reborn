@@ -51,6 +51,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCommanderTravelHeatmap: vi.fn(),
   getFlightDay: vi.fn(),
   getFlightDays: vi.fn(),
+  getHaulCarriers: vi.fn(),
   getHaulColonies: vi.fn(),
   getWatchlist: vi.fn(),
 }));
@@ -138,6 +139,10 @@ beforeEach(async () => {
     colonies: [],
     claims_known: true,
     planned: [],
+  });
+  vi.mocked(api.getHaulCarriers).mockResolvedValue({
+    ready: true,
+    carriers: [],
   });
   vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
     systems: [],

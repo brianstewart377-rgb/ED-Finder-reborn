@@ -100,7 +100,7 @@ def sender(site, key="edfp_key", told=None):
 
 
 def test_the_plugin_sends_exactly_the_kinds_the_site_takes():
-    assert plugin.KINDS == readings.KINDS
+    assert plugin.KINDS | plugin.CARRIER_WHERE == readings.KINDS and not plugin.KINDS & plugin.CARRIER_WHERE
     assert plugin.ADDRESS == plugin_events.router.prefix + "/events"
     assert plugin.BATCH_MAX == plugin_events.MAX_EVENTS
 
