@@ -4,6 +4,7 @@
   // room that is all on one line; in a narrow place the bar goes under the name.
   import Badge from '$lib/components/kit/Badge.svelte';
   import type { SystemFaction } from '$lib/api/client';
+  import { governmentInGame } from '$lib/domain/game-words';
   import { percent, type Chip } from './factions';
   import StateChips from './StateChips.svelte';
 
@@ -29,7 +30,9 @@
     max > 0 ? Math.min(1, (faction.influence ?? 0) / max) : 0,
   );
   const about = $derived(
-    [faction.government, faction.allegiance].filter(Boolean).join(' · '),
+    [governmentInGame(faction.government), faction.allegiance]
+      .filter(Boolean)
+      .join(' · '),
   );
 </script>
 

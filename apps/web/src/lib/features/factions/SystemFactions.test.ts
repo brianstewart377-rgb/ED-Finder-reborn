@@ -113,6 +113,10 @@ describe('who runs a system', () => {
     expect(text(screen.getByTestId('faction-history'))).toBe(
       'The last weeks Sign in and bookmark it to keep its history.',
     );
+    // Spansh writes "Anarchy"; the game has called it Criminal since December.
+    expect(lines()[1]).toBe(
+      'Mako Militia In control Criminal · Independent 39.9% War',
+    );
     expect(history).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: 'All my systems' })).toBeNull();
   });
