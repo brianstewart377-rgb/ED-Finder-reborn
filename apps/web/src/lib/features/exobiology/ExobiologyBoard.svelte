@@ -601,14 +601,6 @@
   .exo-summary p {
     margin: 0;
   }
-  /* The help of the columns on the right would run off the page. */
-  .exo-table thead :global(.term-help) {
-    max-width: min(18rem, 60vw);
-  }
-  .exo-table thead th:nth-last-child(-n + 2) :global(.term-help) {
-    right: 0;
-    left: auto;
-  }
   .exo-table {
     width: 100%;
     border-collapse: collapse;
