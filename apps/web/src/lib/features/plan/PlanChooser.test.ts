@@ -10,6 +10,7 @@ import * as api from '$lib/api/client';
 import { ApiError } from '@ed-finder/api-client/core';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { planAccount } from './account/plan-account.svelte';
 import {
   SHIP_SYSTEM,
   TWO_SITE_SYSTEM,
@@ -469,6 +470,23 @@ describe('choosing the system to plan', () => {
     await vi.waitFor(() => expect(again).toHaveFocus());
     await fireEvent.click(again);
     expect(ids()).toEqual([TWO_SITE_SYSTEM, SHIP_SYSTEM]);
+  });
+
+  it('says where a system has no plan yet: in this browser, or on the account', async () => {
+    render(PlanChooser);
+    expect(await screen.findByText(/Import from Raven/)).toHaveTextContent(
+      'None of these systems has a plan in this browser yet.',
+    );
+    cleanup();
+    planAccount.shown = 'a member';
+    try {
+      render(PlanChooser);
+      expect(await screen.findByText(/Import from Raven/)).toHaveTextContent(
+        'None of these systems has a plan on your account yet.',
+      );
+    } finally {
+      planAccount.shown = null;
+    }
   });
 
   it('has no axe violations, with and without a plan', async () => {

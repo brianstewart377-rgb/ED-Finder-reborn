@@ -1,4 +1,4 @@
-import { writable, type Readable } from 'svelte/store';
+import { get, writable, type Readable } from 'svelte/store';
 import { ADMIN_TOKEN_SESSION_KEY as SHARED_ADMIN_TOKEN_SESSION_KEY } from '@ed-finder/api-client/core';
 
 import { parseId64, type Id64 } from '../domain/id64';
@@ -33,6 +33,9 @@ export const PERSISTENCE_KEYS = {
   planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
   planFavourites: 'ed-finder:plan-favourites:v1',
   planCopies: 'ed-finder:plan-copies:v1',
+  planLinks: 'edfinder.plan.joined-sites',
+  planAccount: 'ed-finder:plan-account:v1',
+  plansOf: 'ed-finder:plans-of:v1',
   look: 'ed-finder:look:v1',
   broughtOver: 'ed-finder:brought-over:v1',
   commanderShown: 'ed-finder:commander-shown:v1',
@@ -65,6 +68,9 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planStatsWeighting,
   PERSISTENCE_KEYS.planFavourites,
   PERSISTENCE_KEYS.planCopies,
+  PERSISTENCE_KEYS.planLinks,
+  PERSISTENCE_KEYS.planAccount,
+  PERSISTENCE_KEYS.plansOf,
   PERSISTENCE_KEYS.look,
   PERSISTENCE_KEYS.broughtOver,
   PERSISTENCE_KEYS.commanderShown,
@@ -123,6 +129,12 @@ export interface PersistedStore<T> extends Readable<PersistedState<T>> {
   clear(): boolean;
   read(): PersistedState<T>;
   readStored(): StoredPersistedState<T>;
+  /**
+   * The value as the browser has it at this moment, which another tab may
+   * have changed since this page last heard, and the page is told. A change
+   * the browser could not keep is still in it until then.
+   */
+  latest(): T;
 }
 
 type PersistedStoreOptions<T> = {
@@ -131,6 +143,13 @@ type PersistedStoreOptions<T> = {
   crossTab?: boolean;
   persistInitial?: boolean;
   migrateOnHydrate?: boolean;
+  /**
+   * Whose this is, for what is kept apart for each member who uses the
+   * browser: an account's id, null for nobody's in particular (what is made
+   * while signed out), or undefined while it is not known yet. Each has a
+   * place of its own, so one member's is never read or written as another's.
+   */
+  of?: () => string | null | undefined;
 } & (
   | { key: LocalStorageKey; area?: 'local' }
   | { key: SessionStorageKey; area: 'session' }
@@ -164,9 +183,25 @@ export function createPersistedStore<T>(
     diagnostic: null,
   });
   let listening = false;
+  /** What this page last read or wrote, and where. */
+  let seen: { key: string | null; raw: string | null } | null = null;
+
+  /** Where it is kept now; null while it is not known whose is wanted. */
+  function place(): string | null {
+    const whose = options.of ? options.of() : null;
+    if (whose === undefined) return null;
+    return whose === null ? options.key : `${options.key}:${whose}`;
+  }
 
   function inspectStored(): InspectedPersistedState<T> {
     const storage = storageFor(area);
+    const key = place();
+    if (key === null)
+      return {
+        present: false,
+        raw: null,
+        state: { value: options.initial(), hydrated: false, diagnostic: null },
+      };
     if (!storage) {
       return {
         present: false,
@@ -183,7 +218,7 @@ export function createPersistedStore<T>(
     }
     let raw: string | null;
     try {
-      raw = storage.getItem(options.key);
+      raw = storage.getItem(key);
     } catch {
       return {
         present: false,
@@ -236,9 +271,26 @@ export function createPersistedStore<T>(
     return { key: options.key, problem, detail, recoverable };
   }
 
+  function show(stored: InspectedPersistedState<T>): void {
+    seen = { key: place(), raw: stored.raw };
+    inner.set(stored.state);
+  }
+
+  function latest(): T {
+    const key = place();
+    let raw: string | null = null;
+    try {
+      raw = key === null ? null : (storageFor(area)?.getItem(key) ?? null);
+    } catch {
+      return get(inner).value;
+    }
+    if (!seen || seen.key !== key || seen.raw !== raw) show(inspectStored());
+    return get(inner).value;
+  }
+
   function hydrate() {
     const stored = inspectStored();
-    inner.set(stored.state);
+    show(stored);
     if (
       options.persistInitial &&
       !stored.present &&
@@ -265,9 +317,9 @@ export function createPersistedStore<T>(
         const local = storageFor('local');
         if (
           (event.storageArea === null || event.storageArea === local) &&
-          event.key === options.key
+          event.key === place()
         )
-          inner.set(read());
+          show(inspectStored());
       });
     }
   }
@@ -285,6 +337,8 @@ export function createPersistedStore<T>(
   }
 
   function set(value: T): boolean {
+    const key = place();
+    if (key === null) return false;
     const storage = storageFor(area);
     if (!storage) {
       inner.set({
@@ -296,7 +350,8 @@ export function createPersistedStore<T>(
     }
     if (value === null) {
       try {
-        storage.removeItem(options.key);
+        storage.removeItem(key);
+        seen = { key, raw: null };
         inner.set({ value, hydrated: true, diagnostic: null });
         return true;
       } catch {
@@ -306,7 +361,7 @@ export function createPersistedStore<T>(
     // A future envelope belongs to a newer application. Never erase it.
     let current: string | null;
     try {
-      current = storage.getItem(options.key);
+      current = storage.getItem(key);
     } catch {
       inner.set({
         value,
@@ -340,7 +395,9 @@ export function createPersistedStore<T>(
       }
     }
     try {
-      storage.setItem(options.key, options.codec.encode(value));
+      const raw = options.codec.encode(value);
+      storage.setItem(key, raw);
+      seen = { key, raw };
       inner.set({ value, hydrated: true, diagnostic: null });
       return true;
     } catch {
@@ -355,9 +412,11 @@ export function createPersistedStore<T>(
 
   function clear(): boolean {
     const storage = storageFor(area);
-    if (!storage) return false;
+    const key = place();
+    if (!storage || key === null) return false;
     try {
-      storage.removeItem(options.key);
+      storage.removeItem(key);
+      seen = { key, raw: null };
       inner.set({ value: options.initial(), hydrated: true, diagnostic: null });
       return true;
     } catch {
@@ -376,6 +435,7 @@ export function createPersistedStore<T>(
     clear,
     read,
     readStored,
+    latest,
   };
 }
 
@@ -611,6 +671,9 @@ export interface PlanCopiesCollection extends VersionedCollection {
   state: JsonRecord & {
     copies: Record<string, unknown>;
     opened: Record<string, string>;
+    /** The copies deleted here that the member's account has yet to delete:
+     * each one's system, by the copy's id. */
+    gone?: Record<string, string>;
   };
   version: 1;
 }
@@ -1068,21 +1131,154 @@ export const expansionPlansCodec = jsonCodec<ExpansionPlanCollection>(
 export const planCopiesCodec = jsonCodec<PlanCopiesCollection>((value) => {
   if (!isSupportedCollectionEnvelope(value, 1) || !isRecord(value.state.copies))
     return null;
-  const opened = isRecord(value.state.opened) ? value.state.opened : {};
   return {
     ...value,
     state: {
       ...value.state,
       copies: value.state.copies,
-      opened: Object.fromEntries(
-        Object.entries(opened).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
-      ),
+      opened: textByKey(value.state.opened),
+      ...('gone' in value.state ? { gone: textByKey(value.state.gone) } : {}),
     },
     version: 1,
   };
 }, 1);
+
+/** The entries of a record that are text; none of anything else. */
+function textByKey(value: unknown): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(isRecord(value) ? value : {}).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+/** Which step of a plan the member has said a real construction site is: the
+ * step's id, by the site's market number. */
+export const planLinksCodec = jsonCodec<Record<string, string>>((value) =>
+  isRecord(value) ? textByKey(value) : null,
+);
+
+/** What this browser and the member's account last had the same of one plan
+ * or copy. */
+export interface PlanKnown {
+  /** The account's version; 0 when it is not known to have one. */
+  version: number;
+  /** The save that wrote it, by the number its browser gave it. */
+  save: string;
+  /** What was in it, in short (features/plan/account/plan-content.ts). */
+  mark: string;
+  /** How many builds it had. */
+  builds: number;
+  /** The browser's own record this is said of (a plan's `id`; empty for a
+   * copy). It says nothing of a plan begun afresh after that one was gone. */
+  record: string;
+  /** The saves sent since and not answered: the account may have them. */
+  sent: string[];
+}
+
+/** Something done with the member's plans that they should read once. */
+export type PlanNotice = { id: string; at: string } & (
+  | {
+      /** `both`: changed here and elsewhere, and both kept. `emptied`:
+       * abandoned elsewhere, and what was changed here kept as a copy. */
+      kind: 'both' | 'emptied';
+      system: string;
+      name: string;
+      copy: string;
+    }
+  | {
+      kind: 'brought';
+      plans: number;
+      copies: number;
+      stars: number;
+      /** Systems the account had another plan for, with the copy's name. */
+      both: { name: string; copy: string }[];
+    }
+);
+
+/** How a member's plans in this browser stand to those on their account. */
+export interface PlanAccountBook {
+  /** By system and copy: "<system>/<copy's id, or nothing for the plan>". */
+  known: Record<string, PlanKnown>;
+  notices: PlanNotice[];
+  /** Kept with what belongs to nobody: what each member chose to leave. */
+  left: Record<string, string[]>;
+}
+
+function readKnown(value: unknown): PlanKnown | null {
+  if (
+    !isRecord(value) ||
+    !Number.isSafeInteger(value.version) ||
+    (value.version as number) < 0 ||
+    typeof value.mark !== 'string' ||
+    typeof value.builds !== 'number'
+  )
+    return null;
+  return {
+    version: value.version as number,
+    save: typeof value.save === 'string' ? value.save : '',
+    mark: value.mark,
+    builds: value.builds,
+    record: typeof value.record === 'string' ? value.record : '',
+    sent: textList(value.sent),
+  };
+}
+const textList = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((one): one is string => typeof one === 'string')
+    : [];
+
+function readNotice(value: unknown): PlanNotice | null {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.at !== 'string'
+  )
+    return null;
+  const { id, at } = value;
+  const text = (one: unknown) => (typeof one === 'string' ? one : '');
+  const count = (one: unknown) => (typeof one === 'number' ? one : 0);
+  if (value.kind === 'both' || value.kind === 'emptied')
+    return {
+      id,
+      at,
+      kind: value.kind,
+      system: text(value.system),
+      name: text(value.name),
+      copy: text(value.copy),
+    };
+  if (value.kind !== 'brought') return null;
+  return {
+    id,
+    at,
+    kind: 'brought',
+    plans: count(value.plans),
+    copies: count(value.copies),
+    stars: count(value.stars),
+    both: (Array.isArray(value.both) ? value.both : [])
+      .filter(isRecord)
+      .map((one) => ({ name: text(one.name), copy: text(one.copy) })),
+  };
+}
+
+export const planAccountCodec = jsonCodec<PlanAccountBook>((value) => {
+  if (!isRecord(value)) return null;
+  const records = (one: unknown) => Object.entries(isRecord(one) ? one : {});
+  return {
+    known: Object.fromEntries(
+      records(value.known).flatMap(([key, one]) => {
+        const known = readKnown(one);
+        return known ? [[key, known]] : [];
+      }),
+    ),
+    notices: (Array.isArray(value.notices) ? value.notices : []).flatMap(
+      (one) => readNotice(one) ?? [],
+    ),
+    left: Object.fromEntries(
+      records(value.left).map(([account, keys]) => [account, textList(keys)]),
+    ),
+  };
+});
 
 export const opaqueJsonCodec: Codec<unknown> = {
   version: 0,
@@ -1258,19 +1454,32 @@ export const planStatsWeightingCodec = rawStringCodec(
 export interface PlanFavourites {
   systems: Id64[];
   only: boolean;
+  /** The ones the member's account had when last heard; what is different has
+   * been changed here since. */
+  onAccount?: Id64[];
 }
 export const planFavouritesCodec = jsonCodec<PlanFavourites>((value) => {
   if (!isRecord(value) || !Array.isArray(value.systems)) return null;
+  return {
+    systems: systemNumbers(value.systems),
+    only: value.only === true,
+    ...(Array.isArray(value.onAccount)
+      ? { onAccount: systemNumbers(value.onAccount) }
+      : {}),
+  };
+});
+/** The systems' numbers in a list, each once; anything else is left out. */
+function systemNumbers(list: readonly unknown[]): Id64[] {
   const systems = new Set<Id64>();
-  for (const id of value.systems) {
+  for (const id of list) {
     try {
       if (typeof id === 'string') systems.add(parseId64(id));
     } catch {
       // Not a system's number: the others are kept.
     }
   }
-  return { systems: [...systems], only: value.only === true };
-});
+  return [...systems];
+}
 
 function isRecord(value: unknown): value is JsonRecord {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

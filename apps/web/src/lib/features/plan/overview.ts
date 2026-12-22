@@ -1,6 +1,6 @@
 // Plan's opening page: one card for each system the member is colonising,
-// made from the construction sites Haul knows of and the plans kept in this
-// browser, joined by the system's number.
+// made from the construction sites Haul knows of and the member's plans,
+// joined by the system's number.
 import type { HaulSite } from '$lib/api/client';
 import type { Id64 } from '$lib/domain/id64';
 import type {
@@ -39,7 +39,7 @@ export interface SystemOverview {
   id64: string;
   /** Null when neither Haul nor the plan has a name for it. */
   name: string | null;
-  /** The plan kept in this browser, with its steps moved on as opening it
+  /** The member's plan, with its steps moved on as opening it
    * would move them; null when there is none. */
   plan: PlannerModel | null;
   counts: SiteCounts;

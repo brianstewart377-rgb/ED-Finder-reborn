@@ -1,7 +1,7 @@
 // "My colonies" and "Planned too" on the Map page: the systems the signed-in
 // account has claimed, with how their builds stand, and the systems it only
-// has a plan for. The plans are in this browser; the site is told their
-// systems' numbers only to say where those are, and keeps nothing of them.
+// has a plan for. The plans are the ones the planner shows in this browser;
+// here the site is told their systems' numbers only to say where those are.
 //
 // Everything here is keyed by the account, so a sign-out or a switch of
 // account never shows another's.
@@ -38,7 +38,7 @@ export function createMyColonies(
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
-  /** The builds of each plan in this browser, by its system. */
+  /** The builds of each plan, by its system. */
   const plans = $derived(
     shown().planned
       ? systemOverviews(projects.current.value.state.projects, [])

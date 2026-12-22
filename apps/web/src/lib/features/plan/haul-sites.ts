@@ -67,43 +67,8 @@ export function plainName(name: string | null | undefined): string {
 }
 
 /** Which step of the plan the member has said a real site is, by the site's
- * market number: the step's id. Kept in this browser. */
+ * market number: the step's id. Kept with the plans (site-links.svelte.ts). */
 export type JoinedSites = Record<string, string>;
-
-const JOINED_KEY = 'edfinder.plan.joined-sites';
-
-/** What the member has said, or nothing when none is kept or it cannot be
- * read. */
-export function loadJoined(
-  storage: Pick<Storage, 'getItem'> | null | undefined,
-): JoinedSites {
-  try {
-    const raw = storage?.getItem(JOINED_KEY);
-    if (!raw) return {};
-    const found: unknown = JSON.parse(raw);
-    if (!found || typeof found !== 'object' || Array.isArray(found)) return {};
-    return Object.fromEntries(
-      Object.entries(found).filter(
-        (entry): entry is [string, string] => typeof entry[1] === 'string',
-      ),
-    );
-  } catch {
-    return {};
-  }
-}
-
-/** Keeps what the member has said in this browser. Does nothing when it
- * cannot. */
-export function saveJoined(
-  storage: Pick<Storage, 'setItem'> | null | undefined,
-  joined: JoinedSites,
-): void {
-  try {
-    storage?.setItem(JOINED_KEY, JSON.stringify(joined));
-  } catch {
-    // Private windows and full storage: it lasts until the page closes.
-  }
-}
 
 /** The step of the plan (counted from 0) the site is: the one the member said
  * it is, if that step is still in the plan, otherwise the one with the site's

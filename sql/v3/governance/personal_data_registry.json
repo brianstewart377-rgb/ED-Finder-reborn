@@ -367,6 +367,19 @@
       "delete_withdraw_behavior": "Delete the member's rows with the account.",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest place is kept, so a backup holds one for each carrier; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Colony plans",
+      "schema": "v3_private",
+      "relation": "colony_plan",
+      "relation_fq": "v3_private.colony_plan",
+      "logical_domain": "A member's colony plans and their named copies, and the systems they have starred on Build",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id.",
+      "export_behavior": "Include every plan and named copy with its system, its builds, slot counts and linked construction sites, whether the system is starred, and the time it was last written.",
+      "delete_withdraw_behavior": "An abandoned plan is written over with one that has no builds; a deleted copy keeps its id and no plan, so that a browser that was away does not put it back; the rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the latest version of a plan is kept, so a backup holds one of each; backups expire under the nightly retention."
     }
   ]
 }

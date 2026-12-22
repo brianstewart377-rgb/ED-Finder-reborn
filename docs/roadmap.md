@@ -64,6 +64,19 @@ first in the Summary, the key and every other panel slide in from the side
 - **Notes and bookmarks (22 December, migration `045`).** On a system's page,
   kept on the account. Saved systems on Find is the one list; a bookmark takes
   the place of Pin and Watch for members.
+- **Plans kept on the member's account (22 December, migration `047`).** The
+  same on every PC and phone the member signs in on; the browser still works
+  without a connection and catches up. Each browser that has plans asks once
+  before it sends them. A plan changed in two places is never written over: the
+  other one becomes a named copy. Signed out, plans stay in the browser.
+- **Where to buy, and Bookmarks, on the map** (22 December). Haul's "Show on
+  map" puts its stops there, numbered, with the shopping list beside them;
+  nothing is asked of the site for it. The Layers panel is three groups that
+  fold.
+- **Haul in a narrow window, and a refused carrier list** (22 December). "Still
+  to buy" is in view from 390 wide up. Frontier refuses the carrier list of
+  some accounts that play through Epic (status 400): the panel says so, with
+  what may help, and does not keep asking.
 
 ## Now: the ratings rebuild
 
@@ -1176,9 +1189,8 @@ and exobiology, so that the site is a one-stop shop. In this order:
 
 ## Next, in this order
 
-1. **The map's other job:** the nearby systems that sell what a build needs,
-   from what Haul has. (The member's colonies are on it since 22 December.)
-2. **BGS.**
+1. **BGS.** (The last of the map's three jobs, where to buy, is on it since
+   22 December.)
 
 ## Housekeeping on the Pi
 

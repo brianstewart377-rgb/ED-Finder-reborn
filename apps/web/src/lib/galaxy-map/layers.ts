@@ -79,7 +79,7 @@ export type MapData = Readonly<{
   journeys: readonly Journey[] | null;
   colonies: readonly Colony[] | null;
   carriers: readonly Carrier[] | null;
-  /** The systems that have only a plan, kept in this browser. */
+  /** The systems that have only a plan. */
   planned: readonly PlannedSystem[] | null;
   been: BeenHere | null;
   bookmarks: readonly Bookmark[] | null;
@@ -185,7 +185,7 @@ export const MAP_LAYERS = [
     id: 'planned',
     name: 'Planned too',
     group: 'mine',
-    about: 'Systems with only a plan. Plans are kept in this browser.',
+    about: 'Systems with only a plan. Only you see them.',
     startsOn: false,
     signedInOnly: true,
     draw: ({ planned }) => (planned ? plannedDrawing(planned) : null),
@@ -194,7 +194,7 @@ export const MAP_LAYERS = [
       planned
         ? planned.length
           ? `${planned.length} ${planned.length === 1 ? 'system' : 'systems'}`
-          : 'No other plans in this browser.'
+          : 'No other plans.'
         : '',
     list: ({ planned }) => planned ?? [],
     tells: ({ planned }, id64) => {

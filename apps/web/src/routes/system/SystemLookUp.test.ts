@@ -227,7 +227,7 @@ describe('Inspect with no system chosen', () => {
       expect(listed('Pinned and watched')).toEqual([link(HD), link(LP)]),
     );
     expect(listed('Looked at recently')).toEqual([link(HD), link(SOL)]);
-    expect(listed('Plans kept in this browser')).toEqual([link(LP)]);
+    expect(listed('Your plans')).toEqual([link(LP)]);
     await noViolations(container);
   }, 20_000);
 

@@ -1,9 +1,9 @@
 // Named copies of a system's plan, so a member can keep versions ("v3",
-// "v4") while the plan itself stays as it is. They are kept in this browser
-// only, in one collection for every system. A copy holds what an exported
+// "v4") while the plan itself stays as it is. They are kept where the plans
+// are, in one collection for every system. A copy holds what an exported
 // plan file holds and is checked the same way when it is read.
 import type { PlanCopiesCollection } from '$lib/persistence/storage';
-import { planCopies } from '$lib/persistence/stores';
+import { planCopies, planLinks, plansShownOf } from '$lib/persistence/stores';
 import {
   exportPlan,
   importPlan,
@@ -22,6 +22,9 @@ export interface PlanCopy {
   /** When it was saved, as an ISO time. */
   saved_at: string;
   plan: PlannerModel;
+  /** Which of its builds each real construction site was, by the site's
+   * market number. */
+  links: Record<string, string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -44,10 +47,32 @@ function readCopy(
     return null;
   try {
     const plan = importPlan(JSON.stringify(value.plan), systemId);
-    return { id, name, saved_at, plan };
+    return { id, name, saved_at, plan, links: linksIn(value.plan) };
   } catch {
     return null;
   }
+}
+
+function linksIn(plan: unknown): Record<string, string> {
+  if (!isRecord(plan) || !isRecord(plan.links)) return {};
+  return Object.fromEntries(
+    Object.entries(plan.links).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+/** The plan as a copy holds it, with the links to its builds as they are. */
+function copied(plan: PlannerModel): unknown {
+  const steps = new Set(plan.sites.map((site) => site.site_id));
+  const links = Object.entries(planLinks.latest()).filter(([, step]) =>
+    steps.has(step),
+  );
+  return {
+    // A copy of its own: nothing done to the plan later reaches it.
+    ...(JSON.parse(exportPlan(plan)) as object),
+    ...(links.length ? { links: Object.fromEntries(links) } : {}),
+  };
 }
 
 /**
@@ -143,8 +168,7 @@ export function saveCopy(
           system_id64: plan.system_id64,
           name: name.trim(),
           saved_at: now,
-          // A copy of its own: nothing done to the plan later reaches it.
-          plan: JSON.parse(exportPlan(plan)) as unknown,
+          plan: copied(plan),
         },
       },
     }),
@@ -156,7 +180,7 @@ export function renameCopy(systemId: string, id: string, name: string): string {
   const collection = stored();
   const { copies } = readCopies(collection, systemId);
   const record = collection.state.copies[id];
-  if (!isRecord(record)) return 'This copy is no longer in this browser.';
+  if (!isRecord(record)) return 'This copy is no longer here.';
   const problem = nameProblem(
     name,
     copies.filter((copy) => copy.id !== id),
@@ -172,9 +196,19 @@ export function renameCopy(systemId: string, id: string, name: string): string {
   );
 }
 
-/** Deletes a copy. Says why not, or ''. */
+/** Deletes a copy, everywhere when it is on a member's account. Says why
+ * not, or ''. */
 export function deleteCopy(id: string): string {
   const collection = stored();
+  const record = collection.state.copies[id];
+  // Written down, for the account to be told: a copy that is only missing is
+  // fetched again.
+  const gone =
+    typeof plansShownOf() === 'string' &&
+    isRecord(record) &&
+    typeof record.system_id64 === 'string'
+      ? { gone: { ...collection.state.gone, [id]: record.system_id64 } }
+      : {};
   return write(
     withState(collection, {
       copies: Object.fromEntries(
@@ -185,6 +219,7 @@ export function deleteCopy(id: string): string {
           ([, copyId]) => copyId !== id,
         ),
       ),
+      ...gone,
     }),
   );
 }

@@ -4,6 +4,7 @@
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import PlanChooser from '$lib/features/plan/PlanChooser.svelte';
   import PlanWorkspace from '$lib/features/plan/PlanWorkspace.svelte';
+  import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
   import {
     planTabUrl,
     readPlanTab,
@@ -48,8 +49,11 @@
 
 <svelte:head><title>Plan — ED-Finder</title></svelte:head>
 <WorkspaceHeader />
-{#if systemId}
-  {#key systemId}<PlanWorkspace
+{#if systemId && planAccount.waiting}
+  <main class="product-page"><p role="status">Reading your plans…</p></main>
+{:else if systemId}
+  <!-- Afresh for another system, and for another member's plans. -->
+  {#key `${systemId} ${planAccount.shown}`}<PlanWorkspace
       {systemId}
       {activeTab}
       ontabchange={selectTab}
