@@ -2,6 +2,7 @@
   // The Exobiology page's two views: where to go, and what the member has.
   import { tick } from 'svelte';
   import { auth } from '$lib/auth/auth';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
   import MySamples from './MySamples.svelte';
 
@@ -40,7 +41,7 @@
   }
 </script>
 
-{#if member}
+{#snippet views()}
   <div role="tablist" aria-label="Exobiology">
     {#each VIEWS as one (one.id)}
       <button
@@ -55,7 +56,12 @@
       >
     {/each}
   </div>
-{/if}
+{/snippet}
+<PageHeader
+  title="Exobiology"
+  facts="The best planets to sample near you, and the samples you carry."
+  switches={member ? views : undefined}
+/>
 <!-- A search stays as it is while the member looks at their samples. -->
 <div
   id="exo-view-targets"
@@ -83,7 +89,6 @@
     gap: 0.15rem;
     width: fit-content;
     max-width: 100%;
-    margin-bottom: 1.25rem;
   }
   [role='tab'] {
     min-height: 2.5rem;

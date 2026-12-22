@@ -25,7 +25,6 @@ type ExploreSelections = Pick<
   PersistenceContext,
   'selectedSystem' | 'pins' | 'compare'
 >;
-export const MAX_RESULT_SCROLL_TOP = 10_000_000;
 
 /**
  * One instance per Explore route visit, supplied to every layout of that visit.
@@ -55,10 +54,9 @@ export class ExploreViewState {
   focusedAnchorRevision = 0;
   hydratedAnchorIdentity: string | undefined;
   hydratedExploreUrl: string | undefined;
-  // Set while the page is a coming back from the Map tab, until the list and
-  // the page are scrolled to where they were.
+  // Set while the page is a coming back from the Map tab, until it is
+  // scrolled to where it was.
   comingBack: KeptPlace | null = null;
-  resultScrollTop = $state(0);
   hasMounted = false;
   // Retain only the displayed response identity; its immutable data stays in
   // TanStack's cache, including a prior page shown during a failed request.
@@ -160,15 +158,6 @@ export class ExploreViewState {
     )
       return null;
     return readExploreAnchor({ anchor: detail });
-  }
-
-  captureResultScroll(value: number): void {
-    if (Number.isFinite(value) && value >= 0 && value <= MAX_RESULT_SCROLL_TOP)
-      this.resultScrollTop = value;
-  }
-
-  restoreResultScroll(list: { scrollTop: number }): void {
-    list.scrollTop = this.resultScrollTop;
   }
 
   /** Only the already-persisted URL subset; no camera/draft/new storage keys. */

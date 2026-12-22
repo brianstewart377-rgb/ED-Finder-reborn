@@ -203,7 +203,7 @@ describe('"Why here?"', () => {
             if (sumOnGround) expect(text).toContain(`+ ${sumOnGround}`);
             // A block for each ground slot counted, and one for the start.
             const slots = groundSum(numbers) ? numbers.ground_slots_used : 0;
-            expect(sum.querySelectorAll('.bar span')).toHaveLength(
+            expect(sum.querySelectorAll('.strength-bar span')).toHaveLength(
               slots ? slots + (numbers.port_starts_with > 0 ? 1 : 0) : 0,
             );
             // Every bonus and penalty is a chip with its sign, in order.

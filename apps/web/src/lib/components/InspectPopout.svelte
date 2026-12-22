@@ -200,7 +200,9 @@
   >
     <header>
       <h2 id={`${id}-title`}>{title}</h2>
-      <button type="button" onclick={close}>Close</button>
+      <button type="button" class="secondary-button" onclick={close}
+        >Close</button
+      >
     </header>
     {@render children()}
   </div>
@@ -215,10 +217,6 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0.9rem;
-    border: 1px solid var(--neon);
-    border-radius: var(--radius, 0.7rem);
-    background: var(--panel);
-    box-shadow: var(--shadow-panel);
     font-size: 0.85rem;
     font-weight: normal;
     line-height: 1.45;
@@ -246,23 +244,16 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    margin-bottom: 0.65rem;
-    padding-block: 0.3rem;
-    background: var(--panel);
+    margin: -0.9rem -0.9rem 0.9rem;
+    padding: 0.55rem 0.9rem;
+    --heading: var(--heading-on-plate);
+    background: var(--plate-face);
+    box-shadow: var(--shadow-plate);
   }
   h2 {
     margin: 0;
     font-family: var(--font-hud, var(--font-sans, sans-serif));
-    font-size: 1.05rem;
-  }
-  button {
-    padding: 0.35rem 0.55rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius, 0.4rem);
-    background: var(--panel-raised);
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
+    font-size: 1.3rem;
   }
   button:focus-visible,
   .inspect-popout:focus-visible {

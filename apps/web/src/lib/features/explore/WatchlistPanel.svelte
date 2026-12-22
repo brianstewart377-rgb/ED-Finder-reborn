@@ -166,7 +166,7 @@
       </label>
       {#if $pins.value.length > 0}
         <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- data: URI download of pins JSON, not route navigation -->
-        <a class="text-action" href={exportHref} download="ed-finder-pins.json"
+        <a class="kit-pill" href={exportHref} download="ed-finder-pins.json"
           >Export pins as JSON</a
         >
         <button
@@ -505,6 +505,8 @@
   }
   .list-heading h3 {
     margin-right: auto;
+    color: var(--heading);
+    font-size: 1.25rem;
   }
   .list-heading h3 span {
     color: var(--muted);
@@ -517,26 +519,12 @@
     font-size: 0.85rem;
   }
   select,
-  .kit-pill,
-  .text-action {
-    border: 1px solid var(--line);
-    background: var(--panel-raised);
-    color: inherit;
+  .kit-pill {
     padding: 0.45rem 0.65rem;
-    border-radius: var(--radius-pill);
-    font: inherit;
     font-size: 0.8rem;
-  }
-  select {
-    background: var(--panel-sunken);
-    border-radius: var(--radius-sm);
   }
   button {
     cursor: pointer;
-  }
-  button[aria-pressed='true'] {
-    border-width: 2px;
-    font-weight: 700;
   }
   button:disabled {
     opacity: 0.55;
@@ -568,12 +556,17 @@
   }
   tbody th {
     min-width: 9rem;
+    font-family: var(--font-hud);
+    font-size: 1.1rem;
+    font-weight: 700;
   }
   td {
     font-variant-numeric: tabular-nums;
   }
   .detail-line {
     display: block;
+    font-family: var(--font-sans);
+    font-weight: 400;
     margin-top: 0.2rem;
     font-size: 0.75rem;
     color: var(--muted);

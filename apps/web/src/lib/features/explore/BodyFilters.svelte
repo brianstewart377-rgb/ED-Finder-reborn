@@ -437,12 +437,15 @@
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
-    max-width: 24rem;
   }
   button {
     padding: 0.5rem 0.75rem;
-    font: inherit;
+    font-size: 0.82rem;
     cursor: pointer;
+  }
+  .body-filters > .kit-pill {
+    flex: 1 1 100%;
+    min-height: 2.6rem;
   }
   button:focus-visible,
   input:focus-visible {
@@ -525,8 +528,7 @@
     display: flex;
     flex-shrink: 0;
     gap: 0.35rem;
-    padding: 0 1rem 0.75rem;
-    margin-bottom: 0.75rem;
+    margin: 0 1rem 0.75rem;
   }
   .tabs button {
     flex: 1;
@@ -539,6 +541,7 @@
     padding-inline: 0.2em;
     border-radius: var(--radius-sm);
     background: var(--panel-sunken);
+    color: var(--text);
     font-size: 0.8rem;
   }
   .filter-options {

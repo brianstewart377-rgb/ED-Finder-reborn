@@ -16,7 +16,6 @@ export function takeBackResults(
   const back = comingBackTo(url, state.finderRequested === true);
   if (!back) return false;
   viewState.comingBack = back.place;
-  viewState.captureResultScroll(back.place.list);
   if (back.answer) {
     const { key, data, at } = back.answer;
     if (client.getQueryData(key) === undefined)

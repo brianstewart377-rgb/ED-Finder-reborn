@@ -233,7 +233,7 @@ describe('What a visitor does', () => {
     cy.contains('a', 'Or open Find without a reference system').click();
     cy.location('pathname').should('eq', '/find');
     cy.location('search').should('eq', '?by=economy');
-    cy.get('#finder-title').should('be.visible');
+    cy.contains('h1', 'Find a system to build in').should('be.visible');
     cy.get('select[aria-label="Economy"]').should('have.value', '');
     cy.contains(
       'Choose an economy, or search for a system to see what is near it.',
@@ -395,14 +395,15 @@ describe('What a visitor does', () => {
     // build, then the systems near the one chosen.
     visit('/find?page_size=10&by=economy');
     cy.wait('@economy');
-    cy.contains('h2', 'Most room to build').should('be.visible');
+    cy.contains('h1', 'Most room to build').should('be.visible');
     searchNearSol();
     cy.wait('@economy');
-    cy.contains('h2', 'Near Sol').should('be.visible');
+    cy.contains('h1', 'Near Sol').should('be.visible');
 
-    cy.get(`li[data-system-result="${LP_634_1}"]`).within(() => {
-      cy.contains('strong', 'LP 634-1').click();
-    });
+    cy.get(`li[data-system-result="${LP_634_1}"]`)
+      .should('contain.text', 'LP 634-1')
+      .find('[data-result-select]')
+      .click();
     cy.get('#explore-result').contains('a', 'System page').click();
 
     cy.location('pathname').should('eq', '/system');
@@ -570,13 +571,13 @@ describe('What a visitor does', () => {
     visit('/find?page_size=10&by=economy&economy=Refinery');
     cy.wait('@economy');
 
-    cy.contains('h2', 'Best for Refinery').should('be.visible');
+    cy.contains('h1', 'Best for Refinery').should('be.visible');
     // The list is 20,000 systems deep, and the page says so: these are not
     // "the best in the galaxy".
     cy.contains(
       'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
     );
-    cy.contains('Showing 10 of 1,000 (results 1–10)');
+    cy.contains('Showing 1 to 10 of 1,000+, the first 1,000 listed');
     cy.get('[data-system-result]').should('have.length', 10);
     // Nothing opens by itself; the short guide is there to be asked for.
     cy.get('[role=dialog]:visible').should('not.exist');
@@ -588,23 +589,37 @@ describe('What a visitor does', () => {
     cy.get('[role=dialog]:visible').should('not.exist');
     cy.get(`li[data-system-result="${HD_52057}"]`).within(() => {
       cy.contains('HD 52057');
-      // One line: the economy, how far it goes, the body, the room.
+      // Why it is good: the economy, how far it goes, the body, the room.
       cy.contains(
         '[data-economy-summary]',
-        'Refinery up to 9.8 at HD 52057 16 i · 51 bodies · 33 landable',
+        'Refinery up to 9.8 at HD 52057 16 i',
       );
-      // Nothing else to press but the line and the map.
-      cy.get('button').should('have.length', 1);
+      cy.get('.kit-gauge').should('contain.text', '9.8');
+      cy.contains('dl div', 'Landable').should('contain.text', '33');
+      cy.contains('dl div', 'Bodies').should('contain.text', '51');
+      // Nothing else to press but the name's copy, the card, and two ways on.
+      cy.get('button').should('have.length', 2);
+      cy.contains('a', 'System');
       cy.contains('a', 'Show on map');
-      cy.contains('strong', 'HD 52057').click();
     });
+    // Every result here comes to 9.8, so the cards compare their room.
+    cy.contains('All reach 9.8, so the gauges show ground slots.');
+    cy.get('[data-system-result]')
+      .eq(1)
+      .find('.kit-gauge')
+      .should('contain.text', '87+')
+      .and('contain.text', 'ground slots');
+    // The whole card opens it, not only its key, large or small.
+    cy.get('[data-system-result]').eq(1).click(200, 20);
+    cy.contains('[role=dialog]:visible button', 'Close').click();
+    cy.get(`li[data-system-result="${HD_52057}"]`).click(200, 20);
 
     cy.get('[role=dialog]:visible')
       .should('have.length', 1)
       .and('have.attr', 'aria-label', 'Why here? HD 52057');
-    // It is beside the list, which stays where it was, and usable.
+    // The results stand beside it, and can still be used.
     cy.get('#explore-result').should(([panel]) => {
-      const row = panel.ownerDocument.querySelector('.result-list strong')!;
+      const row = panel.ownerDocument.querySelector('.result-list h2')!;
       expect(row.getBoundingClientRect().right).to.be.lessThan(
         panel.getBoundingClientRect().left,
       );
@@ -685,7 +700,7 @@ describe('What a visitor does', () => {
     searchNearSol();
     cy.wait('@economy');
 
-    cy.contains('h2', 'Refinery near Sol').should('be.visible');
+    cy.contains('h1', 'Refinery near Sol').should('be.visible');
     cy.contains('Within 250 LY of Sol · strongest Refinery body first');
     cy.get('[data-system-result]').should('have.length', 10);
     cy.get('[data-system-result]')
@@ -717,7 +732,7 @@ describe('What a visitor does', () => {
     // Shown one after another, in the same panel.
     cy.get('[data-result-select]').should('have.length', 10);
     cy.get('[data-result-select]').each(($line) => {
-      const name = $line.find('.result-title strong').text();
+      const name = $line.closest('li').find('h2, h3').text();
       cy.wrap($line).click('left');
       cy.get('#explore-result')
         .should('have.attr', 'aria-label', `Why here? ${name}`)
@@ -742,7 +757,7 @@ describe('What a visitor does', () => {
     cy.wait('@economy');
     searchNearSol();
     cy.wait('@economy');
-    cy.contains('h2', 'Near Sol').should('be.visible');
+    cy.contains('h1', 'Near Sol').should('be.visible');
     // Not the rows of the search before, which stay until the new ones are in.
     cy.get('#explore-results').should('have.attr', 'aria-busy', 'false');
     // Find has no map in it any more.
@@ -753,10 +768,10 @@ describe('What a visitor does', () => {
     cy.get(`li[data-system-result="${id64}"]`)
       .scrollIntoView()
       .then(($row) => {
-        const scrolled = $row.closest('.result-list').scrollTop();
-        expect(scrolled, 'the list is scrolled').to.be.greaterThan(0);
+        const { scrollY } = $row[0].ownerDocument.defaultView!;
+        expect(scrollY, 'the page is scrolled').to.be.greaterThan(0);
         cy.wrap($row)
-          .contains('a', 'Show on map')
+          .find('[data-result-map-open]')
           .click({ scrollBehavior: false });
         cy.location('pathname').should('eq', '/map');
         cy.location('search').should('eq', `?system=${id64}`);
@@ -799,13 +814,13 @@ describe('What a visitor does', () => {
         cy.location('pathname').should('eq', '/find');
         cy.get(`li[data-system-result="${id64}"]`)
           .should('have.class', 'selected')
-          .contains('a', 'Show on map')
+          .find('[data-result-map-open]')
           .should('have.focus');
-        cy.get('.result-list').should(($list) => {
-          expect($list.scrollTop()).to.be.closeTo(scrolled!, 1);
+        cy.window().should((win) => {
+          expect(win.scrollY).to.be.closeTo(scrollY, 1);
         });
       });
-    // On a phone the page scrolls and not the list: it too is as it was.
+    // On a phone it is as it was too.
     cy.viewport(390, 844);
     cy.get(`li[data-system-result="${id64}"]`)
       .scrollIntoView()
@@ -813,13 +828,13 @@ describe('What a visitor does', () => {
         const { scrollY } = $row[0].ownerDocument.defaultView!;
         expect(scrollY, 'the page is scrolled').to.be.greaterThan(500);
         cy.wrap($row)
-          .contains('a', 'Show on map')
+          .find('[data-result-map-open]')
           .click({ scrollBehavior: false });
         cy.contains('button', 'Search and layers').click();
         cy.contains('a', 'Back to results').click({ scrollBehavior: false });
-        cy.get(`li[data-system-result="${id64}"]`)
-          .contains('a', 'Show on map')
-          .should('have.focus');
+        cy.get(
+          `li[data-system-result="${id64}"] [data-result-map-open]`,
+        ).should('have.focus');
         cy.window().should((win) => {
           expect(win.scrollY).to.be.closeTo(scrollY, 1);
         });
@@ -838,7 +853,7 @@ describe('What a visitor does', () => {
     cy.get('select[aria-label="Together with"]').select('Industrial');
     cy.wait('@economy');
 
-    cy.contains('h2', 'Industrial + Refinery near Sol').should('be.visible');
+    cy.contains('h1', 'Industrial + Refinery near Sol').should('be.visible');
     cy.contains(
       'Within 250 LY of Sol · best body for Industrial + Refinery first',
     );
@@ -1689,7 +1704,7 @@ describe('What a member does on the Exobiology page', () => {
     cy.get('[data-testid=exo-planet]').first().should('contain.text', '97%');
     cy.get('[data-testid=exo-row]')
       .first()
-      .find('.exo-narrow')
+      .find('[data-testid=exo-trip]')
       .should('be.visible')
       .and('contain.text', '2 jumps');
     cy.get('[data-testid=exo-open]').first().click();

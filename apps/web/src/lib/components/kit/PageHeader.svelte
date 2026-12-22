@@ -8,6 +8,7 @@
     title,
     system = false,
     facts,
+    factsId,
     switches,
     actions,
   }: {
@@ -16,6 +17,8 @@
     system?: boolean;
     /** A line of words, or a line with buttons and links of its own. */
     facts?: string | Snippet;
+    /** So that a list can be described by them. */
+    factsId?: string;
     switches?: Snippet;
     /** Quiet keys first, the main one last. */
     actions?: Snippet;
@@ -29,8 +32,8 @@
     {:else}
       <h1>{title}</h1>
     {/if}
-    {#if typeof facts === 'string'}<p>{facts}</p>
-    {:else if facts}<div class="facts">{@render facts()}</div>{/if}
+    {#if typeof facts === 'string'}<p id={factsId}>{facts}</p>
+    {:else if facts}<div class="facts" id={factsId}>{@render facts()}</div>{/if}
   </div>
   {#if switches}<div class="row">{@render switches()}</div>{/if}
   {#if actions}<div class="row actions">{@render actions()}</div>{/if}

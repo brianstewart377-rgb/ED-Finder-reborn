@@ -1,4 +1,5 @@
 <script lang="ts">
+  import StrengthBar from './StrengthBar.svelte';
   import type {
     EconomyCardItem,
     EconomyCardNumbers,
@@ -218,19 +219,7 @@
         what you build in orbit{/if}
     </p>
     {#if slots && most > 0}
-      <div
-        class="bar"
-        aria-hidden="true"
-        style:width={`${(numbers.ground_part / most) * 100}%`}
-      >
-        {#if numbers.port_starts_with > 0}<span
-            class="bar-start"
-            style:flex-grow={numbers.port_starts_with}
-          ></span>{/if}
-        {#each Array.from({ length: slots }, (_, slot) => slot) as slot (slot)}
-          <span style:flex-grow={numbers.ground_adds}></span>
-        {/each}
-      </div>
+      <StrengthBar {numbers} share={numbers.ground_part / most} />
     {/if}
   </div>
 {/snippet}
@@ -527,8 +516,12 @@
     font-weight: 700;
     font-size: 0.95rem;
   }
-  h4 {
-    font-size: 0.85rem;
+  h3 {
+    font-size: 1.2rem;
+  }
+  .why-points h4,
+  .why-sum h4 {
+    font-size: 1.05rem;
   }
   summary h3 {
     display: inline;
@@ -536,11 +529,15 @@
   .why-sum h4 {
     color: var(--economy-colour);
   }
+  /* What to do, first and plainest. */
   .why-verdict {
-    padding: 0.55rem 0.7rem;
-    border-left: 3px solid var(--ok);
-    background: var(--panel-raised);
-    font-size: 0.95rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--badge-good-line);
+    border-left-width: 4px;
+    border-radius: var(--radius);
+    background: var(--badge-good-face);
+    font-size: 1rem;
+    line-height: 1.5;
     overflow-wrap: anywhere;
   }
   .why-body,
@@ -551,9 +548,12 @@
     font-weight: 700;
   }
   .why-sum {
-    padding: 0.55rem 0.7rem;
+    gap: 0.6rem;
+    padding: 0.75rem 0.9rem 0.85rem;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius);
+    background: var(--well-face);
+    box-shadow: var(--shadow-well);
   }
   .chips {
     display: flex;
@@ -577,23 +577,10 @@
     color: var(--danger);
   }
   .total strong {
-    font-size: 1.05rem;
-  }
-  /* The same sum as the chips above it, for the eye: the port's start, then
-     one block for each ground slot. */
-  .bar {
-    display: flex;
-    gap: 2px;
-    height: 0.6rem;
-  }
-  .bar span {
-    flex: 1 1 0;
-    border-radius: 2px;
-    background: var(--economy-colour);
-    opacity: 0.6;
-  }
-  .bar .bar-start {
-    opacity: 1;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.5rem;
+    line-height: 1.1;
   }
   dl {
     display: grid;
@@ -627,8 +614,12 @@
     color: var(--warn);
   }
   summary {
+    padding-block: 0.2rem;
     cursor: pointer;
     color: var(--text-muted);
+  }
+  summary:hover {
+    color: var(--neon-hi);
   }
   .why-pick > summary {
     color: var(--text);

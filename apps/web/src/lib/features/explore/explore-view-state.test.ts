@@ -97,7 +97,6 @@ describe('Explore view lifetime', () => {
       comingBack: null,
       displayedResultsKey: null,
       hasMounted: false,
-      resultScrollTop: 0,
       nearId: null,
       historyAnchor: null,
       radius: 500,
@@ -133,50 +132,24 @@ describe('Explore view lifetime', () => {
       focusedAnchorRevision: 3,
       hydratedAnchorIdentity: anchor.id64,
       hydratedExploreUrl: '?near=9007199254740993',
-      comingBack: { list: 320, page: 40 },
+      comingBack: { page: 40 },
       displayedResultsKey,
       hasMounted: true,
     };
     Object.assign(view, changed);
-    view.captureResultScroll(325.5);
     expect(view).toMatchObject(changed);
     expect(view.displayedResultsKey).toBe(displayedResultsKey);
     expect(view.displayedResultsKey?.[2]).toBe(displayedResultsKey[2]);
-    expect(view.resultScrollTop).toBe(325.5);
     expect(view.hasResultsIntent).toBe(false);
     expect(other).toMatchObject({
       query: '',
       resolvedAnchor: null,
       displayedResultsKey: null,
       comingBack: null,
-      resultScrollTop: 0,
     });
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
-
-  it('restores the scroll of a replacement result list, including both bounds', () => {
-    const { view } = createView();
-    for (const scrollTop of [0, 0.5, 420, 10_000_000]) {
-      view.captureResultScroll(scrollTop);
-      const replacement = { scrollTop: -1 };
-      view.restoreResultScroll(replacement);
-      expect(replacement.scrollTop).toBe(scrollTop);
-      expect(view.resultScrollTop).toBe(scrollTop);
-    }
-  });
-
-  it.each([-1, 10_000_001, Number.NaN, Infinity, -Infinity])(
-    'rejects an invalid result scroll without discarding the last usable position: %s',
-    (invalid) => {
-      const { view } = createView();
-      view.captureResultScroll(420);
-      view.captureResultScroll(invalid);
-      const replacement = { scrollTop: 0 };
-      view.restoreResultScroll(replacement);
-      expect(replacement.scrollTop).toBe(420);
-    },
-  );
 });
 
 describe('Explore shareable view state', () => {

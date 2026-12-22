@@ -268,9 +268,11 @@ async function expectPage(index: number): Promise<void> {
   );
   const list = screen.getByRole('list', { name: 'System results' });
   expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-  expect(within(list).getByText(rankedRows[index].name!)).toBeInTheDocument();
   expect(
-    screen.getByText(`Showing 1 of 3 (results ${index + 1}–${index + 1})`),
+    within(list).getByRole('heading', { name: rankedRows[index].name! }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(`Showing ${index + 1} to ${index + 1} of 3`),
   ).toBeInTheDocument();
 }
 
@@ -342,7 +344,7 @@ describe('ExploreWorkspace search intent', () => {
     await fireEvent.click(
       await screen.findByRole('option', { name: /Anchor A/ }),
     );
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedPage.url.searchParams.get('reach')).toBe('500');
     expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].reach_ly).toBe(500);
   });
@@ -354,7 +356,7 @@ describe('ExploreWorkspace search intent', () => {
     const option = await screen.findByRole('option', { name: /Anchor A/ });
     expect(api.findByEconomy).not.toHaveBeenCalled();
     await fireEvent.click(option);
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
@@ -375,7 +377,7 @@ describe('ExploreWorkspace search intent', () => {
 
   it('loads an anchor restored from page state and reacts to history restoring or clearing it', async () => {
     const history = renderEnabled('', { anchor: anchorA });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
@@ -478,7 +480,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('keeps an offset-only deep link active when its last-page correction removes the offset', async () => {
     renderEnabled('offset=9');
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
     expect(
       vi.mocked(api.findByEconomy).mock.calls.map(([request]) => request.from),
@@ -491,9 +493,9 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('keeps results when Previous removes the last Finder URL parameter', async () => {
     renderEnabled('offset=1');
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedPage.url.search).toBe(`?${asFindWritesIt('by=economy')}`);
     expect(
       vi.mocked(api.findByEconomy).mock.calls.map(([request]) => request.from),
@@ -503,14 +505,14 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('clears the anchor without another request and restores it with Back', async () => {
     const history = renderEnabled('', { anchor: anchorA });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
     await waitFor(expectEmptyResults);
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     history.back();
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(
       screen.getByRole('heading', { name: 'Near Anchor A' }),
     ).toBeInTheDocument();
@@ -588,7 +590,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       },
     );
     renderEnabled('page_size=1');
-    await screen.findByText('Showing results 1–1');
+    await screen.findByText('Showing 1 to 1');
     expect(screen.getByText('Counting the matches…')).toBeInTheDocument();
     expect(
       within(screen.getByRole('list', { name: 'System results' })).getByText(
@@ -606,7 +608,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     });
 
     answerCount(finderPage(0, 1));
-    await screen.findByText('Showing 1 of 3 (results 1–1)');
+    await screen.findByText('Showing 1 to 1 of 3');
     expect(screen.queryByText('Counting the matches…')).toBeNull();
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     expect(countsAskedFor()).toHaveLength(1);
@@ -623,7 +625,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       },
     );
     renderEnabled('page_size=2');
-    await screen.findByText('Showing results 1–2');
+    await screen.findByText('Showing 1 to 2');
     await screen.findByText(
       /^At least 2\s+matches; they could not be counted in\s+time\.$/u,
     );
@@ -637,7 +639,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       async (request, _signal, _anchor, pageSize) =>
         finderPage(request.from ?? 0, pageSize ?? request.size ?? 50),
     );
-    await screen.findByText('Showing 1 of 3 (results 3–3)');
+    await screen.findByText('Showing 3 to 3 of 3');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
@@ -664,7 +666,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('asks for no count on its own where the page came with one', async () => {
     renderEnabled('page_size=1');
-    await screen.findByText('Showing 1 of 3 (results 1–1)');
+    await screen.findByText('Showing 1 to 1 of 3');
     await new Promise((done) => setTimeout(done, 20));
     expect(countsAskedFor()).toHaveLength(0);
   });
@@ -678,8 +680,8 @@ describe('ExploreWorkspace results, paging and selection', () => {
     );
     const previous = paging.getByRole('button', { name: 'Previous' });
     const next = paging.getByRole('button', { name: 'Next' });
-    expect(previous).toHaveClass('quiet-button');
-    expect(next).toHaveClass('quiet-button');
+    expect(previous).toHaveClass('kit-key');
+    expect(next).toHaveClass('kit-key');
     expect(previous).toBeDisabled();
     expect(next).toBeEnabled();
   });
@@ -735,7 +737,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('resets offset on a page-size commit and resizes the list page', async () => {
     renderEnabled('page_size=1&offset=1');
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     // Results per page sits with Previous and Next, under the list.
     const pageSize = screen.getByRole('spinbutton', {
       name: 'Results per page',
@@ -744,7 +746,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       screen.getByRole('navigation', { name: 'Result pages' }),
     ).toContainElement(pageSize);
     await fireEvent.change(pageSize, { target: { value: '2' } });
-    await screen.findByText('Showing 2 of 3 (results 1–2)');
+    await screen.findByText('Showing 1 to 2 of 3');
     expect(mockedPage.url.searchParams.has('offset')).toBe(false);
     expect(api.findByEconomy).toHaveBeenLastCalledWith(
       expect.objectContaining({ size: 2, from: 0 }),
@@ -765,7 +767,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       results: [rankedRows[0]],
     }));
     renderEnabled('page_size=1&offset=2000000000');
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto).toHaveBeenCalledWith(
       `/find?${asFindWritesIt('page_size=1&offset=999')}`,
@@ -782,7 +784,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
 
   it('canonicalizes a non-finite restored anchor as unanchored before dispatch', async () => {
     renderEnabled('page_size=1', { anchor: { ...anchorA, x: Infinity } });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedPage.state.anchor).toBeNull();
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto.mock.calls[0][1].replaceState).toBe(true);
@@ -807,13 +809,13 @@ describe('ExploreWorkspace results, paging and selection', () => {
       return Promise.resolve(finderPage(0, 1, 1));
     });
     const history = renderEnabled('page_size=1');
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     history.restore('page_size=1&offset=9&by=economy');
     await screen.findByText(/Updating…/);
-    expect(screen.getByText(FIRST)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: FIRST })).toBeInTheDocument();
     expect(mockedGoto).not.toHaveBeenCalled();
     finish({ ...finderPage(9, 1, 10), results: [rankedRows[2]] });
-    await screen.findByText('Showing 1 of 10 (results 10–10)');
+    await screen.findByText('Showing 10 to 10 of 10');
     expect(mockedGoto).not.toHaveBeenCalled();
   });
 
@@ -822,7 +824,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       `page_size=1&offset=1&selected=9007199254741001&system=9007199254741002&view=cards&near=${anchorA.id64}`,
       { anchor: anchorA },
     );
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
@@ -892,7 +894,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
       'page_size=1&offset=1&selected=9007199254740993',
       { anchor: anchorA },
     );
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: 'Anchor B' } },
@@ -943,7 +945,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     renderEnabled('page_size=1&offset=1&economy=Refinery', {
       anchor: anchorA,
     });
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     // From the panel about the result.
     await fireEvent.click(
       screen.getByRole('button', { name: startsWith(SECOND) }),
@@ -969,7 +971,7 @@ describe('ExploreWorkspace results, paging and selection', () => {
     const next = screen.getByRole('button', { name: 'Next' });
     next.focus();
     await fireEvent.click(next);
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     await waitFor(() => expect(next).toHaveFocus());
     const picker = screen.getByRole('combobox', { name: 'Economy' });
     picker.focus();
@@ -1025,8 +1027,7 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
 
   it('opens saved systems beside the results, and closes it with Escape', async () => {
     renderEnabled('');
-    const finder = document.getElementById('finder-panel')!;
-    const open = within(finder).getByRole('button', {
+    const open = screen.getByRole('button', {
       name: 'Saved systems (0 pinned)',
     });
     expect(open).toHaveAttribute('aria-expanded', 'false');
@@ -1057,14 +1058,11 @@ describe('Find’s Saved systems panel and Compare pop-out', () => {
 
   it('opens Compare as a pop-out, leaving saved systems open', async () => {
     renderEnabled('');
-    const finder = document.getElementById('finder-panel')!;
     await fireEvent.click(
-      within(finder).getByRole('button', { name: 'Saved systems (0 pinned)' }),
+      screen.getByRole('button', { name: 'Saved systems (0 pinned)' }),
     );
     await screen.findByRole('dialog', { name: 'Saved systems' });
-    await fireEvent.click(
-      within(finder).getByRole('button', { name: 'Compare (0)' }),
-    );
+    await fireEvent.click(screen.getByRole('button', { name: 'Compare (0)' }));
     const compare = await screen.findByRole('dialog', {
       name: 'Compare systems',
     });
@@ -1160,7 +1158,7 @@ describe('Explore shareable body search', () => {
         results: [{ ...finderPage(0, 1).results[0], main_star_type: value }],
       });
       renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-      await screen.findByText(FIRST);
+      await screen.findByRole('heading', { name: FIRST });
       const row = within(
         screen.getByRole('list', { name: 'System results' }),
       ).getByRole('listitem');
@@ -1187,7 +1185,7 @@ describe('Explore shareable body search', () => {
       },
     );
     renderEnabled(`near=${anchor.id64}`, { anchor });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
 
     // Find looks no further than 250 LY from a system, nearest first.
     const scope = 'Within 250 LY of Achenar · nearest first';
@@ -1232,7 +1230,7 @@ describe('Explore shareable body search', () => {
 
   it('describes the scope across the band and disables radius without an anchor', async () => {
     renderEnabled('page_size=1');
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     const scope = `Up to 250 LY from inhabited space · the ${RECORDED_BAND.economy.lists!.depth.toLocaleString('en-US')} systems with the most ground slots`;
     expect(document.getElementById('results-scope')).toHaveTextContent(scope);
     expect(
@@ -1248,7 +1246,7 @@ describe('Explore shareable body search', () => {
       `page_size=1&offset=1&selected=${anchorA.id64}&view=cards&near=${anchorA.id64}`,
       { anchor: anchorA },
     );
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(mockedGoto).not.toHaveBeenCalled();
 
@@ -1283,7 +1281,7 @@ describe('Explore shareable body search', () => {
     vi.mocked(api.findByEconomy).mockClear();
     mockedGoto.mockClear();
     renderEnabled(reloadQuery);
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('100');
@@ -1297,14 +1295,14 @@ describe('Explore shareable body search', () => {
     renderEnabled(`page_size=1&offset=1&view=cards&near=${anchorA.id64}`, {
       anchor: anchorA,
     });
-    await screen.findByText(SECOND);
+    await screen.findByRole('heading', { name: SECOND });
     const reach = screen.getByRole('combobox', {
       name: 'Distance from inhabited space',
     });
     expect(reach).toBeEnabled();
     expect(reach).toHaveValue('250');
     await fireEvent.mouseEnter(
-      screen.getByRole('button', { name: 'from inhabited space' }),
+      screen.getByRole('button', { name: 'From inhabited space' }),
     );
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       'Every search keeps to systems this close to an inhabited system.',
@@ -1334,7 +1332,7 @@ describe('Explore shareable body search', () => {
     vi.mocked(api.findByEconomy).mockClear();
     mockedGoto.mockClear();
     renderEnabled(reloadQuery);
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(
       screen.getByRole('combobox', { name: 'Distance from inhabited space' }),
@@ -1361,7 +1359,7 @@ describe('Explore shareable body search', () => {
     renderEnabled(`near=${anchorA.id64}`, {
       anchor: anchorA,
     });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     const list = screen.getByRole('list', { name: 'System results' });
     // A line gives the system's distance only: no line claims a radius,
     // so none can claim the next one before its answer arrives.
@@ -1397,7 +1395,7 @@ describe('Explore shareable body search', () => {
       anchor: anchorA,
     });
     await screen.findByText('Invalid search link option removed.');
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(mockedPage.url.searchParams.has('radius')).toBe(false);
     expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
     expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
@@ -1416,7 +1414,7 @@ describe('Explore shareable body search', () => {
     renderEnabled(
       `near=${anchorA.id64}&bodies=elw_count:1-,landable_count:2-5`,
     );
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
       'Anchor A',
     );
@@ -1460,7 +1458,7 @@ describe('Explore shareable body search', () => {
     history.restore(`near=${anchorB.id64}&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     finish(anchorDetail(anchorA));
     await tick();
     expect(
@@ -1565,7 +1563,7 @@ describe('Explore shareable body search', () => {
       }),
     );
     renderEnabled(`near=${api.SOL_ID64}`);
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(
       vi.mocked(api.findByEconomy).mock.calls[0][0].reference_coords,
     ).toEqual({ x: 0, y: 0, z: 0 });
@@ -1573,7 +1571,7 @@ describe('Explore shareable body search', () => {
 
   it('does not search while drafting; Apply, removal and Clear all each search once even with cached results', async () => {
     renderEnabled(`near=${anchorA.id64}`, { anchor: anchorA });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     const trigger = screen.getByRole('button', { name: 'Body filters' });
     await fireEvent.click(trigger);
     const dialog = within(screen.getByRole('dialog', { name: 'Body filters' }));
@@ -1622,7 +1620,7 @@ describe('Explore shareable body search', () => {
     renderEnabled(`near=${anchorA.id64}&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     const trigger = screen.getByRole('button', { name: 'Body filters' });
     const applied = screen.getByRole('group', {
       name: 'Applied body filters',
@@ -1689,7 +1687,7 @@ describe('Explore shareable body search', () => {
     history.restore(`near=${anchorA.id64}&bodies=elw_count:1-`, {
       anchor: anchorA,
     });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     await fireEvent.click(
       screen.getByRole('button', { name: 'Stop searching near Anchor A' }),
     );
@@ -1733,7 +1731,7 @@ describe('Explore view-state remount', () => {
       {},
       viewState,
     );
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     const list = screen.getByRole('list', { name: 'System results' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(3);
     const resultText = list.textContent;
@@ -1764,14 +1762,14 @@ describe('Explore view-state remount', () => {
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
-  it('retains the draft, committed search, selection and scroll without repeating a stale search', async () => {
+  it('retains the draft, committed search, and selection without repeating a stale search', async () => {
     const viewState = new ExploreViewState(() => mockedPage, applicationStores);
     const host = renderEnabled(
       `page_size=3&near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
       { anchor: anchorA },
       viewState,
     );
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toEqual({
       scope: 'near',
@@ -1793,9 +1791,6 @@ describe('Explore view-state remount', () => {
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: 'Unsubmitted next destination' } },
     );
-    list.scrollTop = 256;
-    await fireEvent.scroll(list);
-    expect(viewState.resultScrollTop).toBe(256);
     const resultText = list.textContent;
     const committedUrl = mockedPage.url.href;
 
@@ -1817,7 +1812,6 @@ describe('Explore view-state remount', () => {
     await screen.findByRole('list', { name: 'System results' });
     const restoredList = screen.getByRole('list', { name: 'System results' });
     expect(restoredList.textContent).toBe(resultText);
-    expect(restoredList.scrollTop).toBe(256);
     expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
       'Unsubmitted next destination',
     );
@@ -1895,7 +1889,7 @@ describe('Find as the results page', () => {
   it('offers Show on map beside each result and for them all, as links a new tab can open', async () => {
     renderEnabled('page_size=3');
     const list = await screen.findByRole('list', { name: 'System results' });
-    await within(list).findByText(FIRST);
+    await within(list).findByRole('heading', { name: FIRST });
     for (const row of rankedRows)
       expect(
         within(list).getByRole('link', { name: `Show on map: ${row.name}` }),
@@ -1912,11 +1906,11 @@ describe('Find as the results page', () => {
     });
     renderEnabled('page_size=3');
     const list = await screen.findByRole('list', { name: 'System results' });
-    await within(list).findByText(FIRST);
+    await within(list).findByRole('heading', { name: FIRST });
     expect(
       within(list)
         .getAllByRole('link', { name: /^Show on map/ })
-        .map((link) => link.textContent?.trim()),
+        .map((link) => link.getAttribute('aria-label')),
     ).toEqual([`Show on map: ${SECOND}`]);
   });
 
@@ -1953,7 +1947,7 @@ describe('Find as the results page', () => {
   it('passes axe across the whole page', async () => {
     renderEnabled(`page_size=3&near=${anchorA.id64}`, { anchor: anchorA });
     await screen.findByRole('list', { name: 'System results' });
-    await screen.findByText(FIRST);
+    await screen.findByRole('heading', { name: FIRST });
     // Landmark rules need the real document root (the page's <main>).
     const result = await axe.run(document.body, {
       rules: { 'color-contrast': { enabled: false } },

@@ -5,13 +5,17 @@
 
 <svelte:head><title>Exobiology — ED-Finder</title></svelte:head>
 <WorkspaceHeader />
-<main class="product-page">
-  <div class="product-intro">
-    <div>
-      <p class="eyebrow">Life worth landing for</p>
-      <h1>Exobiology</h1>
-    </div>
-    <p>The best planets to sample near you, and the samples you carry.</p>
-  </div>
+<main class="product-page exo-page">
   <ExobiologyViews />
 </main>
+
+<style>
+  .exo-page {
+    padding-top: 0;
+  }
+  @media (max-width: 700px) {
+    .exo-page {
+      width: calc(100% - 1rem);
+    }
+  }
+</style>

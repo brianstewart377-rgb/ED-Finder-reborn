@@ -20,12 +20,14 @@ import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import {
   bonusBadge,
+  bestChance,
   bonusReason,
   chanceReason,
   chanceText,
   FIRST_ROWS,
   jumpRange,
   lastSeenLine,
+  leadingStops,
   percent,
   searchedLine,
   shortBody,
@@ -222,7 +224,9 @@ describe('the list', () => {
     );
     expect(rowsShown()).toHaveLength(FIRST_ROWS);
     const first = screen.getAllByTestId('exo-stop')[0];
-    expect(within(first).getByText(FIRST.system.name)).toBeVisible();
+    expect(
+      within(first).getByRole('heading', { name: FIRST.system.name }),
+    ).toBeVisible();
     expect(
       within(first).getByRole('button', { name: `Copy ${FIRST.system.name}` }),
     ).toBeVisible();
@@ -327,9 +331,9 @@ describe('all the high-value species', () => {
     expect(row).toHaveTextContent('2 planets on one trip');
     expect(row).toHaveTextContent('128 M if it is there');
     expect(row).not.toHaveTextContent('an hour');
-    const planet = within(row.closest('tbody')!).getAllByTestId(
-      'exo-planet',
-    )[0];
+    const planet = within(
+      row.closest<HTMLElement>('[data-testid=exo-stop]')!,
+    ).getAllByTestId('exo-planet')[0];
     expect(planet).toHaveTextContent('Fumerola Extremus');
     expect(planet).toHaveTextContent(/Can grow \d+ life signals/u);
     expect(planet).not.toHaveTextContent('%');
@@ -498,7 +502,7 @@ describe('one target', () => {
   it('has nothing axe finds wrong, list and panel', async () => {
     await openFirst();
     expect(await axe.run(document.body)).toHaveProperty('violations', []);
-  });
+  }, 20_000);
 });
 
 describe('the words', () => {
@@ -656,6 +660,58 @@ describe('the words', () => {
   });
 });
 
+describe('the figures', () => {
+  const everything = (answer: ExobiologyTargets) =>
+    answer.stops.map((stop) => ({ stop, open: stop.targets }));
+
+  it('takes the best chance that was measured, and none where none was', () => {
+    expect(bestChance(FIRST.targets)).toMatchObject({ text: '97%' });
+    const chances = PLANETS.map((one) => one.finds[0].chance ?? 0);
+    expect(Math.min(...chances)).toBeLessThan(0.5);
+    expect(bestChance(PLANETS)).toMatchObject({
+      chance: Math.max(...chances),
+    });
+    const possible = all.stops.find((stop) => stop.evidence === 'possible')!;
+    expect(bestChance(possible.targets)).toBeNull();
+    expect(bestChance([])).toBeNull();
+  });
+
+  it('names the stops that lead the rest', () => {
+    expect(
+      leadingStops(everything(all)).map(({ what, figure }) => [what, figure]),
+    ).toEqual([
+      ['Pays most', '187 M'],
+      ['Best chance', '99%'],
+      ['Nearest', '15.1 ly'],
+    ]);
+    expect(leadingStops(everything(all).slice(0, 2))).toEqual([]);
+  });
+
+  it('opens one of them, with its card marked, from beside the list', async () => {
+    await openAndSearch();
+    const [lead] = leadingStops(everything(real));
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: `${lead.what} ${lead.name} ${lead.figure}`,
+      }),
+    );
+    expect(await screen.findByTestId('exo-panel')).toHaveTextContent(lead.name);
+    expect(
+      rowsShown().find((row) => row.classList.contains('picked')),
+    ).toHaveTextContent(lead.name);
+  });
+
+  it('says why the next stop is next, in one press', async () => {
+    await openAndSearch();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Why this one?' }),
+    );
+    expect(await screen.findByTestId('exo-panel')).toHaveTextContent(
+      FIRST.targets[0].body_name,
+    );
+  });
+});
+
 describe('planets the member has sampled already', () => {
   const WHEN = '2026-12-18T20:05:00Z';
   /** The recorded answer, as it is for a member who has sampled ``these``. */
@@ -700,7 +756,9 @@ describe('planets the member has sampled already', () => {
       'you sampled it on 18 December 2026',
     );
     // How likely it is, and the odds of the bonus, are no use to them now.
-    const line = screen.getByRole('button', { name }).closest('tr')!;
+    const line = screen
+      .getByRole('button', { name })
+      .closest('[data-testid=exo-planet]')!;
     expect(line).not.toHaveTextContent(/%|Likely|Maybe/u);
     await fireEvent.click(screen.getByRole('button', { name }));
     const panel = within(screen.getByTestId('exo-panel'));

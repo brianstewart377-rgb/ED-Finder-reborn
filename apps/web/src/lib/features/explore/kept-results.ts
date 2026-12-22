@@ -28,8 +28,8 @@ export type KeptResults = Readonly<{
   systems: readonly MapSystem[];
 }>;
 
-/** How far down the list and the page were scrolled. */
-export type KeptPlace = Readonly<{ list: number; page: number }>;
+/** How far down the page was scrolled. */
+export type KeptPlace = Readonly<{ page: number }>;
 
 /** The answer itself, so that coming back asks for nothing. Memory only. */
 export type KeptAnswer = Readonly<{
@@ -39,7 +39,7 @@ export type KeptAnswer = Readonly<{
 }>;
 
 const STORED_AS = 'ed-finder:results-for-map:v1';
-const NO_PLACE: KeptPlace = { list: 0, page: 0 };
+const NO_PLACE: KeptPlace = { page: 0 };
 
 let kept: KeptResults | null = null;
 let place: KeptPlace = NO_PLACE;
@@ -80,7 +80,7 @@ export function askedForOnMap(): MapSystem | null {
   return askedFor;
 }
 
-/** Where the list and the page stood as Find was left. */
+/** Where the page stood as Find was left. */
 export function keepPlace(next: KeptPlace): void {
   place = next;
   if (kept) store();
@@ -149,10 +149,7 @@ function read(
       title: value.title,
       systems: systems as MapSystem[],
     },
-    place: {
-      list: finite(at?.list) ? at.list : 0,
-      page: finite(at?.page) ? at.page : 0,
-    },
+    place: { page: finite(at?.page) ? at.page : 0 },
   };
 }
 

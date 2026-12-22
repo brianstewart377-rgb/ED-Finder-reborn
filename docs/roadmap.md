@@ -48,9 +48,10 @@ first in the Summary, the key and every other panel slide in from the side
   corners, letters and logo change; nothing moves. `docs/look.md` is the
   guide, and the shared parts are in `lib/components/kit`. Rebuilt on
   them since: Haul, the Build cards, System, the Map page's panels, Account,
-  and a page for an address that is not there. Each opens on what matters
-  most, on gauges and large numbers. Still to come: Plan, with a third view,
-  Bodies | Line | Table; Find and Exobiology.
+  a page for an address that is not there, Find (the best result large, the
+  rest as cards, "Why here?" beside them) and Exobiology (the next stop large,
+  a card for each stop). Each opens on what matters most, on gauges and large
+  numbers. Still to come: Plan, with a third view, Bodies | Line | Table.
 
 ## Now: the ratings rebuild
 

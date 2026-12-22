@@ -758,9 +758,19 @@ export const HELP = {
 /** The short guide to a result, "How to read a result". */
 export const HOW_TO_READ: readonly { lead: string; words: string }[] = [
   {
-    lead: 'The line.',
+    lead: 'The gauge',
     words:
-      'In colour, the economy and how far it can be built up there ("up to"); then the body to build at, and the room in the system.',
+      'is how far the economy can be built up there ("up to"). With no economy chosen, or where every result comes to the same, it is the ground slots in the system.',
+  },
+  {
+    lead: 'The words.',
+    words:
+      'In colour, the economy; then the body to build at, and what else a port there would have.',
+  },
+  {
+    lead: 'The bars',
+    words:
+      'compare the results on this page. The pale one is how far the body is from where you arrive: shorter is better.',
   },
   {
     lead: 'Press it',

@@ -11,6 +11,7 @@
     type EconomyOrder,
   } from './economy-state';
   import { economyLabel, PICKER_HELP } from './economy-words';
+  import Switch from '$lib/components/kit/Switch.svelte';
   import Term from './Term.svelte';
 
   // Find by economy: which economy to find systems for, a second one to pair
@@ -51,6 +52,10 @@
     strongest: 'Strongest',
     purest: 'Purest',
   };
+  const ORDERS = ECONOMY_ORDERS.map((order) => ({
+    value: order,
+    text: ORDER_LABELS[order],
+  }));
 
   function choose(
     next: readonly (EconomyName | null)[],
@@ -99,7 +104,7 @@
             choose(isEconomyName(value) ? [first, value] : [first], first);
           }}
         >
-          <option value={NONE}>No second economy</option>
+          <option value={NONE}>None</option>
           {#each ECONOMY_NAMES as name (name)}
             {#if name !== first}
               <option value={name}>{economyLabel(name)}</option>
@@ -110,22 +115,17 @@
     {/if}
   </div>
   {#if first && !second}
-    <div class="economy-order" role="group" aria-label="Which systems first">
+    <div class="economy-order">
       <Term
         label="Show first"
         help={`${PICKER_HELP.strongest} ${PICKER_HELP.purest}`}
       />
-      {#each ECONOMY_ORDERS as order (order)}
-        <button
-          type="button"
-          class="kit-pill"
-          aria-pressed={chosen.order === order}
-          onclick={() => {
-            if (chosen.order !== order)
-              onchange({ economies: chosen.economies, order });
-          }}>{ORDER_LABELS[order]}</button
-        >
-      {/each}
+      <Switch
+        label="Which systems first"
+        options={ORDERS}
+        value={chosen.order}
+        onchange={(order) => onchange({ economies: chosen.economies, order })}
+      />
     </div>
   {/if}
   <div class="ranking-tools">{@render rankingTools?.()}</div>
@@ -134,50 +134,37 @@
 <style>
   .economy-controls {
     display: grid;
-    gap: 0.5rem;
+    gap: 0.8rem;
     min-width: 0;
   }
   .economy-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 0.6rem 1rem;
-  }
-  .economy-field {
     display: grid;
-    flex: 1 1 9rem;
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    gap: 0.6rem;
+  }
+  .economy-field,
+  .economy-order {
+    display: grid;
     justify-items: start;
     gap: 0.3rem;
+    min-width: 0;
     color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-  .economy-field select {
-    width: 100%;
+    font-size: 0.78rem;
   }
   select {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-sunken);
-    color: var(--text);
-    font: inherit;
+    width: 100%;
+    min-width: 0;
+    min-height: 2.6rem;
+    padding: 0 0.6rem;
+    font-size: 0.9rem;
     cursor: pointer;
   }
-  .economy-order {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-  .economy-order button {
-    padding: 0.35rem 0.8rem;
-    font-size: 0.85rem;
-  }
-  .economy-order button[aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent);
+  .economy-order :global(.kit-switch-row) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    width: 100%;
+    font-size: 0.92rem;
   }
   .ranking-tools {
     min-width: 0;

@@ -980,17 +980,6 @@ footer {
   color: var(--muted);
   line-height: 1.65;
 }
-.finder-bar {
-  position: relative;
-  z-index: 5;
-  display: grid;
-  grid-template-columns: minmax(16rem, 0.65fr) minmax(20rem, 1.35fr);
-  gap: 1.5rem;
-  align-items: end;
-  padding: 0.85rem 1rem;
-  margin-bottom: 0.85rem;
-}
-.finder-bar h2,
 .panel-heading h2 {
   margin: 0.25rem 0 0;
   font-size: 1.2rem;
@@ -1089,13 +1078,9 @@ footer {
 }
 .suggestions code,
 .system-identity code,
-.selection-status code,
-.result-title code {
+.selection-status code {
   color: var(--text-dim);
   font-size: 0.76rem;
-}
-.results-panel {
-  min-height: calc(100vh - 9.5rem);
 }
 .panel-heading {
   min-height: 5rem;
@@ -1112,80 +1097,6 @@ footer {
   gap: 0.35rem;
   color: var(--muted);
   font-size: 0.78rem;
-}
-.result-list {
-  max-height: 44rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow: auto;
-}
-.result-list li {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
-  border-bottom: 1px solid var(--line);
-}
-.result-list li.selected {
-  background: linear-gradient(90deg, var(--panel-sunken), var(--panel) 42%);
-  box-shadow: inset 3px 0 var(--color-signal);
-}
-.result-select {
-  min-width: 0;
-  padding: 1rem 0.8rem 1rem 1.15rem;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-}
-.result-select:hover {
-  background: color-mix(in srgb, var(--text) 3%, transparent);
-}
-.result-title {
-  display: grid;
-  gap: 0.3rem;
-}
-.result-title strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.result-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.65rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-.result-list .inspect-link {
-  min-width: 5.2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  height: auto;
-  gap: 0.25rem;
-  margin: 0.5rem 0.65rem 0.5rem 0.15rem;
-  padding: 0.45rem 0.65rem;
-  font-size: 0.8rem;
-  text-decoration: none;
-}
-.state-card {
-  min-height: 20rem;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.75rem;
-  padding: 2rem;
-  color: var(--muted);
-  text-align: center;
-}
-.state-card svg {
-  color: var(--color-cyan);
 }
 .selection-status {
   margin: 0;
@@ -1665,8 +1576,7 @@ footer {
     padding-block: 4rem;
   }
   .workspace-header,
-  .product-intro,
-  .finder-bar {
+  .product-intro {
     grid-template-columns: 1fr;
   }
   .workspace-header {
@@ -1678,10 +1588,6 @@ footer {
   }
   .product-intro {
     align-items: start;
-  }
-  .results-panel {
-    width: 100%;
-    min-height: auto;
   }
   .detail-grid {
     grid-template-columns: 1fr 1fr;
@@ -1729,8 +1635,6 @@ footer {
     .status-panel,
     .identity-panel,
     .tool-card,
-    .results-panel,
-    .finder-panel,
     .system-detail,
     .dialog,
     .plan-pane
@@ -1744,7 +1648,6 @@ footer {
 /* A frame inside a frame is a plain sunk screen. */
 :where(#main-content, .overlay)
   :is(
-    .finder-bar,
     .system-map-panel,
     .dialog .system-detail,
     .side-panel .plan-pane,

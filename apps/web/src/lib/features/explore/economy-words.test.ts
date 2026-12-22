@@ -994,7 +994,9 @@ describe('the search, in words', () => {
       expect(words).toMatch(/^[A-Z].*\.$/u);
     }
     expect(HOW_TO_READ.map((point) => point.lead)).toEqual([
-      'The line.',
+      'The gauge',
+      'The words.',
+      'The bars',
       'Press it',
       'A coloured dot',
       'A dotted line',
