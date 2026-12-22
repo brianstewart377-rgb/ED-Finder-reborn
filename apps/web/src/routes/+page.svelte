@@ -1,40 +1,20 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  // The front page: for a visitor what the site does, for a member what is
+  // going on now (HomeNow).
   import { asset, resolve } from '$app/paths';
-  import type { AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
-  import Key from '$lib/components/kit/Key.svelte';
-  import Select from '$lib/components/kit/Select.svelte';
-  import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
-  import { economyLabel } from '$lib/features/explore/economy-words';
   import { findHome } from '$lib/features/explore/find-home';
-  import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
-  import { buildHomeSearchUrl } from '$lib/features/home/search-url';
+  import HomeFind from '$lib/features/home/HomeFind.svelte';
+  import HomeNow from '$lib/features/home/HomeNow.svelte';
+  import { rememberedPlansOf } from '$lib/persistence/stores';
 
-  let selected = $state<AutocompleteSystem | null>(null);
-  // Find opens on Find by economy: one economy, or none ("Any economy");
-  // a second, to pair with it, is chosen on Find's page.
-  let economy = $state<string>('');
-  let attempted = $state(false);
-  let referenceInput: ReferenceSystemCombobox;
-  const invalid = $derived(attempted && selected === null);
-
-  function submit(event: SubmitEvent) {
-    event.preventDefault();
-    const destination = buildHomeSearchUrl(selected, economy);
-    if (!destination) {
-      attempted = true;
-      referenceInput.focus();
-      return;
-    }
-    void goto(resolve(destination));
-  }
-
-  const economies = [
-    { value: '', text: 'Any economy' },
-    ...ECONOMY_NAMES.map((name) => ({ value: name, text: economyLabel(name) })),
-  ];
+  // Until the site has said who is there, a browser a member used last opens
+  // on their page, so that it does not first show a visitor's.
+  const memberLast = rememberedPlansOf() !== null;
+  const member = $derived(
+    $auth.loading ? memberLast || $auth.authenticated : $auth.authenticated,
+  );
 
   const steps = [
     {
@@ -65,72 +45,44 @@
 
 <WorkspaceHeader />
 <main class="home-page">
-  <section class="kit-panel home-hero" aria-labelledby="home-heading">
-    <picture class="hero-art cut-frame" aria-hidden="true">
-      <source
-        media="(max-width: 640px)"
-        srcset={asset('/assets/home-hero-black-hole-960.webp')}
-      />
-      <img
-        src={asset('/assets/home-hero-black-hole-1920.webp')}
-        alt=""
-        aria-hidden="true"
-        width="1920"
-        height="1080"
-        fetchpriority="high"
-      />
-    </picture>
-    <div class="hero-copy">
-      <h1 id="home-heading">Find your next <br />frontier.</h1>
-      <p class="lede">
-        Discover promising systems. Compare colony potential. Plan what comes
-        next.
-      </p>
-      <!-- Signed in there is nothing to say, but its room stays, so that the
-           page does not move. -->
-      <p class="hero-note" class:signed-in={$auth.authenticated}>
-        You can look around without signing in.
-      </p>
-    </div>
-    <form
-      class="home-find-form kit-plate cut-frame"
-      aria-label="Find a system"
-      method="get"
-      action={resolve('/find')}
-      onsubmit={submit}
-    >
-      <ReferenceSystemCombobox
-        bind:this={referenceInput}
-        bind:selected
-        {invalid}
-        describedBy={invalid ? 'home-reference-error' : undefined}
-      />
-      <Select
-        id="home-economy"
-        label="Economy"
-        options={economies}
-        bind:value={economy}
-      />
-      <Key kind="main" type="submit">Find a system</Key>
-      {#if invalid}
-        <p id="home-reference-error" class="form-error" role="alert">
-          Choose a system from the list
+  {#if member}
+    <HomeNow />
+  {:else}
+    <section class="kit-panel home-hero" aria-labelledby="home-heading">
+      <picture class="hero-art cut-frame" aria-hidden="true">
+        <source
+          media="(max-width: 640px)"
+          srcset={asset('/assets/home-hero-black-hole-960.webp')}
+        />
+        <img
+          src={asset('/assets/home-hero-black-hole-1920.webp')}
+          alt=""
+          aria-hidden="true"
+          width="1920"
+          height="1080"
+          fetchpriority="high"
+        />
+      </picture>
+      <div class="hero-copy">
+        <h1 id="home-heading">Find your next <br />frontier.</h1>
+        <p class="lede">
+          Discover promising systems. Compare colony potential. Plan what comes
+          next.
         </p>
-      {/if}
-      <a class="open-explore" href={resolve(findHome())}
-        >Or open Find without a reference system</a
-      >
-    </form>
-  </section>
+        <p class="hero-note">You can look around without signing in.</p>
+      </div>
+      <HomeFind />
+    </section>
 
-  <section class="home-steps" aria-label="Your colony journey">
-    {#each steps as step (step.href)}
-      <a class="kit-tile journey-step" href={resolve(step.href)}>
-        <h2>{step.label}</h2>
-        <p>{step.detail}</p>
-      </a>
-    {/each}
-  </section>
+    <section class="home-steps" aria-label="Your colony journey">
+      {#each steps as step (step.href)}
+        <a class="kit-tile journey-step" href={resolve(step.href)}>
+          <h2>{step.label}</h2>
+          <p>{step.detail}</p>
+        </a>
+      {/each}
+    </section>
+  {/if}
 </main>
 <footer class="site-footer">
   <div class="footer-line">
@@ -226,36 +178,8 @@
     line-height: 1.5;
   }
 
-  .hero-note.signed-in {
-    visibility: hidden;
-  }
-
-  .home-find-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 0.6rem 0.9rem;
+  .home-hero > :global(.home-find-form) {
     margin: 0 clamp(0.6rem, 2vw, 1.75rem) clamp(0.6rem, 2vw, 1.6rem);
-    padding: 1rem 1.1rem 0.9rem;
-    border-radius: var(--radius-frame);
-  }
-
-  .form-error,
-  .open-explore {
-    grid-column: 1 / -1;
-    justify-self: start;
-    margin: 0;
-    color: var(--text);
-    font-size: 0.82rem;
-    line-height: 1.5;
-  }
-
-  .open-explore {
-    text-underline-offset: 0.2em;
-  }
-
-  .open-explore:hover {
-    color: var(--neon-hi);
   }
 
   .home-steps {
@@ -325,10 +249,6 @@
 
     .hero-copy {
       padding: 1.75rem 1.1rem 0;
-    }
-
-    .home-find-form {
-      grid-template-columns: minmax(0, 1fr);
     }
 
     .hero-art::after {

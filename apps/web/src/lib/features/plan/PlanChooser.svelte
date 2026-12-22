@@ -296,7 +296,7 @@
       <ul class="plan-choose-given" data-testid="plan-no-longer-mine">
         {#each given as claim (claim.system_id64)}
           <li>
-            {claimName(claim)} is no longer yours, you said.
+            {claimName(claim)}: no longer yours.
             <button
               type="button"
               class="quiet-button"

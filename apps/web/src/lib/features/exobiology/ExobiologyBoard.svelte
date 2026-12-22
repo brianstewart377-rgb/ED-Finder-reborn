@@ -56,6 +56,7 @@
     unsampled,
     worthTogether,
   } from './exobiology';
+  import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
   import TargetPanel from './TargetPanel.svelte';
 
@@ -214,6 +215,7 @@
       if (mine !== generation) return;
       answer = found;
       now = new Date();
+      keepNextTargets(found, now);
       everyRow = false;
       opened = null;
     } catch (cause) {

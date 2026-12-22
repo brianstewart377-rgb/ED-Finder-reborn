@@ -33,6 +33,7 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
+  import { claimMarks } from '$lib/features/build/claim-marks';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import {
     commandersOf,
@@ -41,8 +42,11 @@
     pickedCommander,
     whoseText,
   } from '$lib/features/build/commanders';
+  import { clockOf } from '$lib/features/build/first-port';
+  import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
+  import BuildPace from './BuildPace.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierHeading, carrierRoom } from './carrier-fit';
   import { carrierState } from './carrier-link';
@@ -99,6 +103,7 @@
   let {
     system = null,
     buy = null,
+    open = null,
     switches,
     onpick,
   }: {
@@ -107,6 +112,8 @@
     system?: string | null;
     /** The search the map was sent from (?buy=): Where to buy opens on it. */
     buy?: string | null;
+    /** The panel to open at once (?open=carrier). */
+    open?: string | null;
     /** The page's own switches, in its header: Plan | Haul. */
     switches?: Snippet;
     /** Called when the member chooses another system. */
@@ -209,6 +216,17 @@
       ? null
       : (active?.builds.find((build) => build.market_id === chosen) ?? null),
   );
+  // The one build the figures at the top are about, for its pace.
+  const oneBuild = $derived(
+    chosenBuild ??
+      (counted.length === 1
+        ? (builds.find((build) => build.market_id === counted[0]) ?? null)
+        : null),
+  );
+  /** The claim of a system whose first port is still due. */
+  const claimOf = (system: string | null | undefined) =>
+    answer?.first_ports?.find((claim) => claim.system_id64 === system) ?? null;
+  const oneClaim = $derived(oneBuild && claimOf(oneBuild.system_id64));
   const table = $derived<HaulTable | null>(
     chosenBuild ? chosenBuild.needs : (answer?.together ?? null),
   );
@@ -509,6 +527,7 @@
    * build's own or the ticked builds'. A carrier load is made anew, so there
    * the panel it is made in opens. */
   async function openAsked(): Promise<void> {
+    if (answer && open === 'carrier') panel = 'carrier';
     if (!buy || !answer) return;
     if (buy === 'load') {
       panel = 'fit';
@@ -734,6 +753,14 @@
                 {/if}
               </p>
             {/if}
+            {#if oneBuild}
+              <BuildPace
+                build={oneBuild}
+                dueOn={clockOf(oneClaim, $claimMarks.value, now)?.day}
+                {now}
+              />
+              <FirstPortClock claim={oneClaim} {now} />
+            {/if}
           </div>
           {#if table.goods.length > 0}
             <div class="haul-numbers">
@@ -863,6 +890,9 @@
                     : `${group.builds.length} builds`} in {group.name} in the total</span
                 >
               </label>
+              {#if group.key !== oneClaim?.system_id64}
+                <FirstPortClock claim={claimOf(group.key)} {now} />
+              {/if}
               <ul class="haul-system-builds">
                 {#each group.builds as build (build.market_id)}
                   {@const names = buildNames(build)}

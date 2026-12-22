@@ -1445,10 +1445,9 @@ export interface NextTargetStop {
   jumps: number;
   distance_ly: number;
   star: string | null;
-  /** What it is worth in credits, and whether that is sure to be there. */
-  worth_cr: number;
+  /** Whether what it is worth is known to be there, or only can be. */
   known: boolean;
-  planets: { id: string; name: string; check: string }[];
+  planets: { id: string; name: string; check: string; worth_cr: number }[];
 }
 
 export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
@@ -1465,7 +1464,6 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
     typeof stop.name === 'string' &&
     typeof stop.jumps === 'number' &&
     typeof stop.distance_ly === 'number' &&
-    typeof stop.worth_cr === 'number' &&
     Array.isArray(stop.planets)
       ? [
           {
@@ -1474,14 +1472,21 @@ export const nextTargetsCodec = jsonCodec<NextTargets>((value) => {
             jumps: stop.jumps,
             distance_ly: stop.distance_ly,
             star: typeof stop.star === 'string' ? stop.star : null,
-            worth_cr: stop.worth_cr,
             known: stop.known === true,
             planets: stop.planets.flatMap((planet) =>
               isRecord(planet) &&
               typeof planet.id === 'string' &&
               typeof planet.name === 'string' &&
-              typeof planet.check === 'string'
-                ? [{ id: planet.id, name: planet.name, check: planet.check }]
+              typeof planet.check === 'string' &&
+              typeof planet.worth_cr === 'number'
+                ? [
+                    {
+                      id: planet.id,
+                      name: planet.name,
+                      check: planet.check,
+                      worth_cr: planet.worth_cr,
+                    },
+                  ]
                 : [],
             ),
           },

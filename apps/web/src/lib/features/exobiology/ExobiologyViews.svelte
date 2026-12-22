@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Exobiology page's two views: where to go, and what the member has.
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { auth } from '$lib/auth/auth';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import ExobiologyBoard from './ExobiologyBoard.svelte';
@@ -12,13 +12,17 @@
   ] as const;
   type View = (typeof VIEWS)[number]['id'];
 
-  let view = $state<View>('targets');
+  /** The view the address asks for (?view=mine). */
+  let { first = 'targets' }: { first?: string | null } = $props();
+  const mineFirst = untrack(() => first) === 'mine';
+
+  let view = $state<View>(mineFirst ? 'mine' : 'targets');
   // My journals are read when they are first asked for, and not before.
-  let opened = $state(false);
+  let opened = $state(mineFirst);
   const member = $derived(!$auth.loading && $auth.authenticated);
 
   $effect(() => {
-    if (!member) {
+    if (!$auth.loading && !member) {
       view = 'targets';
       opened = false;
     }
