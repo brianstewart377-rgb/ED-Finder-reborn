@@ -27,6 +27,12 @@ your commander's Frontier ID so the site can check the commander is linked to
 your account, and the last station you docked at, so a construction site can
 be named. Nothing is sent from the game's beta.
 
+And only if you tick "Tell ED-Finder which system I'm in" in the settings (it
+is not ticked to start with): the system and the time after each jump, after a
+fleet carrier's jump with you aboard, and at the start of a session. The site
+keeps the latest for each commander and nothing older, for you alone; untick
+the box and it is told to forget them.
+
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
 
@@ -47,12 +53,21 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.4.7"
+VERSION = "0.5.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
+PLACE_ADDRESS = "/api/v1/plugin/position"
+FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
 KEY_SETTING = "edfinder_plugin_key"
 SITE_SETTING = "edfinder_plugin_site"
+# Whether the member has ticked "Tell ED-Finder which system I'm in": YES, or
+# anything else (nothing, to start with) for no.
+PLACE_SETTING = "edfinder_plugin_tell_system"
+# Whether the site may still hold a system this plugin sent: YES from the
+# moment the box is ticked until the site has said that it has forgotten.
+PLACE_HELD_SETTING = "edfinder_plugin_system_held"
+YES = "yes"
 
 # The kinds of journal event ED-Finder takes. Kept the same as the site's own
 # list (apps/api/src/edfinder_api/haul/readings.py); a test checks it.
@@ -97,12 +112,16 @@ RETRY_STATUSES = frozenset({408, 425, 429})
 # header, in seconds), it is waited at least that long, but never longer than
 # this: a mistaken or hostile figure must not stop the sending for a day.
 RETRY_AFTER_MAX_SECONDS = 15 * 60
+# An ED-Finder from before the plugin could say which system you are in has no
+# such address: it is asked again after this long.
+NO_SUCH_ADDRESS_SECONDS = 60 * 60
 # What the window says while events wait and none can be sent.
 NO_KEY = "Not sending: paste your key in Settings and press OK"
 NOT_HTTPS = ("Not sending: ED-Finder's address must start with https://. "
              "Check it in Settings and press OK")
 KEY_REFUSED = "Not sending: ED-Finder did not accept the key. Check it in Settings and press OK"
 FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
+JOURNAL_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 JOURNAL_FILE = re.compile(r"Journal\.[0-9T.\-]+\.log\Z")
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -119,6 +138,9 @@ SLIM = {
     # only what says where the ship is docked is sent.
     "Location": ("timestamp", "event", "Docked", "StationName", "StationType", "MarketID", "SystemAddress"),
 }
+# A ship that is not docked: that alone, and not which system it is in, which is
+# for the member to choose (PlaceChoice).
+SLIM_NOT_DOCKED = ("timestamp", "event", "Docked")
 
 
 def slim(entry: dict) -> dict:
@@ -127,6 +149,8 @@ def slim(entry: dict) -> dict:
     keep = SLIM.get(entry.get("event"))
     if keep is None:
         return entry
+    if entry.get("event") == "Location" and entry.get("Docked") is not True:
+        keep = SLIM_NOT_DOCKED
     return {key: entry[key] for key in keep if key in entry}
 
 
@@ -347,6 +371,59 @@ def batches(items: list[tuple[int, str, dict, Optional[dict]]]) -> list[Batch]:
     return out
 
 
+class Place:
+    """Which system a commander is in, and the time of the game's line for it.
+    The name is for EDMC's window alone and is not sent."""
+
+    def __init__(self, system: int, at: str, name: str):
+        self.system = system
+        self.at = at
+        self.name = name
+
+
+def place_of(entry: dict) -> Optional[Place]:
+    """Where an arrival (a jump, a carrier's jump with the commander aboard, or
+    the start of a session) puts the commander; None for any other line."""
+    if entry.get("event") not in ARRIVED:
+        return None
+    system, at, name = entry.get("SystemAddress"), entry.get("timestamp"), entry.get("StarSystem")
+    if isinstance(system, bool) or not isinstance(system, int) or system <= 0:
+        return None
+    if not isinstance(at, str) or not JOURNAL_TIME.fullmatch(at):
+        return None
+    return Place(system, at, name if isinstance(name, str) and name else "system %d" % system)
+
+
+class PlaceChoice:
+    """The member's choice to tell ED-Finder which system they are in, as EDMC
+    keeps it on this PC. It is one choice for every commander played on the PC.
+    Off until the box is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(PLACE_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        """Keep the choice. Called when the settings are saved."""
+        config = self.config()
+        if on or self.on():
+            config.set(PLACE_HELD_SETTING, YES)
+        config.set(PLACE_SETTING, YES if on else "")
+
+    def must_forget(self) -> bool:
+        """Whether the site is still to be told to forget."""
+        config = self.config()
+        return config.get_str(PLACE_SETTING) != YES and config.get_str(PLACE_HELD_SETTING) == YES
+
+    def forgotten(self) -> None:
+        """The site has forgotten. Asked again first: the box may have been
+        ticked while the site was answering."""
+        if not self.on():
+            self.config().set(PLACE_HELD_SETTING, "")
+
+
 class Sender:
     """Sends queued events to ED-Finder on its own thread.
 
@@ -355,13 +432,28 @@ class Sender:
     being the site's JSON answer, which says how many events it refused.
     ``tell(text)`` reports a status line to the window. Both are given in, so
     the sending can be tested without EDMC or the network.
+
+    It also says which system each commander is in, on the same thread with the
+    same key, but only while ``choice`` says so; with no ``choice`` it never
+    does. Only the newest system of each commander waits to be sent, since the
+    site keeps no other, so these never fill the queue or hold up its events.
     """
 
     def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
-                 tell: Callable[[str], None]):
+                 tell: Callable[[str], None], choice: Optional[PlaceChoice] = None,
+                 clock: Callable[[], float] = time.monotonic):
         self.post = post
         self.settings = settings
         self.tell = tell
+        self.choice = choice
+        self.clock = clock
+        # Where each commander is, by Frontier ID, and the line's time that the
+        # site has been told (or would not take).
+        self.places: dict[str, Place] = {}
+        self.places_told: dict[str, str] = {}
+        self.place_failures = 0
+        self.place_not_before = 0.0
+        self.place_problem: Optional[str] = None
         self.items: deque = deque()
         self.numbered = 0
         self.lock = threading.Lock()
@@ -392,7 +484,20 @@ class Sender:
 
     def settings_changed(self) -> None:
         self.key_refused = False
+        self.place_not_before = 0.0
+        self.place_problem = None
+        # A commander or key that was refused may be right now.
+        self.places_told = {}
         self.wake.set()
+
+    # Called from the journals' thread.
+    def arrived(self, fid: str, place: Place) -> None:
+        """A commander is in a system. Kept on this PC; whether it is sent is
+        the member's choice, asked when it would be."""
+        known = self.places.get(fid)
+        if known is None or known.at <= place.at:
+            self.places[fid] = place
+            self.wake.set()
 
     def wait_for_room(self, room: int) -> None:
         """Wait until at most ``room`` events are queued. For the thread that
@@ -435,7 +540,7 @@ class Sender:
         key, site = self.settings()
         with self.lock:
             waiting = list(self.items)
-        if not waiting:
+        if not waiting and not self.places_waiting():
             return
         if not key or self.key_refused or not safe_address(site):
             # Kept until the key (or the address) is put right, and said, so
@@ -446,6 +551,92 @@ class Sender:
                 self.tell(reason)
             return
         self.held = None
+        if self.send_events(waiting, key, site):
+            self.send_places(key, site)
+
+    def places_waiting(self) -> bool:
+        """Whether there is anything to tell the site, or to have it forget."""
+        if self.choice is None or self.clock() < self.place_not_before:
+            return False
+        if not self.choice.on():
+            return self.choice.must_forget()
+        return any(self.places_told.get(fid) != place.at for fid, place in list(self.places.items()))
+
+    def send_places(self, key: str, site: str) -> None:
+        """Tell the site which system each commander is in, if the member has
+        chosen that; if they have stopped, have it forget."""
+        if self.choice is None or self.clock() < self.place_not_before:
+            return
+        for fid, place in list(self.places.items()):
+            # Asked again before each: unticking the box stops the very next one.
+            if self.stopping.is_set() or not self.choice.on():
+                break
+            if self.places_told.get(fid) == place.at:
+                continue
+            status = self.post_place(site.rstrip("/") + PLACE_ADDRESS,
+                                     {"fid": fid, "system": place.system, "at": place.at}, key)
+            if status is None:
+                return
+            self.places_told[fid] = place.at
+            if status == 200:
+                self.tell(self.with_refused("Sent: you are in %s · %s" % (
+                    place.name, time.strftime("%H:%M"))))
+            elif status == 403:
+                self.tell("This commander is not linked to your ED-Finder account")
+            else:
+                self.tell("ED-Finder refused the system you are in (%d)" % status)
+        if not self.choice.must_forget():
+            return
+        status = self.post_place(site.rstrip("/") + FORGET_ADDRESS, {}, key)
+        if status == 200:
+            self.choice.forgotten()
+            self.places_told = {}
+            self.tell("ED-Finder has forgotten which system you are in")
+        elif status is not None:
+            self.place_later("ED-Finder would not forget which system you are in (%d); will try again" % status)
+
+    def post_place(self, url: str, body: dict, key: str) -> Optional[int]:
+        """The site's answer, or None when it could not be had now: then this
+        is left alone for a while, and events go on being sent meanwhile."""
+        try:
+            answer = self.post(url, body, key)
+        except Exception as failure:  # noqa: BLE001 - any network failure means "try later"
+            logger.info("ED-Finder: sending which system you are in failed: %s", failure)
+            self.place_later("ED-Finder can't be reached; will try again")
+            return None
+        status, asked = answer if isinstance(answer, tuple) else (answer, None)
+        if status == 401:
+            self.key_refused = True
+            self.tell("ED-Finder did not accept the key: check it in Settings")
+            return None
+        if status in (404, 405):
+            self.place_later("This ED-Finder cannot be told which system you are in yet", NO_SUCH_ADDRESS_SECONDS)
+            return None
+        if status in RETRY_STATUSES or status >= 500:
+            self.place_later("ED-Finder cannot take which system you are in yet; will try again",
+                             min(asked, RETRY_AFTER_MAX_SECONDS) if isinstance(asked, int) else 0)
+            return None
+        self.place_failures = 0
+        self.place_problem = None
+        return status
+
+    def place_later(self, problem: str, at_least: int = 0) -> None:
+        self.place_failures += 1
+        delay = RETRY_SECONDS[min(self.place_failures, len(RETRY_SECONDS)) - 1]
+        self.place_not_before = self.clock() + max(delay, at_least)
+        # Said once, so that it does not hide what else is said.
+        if problem != self.place_problem:
+            self.place_problem = problem
+            self.tell(problem)
+
+    def with_refused(self, text: str) -> str:
+        """With the running total of events the site refused, if any, added: the
+        window keeps only the last line, and "send past journals" is many
+        batches, so a note about one batch would be gone with the next."""
+        return text + " · %d refused, see EDMC's log" % self.refused if self.refused else text
+
+    def send_events(self, waiting: list, key: str, site: str) -> bool:
+        """Send these events. False when the site could not take them now."""
         for batch in batches(waiting):
             try:
                 answer = self.post(site.rstrip("/") + ADDRESS, batch.body(), key)
@@ -454,7 +645,7 @@ class Sender:
                 self.tell("ED-Finder can't be reached; will try again")
                 logger.info("ED-Finder: sending failed: %s", failure)
                 self.wait_before_retry()
-                return
+                return False
             status, receipt = answer if isinstance(answer, tuple) else (answer, None)
             if status in RETRY_STATUSES or status >= 500:
                 self.failures += 1
@@ -462,31 +653,27 @@ class Sender:
                 # With such a status the second part is not a receipt but the
                 # seconds the site asked to be left alone for, if it said.
                 self.wait_before_retry(receipt if isinstance(receipt, int) else None)
-                return
+                return False
             self.failures = 0
             if status == 401:
                 # Kept: sent again once the key is put right.
                 self.key_refused = True
                 self.tell("ED-Finder did not accept the key: check it in Settings")
-                return
+                return False
             self.forget(batch.last)
             if status == 200:
                 refused = self.refused_in(batch, receipt)
                 self.sent += len(batch.events) - refused
                 self.refused += refused
-                text = "Sent %s events · %s" % ("{:,}".format(self.sent), time.strftime("%H:%M"))
-                if self.refused:
-                    # A running total, like the count sent: the window keeps only the last
-                    # line, and "send past journals" is many batches, so a note about one
-                    # batch would be gone as soon as the next batch was answered.
-                    text += " · %d refused, see EDMC's log" % self.refused
-                self.tell(text)
+                self.tell(self.with_refused("Sent %s events · %s" % (
+                    "{:,}".format(self.sent), time.strftime("%H:%M"))))
             elif status == 403:
                 self.tell("This commander is not linked to your ED-Finder account")
             elif status == 413:
                 self.tell("ED-Finder found some events too big to take (413)")
             else:
                 self.tell("ED-Finder refused some events (%d)" % status)
+        return True
 
     def refused_in(self, batch: Batch, receipt: Any) -> int:
         """How many of the batch's events the site refused, from its receipt
@@ -582,10 +769,12 @@ def journal_files(folder: Path) -> list[Path]:
 class Reader:
     """Reads one journal file's lines in order, knowing whose file it is (its
     Commander or LoadGame line) and where that commander last docked, and
-    queues the events ED-Finder takes."""
+    queues the events ED-Finder takes. ``live`` for a file the game is
+    writing: only there does a jump say where the commander is now."""
 
-    def __init__(self, sender: Sender):
+    def __init__(self, sender: Sender, live: bool = False):
         self.sender = sender
+        self.live = live
         self.fid: Optional[str] = None
         self.docked: Optional[dict] = None
 
@@ -604,6 +793,10 @@ class Reader:
         if kind in KINDS and self.fid and FID.fullmatch(self.fid):
             self.sender.add(self.fid, slim(entry), self.docked)
             queued = True
+        if self.live and self.fid and FID.fullmatch(self.fid):
+            place = place_of(entry)
+            if place is not None:
+                self.sender.arrived(self.fid, place)
         if kind == "Docked":
             self.docked = entry
         elif kind == "Location":
@@ -639,7 +832,7 @@ class Followed:
     """How far one journal file has been read."""
 
     def __init__(self, sender: Sender, offset: int, changed_at: float):
-        self.reader = Reader(sender)
+        self.reader = Reader(sender, live=True)
         self.offset = offset
         self.changed_at = changed_at
         # Not written to for a long while: looked at only now and then.
@@ -751,12 +944,12 @@ class Follower:
                     # whose it is or where he is docked: read it all (the site takes each
                     # event once).
                     followed.offset = 0
-                    followed.reader = Reader(self.sender)
+                    followed.reader = Reader(self.sender, live=True)
                     followed.from_start = True
             if size < followed.offset:
                 # The file is shorter than what was read: read it again.
                 followed.offset = 0
-                followed.reader = Reader(self.sender)
+                followed.reader = Reader(self.sender, live=True)
                 followed.from_start = True
             if size > followed.offset:
                 # A file already read up to here has grown since the last look,
@@ -827,6 +1020,10 @@ def _settings() -> tuple[str, str]:
     return key, site
 
 
+def _choice() -> PlaceChoice:
+    return PlaceChoice(_config)
+
+
 def _post(url: str, body: dict, key: str) -> Any:
     """The HTTP status; for a 200 whose body is a JSON object, ``(200, that
     object)``, the site's receipt, which says how many events it refused; for
@@ -891,7 +1088,7 @@ def _journal_folder() -> Optional[Path]:
 
 def plugin_start3(plugin_dir: str) -> str:
     global _sender, _watcher, _follower
-    _sender = Sender(_post, _settings, _tell)
+    _sender = Sender(_post, _settings, _tell, _choice())
     _watcher = Watcher()
     _follower = Follower(_journal_folder, _sender)
     _sender.start()
@@ -928,7 +1125,7 @@ def plugin_app(parent: Any) -> Any:
     _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
     _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
-    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
+    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=420)
     _ui["planets"].grid(row=3, column=0, columnspan=2, sticky=tk.EW)
     _ui["planets"].grid_remove()
     buttons = tk.Frame(frame)
@@ -938,6 +1135,13 @@ def plugin_app(parent: Any) -> Any:
     _ui["frame"] = frame
     frame.bind("<<EDFinderStatus>>", _show_status)
     return frame
+
+
+TELL_PLACE = "Tell ED-Finder which system I'm in"
+TELL_PLACE_MEANS = (
+    "After each jump, sends the system and the time, for every commander you play on this PC, so that "
+    "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press OK: "
+    "ED-Finder then forgets it.")
 
 
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
@@ -954,14 +1158,19 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
     nb.EntryMenu(frame, textvariable=_ui["key_var"], show="*").grid(row=1, column=1, sticky=tk.EW, padx=10)
     nb.Label(frame, text="ED-Finder's address").grid(row=2, column=0, sticky=tk.W, padx=10)
     nb.EntryMenu(frame, textvariable=_ui["site_var"]).grid(row=2, column=1, sticky=tk.EW, padx=10)
+    _ui["place_var"] = tk.IntVar(value=1 if _choice().on() else 0)
+    nb.Checkbutton(frame, text=TELL_PLACE, variable=_ui["place_var"]).grid(
+        row=3, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 0))
+    nb.Label(frame, text=TELL_PLACE_MEANS, justify=tk.LEFT, wraplength=520).grid(
+        row=4, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["prefs_status"] = nb.Label(frame, text="")
     nb.Button(frame, text="Test connection", command=lambda: _test_connection(cmdr)).grid(
-        row=3, column=0, sticky=tk.W, padx=10, pady=6)
+        row=5, column=0, sticky=tk.W, padx=10, pady=6)
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
-        row=3, column=1, sticky=tk.W, padx=10, pady=6)
-    _ui["prefs_status"].grid(row=4, column=0, columnspan=2, sticky=tk.W, padx=10)
+        row=5, column=1, sticky=tk.W, padx=10, pady=6)
+    _ui["prefs_status"].grid(row=6, column=0, columnspan=2, sticky=tk.W, padx=10)
     nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
-        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
+        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
 
 
@@ -978,6 +1187,10 @@ def _save_settings() -> None:
 
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
+    """OK was pressed. Only this changes whether ED-Finder is told which
+    system you are in; the tab's buttons leave that as it was."""
+    if _ui.get("place_var") is not None:
+        _choice().choose(bool(_ui["place_var"].get()))
     _save_settings()
 
 

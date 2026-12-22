@@ -160,8 +160,8 @@ def test_a_location_line_is_sent_cut_down_and_says_where_the_ship_is_docked():
     reader.line(json.dumps(located(False)))
     reader.line(json.dumps({"timestamp": "2025-04-11T07:02:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0}))
     assert list(out.items)[-1][3] is None
-    assert list(out.items)[-2][2] == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": False,
-                                            "SystemAddress": 10477373803}
+    # Not docked, it does not say which system the ship is in: that is the member's choice.
+    assert list(out.items)[-2][2] == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": False}
 
 
 def test_the_games_beta_journals_are_never_read(tmp_path):
@@ -1175,6 +1175,329 @@ def test_a_file_that_became_shorter_is_read_again(tmp_path):
     assert follower.look() == 3
     path.write_text(json.dumps(commander(MY_FID)) + "\n", encoding="utf-8")
     assert follower.look() == 1
+
+
+# -- which system the member is in, only when they choose to say ------------------------------------
+
+PLACE = "https://ed-finder.test" + plugin.PLACE_ADDRESS
+FORGET = "https://ed-finder.test" + plugin.FORGET_ADDRESS
+EVENTS = "https://ed-finder.test" + plugin.ADDRESS
+
+
+class Settings(FakeConfig):
+    """EDMC's settings on this PC, with the box as the member left it."""
+
+    def __init__(self, ticked=None, **saved):
+        super().__init__(**saved)
+        if ticked is not None:
+            self.tick(ticked)
+
+    def tick(self, on: bool) -> None:
+        plugin.PlaceChoice(lambda: self).choose(on)
+
+    def held(self) -> bool:
+        return plugin.PlaceChoice(lambda: self).must_forget()
+
+
+def pc(tmp_path, site, config, *files):
+    """The plugin on one PC: a journal file for each list of lines, read as the
+    game writes them. Gives the sender, the follower, what was said and the clock."""
+    for number, lines in enumerate(files, start=1):
+        write(tmp_path / ("Journal.2026-12-22T0%d0000.01.log" % number), *lines)
+    told, clock = [], Clock(1000.0)
+    out = plugin.Sender(site.post, lambda: ("edfp_key", "https://ed-finder.test/"), told.append,
+                        plugin.PlaceChoice(lambda: config), clock=clock)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(time.time()))
+    follower.look()
+    return out, follower, told, clock
+
+
+def journal(tmp_path, number=1):
+    return tmp_path / ("Journal.2026-12-22T0%d0000.01.log" % number)
+
+
+def places_sent(site) -> list[dict]:
+    return [body for url, body, _ in site.posted if url == PLACE]
+
+
+def a_journey() -> list[dict]:
+    """Every kind of line that says where a commander is, with everything the game writes in it."""
+    return [commander(MY_FID), located(False), jumped(101), jumped(102, "CarrierJump", Docked=True, StationName="AAA-000",
+            StationType="FleetCarrier", MarketID=3700000007), jumped(103, "Location"), scanned(), counted()]
+
+
+def test_the_box_is_not_ticked_to_start_with():
+    for config in (FakeConfig(), Settings(), Settings(False), FakeConfig(**{plugin.PLACE_SETTING: ""}),
+                   FakeConfig(**{plugin.PLACE_SETTING: "0"}), FakeConfig(**{plugin.PLACE_SETTING: "True"})):
+        choice = plugin.PlaceChoice(lambda config=config: config)
+        assert choice.on() is False and choice.must_forget() is False
+    assert plugin.PlaceChoice(lambda: Settings(True)).on() is True
+
+
+@pytest.mark.parametrize("config", [None, FakeConfig(), Settings(False)], ids=["no choice", "never asked", "unticked"])
+def test_off_sends_nothing_of_where_anyone_is(tmp_path, config):
+    """Whatever the journey and however often the sending comes round: the
+    system goes to no address, in no event, under no name."""
+    site = Site()
+    out, follower, told, clock = pc(tmp_path, site, config or FakeConfig(), a_journey(),
+                                    [commander(OTHER_FID), jumped(201)])
+    if config is None:
+        out.choice = None
+    for turn in range(5):
+        out.one_round()
+        write(journal(tmp_path), jumped(300 + turn, timestamp="2026-12-22T11:00:0%dZ" % turn))
+        follower.look()
+        clock.now += 1000
+    out.settings_changed()
+    out.one_round()
+    assert {url for url, _, _ in site.posted} == {EVENTS}
+    said = json.dumps([body for _, body, _ in site.posted])
+    for secret in (*range(101, 104), 201, *range(300, 305), 10477373803, HOME_ADDRESS, "Next System", "Test System",
+                   "StarPos", "FSDJump", "CarrierJump"):
+        assert str(secret) not in said, secret
+    assert not any("which system" in text or "you are in" in text for text in told)
+
+
+def test_ticked_it_sends_the_system_and_the_time_and_nothing_else(tmp_path):
+    site = Site()
+    out, follower, told, _ = pc(tmp_path, site, Settings(True), a_journey()[:3])
+    out.one_round()
+    assert site.posted[-1] == (PLACE, {"fid": MY_FID, "system": 101, "at": "2026-12-22T10:00:00Z"}, "edfp_key")
+    # Only the newest: the site keeps no other.
+    assert len(places_sent(site)) == 1
+    assert told[-1].startswith("Sent: you are in Next System · ")
+    # Told once.
+    out.one_round()
+    assert len(places_sent(site)) == 1
+    # A carrier's jump with the commander aboard, and the start of a session.
+    for system, event in ((102, "CarrierJump"), (103, "Location")):
+        write(journal(tmp_path), jumped(system, event, timestamp="2026-12-22T10:0%d:00Z" % (system - 100)))
+        follower.look()
+        out.one_round()
+        assert places_sent(site)[-1] == {"fid": MY_FID, "system": system,
+                                         "at": "2026-12-22T10:0%d:00Z" % (system - 100)}
+    # And the jump lines themselves never go with the events.
+    assert not {"FSDJump", "CarrierJump"} & {
+        event["event"] for url, body, _ in site.posted if url == EVENTS for event in body["events"]}
+
+
+def test_a_jump_wakes_the_sending_at_once_and_only_one_of_a_known_commander(tmp_path):
+    out, follower, _, _ = pc(tmp_path, Site(), Settings(True), [jumped(100)])
+    assert not out.wake.is_set() and out.places == {}
+    write(journal(tmp_path), commander(MY_FID))
+    follower.look()
+    out.wake.clear()
+    write(journal(tmp_path), jumped(101))
+    follower.look()
+    assert out.wake.is_set()
+
+
+def test_past_journals_never_say_where_the_member_is(tmp_path):
+    site = Site()
+    out, _, _, _ = pc(tmp_path, site, Settings(True))
+    write(journal(tmp_path), *a_journey())
+    plugin.queue_past_journals(tmp_path, out, lambda text: None)
+    out.one_round()
+    assert {url for url, _, _ in site.posted} == {EVENTS} and out.places == {}
+
+
+def test_two_commanders_on_one_pc_are_told_apart_and_one_box_is_for_both(tmp_path):
+    site, config = Site(), Settings(True)
+    out, follower, told, _ = pc(tmp_path, site, config, [commander(MY_FID), jumped(101)],
+                                [commander(OTHER_FID), jumped(201)])
+    out.one_round()
+    assert {body["fid"]: body["system"] for body in places_sent(site)} == {MY_FID: 101, OTHER_FID: 201}
+    # One jumps: only theirs is sent.
+    write(journal(tmp_path, 2), jumped(202, timestamp="2026-12-22T10:05:00Z"))
+    follower.look()
+    out.one_round()
+    assert [body["fid"] for body in places_sent(site)] == [MY_FID, OTHER_FID, OTHER_FID]
+    # Unticked, neither's is, and the site is told once, for both.
+    config.tick(False)
+    for number, system in ((1, 102), (2, 203)):
+        write(journal(tmp_path, number), jumped(system, timestamp="2026-12-22T10:06:00Z"))
+    follower.look()
+    out.one_round()
+    out.one_round()
+    assert len(places_sent(site)) == 3 and [url for url, _, _ in site.posted].count(FORGET) == 1
+
+
+def test_a_commander_the_account_does_not_have_does_not_stop_the_other(tmp_path):
+    site = Site()
+    out, _, told, _ = pc(tmp_path, site, Settings(True), [commander(MY_FID), jumped(101)],
+                         [commander(OTHER_FID), jumped(201)])
+    out.items.clear()
+    site.answers = [403, 200]
+    out.one_round()
+    out.one_round()
+    assert [body["fid"] for body in places_sent(site)] == [MY_FID, OTHER_FID]
+    assert told[0] == "This commander is not linked to your ED-Finder account" and "you are in" in told[1]
+
+
+def test_unticking_the_box_has_the_site_forget_and_say_so(tmp_path):
+    site, config = Site(), Settings(True)
+    out, follower, told, _ = pc(tmp_path, site, config, [commander(MY_FID), jumped(101)])
+    out.one_round()
+    config.tick(False)
+    out.settings_changed()
+    write(journal(tmp_path), jumped(102, timestamp="2026-12-22T10:05:00Z"))
+    follower.look()
+    out.one_round()
+    # It says which member by the key alone, and no system.
+    assert site.posted[-1] == (FORGET, {}, "edfp_key") and len(places_sent(site)) == 1
+    assert told[-1] == "ED-Finder has forgotten which system you are in" and not config.held()
+    posted = len(site.posted)
+    out.one_round()
+    assert len(site.posted) == posted
+    # Ticked again: where they are now is sent.
+    config.tick(True)
+    out.settings_changed()
+    out.one_round()
+    assert places_sent(site)[-1]["system"] == 102
+
+
+def test_forgetting_waits_for_the_site_and_for_the_next_start_of_edmc(tmp_path):
+    site, config = Site(ConnectionError("no network"), 503, 404, 422, 200), Settings(True)
+    config.tick(False)
+    out, _, told, clock = pc(tmp_path, site, config)
+    for wait in (6, 16, plugin.NO_SUCH_ADDRESS_SECONDS + 1, 301):
+        out.one_round()
+        assert config.held() and [url for url, _, _ in site.posted] == [FORGET] * len(site.posted)
+        before = len(site.posted)
+        out.one_round()
+        assert len(site.posted) == before, "it is left alone for a while"
+        clock.now += wait
+    # EDMC is closed and started again: what is still to be done was kept.
+    out, _, told, _ = pc(tmp_path, site, config)
+    out.one_round()
+    assert len(site.posted) == 5 and not config.held()
+    assert told == ["ED-Finder has forgotten which system you are in"]
+
+
+def test_unticking_while_a_system_is_on_its_way_still_has_it_forgotten(tmp_path):
+    """The member unticks the box while the first of two systems is being sent:
+    the second never goes, and the first is forgotten."""
+    config, posted = Settings(True), []
+
+    def post(url, body, key):
+        posted.append(url)
+        if url == PLACE:
+            config.tick(False)
+        return 200
+
+    out, _, _, _ = pc(tmp_path, Site(), config, [commander(MY_FID), jumped(101)], [commander(OTHER_FID), jumped(201)])
+    out.items.clear()
+    out.post = post
+    out.one_round()
+    assert posted == [PLACE, FORGET] and not config.held()
+
+
+def test_ticking_again_while_the_site_forgets_does_not_lose_the_next_forgetting(tmp_path):
+    config, posted = Settings(True), []
+    config.tick(False)
+
+    def post(url, body, key):
+        posted.append(url)
+        if posted == [FORGET]:
+            config.tick(True)
+        return 200
+
+    out, _, _, _ = pc(tmp_path, Site(), config, [commander(MY_FID), jumped(101)])
+    out.items.clear()
+    out.post = post
+    out.one_round()
+    out.one_round()
+    assert posted == [FORGET, PLACE]
+    config.tick(False)
+    out.one_round()
+    assert posted == [FORGET, PLACE, FORGET]
+
+
+@pytest.mark.parametrize("answer", [404, 405, 503, (503, 120), ConnectionError("no network")])
+def test_an_old_site_or_none_at_all_stops_nothing_else(tmp_path, answer, monkeypatch):
+    """An ED-Finder without the address, without the table, or not there: said
+    once, tried again later, and the events go on being sent meanwhile."""
+    def post(url, body, key):
+        posted.append(url)
+        if url == EVENTS:
+            return 200
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    posted: list[str] = []
+    out, follower, told, clock = pc(tmp_path, Site(), Settings(True), [commander(MY_FID), jumped(101)])
+    out.post = post
+    monkeypatch.setattr(out, "wait_before_retry", lambda *_: pytest.fail("the events were held up"))
+    for turn in range(4):
+        write(journal(tmp_path), samples()[0], jumped(102 + turn, timestamp="2026-12-22T10:05:0%dZ" % turn))
+        follower.look()
+        out.one_round()
+    assert posted.count(EVENTS) == 4 and posted.count(PLACE) == 1 and not out.items
+    assert len([text for text in told if not text.startswith("Sent")]) == 1
+    # Later it is tried again, with the newest system alone, and works.
+    clock.now += plugin.NO_SUCH_ADDRESS_SECONDS + 1
+    site = Site()
+    out.post = site.post
+    out.one_round()
+    assert [body["system"] for body in places_sent(site)] == [105]
+
+
+def test_without_a_key_or_with_a_refused_one_no_system_is_sent(tmp_path):
+    site = Site(200, 401)
+    out, follower, told, _ = pc(tmp_path, site, Settings(True), [commander(MY_FID), jumped(101)])
+    out.one_round()
+    assert out.key_refused and "did not accept the key" in told[-1]
+    out.one_round()
+    assert len(site.posted) == 2 and told[-1] == plugin.KEY_REFUSED
+    out.settings_changed()
+    out.one_round()
+    assert len(places_sent(site)) == 2
+    out.settings = lambda: ("", "https://ed-finder.test/")
+    write(journal(tmp_path), jumped(102, timestamp="2026-12-22T10:05:00Z"))
+    follower.look()
+    out.one_round()
+    assert len(site.posted) == 3 and told[-1] == plugin.NO_KEY
+    # Nor to an address that is not https.
+    out.settings = lambda: ("edfp_key", "http://ed-finder.test/")
+    out.one_round()
+    assert len(site.posted) == 3 and told[-1] == plugin.NOT_HTTPS
+
+
+def test_an_older_line_never_replaces_a_newer_and_an_odd_one_says_nothing():
+    out = plugin.Sender(Site().post, lambda: ("k", "https://x.test"), lambda text: None)
+    reader = plugin.Reader(out, live=True)
+    reader.line(json.dumps(commander(MY_FID)))
+    reader.line(json.dumps(jumped(101)))
+    for odd in (jumped(102, timestamp="2026-12-22T09:59:59Z"), jumped(True), jumped(0), jumped("103"),
+                jumped(104, timestamp="tomorrow"), jumped(105, timestamp=None), jumped(106, event="FSDTarget"),
+                jumped(107, event="StartJump")):
+        reader.line(json.dumps(odd))
+    assert out.places[MY_FID].system == 101
+
+
+def test_ok_alone_keeps_the_choice_and_the_tabs_buttons_leave_it(settings_tab, monkeypatch):
+    config, out = settings_tab
+    monkeypatch.setitem(plugin._ui, "place_var", Box(1))
+    monkeypatch.setattr(plugin, "_say_in_prefs", lambda text: None)
+    monkeypatch.setitem(plugin._last_fid, "fid", None)
+    plugin._test_connection("Test Pilot")
+    assert plugin._choice().on() is False
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._choice().on() is True and out.wake.is_set()
+    monkeypatch.setitem(plugin._ui, "place_var", Box(0))
+    plugin._test_connection("Test Pilot")
+    assert plugin._choice().on() is True
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._choice().on() is False and plugin._choice().must_forget()
+
+
+def test_the_settings_and_the_guide_say_what_is_sent_who_sees_it_and_how_to_stop():
+    guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
+    assert plugin.TELL_PLACE in guide
+    for said in ("the system and the time", "every commander you play on this PC", "Only you can see it", "untick",
+                 "forgets"):
+        assert said in plugin.TELL_PLACE_MEANS and said in guide, said
 
 
 # -- the download -----------------------------------------------------------------------------
