@@ -7,6 +7,7 @@
     HaulCarriersAnswer,
     HaulGood,
   } from '$lib/api/client';
+  import type { Counted } from './carrier-link';
   import CarrierLinkBox from './CarrierLinkBox.svelte';
   import CarrierStockBox from './CarrierStockBox.svelte';
   import CarrierWhere from './CarrierWhere.svelte';
@@ -20,6 +21,7 @@
     carriersFailed,
     haulingTo,
     oncarriers,
+    counted = null,
     onreturned,
     onsaved,
   }: {
@@ -37,6 +39,8 @@
     haulingTo: string | null;
     /** Ask where they are again. */
     oncarriers: () => void;
+    /** What Haul counts on the carriers now. */
+    counted?: Counted | null;
     onreturned: () => void;
     onsaved: () => void | Promise<void>;
   } = $props();
@@ -50,7 +54,7 @@
     onretry={oncarriers}
   />
   <p class="ways">Tell Haul what is on it in any one of these ways:</p>
-  <CarrierLinkBox bind:answer={link} bind:failed {onreturned} />
+  <CarrierLinkBox bind:answer={link} bind:failed {counted} {onreturned} />
   <section data-testid="haul-carrier-edmc">
     <h3>From EDMC</h3>
     <ol>

@@ -121,10 +121,17 @@ describe('choosing the system to plan', () => {
     // BGS-Tally's colonisation ship is in this system.
     expect(cards[1]).toHaveTextContent('Bleae Thua ED-D c12-5');
     expect(cards[1]).toHaveTextContent('1 being built');
-    // No plan: said so, with no made-up figures and nothing asked.
+    // No plan: said once, above the cards and not on each, with no made-up
+    // figures and nothing asked.
+    const said = screen.getAllByText(/Import from Raven/);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toHaveTextContent('None of these systems has a plan');
+    expect(
+      said[0].compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     for (const card of cards) {
-      expect(card).toHaveTextContent('No plan here yet');
-      expect(card).toHaveTextContent('Import from Raven');
+      expect(card).not.toHaveTextContent(/no plan|Raven/i);
+      expect(within(card).getByRole('link', { name: /^Open / })).toBeVisible();
       // How far along each site is: the game's own share, at the last docking.
       const here = sites.filter(
         (site) => site.system_id64 === card.dataset.systemCard,
@@ -334,7 +341,9 @@ describe('choosing the system to plan', () => {
         ),
       ).toBe(Math.sign(now[key]));
     }
-    expect(card).not.toHaveTextContent('No plan here yet');
+    expect(card.querySelector('[data-card-no-plan]')).toBeNull();
+    // Every system shown has a plan, so nothing is said of any that has not.
+    expect(screen.queryByTestId('plan-no-plan')).toBeNull();
     // 20 of the 49 builds that are still in the plan are finished.
     expect(card).toHaveTextContent('40% finished');
     // What Plan's own list has, in a few words.

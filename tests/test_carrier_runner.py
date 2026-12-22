@@ -9,10 +9,12 @@ What must hold, and is tested here:
   for the list;
 * a commander is asked about at most once in 15 minutes, only when a read is
   wanted, and two readers at once never take the same commander;
-* the three kinds of trouble are told apart: Frontier refuses the key (the
-  member signs in again), Frontier is down or slow (wait 15, 30, 60, then 240
-  minutes, and the state does not change), or it is our side (nobody is
-  changed, the reader stands down);
+* the four kinds of trouble are told apart: Frontier refuses the key (the
+  member signs in again), Frontier refuses the list with a 400 (it is not asked
+  again by itself, only after a new sign-in or the plugin's carrier activity),
+  Frontier is down or slow (wait 15, 30, 60, then 240 minutes, and the state
+  does not change), or it is our side (nobody is changed, the reader stands
+  down);
 * a 401 from the carrier address means the access key expired, never that the
   refresh key is refused;
 * a commander with no carrier is not asked about again until the journal shows
@@ -620,6 +622,207 @@ def test_a_carrier_address_that_refuses_a_fresh_key_is_frontier_being_down_not_a
     assert server.asked("token") == 1 and server.asked("fleet") == 1, "a fresh key is not refreshed again"
 
 
+# -- Frontier refuses the list ------------------------------------------------------------
+
+REFUSED_TEXT = "secret: expired tokens"
+
+
+def refuse_the_list(request) -> httpx.Response:
+    return httpx.Response(400, json={"error": REFUSED_TEXT})
+
+
+def plugin_activity(database, account, fid, *, has_carrier=False) -> None:
+    async def run():
+        pool = await the_apis_own_pool(database)
+        try:
+            async with pool.acquire() as conn:
+                await lock.mark_wanted(conn, account, fid, has_carrier=has_carrier)
+        finally:
+            await pool.close()
+    asyncio.run(run())
+
+
+def minutes_pass(database, account, minutes: int) -> None:
+    database.execute("UPDATE v3_private.haul_frontier_link SET next_try_at = next_try_at - make_interval(mins => %s) "
+                     "WHERE account_id = %s", (minutes, account))
+
+
+def sign_in_with(database, account, fid, key, *, agreeing: bool) -> None:
+    """What a sign-in at Frontier does with its new key (the routes are tested
+    in test_carrier_link.py)."""
+    async def run():
+        pool = await the_apis_own_pool(database)
+        try:
+            async with pool.acquire() as conn:
+                identity = await conn.fetchval(
+                    "SELECT external_identity_id FROM v3_private.haul_frontier_link "
+                    "WHERE account_id = $1 AND journal_fid = $2", account, fid)
+                swap = lock.keep_key if agreeing else lock.replace_key
+                await swap(conn, account_id=account, journal_fid=fid, external_identity_id=identity,
+                           sealed_key=lock.seal(key, account_id=account, journal_fid=fid))
+        finally:
+            await pool.close()
+    asyncio.run(run())
+
+
+def test_a_list_frontier_refuses_is_told_and_is_not_asked_for_again_by_itself(database, member, caplog):
+    caplog.set_level(logging.DEBUG)
+    account, fid, key, server = member
+    assert one_pass(database, server) == runner.KEPT
+    good = row_of(database, account, fid)
+    server.accepts = server.next_key
+    server.fleet = refuse_the_list
+    due_now(database, account, fid)
+    assert one_pass(database, server) == runner.LIST_REFUSED
+
+    row = row_of(database, account, fid)
+    assert row["state"] == "ready" and row["last_problem"] == "list_refused" and row["failures"] == 1
+    # When the last good list was still shows, and its goods are still counted.
+    assert row["last_read_at"] == good["last_read_at"]
+    assert stock_of(database, account) == {"steel": 120, "titanium": 40}
+    assert row["wanted_at"] is None and 14 < row["minutes_to_next"] <= 15
+    calls = len(server.calls)
+    minutes_pass(database, account, 24 * 60)
+    assert one_pass(database, server) is None and len(server.calls) == calls, "not by itself, however long it waits"
+    # The log has its own words, and none of Frontier's.
+    assert "refused the carrier list (status 400)" in caplog.text
+    assert "no usable answer" not in caplog.text and "secret" not in caplog.text
+    no_secret_is_in(caplog.text, server, key)
+
+
+def test_a_refused_list_is_asked_for_again_when_the_plugin_reports_activity_after_its_15_minutes(database, member):
+    account, fid, key, server = member
+    server.fleet = refuse_the_list
+    assert one_pass(database, server) == runner.LIST_REFUSED
+    server.accepts = server.next_key
+    server.fleet = server.good_fleet
+
+    plugin_activity(database, account, fid)
+    assert one_pass(database, server) is None, "not within 15 minutes of the last time"
+    assert row_of(database, account, fid)["last_problem"] == "list_refused"
+    minutes_pass(database, account, 15)
+    assert one_pass(database, server) == runner.KEPT
+    row = row_of(database, account, fid)
+    assert row["last_problem"] is None and row["failures"] == 0 and row["last_read_at"] is not None
+
+
+@pytest.mark.parametrize("agreeing", [True, False])
+def test_a_refused_list_is_asked_for_again_after_a_new_sign_in_and_never_within_15_minutes(
+        database, member, agreeing):
+    account, fid, key, server = member
+    held = runner.AccessKeys()
+    server.fleet = refuse_the_list
+    assert one_pass(database, server, keys=held) == runner.LIST_REFUSED
+    assert len(held) == 0, "the next try starts with the new sign-in's key, not the access key that was refused"
+
+    sign_in_with(database, account, fid, "rk-of-the-new-sign-in", agreeing=agreeing)
+    row = row_of(database, account, fid)
+    assert row["last_problem"] == "asking_again" and row["wanted_at"] is not None and row["failures"] == 0
+    assert 14 < row["minutes_to_next"] <= 15
+    calls = len(server.calls)
+    assert one_pass(database, server, keys=held) is None and len(server.calls) == calls
+
+    minutes_pass(database, account, 15)
+    server.accepts = "rk-of-the-new-sign-in"
+    assert one_pass(database, server, keys=held) == runner.LIST_REFUSED
+    row = row_of(database, account, fid)
+    assert row["last_problem"] == "list_refused" and row["wanted_at"] is None, "refused again: said again, and no more tries"
+
+
+def test_a_sign_in_long_after_the_last_try_is_asked_about_at_once(database, member):
+    account, fid, key, server = member
+    server.fleet = refuse_the_list
+    assert one_pass(database, server) == runner.LIST_REFUSED
+    minutes_pass(database, account, 3 * 24 * 60)
+    sign_in_with(database, account, fid, "rk-of-the-new-sign-in", agreeing=False)
+    server.accepts, server.fleet = "rk-of-the-new-sign-in", server.good_fleet
+    assert one_pass(database, server) == runner.KEPT
+
+
+def test_a_sign_in_shortens_a_four_hour_wait_to_no_less_than_15_minutes(database, member):
+    account, fid, key, server = member
+    database.execute("UPDATE v3_private.haul_frontier_link SET failures = 4, last_problem = 'frontier_down', "
+                     "next_try_at = now() + interval '240 minutes' WHERE account_id = %s", (account,))
+    sign_in_with(database, account, fid, "rk-of-the-new-sign-in", agreeing=False)
+    row = row_of(database, account, fid)
+    assert 14 < row["minutes_to_next"] <= 15 and row["last_problem"] is None and row["wanted_at"] is not None
+
+
+def test_a_sign_in_or_activity_while_the_list_is_being_refused_is_not_lost(database, member):
+    account, fid, key, server = member
+    server.fleet = refuse_the_list
+    assert one_pass(database, server) == runner.LIST_REFUSED
+    server.accepts = server.next_key
+    due_now(database, account, fid)
+
+    def signing_in_meanwhile(request):
+        # What replace_key writes for a refused row, on the test's own connection.
+        database.execute("UPDATE v3_private.haul_frontier_link SET wanted_at = now(), last_problem = 'asking_again' "
+                         "WHERE account_id = %s", (account,))
+        return refuse_the_list(request)
+    server.fleet = signing_in_meanwhile
+    assert one_pass(database, server) == runner.LIST_REFUSED
+    row = row_of(database, account, fid)
+    assert row["wanted_at"] is not None and row["last_problem"] == "asking_again"
+
+
+def test_one_commanders_refused_list_leaves_the_others_alone(database, due, frontier):
+    refused, refused_fid, refused_key = due()
+    fine, fine_fid, fine_key = due()
+    know_a_carrier(database, fine)
+    first = Server(accepts=refused_key)
+    first.fleet = refuse_the_list
+    assert one_pass(database, first) == runner.LIST_REFUSED
+    assert one_pass(database, Server(accepts=fine_key)) == runner.KEPT
+    assert row_of(database, refused, refused_fid)["last_problem"] == "list_refused"
+    assert row_of(database, fine, fine_fid)["last_problem"] is None
+
+
+class _NoDatabase:
+    """A pool for what needs no table: it hands out a connection and keeps what
+    was run on it."""
+
+    def __init__(self) -> None:
+        self.ran: list[tuple] = []
+
+    def acquire(self):
+        return self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return False
+
+    async def execute(self, sql, *values):
+        self.ran.append((sql, values))
+
+
+def test_a_refused_list_drops_the_access_key_and_says_only_the_status_in_the_log(monkeypatch, caplog, client_settings):
+    caplog.set_level(logging.DEBUG)
+    account, fid, held, pool = uuid.uuid4(), "F1000001", runner.AccessKeys(), _NoDatabase()
+
+    async def allowed(conn, row):
+        return True
+    monkeypatch.setattr(runner, "_may_read", allowed)
+    monkeypatch.setattr(lock, "unseal", lambda sealed, **who: "rk-secret-key")
+
+    def frontier_says(request):
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "at-secret", "token_type": "Bearer", "expires_in": 14400})
+        return refuse_the_list(request)
+    reader = runner.CarrierReader(pool, frontier=runner.Frontier(httpx.MockTransport(frontier_says)), keys=held)
+    row = {"account_id": account, "journal_fid": fid, "sealed_key": b"locked"}
+    assert asyncio.run(reader._read(row)) == runner.LIST_REFUSED
+    assert len(held) == 0
+    ((sql, values),) = pool.ran
+    assert values[:3] == (account, fid, "list_refused")
+    assert "next_try_at" not in sql and "wanted_at =" not in sql, "it asks for no other try"
+    said = [record.getMessage() for record in caplog.records if record.name == "ed_finder"]
+    assert said == ["Carrier reader: Frontier refused the carrier list (status 400)"]
+    assert "secret" not in caplog.text and fid not in caplog.text
+
+
 def test_an_expired_access_key_is_dropped_and_asked_for_again_once(database, member):
     account, fid, key, server = member
     keys_held = runner.AccessKeys()
@@ -1020,10 +1223,10 @@ def test_each_answer_of_the_sign_in_address_is_one_of_three_kinds(client_setting
 
 
 @pytest.mark.parametrize("status, kind", [
-    (401, runner.AccessExpired), (418, runner.FrontierDown), (429, runner.FrontierDown),
+    (400, runner.ListRefused), (401, runner.AccessExpired), (418, runner.FrontierDown), (429, runner.FrontierDown),
     (500, runner.FrontierDown), (502, runner.FrontierDown), (403, runner.FrontierDown),
     (404, runner.FrontierDown), (422, runner.FrontierDown), (302, runner.FrontierDown)])
-def test_each_answer_of_the_carrier_address_is_one_of_two_kinds_and_a_401_is_never_a_refused_key(status, kind):
+def test_each_answer_of_the_carrier_address_is_one_of_three_kinds_and_a_401_is_never_a_refused_key(status, kind):
     with pytest.raises(kind):
         ask_frontier(lambda request: httpx.Response(status, text="secret"), lambda frontier: frontier.carrier("at-x"))
 

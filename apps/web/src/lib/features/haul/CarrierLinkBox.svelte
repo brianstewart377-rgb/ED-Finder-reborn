@@ -22,9 +22,12 @@
     COME_BACK,
     CONSENT_LINE,
     cameBack,
+    isRefused,
+    linkName,
     needsYou,
     returnedNote,
     statusLine,
+    type Counted,
   } from './carrier-link';
 
   let {
@@ -34,6 +37,7 @@
     go = (url: string) => location.assign(url),
     answer = $bindable(null),
     failed = $bindable(false),
+    counted = null,
     onreturned,
   }: {
     /** Where Frontier sends the member back to. */
@@ -47,6 +51,8 @@
     answer?: CarrierLinkAnswer | null;
     /** True when the site could not be asked. */
     failed?: boolean;
+    /** What Haul counts on the carriers now. */
+    counted?: Counted | null;
     /** Called once the member is seen to be back from a sign-in this box sent
      * them to, so the page can show it. */
     onreturned?: () => void;
@@ -100,6 +106,15 @@
         attention ||
         unlinked === null ||
         unlinked.length > 0),
+  );
+  // Frontier refused a commander's list: signing in again is what may help, so
+  // it is offered whether or not the last sign-in was a moment ago.
+  // The hint about the button below is for a commander who has no link, and
+  // says nothing of use to one who has.
+  const offersAgain = $derived(
+    answer !== null &&
+      answer.links.some(isRefused) &&
+      (fresh || !(attention || (unlinked?.length ?? 0) > 0)),
   );
   function explain(cause: unknown): string {
     if (cause instanceof ApiError) {
@@ -200,9 +215,9 @@
         <ul class="haul-carrier-links">
           {#each answer.links as link (link.journal_fid)}
             <li data-testid={`haul-carrier-link-${link.journal_fid}`}>
-              <strong>{link.commander_name ?? 'Your commander'}</strong>
+              <strong>{linkName(link)}</strong>
               <span data-testid="haul-carrier-link-status"
-                >{statusLine(link, now())}</span
+                >{statusLine(link, now(), counted)}</span
               >
               <button
                 type="button"
@@ -214,6 +229,14 @@
             </li>
           {/each}
         </ul>
+      {/if}
+      {#if answer.available && offersAgain}
+        <button
+          type="button"
+          class="secondary-button"
+          onclick={signInAgain}
+          data-testid="haul-carrier-link-refused-signin">Sign in again</button
+        >
       {/if}
       {#if answer.available && fresh}
         <p class="state-copy" data-testid="haul-carrier-link-consent">
@@ -230,7 +253,7 @@
           Press it before {pressBefore}: the site accepts it only for a short
           while after you sign in.
         </p>
-      {:else if answer.available && wantsSignIn}
+      {:else if answer.available && wantsSignIn && !offersAgain}
         <p class="state-copy" data-testid="haul-carrier-link-fresh">
           To let ED-Finder read your carrier, sign in again first. Then the
           button shows here.
@@ -268,9 +291,20 @@
     gap: 0.5rem;
   }
   .haul-carrier-links li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: baseline;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 1rem;
+    align-items: center;
+  }
+  .haul-carrier-links strong {
+    overflow-wrap: anywhere;
+  }
+  .haul-carrier-links span {
+    grid-column: 1 / -1;
+    line-height: 1.5;
+  }
+  .haul-carrier-links button {
+    grid-row: 1;
+    grid-column: 2;
   }
 </style>

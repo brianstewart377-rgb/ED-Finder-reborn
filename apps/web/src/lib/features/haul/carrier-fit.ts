@@ -3,7 +3,7 @@
 // carrier at a time, and shows the answer in a panel. Nothing here is stored:
 // every figure comes from the Haul answer the page already has.
 import type { HaulBuild, HaulCarrier } from '$lib/api/client';
-import { onCarrier } from './haul';
+import { carrierLabel, onCarrier, tonnes } from './haul';
 
 /** One site to fill: what it still needs, good by good, in tonnes. */
 export interface FitSite {
@@ -223,6 +223,15 @@ export function carrierRoom(carrier: HaulCarrier): number | null {
   if (carrier.capacity_t === null || carrier.capacity_t === undefined)
     return null;
   return Math.max(0, carrier.capacity_t - carrier.counted_t);
+}
+
+/** Whose each carrier is and the room it has, for the one heading that stands
+ * for all of them when the table has no room for a column each. */
+export function carrierHeading(carrier: HaulCarrier, index: number): string {
+  const room = carrierRoom(carrier);
+  const callsign =
+    carrier.commander_name && carrier.callsign ? ` (${carrier.callsign})` : '';
+  return `${carrierLabel(carrier, index)}${callsign}${room === null ? '' : `: ${tonnes(room)} free`}`;
 }
 
 /** Whether a build still needs something delivered: one with nothing left is

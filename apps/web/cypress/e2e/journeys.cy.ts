@@ -1586,6 +1586,115 @@ describe('What a member does on the Haul page', () => {
     });
   });
 
+  it('keeps Still to buy in view at every width, with long names, large figures and two carriers', () => {
+    cy.viewport(1568, 900);
+    aMemberOpensHaul();
+    // The same two real sites as before anything was delivered, so the figures
+    // are what they ask for in all: two of them have five digits. What is on
+    // the carriers, and the commanders' names, are made up to fill the room.
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const aboard: Record<string, [number, number]> = {
+        steel: [12_000, 1_100],
+        medicaldiagnosticequipment: [26, 0],
+        ceramiccomposites: [600, 459],
+      };
+      const goods = [
+        ...answer.together.goods,
+        ...answer.together.delivered.slice(1),
+      ].map((good) => {
+        const [one, two] = aboard[good.symbol] ?? [0, 0];
+        return {
+          ...good,
+          provided: 0,
+          left: good.required,
+          carrier: one + two,
+          to_buy: good.required - one - two,
+          by_carrier: {
+            [answer.carriers[0].carrier_id]: one,
+            [answer.carriers[1].carrier_id]: two,
+          },
+        };
+      });
+      const all = (key: 'left' | 'to_buy') =>
+        goods.reduce((sum, good) => sum + good[key], 0);
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+        ...answer,
+        carriers: answer.carriers.map((one: object, index: number) => ({
+          ...one,
+          commander_name: [
+            'Test Commander Longname',
+            'Test Commander Thesecond',
+          ][index],
+        })),
+        together: {
+          ...answer.together,
+          goods,
+          delivered: answer.together.delivered.slice(0, 1),
+          left_t: all('left'),
+          to_buy_t: all('to_buy'),
+        },
+      });
+    });
+    cy.get('[data-testid=haul-refresh]').click();
+    cy.contains('[data-testid=haul-table]', 'Test Commander Longname');
+    const headings: Record<number, number> = { 929: 4, 1280: 5, 1568: 5 };
+    for (const width of [1568, 1280, 1100, 1024, 929, 901, 900, 768, 390]) {
+      cy.viewport(width, 900);
+      for (const look of ['steel', 'hud']) {
+        cy.document().then((page) => {
+          page.documentElement.dataset.look = look;
+        });
+        cy.get('[data-testid=haul-table]').should(($table) => {
+          const at = `at ${width} in ${look}`;
+          const table = $table[0];
+          const page = table.ownerDocument.documentElement;
+          expect(page.scrollWidth, `page ${at}`).to.be.at.most(
+            page.clientWidth,
+          );
+          const scroll = table.closest('.haul-table-scroll')!;
+          expect(scroll.scrollWidth, `table ${at}`).to.be.at.most(
+            scroll.clientWidth,
+          );
+          const edge = scroll.getBoundingClientRect().right;
+          for (const cell of table.querySelectorAll(
+            'tr:not(.haul-row-delivered) > td:is(.haul-cell-buy, .haul-cell-needed)',
+          )) {
+            const box = cell.getBoundingClientRect();
+            expect(box.width, `a figure ${at}`).to.be.greaterThan(30);
+            expect(box.right, `a figure's right edge ${at}`).to.be.at.most(
+              edge + 0.5,
+            );
+          }
+          // "Covered" and "Split" are beside the good's name, clear of the bar;
+          // a good that is delivered has none.
+          const marks = table.querySelectorAll(
+            'tbody .haul-mark:not(.haul-mark-delivered)',
+          );
+          expect(marks.length, `marks ${at}`).to.equal(2);
+          const delivered = table.querySelector('.haul-row-delivered')!;
+          expect(delivered.textContent).to.contain('Delivered');
+          expect(delivered.querySelector('.haul-share')).to.equal(null);
+          for (const mark of marks) {
+            const one = mark.getBoundingClientRect();
+            const bar = mark
+              .closest('.haul-good')!
+              .querySelector('.haul-share')!
+              .getBoundingClientRect();
+            expect(
+              one.right <= bar.left || one.bottom <= bar.top,
+              `${mark.textContent} is clear of the bar ${at}`,
+            ).to.equal(true);
+          }
+          if (headings[width])
+            expect(
+              table.querySelectorAll('thead th').length,
+              `columns ${at}`,
+            ).to.equal(headings[width]);
+        });
+      }
+    }
+  });
+
   it('lets the list of builds and the goods table each be scrolled without losing the other', () => {
     // A window too short for the list of builds: it must scroll on its own.
     cy.viewport(1280, 700);

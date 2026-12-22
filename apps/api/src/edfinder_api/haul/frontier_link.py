@@ -79,6 +79,16 @@ NO_COMMANDER = 'no_commander'
 NO_KEY = 'no_key'
 FAILED = 'failed'
 
+# Words kept in ``last_problem`` that a sign-in deals with: Frontier refused the
+# list, and the member has signed in again since, so it is asked once more.
+LIST_REFUSED = 'list_refused'
+ASKING_AGAIN = 'asking_again'
+
+# A member is told Frontier is asked at most once in this many minutes, so a new
+# sign-in never brings the next time nearer than that to the last one. The
+# reader puts ``next_try_at`` this far ahead when it asks.
+ASK_EVERY_MINUTES = 15
+
 
 class LockError(Exception):
     """Locking or opening failed. ``code`` is a short word and the only text:
@@ -189,9 +199,10 @@ async def keep_key(conn: Any, *, account_id: uuid.UUID, journal_fid: str,
                    external_identity_id: uuid.UUID, sealed_key: bytes) -> None:
     """The member agreed: keep (or, if they agreed this commander before,
     replace) the locked key. ``wanted_at`` is set at once, so the first list
-    is asked for within about a minute."""
+    is asked for within about a minute; one that Frontier was asked for lately
+    waits until its 15 minutes are over."""
     await conn.execute(
-        """INSERT INTO v3_private.haul_frontier_link
+        """INSERT INTO v3_private.haul_frontier_link AS link
                   (account_id, journal_fid, external_identity_id, sealed_key,
                    agreed_at, consent_version, state, wanted_at, next_try_at)
            VALUES ($1, $2, $3, $4, now(), $5, 'ready', now(), now())
@@ -200,9 +211,13 @@ async def keep_key(conn: Any, *, account_id: uuid.UUID, journal_fid: str,
                   sealed_key = EXCLUDED.sealed_key,
                   agreed_at = EXCLUDED.agreed_at,
                   consent_version = EXCLUDED.consent_version,
-                  state = 'ready', wanted_at = now(), next_try_at = now(),
-                  failures = 0, last_problem = NULL, updated_at = now()""",
+                  state = 'ready', wanted_at = now(),
+                  next_try_at = least(link.next_try_at, now() + make_interval(mins => $6)),
+                  failures = 0,
+                  last_problem = CASE WHEN link.last_problem IN ($7, $8) THEN $8 END,
+                  updated_at = now()""",
         account_id, journal_fid, external_identity_id, sealed_key, CONSENT_VERSION,
+        ASK_EVERY_MINUTES, LIST_REFUSED, ASKING_AGAIN,
     )
 
 
@@ -210,17 +225,21 @@ async def replace_key(conn: Any, *, account_id: uuid.UUID, journal_fid: str,
                       external_identity_id: uuid.UUID, sealed_key: bytes) -> bool:
     """The member signed in again: swap in the newest key, but only for a
     commander they agreed, through the same Frontier sign-in. A new key also
-    ends "sign in again" (and asks for a list soon); it never turns a
-    commander with no carrier back on, and never agrees anything new."""
+    ends "sign in again" and a refused list, and asks for a list once more, no
+    sooner than 15 minutes after the last time; it never turns a commander with
+    no carrier back on, and never agrees anything new."""
     return await conn.fetchval(
         """UPDATE v3_private.haul_frontier_link
               SET sealed_key = $4,
-                  wanted_at = CASE WHEN state = 'sign_in_needed' THEN now() ELSE wanted_at END,
+                  wanted_at = CASE WHEN state = 'sign_in_needed' OR last_problem IN ($6, $7)
+                                   THEN now() ELSE wanted_at END,
                   state = CASE WHEN state = 'sign_in_needed' THEN 'ready' ELSE state END,
-                  next_try_at = now(), failures = 0, last_problem = NULL, updated_at = now()
+                  next_try_at = least(next_try_at, now() + make_interval(mins => $5)), failures = 0,
+                  last_problem = CASE WHEN last_problem IN ($6, $7) THEN $7 END, updated_at = now()
             WHERE account_id = $1 AND journal_fid = $2 AND external_identity_id = $3
         RETURNING true""",
         account_id, journal_fid, external_identity_id, sealed_key,
+        ASK_EVERY_MINUTES, LIST_REFUSED, ASKING_AGAIN,
     ) is True
 
 

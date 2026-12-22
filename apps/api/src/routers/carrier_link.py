@@ -41,7 +41,8 @@ class CarrierLink(BaseModel):
     state: Literal["ready", "sign_in_needed", "no_carrier"]
     agreed_at: datetime
     last_read_at: Optional[datetime] = None
-    # A short code such as key_refused or frontier_down; never text from Frontier.
+    # A short code such as key_refused, list_refused or frontier_down; never text
+    # from Frontier.
     last_problem: Optional[str] = None
 
 

@@ -542,8 +542,8 @@ describe('the Haul page', () => {
         commander_name: `Test Commander ${index}`,
         state,
         agreed_at: ago(2),
-        last_read_at: null,
-        last_problem: null,
+        last_read_at: null as string | null,
+        last_problem: null as string | null,
       })),
     });
     afterEach(() => window.history.replaceState(null, '', '/'));
@@ -575,11 +575,32 @@ describe('the Haul page', () => {
       render(HaulBoard);
       const needs = await screen.findByTestId('haul-carrier-open');
       await waitFor(() =>
-        expect(needs).toHaveTextContent('Carrier: needs you'),
+        expect(needs).toHaveTextContent('Carrier: Test Commander 1 needs you'),
       );
       expect(needs).toHaveClass('haul-carrier-needs-you');
       // Even then the member opens it themselves.
       expect(screen.getByTestId('haul-carrier-panel')).not.toBeVisible();
+    });
+
+    it('is about the commander whose list came, with a quiet mark for the one whose is late', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
+      const both = links('ready', 'ready');
+      both.links[0].last_problem = 'frontier_down';
+      both.links[1].last_read_at = new Date(
+        Date.now() - 5 * 60_000,
+      ).toISOString();
+      vi.mocked(api.getCarrierLink).mockResolvedValue(both);
+      render(HaulBoard);
+      const mark = await screen.findByTestId('haul-carrier-late');
+      const button = screen.getByTestId('haul-carrier-open');
+      expect(button).toContainElement(mark);
+      expect(button).toHaveTextContent(
+        'Carrier: Test Commander 1’s list 5 minutes ago',
+      );
+      expect(mark).toHaveTextContent(
+        'Test Commander 0: Frontier not answering',
+      );
+      expect(button).not.toHaveClass('haul-carrier-needs-you');
     });
 
     it('holds all three ways, with the words to agree to in full', async () => {
@@ -1847,6 +1868,62 @@ describe('the Haul page', () => {
       // 5 t of the third good is aboard: not marked as none.
       expect(carrierCell(c.name)).not.toHaveClass('haul-cell-none');
       expect(rowOf(c.name).querySelector('td.haul-cell-hold')).toBeNull();
+    });
+
+    // How wide the table is cannot be seen by this kind of test, so it is told.
+    // The journeys measure it in a browser.
+    it('puts the carriers in one column when there is no room, each with what it holds a press away', async () => {
+      const width = vi
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(560);
+      try {
+        const answer = twoCarriers();
+        vi.mocked(api.getHaul).mockResolvedValue(answer);
+        render(HaulBoard);
+        const table = await screen.findByTestId('haul-table');
+        await waitFor(() =>
+          expect(
+            within(table)
+              .getAllByRole('columnheader')
+              .map((head) => head.textContent?.trim()),
+          ).toEqual([
+            'Good',
+            'Still to deliver',
+            'On carriers',
+            'Still to buy',
+          ]),
+        );
+        const [a, b] = answer.together.goods;
+        const rowOf = (name: string | null | undefined) =>
+          within(table).getByRole('row', { name: new RegExp(`^${name}`) });
+        // The two figures that matter most are still there.
+        expect(
+          rowOf(a.name).querySelector('.haul-cell-needed'),
+        ).toHaveTextContent(`${a.left.toLocaleString()} t`);
+        expect(rowOf(a.name).querySelector('.haul-cell-buy')).toHaveTextContent(
+          '0 t',
+        );
+        expect(
+          within(rowOf(b.name)).getByTestId('haul-split-mark'),
+        ).toBeTruthy();
+        // Whose carrier, how much room, and how much of this good on each.
+        await fireEvent.click(
+          within(table).getByRole('button', { name: 'On carriers' }),
+        );
+        expect(screen.getByRole('tooltip')).toHaveTextContent(
+          'Test Commander One (ABC-011): 24,900 t free. ABC-012',
+        );
+        const cell = within(rowOf(b.name)).getByTestId('haul-carriers-cell');
+        await fireEvent.click(within(cell).getByRole('button'));
+        expect(cell).toHaveTextContent(
+          `Test Commander One: ${b.by_carrier![IDS[0]].toLocaleString()} t. ABC-012: ${b.by_carrier![IDS[1]].toLocaleString()} t`,
+        );
+        // Every row has a cell under every heading.
+        for (const row of within(table).getAllByRole('row').slice(1))
+          expect(row.children).toHaveLength(4);
+      } finally {
+        width.mockRestore();
+      }
     });
 
     it('tags a good only the two carriers together cover as Split, one carrier alone as Covered', async () => {

@@ -2,7 +2,11 @@
 // the consent line, one line for each commander's state, and what to say when
 // the member comes back from Frontier. Plain functions, so the wording is
 // tested without a page.
-import type { CarrierLink, CarrierLinkAnswer } from '$lib/api/client';
+import type {
+  CarrierLink,
+  CarrierLinkAnswer,
+  HaulCarrier,
+} from '$lib/api/client';
 
 /** What the member reads before pressing the button. The site sends the
  * wording's number (`consent_version`) with the press and refuses a wording
@@ -25,33 +29,80 @@ export function ago(iso: string, nowMs: number): string {
   return `${Math.floor(hours / 24)} days ago`;
 }
 
-/** The line under a commander's name: how the link stands. */
-export function statusLine(link: CarrierLink, nowMs: number): string {
-  if (link.state === 'sign_in_needed') {
+/** What Haul counts on the member's carriers, to tell whether an old list
+ * matters to "Still to buy". */
+export interface Counted {
+  carriers: readonly Pick<HaulCarrier, 'commander_name'>[];
+  /** When the oldest of the figures counted was taken. */
+  at?: string | null;
+}
+
+/** What is wrong with a link, and what helps; null when nothing is, or when it
+ * is a problem this page has no words for. */
+function trouble(link: CarrierLink): string | null {
+  if (link.state === 'sign_in_needed')
     return 'Sign in with Frontier again: it no longer accepts the key.';
+  switch (link.last_problem) {
+    // The site does not know which store an account is from, so this says whom
+    // it is known to happen to, and not that this is one of them.
+    case 'list_refused':
+      return 'Frontier refused this list. That is known to happen to accounts that play through Epic. Start the game as this commander, then sign in here again while you are in it. ED-Finder also asks again while you play with EDMC running.';
+    case 'asking_again':
+      return 'You signed in again, so ED-Finder will ask Frontier once more, within about 15 minutes.';
+    case 'frontier_down':
+      return 'Frontier is not answering. ED-Finder will try again later.';
+    case 'list_unreadable':
+      return 'Frontier’s list could not be read. ED-Finder will try again later.';
+    case 'carrier_unknown':
+      return 'Frontier’s list came, but ED-Finder has not seen your carrier in the game yet. Open Carrier Management in the game once.';
+    default:
+      return null;
   }
-  if (link.state === 'no_carrier') {
+}
+
+/** Whether "Still to buy" may be too high because this commander's list is
+ * late: nothing is counted on their carrier, or what is counted is no newer
+ * than their last list. Not said when it cannot be told. */
+function mayBeTooHigh(link: CarrierLink, counted: Counted): boolean {
+  const theirs = counted.carriers.some(
+    (one) => one.commander_name === link.commander_name,
+  );
+  if (!theirs) return counted.carriers.every((one) => one.commander_name);
+  if (!link.last_read_at) return false;
+  return !(Date.parse(counted.at ?? '') > Date.parse(link.last_read_at));
+}
+
+/** The line under a commander's name: how the link stands. When something is
+ * wrong it also says how old their last list is, since the goods counted on
+ * their carrier are that old. */
+export function statusLine(
+  link: CarrierLink,
+  nowMs: number,
+  counted: Counted | null = null,
+): string {
+  if (link.state === 'no_carrier')
     return 'Frontier says this commander has no fleet carrier.';
-  }
-  if (link.last_problem === 'frontier_down') {
-    return 'Frontier is not answering. ED-Finder will try again later.';
-  }
-  if (link.last_problem === 'list_unreadable') {
-    return 'Frontier’s list could not be read. ED-Finder will try again later.';
-  }
-  if (link.last_problem === 'carrier_unknown') {
-    return 'Frontier’s list came, but ED-Finder has not seen your carrier in the game yet. Open Carrier Management in the game once.';
-  }
-  if (link.last_read_at) {
-    return `Last list ${ago(link.last_read_at, nowMs)}.`;
-  }
-  return 'Waiting for the first list from Frontier.';
+  const wrong = trouble(link);
+  const last = link.last_read_at ? ago(link.last_read_at, nowMs) : null;
+  if (!wrong)
+    return last
+      ? `Last list ${last}.`
+      : 'Waiting for the first list from Frontier.';
+  const said = [
+    wrong,
+    last ? `Last list counted ${last}.` : 'No list counted yet.',
+  ];
+  if (counted && mayBeTooHigh(link, counted))
+    said.push('Until the next one, “Still to buy” may be too high.');
+  return said.join(' ');
 }
 
 /** The short form of `statusLine`, for the Carrier button. */
 export function shortStatus(link: CarrierLink, nowMs: number): string {
   if (link.state === 'sign_in_needed') return 'sign in with Frontier again';
   if (link.state === 'no_carrier') return 'no fleet carrier';
+  if (link.last_problem === 'list_refused') return 'list refused';
+  if (link.last_problem === 'asking_again') return 'asking Frontier again';
   if (link.last_problem === 'frontier_down') return 'Frontier not answering';
   if (link.last_problem === 'list_unreadable') return 'list unreadable';
   if (link.last_problem === 'carrier_unknown') {
@@ -62,36 +113,112 @@ export function shortStatus(link: CarrierLink, nowMs: number): string {
 }
 
 /** Whether the member has to do something about this link. A passing problem
- * (Frontier down, a list that would not read) is not theirs to mend. */
+ * (Frontier down, a list that would not read) is not theirs to mend, and nor
+ * is a list Frontier refuses: signing in again may help, or may not. */
 export function needsYou(link: CarrierLink): boolean {
   return (
     link.state === 'sign_in_needed' || link.last_problem === 'carrier_unknown'
   );
 }
 
+/** Whether Frontier refused this commander's list, which a sign-in while in
+ * the game may mend. */
+export function isRefused(link: CarrierLink): boolean {
+  return link.state === 'ready' && link.last_problem === 'list_refused';
+}
+
+/** Whose link it is, as the panel and the button name it. */
+export function linkName(link: CarrierLink): string {
+  return link.commander_name ?? 'Your commander';
+}
+
+export interface CarrierState {
+  text: string;
+  needsYou: boolean;
+  /** Said by a small mark on the button: another commander's list is late,
+   * while the words are about one that is well. */
+  late?: string;
+  /** With more than one commander: how each stands, a line each. */
+  each?: string;
+}
+
 /** What the page's Carrier button says after "Carrier:", from the Frontier
  * links and from the goods Haul counts on the carrier (whoever told it: Frontier, EDMC or the member). `countedAt` is null while it counts none.
- * `failed` is when the links could not be asked for. */
+ * `failed` is when the links could not be asked for.
+ *
+ * With more than one commander, trouble is always said by name, so that one
+ * who has it never hides one who has not. */
 export function carrierState(
   link: Pick<CarrierLinkAnswer, 'links'> | null,
   countedAt: string | null | undefined,
   failed: boolean,
   nowMs: number,
-): { text: string; needsYou: boolean } {
+): CarrierState {
   const links = link?.links ?? [];
-  if (links.some(needsYou)) return { text: 'needs you', needsYou: true };
-  const waiting = links.find(
-    (one) =>
-      one.last_problem === 'frontier_down' ||
-      one.last_problem === 'list_unreadable',
+  if (links.length < 2)
+    return oneCarrier(links[0] ?? null, countedAt, failed, nowMs);
+  const each = links
+    .map((one) => `${linkName(one)}: ${shortStatus(one, nowMs)}`)
+    .join('\n');
+  const yours = links.filter(needsYou);
+  if (yours.length > 0)
+    return {
+      text:
+        yours.length === 1 ? `${linkName(yours[0])} needs you` : 'needs you',
+      needsYou: true,
+      each,
+    };
+  const refused = links.filter(isRefused);
+  if (refused.length > 0)
+    return {
+      text:
+        refused.length === 1
+          ? `${linkName(refused[0])}’s list refused`
+          : `${refused.length} lists refused`,
+      needsYou: false,
+      each,
+    };
+  const waiting = links.filter(isPassing);
+  const well = links.find(
+    (one) => one.state === 'ready' && !isPassing(one) && one.last_read_at,
   );
-  if (waiting) return { text: shortStatus(waiting, nowMs), needsYou: false };
+  // The page's own "updated" is as old as its oldest figure, which is the
+  // late commander's: so the one who is well is named with their own list.
+  if (waiting.length > 0 && well)
+    return {
+      text: `${linkName(well)}’s ${shortStatus({ ...well, last_problem: null }, nowMs)}`,
+      needsYou: false,
+      late: waiting
+        .map((one) => `${linkName(one)}: ${shortStatus(one, nowMs)}`)
+        .join('. '),
+      each,
+    };
+  const one =
+    waiting[0] ?? links.find((each) => each.state !== 'no_carrier') ?? links[0];
+  return { ...oneCarrier(one, countedAt, failed, nowMs), each };
+}
+
+/** Trouble that mends itself, without the member. */
+function isPassing(link: CarrierLink): boolean {
+  return (
+    link.state === 'ready' &&
+    (link.last_problem === 'frontier_down' ||
+      link.last_problem === 'list_unreadable')
+  );
+}
+
+function oneCarrier(
+  link: CarrierLink | null,
+  countedAt: string | null | undefined,
+  failed: boolean,
+  nowMs: number,
+): CarrierState {
+  if (link && needsYou(link)) return { text: 'needs you', needsYou: true };
+  if (link && (isRefused(link) || isPassing(link)))
+    return { text: shortStatus(link, nowMs), needsYou: false };
   if (countedAt)
     return { text: `updated ${ago(countedAt, nowMs)}`, needsYou: false };
-  if (links.length > 0) {
-    const one = links.find((each) => each.state !== 'no_carrier') ?? links[0];
-    return { text: shortStatus(one, nowMs), needsYou: false };
-  }
+  if (link) return { text: shortStatus(link, nowMs), needsYou: false };
   return {
     text: failed ? 'could not be checked' : 'not set up',
     needsYou: false,

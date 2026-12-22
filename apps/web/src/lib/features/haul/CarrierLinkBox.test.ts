@@ -415,6 +415,65 @@ describe('the carrier link box on the Haul page', () => {
       ).toBeTruthy();
     });
 
+    it('offers it for a list Frontier refused, also right after a sign-in, and says why', async () => {
+      commanders(['Test Commander One', 'Test Commander Two']);
+      const links = [
+        ready('Test Commander One', 'F1000001'),
+        link({
+          commander_name: 'Test Commander Two',
+          journal_fid: 'F1000002',
+          last_problem: 'list_refused',
+          last_read_at: '2026-12-11T14:46:00Z',
+        }),
+      ];
+      for (const recent of [stale, {}]) {
+        vi.mocked(api.getCarrierLink).mockResolvedValue(
+          answer({ ...recent, links }),
+        );
+        const go = show({
+          returnTo: '/build/haul',
+          counted: {
+            carriers: [{ commander_name: 'Test Commander One' }],
+            at: '2026-12-13T14:46:00Z',
+          },
+        });
+        const refused = await screen.findByTestId('haul-carrier-link-F1000002');
+        expect(refused).toHaveTextContent('Frontier refused this list.');
+        expect(refused).toHaveTextContent('Last list counted 2 days ago.');
+        expect(refused).toHaveTextContent('“Still to buy” may be too high');
+        expect(
+          screen.getByTestId('haul-carrier-link-F1000001'),
+        ).toHaveTextContent('Last list 14 minutes ago.');
+        await fireEvent.click(
+          screen.getByRole('button', { name: 'Sign in again' }),
+        );
+        expect(go).toHaveBeenCalledWith(
+          '/api/v1/auth/frontier/login?return_to=%2Fbuild%2Fhaul%3Fcarrier%3Dopen',
+        );
+        cleanup();
+      }
+    });
+
+    it('offers one Sign in again button, not two, when another commander has no link either', async () => {
+      commanders(['Test Commander One', 'Test Commander Two']);
+      vi.mocked(api.getCarrierLink).mockResolvedValue(
+        answer({
+          ...stale,
+          links: [
+            link({
+              commander_name: 'Test Commander One',
+              last_problem: 'list_refused',
+            }),
+          ],
+        }),
+      );
+      show();
+      await screen.findByTestId('haul-carrier-link-fresh');
+      expect(
+        screen.getAllByRole('button', { name: 'Sign in again' }),
+      ).toHaveLength(1);
+    });
+
     it("asks as it always did when the login's commanders are not known", async () => {
       commanders(undefined);
       vi.mocked(api.getCarrierLink).mockResolvedValue(

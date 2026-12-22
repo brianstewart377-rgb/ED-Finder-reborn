@@ -189,6 +189,31 @@
   {/if}
 {/snippet}
 
+{#snippet counts()}
+  <ul class="card-counts" aria-label="Builds">
+    {#each COUNTS as [key, words] (key)}
+      <!-- With no plan, Haul knows only the sites the member has docked at:
+           none of a kind is then not known, so it is not written as 0. -->
+      {#if plan || system.counts[key]}<li data-count={key}>
+          <PlanIcon kind={key} />
+          <b>{system.counts[key]}</b>
+          {words}
+        </li>{/if}
+    {/each}
+    {#if system.counts.failed}<li data-count="failed">
+        <PlanIcon kind="BLOCKED" />
+        {system.counts.failed} failed
+      </li>{/if}
+  </ul>
+{/snippet}
+
+{#snippet changes()}
+  {#if whose || changed}<p class="card-muted card-changed">
+      {#if whose}<strong data-card-whose>{whose}</strong>{/if}
+      {#if changed}<span>Last change {changed}</span>{/if}
+    </p>{/if}
+{/snippet}
+
 <article
   class="plan-pane system-card"
   aria-labelledby={`${uid}-name`}
@@ -240,27 +265,7 @@
         <p class="card-muted" data-card-waiting>Working out the points…</p>
       {/if}
     </div>
-  {:else}
-    {@render beingBuilt(system.building, true)}
-  {/if}
-
-  <ul class="card-counts" aria-label="Builds">
-    {#each COUNTS as [key, words] (key)}
-      <!-- With no plan, Haul knows only the sites the member has docked at:
-           none of a kind is then not known, so it is not written as 0. -->
-      {#if plan || system.counts[key]}<li data-count={key}>
-          <PlanIcon kind={key} />
-          {system.counts[key]}
-          {words}
-        </li>{/if}
-    {/each}
-    {#if system.counts.failed}<li data-count="failed">
-        <PlanIcon kind="BLOCKED" />
-        {system.counts.failed} failed
-      </li>{/if}
-  </ul>
-
-  {#if plan}
+    {@render counts()}
     <div class="card-figures" aria-busy={figures.isFetching}>
       {#if points}
         <div class="card-attention" data-card-attention>
@@ -322,13 +327,20 @@
         </p>{/if}
       {@render beingBuilt(system.building, false)}
     </div>
+    {@render changes()}
   {:else}
-    <div class="card-figures" data-card-no-plan>
-      <p><strong>No plan here yet</strong></p>
-      <p class="card-muted">
-        Open it to start one, or to bring in the one you have on Raven Colonial
-        with Import from Raven.
-      </p>
+    <!-- What the page says above the cards of a system with no plan is not
+         said again on each: this one is as small as what is known of it. -->
+    <div
+      class="card-known"
+      class:counts-only={system.building.length === 0}
+      data-card-no-plan
+    >
+      {@render beingBuilt(system.building, true)}
+      {@render counts()}
+    </div>
+    <div class="card-foot">
+      {@render changes()}
       <a
         class="secondary-button card-open"
         href={resolve(`/build/plan?system=${system.id64}`)}
@@ -336,10 +348,6 @@
       >
     </div>
   {/if}
-  {#if whose || changed}<p class="card-muted card-changed">
-      {#if whose}<strong data-card-whose>{whose}</strong>{/if}
-      {#if changed}<span>Last change {changed}</span>{/if}
-    </p>{/if}
 </article>
 
 <style>
@@ -485,7 +493,42 @@
     display: grid;
     gap: 0.35rem;
   }
-  /* With no plan, what is being built is what the card is about. */
+  /* With no plan, what is being built is what the card is about: that, how
+     many there are, and the way in, in as little height as they take. */
+  .card-known {
+    --gauge-size: 4.9rem;
+    display: grid;
+    flex: 1 0 auto;
+    align-content: center;
+    gap: 0.45rem;
+  }
+  .card-counts b {
+    font-weight: inherit;
+  }
+  /* Only finished sites: how many is the figure the card is about. */
+  .counts-only .card-counts li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+  }
+  .counts-only .card-counts b {
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 2.6rem;
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: var(--number-glow);
+  }
+  .card-foot {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  .card-foot .card-changed {
+    display: grid;
+  }
   .card-building.gauges {
     display: flex;
     flex-wrap: wrap;
@@ -510,6 +553,9 @@
     gap: 0.2rem;
     margin-top: 0.4rem;
     line-height: 1.4;
+  }
+  .card-open {
+    margin-left: auto;
   }
   .card-open,
   .card-again {
