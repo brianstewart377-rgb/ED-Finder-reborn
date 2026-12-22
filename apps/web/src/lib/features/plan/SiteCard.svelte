@@ -12,7 +12,8 @@
     PlanFacilityV1,
   } from '$lib/api';
   import type { HaulSite } from '$lib/api/client';
-  import { tonnes } from '$lib/features/haul/haul';
+  import { asOf, tonnes } from '$lib/features/haul/haul';
+  import DockedBuildIt from './DockedBuildIt.svelte';
   import EconomyBar from './EconomyBar.svelte';
   import {
     economyColour,
@@ -21,7 +22,12 @@
     type EconomyWhySelection,
   } from './economy-presentation';
   import { facilityName } from './facility-names';
-  import { siteOfStep, type JoinedSites } from './haul-sites';
+  import {
+    progressText,
+    siteOfStep,
+    sitesForStep,
+    type JoinedSites,
+  } from './haul-sites';
   import { facilityLayouts, layoutChoiceWords, withLayout } from './layouts';
   import {
     facilityFitsLocation,
@@ -97,6 +103,9 @@
     oneconomywhy,
     realSites = null,
     joined = {},
+    lookingForSites = false,
+    onlink,
+    onlook,
     onoffhaul,
     onasking,
   }: {
@@ -124,6 +133,12 @@
     realSites?: readonly HaulSite[] | null;
     /** Which step the member has said each real site is. */
     joined?: JoinedSites;
+    /** While Haul is being asked again for the member's sites. */
+    lookingForSites?: boolean;
+    /** The member said a real site is this step ("Docked? Build it"). */
+    onlink?: (siteId: string, marketId: number) => void;
+    /** Ask Haul again for the member's sites. */
+    onlook?: () => void;
     /** Take a real site off the member's Haul list (it was demolished in
      * the game). Throws when the site will not. Without it, nothing is
      * asked. */
@@ -195,6 +210,37 @@
   const real = $derived(
     realSites ? siteOfStep(index, realSites, model.sites, joined) : null,
   );
+  // "Docked? Build it", at the foot of the card as on Raven Colonial: for a
+  // member, on a build not yet linked to a real site. On every planned build,
+  // which is what the member goes and places; on one already marked as being
+  // built, only when Haul has a site it could be.
+  const fitting = $derived(
+    realSites && real === null
+      ? sitesForStep(site, realSites, model.sites, joined).fits.length
+      : 0,
+  );
+  const canLink = $derived(
+    realSites !== null &&
+      onlink !== undefined &&
+      real === null &&
+      (site.status === 'planned' ||
+        (site.status === 'building' && fitting > 0)),
+  );
+  let docking = $state(false);
+  let dockedButton = $state<HTMLButtonElement>();
+  let heading = $state<HTMLElement>();
+  async function openDocked(): Promise<void> {
+    docking = true;
+    await tick();
+    element
+      ?.querySelector('[data-testid="plan-docked-box"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }
+  async function closeDocked(): Promise<void> {
+    docking = false;
+    await tick();
+    dockedButton?.focus();
+  }
   // The real site, still being built, of a step the member has just set to
   // demolished: they are asked, under Status, whether to take it off Haul.
   // It is kept here because a demolished step is no longer matched to it.
@@ -448,7 +494,12 @@
         aria-label="Close site card"
         onclick={onclose}>{PLAN_WORDS.close}</button
       >{/if}
-    <h2 id={`${id}-title`} class="site-card-title" tabindex="-1">
+    <h2
+      bind:this={heading}
+      id={`${id}-title`}
+      class="site-card-title"
+      tabindex="-1"
+    >
       <span class="plan-sr-only">Selected site:</span>
       {title}
     </h2>
@@ -598,6 +649,15 @@
         onclose={() => void stopAsking()}
       />
     {/if}
+    {#if real}<p
+        class="site-card-real"
+        title="This build follows that site. To unlink it, open Your sites."
+        data-testid="plan-card-real-site"
+      >
+        <span class="site-card-label">In game</span>
+        <strong>{real.site_name ?? 'A site not named yet'}</strong>
+        <span>{progressText(real)}, {asOf(real.read_at)}</span>
+      </p>{/if}
     {#if locks}<p id={`${id}-protection`} class="plan-muted">
         {PRIMARY_PORT_PROTECTION}
       </p>{/if}
@@ -865,12 +925,45 @@
     </section>
   {/if}
 
-  {#if !locks}
+  {#if !locks || canLink}
     <div class="site-card-foot">
-      <button type="button" class="site-card-remove" onclick={remove}
-        >{PLAN_WORDS.removeBuild}</button
-      >
+      {#if canLink}<button
+          bind:this={dockedButton}
+          type="button"
+          class="site-card-docked"
+          aria-expanded={docking}
+          title={fitting > 0
+            ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this build?'
+            : 'Placed this build in the game and docked at it? Link the real site to it'}
+          onclick={() => void (docking ? closeDocked() : openDocked())}
+          data-testid={`plan-docked-${site.site_id}`}>Docked? Build it</button
+        >{/if}
+      {#if !locks}<button
+          type="button"
+          class="site-card-remove"
+          onclick={remove}>{PLAN_WORDS.removeBuild}</button
+        >{/if}
     </div>
+  {/if}
+  {#if docking && canLink && realSites}
+    <DockedBuildIt
+      step={site}
+      {index}
+      label={title}
+      sites={realSites}
+      planSites={model.sites}
+      {joined}
+      looking={lookingForSites}
+      onlink={(found, patch) => {
+        onlink?.(site.site_id, found.market_id);
+        if (Object.keys(patch).length > 0) onupdate(site.site_id, patch);
+        docking = false;
+        // The button has gone: the hand goes to the card's name.
+        void tick().then(() => heading?.focus({ preventScroll: true }));
+      }}
+      {onlook}
+      onclose={() => void closeDocked()}
+    />
   {/if}
 </section>
 
@@ -1147,11 +1240,24 @@
     padding: 0.2rem 0.5rem;
     text-align: left;
   }
+  .site-card-real {
+    display: grid;
+    gap: 0.1rem;
+  }
   .site-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem;
     padding-top: 0.5rem;
     border-top: 1px solid var(--line);
   }
+  .site-card-docked {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .site-card-remove {
+    margin-left: auto;
     color: var(--danger);
   }
 </style>

@@ -15,12 +15,10 @@
     orderBlocked,
     type CheckPlan,
   } from './auto-order';
-  import DockedBuildIt from './DockedBuildIt.svelte';
   import {
     planStep,
     progressText,
     siteOfStep,
-    sitesForStep,
     type JoinedSites,
   } from './haul-sites';
   import {
@@ -71,14 +69,10 @@
     onfilter,
     onselectsite,
     onmoveto,
-    onupdate,
     hidden = false,
     onclose,
     realSites = null,
     joined = {},
-    lookingForSites = false,
-    onlink,
-    onlook,
     askingOffHaul = null,
     checkPlan,
     onrearrange,
@@ -100,21 +94,15 @@
     onselectsite: (id: string) => void;
     /** Moves a planned step to the place `toIndex`; false when it could not. */
     onmoveto: (id: string, toIndex: number) => boolean;
-    /** What "Docked? Build it" changes on the step it links. */
-    onupdate: (id: string, patch: Partial<PlannerSite>) => void;
     hidden?: boolean;
     onclose?: () => void;
     /** The member's real construction sites in this system, from Haul; null
-     * for a visitor, and until they are known. With them, a step shows the
-     * real site it is, or "Docked? Build it" to say which one it is. */
+     * for a visitor, and until they are known. With them, a step shows how
+     * far along the real site it is has got. Which site a step is, is said
+     * on its card ("Docked? Build it"). */
     realSites?: readonly HaulSite[] | null;
     /** Which step the member has said each real site is. */
     joined?: JoinedSites;
-    lookingForSites?: boolean;
-    /** The member said a real site is this step. */
-    onlink?: (siteId: string, marketId: number) => void;
-    /** Ask the site again for the member's sites. */
-    onlook?: () => void;
     /** The real site the site card is asking about taking off Haul, under a
      * step just set to demolished: not listed meanwhile as a site not in
      * the plan. */
@@ -125,14 +113,6 @@
     /** Keeps the plan in its new order, as one change that Undo puts back. */
     onrearrange?: (next: PlannerModel) => void;
   } = $props();
-  // The step whose "Docked? Build it" box is open.
-  let asking = $state<string | null>(null);
-
-  async function stopAsking(siteId: string): Promise<void> {
-    asking = null;
-    await tick();
-    document.getElementById(`plan-docked-${siteId}`)?.focus();
-  }
   // The sites being built here that are no step of the plan yet: what the
   // member has placed in the game and not yet said which step it is.
   const unplanned = $derived(
@@ -665,7 +645,7 @@
       down arrow, Home or End. A build's name opens its card, to see or change
       it.
     </p>{/if}
-  {#if unplanned.length > 0 && onlink}
+  {#if unplanned.length > 0}
     <p class="docked-notice" role="status" data-testid="plan-docked-notice">
       {unplanned.length === 1
         ? 'Haul has read a construction site of yours here that is not in the plan yet:'
@@ -674,7 +654,8 @@
         >{unplanned
           .map((site) => site.site_name ?? 'a site not named yet')
           .join(', ')}</strong
-      >. On the step it is, press “Docked? Build it”.
+      >. Press the name of the build it is, then “Docked? Build it” at the foot
+      of its card.
     </p>
   {/if}
   <p class="plan-sr-only" aria-live="polite" aria-atomic="true">{moved}</p>
@@ -707,19 +688,6 @@
             joined,
           )
         : null}
-      {@const fitting =
-        realSites && real === null
-          ? sitesForStep(site, realSites, model.sites, joined).fits.length
-          : 0}
-      {@const canLink =
-        realSites !== null &&
-        onlink !== undefined &&
-        real === null &&
-        // On every planned step: that is what the member goes and places.
-        // On a step already marked as being built, only when Haul has a
-        // site it could be, so the rows stay quiet.
-        (site.status === 'planned' ||
-          (site.status === 'building' && fitting > 0))}
       <li
         value={index + 1}
         class="build-step compact-step"
@@ -887,50 +855,16 @@
               {/if}
             </span>
           {/if}
-          <!-- At the row's end, quiet: the real site this step is, or, for a
-               member, "Docked? Build it" to say which one it is. -->
+          <!-- At the row's end, quiet: how far along the real site this
+               step is has got. -->
           <span class="step-end">
             {#if real}<span
                 class="plan-chip real-site"
                 title={`${real.site_name ?? 'A site not named yet'}: ${progressText(real)}, ${asOf(real.read_at)}. This step follows that site. To unlink it, open Your sites.`}
                 data-testid={`plan-real-site-${site.site_id}`}
                 >{inGame(real)}</span
-              >{:else if canLink}<button
-                type="button"
-                class="docked-open"
-                id={`plan-docked-${site.site_id}`}
-                aria-expanded={asking === site.site_id}
-                aria-label={`Docked? Build it: ${name(site)}`}
-                title={fitting > 0
-                  ? 'Haul has read a construction site of yours here that is not in the plan yet. Is it this step?'
-                  : 'Placed this step in the game and docked at it? Link the real site to this step'}
-                onclick={() =>
-                  asking === site.site_id
-                    ? void stopAsking(site.site_id)
-                    : (asking = site.site_id)}
-                data-testid={`plan-docked-${site.site_id}`}
-                >Docked? Build it</button
               >{/if}
           </span>
-          {#if asking === site.site_id && canLink && realSites}
-            <DockedBuildIt
-              step={site}
-              {index}
-              label={name(site)}
-              sites={realSites}
-              planSites={model.sites}
-              {joined}
-              looking={lookingForSites}
-              onlink={(found, patch) => {
-                onlink?.(site.site_id, found.market_id);
-                if (Object.keys(patch).length > 0)
-                  onupdate(site.site_id, patch);
-                asking = null;
-              }}
-              {onlook}
-              onclose={() => void stopAsking(site.site_id)}
-            />
-          {/if}
         </div>
       </li>
     {/each}
@@ -973,7 +907,7 @@
     --points: calc(2 * var(--change) + 2 * var(--cell) + 0.75rem);
     --end: 6.5rem;
     /* Handle, #, state, the build, "+1 T3 when finished", the result, the
-       four figures, and the row's end ("Docked? Build it"). The columns
+       four figures, and the row's end ("In game: 62%"). The columns
        right of the build have fixed widths, so the figures line up down
        the list whatever is before them. */
     --order-columns: var(--grip) 1.5rem 1rem minmax(0, 1fr) auto 6rem
@@ -1231,28 +1165,6 @@
     gap: 0.25rem;
     justify-self: start;
   }
-  /* "Docked? Build it": a small link at the row's end, not a button among
-     the figures. */
-  .docked-open {
-    box-sizing: border-box;
-    min-height: 1.5rem;
-    border: 0;
-    background: transparent;
-    padding: 0 0.15rem;
-    color: var(--text-muted);
-    font-size: inherit;
-    line-height: 1.25;
-    text-decoration: underline;
-    text-decoration-color: var(--line-strong);
-    text-underline-offset: 2px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .docked-open:hover,
-  .docked-open[aria-expanded='true'] {
-    color: var(--accent);
-    text-decoration-color: currentColor;
-  }
   .docked-notice {
     margin: 0.35rem 0 0;
     padding: 0.4rem 0.6rem;
@@ -1366,9 +1278,6 @@
     }
     .step-end {
       margin-left: auto;
-    }
-    .step-detail-row > :global(.docked-box) {
-      flex-basis: 100%;
     }
     .build-order-total {
       justify-content: flex-start;

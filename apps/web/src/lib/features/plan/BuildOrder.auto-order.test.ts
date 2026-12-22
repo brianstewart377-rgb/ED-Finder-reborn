@@ -134,7 +134,6 @@ describe('Put in a buildable order', () => {
       onfilter: vi.fn(),
       onselectsite: vi.fn(),
       onmoveto: vi.fn(() => true),
-      onupdate: vi.fn(),
       checkPlan: lpCheck,
       onrearrange: vi.fn(),
     });
@@ -164,7 +163,6 @@ describe('Put in a buildable order', () => {
       onfilter: vi.fn(),
       onselectsite: vi.fn(),
       onmoveto: vi.fn(() => true),
-      onupdate: vi.fn(),
     });
     expect(
       screen.queryByRole('button', { name: 'Put in a buildable order' }),

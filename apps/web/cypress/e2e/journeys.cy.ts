@@ -1382,7 +1382,7 @@ describe('What a member does on the Plan page', () => {
     );
   });
 
-  it('plans a port, places it in the game, and says on the step which site it is with "Docked? Build it"', () => {
+  it('plans a port, places it in the game, and says on its card which site it is with "Docked? Build it"', () => {
     cy.fixture('journeys/haul/haul.json').then((answer) => {
       const [build] = answer.builds;
       aMemberOpensThePlan(() => [inThisSystem(build)]);
@@ -1394,28 +1394,41 @@ describe('What a member does on the Plan page', () => {
       cy.get('[data-testid=plan-docked-notice]')
         .should('be.visible')
         .and('contain.text', build.site_name);
-      // The step has the link at its row's end, in the window.
       cy.get('.build-step').should('have.length', 1);
       cy.get('.build-step .step-state').should('contain.text', 'Planned');
-      cy.get('.build-step .step-end button.docked-open')
-        .should('be.visible')
-        .and('have.text', 'Docked? Build it');
-      // The build order, with its quiet link, is one everyone can use.
+      // The row has only its handle and its name to press: the button is on
+      // the build's card, which its name opens.
+      cy.get('.build-step').contains('Docked? Build it').should('not.exist');
       cy.injectAxe();
       cy.checkA11y();
-      cy.get('.build-step .step-end button.docked-open').click();
-      // It asks under the step, with the site chosen and in hand.
-      cy.get('.build-step [data-testid=plan-docked-box]')
-        .should('be.visible')
-        .and('contain.text', build.site_name);
-      cy.get(`[data-testid=plan-docked-site-${build.market_id}]`)
-        .should('be.checked')
-        .and('have.focus');
+      cy.get('.build-step [data-step-open]').click();
+      cy.get('[data-plan-site-card]').within(() => {
+        // At the foot of the card.
+        cy.contains('button', 'Docked? Build it')
+          .scrollIntoView()
+          .should('be.visible')
+          .click();
+        // It asks on the card, with the site chosen and in hand.
+        cy.get('[data-testid=plan-docked-box]')
+          .should('be.visible')
+          .and('contain.text', build.site_name);
+        cy.get(`[data-testid=plan-docked-site-${build.market_id}]`)
+          .should('be.checked')
+          .and('have.focus');
+      });
+      cy.checkA11y();
       cy.get('[data-testid=plan-docked-yes]').click();
 
-      // The step is that site now: being built, with the game's name and
+      // The build is that site now: being built, with the game's name and
       // how far along it is. The button and the notice have gone.
       cy.get('[data-testid=plan-docked-box]').should('not.exist');
+      cy.get('[data-plan-site-card]').within(() => {
+        cy.get('h2').should('contain.text', build.site_name);
+        cy.get('[data-testid=plan-card-real-site]')
+          .scrollIntoView()
+          .should('be.visible')
+          .and('contain.text', '24% done');
+      });
       cy.get('.build-step .step-state').should('contain.text', 'Being built');
       cy.get('.build-step h3').should('have.text', build.site_name);
       cy.get('.build-step [data-testid^=plan-real-site-]')
@@ -1455,7 +1468,9 @@ describe('What a member does on the Plan page', () => {
       planInOrbit('orbital_outpost_civilian');
       cy.get('[role=tab][aria-controls=plan-build-order]').click();
       cy.get('.build-step').should('have.length', 2);
-      cy.get('.build-step').eq(1).find('.step-end button.docked-open').click();
+      // Its card, which its name in Build order opens, says which site it is.
+      cy.get('.build-step').eq(1).find('[data-step-open]').click();
+      cy.contains('[data-plan-site-card] button', 'Docked? Build it').click();
       cy.get('[data-testid=plan-docked-yes]').click();
       cy.get('.build-step')
         .eq(1)
@@ -1463,8 +1478,7 @@ describe('What a member does on the Plan page', () => {
         .should('be.visible');
 
       // The site was demolished in the game: the member says so on the
-      // step's card, which its name in Build order opens.
-      cy.get('.build-step').eq(1).find('[data-step-open]').click();
+      // same card, which is still open.
       cy.get('[data-plan-site-card]')
         .should('be.visible')
         .within(() => {

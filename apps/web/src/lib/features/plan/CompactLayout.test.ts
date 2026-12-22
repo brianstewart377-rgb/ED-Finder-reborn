@@ -34,7 +34,6 @@ function renderOrder(fixture: Fixture) {
     onfilter: vi.fn(),
     onselectsite: vi.fn(),
     onmoveto: vi.fn(() => true),
-    onupdate: vi.fn(),
   });
 }
 

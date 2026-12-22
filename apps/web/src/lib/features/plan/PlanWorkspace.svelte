@@ -136,7 +136,7 @@
   }));
   // The member's real construction sites, from Haul: the same question "Your
   // sites" asks, so it is asked once. The build order shows each step's real
-  // site, and "Docked? Build it" on a step says which site it is.
+  // site, and "Docked? Build it" on its card says which site it is.
   const haulSites = createQuery(() => ({
     queryKey: HAUL_SITES_KEY,
     queryFn: ({ signal }) => getHaulSites(signal),
@@ -1548,6 +1548,9 @@
         oneconomywhy={showEconomyWhy}
         {realSites}
         joined={siteLinks.joined}
+        lookingForSites={haulSites.isFetching}
+        onlink={(id, marketId) => linkSite(marketId, id)}
+        onlook={() => void haulSites.refetch()}
         onoffhaul={takeOffHaul}
         onasking={(marketId) => (askingOffHaul = marketId)}
       />
@@ -2083,13 +2086,8 @@
           void (cardSite === id ? closeCard() : goToSite(id))}
         onmoveto={(id, toIndex) =>
           change((current) => moveSiteTo(current, id, toIndex))}
-        onupdate={(id, patch) =>
-          change((current) => updateSite(current, id, patch))}
         {realSites}
         joined={siteLinks.joined}
-        lookingForSites={haulSites.isFetching}
-        onlink={(id, marketId) => linkSite(marketId, id)}
-        onlook={() => void haulSites.refetch()}
         {askingOffHaul}
         checkPlan={async (next, signal) => {
           if (!bodies.data) throw new Error('The bodies are not loaded.');

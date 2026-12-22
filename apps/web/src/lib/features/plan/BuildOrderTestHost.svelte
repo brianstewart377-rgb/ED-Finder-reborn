@@ -57,6 +57,5 @@
     onmoved(id, toIndex, model);
     return true;
   }}
-  onupdate={() => {}}
 />
 <p data-testid="card-open">{cardSite ?? 'none'}</p>
