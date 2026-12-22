@@ -35,6 +35,8 @@ export type Colony = Readonly<{
   finished: number;
   /** Tonnes still to deliver to the builds under way. */
   left: number;
+  /** Which of the member's commanders', when they have more than one. */
+  whose?: string | null;
 }>;
 
 /** A system with a plan kept in this browser, and its builds planned. */
@@ -102,7 +104,7 @@ const NOT_IN_JOURNALS_COLOUR: Rgb = [233, 196, 106];
 
 /** What the colonies' figures cannot say, for the page to say. */
 export const COLONIES_LIMITS =
-  'All the commanders on your account are shown together. A claim you gave up stays in the list. A build counts as finished once you have docked there afterwards.';
+  'A claim you gave up stays in the list. A build counts as finished once you have docked there afterwards.';
 
 const count = (value: number) => value.toLocaleString('en-GB');
 const several = (value: number, one: string, more: string) =>
@@ -158,6 +160,7 @@ export function coloniesInWords(colonies: readonly Colony[]): string {
 /** A colony's line in the list, under its name. */
 export function colonyNote(colony: Colony): string {
   return inARow([
+    colony.whose ?? null,
     colony.claimedAt && `Claimed ${day(colony.claimedAt)}`,
     colony.building ? `${count(colony.building)} being built` : null,
     colony.finished ? `${count(colony.finished)} finished` : null,

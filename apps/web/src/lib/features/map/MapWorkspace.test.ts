@@ -1373,6 +1373,53 @@ describe('My colonies on the map', () => {
     );
   });
 
+  it('shows one commander’s alone, on the map and in the list, and says what it leaves out', async () => {
+    aMember();
+    const ONE = { journal_fid: 'F1000011', commander_name: 'Test One' };
+    const TWO = { journal_fid: 'F1000013', commander_name: 'Test Two' };
+    const BARNARD_COLONY = {
+      ...ALPHA_COLONY,
+      system_id64: BARNARD.id64,
+      system_name: BARNARD.name,
+      place: at4(BARNARD),
+    };
+    vi.mocked(api.getHaulColonies).mockResolvedValue(
+      colonies({
+        colonies: [
+          { ...ALPHA_COLONY, journal_fids: [ONE.journal_fid] },
+          { ...BARNARD_COLONY, journal_fids: [] },
+        ],
+        my_commanders: [ONE, TWO],
+      }),
+    );
+    open('/map');
+    const map = await theMap();
+    await waitFor(() => expect(listed('colonies')).toHaveLength(2));
+    expect(listed('colonies')[0]).toHaveTextContent(
+      'Test One · Claimed 14 Nov 2026',
+    );
+    const pick = (name: string) =>
+      fireEvent.click(within(tools()).getByRole('button', { name }));
+    await pick('Test One');
+    await waitFor(() =>
+      expect(map.namesIn('My colonies')).toEqual(['Alpha Centauri']),
+    );
+    expect(listed('colonies')).toHaveLength(1);
+    expect(status('colonies')).toHaveTextContent('1 system · 2 being built');
+    expect(
+      document.querySelector('[data-map-whose-not-known]'),
+    ).toHaveTextContent('1 system is only under All');
+    expect((await axe.run(tools())).violations).toEqual([]);
+    await pick('Test Two');
+    await waitFor(() => expect(map.namesIn('My colonies')).toEqual([]));
+    expect(status('colonies')).toHaveTextContent(
+      "None of your colonies is Test Two's.",
+    );
+    await pick('All');
+    await waitFor(() => expect(listed('colonies')).toHaveLength(2));
+    expect(document.querySelector('[data-map-whose-not-known]')).toBeNull();
+  });
+
   it('says so when they could not be read, and tries again when asked', async () => {
     aMember();
     vi.mocked(api.getHaulColonies).mockRejectedValueOnce(new Error('offline'));

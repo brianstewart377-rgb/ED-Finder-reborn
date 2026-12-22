@@ -1998,6 +1998,10 @@ export type HaulAnswer = {
      * Commanders
      */
     commanders?: Array<HaulCommanderHold>;
+    /**
+     * My Commanders
+     */
+    my_commanders?: Array<HaulCommander>;
 };
 
 /**
@@ -2033,6 +2037,10 @@ export type HaulBuild = {
      */
     progress: number;
     needs: HaulTable;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
 };
 
 /**
@@ -2076,6 +2084,22 @@ export type HaulCarrier = {
 };
 
 /**
+ * HaulClaim
+ *
+ * A system the member has claimed, and which of their commanders did.
+ */
+export type HaulClaim = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
+};
+
+/**
  * HaulColoniesAnswer
  */
 export type HaulColoniesAnswer = {
@@ -2091,6 +2115,10 @@ export type HaulColoniesAnswer = {
      * Planned
      */
     planned: Array<PlannedSystem>;
+    /**
+     * My Commanders
+     */
+    my_commanders?: Array<HaulCommander>;
 };
 
 /**
@@ -2122,6 +2150,26 @@ export type HaulColony = {
      * Left T
      */
     left_t: number;
+    /**
+     * Journal Fids
+     */
+    journal_fids?: Array<string>;
+};
+
+/**
+ * HaulCommander
+ *
+ * One of the member's own commanders, to choose whose builds are shown.
+ */
+export type HaulCommander = {
+    /**
+     * Journal Fid
+     */
+    journal_fid: string;
+    /**
+     * Commander Name
+     */
+    commander_name: string;
 };
 
 /**
@@ -2415,6 +2463,10 @@ export type HaulSite = {
      * Left T
      */
     left_t: number;
+    /**
+     * Journal Fid
+     */
+    journal_fid?: string | null;
 };
 
 /**
@@ -2425,6 +2477,14 @@ export type HaulSitesAnswer = {
      * Sites
      */
     sites: Array<HaulSite>;
+    /**
+     * Claims
+     */
+    claims?: Array<HaulClaim>;
+    /**
+     * My Commanders
+     */
+    my_commanders?: Array<HaulCommander>;
 };
 
 /**

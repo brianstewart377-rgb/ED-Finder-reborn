@@ -93,8 +93,8 @@ def session(connection, scenario):
     return asyncio.run(run())
 
 
-async def send(client, key, events, docked=None):
-    body = {"fid": MY_FID, "plugin_version": "0.1.0", "events": events}
+async def send(client, key, events, docked=None, fid=MY_FID):
+    body = {"fid": fid, "plugin_version": "0.1.0", "events": events}
     if docked is not None:
         body["docked"] = docked
     answer = await client.post(ADDRESS, json=body, headers={"Authorization": "Bearer %s" % key})
@@ -817,7 +817,8 @@ def test_plan_is_given_only_the_members_own_sites(database):
         return (await all_sites(client, "mine")).json(), (await all_sites(client, "theirs")).json()
 
     mine, theirs = session(database, scenario)
-    assert mine == {"sites": []}
+    assert mine == {"sites": [], "claims": [], "my_commanders": [
+        {"journal_fid": MY_FID, "commander_name": "Verified commander " + MY_FID}]}
     assert [(found["market_id"], found["state"]) for found in theirs["sites"]] == [(first["MarketID"], "building")]
 
 

@@ -55,6 +55,15 @@ first in the Summary, the key and every other panel slide in from the side
   first change to a package, two numbers, kept as a patch
   (`apps/web/patches/README.md`). Where the map cannot start, the page now says
   what to try.
+- **Whose each colony is (22 December, migration `044`).** With two or more
+  commanders on an account, a switch (All, or one of them) on the Build cards,
+  Haul's list and the map's My colonies. A system belongs to who claimed it,
+  whoever hauls there. The switch never changes what is counted for buying.
+- **Plan, Rows | Columns** (22 December): Bodies as bands across the page, or
+  as cards read down columns. Every build's plate is one size.
+- **Notes and bookmarks (22 December, migration `045`).** On a system's page,
+  kept on the account. Saved systems on Find is the one list; a bookmark takes
+  the place of Pin and Watch for members.
 
 ## Now: the ratings rebuild
 
@@ -1120,7 +1129,9 @@ agreed to its tables, and to making it a tab of its own, on 22 December.
   is off to start with), the Exobiology page starts from where the member is.
   The site keeps the latest system for each commander and nothing older, for
   the member alone, and forgets it when the box is unticked.
-- **5. Still to come:** the next target, with a Copy button, in the plugin.
+- **5. The next target in the plugin (0.7.0, 22 December, built).** EDMC's
+  window shows the next target, with Copy name and Skip. It is off to start
+  with.
 
 ## The member's own journals (what EDSM does, for colonising and exobiology)
 
@@ -1144,16 +1155,19 @@ and exobiology, so that the site is a one-stop shop. In this order:
   the samples on board, and income by month, from the uploaded journals. A
   planet already sampled is left off the target list. What a scan pays is an
   estimate, and what a death takes is what players report.
-- **5. The flight log.** The sending is built (22 December, plugin 0.6.0):
+- **5. The flight log (22 December, built).** The sending (plugin 0.6.0):
   a tick-box, "Send my exploration to ED-Finder", off until the member ticks
   it. It sends jumps, scans, mapping, samples, and sales of both, about every
   two minutes, to `POST /api/v1/plugin/journal`, and a line that comes from an
   upload too counts once. No table changed: the row of a file the plugin is
-  following is brought up to date as the game writes more of it. Not sent, as
-  the owner has not agreed to them: landings, codex entries and deaths. To
-  come: the log itself, a list beside the map, a day at a time.
-- **6. Notes, where my carriers are, and named trips.** Each needs a table, so
-  the owner's agreement first.
+  following is brought up to date as the game writes more of it. Plugin 0.7.0
+  also sends deaths, once the member has said yes to that. Not sent, as the
+  owner has not agreed to them: landings and codex entries. The log itself
+  (#361) is beside the map, a day at a time, with the route drawn. It needed
+  no table.
+- **6. Notes (22 December, built, migration `045`); where my carriers are, and
+  named trips, to come.** Each of those needs a table, so the owner's agreement
+  first.
 
 ## Next, in this order
 

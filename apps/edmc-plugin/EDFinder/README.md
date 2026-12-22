@@ -157,7 +157,8 @@ window shows the site of the game EDMC follows.
 Only the journal events ED-Finder's Haul page uses: the colonisation events,
 docking, your ship's cargo and loadout, carrier transfers and carrier and
 market trades, and your commander's Frontier ID, so ED-Finder can check the
-commander is linked to your account. From the game's Commander and LoadGame
+commander is linked to your account, and show whose each colony is if you play
+two. From the game's Commander and LoadGame
 events only the time and the Frontier ID are sent, not your credits, ship or
 name. At the start of a session it sends whether you are docked, and where if you
 are. A docking names the station and its system: Haul needs that to know which

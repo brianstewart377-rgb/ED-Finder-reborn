@@ -34,6 +34,7 @@ export const PERSISTENCE_KEYS = {
   planCopies: 'ed-finder:plan-copies:v1',
   look: 'ed-finder:look:v1',
   broughtOver: 'ed-finder:brought-over:v1',
+  commanderShown: 'ed-finder:commander-shown:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -64,6 +65,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planCopies,
   PERSISTENCE_KEYS.look,
   PERSISTENCE_KEYS.broughtOver,
+  PERSISTENCE_KEYS.commanderShown,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1217,6 +1219,10 @@ export type Look = 'steel' | 'hud';
 export const lookCodec = rawStringCodec(
   (value) => value === 'steel' || value === 'hud',
 ) as Codec<Look>;
+/** Whose systems to show: "all", or one commander by their Frontier ID. */
+export const commanderShownCodec = rawStringCodec(
+  (value) => value === 'all' || /^F[0-9]{1,20}$/.test(value),
+);
 /** Plan's System layout shown as cards for the bodies, as planets on a
  * line, or as a table of builds. */
 export const planSystemViewCodec = rawStringCodec(

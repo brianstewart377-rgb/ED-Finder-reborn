@@ -21,7 +21,7 @@ from edfinder_api.haul.builds import Site
 from edfinder_api.haul.colonies import colonies_from
 from tests.test_haul_claims import CLAIM, CLAIMED, claim_at, claimed, two_builds  # noqa: F401
 from tests.test_haul_page import database, left_of, send, session  # noqa: F401
-from tests.test_plugin_events import depot_lists, events_database, the_site  # noqa: F401
+from tests.test_plugin_events import MY_FID, THEIR_FID, depot_lists, events_database, the_site  # noqa: F401
 
 COLONIES = "/api/v1/haul/colonies"
 DAY = datetime(2026, 12, 1, tzinfo=timezone.utc)
@@ -30,12 +30,12 @@ DAY = datetime(2026, 12, 1, tzinfo=timezone.utc)
 # -- the counting, with no database ---------------------------------------------------------
 
 
-def claim(system: int, name: str = "A claimed system", at: datetime = DAY) -> dict:
-    return {"system_id64": system, "system_name": name, "claimed_at": at}
+def claim(system: int, name: str = "A claimed system", at: datetime = DAY, by: str | None = None) -> dict:
+    return {"system_id64": system, "system_name": name, "claimed_at": at, "journal_fid": by}
 
 
-def site(system: int | None, state: str, left_t: int = 0) -> Site:
-    return Site(1, DAY, system, None, None, None, 0.5, state, left_t)
+def site(system: int | None, state: str, left_t: int = 0, by: str | None = None) -> Site:
+    return Site(1, DAY, system, None, None, None, 0.5, state, left_t, by)
 
 
 def test_several_sites_in_one_system_are_one_colony():
@@ -59,6 +59,17 @@ def test_the_one_with_most_to_deliver_comes_first_then_the_newest_claim():
     later = datetime(2026, 12, 5, tzinfo=timezone.utc)
     found = colonies_from([claim(1), claim(2, at=later), claim(3)], [site(3, "building", 5)])
     assert [one.system_id64 for one in found] == [3, 2, 1]
+
+
+def test_a_claimed_colony_is_the_claimers_whoever_docks_there():
+    found = colonies_from([claim(7, by="F1"), claim(8)], [site(7, "building", 5, by="F2"), site(8, "building", 1, by="F2")])
+    assert {one.system_id64: one.journal_fids for one in found} == {7: ["F1"], 8: []}
+
+
+def test_with_no_claim_known_a_colony_is_listed_under_everyone_who_docked_there():
+    (one,) = colonies_from([], [site(7, "building", by="F2"), site(7, "building", by="F1"),
+                                site(7, "complete", by="F2"), site(7, "building")])
+    assert one.journal_fids == ["F2", "F1"]
 
 
 # -- through the address --------------------------------------------------------------------
@@ -86,9 +97,12 @@ def test_a_member_sees_their_own_colonies_and_nobody_elses(claimed):  # noqa: F8
     assert mine == {"claims_known": True, "planned": [], "colonies": [{
         # The twelve systems of the test's galaxy do not hold this one.
         "system_id64": str(CLAIMED), "system_name": CLAIM["StarSystem"], "place": None,
-        "claimed_at": "2026-11-14T01:51:22Z", "building": 1, "complete": 0, "left_t": left}]}
+        "claimed_at": "2026-11-14T01:51:22Z", "building": 1, "complete": 0, "left_t": left,
+        "journal_fids": [MY_FID]}], "my_commanders": [
+            {"journal_fid": MY_FID, "commander_name": "Verified commander " + MY_FID}]}
     assert left > 0
-    assert theirs == {"claims_known": False, "planned": [], "colonies": []}
+    assert theirs == {"claims_known": False, "planned": [], "colonies": [], "my_commanders": [
+        {"journal_fid": THEIR_FID, "commander_name": "Verified commander " + THEIR_FID}]}
 
 
 def test_with_no_claim_known_every_system_docked_in_is_listed_and_the_page_is_told(claimed):  # noqa: F811

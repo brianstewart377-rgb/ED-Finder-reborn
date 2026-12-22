@@ -6,6 +6,7 @@ import {
   createPersistedStore,
   densityCodec,
   planChartsCodec,
+  commanderShownCodec,
   planFavouritesCodec,
   planCopiesCodec,
   planTilingCodec,
@@ -215,6 +216,14 @@ export const look = createPersistedStore<Look>({
   key: PERSISTENCE_KEYS.look,
   initial: () => 'steel',
   codec: lookCodec,
+  crossTab: CROSS_TAB,
+});
+/** Whose systems the Build cards, Haul and the map's colonies show, for a
+ * member with more than one commander: one choice for all three. */
+export const commanderShown = createPersistedStore({
+  key: PERSISTENCE_KEYS.commanderShown,
+  initial: () => 'all',
+  codec: commanderShownCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

@@ -28,6 +28,8 @@
     mapOpened,
   } from '$lib/features/explore/kept-results';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
+  import { notKnownText } from '$lib/features/build/commanders';
   import {
     aimAtAll,
     dayInWords,
@@ -494,6 +496,11 @@
         {#snippet status(layer: MapLayerId, words: string)}
           {#if layer === 'colonies' || layer === 'planned'}
             {#if on[layer]}
+              {#if layer === 'colonies' && myColonies.commanders.length > 1}
+                <div class="whose">
+                  <CommanderSwitch commanders={myColonies.commanders} />
+                </div>
+              {/if}
               <p class="layer-status" role="status" data-map-status={layer}>
                 {#if myColonies.state === 'error'}
                   {myColonies.notReady
@@ -502,6 +509,8 @@
                   {@render retry(myColonies.retry)}
                 {:else if myColonies.state === 'loading'}
                   Reading your colonies…
+                {:else if layer === 'colonies' && myColonies.picked && myColonies.every?.length && !mapData.colonies?.length}
+                  None of your colonies is {myColonies.picked.commander_name}'s.
                 {:else if layer === 'colonies' && !mapData.colonies?.length}
                   None known yet. In EDMC, press Send past journals in the
                   ED-Finder plugin once.
@@ -512,6 +521,11 @@
                   · <Term label="Good to know" help={COLONIES_LIMITS} />
                 {/if}
               </p>
+              {#if layer === 'colonies' && myColonies.notKnown > 0}
+                <p class="layer-status take-care" data-map-whose-not-known>
+                  {notKnownText(myColonies.notKnown)}
+                </p>
+              {/if}
               {#if layer === 'colonies' && !myColonies.claimsKnown && mapData.colonies?.length}
                 <p class="layer-status take-care" data-map-claims-unknown>
                   This may include other commanders’ systems. To fix it, press
@@ -705,7 +719,7 @@
                 from={measuredFrom}
                 facts={cardFacts}
                 search={kept?.search ?? null}
-                haul={mapData.colonies?.some(
+                haul={myColonies.every?.some(
                   (one) => one.id64 === pickedSystem.id64 && one.building > 0,
                 )}
                 note={myNotes.of(pickedSystem.id64)}
@@ -810,6 +824,9 @@
   .camera button:disabled {
     opacity: 0.55;
     cursor: not-allowed;
+  }
+  .whose {
+    margin: 0.35rem 0;
   }
   .layer-status {
     min-height: 0;

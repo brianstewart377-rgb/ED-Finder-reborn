@@ -34,11 +34,14 @@
     system,
     favourite,
     onfavourite,
+    whose = null,
     ready = true,
   }: {
     system: SystemOverview;
     favourite: boolean;
     onfavourite: () => void;
+    /** Whose system it is, where the member has more than one commander. */
+    whose?: string | null;
     /** False while Haul may still move the plan's steps on: the figures are
      * asked for after that, once. */
     ready?: boolean;
@@ -333,7 +336,10 @@
       >
     </div>
   {/if}
-  {#if changed}<p class="card-muted card-changed">Last change {changed}</p>{/if}
+  {#if whose || changed}<p class="card-muted card-changed">
+      {#if whose}<strong data-card-whose>{whose}</strong>{/if}
+      {#if changed}<span>Last change {changed}</span>{/if}
+    </p>{/if}
 </article>
 
 <style>
@@ -512,6 +518,10 @@
     padding: 0.35rem 1rem;
   }
   .card-changed {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.1rem 1rem;
     margin-top: auto;
     font-size: 0.75rem;
   }

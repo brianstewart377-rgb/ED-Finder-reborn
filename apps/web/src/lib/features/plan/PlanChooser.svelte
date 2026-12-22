@@ -11,8 +11,20 @@
   import { findHome } from '$lib/features/explore/find-home';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
+  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
+  import {
+    isShown,
+    notKnownText,
+    pickedCommander,
+    whoseSystems,
+    whoseText,
+  } from '$lib/features/build/commanders';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
-  import { colonyProjects, planFavourites } from '$lib/persistence/stores';
+  import {
+    colonyProjects,
+    commanderShown,
+    planFavourites,
+  } from '$lib/persistence/stores';
   import { HAUL_SITES_KEY, followsTheGame, loadJoined } from './haul-sites';
   import {
     favouritesFirst,
@@ -42,15 +54,32 @@
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   const joined = loadJoined(storage);
   const follow = followsTheGame(storage);
+  const haul = $derived($auth.authenticated ? all.data : undefined);
   const systems = $derived(
     systemOverviews(
       $colonyProjects.value.state.projects,
-      $auth.authenticated && all.data ? all.data.sites : [],
+      haul?.sites ?? [],
       joined,
       follow,
     ),
   );
-  const shown = $derived(favouritesFirst(systems, favourites));
+  const listed = $derived(favouritesFirst(systems, favourites));
+  // Whose systems: everyone's, or one commander's. A plan for a system with no
+  // claim and no site is no commander's, so it is only under All.
+  const commanders = $derived(haul?.my_commanders ?? []);
+  const who = $derived(pickedCommander($commanderShown.value, commanders));
+  const whose = $derived(whoseSystems(haul?.sites ?? [], haul?.claims ?? []));
+  const shown = $derived(
+    listed.filter(({ id64 }) => isShown(whose.get(id64)?.fids ?? [], who)),
+  );
+  const notKnown = $derived(
+    who
+      ? listed.filter(({ id64 }) => whose.get(id64)?.fids.length === 0).length
+      : 0,
+  );
+  const onlyPlanned = $derived(
+    who ? listed.filter(({ id64 }) => !whose.has(id64)).length : 0,
+  );
   const totals = $derived(totalCounts(shown));
 
   let grid = $state<HTMLUListElement>();
@@ -119,6 +148,7 @@
   <section aria-labelledby="plan-choose-yours">
     <div class="plan-choose-bar">
       <h2 id="plan-choose-yours">Your systems</h2>
+      {#if systems.length > 0}<CommanderSwitch {commanders} />{/if}
       {#if systems.length > 0}
         <div class="plan-choose-only">
           <span id="plan-choose-only-label">Favourites only</span>
@@ -179,15 +209,36 @@
                 {system}
                 favourite={favourites.systems.some((id) => id === system.id64)}
                 onfavourite={() => void star(system.id64)}
+                whose={whoseText(
+                  whose.get(system.id64) ?? { fids: [], claimed: false },
+                  commanders,
+                )}
                 ready={settled}
               />
             </li>
           {/each}
         </ul>
+      {:else if who && listed.length > 0}
+        <p class="state-copy" data-testid="plan-choose-none-picked">
+          None of these systems is {who.commander_name}'s.
+        </p>
       {:else}
         <p class="state-copy" data-testid="plan-choose-no-favourites">
           No favourites yet. Turn off “Favourites only” to see every system, and
           press the star on a card to make it one.
+        </p>
+      {/if}
+      {#if notKnown > 0 || onlyPlanned > 0}
+        <p
+          class="state-copy plan-choose-under-all"
+          data-testid="plan-under-all"
+        >
+          {#if notKnown > 0}{notKnownText(notKnown)}{/if}
+          {#if onlyPlanned > 0}
+            {onlyPlanned === 1
+              ? '1 plan is only under All: no claim of yours there is known.'
+              : `${onlyPlanned} plans are only under All: no claim of yours there is known.`}
+          {/if}
         </p>
       {/if}
     {/if}
@@ -243,6 +294,14 @@
     justify-content: space-between;
     gap: 0.5rem 1.5rem;
     margin: 0 0.35rem 0.75rem;
+  }
+  .plan-choose-under-all {
+    margin: 1rem 0.35rem 0;
+    font-size: 0.85rem;
+  }
+  /* Beside the heading; "Favourites only" keeps the far end. */
+  .plan-choose-bar > :global(.commander-switch) {
+    margin-right: auto;
   }
   .plan-choose-only {
     display: flex;

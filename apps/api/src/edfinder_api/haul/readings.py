@@ -33,6 +33,10 @@ The member's own fleet carrier is kept from ``CarrierStats`` and
 ``CargoTransfer`` (haul/carrier.py, step 7), and from the game's own list of the
 goods on it, which the plugin sends as ``CapiFleetCarrier``.
 
+Each reading keeps the commander who was docked there, and each claim the one
+who made it, once migration 044 has added the columns. The same lines sent
+again fill in a row from before that, and never change a commander a row has.
+
 The systems the member has claimed are kept from ``ColonisationSystemClaim``
 (haul/claims.py, migration 037), so that the page lists the member's own
 builds. Only the kinds in ``KINDS`` may be sent. The other kinds there
@@ -231,7 +235,8 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     """Keep the readings a batch of journal events holds. Run inside a
     transaction. The events need not be in order; they are taken by time.
     ``journal_fid`` is the commander the plugin sent the batch as: the owner of
-    any carrier the batch's status lines and carrier lists are about."""
+    any carrier the batch's status lines and carrier lists are about, and the
+    one who claimed and docked where its other lines say."""
     from . import carrier, claims, removed  # these take their helpers from this module
 
     outcome = Outcome(received=len(events))
@@ -279,6 +284,9 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
     transfer_keys: list[list[tuple[datetime, int, str]]] = []
     loadouts: list[tuple[datetime, int]] = []
     claims_table: Optional[bool] = None
+    # The commander to note on claims and readings; none before migration 044.
+    whose = journal_fid if any(event["event"] in (DEPOT, claims.CLAIM) for _, _, event in timed) \
+        and await claims.has_commander(conn) else None
     for moment, position, event in timed:
         kind = event["event"]
         if kind == carrier.CARRIER_STATS:
@@ -295,7 +303,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             if not claims_table:
                 # Migration 037 is not applied yet: left, as before.
                 outcome.left_for_later += 1
-            elif await claims.keep(conn, account_id, claim, moment):
+            elif await claims.keep(conn, account_id, claim, moment, whose):
                 outcome.kept += 1
             else:
                 outcome.repeated += 1
@@ -373,7 +381,7 @@ async def take(conn: Any, account_id: uuid.UUID, events: Sequence[Any],
             # The member removed this build from their list, and has docked at it since.
             await removed.put_back(conn, account_id, reading.market_id, reading.read_at)
             del gone[reading.market_id]
-        if await _keep(conn, account_id, reading, site):
+        if await _keep(conn, account_id, reading, site, whose):
             outcome.kept += 1
         else:
             outcome.repeated += 1
@@ -470,18 +478,23 @@ async def _keep_commander_hold_size(conn: Any, account_id: uuid.UUID, journal_fi
         account_id, journal_fid, size, moment, HAULER_HOLD_T))
 
 
-async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site]) -> bool:
+async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Optional[Site],
+                journal_fid: Optional[str] = None) -> bool:
     """Keep the reading unless the member's reading of the site just before
     it in time says the same. The site's name comes from ``site``, or else
-    from the member's latest reading of the site that has one."""
+    from the member's latest reading of the site that has one. ``journal_fid``
+    is the commander who was docked there, given only once migration 044 is
+    applied: a reading kept already without one is given it. True when
+    something was written."""
+    column, value, commander = (", journal_fid", ", $11::text", [journal_fid]) if journal_fid is not None else ("", "", [])
     kept = await conn.fetchval(
-        """
+        f"""
         INSERT INTO v3_private.haul_site_reading
                (owner_account_id, market_id, read_at, system_id64, site_name, site_type,
-                progress, complete, failed, needs)
+                progress, complete, failed, needs{column})
         SELECT $1, $2, $3,
                coalesce($4, known.system_id64), coalesce($5, known.site_name), coalesce($6, known.site_type),
-               $7, $8, $9, $10
+               $7, $8, $9, $10{value}
           FROM (SELECT 1) AS one
           LEFT JOIN LATERAL (
                 SELECT system_id64, site_name, site_type
@@ -501,9 +514,19 @@ async def _keep(conn: Any, account_id: uuid.UUID, reading: Reading, site: Option
         """,
         account_id, reading.market_id, reading.read_at,
         site.system_id64 if site else None, site.name if site else None, site.kind if site else None,
-        reading.progress, reading.complete, reading.failed, reading.needs,
+        reading.progress, reading.complete, reading.failed, reading.needs, *commander,
     )
+    if not kept and journal_fid is not None:
+        kept = await conn.fetchval(NAME_THE_COMMANDER_SQL, account_id, reading.market_id, reading.read_at, journal_fid)
     return bool(kept)
+
+
+# A reading kept before migration 044, whose line has now been sent again.
+NAME_THE_COMMANDER_SQL = """
+    UPDATE v3_private.haul_site_reading SET journal_fid = $4
+     WHERE owner_account_id = $1 AND market_id = $2 AND read_at = $3 AND journal_fid IS NULL
+    RETURNING true
+"""
 
 
 async def _name_earlier_readings(conn: Any, account_id: uuid.UUID, site: Site) -> None:

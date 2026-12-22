@@ -14,10 +14,15 @@ import {
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
+import {
+  isShown,
+  pickedCommander,
+  whoseText,
+} from '$lib/features/build/commanders';
 import { systemOverviews } from '$lib/features/plan/overview';
 import { chosenFromFind } from '$lib/galaxy-map/map-content';
 import type { Colony, PlannedSystem } from '$lib/galaxy-map/my-systems';
-import { colonyProjects } from '$lib/persistence/stores';
+import { colonyProjects, commanderShown } from '$lib/persistence/stores';
 
 /** The most plans whose place is asked for at once: the API's own limit. */
 const PLANS_ASKED_FOR = 200;
@@ -28,6 +33,8 @@ export function createMyColonies(
   const session = fromStore(auth);
   const projects = fromStore(colonyProjects);
   colonyProjects.hydrate();
+  commanderShown.hydrate();
+  const kept = fromStore(commanderShown);
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
@@ -67,8 +74,10 @@ export function createMyColonies(
   const data = $derived(
     accountId === null || answer.isError ? undefined : answer.data,
   );
-  const colonies = $derived(
-    data?.colonies.map((one): Colony => {
+  const commanders = $derived(data?.my_commanders ?? []);
+  const picked = $derived(pickedCommander(kept.current.value, commanders));
+  const every = $derived(
+    data?.colonies.map((one): Colony & { fids: readonly string[] } => {
       const name = one.system_name ?? `System ${one.system_id64}`;
       return {
         id64: one.system_id64,
@@ -82,12 +91,22 @@ export function createMyColonies(
         building: one.building,
         finished: one.complete,
         left: one.left_t,
+        fids: one.journal_fids ?? [],
+        whose: whoseText(
+          { fids: one.journal_fids ?? [], claimed: data.claims_known },
+          commanders,
+        ),
       };
     }) ?? null,
   );
+  /** Everyone's, or the picked commander's. */
+  const colonies = $derived(
+    every?.filter((one) => isShown(one.fids, picked)) ?? null,
+  );
   const planned = $derived.by((): PlannedSystem[] | null => {
     if (!data || answer.isPlaceholderData) return null;
-    // One that is drawn as a colony already is not drawn as a plan too.
+    // A colony is not drawn as a plan too, nor one that is not drawn now
+    // because it is another commander's.
     const drawn = shown().colonies
       ? data.colonies.map((one) => one.system_id64)
       : [];
@@ -120,6 +139,22 @@ export function createMyColonies(
     /** To draw, or null when none may be drawn. */
     get colonies() {
       return shown().colonies ? colonies : null;
+    },
+    /** Every commander's, whoever is picked. */
+    get every() {
+      return shown().colonies ? every : null;
+    },
+    get commanders() {
+      return commanders;
+    },
+    get picked() {
+      return picked;
+    },
+    /** How many are left out because it is not known yet whose they are. */
+    get notKnown() {
+      return picked
+        ? (every?.filter((one) => one.fids.length === 0).length ?? 0)
+        : 0;
     },
     get planned() {
       return shown().planned ? planned : null;

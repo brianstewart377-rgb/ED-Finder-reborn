@@ -6,6 +6,10 @@ a construction site yet. Sites in any other system are other commanders' and
 are left out, as Haul leaves them out. Until any claim is known, every system
 with a site the member has docked at is listed, and ``claims_known`` says so.
 
+Where the account holds more than one commander, a colony is the one's who
+claimed it. Until any claim is known, it is listed under every commander whose
+docking gave one of its sites its newest list.
+
 A site stands as its newest reading says (haul/builds.py ``sites``): a build is
 finished once the game's own list says so, which it does only when the member
 docks there afterwards. A failed build is counted nowhere.
@@ -17,7 +21,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Optional
 
@@ -33,6 +37,8 @@ class Colony:
     complete: int = 0
     # Tonnes still to deliver to the builds under way.
     left_t: int = 0
+    # The commanders it is listed under; empty when not known.
+    journal_fids: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -47,12 +53,16 @@ class Place:
 def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site]) -> list[Colony]:
     """One entry for each system, the most still to deliver first, then the
     newest claim."""
-    found = {row["system_id64"]: Colony(row["system_id64"], row["system_name"], row["claimed_at"]) for row in claimed}
+    found = {row["system_id64"]: Colony(
+        row["system_id64"], row["system_name"], row["claimed_at"],
+        journal_fids=[row["journal_fid"]] if row["journal_fid"] else []) for row in claimed}
     any_claim = bool(found)
     for site in sites:
         if site.system_id64 is None or (any_claim and site.system_id64 not in found):
             continue
         colony = found.setdefault(site.system_id64, Colony(site.system_id64, site.system_name, None))
+        if not any_claim and site.journal_fid and site.journal_fid not in colony.journal_fids:
+            colony.journal_fids.append(site.journal_fid)
         if site.state == "building":
             colony.building += 1
             colony.left_t += site.left_t
@@ -64,9 +74,7 @@ def colonies_from(claimed: Iterable[Any], sites: Iterable[builds.Site]) -> list[
 
 async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) -> tuple[list[Colony], bool]:
     """The member's colonies, and whether any claim of theirs is known."""
-    claimed = await conn.fetch(
-        f"SELECT system_id64, system_name, claimed_at FROM {claims.TABLE} WHERE owner_account_id = $1",
-        account_id) if await claims.ready(conn) else []
+    claimed = await claims.rows(conn, account_id)
     return colonies_from(claimed, await builds.sites(conn, account_id, galaxy_schema)), bool(claimed)
 
 
