@@ -1,26 +1,37 @@
-import { cleanup, render, within } from '@testing-library/svelte';
+import { cleanup, render } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
 import EconomyWhy from './EconomyWhy.svelte';
-import { RECORDED_NAMES, recorded } from './economy-fixtures';
+import {
+  RECORDED_NAMES,
+  recorded,
+  recordedSystemEconomies,
+} from './economy-fixtures';
 import {
   amount,
   BASE_WORDS,
   bodiesKnownWords,
   bodyKindWords,
+  buildWords,
   economiesLabel,
   economyLabel,
   facilityWords,
+  goodToKnow,
   groundSum,
   itemSum,
   landableWords,
   LEVEL_WORDS,
+  mainWay,
+  NUMBER_WORDS,
   orbitalWords,
   placeWords,
+  reasonWords,
   reserveRangeWords,
   signalsWords,
+  signedAmount,
   SPECIALISED_PORT_WORDS,
+  watchOut,
   WAY_WORDS,
 } from './economy-words';
 
@@ -38,6 +49,17 @@ function show(system: EconomySystem, context: EconomyFindContext) {
   return { why, container };
 }
 
+/** What is on the page before any fold is opened. */
+const onOpening = (element: Element): string => {
+  const copy = element.cloneNode(true) as Element;
+  for (const fold of copy.querySelectorAll('details:not([open])'))
+    for (const child of [...fold.children])
+      if (child.tagName !== 'SUMMARY') child.remove();
+  // Chips beside each other are apart on the page, whatever the markup.
+  for (const child of copy.querySelectorAll('*')) child.after(' ');
+  return said(copy);
+};
+
 const answers = RECORDED_NAMES.map((name) => ({ name, ...recorded(name) }));
 
 describe('"Why here?"', () => {
@@ -51,10 +73,10 @@ describe('"Why here?"', () => {
         expect(sections).toHaveLength(system.card!.picks.length);
         system.card!.picks.forEach((pick, position) => {
           const section = sections[position] as HTMLElement;
-          expect(said(within(section).getByRole('heading', { level: 3 }))).toBe(
+          expect(said(section.querySelector('h3'))).toBe(
             `${economiesLabel(pick.economies)} at ${pick.body.name}`,
           );
-          expect(said(section.querySelector('.why-body'))).toContain(
+          expect(said(section.querySelector('[data-why-kind]'))).toContain(
             bodyKindWords(pick.body),
           );
           for (const numbers of pick.numbers) {
@@ -141,7 +163,7 @@ describe('"Why here?"', () => {
           );
           expect(room).toContain(orbitalWords(system.card!.room));
         }
-        expect(room).toContain(
+        expect(said(why)).toContain(
           "Your first port's place is fixed by the game: look for the flag in the system map.",
         );
         if (system.level_with_previous)
@@ -150,6 +172,130 @@ describe('"Why here?"', () => {
       }
     },
   );
+
+  it.each(answers.map((answer) => [answer.name, answer] as const))(
+    'answers in short on opening, with the rest folded: %s',
+    (_name, answer) => {
+      for (const system of answer.results) {
+        const { why } = show(system, answer.economy);
+        const { picks } = system.card!;
+        for (const fold of why.querySelectorAll('details'))
+          expect(fold.open).toBe(false);
+        const sections = [...why.querySelectorAll('[data-why-pick]')];
+        picks.forEach((pick, position) => {
+          const section = sections[position];
+          expect(said(section.querySelector('[data-why-verdict]'))).toBe(
+            `${buildWords(pick)} ${reasonWords(pick)}`,
+          );
+          for (const numbers of pick.numbers) {
+            const sum = section.querySelector(
+              `[data-why-sum="${numbers.economy}"]`,
+            )!;
+            const text = said(sum);
+            expect(text).toContain(
+              `Port's start: ${amount(numbers.port_starts_with)}`,
+            );
+            expect(text).toContain(`= up to ${amount(numbers.ground_part)}`);
+            const sumOnGround = groundSum(numbers)?.replace(
+              ' × ',
+              ` ground build${numbers.ground_slots_used === 1 ? '' : 's'} on this body × `,
+            );
+            if (sumOnGround) expect(text).toContain(`+ ${sumOnGround}`);
+            // A block for each ground slot counted, and one for the start.
+            const slots = groundSum(numbers) ? numbers.ground_slots_used : 0;
+            expect(sum.querySelectorAll('.bar span')).toHaveLength(
+              slots ? slots + (numbers.port_starts_with > 0 ? 1 : 0) : 0,
+            );
+            // Every bonus and penalty is a chip with its sign, in order.
+            const modifiers = [
+              ...(numbers.port_start?.modifiers ?? []),
+              ...(mainWay(numbers)?.modifiers ?? []),
+            ];
+            const chips = [...sum.querySelectorAll('[data-chip]')];
+            expect(chips).toHaveLength(modifiers.length);
+            modifiers.forEach((modifier, index) => {
+              expect(
+                said(chips[index]).startsWith(signedAmount(modifier.delta)),
+              ).toBe(true);
+              expect(chips[index].getAttribute('data-chip')).toBe(
+                modifier.delta < 0 ? 'penalty' : 'bonus',
+              );
+            });
+          }
+          // Its lines are there; one about the body may be with the pick
+          // above, where that is at the same body.
+          for (const point of [...goodToKnow(pick), ...watchOut(pick)]) {
+            const same =
+              point.ofBody && picks[0].body.id === pick.body.id ? why : section;
+            expect(
+              [...same.querySelectorAll('[data-why-point]')].map(said),
+            ).toContain(point.words);
+          }
+        });
+        // Two economies that each count all of one body's ground slots: it
+        // is one or the other, and that is said before either.
+        const oneBody =
+          picks.length > 1 &&
+          picks.every((pick) => pick.body.id === picks[0].body.id);
+        const either = why.querySelector('[data-why-alternatives]');
+        expect(either !== null).toBe(
+          oneBody &&
+            picks.some((pick) => pick.numbers[0].ground_slots_used > 0),
+        );
+        // What a number means is said once.
+        expect(why.querySelectorAll('[data-why-number]')).toHaveLength(
+          picks.length ? 1 : 0,
+        );
+        // Short: at most 240 words an economy or pair, names counted too.
+        expect(
+          onOpening(why).match(/[^\s]*[\p{L}\d][^\s]*/gu)!.length /
+            Math.max(1, picks.length),
+        ).toBeLessThan(240);
+        cleanup();
+      }
+    },
+  );
+
+  it('folds each economy of a system’s own page but the first', () => {
+    const { card, context } = recordedSystemEconomies('sol-economies.json');
+    const { container } = render(EconomyWhy, {
+      props: {
+        system: {
+          id64: answers[0].results[0].id64,
+          level_with_previous: 'level',
+          card: { ...card, in_step: false },
+        },
+        context,
+        inList: false,
+      },
+    });
+    const picks = [
+      ...container.querySelectorAll<HTMLDetailsElement>('[data-why-pick]'),
+    ];
+    expect(picks.map((pick) => pick.open)).toEqual([
+      true,
+      ...Array.from({ length: 6 }, () => false),
+    ]);
+    // Each fold says all of its own, and nothing is said of a list.
+    picks.forEach((pick, index) => {
+      const lines = [...pick.querySelectorAll('[data-why-point]')].map(said);
+      for (const point of [
+        ...goodToKnow(card.picks[index]),
+        ...watchOut(card.picks[index]),
+      ])
+        expect(lines).toContain(point.words);
+    });
+    expect(container.querySelector('[data-why-fold="place"]')).toBeNull();
+    expect(said(container)).not.toMatch(/in (this|the) list/u);
+    // Persephone is icy, which is bad for farms: a minus, in words.
+    expect(
+      [
+        ...container.querySelectorAll(
+          '[data-why-sum="Agriculture"] [data-chip="penalty"]',
+        ),
+      ].map(said),
+    ).toContain('−0.4 icy body');
+  });
 
   it('lists each rule the card cites once, in words, with its guide pages', () => {
     for (const answer of answers)
@@ -205,16 +351,16 @@ describe('"Why here?"', () => {
     );
   });
 
-  it('has no accessibility violations', async () => {
-    for (const answer of answers) {
+  it.each(answers.map((answer) => [answer.name, answer] as const))(
+    'has no accessibility violations: %s',
+    async (_name, answer) => {
       const { container } = show(answer.results[0], answer.economy);
       const results = await axe.run(container, {
         rules: { 'color-contrast': { enabled: false } },
       });
       expect(results.violations).toEqual([]);
-      cleanup();
-    }
-  });
+    },
+  );
 });
 
 // What the live site answered on 3 December 2026, written out by hand.
@@ -240,11 +386,11 @@ describe('"Why here?" checked by hand', () => {
       'A port here starts with 1.4. That is 1.0 from the body, +0.4 for major or pristine reserves in the system.',
     );
     expect(text).toContain(
-      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of its 7 ground slots.",
+      "Up to 9.8: the port's 1.4, plus 7 × 1.2 for a facility on each of the 7 ground slots at HD 52057 16 i.",
     );
     // Seven is where the slot rule stops; the guide says a few have more.
     expect(said(why)).toContain(
-      'The ground-slot rule stops at 7; a few bodies have more, and then "up to" is higher.',
+      'The ground-slot rule stops at 7 for one body; a few bodies have more, and then "up to" is higher.',
     );
     expect(said(why)).toContain(
       'Nothing else at that port. A port here starts with no other economy.',
@@ -253,7 +399,7 @@ describe('"Why here?" checked by hand', () => {
       'No signals are on record for HD 52057 16 i: either it has none, or nobody has scanned it. The galaxy data cannot tell which. Biological and geological signals add economies to a port there and change what some facilities add, so scan it before you build.',
     );
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the system All 51 bodies known. 33 of them can be landed on; 81 or more ground slots predicted in the system. The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range. Your first port's place is fixed by the game: look for the flag in the system map.",
+      "Room in the whole system: 81 or more ground builds, all bodies together HD 52057 16 i has room for 7 or more ground builds (predicted). All 51 bodies known. The whole system has room for 81 or more ground builds in total, across 33 landable bodies (about 2 each, predicted). The prediction is this site's; the game is the only sure source. For the whole system, orbital slots probably 58 to 77 across these 51 bodies; check each body in game. About 8 systems in 10 fall inside such a range.",
     );
     // What "port starts with" is true of, with the guide's page.
     expect(said(why.querySelector('[data-why-colony-port]'))).toBe(
@@ -271,6 +417,13 @@ describe('"Why here?" checked by hand', () => {
       'RB-0027 · Bodies that cannot carry geological or biological overrides.',
       "RB-0028 · Modifiers also apply to a port's own economies.",
     ]);
+  });
+
+  it('Refinery at a glance: all that is said on opening', () => {
+    const why = whyOf('refinery-band', 'HD 52057');
+    expect(onOpening(why)).toBe(
+      `Refinery at HD 52057 16 i Build your port at HD 52057 16 i, and put a Refinery hub on each of its 7 ground slots. Each one gets a bonus for the rich reserves. HD 52057 16 i has room for 7 or more ground builds (predicted). Refinery Port's start: 1.4 1.0 from the body +0.4 rich reserves + 7 ground builds on this body × 1.2 0.8 before bonuses +0.4 rich reserves = up to 9.8 ${NUMBER_WORDS} Good to know No other economy gets into that port. Facilities in orbit add more. The game shows how many fit. Watch out No signals are on record. Scan it before you build. Other ways to build, and the full sums More about this body and port Your first port's place is fixed by the game: look for the flag in the system map. Room in the whole system: 81 or more ground builds, all bodies together The rules behind these numbers (9)`,
+    );
   });
 
   it('Agriculture where the port has two more economies', () => {
@@ -309,10 +462,10 @@ describe('"Why here?" checked by hand', () => {
     expect(
       said(why.querySelector('[data-why-economy="Industrial"]')),
     ).toContain(
-      "Up to 5.0: the port's 1.4, plus 3 × 1.2 for a facility on its share of the ground slots (3).",
+      "Up to 5.0: the port's 1.4, plus 3 × 1.2 for a facility on its share of the ground slots at Col 285 Sector GD-F b26-1 2 (3).",
     );
     expect(said(why.querySelector('[data-why-economy="Refinery"]'))).toContain(
-      "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots (4).",
+      "Up to 6.2: the port's 1.4, plus 4 × 1.2 for a facility on its share of the ground slots at Col 285 Sector GD-F b26-1 2 (4).",
     );
     expect(lines(why, '[data-why-economy="Industrial"] [data-way]')[0]).toBe(
       'On the ground: 1.2. That is 0.8 for the link, +0.4 for major or pristine reserves in the system. Built as: Industrial hub or large Industrial settlement.',
@@ -324,7 +477,6 @@ describe('"Why here?" checked by hand', () => {
     expect(lines(why, 'h3')).toEqual([
       'Tourism at Charick Drift A',
       'High Tech at Charick Drift A',
-      'Room in the system',
     ]);
     const tourism = said(why.querySelector('[data-why-economy="Tourism"]'));
     expect(tourism).toContain(
@@ -345,7 +497,7 @@ describe('"Why here?" checked by hand', () => {
     const why = whyOf('none-near-sol', "Witch's Reach");
     expect(why.querySelector('[data-why-pick]')).toBeNull();
     expect(said(why.querySelector('[data-why-room]'))).toBe(
-      "Room in the system None of its bodies are known yet, so nothing can be said of its room. Your first port's place is fixed by the game: look for the flag in the system map.",
+      'None of its bodies are known yet, so nothing can be said of its room.',
     );
   });
 
@@ -354,7 +506,6 @@ describe('"Why here?" checked by hand', () => {
     expect(lines(why, 'h3')).toEqual([
       'Military at EE Leonis',
       'High Tech at EE Leonis',
-      'Room in the system',
     ]);
     // A star gives a port Military. High Tech has to be brought, and with
     // nothing to land on its "up to" is 0.0, which is not all there is.
@@ -389,7 +540,7 @@ describe('"Why here?" checked by hand', () => {
   it('a system with bodies nobody has found yet', () => {
     const why = whyOf('agriculture-near-colonia', 'Eol Prou WY-P c6-0');
     expect(said(why.querySelector('[data-why-room]'))).toContain(
-      "51 of 56 bodies known. 34 of them can be landed on; 87 ground slots predicted on its known bodies. The prediction is this site's; the game is the only sure source.",
+      "51 of 56 bodies known. The bodies known so far have room for 87 ground builds in total, across 34 landable bodies (about 3 each, predicted). The prediction is this site's; the game is the only sure source.",
     );
   });
 
