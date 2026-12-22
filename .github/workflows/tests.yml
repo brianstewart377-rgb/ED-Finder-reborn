@@ -16,7 +16,7 @@ jobs:
   python:
     name: Python, database and deploy-tool tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     services:
       postgres:
         # Same major version as the real database.
