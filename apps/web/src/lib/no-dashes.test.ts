@@ -10,6 +10,10 @@ import { describe, expect, it } from 'vitest';
 // here. The API's and the plugin's words are held to the same by
 // tests/test_no_dashes.py.
 const DASH = /[\u2012-\u2015]/u;
+/** A dash however it is written. Few files have one, in a comment mostly, and
+ * only those are taken apart: that is slow. */
+const WRITTEN =
+  /[\u2012-\u2015]|&(?:[mn]dash|horbar|#x201[2-5]|#821[0-3]);|\\u\{?201[2-5]/iu;
 const root = resolve(process.cwd(), 'src');
 
 /** Every piece of text in a file's code and page, with no comments. */
@@ -37,7 +41,7 @@ function texts(name: string, source: string): string[] {
   return found;
 }
 const dashes = (name: string, source: string): string[] =>
-  texts(name, source)
+  (WRITTEN.test(source) ? texts(name, source) : [])
     .filter((text) => DASH.test(text))
     .map((text) => `${name}: ${text.trim().replace(/\s+/gu, ' ')}`);
 
@@ -73,5 +77,9 @@ describe('the dashes', () => {
     );
     const code = `/** 1 — 2 */ const a = '3 – 4'; const b = \`\${a} — \${a}\`; // 5 — 6`;
     expect(dashes('a.ts', code)).toEqual(['a.ts: 3 – 4', 'a.ts: —']);
+    // Written as a number, it is one all the same.
+    for (const written of ['&mdash;', '&#8212;', '&#x2014;'])
+      expect(dashes('a.svelte', `<p>a ${written} b</p>`)).toHaveLength(1);
+    expect(dashes('a.ts', String.raw`const a = '\u2014';`)).toHaveLength(1);
   });
 });
