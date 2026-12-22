@@ -1115,6 +1115,8 @@ describe('Review and DRAFT export', () => {
     ).toEqual([
       'Export plan (draft)',
       'Download for Raven Colonial',
+      'Save a copy…',
+      'Open a copy…',
       'Import from Raven',
       'Import a Raven file',
       'Import plan',

@@ -19,6 +19,9 @@ export interface HistoryEntry {
   /** Which step each real site (by its market number) goes back to being,
    * when the change linked a site to a step or took a link off. */
   links?: { marketId: number; stepId: string | null }[];
+  /** Which named copy the plan goes back to having been opened from (null for
+   * none), when the change was opening a copy. */
+  openedCopy?: string | null;
 }
 
 /** Adds a step, keeping only the newest `limit`. */

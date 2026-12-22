@@ -7,6 +7,7 @@ import {
   densityCodec,
   planChartsCodec,
   planFavouritesCodec,
+  planCopiesCodec,
   planHideEmptyBodiesCodec,
   planSchematicCodec,
   planStatsWeightingCodec,
@@ -32,6 +33,7 @@ import {
   type MyWorkCollection,
   type PinnedEntry,
   type PlanFavourites,
+  type PlanCopiesCollection,
 } from './storage';
 import type { Id64 } from '../domain/id64';
 
@@ -197,6 +199,13 @@ export const planFavourites = createPersistedStore<PlanFavourites>({
   key: PERSISTENCE_KEYS.planFavourites,
   initial: () => ({ systems: [], only: false }),
   codec: planFavouritesCodec,
+  crossTab: CROSS_TAB,
+});
+/** The named copies of Plan's plans: in this browser only, never synced. */
+export const planCopies = createPersistedStore<PlanCopiesCollection>({
+  key: PERSISTENCE_KEYS.planCopies,
+  initial: () => ({ state: { copies: {}, opened: {} }, version: 1 }),
+  codec: planCopiesCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

@@ -274,7 +274,12 @@ describe('at a desk', () => {
       expect(
         within(more()).queryByRole('button', { name: 'Built so far' }),
       ).toBeNull();
-      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(5);
+      // Five side panels are in the bar; the sixth, the plan's named copies,
+      // is opened only from More.
+      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(6);
+      expect(
+        [...more().querySelectorAll('[id^="plan-tool-"]')].map(({ id }) => id),
+      ).toEqual(['plan-tool-copies']);
     },
     HEAVY,
   );
@@ -501,6 +506,8 @@ describe('where the bar is short of room', () => {
         'Propose builds',
         'Export plan (draft)',
         'Download for Raven Colonial',
+        'Save a copy…',
+        'Open a copy…',
         'Import from Raven',
         'Import a Raven file',
         'Import plan',

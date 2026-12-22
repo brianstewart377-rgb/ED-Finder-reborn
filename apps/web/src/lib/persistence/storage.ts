@@ -31,6 +31,7 @@ export const PERSISTENCE_KEYS = {
   exobiology: 'ed-finder:exobiology:v1',
   planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
   planFavourites: 'ed-finder:plan-favourites:v1',
+  planCopies: 'ed-finder:plan-copies:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -58,6 +59,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.exobiology,
   PERSISTENCE_KEYS.planStatsWeighting,
   PERSISTENCE_KEYS.planFavourites,
+  PERSISTENCE_KEYS.planCopies,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -591,6 +593,20 @@ export interface ExpansionPlanCollection extends VersionedCollection {
   version: 1;
 }
 
+/**
+ * The named copies of Plan's plans, by the copy's own id, and which copy each
+ * system's plan was last opened from (copy ids by system id64). What is in a
+ * copy is Plan's: it is kept here as it was saved and checked where it is
+ * read (features/plan/copies.ts), so one damaged copy loses no other.
+ */
+export interface PlanCopiesCollection extends VersionedCollection {
+  state: JsonRecord & {
+    copies: Record<string, unknown>;
+    opened: Record<string, string>;
+  };
+  version: 1;
+}
+
 const INVALID_PERSISTED_VALUE = Symbol('invalid-persisted-value');
 
 function canonicaliseId(value: unknown): Id64 | typeof INVALID_PERSISTED_VALUE {
@@ -1021,6 +1037,25 @@ export const expansionPlansCodec = jsonCodec<ExpansionPlanCollection>(
     ),
   1,
 );
+
+export const planCopiesCodec = jsonCodec<PlanCopiesCollection>((value) => {
+  if (!isSupportedCollectionEnvelope(value, 1) || !isRecord(value.state.copies))
+    return null;
+  const opened = isRecord(value.state.opened) ? value.state.opened : {};
+  return {
+    ...value,
+    state: {
+      ...value.state,
+      copies: value.state.copies,
+      opened: Object.fromEntries(
+        Object.entries(opened).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      ),
+    },
+    version: 1,
+  };
+}, 1);
 
 export const opaqueJsonCodec: Codec<unknown> = {
   version: 0,
