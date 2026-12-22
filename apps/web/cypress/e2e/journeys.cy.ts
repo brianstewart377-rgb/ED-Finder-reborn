@@ -1924,6 +1924,7 @@ describe('What a member does on the Map page', () => {
       const key = new URL(request.url).pathname.split('/').pop();
       request.reply({ sync_key: key, watchlist: [] });
     });
+    aMembersNotes();
   }
 
   // fixtures/journeys/flight-log.json is what the site's own code says of a
@@ -2199,7 +2200,6 @@ interface PlannedSite {
   progress: number;
   state: 'building';
   left_t: number;
-  aMembersNotes();
 }
 
 /** The planner's check is not answered: the page says it could not work the
