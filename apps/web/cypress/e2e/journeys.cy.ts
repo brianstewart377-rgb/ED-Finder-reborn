@@ -500,13 +500,21 @@ describe('What a visitor does', () => {
       .should('have.length', 1)
       .and('have.attr', 'aria-label', 'Why here? HD 52057');
     // It is beside the list, which stays where it was, and usable.
-    cy.get('.side-panel').should(([panel]) => {
+    cy.get('#explore-result').should(([panel]) => {
       const row = panel.ownerDocument.querySelector('.result-list strong')!;
       expect(row.getBoundingClientRect().right).to.be.lessThan(
         panel.getBoundingClientRect().left,
       );
     });
     cy.get('[role=dialog]:visible').within(() => {
+      // Where to go and what to keep are in view as it opens.
+      cy.contains('a', 'System page').should('be.visible');
+      cy.contains('a', 'Show on map').should('be.visible');
+      cy.contains('a', 'Plan here')
+        .should('be.visible')
+        .and('have.attr', 'href')
+        .and('contain', `system=${HD_52057}`);
+      cy.contains('button', 'Pin').should('be.visible');
       cy.contains('h3', 'Refinery at HD 52057 16 i');
       // The answer first: what to build, where, and the main reason.
       cy.contains(
@@ -558,12 +566,6 @@ describe('What a visitor does', () => {
       );
       cy.contains('th button', 'Up to').trigger('mouseleave');
       cy.get('[role=tooltip]').should('not.exist');
-      cy.contains('a', 'Show on map');
-      cy.contains('a', 'System page');
-      cy.contains('a', 'Plan here')
-        .should('have.attr', 'href')
-        .and('contain', `system=${HD_52057}`);
-      cy.contains('button', 'Pin').should('be.visible');
     });
     cy.injectAxe();
     cy.checkA11y();
@@ -612,7 +614,7 @@ describe('What a visitor does', () => {
     // Shown one after another, in the same panel.
     cy.get('[data-result-select]').should('have.length', 10);
     cy.get('[data-result-select]').each(($line) => {
-      const name = $line.find('strong').text();
+      const name = $line.find('.result-title strong').text();
       cy.wrap($line).click('left');
       cy.get('#explore-result')
         .should('have.attr', 'aria-label', `Why here? ${name}`)
