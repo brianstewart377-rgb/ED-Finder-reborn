@@ -30,6 +30,15 @@
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import Panel from '$lib/components/kit/Panel.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
+  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
+  import {
+    commandersOf,
+    isShown,
+    notKnownText,
+    pickedCommander,
+    whoseText,
+  } from '$lib/features/build/commanders';
+  import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierRoom } from './carrier-fit';
@@ -136,7 +145,35 @@
   const builds = $derived(answer?.builds ?? []);
   const shown = $derived(builds);
   const counted = $derived(countedIds(shown, choices, now));
-  const groups = $derived(systemGroups(shown));
+  // Whose systems the list shows: everyone's, or one commander's. It changes
+  // the list alone. What is counted, and so every figure and what is to buy,
+  // stays as it was ticked, and the page says when some of it is not listed.
+  const commanders = $derived(answer?.my_commanders ?? []);
+  const picked = $derived(pickedCommander($commanderShown.value, commanders));
+  const everyGroup = $derived(systemGroups(shown));
+  // The system the address asks for is shown whoever's it is, until another
+  // commander is picked here: a link to it must not open a different one.
+  let asked = $state<string | null>(untrack(() => system));
+  const groups = $derived(
+    everyGroup.filter(
+      (group) =>
+        group.key === asked || isShown(commandersOf(group.builds), picked),
+    ),
+  );
+  const listed = $derived(
+    new Set(
+      groups.flatMap((group) => group.builds.map((build) => build.market_id)),
+    ),
+  );
+  const countedElsewhere = $derived(
+    counted.filter((market) => !listed.has(market)).length,
+  );
+  const notKnown = $derived(
+    picked
+      ? everyGroup.filter((group) => commandersOf(group.builds).length === 0)
+          .length
+      : 0,
+  );
   const active = $derived(
     groups.find((group) => group.key === systemKey) ?? newestGroup(groups),
   );
@@ -402,6 +439,13 @@
     loadMarkets = null;
   });
 
+  /** Another commander's builds, or everyone's, have been picked: when the
+   * system being looked at is not in the list now, the newest one that is. */
+  function commanderPicked(): void {
+    asked = null;
+    if (active && active.key !== systemKey) pickSystem(active.key);
+  }
+
   /** Shows one system's builds, and remembers which. */
   function pickSystem(key: string): void {
     systemKey = key;
@@ -634,6 +678,11 @@
         </section>
       {/if}
       <nav class="haul-builds" aria-label="Your builds">
+        {#if commanders.length > 1}
+          <div class="haul-whose">
+            <CommanderSwitch {commanders} onpick={commanderPicked} />
+          </div>
+        {/if}
         {#if groups.length > 1}
           <label class="haul-system-pick">
             <span>System</span>
@@ -659,7 +708,7 @@
             <button
               type="button"
               class="haul-build"
-              aria-pressed={chosen === 'all'}
+              aria-pressed={chosenBuild === null}
               onclick={() => (chosen = 'all')}
               data-testid="haul-all"
             >
@@ -671,6 +720,21 @@
                 · {tonnes(answer.together.left_t)} left to bring</span
               >
             </button>
+            {#if countedElsewhere > 0}
+              <p class="haul-elsewhere" data-testid="haul-counted-elsewhere">
+                {countedElsewhere === 1
+                  ? '1 build you are counting is not in this list.'
+                  : `${countedElsewhere} builds you are counting are not in this list.`}
+                <button
+                  type="button"
+                  class="haul-text-button"
+                  onclick={() => {
+                    commanderShown.set('all');
+                    commanderPicked();
+                  }}>Show all</button
+                >
+              </p>
+            {/if}
           </li>
           {#each active ? [active] : [] as group (group.key)}
             {@const tick = groupTick(group, counted)}
@@ -678,6 +742,13 @@
               counted.includes(build.market_id),
             ).length}
             {@const systemName = group.builds[0]?.system_name ?? null}
+            {@const whose = whoseText(
+              {
+                fids: commandersOf(group.builds),
+                claimed: answer.claims_known !== false,
+              },
+              commanders,
+            )}
             <li class="haul-system" data-testid={`haul-system-${group.key}`}>
               <label class="haul-system-count">
                 <span>
@@ -687,7 +758,8 @@
                       text={systemName}
                     />{/if}
                   <small
-                    >{on} of {group.builds.length === 1
+                    >{#if whose}<span data-testid="haul-whose">{whose}</span> ·{/if}
+                    {on} of {group.builds.length === 1
                       ? '1 build'
                       : `${group.builds.length} builds`} counted</small
                   >
@@ -772,6 +844,16 @@
             </li>
           {/each}
         </ul>
+        {#if picked && groups.length === 0}
+          <p class="haul-notice" data-testid="haul-none-picked">
+            No build here is {picked.commander_name}'s.
+          </p>
+        {/if}
+        {#if notKnown > 0}
+          <p class="haul-notice" data-testid="haul-whose-not-known">
+            {notKnownText(notKnown)}
+          </p>
+        {/if}
         {#if planKey}
           <a
             class="haul-plan-link"
@@ -1191,6 +1273,15 @@
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .haul-whose {
+    margin-bottom: 0.7rem;
+  }
+  .haul-elsewhere {
+    margin: 0.45rem 0.35rem 0;
+    color: var(--warn);
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
   .haul-system-pick {
     display: grid;

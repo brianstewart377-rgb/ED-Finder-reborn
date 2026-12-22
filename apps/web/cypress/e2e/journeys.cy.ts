@@ -1443,6 +1443,95 @@ describe('What a member does on the Haul page', () => {
     });
   });
 
+  it('shows one commander’s builds, still counts both, and keeps the choice on the Build cards and the map', () => {
+    cy.viewport(390, 844);
+    cy.fixture('journeys/haul/haul.json').then((answer) => {
+      const my_commanders = [
+        { journal_fid: 'F1000011', commander_name: 'Test Commander One' },
+        { journal_fid: 'F1000013', commander_name: 'Test Commander Two' },
+      ];
+      const builds = answer.builds.map((build: object, index: number) => ({
+        ...build,
+        journal_fid: my_commanders[index].journal_fid,
+      }));
+      const [first, second] = builds;
+      aMemberOpensHaul();
+      cy.intercept('GET', /^\/api\/v1\/haul(\?counted=[0-9,]*)?$/u, {
+        ...answer,
+        builds,
+        claims_known: true,
+        my_commanders,
+      });
+      cy.intercept('GET', '/api/v1/notes', { ready: true, notes: [] });
+      cy.intercept('GET', '/api/v1/haul/sites', {
+        sites: builds.map(({ needs, ...site }: (typeof builds)[number]) => ({
+          ...site,
+          state: 'building',
+          left_t: needs.left_t,
+        })),
+        claims: builds.map((build: (typeof builds)[number]) => ({
+          system_id64: build.system_id64,
+          journal_fid: build.journal_fid,
+        })),
+        my_commanders,
+      });
+      cy.intercept('GET', '/api/v1/haul/colonies*', {
+        claims_known: true,
+        planned: [],
+        my_commanders,
+        colonies: builds.map((build: (typeof builds)[number]) => ({
+          system_id64: build.system_id64,
+          system_name: build.system_name,
+          place: { x: 0, y: 0, z: 0 },
+          claimed_at: '2026-11-14T01:51:22Z',
+          building: 1,
+          complete: 0,
+          left_t: build.needs.left_t,
+          journal_fids: [build.journal_fid],
+        })),
+      });
+      const whose = '[role=group][aria-label="Whose systems to show"]';
+      const nothingScrollsSideways = () =>
+        cy
+          .document()
+          .should((page) =>
+            expect(
+              page.documentElement.scrollWidth,
+              'width of the page',
+            ).to.be.at.most(390),
+          );
+
+      cy.get('[data-testid=haul-refresh]').click();
+      cy.contains(`${whose} button`, 'Test Commander Two').click();
+      cy.get(`[data-testid=haul-build-${second.market_id}]`);
+      cy.get(`[data-testid=haul-build-${first.market_id}]`).should('not.exist');
+      cy.get('[data-testid=haul-all]').should('contain.text', '2 of 2 builds');
+      cy.get('[data-testid=haul-counted-elsewhere]').should('be.visible');
+      nothingScrollsSideways();
+
+      cy.visit('/build', { onBeforeLoad: withoutGraphics });
+      cy.contains(`${whose} button`, 'Test Commander Two').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.get('[data-system-card]')
+        .should('have.length', 1)
+        .and('contain.text', second.system_name);
+      nothingScrollsSideways();
+
+      cy.visit('/map', { onBeforeLoad: withoutGraphics });
+      cy.contains('button', 'Search and layers').click();
+      cy.contains(`${whose} button`, 'Test Commander Two').should(
+        'have.attr',
+        'aria-pressed',
+        'true',
+      );
+      cy.contains('[data-map-layer=colonies]', '1 system');
+      nothingScrollsSideways();
+    });
+  });
+
   it('keeps every figure on the screen on a phone, with Still to buy in view', () => {
     cy.viewport(390, 844);
     aMemberOpensHaul();

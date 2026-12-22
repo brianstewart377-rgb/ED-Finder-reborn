@@ -17,6 +17,7 @@ import {
 } from '$lib/features/haul/__fixtures__/real-sites';
 import {
   colonyProjects,
+  commanderShown,
   planFavourites,
   planStatsWeighting,
 } from '$lib/persistence/stores';
@@ -84,6 +85,7 @@ describe('choosing the system to plan', () => {
     localStorage.clear();
     colonyProjects.hydrate();
     planFavourites.hydrate();
+    commanderShown.hydrate();
     planStatsWeighting.hydrate();
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
     vi.mocked(api.listV3PlanBodies).mockResolvedValue(bodies);
@@ -142,6 +144,104 @@ describe('choosing the system to plan', () => {
     const totals = screen.getByTestId('plan-choose-totals');
     expect(totals).toHaveTextContent(/2\s+systems/);
     expect(totals).toHaveTextContent(/3\s+being built/);
+  });
+
+  describe('with two commanders on one account', () => {
+    const ONE = { journal_fid: 'F1000011', commander_name: 'Test One' };
+    const TWO = { journal_fid: 'F1000013', commander_name: 'Test Two' };
+    /** The two-site system is One's by claim, though Two docked there last. */
+    const answer = (
+      ship: string | null = TWO.journal_fid,
+    ): api.HaulSitesAnswer => ({
+      sites: sites.map((site) => ({
+        ...site,
+        journal_fid: site.system_id64 === SHIP_SYSTEM ? ship : ONE.journal_fid,
+      })),
+      claims: [{ system_id64: TWO_SITE_SYSTEM, journal_fid: ONE.journal_fid }],
+      my_commanders: [ONE, TWO],
+    });
+    const cards = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-system-card]')].map(
+        (card) => card.dataset.systemCard,
+      );
+    const pick = async (name: string) => {
+      const row = await screen.findByRole('group', {
+        name: 'Whose systems to show',
+      });
+      await fireEvent.click(within(row).getByRole('button', { name }));
+    };
+
+    it('shows one commander’s systems, counts those alone, and remembers', async () => {
+      vi.mocked(api.getHaulSites).mockResolvedValue(answer());
+      render(PlanChooser);
+      expect(await cardOf(TWO_SITE_SYSTEM)).toHaveTextContent(
+        /Test One\s*Last/,
+      );
+      // Nobody on the account claimed this one: that is all that is known.
+      expect(await cardOf(SHIP_SYSTEM)).toHaveTextContent(
+        'Test Two docked here',
+      );
+      await pick('Test Two');
+      expect(cards()).toEqual([SHIP_SYSTEM]);
+      expect(screen.getByTestId('plan-choose-totals')).toHaveTextContent(
+        /1\s+system /,
+      );
+      expect(screen.queryByTestId('plan-under-all')).toBeNull();
+      expect((await axe.run(document.body)).violations).toEqual([]);
+      cleanup();
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      expect(cards()).toEqual([SHIP_SYSTEM]);
+      await pick('All');
+      expect(cards()).toHaveLength(2);
+    });
+
+    it('says what is only under All: a system nobody is known for, and a plan with no claim', async () => {
+      keep(realRecord());
+      vi.mocked(api.getHaulSites).mockResolvedValue(answer(null));
+      render(PlanChooser);
+      await cardOf(REAL_SYSTEM);
+      expect(screen.queryByTestId('plan-under-all')).toBeNull();
+      await pick('Test Two');
+      expect(cards()).toEqual([]);
+      expect(screen.getByTestId('plan-choose-none-picked')).toHaveTextContent(
+        "None of these systems is Test Two's.",
+      );
+      const note = screen.getByTestId('plan-under-all');
+      expect(note).toHaveTextContent(
+        '1 system is only under All, because it is not known yet whose it is. To find out, press Send past journals in the plugin once.',
+      );
+      expect(note).toHaveTextContent(
+        '1 plan is only under All: no claim of yours there is known.',
+      );
+    });
+
+    it('lists a plan with no site yet under the commander who claimed its system', async () => {
+      keep(realRecord());
+      const claimed = answer();
+      claimed.claims!.push({
+        system_id64: REAL_SYSTEM,
+        journal_fid: TWO.journal_fid,
+      });
+      vi.mocked(api.getHaulSites).mockResolvedValue(claimed);
+      commanderShown.set(TWO.journal_fid);
+      render(PlanChooser);
+      expect(await cardOf(REAL_SYSTEM)).toHaveTextContent('Test Two');
+      expect(cards()).toHaveLength(2);
+    });
+
+    it('has no switch and names nobody with one commander, or for another account’s choice', async () => {
+      commanderShown.set(TWO.journal_fid);
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        ...answer(),
+        my_commanders: [ONE],
+      });
+      render(PlanChooser);
+      await cardOf(SHIP_SYSTEM);
+      expect(cards()).toHaveLength(2);
+      expect(screen.queryByTestId('commander-switch')).toBeNull();
+      expect(document.querySelector('[data-card-whose]')).toBeNull();
+    });
   });
 
   it('says so when Haul has no sites yet, when it cannot answer, and to a visitor', async () => {

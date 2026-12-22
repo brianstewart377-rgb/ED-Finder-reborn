@@ -14,7 +14,13 @@ is no table: claims are left unread as before and nothing is hidden, so the
 build and the migration can go on in either order.
 
 A release of a claim is not kept: no real release line has been seen to build
-against. All SQL is parameterised.
+against.
+
+A member's account can hold more than one commander, so migration 044 keeps
+which of them made the newest claim, and which was docked for each reading of
+a site. ``whose`` is the one rule for the commander a build is listed under:
+the claim says whose system it is, whoever hauls to it. All SQL is
+parameterised.
 """
 from __future__ import annotations
 
@@ -51,9 +57,42 @@ async def ready(conn: Any) -> bool:
     return bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", TABLE))
 
 
-async def keep(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime) -> bool:
+_COMMANDER = False
+
+
+async def has_commander(conn: Any) -> bool:
+    """Whether migration 044 has added the commander to the claims and to the
+    site readings. Asked before the columns are read or written, so a build
+    that is live before the migration is applied keeps working as it did. Once
+    yes, always yes."""
+    global _COMMANDER
+    if not _COMMANDER:
+        _COMMANDER = bool(await conn.fetchval(
+            "SELECT count(*) = 2 FROM pg_attribute "
+            "WHERE attrelid IN (to_regclass('v3_private.haul_system_claim'), "
+            "                   to_regclass('v3_private.haul_site_reading')) "
+            "AND attname = 'journal_fid' AND NOT attisdropped"))
+    return _COMMANDER
+
+
+async def keep(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime,
+               journal_fid: Optional[str] = None) -> bool:
     """Keeps the claim unless the member's newest claim of that system is
-    already as new. True when something was written."""
+    already as new. True when something was written. ``journal_fid`` is the
+    commander who made it, given only once migration 044 is applied: the same
+    claim sent again fills in a commander the row lacks, and never changes one
+    it has."""
+    if journal_fid is not None:
+        return await conn.fetchval(
+            f"""INSERT INTO {TABLE} AS held (owner_account_id, system_id64, system_name, claimed_at, journal_fid)
+                VALUES ($1, $2, $3, $4, $5)
+                ON CONFLICT (owner_account_id, system_id64) DO UPDATE
+                   SET system_name = EXCLUDED.system_name, claimed_at = EXCLUDED.claimed_at,
+                       journal_fid = EXCLUDED.journal_fid, received_at = transaction_timestamp()
+                 WHERE EXCLUDED.claimed_at > held.claimed_at
+                    OR (EXCLUDED.claimed_at = held.claimed_at AND held.journal_fid IS NULL)
+                RETURNING 1""",
+            account_id, claim.system_id64, claim.name, moment, journal_fid) is not None
     written = await conn.fetchval(
         f"""INSERT INTO {TABLE} AS held (owner_account_id, system_id64, system_name, claimed_at)
             VALUES ($1, $2, $3, $4)
@@ -66,10 +105,33 @@ async def keep(conn: Any, account_id: uuid.UUID, claim: Claim, moment: datetime)
     return written is not None
 
 
-async def claimed(conn: Any, account_id: uuid.UUID) -> Optional[frozenset[int]]:
-    """The numbers of the systems the member has claimed; None when none are
-    known (no table yet, or no claim kept), so that nothing is hidden."""
+def claims_sql(with_commander: bool) -> str:
+    """The member's claims, with an empty commander before migration 044."""
+    return (f"SELECT system_id64, system_name, claimed_at, {'journal_fid' if with_commander else 'NULL::text AS journal_fid'}"
+            f" FROM {TABLE} WHERE owner_account_id = $1")
+
+
+async def rows(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
+    """The member's claims; none before migration 037."""
     if not await ready(conn):
-        return None
-    rows = await conn.fetch(f"SELECT system_id64 FROM {TABLE} WHERE owner_account_id = $1", account_id)
-    return frozenset(int(row["system_id64"]) for row in rows) or None
+        return []
+    return await conn.fetch(claims_sql(await has_commander(conn)), account_id)
+
+
+async def claimed(conn: Any, account_id: uuid.UUID) -> Optional[dict[int, Optional[str]]]:
+    """The numbers of the systems the member has claimed, each with the
+    commander who claimed it (None: not known); None when no claim is known
+    (no table yet, or none kept), so that nothing is hidden."""
+    return {int(row["system_id64"]): row["journal_fid"] for row in await rows(conn, account_id)} or None
+
+
+def whose(claimed_by: Optional[Mapping[int, Optional[str]]], system_id64: Optional[int],
+          docked: Optional[str]) -> Optional[str]:
+    """The commander a construction site is listed under. In a system the
+    member has claimed, the one who claimed it, whoever hauls there; while
+    that is not known, nobody: another commander's docking does not make it
+    theirs. In any other system, the one whose docking gave the site's newest
+    list, which is all that is known of it."""
+    if claimed_by is not None and system_id64 in claimed_by:
+        return claimed_by[system_id64]
+    return docked

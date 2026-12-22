@@ -18,6 +18,7 @@ import type {
   HaulTable,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { CONSENT_LINE } from './carrier-link';
 import { tripsText } from './haul';
@@ -190,6 +191,7 @@ describe('the Haul page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
+    commanderShown.hydrate();
     vi.mocked(api.getPluginKeys).mockResolvedValue([]);
     // The carrier link box has its own tests (CarrierLinkBox.test.ts); here the
     // site has no lock key, so the box stays out of the way.
@@ -1113,6 +1115,140 @@ describe('the Haul page', () => {
     expect(
       (screen.getByTestId('haul-system-select') as HTMLSelectElement).value,
     ).toBe('10477373803');
+  });
+
+  describe('with two commanders on one account', () => {
+    const [ONE, TWO] = ['F1000011', 'F1000013'];
+    const SOL = '10477373803';
+    const COL = '148100877195';
+    /** Sol is One's, the other is Two's, or not known. Both were read just now, so both count. */
+    function theirs(second: string | null = TWO): HaulAnswer {
+      const answer = twoKnownSystems();
+      answer.builds = answer.builds.map((build, index) => ({
+        ...build,
+        read_at: ago((index + 1) / 24),
+        journal_fid: index === 0 ? ONE : second,
+      }));
+      return {
+        ...answer,
+        claims_known: true,
+        my_commanders: [
+          { journal_fid: ONE, commander_name: 'Test One' },
+          { journal_fid: TWO, commander_name: 'Test Two' },
+        ],
+      };
+    }
+    const pick = (name: string) =>
+      fireEvent.click(
+        within(
+          screen.getByRole('group', { name: 'Whose systems to show' }),
+        ).getByRole('button', { name }),
+      );
+    const systems = () =>
+      screen
+        .queryAllByTestId(/^haul-system-\d/)
+        .map((one) => one.dataset.testid!.slice('haul-system-'.length));
+
+    it('lists one commander’s builds and never changes what is counted, and says so', async () => {
+      const answer = theirs();
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.getByTestId('haul-whose')).toHaveTextContent('Test One');
+      const [total, all] = ['haul-left-total', 'haul-all'].map(
+        (id) => screen.getByTestId(id).textContent,
+      );
+      expect(screen.queryByTestId('haul-counted-elsewhere')).toBeNull();
+
+      await pick('Test Two');
+      expect(systems()).toEqual([COL]);
+      expect(screen.getByTestId('haul-whose')).toHaveTextContent('Test Two');
+      // Only one system is left to choose from.
+      expect(screen.queryByTestId('haul-system-select')).toBeNull();
+      // The figures, the count and what is to buy are of both, as they were.
+      expect(screen.getByTestId('haul-left-total').textContent).toBe(total);
+      expect(screen.getByTestId('haul-all').textContent).toBe(all);
+      expect(api.getHaul).toHaveBeenCalledTimes(1);
+      const elsewhere = screen.getByTestId('haul-counted-elsewhere');
+      expect(elsewhere).toHaveTextContent(
+        '1 build you are counting is not in this list.',
+      );
+      // Where to buy is asked for both builds, listed or not.
+      await fireEvent.click(screen.getByTestId('haul-where-open'));
+      await fireEvent.click(
+        within(screen.getByTestId('haul-where-panel')).getByRole('button', {
+          name: /Find|Search|sells/,
+        }),
+      );
+      expect(
+        vi.mocked(api.getHaulSellersTogether).mock.calls.at(-1)?.[0],
+      ).toEqual(answer.builds.map((build) => build.market_id));
+
+      await fireEvent.click(
+        within(elsewhere).getByRole('button', { name: 'Show all' }),
+      );
+      expect(screen.queryByTestId('haul-counted-elsewhere')).toBeNull();
+      expect(screen.getByTestId('haul-system-select')).toBeVisible();
+      expect(localStorage.getItem('ed-finder:commander-shown:v1')).toBe('all');
+    });
+
+    it('opens the system the address names, whoever’s it is, and moves on when another commander is picked', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(theirs());
+      commanderShown.set(ONE);
+      render(HaulBoard, { system: COL });
+      await screen.findByTestId('haul-table');
+      expect(systems()).toEqual([COL]);
+      expect(screen.getByTestId('haul-whose')).toHaveTextContent('Test Two');
+      await pick('All');
+      expect(systems()).toEqual([COL]);
+      await pick('Test One');
+      expect(systems()).toEqual([SOL]);
+      expect(localStorage.getItem('edfinder.haul.system')).toBe(SOL);
+    });
+
+    it('says when a commander has none, and when it is not known whose one is', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(theirs(null));
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('haul-whose-not-known')).toBeNull();
+      await pick('Test Two');
+      expect(systems()).toEqual([]);
+      expect(screen.getByTestId('haul-none-picked')).toHaveTextContent(
+        "No build here is Test Two's.",
+      );
+      expect(screen.getByTestId('haul-whose-not-known')).toHaveTextContent(
+        '1 system is only under All',
+      );
+      expect(screen.getByTestId('haul-counted-elsewhere')).toHaveTextContent(
+        '2 builds you are counting are not in this list.',
+      );
+    });
+
+    it('says a commander only docked there while no claim is known', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...theirs(),
+        claims_known: false,
+      });
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.getByTestId('haul-whose')).toHaveTextContent(
+        'Test One docked here',
+      );
+      expect(screen.getByTestId('haul-claims-unknown')).toBeVisible();
+    });
+
+    it('has no switch with one commander, whatever was picked before', async () => {
+      const answer = theirs();
+      answer.my_commanders = answer.my_commanders!.slice(0, 1);
+      vi.mocked(api.getHaul).mockResolvedValue(answer);
+      commanderShown.set(TWO);
+      render(HaulBoard);
+      await screen.findByTestId('haul-table');
+      expect(screen.queryByTestId('commander-switch')).toBeNull();
+      expect(screen.queryByTestId('haul-whose')).toBeNull();
+      expect(systems()).toEqual([SOL]);
+      expect(screen.getByTestId('haul-system-select')).toBeVisible();
+    });
   });
 
   it('links to the plan of the system being shown, when the game has named the system', async () => {

@@ -82,6 +82,7 @@ describe('persistence compatibility', () => {
       'ed-finder:plan-copies:v1',
       'ed-finder:look:v1',
       'ed-finder:brought-over:v1',
+      'ed-finder:commander-shown:v1',
     ]);
     expect(SESSION_STORAGE_KEYS).toEqual(['ed_admin_token']);
   });

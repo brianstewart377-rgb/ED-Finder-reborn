@@ -88,6 +88,8 @@ class Build:
     site_type: Optional[str]
     progress: float
     table: Table
+    # The commander it is listed under (claims.whose); None when not known.
+    journal_fid: Optional[str] = None
 
 
 @dataclass
@@ -104,6 +106,8 @@ class Site:
     # "building", "complete" or "failed", by the game's own flags.
     state: str
     left_t: int
+    # The commander it is listed under (claims.whose); None when not known.
+    journal_fid: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -227,13 +231,27 @@ async def ready(conn: Any) -> bool:
         "AND to_regclass('v3_vocab.commodity') IS NOT NULL"))
 
 
-NEWEST_READINGS_SQL = """
+def newest_readings_sql(with_commander: bool) -> str:
+    """Each of the member's sites at its newest reading, with an empty
+    commander before migration 044."""
+    commander = "journal_fid" if with_commander else "NULL::text AS journal_fid"
+    return f"""
     SELECT DISTINCT ON (market_id)
-           market_id, read_at, system_id64, site_name, site_type, progress, complete, failed, needs
+           market_id, read_at, system_id64, site_name, site_type, progress, complete, failed, needs, {commander}
       FROM v3_private.haul_site_reading
      WHERE owner_account_id = $1
      ORDER BY market_id, read_at DESC
 """
+
+
+async def _newest_readings(conn: Any, account_id: uuid.UUID) -> list[Mapping[str, Any]]:
+    """Each of the member's sites at its newest reading, without the ones they
+    removed from their list (haul/removed.py)."""
+    from . import claims, removed  # claims.py takes its helpers from readings.py
+
+    return removed.still_listed(
+        await conn.fetch(newest_readings_sql(await claims.has_commander(conn)), account_id),
+        await removed.removed(conn, account_id))
 
 
 async def _system_names(conn: Any, galaxy_schema: Optional[str], rows: Sequence[Mapping[str, Any]]) -> dict[int, str]:
@@ -256,17 +274,18 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str]) 
     """Every construction site the member has a reading of, finished ones
     too, each at its newest reading, newest first. A site the member removed
     from their list (haul/removed.py) is left out here too."""
-    from . import removed  # as claims is, below
+    from . import claims  # claims.py takes its helpers from readings.py
 
-    readings = removed.still_listed(await conn.fetch(NEWEST_READINGS_SQL, account_id),
-                                    await removed.removed(conn, account_id))
+    readings = await _newest_readings(conn, account_id)
+    claimed = await claims.claimed(conn, account_id)
     system_names = await _system_names(conn, galaxy_schema, readings)
     found = []
     for row in readings:
         left = sum(max(0, int(need["required"]) - int(need["provided"])) for need in _json(row["needs"]))
         found.append(Site(row["market_id"], row["read_at"], row["system_id64"],
                           system_names.get(row["system_id64"]), *shown_site(row["site_name"], row["site_type"]),
-                          float(row["progress"]), state_of(row["complete"], row["failed"]), left))
+                          float(row["progress"]), state_of(row["complete"], row["failed"]), left,
+                          claims.whose(claimed, row["system_id64"], row["journal_fid"])))
     found.sort(key=lambda site: site.read_at, reverse=True)
     return found
 
@@ -286,10 +305,7 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     A build the member removed from their list is left out, until the game
     writes a newer list for it (haul/removed.py): the game says nothing when a
     site is demolished."""
-    from . import removed  # as claims is, below
-
-    readings = removed.still_listed(await conn.fetch(NEWEST_READINGS_SQL, account_id),
-                                    await removed.removed(conn, account_id))
+    readings = await _newest_readings(conn, account_id)
     open_ones = [row for row in readings if not row["complete"] and not row["failed"]]
     open_ones.sort(key=lambda row: row["read_at"], reverse=True)
 
@@ -354,7 +370,8 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     builds = [
         Build(row["market_id"], row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
               *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
-              table(needs_of[row["market_id"]], names, carrier, hold_size_t, per_carrier))
+              table(needs_of[row["market_id"]], names, carrier, hold_size_t, per_carrier),
+              claims.whose(claimed, row["system_id64"], row["journal_fid"]))
         for row in open_ones]
     together = table(added_up([needs_of[row["market_id"]] for row in open_ones
                                if counted is None or row["market_id"] in counted]),

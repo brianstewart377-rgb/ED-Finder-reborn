@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, carrier, colonies, removed, sellers
+from edfinder_api.haul import builds, carrier, claims, colonies, removed, sellers
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -54,6 +54,29 @@ NOT_READY = "Haul is not ready on this site yet."
 # number the code turns it into. (A string of over 4,300 digits cannot be turned
 # into a number at all: Python refuses, and that was an error page, not a 422.)
 COUNTED_PATTERN = r"^([0-9]{1,18}(,[0-9]{1,18})*)?$"
+
+
+class HaulCommander(BaseModel):
+    """One of the member's own commanders, to choose whose builds are shown."""
+    model_config = ConfigDict(extra="forbid")
+
+    journal_fid: str
+    commander_name: str
+
+
+def _in_order(linked: list[dict]) -> list[dict]:
+    """The member's commanders by name: the same order each time, whoever
+    signed in last."""
+    return sorted(linked, key=lambda c: ((c["commander_name"] or "").casefold(), c["journal_fid"]))
+
+
+async def _to_choose(conn: asyncpg.Connection, linked: list[dict]) -> list[HaulCommander]:
+    """The commanders whose builds can be told apart: none before migration
+    044, when nothing says whose a build is."""
+    if not linked or not await claims.has_commander(conn):
+        return []
+    return [HaulCommander(journal_fid=c["journal_fid"], commander_name=c["commander_name"])
+            for c in _in_order(linked)]
 
 
 class HaulGood(BaseModel):
@@ -99,6 +122,9 @@ class HaulBuild(BaseModel):
     # The game's own share done, from 0 to 1.
     progress: float
     needs: HaulTable
+    # The member's commander it is listed under: who claimed the system, or
+    # with no claim known who docked there. Empty when not known.
+    journal_fid: Optional[str] = None
 
 
 class HaulCarrier(BaseModel):
@@ -149,6 +175,9 @@ class HaulAnswer(BaseModel):
     # the order of their names (the same each time, whoever signed in last), so
     # the page can count trips at each.
     commanders: list[HaulCommanderHold] = Field(default_factory=list)
+    # The member's commanders, by name, to show one's builds alone. Empty until
+    # the site keeps whose each build is (migration 044).
+    my_commanders: list[HaulCommander] = Field(default_factory=list)
 
 
 def _good(good: builds.Good) -> HaulGood:
@@ -182,7 +211,8 @@ async def get_haul(
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
         found = await builds.load(conn, user.account_id, galaxy, only)
-        linked = await verified_commanders(conn, user.account_id) if found.carriers or found.commanders else []
+        linked = await verified_commanders(conn, user.account_id)
+        my_commanders = await _to_choose(conn, linked)
     names = {c["journal_fid"]: c["commander_name"] for c in linked}
     holds = {one.journal_fid: one for one in found.commanders}
     return HaulAnswer(
@@ -193,7 +223,7 @@ async def get_haul(
         builds=[HaulBuild(market_id=build.market_id, read_at=build.read_at,
                           system_id64=None if build.system_id64 is None else str(build.system_id64),
                           system_name=build.system_name, site_name=build.site_name, site_type=build.site_type,
-                          progress=build.progress, needs=_table(build.table))
+                          progress=build.progress, needs=_table(build.table), journal_fid=build.journal_fid)
                 for build in found.builds],
         together=_table(found.together), claims_known=found.claims_known,
         plugin_seen_at=found.plugin_seen_at,
@@ -204,8 +234,8 @@ async def get_haul(
         commanders=[HaulCommanderHold(commander_name=c["commander_name"],
                                       hold_size_t=holds[c["journal_fid"]].hold_size_t,
                                       hold_size_at=holds[c["journal_fid"]].hold_size_at)
-                    for c in sorted(linked, key=lambda c: ((c["commander_name"] or "").casefold(), c["journal_fid"]))
-                    if c["journal_fid"] in holds])
+                    for c in _in_order(linked) if c["journal_fid"] in holds],
+        my_commanders=my_commanders)
 
 
 class HaulSite(BaseModel):
@@ -224,12 +254,29 @@ class HaulSite(BaseModel):
     state: Literal["building", "complete", "failed"]
     # Tonnes still to deliver, by the game's own figures.
     left_t: int
+    # The member's commander it is listed under: who claimed the system, or
+    # with no claim of it known who docked there. Empty when not known.
+    journal_fid: Optional[str] = None
+
+
+class HaulClaim(BaseModel):
+    """A system the member has claimed, and which of their commanders did."""
+    model_config = ConfigDict(extra="forbid")
+
+    system_id64: str
+    # Empty when not known.
+    journal_fid: Optional[str] = None
 
 
 class HaulSitesAnswer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sites: list[HaulSite]
+    # The systems the member has claimed: a plan can be for one with no site yet.
+    claims: list[HaulClaim] = Field(default_factory=list)
+    # The member's commanders, by name, to show one's systems alone. Empty
+    # until the site keeps whose each is (migration 044).
+    my_commanders: list[HaulCommander] = Field(default_factory=list)
 
 
 @router.get("/sites", response_model=HaulSitesAnswer, operation_id="getHaulSites")
@@ -244,12 +291,16 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
         if not await builds.ready(conn):
             raise HTTPException(503, NOT_READY)
         found = await builds.sites(conn, user.account_id, galaxy)
+        claimed = await claims.claimed(conn, user.account_id) or {}
+        my_commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
     return HaulSitesAnswer(sites=[
         HaulSite(market_id=site.market_id, read_at=site.read_at,
                  system_id64=None if site.system_id64 is None else str(site.system_id64),
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
-                 progress=site.progress, state=site.state, left_t=site.left_t)
-        for site in found])
+                 progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid)
+        for site in found],
+        claims=[HaulClaim(system_id64=str(system), journal_fid=fid) for system, fid in sorted(claimed.items())],
+        my_commanders=my_commanders)
 
 
 class SystemPlace(BaseModel):
@@ -274,6 +325,9 @@ class HaulColony(BaseModel):
     complete: int
     # Tonnes still to deliver to the builds under way, by the game's figures.
     left_t: int
+    # The member's commanders it is listed under: the one who claimed it, or
+    # with no claim known those who docked there. Empty when not known.
+    journal_fids: list[str] = Field(default_factory=list)
 
 
 class PlannedSystem(BaseModel):
@@ -293,6 +347,9 @@ class HaulColoniesAnswer(BaseModel):
     claims_known: bool
     # Where the systems named in "planned" are, for the ones the galaxy has.
     planned: list[PlannedSystem]
+    # The member's commanders, by name, to show one's colonies alone. Empty
+    # until the site keeps whose each is (migration 044).
+    my_commanders: list[HaulCommander] = Field(default_factory=list)
 
 
 # Up to 200 systems' numbers, separated by commas.
@@ -318,6 +375,7 @@ async def get_haul_colonies(
             raise HTTPException(503, NOT_READY)
         found, claims_known = await colonies.load(conn, user.account_id, galaxy)
         where = await colonies.places(conn, galaxy, [*wanted, *(one.system_id64 for one in found)])
+        my_commanders = await _to_choose(conn, await verified_commanders(conn, user.account_id))
 
     def place_of(system: int) -> Optional[SystemPlace]:
         place = where.get(system)
@@ -328,8 +386,9 @@ async def get_haul_colonies(
             system_id64=str(one.system_id64),
             system_name=where[one.system_id64].name if one.system_id64 in where else one.system_name,
             place=place_of(one.system_id64), claimed_at=one.claimed_at,
-            building=one.building, complete=one.complete, left_t=one.left_t) for one in found],
-        claims_known=claims_known,
+            building=one.building, complete=one.complete, left_t=one.left_t,
+            journal_fids=one.journal_fids) for one in found],
+        claims_known=claims_known, my_commanders=my_commanders,
         planned=[PlannedSystem(system_id64=str(one), system_name=where[one].name, place=place_of(one))
                  for one in dict.fromkeys(wanted) if one in where])
 
