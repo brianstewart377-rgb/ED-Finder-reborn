@@ -181,7 +181,9 @@ TABLE_ROWS = 20_000_000
 @pytest.fixture
 def many_members(database):  # noqa: F811
     """Made-up lines of many members, with the statistics PostgreSQL would
-    have for a big table. Taken away again afterwards."""
+    have for a big table. Each line is about another system, so the forty the
+    test asks about are a small part of what a member has. Taken away again
+    afterwards."""
     connection = database
     with connection.transaction(force_rollback=True):
         connection.execute("SET LOCAL session_replication_role = replica")
@@ -194,7 +196,7 @@ def many_members(database):  # noqa: F811
                       gen_random_uuid(), gen_random_uuid(),
                       (ARRAY['Scan', 'Scan', 'Scan', 'FSDJump', 'ScanOrganic', 'SAAScanComplete', 'SellOrganicData',
                              'Touchdown'])[1 + mod(n, 8)],
-                      jsonb_build_object('SystemAddress', (n / 8)::text, 'BodyID', mod(n, 8)::text, 'n', n),
+                      jsonb_build_object('SystemAddress', n::text, 'BodyID', mod(n, 8)::text, 'n', n),
                       '{}'::jsonb, timestamptz '2026-01-01' + n * interval '1 minute',
                       decode(repeat('00', 32), 'hex')
                  FROM generate_series(1, %s) m CROSS JOIN generate_series(1, %s) n""", (MEMBERS, LINES_EACH))
