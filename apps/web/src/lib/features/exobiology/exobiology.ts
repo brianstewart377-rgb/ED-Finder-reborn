@@ -280,6 +280,82 @@ export function worthTogether(
     .reduce((sum, target) => sum + target.pay_cr, 0);
 }
 
+/** Whether the site's pay for each hour is for what is still to do here: it
+ * was worked out for the whole trip, and only where a species is known. */
+export function perHour(
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): boolean {
+  return (
+    stop.evidence === 'known' &&
+    planets.length > 0 &&
+    planets.length === unsampled(stop).length
+  );
+}
+
+/** The best measured chance among planets; null where none was measured. */
+export function bestChance(
+  planets: readonly ExobiologyTarget[],
+): { chance: number; text: string } | null {
+  const measured = planets
+    .map((planet) => planet.finds[0])
+    .filter(
+      (find) =>
+        find && find.basis !== 'seen' && typeof find.chance === 'number',
+    );
+  if (measured.length === 0) return null;
+  const best = measured.reduce((a, b) => (b.chance! > a.chance! ? b : a));
+  return { chance: best.chance!, text: chanceText(best) };
+}
+
+/** The stops that lead the rest in one thing, to look at first. */
+export function leadingStops(
+  stops: readonly {
+    stop: ExobiologyStop;
+    open: readonly ExobiologyTarget[];
+  }[],
+): { what: string; name: string; figure: string; id: string }[] {
+  if (stops.length < 3) return [];
+  const lead = (
+    what: string,
+    among: typeof stops,
+    value: (one: (typeof stops)[number]) => number,
+    text: (one: (typeof stops)[number]) => string,
+  ) => {
+    if (new Set(among.map(value)).size < 2) return [];
+    const top = among.reduce((a, b) => (value(b) > value(a) ? b : a));
+    return [
+      {
+        what,
+        name: top.stop.system.name,
+        figure: text(top),
+        id: top.stop.system.id64,
+      },
+    ];
+  };
+  const known = stops.filter(({ stop }) => stop.evidence === 'known');
+  return [
+    ...lead(
+      'Pays most',
+      known,
+      ({ stop, open }) => worthTogether(stop, open),
+      ({ stop, open }) => millions(worthTogether(stop, open), 0),
+    ),
+    ...lead(
+      'Best chance',
+      stops.filter(({ open }) => bestChance(open) !== null),
+      ({ open }) => bestChance(open)!.chance,
+      ({ open }) => bestChance(open)!.text,
+    ),
+    ...lead(
+      'Nearest',
+      stops.filter(({ stop }) => stop.jumps > 0),
+      ({ stop }) => -stop.distance_ly,
+      ({ stop }) => `${stop.distance_ly} ly`,
+    ),
+  ];
+}
+
 /** What to look at before landing on a planet, short enough to read beside
  * the game. */
 export function whatToCheck(target: ExobiologyTarget): string {

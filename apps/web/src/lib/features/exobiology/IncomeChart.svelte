@@ -2,6 +2,7 @@
   // What a member was paid each month for samples and for scans: a column for
   // each of the last twelve months, and every month's figures in a table.
   import type { ExobiologyHolding } from '$lib/api/client';
+  import Panel from '$lib/components/kit/Panel.svelte';
   import {
     axis,
     chartTop,
@@ -40,8 +41,7 @@
   const share = (amount: number) => `${(amount / top) * 100}%`;
 </script>
 
-<section aria-labelledby="exo-income" data-testid="exo-income">
-  <h2 id="exo-income">Income by month</h2>
+<Panel title="Income by month" data-testid="exo-income">
   {#if every.length === 0}
     <p class="state-copy">
       The journals you uploaded have no sale of samples or scans.
@@ -120,16 +120,16 @@
       </table>
     </details>
   {/if}
-</section>
+</Panel>
 
 <style>
-  h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.2rem;
-  }
   .readout {
-    min-height: 1.5rem;
+    min-height: 2rem;
     margin: 0;
+    font-family: var(--font-hud);
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.3;
   }
   .legend {
     display: flex;
@@ -265,6 +265,10 @@
     font-size: 0.8rem;
   }
   @media (max-width: 480px) {
+    /* Every other month: all twelve would run into each other. */
+    .column:nth-child(odd) .name {
+      visibility: hidden;
+    }
     th,
     td {
       padding-inline: 0.2rem;

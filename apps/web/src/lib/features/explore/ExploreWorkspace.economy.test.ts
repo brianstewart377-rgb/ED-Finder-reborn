@@ -135,7 +135,7 @@ async function openPanel(row: HTMLElement): Promise<HTMLElement> {
   line.focus();
   await fireEvent.click(line);
   return screen.findByRole('dialog', {
-    name: `Why here? ${said(row.querySelector('.result-title strong'))}`,
+    name: `Why here? ${said(row.querySelector('h2, h3'))}`,
   });
 }
 const address = () => mockedPage.url.search;
@@ -252,7 +252,7 @@ describe('Find by economy on the Explore page', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Showing 10 of 1,000 (results 1–10)'),
+      screen.getByText('Showing 1 to 10 of 1,000+, the first 1,000 listed'),
     ).toBeInTheDocument();
     await fireEvent.click(
       screen.getByRole('button', { name: 'How to read a result' }),
@@ -266,12 +266,12 @@ describe('Find by economy on the Explore page', () => {
     ).toBe(
       'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
-    // Each result: one line (name, star, the economy, the body, the room),
-    // with its details shut.
+    // Each result says why it is good in one line; its details are shut.
     const first = rows()[0];
-    expect(said(first.querySelector('.result-select'))).toBe(
-      'HD 52057 B (Blue-White) Star Refinery up to 9.8 at HD 52057 16 i · 51 bodies · 33 landable pure',
+    expect(said(first.querySelector('[data-economy-summary]'))).toBe(
+      'Refinery up to 9.8 at HD 52057 16 i pure',
     );
+    expect(first).toHaveTextContent('B (Blue-White) Star');
     for (const row of rows()) {
       expect(row.querySelectorAll('[data-economy-summary]')).toHaveLength(1);
       expect(row.querySelector('[data-economy-card]')).toBeNull();
@@ -295,8 +295,11 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.getByText('Within 250 LY of Sol · strongest Refinery body first'),
     ).toBeInTheDocument();
-    expect(said(rows()[0].querySelector('.result-select'))).toBe(
-      'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 LY Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2 · 11 bodies · 7 landable',
+    expect(rows()[0]).toHaveTextContent(
+      'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 LY',
+    );
+    expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
+      'Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2 also Industrial 1.4',
     );
 
     await fireEvent.click(screen.getByRole('button', { name: 'Purest' }));
@@ -391,7 +394,7 @@ describe('Find by economy on the Explore page', () => {
     );
     await waitFor(() =>
       expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-        'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2 · 11 bodies · 7 landable pure pair',
+        'Industrial up to 5.0 · Refinery up to 6.2 at Col 285 Sector GD-F b26-1 2 pure pair',
       ),
     );
     const panel = await openPanel(rows()[0]);
@@ -402,25 +405,81 @@ describe('Find by economy on the Explore page', () => {
     ).toEqual(['Industrial', 'Refinery']);
   });
 
-  it('has on each line only what is needed to choose, and the way to the map', async () => {
+  it('has on each card only what is needed to choose, and where to go', async () => {
     open('page_size=10&by=economy&economy=Refinery');
     await waitFor(() => expect(rows()).toHaveLength(10));
     for (const row of rows()) {
-      const name = said(row.querySelector('.result-title strong'));
-      // The line itself, which opens the panel.
-      const buttons = within(row).getAllByRole('button');
-      expect(buttons).toEqual([row.querySelector('.result-select')]);
-      expect(buttons[0]).toHaveAttribute('aria-haspopup', 'dialog');
-      // And one small icon, with a name.
-      const links = within(row).getAllByRole('link');
-      expect(links).toHaveLength(1);
-      expect(links[0]).toHaveAccessibleName(`Show on map: ${name}`);
-      expect(links[0].querySelector('svg')).not.toBeNull();
+      const name = said(row.querySelector('h2, h3'));
+      // What copies the name, and what opens the panel about it.
+      expect(
+        within(row)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label')),
+      ).toEqual([`Copy ${name}`, `${name}: Why here?`]);
+      expect(row.querySelector('.result-select')).toHaveAttribute(
+        'aria-haspopup',
+        'dialog',
+      );
+      expect(
+        within(row)
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('aria-label')),
+      ).toEqual([`System page: ${name}`, `Show on map: ${name}`]);
     }
-    expect(
-      screen.getByText('Press a system to see why it is here.'),
-    ).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('puts the best one first and large, and compares the rest by their room where all score the same', async () => {
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const [best, second] = rows();
+    expect(best.querySelector('h2')).toHaveTextContent('HD 52057');
+    expect(said(best.querySelector('.kit-gauge'))).toBe('9.8 up to');
+    expect(rows().filter((row) => row.querySelector('h2'))).toEqual([best]);
+    expect(said(second.querySelector('.kit-gauge'))).toBe('87+ ground slots');
+    expect(
+      screen.getByText('All reach 9.8, so the gauges show ground slots.'),
+    ).toBeVisible();
+  });
+
+  it('opens one of those to look at first from beside the list', async () => {
+    open('page_size=10&by=economy&economy=Refinery');
+    await waitFor(() => expect(rows()).toHaveLength(10));
+    const among = screen.getByRole('region', { name: 'Among these 10' });
+    const press = within(among).getByRole('button', {
+      name: 'Most ground slots Graea Hypue OM-H b15-19 87+',
+    });
+    press.focus();
+    await fireEvent.click(press);
+    const panel = await screen.findByRole('dialog', {
+      name: 'Why here? Graea Hypue OM-H b15-19',
+    });
+    expect(rows()[1]).toHaveClass('selected');
+    await fireEvent.keyDown(within(panel).getByText('Close'), {
+      key: 'Escape',
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(press).toHaveFocus();
+  });
+
+  it('starts a search from the economies on the empty page', async () => {
+    open('by=economy');
+    const choice = await screen.findByRole('region', {
+      name: 'What will you build?',
+    });
+    await fireEvent.click(
+      within(choice).getByRole('button', { name: 'Refinery' }),
+    );
+    expect(address()).toBe('?by=economy&economy=Refinery');
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Best for Refinery',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Economy' })).toHaveValue(
+      'Refinery',
+    );
   });
 
   it('opens one side panel for a result: the answer first, then its details, and where to go', async () => {
@@ -544,7 +603,7 @@ describe('Find by economy on the Explore page', () => {
     // Its line names the two, in brief; its details have a table for each
     // body to build on, named for it.
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-      'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3 · 122 bodies · 74 landable',
+      'Extraction up to 11.4 · Industrial up to 8.6 at Hypoae Ain RM-Z c27-18 A 3',
     );
     for (const row of rows().slice(0, 3)) {
       const panel = await openPanel(row);
@@ -727,13 +786,14 @@ describe('Find by economy on the Explore page', () => {
     expect(
       screen.getByText('Within 250 LY of Sol · nearest first'),
     ).toBeInTheDocument();
-    expect(said(rows()[0].querySelector('.result-select'))).toBe(
-      "Teegarden's star M (Red dwarf) Star 12.43 LY High Tech or Tourism up to 6.0 at Teegarden's star 2 · 8 bodies · 7 landable",
+    expect(rows()[0]).toHaveTextContent(
+      "Teegarden's star M (Red dwarf) Star 12.43 LY",
+    );
+    expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
+      "High Tech or Tourism up to 6.0 at Teegarden's star 2",
     );
     // A system none of whose bodies are known says so on its line.
-    const unknown = rows().find((row) =>
-      said(row).startsWith("Witch's Reach"),
-    )!;
+    const unknown = rows().find((row) => said(row).includes("Witch's Reach"))!;
     expect(said(unknown.querySelector('[data-economy-summary]'))).toBe(
       'None of its bodies are known yet.',
     );
@@ -833,7 +893,7 @@ describe('Find by economy on the Explore page', () => {
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}`, {
       anchor: SOL_ANCHOR,
     });
-    await screen.findByText('Showing results 1–10');
+    await screen.findByText('Showing 1 to 10');
     expect(screen.getByText('Counting the matches…')).toBeInTheDocument();
     // The cards are there meanwhile, and the next page can be asked for.
     expect(rows()).toHaveLength(10);
@@ -847,7 +907,9 @@ describe('Find by economy on the Explore page', () => {
       ]),
     );
     answerCount();
-    await screen.findByText('Showing 10 of 1,000 (results 1–10)');
+    await screen.findByText(
+      'Showing 1 to 10 of 1,000+, the first 1,000 listed',
+    );
     expect(screen.queryByText('Counting the matches…')).toBeNull();
     expect(asked()).toHaveLength(2);
   });
@@ -874,7 +936,7 @@ describe('Find by economy on the Explore page', () => {
     expect(said(guide.querySelector('.intro'))).toBe(
       'Each result names the body where the economy does best. "Up to" is what a port there starts with, plus a facility on every ground slot it has. Your first port\'s place is fixed by the game: the flag in the system map.',
     );
-    expect(guide.querySelectorAll('li')).toHaveLength(4);
+    expect(guide.querySelectorAll('li')).toHaveLength(6);
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(button).toHaveFocus();

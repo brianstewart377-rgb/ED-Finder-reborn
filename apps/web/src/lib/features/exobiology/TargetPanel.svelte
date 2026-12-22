@@ -4,8 +4,12 @@
   import { resolve } from '$app/paths';
   import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import FigureRow from '$lib/features/explore/FigureRow.svelte';
+  import StarBall from '$lib/features/explore/StarBall.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
+  import ChanceDial from './ChanceDial.svelte';
   import {
     bonusBadge,
     bonusReason,
@@ -39,6 +43,21 @@
   const counted = $derived(target.finds.filter((find) => find.counted));
   const others = $derived(stop.targets.length - 1);
   const arrival = $derived(target.distance_to_arrival_ls ?? null);
+  const figures = $derived([
+    {
+      label: target.evidence === 'known' ? 'worth' : 'if it is there',
+      text: millions(target.pay_cr, 0),
+    },
+    { label: 'gravity', text: `${target.gravity_g.toFixed(2)} g` },
+    ...(arrival === null
+      ? []
+      : [
+          {
+            label: 'from arrival',
+            text: `${Math.round(arrival).toLocaleString('en-GB')} ls`,
+          },
+        ]),
+  ]);
 </script>
 
 <SidePanel
@@ -46,10 +65,14 @@
   heading={target.body_name}
   subtitle={`${jumpsText(stop.jumps)}, ${stop.distance_ly} ly from ${start}`}
   label={`Why ${target.body_name}`}
-  width="wide"
   open
   {onclose}
 >
+  <div class="head">
+    <StarBall star={target.star?.star_class} />
+    <FigureRow {figures} />
+    {#if !target.sampled_at}<ChanceDial planets={[target]} />{/if}
+  </div>
   <p class="exo-links">
     <span>{stop.system.name}<CopyText text={stop.system.name} /></span>
     <a href={resolve(`/system?system=${stop.system.id64}`)}
@@ -169,27 +192,24 @@
         Nothing is left for you to sample here, by the journals you uploaded.
       </p>
     {:else if mark}
-      <button
-        type="button"
-        class="secondary-button"
-        onclick={() => onmark(null)}>Put back on the list</button
-      >
+      <Key onclick={() => onmark(null)}>Put back on the list</Key>
     {:else}
-      <button
-        type="button"
-        class="primary-button"
-        onclick={() => onmark('done')}>Done</button
-      >
-      <button
-        type="button"
-        class="secondary-button"
-        onclick={() => onmark('skip')}>Skip</button
-      >
+      <Key kind="main" onclick={() => onmark('done')}>Done</Key>
+      <Key onclick={() => onmark('skip')}>Skip</Key>
     {/if}
   </div>
 </SidePanel>
 
 <style>
+  .head {
+    --ball: 3.6rem;
+    --gauge-size: 6.2rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+  }
   .exo-links {
     display: flex;
     flex-wrap: wrap;
@@ -203,14 +223,16 @@
     text-underline-offset: 0.2rem;
   }
   h3 {
-    margin: 1.25rem 0 0.5rem;
-    font-size: 1.05rem;
+    margin: 1.4rem 0 0.6rem;
+    color: var(--heading);
+    font-size: 1.25rem;
   }
   dl {
     display: grid;
-    grid-template-columns: 9rem 1fr;
+    grid-template-columns: 7.5rem 1fr;
     gap: 0.6rem 1rem;
     margin: 0;
+    font-size: 0.9rem;
   }
   dt {
     color: var(--text-muted);
@@ -242,6 +264,11 @@
     color: var(--text-muted);
   }
   @media (max-width: 600px) {
+    .head {
+      --ball: 2.4rem;
+      --gauge-size: 5.4rem;
+      gap: 0.5rem 0.7rem;
+    }
     dl {
       grid-template-columns: 1fr;
       gap: 0.15rem;

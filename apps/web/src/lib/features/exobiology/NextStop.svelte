@@ -5,8 +5,20 @@
   // copies the one after.
   import { Copy } from '@lucide/svelte';
   import type { ExobiologyStop, ExobiologyTarget } from '$lib/api/client';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Panel from '$lib/components/kit/Panel.svelte';
+  import FigureRow from '$lib/features/explore/FigureRow.svelte';
+  import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import type { ExobiologyMark } from '$lib/persistence/storage';
-  import { jumpsText, shortBody, whatToCheck } from './exobiology';
+  import ChanceDial from './ChanceDial.svelte';
+  import {
+    jumpsText,
+    millions,
+    perHour,
+    shortBody,
+    whatToCheck,
+    worthTogether,
+  } from './exobiology';
 
   let {
     stop,
@@ -14,6 +26,7 @@
     after,
     onmark,
     onundo,
+    onwhy,
   }: {
     stop: ExobiologyStop | null;
     /** Its planets that are not marked. */
@@ -22,6 +35,8 @@
     after: ExobiologyStop | null;
     onmark: (planets: readonly ExobiologyTarget[], as: ExobiologyMark) => void;
     onundo: (planets: readonly ExobiologyTarget[]) => void;
+    /** Asks for the panel about a planet. */
+    onwhy: (planet: ExobiologyTarget) => void;
   } = $props();
 
   const LINES = 3;
@@ -29,6 +44,20 @@
   let said = $state('');
   let last = $state.raw<readonly ExobiologyTarget[]>([]);
   const isCopied = $derived(stop !== null && copiedId === stop.system.id64);
+
+  const figures = $derived(
+    stop === null
+      ? []
+      : [
+          {
+            label: stop.evidence === 'known' ? 'worth' : 'if it is there',
+            text: millions(worthTogether(stop, planets), 0),
+          },
+          ...(perHour(stop, planets)
+            ? [{ label: 'an hour', text: millions(stop.cr_per_hour, 0) }]
+            : []),
+        ],
+  );
 
   async function copy(which: ExobiologyStop): Promise<string> {
     // The button moves on even where copying is refused: the name is on the
@@ -72,47 +101,56 @@
   }
 </script>
 
-<section class="exo-next" aria-label="Next stop" data-testid="exo-next">
+<section aria-label="Next stop" data-testid="exo-next">
   {#if stop}
-    <p class="exo-next-line">
-      <span class="exo-next-word">Next</span>
-      <strong>{stop.system.name}</strong>
-      <span>{jumpsText(stop.jumps)}</span>
-    </p>
-    <ul>
-      {#each planets.slice(0, LINES) as planet (planet.body_id)}
-        <li>
-          <strong>Planet {shortBody(planet, stop.system.name)}</strong>: {whatToCheck(
-            planet,
-          )}
-        </li>
-      {/each}
-      {#if planets.length > LINES}
-        <li>and {planets.length - LINES} more, on the list below</li>
-      {/if}
-    </ul>
-    <div class="exo-next-buttons">
-      <button
-        type="button"
-        class="primary-button exo-go"
-        onclick={(event) => void press(event)}
-        data-testid="exo-go"
-      >
-        {#if !isCopied}
-          <Copy size={18} aria-hidden="true" /> Copy next target
-        {:else if after}
-          Done, copy the next
-        {:else}
-          Done
+    <SystemTile
+      name={stop.system.name}
+      star={planets[0]?.star?.star_class}
+      best
+    >
+      {#snippet above()}<p class="next">Next stop</p>{/snippet}
+      {#snippet under()}{jumpsText(stop.jumps)} · {stop.distance_ly} ly{/snippet}
+      {#snippet dial()}<ChanceDial {planets} />{/snippet}
+      <ul class="check">
+        {#each planets.slice(0, LINES) as planet (planet.body_id)}
+          <li>
+            <strong>Planet {shortBody(planet, stop.system.name)}</strong>: {whatToCheck(
+              planet,
+            )}
+          </li>
+        {/each}
+        {#if planets.length > LINES}
+          <li>and {planets.length - LINES} more, on the list below</li>
         {/if}
-      </button>
-      <button type="button" class="secondary-button" onclick={skip}>Skip</button
-      >
-    </div>
+      </ul>
+      <FigureRow {figures} />
+      {#snippet actions()}
+        <Key
+          kind="main"
+          class="exo-go"
+          onclick={(event) => void press(event)}
+          data-testid="exo-go"
+        >
+          {#if !isCopied}
+            <Copy size={18} aria-hidden="true" /> Copy next target
+          {:else if after}
+            Done, copy the next
+          {:else}
+            Done
+          {/if}
+        </Key>
+        <Key onclick={skip}>Skip</Key>
+        {#if planets.length > 0}
+          <Key onclick={() => onwhy(planets[0])}>Why this one?</Key>
+        {/if}
+      {/snippet}
+    </SystemTile>
   {:else}
-    <p class="exo-next-line" data-testid="exo-all-marked">
-      You have marked every target here. Move on and search again.
-    </p>
+    <Panel class="all-marked">
+      <p data-testid="exo-all-marked">
+        You have marked every target here. Move on and search again.
+      </p>
+    </Panel>
   {/if}
   <p class="exo-said">
     <span role="status">{said}</span>
@@ -123,58 +161,37 @@
 </section>
 
 <style>
-  .exo-next {
-    margin-bottom: 1.25rem;
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-sunken);
+  .next {
+    margin: 0 0 0.1rem;
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-size: 1.05rem;
+    font-weight: 700;
   }
-  .exo-next p {
+  .check {
     margin: 0;
-  }
-  .exo-next-line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.9rem;
-    font-size: 1.1rem;
-  }
-  .exo-next-line strong {
-    font-size: 1.6rem;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-    user-select: all;
-  }
-  .exo-next-word {
-    color: var(--text-muted);
-  }
-  .exo-next ul {
-    margin: 0.4rem 0 0.9rem;
     padding: 0;
     list-style: none;
-    font-size: 1.05rem;
-    line-height: 1.6;
+    line-height: 1.55;
   }
-  .exo-next-buttons {
-    display: flex;
-    gap: 0.75rem;
+  .check strong {
+    color: var(--ok);
   }
-  .exo-go {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-width: 16rem;
-    min-height: 3.25rem;
-    font-size: 1.05rem;
+  section :global(.exo-go) {
+    min-width: 13.5rem;
+    min-height: 3rem;
   }
-  .exo-next-buttons .secondary-button {
-    min-height: 3.25rem;
+  section :global(.all-marked) {
+    padding: 2.5rem 1.5rem;
+    font-size: 1.1rem;
+    text-align: center;
   }
-  .exo-next .exo-said {
+  section :global(.all-marked p) {
+    margin: 0;
+  }
+  .exo-said {
     min-height: 1.4rem;
-    margin-top: 0.5rem;
+    margin: 0.5rem 0.35rem 0;
     color: var(--text-muted);
     font-size: 0.85rem;
   }
@@ -192,18 +209,5 @@
   .exo-said button:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
-  }
-  @media (max-width: 700px) {
-    .exo-next {
-      padding: 0.9rem;
-    }
-    .exo-next-line strong {
-      flex-basis: 100%;
-      font-size: 1.4rem;
-    }
-    .exo-go {
-      flex: 1;
-      min-width: 0;
-    }
   }
 </style>

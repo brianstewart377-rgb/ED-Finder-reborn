@@ -362,7 +362,8 @@
     max-width: 100%;
     overflow-x: auto;
     border: 1px solid var(--line);
-    border-radius: 0.4rem;
+    border-radius: var(--radius);
+    background: var(--well-face);
   }
   table {
     width: 100%;
@@ -408,6 +409,9 @@
     text-underline-offset: 0.2em;
   }
   .system-name {
+    color: var(--heading);
+    font-family: var(--font-hud);
+    font-size: 1.1rem;
     font-weight: 700;
   }
   .remove-system {
@@ -419,14 +423,18 @@
   .best {
     font-weight: 700;
   }
+  .best {
+    background: var(--badge-good-face);
+  }
   .best-value {
     display: block;
     width: fit-content;
     margin-top: 0.4rem;
-    border: 1px solid currentColor;
-    border-radius: 0.2rem;
-    padding: 0.15rem 0.35rem;
-    font-size: 0.7rem;
+    border: 1px solid var(--badge-good-line);
+    border-radius: var(--radius-pill);
+    padding: 0.05rem 0.45rem;
+    color: var(--badge-good-text);
+    font-size: 0.72rem;
   }
   .external-links a {
     display: inline-block;

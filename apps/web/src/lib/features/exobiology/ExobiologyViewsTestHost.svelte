@@ -11,7 +11,6 @@
 
 <QueryClientProvider {client}>
   <main>
-    <h1>Exobiology</h1>
     <ExobiologyViews />
   </main>
 </QueryClientProvider>

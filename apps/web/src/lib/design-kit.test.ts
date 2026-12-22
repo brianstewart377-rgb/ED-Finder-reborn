@@ -256,7 +256,7 @@ describe('design-kit action opt-in', () => {
       expect(found).not.toBeNull();
       return found!;
     });
-    expect(row).toHaveTextContent(first.name!);
+    expect(row).toHaveAccessibleName(`${first.name}: Why here?`);
 
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
@@ -266,11 +266,11 @@ describe('design-kit action opt-in', () => {
     );
     const suggestion = await screen.findByRole('option', { name: /Achenar/ });
     expect(suggestion.matches('.suggestions > button')).toBe(true);
-    // A result's line opens the panel about it: it is a pop-up button, with
-    // the kit's corners.
+    // A result opens the panel about it: its key is a pop-up button. The best
+    // one, which comes first, has the page's main key.
     expect(row).toHaveAttribute('aria-haspopup', 'dialog');
     expect(getComputedStyle(row).borderRadius).toBe(
-      resolveToken('--radius-key'),
+      resolveToken('--radius-main'),
     );
     for (const selection of [suggestion]) {
       const computed = getComputedStyle(selection);
@@ -282,7 +282,7 @@ describe('design-kit action opt-in', () => {
     const map = within(results).getByRole('link', {
       name: `Show on map: ${first.name}`,
     });
-    expect(map).toHaveClass('secondary-button');
+    expect(map).toHaveClass('kit-key');
     const mapStyle = getComputedStyle(map);
     expect(mapStyle.borderRadius).toBe(resolveToken('--radius-key'));
     expect(mapStyle.backgroundImage).toContain('linear-gradient');

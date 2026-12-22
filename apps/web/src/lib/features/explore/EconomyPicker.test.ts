@@ -150,7 +150,7 @@ describe('the economy picker', () => {
     const { onchange } = picker(['Refinery']);
     expect(secondSelect()).toHaveValue('');
     expect(labels(secondSelect())).toEqual([
-      'No second economy',
+      'None',
       'Agriculture',
       'Extraction',
       'High Tech',

@@ -10,6 +10,9 @@
     type ExobiologySample,
   } from '$lib/api/client';
   import CopyText from '$lib/components/CopyText.svelte';
+  import BigNumber from '$lib/components/kit/BigNumber.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Panel from '$lib/components/kit/Panel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { onDay } from './exobiology';
   import IncomeChart from './IncomeChart.svelte';
@@ -58,24 +61,21 @@
 {#if failed}
   <p role="alert" data-testid="exo-mine-problem">
     Your journals could not be read right now.
-    <button type="button" class="secondary-button" onclick={() => void ask()}
-      >Try again</button
-    >
+    <Key onclick={() => void ask()}>Try again</Key>
   </p>
 {:else if answer === null}
   <p role="status">Reading your journals…</p>
 {:else if holding === null || answer.holdings.every((one) => !one.read_to)}
-  <section class="identity-panel" data-testid="exo-mine-empty">
-    <h2>No journals yet</h2>
-    <p class="state-copy">
+  <Panel title="No journals yet" data-testid="exo-mine-empty">
+    <p class="words">
       Upload your journals on the <a href={resolve('/account')}>Account page</a> and
       this shows the samples you have not sold, what they are worth, and what you
       earned each month. The plugin does not send them.
     </p>
-  </section>
+  </Panel>
 {:else}
   <div class="top">
-    <p class="state-copy" data-testid="exo-fresh">
+    <p data-testid="exo-fresh">
       {freshLine(holding)}
       <a href={resolve('/account')}>Upload newer ones</a>
     </p>
@@ -91,73 +91,88 @@
     {/if}
   </div>
 
-  <section class="lose" aria-labelledby="exo-lose" data-testid="exo-lose">
-    <h2 id="exo-lose">
-      {#if holding.total_cr > 0}
-        If you die now you lose about <strong
-          >{credits(holding.total_cr)}</strong
-        >
-      {:else}
-        You are carrying nothing to lose
-      {/if}
-    </h2>
-    <dl>
-      <div>
-        <dt>
-          <Term
-            label="Samples"
-            help="Finished samples you have not sold. The first-time bonus is in the sum only where the game said nobody had logged the species there. It goes to the first to sell, so it can be gone before you do."
-          />
-        </dt>
-        <dd>
-          {credits(holding.samples_cr)}
-          <small
-            >{counted(
-              holding.samples_total,
-              'sample',
-            )}{#if holding.samples_with_bonus > 0}, {holding.samples_with_bonus} with
-              the bonus{/if}</small
-          >
-        </dd>
-      </div>
-      <div>
-        <dt>
-          <Term
-            label="Scans, a rough guess"
-            help="Stars and planets you scanned or mapped and have not sold. Players worked out how the game pays for them; Frontier has not said. Bonuses for finding or mapping a whole system are not in it, and a planet that can be terraformed is counted at its best."
-          />
-        </dt>
-        <dd>
-          {#if scans}
-            {scans.complete ? '' : 'at least '}{credits(scans.worth_cr)}
-            <small
-              >{counted(scans.bodies, 'body', 'bodies')} in {counted(
-                scans.systems,
-                'system',
-              )}{#if scans.mapped > 0}, {scans.mapped} mapped{/if}</small
-            >
-          {:else}
-            Not added up <small>There are too many to read just now.</small>
+  <div class="two">
+    <Panel title="At risk" data-testid="exo-lose">
+      <div class="risk">
+        {#if holding.total_cr > 0}
+          <div role="heading" aria-level="3">
+            <BigNumber
+              label="If you die now you lose about"
+              value={holding.total_cr}
+              format={credits}
+            />
+          </div>
+        {:else}
+          <h3 class="nothing">You are carrying nothing to lose</h3>
+        {/if}
+        {#if scans && holding.total_cr > 0}
+          <div class="shares" aria-hidden="true">
+            <i style:flex-grow={holding.samples_cr}></i>
+            <i class="scans" style:flex-grow={scans.worth_cr}></i>
+          </div>
+        {/if}
+        <dl>
+          <div>
+            <dt>
+              <span class="key" aria-hidden="true"></span>
+              <Term
+                label="Samples"
+                help="Finished samples you have not sold. The first-time bonus is in the sum only where the game said nobody had logged the species there. It goes to the first to sell, so it can be gone before you do."
+              />
+            </dt>
+            <dd>
+              {credits(holding.samples_cr)}
+              <small
+                >{counted(
+                  holding.samples_total,
+                  'sample',
+                )}{#if holding.samples_with_bonus > 0}, {holding.samples_with_bonus}
+                  with the bonus{/if}</small
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span class="key scans" aria-hidden="true"></span>
+              <Term
+                label="Scans, a rough guess"
+                help="Stars and planets you scanned or mapped and have not sold. Players worked out how the game pays for them; Frontier has not said. Bonuses for finding or mapping a whole system are not in it, and a planet that can be terraformed is counted at its best."
+              />
+            </dt>
+            <dd>
+              {#if scans}
+                {scans.complete ? '' : 'at least '}{credits(scans.worth_cr)}
+                <small
+                  >{counted(scans.bodies, 'body', 'bodies')} in {counted(
+                    scans.systems,
+                    'system',
+                  )}{#if scans.mapped > 0}, {scans.mapped} mapped{/if}</small
+                >
+              {:else}
+                Not added up
+                <small>There are too many to read just now.</small>
+              {/if}
+            </dd>
+          </div>
+        </dl>
+        <p class="words">
+          Lose your ship and all of it goes. Die on foot, players report, and
+          only the samples do.
+          {#if holding.last_death}
+            You last died on {onDay(holding.last_death.at)}{holding.last_death
+              .ship_lost
+              ? ' and lost everything then.'
+              : ', on foot, and kept your scans.'}
           {/if}
-        </dd>
+        </p>
       </div>
-    </dl>
-    <p class="state-copy">
-      Lose your ship and all of it goes. Die on foot, players report, and only
-      the samples do.
-      {#if holding.last_death}
-        You last died on {onDay(holding.last_death.at)}{holding.last_death
-          .ship_lost
-          ? ' and lost everything then.'
-          : ', on foot, and kept your scans.'}
-      {/if}
-    </p>
-  </section>
+    </Panel>
+    <IncomeChart {holding} />
+  </div>
 
-  <section aria-labelledby="exo-carrying">
-    <h2 id="exo-carrying">Samples on board</h2>
+  <Panel title="Samples on board">
     {#if samples.length === 0}
-      <p class="state-copy">None, by these journals.</p>
+      <p class="words">None, by these journals.</p>
     {:else}
       <table class="samples" data-testid="exo-samples">
         <thead>
@@ -176,29 +191,24 @@
       </table>
       <div class="more">
         {#if rows.length < samples.length}
-          <button
-            type="button"
-            class="secondary-button"
-            onclick={() => (everySample = true)}
-            >Show all {samples.length}</button
+          <Key onclick={() => (everySample = true)}
+            >Show all {samples.length}</Key
           >
         {:else if holding.samples_total > holding.samples.length}
-          <p class="state-copy">
+          <p class="words">
             The best paid {holding.samples.length} of {holding.samples_total}.
             The sum counts them all.
           </p>
         {/if}
         {#if holding.samples_without_price > 0}
-          <p class="state-copy">
+          <p class="words">
             ED-Finder has no price for {holding.samples_without_price} of them, so
             they are not in the sum.
           </p>
         {/if}
       </div>
     {/if}
-  </section>
-
-  <IncomeChart {holding} />
+  </Panel>
 {/if}
 
 {#snippet line(sample: ExobiologySample)}
@@ -217,11 +227,15 @@
       >
       <small>{place.planet}</small>
     </td>
-    <td class="scans">
+    <td class="done">
+      <span class="pips" aria-hidden="true"
+        >{#each [1, 2, 3] as pip (pip)}<i class:on={sample.scans >= pip}
+          ></i>{/each}</span
+      >
       {sample.scans === 3 ? 'All 3' : `${sample.scans} of 3`}
     </td>
     <td class="worth">
-      {worth.amount}
+      <strong>{worth.amount}</strong>
       <small>{worth.why}</small>
     </td>
   </tr>
@@ -231,73 +245,108 @@
   .top {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.75rem 2rem;
-    margin-bottom: 1rem;
+    gap: 0.6rem 2rem;
+    margin-bottom: 0.9rem;
+    padding-inline: 0.35rem;
+    font-size: 0.88rem;
   }
   .top p {
     margin: 0;
   }
   .top label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
   }
   select {
-    min-height: 2.75rem;
-    margin-left: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel-sunken);
-    color: var(--text);
-    font: inherit;
-  }
-  select:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
+    min-height: 2.6rem;
+    padding: 0 0.7rem;
+    font-size: 0.9rem;
   }
   a {
     color: var(--neon-hi);
     text-decoration: underline;
     text-underline-offset: 0.2rem;
   }
-  section {
-    margin-bottom: 2.25rem;
+  .two {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0.9rem;
+    margin-bottom: 0.9rem;
   }
-  h2 {
-    margin: 0 0 0.5rem;
-    font-size: 1.2rem;
+  .risk {
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
   }
-  .lose h2 {
-    font-size: 1.5rem;
-    font-weight: 400;
-  }
-  .lose h2 strong {
-    font-weight: 700;
-    white-space: nowrap;
-  }
-  .lose p {
+  .nothing {
     margin: 0;
+    font-family: var(--font-hud);
+    font-size: 1.6rem;
+    font-weight: 700;
+  }
+  .risk :global(.kit-big-number strong) {
+    font-size: clamp(3.6rem, 6vw, 5.4rem);
+  }
+  /* How much of it is samples and how much scans. */
+  .shares {
+    display: flex;
+    gap: 3px;
+    height: 0.7rem;
+  }
+  .shares i {
+    flex: 1 1 0;
+    min-width: 3px;
+    border-radius: var(--bar-radius);
+    background: var(--cool);
+  }
+  .shares .scans,
+  .key.scans {
+    background: var(--accent);
+  }
+  .key {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-right: 0.3rem;
+    border-radius: 2px;
+    background: var(--cool);
   }
   dl {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem 3rem;
-    margin: 0.75rem 0;
+    gap: 0.75rem 2rem;
+    margin: 0;
   }
   dt {
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
   }
   dd {
-    margin: 0;
-    font-size: 1.15rem;
+    margin: 0.15rem 0 0;
+    font-family: var(--font-hud);
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.1;
   }
   small {
     display: block;
+    margin-top: 0.1rem;
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    font-weight: 400;
+    line-height: 1.4;
+  }
+  .words {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    line-height: 1.55;
   }
   .samples {
     width: 100%;
@@ -306,35 +355,72 @@
   .samples th,
   .samples td {
     padding: 0.6rem 0.75rem;
-    border-bottom: 1px solid var(--line);
+    border-top: 1px solid var(--line);
     font-weight: 400;
     text-align: left;
     vertical-align: top;
   }
   .samples thead th {
+    border-top: 0;
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
+  }
+  .samples tbody th {
+    font-weight: 650;
+  }
+  .samples tbody tr:hover {
+    background: var(--neon-soft);
   }
   .system {
     overflow-wrap: anywhere;
   }
-  .scans {
+  .done {
     white-space: nowrap;
+  }
+  .pips {
+    display: inline-flex;
+    gap: 3px;
+    margin-right: 0.4rem;
+  }
+  .pips i {
+    width: 0.55rem;
+    height: 0.55rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+  }
+  .pips .on {
+    border-color: var(--ok);
+    background: var(--ok);
   }
   .worth {
     font-variant-numeric: tabular-nums;
   }
+  .worth strong {
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.25rem;
+    line-height: 1.1;
+  }
   .more {
-    margin-top: 1rem;
+    margin-top: 0.8rem;
   }
   .more p {
     margin: 0.5rem 0 0;
   }
+  @media (max-width: 1000px) {
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   @media (max-width: 700px) {
     .samples th,
     .samples td {
-      padding-inline: 0.35rem;
-      font-size: 0.9rem;
+      padding-inline: 0.3rem;
+      font-size: 0.88rem;
+    }
+    .pips {
+      display: flex;
+      margin-bottom: 0.2rem;
     }
   }
 </style>

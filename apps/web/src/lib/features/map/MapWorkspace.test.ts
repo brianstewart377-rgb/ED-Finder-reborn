@@ -361,11 +361,9 @@ describe('Find’s results on the map, and back', () => {
 
   it('Back to results is the list just as it was, with nothing asked for again', async () => {
     const list = await findOpen();
-    // The list scrolled, and the page too.
+    // The page scrolled.
     const before = list.textContent;
-    list.scrollTop = 256;
-    await fireEvent.scroll(list);
-    vi.stubGlobal('scrollY', 40);
+    vi.stubGlobal('scrollY', 256);
     await showThird(list);
     await theMap();
     // The player looks at another of them meanwhile.
@@ -380,8 +378,7 @@ describe('Find’s results on the map, and back', () => {
     );
     expect(mockedPage.state.anchor).toEqual(SOL);
     expect(again.textContent).toBe(before);
-    expect(again.scrollTop).toBe(256);
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 40);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 256);
     expect(line(again, THIRD)).toHaveClass('selected');
     // The list, and nothing over it.
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -398,22 +395,20 @@ describe('Find’s results on the map, and back', () => {
 
   it('the browser’s own Back brings the same list back', async () => {
     const list = await findOpen();
-    list.scrollTop = 128;
-    await fireEvent.scroll(list);
+    vi.stubGlobal('scrollY', 128);
     await showThird(list);
     await theMap();
     back();
     const again = await results();
     expect(within(again).getAllByRole('listitem')).toHaveLength(10);
-    expect(again.scrollTop).toBe(128);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 128);
     expect(line(again, THIRD)).toHaveClass('selected');
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
   it('a reload of the map keeps the results and the way back', async () => {
     const list = await findOpen();
-    list.scrollTop = 256;
-    await fireEvent.scroll(list);
+    vi.stubGlobal('scrollY', 256);
     await showThird(list);
     await theMap();
     // The page is loaded afresh: only the tab's own storage is left.
@@ -431,11 +426,11 @@ describe('Find’s results on the map, and back', () => {
     );
     const again = await results();
     // The rows were not in memory any more, so they are asked for; the place
-    // in the list waits for them.
+    // on the page waits for them.
     await waitFor(() =>
       expect(within(again).getAllByRole('listitem')).toHaveLength(10),
     );
-    await waitFor(() => expect(again.scrollTop).toBe(256));
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 256));
     expect(api.findByEconomy).toHaveBeenCalledTimes(2);
   });
 
@@ -1592,7 +1587,7 @@ describe('Where I’ve been', () => {
     const list = await results();
     const tag = await within(list).findByText("You've been here");
     expect(tag.closest('[data-system-result]')).toBe(line(list, THIRD));
-    expect(tag).toHaveAttribute(
+    expect(tag.closest('[data-been-here]')).toHaveAttribute(
       'title',
       expect.stringContaining('last on 4 Dec 2026'),
     );

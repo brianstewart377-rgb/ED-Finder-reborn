@@ -18,16 +18,23 @@
     page.truncation.source === 'local-search' &&
       page.truncation.total_is_counted === false,
   );
+  const first = $derived(page.count === 0 ? 0 : page.offset + 1);
+  const last = $derived(page.count === 0 ? 0 : page.offset + page.count);
   const number = (value: number) => value.toLocaleString('en-US');
+  const shown = $derived.by(() => {
+    const here = `Showing ${number(first)} to ${number(last)}`;
+    if (uncounted) return here;
+    const all = `${here} of ${number(page.total)}`;
+    return page.truncation.source === 'local-search' &&
+      page.truncation.total_is_capped
+      ? `${all}+, the first ${number(page.navigation_limit)} listed`
+      : all;
+  });
 </script>
 
-{#if uncounted}
-  <span class="ranking-summary" data-matches-counted="false">
-    <span>
-      Showing results {number(page.count === 0 ? 0 : page.offset + 1)}–{number(
-        page.count === 0 ? 0 : page.offset + page.count,
-      )}
-    </span>
+<p class="ranking-summary" data-matches-counted={!uncounted}>
+  <span>{shown}</span>
+  {#if uncounted}
     <span>
       {#if counting}
         Counting the matches…
@@ -37,31 +44,15 @@
         time.
       {/if}
     </span>
-  </span>
-{:else}
-  <span class="ranking-summary">
-    <span>
-      Showing {number(page.count)} of {number(page.total)} (results {number(
-        page.count === 0 ? 0 : page.offset + 1,
-      )}–{number(page.count === 0 ? 0 : page.offset + page.count)})
-    </span>
-    {#if page.truncation.source === 'local-search' && page.truncation.total_is_capped}
-      <span>
-        {number(page.navigation_limit)}+ matches, first {number(
-          page.navigation_limit,
-        )} shown
-      </span>
-    {/if}
-  </span>
-{/if}
+  {/if}
+</p>
 
 <style>
   .ranking-summary {
-    display: grid;
-    min-width: 0;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-    color: var(--text-muted);
-    font-size: 0.8rem;
+    margin: 0;
+  }
+  span:first-child {
+    color: var(--text);
+    font-weight: 600;
   }
 </style>
