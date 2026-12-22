@@ -177,13 +177,18 @@ describe('What a visitor does', () => {
         `${step}: at ${win.location.pathname} len ${win.history.length} idx ${it?.currentEntry?.index} loadEnd ${Math.round(nav.loadEventEnd)} now ${Math.round(win.performance.now())} type ${nav.type} entries ${JSON.stringify(it?.entries().map((e: any) => e.url && new URL(e.url).pathname))}`,
       );
     });
-  for (let n = 0; n < 80; n += 1)
+  for (let n = 0; n < 90; n += 1)
     it(`back ${n}`, () => {
       log.length = 0;
       theSystemsPageAnswers();
       visit('/');
       cy.contains('h1', 'Find your next').should('be.visible');
       note('home');
+      cy.window().then((win) => {
+        const nav = win.performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+        log.push(`at assign: ready ${win.document.readyState} loadStart ${nav.loadEventStart} loadEnd ${nav.loadEventEnd} now ${win.performance.now()}`);
+        win.addEventListener('pagehide', () => log.push(`left at ${win.performance.now()}`));
+      });
       cy.window().then((win) =>
         win.location.assign(`/inspect?tab=stations&system=${LP_634_1}`),
       );
@@ -194,8 +199,9 @@ describe('What a visitor does', () => {
       note('after');
       cy.document().then((doc) => {
         const ok = (doc.querySelector('h1')?.textContent ?? '').includes('Find your next');
-        cy.task('say', `${ok ? 'GOOD' : 'BAD'} ${n} || ${log.join(' || ')}`);
-        expect(ok).to.equal(true);
+        cy.task('say', `${ok ? 'GOOD' : 'BAD'} ${n} || ${log.join(' || ')}`).then(() => {
+          expect(ok).to.equal(true);
+        });
       });
     });
 });
