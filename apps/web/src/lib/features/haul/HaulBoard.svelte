@@ -1054,7 +1054,6 @@
   .haul-system-pick span {
     color: var(--text-dim);
     font-size: 0.8rem;
-    text-transform: uppercase;
   }
   .haul-system-pick select {
     width: 100%;
@@ -1231,7 +1230,6 @@
   .haul-table thead th {
     color: var(--text-dim);
     font-size: 0.8rem;
-    text-transform: uppercase;
     /* A heading may wrap (a commander's name, "Still to deliver") so that a table
        with a column for each carrier fits beside the list of builds. */
     white-space: normal;

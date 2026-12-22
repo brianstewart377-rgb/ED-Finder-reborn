@@ -1,9 +1,10 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { Compass } from '@lucide/svelte';
   import { findHome } from '$lib/features/explore/find-home';
   import AccountControls from './AccountControls.svelte';
+  import BrandLogo from './BrandLogo.svelte';
+  import LookSwitch from './LookSwitch.svelte';
 
   // Find opens on Find by economy. Build is Plan and Haul.
   const links = [
@@ -22,12 +23,7 @@
 
 <header class="workspace-header">
   <a class="brand" href={resolve('/')} aria-label="ED-Finder V3 home">
-    <span class="brand-mark"
-      ><Compass size={25} strokeWidth={1.5} aria-hidden="true" /></span
-    >
-    <span class="brand-name"
-      ><strong>ED:</strong>FINDER<small>ELITE DANGEROUS COMPANION</small></span
-    >
+    <BrandLogo />
   </a>
   <nav aria-label="Product journey">
     {#each links as link (link.path)}
@@ -37,5 +33,6 @@
       >
     {/each}
   </nav>
+  <LookSwitch />
   <AccountControls />
 </header>

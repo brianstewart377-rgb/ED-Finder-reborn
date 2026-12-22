@@ -219,6 +219,87 @@ describe('What a visitor does', () => {
     );
   });
 
+  it('changes the look on two pages, and is met by it on the next visit', () => {
+    const lookIs = (name: string) =>
+      cy.document().its('documentElement.dataset.look').should('eq', name);
+    /** How far down the page the header, its menu and switch, and Home's
+     *  heading, form and cards stand. */
+    const places = () =>
+      cy
+        .window()
+        .then((win) =>
+          [
+            '.workspace-header',
+            '.workspace-header nav',
+            '.look-switch',
+            'h1',
+            '.home-find-form',
+            '.home-steps',
+          ].map((one) =>
+            Math.round(
+              win.document.querySelector(one)!.getBoundingClientRect().top +
+                win.scrollY,
+            ),
+          ),
+        );
+    cy.viewport(1568, 1000);
+    visit('/');
+    cy.wait('@session');
+    lookIs('steel');
+    cy.get('#site-icon').should('have.attr', 'href').and('contain', 'steel');
+    cy.injectAxe();
+    cy.checkA11y();
+    places().then((before) => {
+      cy.contains('[aria-label=Look] button', 'HUD').click();
+      lookIs('hud');
+      places().should('deep.equal', before);
+    });
+    cy.get('#site-icon').should('have.attr', 'href').and('contain', 'hud');
+    cy.contains('[aria-label=Look] button', 'HUD').should(
+      'have.attr',
+      'aria-pressed',
+      'true',
+    );
+    cy.checkA11y();
+
+    // It goes along to another page, a list of systems and all.
+    cy.contains('header nav a', 'Build').click();
+    cy.contains('h1', 'Colony planner');
+    lookIs('hud');
+    cy.checkA11y();
+    cy.contains('[aria-label=Look] button', 'Steel').click();
+    lookIs('steel');
+    cy.checkA11y();
+    cy.contains('[aria-label=Look] button', 'HUD').click();
+
+    // The next visit is in HUD before the page has drawn anything: nothing
+    // of the site has run yet when its look is already on.
+    cy.visit('/build', {
+      onBeforeLoad(win) {
+        withoutGraphics(win);
+        new win.MutationObserver((_, watch) => {
+          if (!win.document.body) return;
+          watch.disconnect();
+          const first = win.document.documentElement.dataset.look;
+          (win as Window & { firstLook?: string }).firstLook = first;
+        }).observe(win.document, { childList: true, subtree: true });
+      },
+    });
+    cy.contains('h1', 'Colony planner');
+    cy.window().its('firstLook').should('eq', 'hud');
+
+    // On a phone the switch is in the header too, on the logo's row.
+    cy.viewport(390, 844);
+    cy.contains('[aria-label=Look] button', 'Steel')
+      .should('be.visible')
+      .then(($key) => {
+        expect($key[0].getBoundingClientRect().right).to.be.at.most(390);
+        expect($key[0].getBoundingClientRect().height).to.be.at.least(24);
+      });
+    cy.injectAxe();
+    cy.checkA11y();
+  });
+
   it('opens a page by the address it used to have, and goes back in one press', () => {
     theSystemsPageAnswers();
     visit('/');

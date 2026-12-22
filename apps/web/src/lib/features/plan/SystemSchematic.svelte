@@ -372,7 +372,7 @@
     display: block;
     width: var(--disc-size);
     height: var(--disc-size);
-    border-radius: var(--radius-pill);
+    border-radius: 50%;
     background: radial-gradient(
       circle at 30% 25%,
       color-mix(in srgb, var(--body-colour, var(--neon)) 55%, var(--text)),

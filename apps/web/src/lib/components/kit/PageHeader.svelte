@@ -1,0 +1,68 @@
+<script lang="ts">
+  // The top of a page: what it is about, a line of facts, its switches, and at
+  // the right its one main action, in that order on every tab.
+  import type { Snippet } from 'svelte';
+  import SystemName from './SystemName.svelte';
+
+  let {
+    title,
+    system = false,
+    facts,
+    switches,
+    actions,
+  }: {
+    title: string;
+    /** The title is a system's name, which can be copied. */
+    system?: boolean;
+    facts?: string;
+    switches?: Snippet;
+    /** Quiet keys first, the main one last. */
+    actions?: Snippet;
+  } = $props();
+</script>
+
+<header class="kit-page-header">
+  <div class="about">
+    {#if system}
+      <SystemName name={title} level={1} />
+    {:else}
+      <h1>{title}</h1>
+    {/if}
+    {#if facts}<p>{facts}</p>{/if}
+  </div>
+  {#if switches}<div class="row">{@render switches()}</div>{/if}
+  {#if actions}<div class="row actions">{@render actions()}</div>{/if}
+</header>
+
+<style>
+  .kit-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.1rem;
+    padding: 0.9rem 0.35rem;
+  }
+  .about {
+    flex: 1 1 20rem;
+    min-width: 0;
+  }
+  h1 {
+    margin: 0;
+    color: var(--title);
+    font-family: var(--font-hud);
+    font-size: clamp(1.6rem, 2.4vw, 2.15rem);
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  p {
+    margin: 0.2rem 0 0;
+    color: var(--text);
+    font-size: 0.85rem;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+</style>

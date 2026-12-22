@@ -1,8 +1,44 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-look="steel">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link
+      id="site-icon"
+      rel="icon"
+      type="image/svg+xml"
+      href="%sveltekit.assets%/favicon-steel.svg"
+    />
+    <link
+      rel="preload"
+      href="%sveltekit.assets%/fonts/Inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <style>
+      /* Dark from the first moment, before the site's own styles are here: the
+         two looks' --bg-void. */
+      html {
+        background: #070c15;
+      }
+      html[data-look='hud'] {
+        background: #080402;
+      }
+    </style>
+    <script>
+      // The look this browser chose, put on before anything is drawn, so the
+      // other one never flashes past. lib/look/look.ts keeps it from here on.
+      try {
+        if (localStorage.getItem('ed-finder:look:v1') === 'hud') {
+          document.documentElement.dataset.look = 'hud';
+          const icon = document.getElementById('site-icon');
+          icon.href = icon.href.replace('favicon-steel', 'favicon-hud');
+        }
+      } catch {
+        // No storage here: the page is in Steel.
+      }
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">

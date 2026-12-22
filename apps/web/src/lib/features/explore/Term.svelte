@@ -105,7 +105,7 @@
       id={`${id}-help`}
       role="tooltip"
       onmouseleave={leave}
-      {@attach float}><span class="term-box">{help}</span></span
+      {@attach float}><span class="term-box cut-main">{help}</span></span
     >{/if}
 </span>
 
@@ -172,10 +172,10 @@
   .term-box {
     display: block;
     padding: 0.5rem 0.65rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--panel-raised);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    border: 1.5px solid var(--float-line);
+    border-radius: var(--radius-main);
+    background: var(--float-face);
+    box-shadow: var(--shadow-panel);
     color: var(--text);
     font-size: 0.8rem;
     font-weight: 400;

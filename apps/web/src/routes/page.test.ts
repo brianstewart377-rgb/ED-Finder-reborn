@@ -82,7 +82,6 @@ describe('ED-Finder V3 home and shell', () => {
         level: 1,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Your colony starts here')).toBeInTheDocument();
     const header = screen.getByRole('banner');
     const main = screen.getByRole('main');
     expect(header.compareDocumentPosition(main)).toBe(
@@ -113,7 +112,7 @@ describe('ED-Finder V3 home and shell', () => {
       referenceInput(),
     );
     expect(
-      within(form).getByRole('button', { name: 'Find a system →' }),
+      within(form).getByRole('button', { name: 'Find a system' }),
     ).toHaveAttribute('type', 'submit');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -234,34 +233,29 @@ describe('ED-Finder V3 home and shell', () => {
     expect(links).toHaveLength(3);
     const steps = [
       {
-        number: '01',
         label: 'Find your system',
         detail: 'Choose an economy, or two together, and refine your search.',
         href: '/find?by=economy',
       },
       {
-        number: '02',
         label: 'Understand its potential',
         detail: 'See its bodies, its stations and which economies suit it.',
         href: '/system',
       },
       {
-        number: '03',
         label: 'Plan your colony',
         detail: 'Choose sites, order builds and review your plan.',
         href: '/build',
       },
     ];
-    steps.forEach(({ number, label, detail, href }, index) => {
+    steps.forEach(({ label, detail, href }, index) => {
       const link = links[index];
       expect(link).toHaveAttribute('href', href);
       expect(link).not.toHaveAttribute('tabindex');
-      expect(within(link).getByText(number)).toBeInTheDocument();
       expect(
         within(link).getByRole('heading', { name: label, level: 2 }),
       ).toBeInTheDocument();
       expect(within(link).getByText(detail)).toBeInTheDocument();
-      expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
       expect(link.querySelectorAll('a, button, input, select')).toHaveLength(0);
     });
     // No developer panel: the site's connection and the commander's

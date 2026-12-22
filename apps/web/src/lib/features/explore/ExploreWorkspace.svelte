@@ -1229,9 +1229,6 @@
     padding: 0.6rem;
     overflow-y: auto;
     overscroll-behavior: contain;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--panel-gloss), var(--bg-deep);
   }
   .finder-panel > :global(*) {
     flex-shrink: 0;

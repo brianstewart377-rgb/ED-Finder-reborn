@@ -564,7 +564,7 @@
   .chip {
     padding: 0.05rem 0.5rem;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
   }

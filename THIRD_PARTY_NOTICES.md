@@ -30,27 +30,26 @@ real astronomical survey images and are not derived from Frontier game media.
 
 ## Web fonts
 
-No font binary is stored in this repository. `frontend/src/index.css` requests
-these families from Google Fonts at runtime. All three families are licensed
-under the **SIL Open Font License, Version 1.1 (OFL-1.1)**:
+The site serves its own copies of three fonts from `apps/web/static/fonts/`, and
+asks no other server for any. All three are under the **SIL Open Font License,
+Version 1.1 (OFL-1.1)**; each licence text is served beside its font.
 
-- **Orbitron** — Copyright 2018 The Orbitron Project Authors
-  (<https://github.com/theleagueof/orbitron>), with Reserved Font Name:
-  "Orbitron". Designer: Matt McInerney.
-  [OFL text](https://github.com/google/fonts/blob/main/ofl/orbitron/OFL.txt)
-- **Manrope** — Copyright 2018 The Manrope Project Authors
-  (<https://github.com/sharanda/manrope>). Designer: Mikhail Sharanda.
-  [OFL text](https://github.com/google/fonts/blob/main/ofl/manrope/OFL.txt)
-- **JetBrains Mono** — Copyright 2020 The JetBrains Mono Project Authors
-  (<https://github.com/JetBrains/JetBrainsMono>). Designer credits: JetBrains,
-  Philipp Nurullin, and Konstantin Bulenkov.
-  [OFL text](https://github.com/google/fonts/blob/main/ofl/jetbrainsmono/OFL.txt)
+- **Inter** (`Inter-latin.woff2`), for reading. Copyright 2016 The Inter Project
+  Authors (<https://github.com/rsms/inter>). Cut down to the letters the site
+  uses and to weights 400 to 750, from `@fontsource-variable/inter` 5.3.2.
+  Licence: `OFL-Inter.txt`.
+- **Saira Semi Condensed** (`SairaSemiCondensed-SemiBold.woff2` and `-Bold.woff2`),
+  the Steel look's headings. Copyright 2016 The Saira Project Authors
+  (omnibus.type@gmail.com), with reserved font name "Saira". Packed as WOFF2,
+  otherwise unchanged. Licence: `OFL-SairaSemiCondensed.txt`.
+- **Chakra Petch** (`ChakraPetch-SemiBold.woff2` and `-Bold.woff2`), the HUD look's
+  headings. Copyright 2018 The Chakra Petch Project Authors
+  (<https://github.com/m4rc1e/Chakra-Petch.git>). The Latin files of
+  `@fontsource/chakra-petch` 5.3.1, unchanged. Licence: `OFL-ChakraPetch.txt`.
 
-The OFL permits use, study, modification, embedding, redistribution, and sale
-with software subject to its conditions; font software may not be sold by
-itself. If ED-Finder later self-hosts font files, the applicable copyright and
-OFL text must travel with those copies and the Orbitron reserved-name rule must
-be preserved.
+The site's logos, its two tab icons and the brushed-metal picture are
+ED-Finder's own work. The letters of the logos were drawn for the site and are
+not set in any font.
 
 ## EDAssets
 
