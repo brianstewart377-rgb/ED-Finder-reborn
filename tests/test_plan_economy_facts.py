@@ -15,6 +15,7 @@ from edfinder_api.routers.plan_economy_facts import (  # noqa: E402
     aggregate_reserve_levels,
     economy_kind,
     economy_topology,
+    own_class,
 )
 
 
@@ -236,3 +237,28 @@ def test_reserve_aggregation_ignores_retired_bodies_belts_and_unmatched_mechanic
         [{'reserve': 'common', 'lifecycle_state': 'RETIRED'}],
     )
     assert actual == ('major', [])
+
+
+def test_own_class_is_spansh_sub_type_and_never_the_plain_type_stored_for_none() -> None:
+    """The class the Plan page sends with each body (GET /api/v1/plan/systems/
+    {id}/bodies): what the galaxy tables hold, as the import stores it, less
+    the plain type stored where Spansh gave no sub-type, as Look Up does."""
+    sys.path.insert(0, str(ROOT / 'apps/importer/src'))
+    from edfinder_api.domain.ratings_v4_canonical import load_source_fixture
+    from v3_spansh.adapter import body_class, plain_class
+
+    _, _, payloads = load_source_fixture(ROOT / 'tests/fixtures/ratings_v4_sources')
+    seen = {}
+    for payload in payloads:
+        for body in payload['system']['bodies']:
+            stored = body_class(body.get('type'), body.get('subType'))
+            sent = own_class(stored, plain_class(body.get('type')))
+            assert sent == (body.get('subType') or None), body['name']
+            seen[body['type']] = seen.get(body['type'], 0) + (sent is not None)
+    # The twelve real systems: every star and planet has its sub-type; the
+    # barycentres, stored as "barycentre", have none.
+    assert seen == {'Star': 33, 'Planet': 327, 'Barycentre': 0}
+    # A body whose type is not known either is stored as "Unknown": no class.
+    assert own_class('Unknown', None) is None
+    assert own_class(None, 'star') is None
+    assert own_class('Neutron Star', 'star') == 'Neutron Star'

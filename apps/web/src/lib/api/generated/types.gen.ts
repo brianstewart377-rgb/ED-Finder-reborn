@@ -3276,6 +3276,14 @@ export type PlanSystemBodyV1 = {
      * Prediction Reason
      */
     prediction_reason?: string | null;
+    /**
+     * Body Class
+     */
+    body_class?: string | null;
+    /**
+     * Spectral Class
+     */
+    spectral_class?: string | null;
 };
 
 /**

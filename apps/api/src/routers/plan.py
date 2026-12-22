@@ -38,6 +38,7 @@ from edfinder_api.routers.plan_economy_facts import (
     economy_kind,
     economy_topology,
     galaxy_body_facts,
+    own_class,
 )
 from edfinder_api.routers.plan_slot_predictions import (
     atmosphere_in_words,
@@ -137,6 +138,14 @@ class PlanSystemBodyV1(PlanModel):
     prediction_status: Literal['predicted', 'unknown'] | None = None
     missing_inputs: list[str] | None = None
     prediction_reason: str | None = None
+    # The galaxy data's own class of the body, as Look Up gives it (GET
+    # /api/v1/systems/{id}/bodies): Spansh's sub-type, such as "K
+    # (Yellow-Orange) Star" or "Class II gas giant", and never the plain type
+    # stored where Spansh gave none (own_class). And a star's spectral class,
+    # such as "K4" or "DA6". The page shows a star's class and a gas giant's
+    # from them; an older API sends neither.
+    body_class: str | None = None
+    spectral_class: str | None = None
 
 
 class PlanSystemBeltV1(PlanModel):
@@ -568,6 +577,8 @@ async def bodies(
             volcanism_present=mechanics["volcanism"] if mechanics is not None else None,
             terraformable=mechanics["terraformable"] if mechanics is not None else None,
             **asdict(predict_surface_slots(row, mechanics, signal)),
+            body_class=own_class(row["body_class"], row["body_type"]),
+            spectral_class=row["spectral_class"],
         ))
     return PlanBodiesV1(
         generation_id=generation.generation_id,
