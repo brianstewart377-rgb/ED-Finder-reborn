@@ -17,7 +17,7 @@
 
   function identityLabel(identity: AuthIdentity): string {
     const suffix = identity.external_identity_id.slice(-8);
-    return `${identity.provider} identity · …${suffix}`;
+    return `${identity.provider} account · …${suffix}`;
   }
 
   function linkedAt(identity: AuthIdentity): string {
@@ -99,7 +99,7 @@
     <div class="identity-panel-heading">
       <div>
         <p class="eyebrow">Account access</p>
-        <h2 id="identity-panel-heading">Linked Frontier identities</h2>
+        <h2 id="identity-panel-heading">Linked Frontier accounts</h2>
       </div>
       <button
         type="button"
@@ -109,15 +109,15 @@
         data-testid="link-frontier-identity"
         >{actionId === 'link'
           ? 'Opening Frontier…'
-          : 'Link another identity'}</button
+          : 'Link another account'}</button
       >
     </div>
     <p class="identity-panel-copy">
-      Keep more than one Frontier identity linked so you can sign in from either
-      account. A recent authentication is required for link and unlink actions.
+      Link a second Frontier account to sign in with either one. Linking and
+      unlinking need a fresh sign-in.
     </p>
     {#if loading}
-      <p aria-live="polite">Loading linked identities…</p>
+      <p aria-live="polite">Loading your linked accounts…</p>
     {:else if error}
       <p role="alert">{error}</p>
     {:else}
@@ -144,10 +144,9 @@
       </ul>
       <p class="identity-panel-note">
         {#if identities.length <= 1}
-          The last active login identity cannot be unlinked.
+          You can't unlink the only account you sign in with.
         {:else}
-          Unlinking disables that identity; a later direct login stays denied
-          until you explicitly link it again.
+          An unlinked account can't sign in here until you link it again.
         {/if}
       </p>
     {/if}

@@ -63,6 +63,22 @@ describe('keys for the EDMC plugin on the Account page', () => {
     expect(
       screen.getByTestId('plugin-steps').querySelectorAll('li'),
     ).toHaveLength(3);
+    // With no key yet they are open: this is what to do next.
+    await waitFor(() =>
+      expect(screen.getByTestId('plugin-steps')).toBeVisible(),
+    );
+  });
+
+  it('folds the steps away for a member who has a key', async () => {
+    vi.mocked(api.getPluginKeys).mockResolvedValue([made]);
+    render(PluginKeysPanel);
+    expect(await screen.findByText('gaming PC')).toBeTruthy();
+    expect(screen.getByTestId('plugin-steps')).not.toBeVisible();
+    // Downloading it again is not folded away, nor what it tells the site.
+    expect(screen.getByTestId('plugin-download')).toBeVisible();
+    expect(screen.getByText(/That is off until you tick it/u)).toBeVisible();
+    await fireEvent.click(screen.getByText('How to install and update it'));
+    expect(screen.getByTestId('plugin-steps')).toBeVisible();
   });
 
   it('shows a new key once, then lists it by name only', async () => {
@@ -82,6 +98,8 @@ describe('keys for the EDMC plugin on the Account page', () => {
       secret,
     );
     expect(await screen.findByText('gaming PC')).toBeTruthy();
+    // The steps the member is following stay open under them.
+    expect(screen.getByTestId('plugin-steps')).toBeVisible();
 
     await fireEvent.click(screen.getByText('I have copied it'));
     expect(screen.queryByTestId('plugin-key-secret')).toBeNull();

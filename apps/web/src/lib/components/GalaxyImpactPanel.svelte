@@ -2,6 +2,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { getGalaxyImpact, type GalaxyImpactSummary } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import Term from '$lib/features/explore/Term.svelte';
 
   let { accountId }: { accountId: string | undefined } = $props();
   const componentId = $props.id();
@@ -51,7 +52,12 @@
     {/if}
     <dl class="impact-totals">
       <div>
-        <dt>Systems discovered</dt>
+        <dt>
+          <Term
+            label="Systems discovered"
+            help="Every system in your imported journals that you scanned, not only the ones you were first to find."
+          />
+        </dt>
         <dd>{numbers.format(impact.data.systems_discovered)}</dd>
       </div>
       <div>
@@ -63,17 +69,18 @@
     <dl class="impact-finds">
       {#each notableFinds as [key, label] (key)}
         <div>
-          <dt>{label}</dt>
+          <dt>
+            {#if key === 'terraformable_candidates'}
+              <Term
+                {label}
+                help="Some of these are counted in the other finds too."
+              />
+            {:else}{label}{/if}
+          </dt>
           <dd>{numbers.format(impact.data[key])}</dd>
         </div>
       {/each}
     </dl>
-    <p class="identity-panel-note">
-      Totals cover the imported scans of your linked commanders, including stars
-      and planets. Systems discovered means systems you've scanned, not
-      first-discovery credit. Terraformable candidates can also appear among the
-      other finds. Sharing does not change these totals.
-    </p>
   {/if}
 </section>
 
@@ -108,9 +115,5 @@
   }
   h3 {
     margin-block: 1.5rem 0;
-  }
-  .identity-panel-note {
-    max-width: 65ch;
-    line-height: 1.6;
   }
 </style>

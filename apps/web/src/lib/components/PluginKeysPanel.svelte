@@ -22,6 +22,11 @@
   let copied = $state(false);
   let wasAuthenticated = false;
   let generation = 0;
+  // Open for a member with no key yet, shut once there is one. Settled when
+  // the keys are first read, so that making a key does not fold the steps
+  // away from under the member who is following them.
+  let stepsOpen = $state(false);
+  let settled = false;
 
   const live = $derived(keys.filter((key) => !key.revoked_at));
 
@@ -57,6 +62,8 @@
       if (mine === generation) {
         keys = next;
         notReady = false;
+        if (!settled) stepsOpen = !next.some((key) => !key.revoked_at);
+        settled = true;
       }
     } catch (cause) {
       if (mine !== generation) return;
@@ -143,10 +150,8 @@
       </div>
     </div>
     <p class="identity-panel-copy">
-      ED-Finder's plugin for EDMC sends your construction sites' shopping lists
-      to your account, and shows the site you are docked at in EDMC's own
-      window. It needs a key: make one here and paste it into the plugin's
-      settings. Make one key for each PC.
+      The plugin sends your construction sites' shopping lists here. It needs a
+      key: make one for each PC.
     </p>
     <p class="identity-panel-copy">
       It also says whether anyone has walked on a planet you scan. And if you
@@ -163,24 +168,29 @@
       >
     </p>
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
-    <ol class="plugin-steps" data-testid="plugin-steps">
-      <li>
-        Unzip it. In EDMC open File, Settings, Plugins, press Open, and put the
-        <code>EDFinder</code> folder there. Restart EDMC.
-      </li>
-      <li>
-        Make a key below. In EDMC's Settings, open the ED-Finder tab and paste
-        it.
-      </li>
-      <li>
-        With the game running, press Test connection there, then Send past
-        journals once.
-      </li>
-    </ol>
-    <p class="identity-panel-copy">
-      Have it already? To update, download it again, put the new folder in place
-      of the old one and restart EDMC. Your key is kept.
-    </p>
+    <!-- Setting up is done once: with a key made, the steps fold away. -->
+    <details class="plugin-setup" bind:open={stepsOpen}>
+      <summary>How to install and update it</summary>
+      <ol class="plugin-steps" data-testid="plugin-steps">
+        <li>
+          Unzip it. In EDMC open File, Settings, Plugins, press Open, and put
+          the
+          <code>EDFinder</code> folder there. Restart EDMC.
+        </li>
+        <li>
+          Make a key below. In EDMC's Settings, open the ED-Finder tab and paste
+          it.
+        </li>
+        <li>
+          With the game running, press Test connection there, then Send past
+          journals once.
+        </li>
+      </ol>
+      <p class="identity-panel-copy">
+        Have it already? To update, download it again, put the new folder in
+        place of the old one and restart EDMC. Your key is kept.
+      </p>
+    </details>
     {#if notReady}
       <p role="status" data-testid="plugin-keys-not-ready">
         Plugin keys are not ready on this site yet.
