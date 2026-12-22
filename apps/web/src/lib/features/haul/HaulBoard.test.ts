@@ -645,6 +645,8 @@ describe('the Haul page', () => {
     expect(button).toHaveTextContent('24% done');
     await fireEvent.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'true');
+    // The game's own share, also when the site names no finished goods.
+    expect(screen.getByTestId('haul-now')).toHaveTextContent('24% done');
     // The site is not named yet, so the heading is the system's name.
     expect(
       screen.getByRole('heading', { name: 'Col 285 Sector BW-U c3-5' }),
