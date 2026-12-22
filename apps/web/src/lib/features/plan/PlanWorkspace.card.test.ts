@@ -80,7 +80,7 @@ function mockWidth(wide: boolean) {
 
 /** The tile of a site in System layout. */
 async function tile(siteId: string): Promise<HTMLElement> {
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
   const found = document.querySelector<HTMLElement>(
     `[data-plan-tile="${siteId}"]`,
   );

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import {
     ApiError,
@@ -24,6 +24,7 @@
     ChartBarStacked,
     ExternalLink,
     Lightbulb,
+    ListOrdered,
     MapPin,
     Package,
     Redo2,
@@ -84,7 +85,7 @@
   import { attentionCount, attentionItems } from './attention';
   import { facilityName } from './facility-names';
   import { findHome } from '$lib/features/explore/find-home';
-  import { PLAN_TABS, type PlanTab } from './tabs';
+  import type { PlanTab } from './tabs';
   import {
     signedPoints,
     slotTotalText,
@@ -113,6 +114,7 @@
     ontabchange,
   }: {
     systemId: Id64;
+    /** From the address: 'build-order' is the Build order panel open. */
     activeTab?: PlanTab;
     ontabchange?: (tab: PlanTab) => void;
   } = $props();
@@ -267,12 +269,6 @@
     ['now', 'Now'],
     ['after_plan', 'After the plan'],
   ] as const;
-  /** The command bar's tabs in short, where it is short of room. */
-  const SHORT_TAB: Record<PlanTab, string> = {
-    'system-layout': 'Layout',
-    'build-order': 'Order',
-  };
-
   /** Now or After the plan, from the command bar or from More: the one
    * choice the title row, the Summary, the body list and the card follow. */
   function chooseView(value: 'now' | 'after_plan', fromMenu = false): void {
@@ -324,8 +320,12 @@
   }
   /** Which of the side panels is open: one at a time. The Summary is one
    * where there is no room for it beside the plan; the Summary in short
-   * opens it, not a button of its own. */
-  type PanelName = 'sites' | 'economies' | 'cargo' | 'propose' | 'summary';
+   * opens it, not a button of its own. Build order is one too, opened from
+   * the first button of the command bar at every width: it is looked at when
+   * the member wants to see what to build next, and System layout is always
+   * the page. */
+  type PanelName =
+    'order' | 'sites' | 'economies' | 'cargo' | 'propose' | 'summary';
   /** The side panels' buttons, each with a small picture and, where the
    * command bar is short of room, a shorter word (the full name is still
    * what a screen reader says). */
@@ -368,6 +368,35 @@
   let panel = $state<PanelName | null>(null);
   /** The panel button that opened a panel, so Close can give focus back. */
   let panelOpener: PanelName | null = null;
+  /** How far down the order the member was, for when its panel is back. */
+  let orderScroll = 0;
+  const orderPanel = () => document.getElementById('plan-panel-order');
+
+  /** Shows a side panel, or none: every change of panel comes here, so that
+   * the page's address says whether Build order is open. */
+  function setPanel(name: PanelName | null): void {
+    if (panel === name) return;
+    if (panel === 'order') orderScroll = orderPanel()?.scrollTop ?? 0;
+    panel = name;
+    const tab: PlanTab = name === 'order' ? 'build-order' : 'system-layout';
+    if (activeTab !== tab) {
+      activeTab = tab;
+      ontabchange?.(tab);
+    }
+    if (name === 'order')
+      void tick().then(() => {
+        const element = orderPanel();
+        if (element && panel === 'order') element.scrollTop = orderScroll;
+      });
+  }
+
+  /** Build order gets out of the way for something in System layout. */
+  function leaveOrder(): void {
+    cardFrom = 'page';
+    if (panel !== 'order') return;
+    panelOpener = null;
+    setPanel(null);
+  }
 
   async function togglePanel(name: PanelName): Promise<void> {
     // From the More menu: the menu shuts as the panel opens.
@@ -393,14 +422,16 @@
   async function openPanel(name: PanelName): Promise<void> {
     // On a narrow screen the open card is one of the side panels too.
     if (!wide) cardChoice = null;
-    panel = name;
+    cardFrom = 'page';
+    setPanel(name);
     panelOpener = name;
     await tick();
   }
 
   function closePanel(): void {
     const opener = panelOpener;
-    panel = null;
+    cardFrom = 'page';
+    setPanel(null);
     panelOpener = null;
     if (opener) focusOpener(opener);
   }
@@ -411,13 +442,18 @@
   );
   $effect(() => {
     // The sites panel goes with the sites (the member signed out, say).
-    if (panel === 'sites' && siteCount === 0) panel = null;
+    if (panel === 'sites' && siteCount === 0) untrack(() => setPanel(null));
   });
   /** The card open beside the plan, one at a time: a site's, chosen from its
    * tile in System layout, or a body's, chosen from its name there. */
   type CardChoice =
     { kind: 'site'; id: string } | { kind: 'body'; ref: string };
   let cardChoice = $state<CardChoice | null>(null);
+  /** Where the open card was opened from. From Build order, closing it goes
+   * back to the step there: to the panel beside the card on a wide screen,
+   * and on a narrow one, where the card took the panel's place, to the panel
+   * opened again where it was. */
+  let cardFrom: 'order' | 'page' = 'page';
   const cardSite = $derived(cardChoice?.kind === 'site' ? cardChoice.id : null);
   const card = $derived(model.sites.find((site) => site.site_id === cardSite));
   const cardBodyRef = $derived(
@@ -486,6 +522,41 @@
       root.style.removeProperty('--plan-bar-height');
     };
   });
+  /** On a wide screen a card open together with Build order stands beside
+   * the panel, at its left, so that the member can go down the order card by
+   * card. It is the same element as in its column, moved by plan.css, so
+   * that nothing being typed in it is lost when the panel opens or closes. */
+  const cardBesideOrder = $derived(wide && cardOpen && panel === 'order');
+  $effect(() => {
+    // The window became narrow with both open: the card is in front, and
+    // Build order is back once it closes.
+    if (wide || panel !== 'order' || !cardOpen) return;
+    untrack(() => {
+      cardFrom = 'order';
+      panelOpener = null;
+      setPanel(null);
+    });
+  });
+  $effect.pre(() => {
+    // The address changed (an old link, or Back): the panel follows it.
+    const open = activeTab === 'build-order';
+    untrack(() => {
+      if (open === (panel === 'order')) return;
+      if (open) {
+        if (!wide) cardChoice = null;
+        cardFrom = 'page';
+        panelOpener = 'order';
+        setPanel('order');
+        return;
+      }
+      const hadFocus = !!orderPanel()?.contains(document.activeElement);
+      leaveOrder();
+      if (hadFocus)
+        void tick().then(() => {
+          if (active) focusOpener('order');
+        });
+    });
+  });
   /** The card has its own column, between the plan and the Summary. */
   const cardColumn = $derived(wide && roomy && cardOpen);
   /** The columns beside the plan: the card's own, and the Summary's, which
@@ -546,7 +617,7 @@
     const hadFocus = !!document
       .getElementById('plan-panel-summary')
       ?.contains(document.activeElement);
-    panel = null;
+    untrack(() => setPanel(null));
     panelOpener = null;
     if (hadFocus)
       void tick().then(() =>
@@ -556,23 +627,32 @@
   $effect(() => {
     // The card goes with its site (removed in Build order, say), or with its
     // body once the galaxy data no longer has it.
-    if (cardSite !== null && !card) cardChoice = null;
-    if (cardBodyRef !== null && bodies.data && !cardBody) cardChoice = null;
+    if (
+      (cardSite !== null && !card) ||
+      (cardBodyRef !== null && bodies.data && !cardBody)
+    ) {
+      cardChoice = null;
+      // Build order comes back where the card had taken its place.
+      untrack(() => {
+        if (cardFrom === 'order' && panel === null) void openPanel('order');
+      });
+    }
   });
 
   /** A tile opens its site's card, and pressing it again closes the card. */
   function toggleCard(id: string): void {
     if (cardSite === id) closeCard();
-    else void showCard(id);
+    else void showCard(id, 'page');
   }
 
-  async function showCard(id: string): Promise<void> {
+  async function showCard(id: string, from = cardFrom): Promise<void> {
     cardChoice = { kind: 'site', id };
+    cardFrom = from;
     selectedSite = id;
     // On a narrow screen the card is a side panel, one at a time. The
     // Summary's panel makes way at any width: the card opens where it was.
     if (!wide || panel === 'summary') {
-      panel = null;
+      setPanel(null);
       panelOpener = null;
     }
     await tick();
@@ -591,9 +671,10 @@
 
   async function showBodyCard(ref: string): Promise<void> {
     cardChoice = { kind: 'body', ref };
+    cardFrom = 'page';
     selectedBody = ref;
     if (!wide || panel === 'summary') {
-      panel = null;
+      setPanel(null);
       panelOpener = null;
     }
     await tick();
@@ -607,8 +688,8 @@
    * panel that would cover them, so it makes way. */
   async function addFromBodyCard(ref: string): Promise<void> {
     if (!wide) cardChoice = null;
+    leaveOrder();
     systemPane?.showBody(ref);
-    selectTab('system-layout');
     await tick();
     if (!active) return;
     [...document.querySelectorAll<HTMLElement>('[data-plan-body]')]
@@ -617,15 +698,31 @@
       ?.click();
   }
 
-  /** Closes the card; focus goes back to the site's tile or the body's name,
-   * or, where that is gone or hidden, to the site's body's name, else to the
-   * task tab. */
+  /** Closes the card. Opened from Build order, focus goes back to its step
+   * there, the panel opened again where the card took its place. Otherwise
+   * it goes to the site's tile or the body's name, or, where that is gone or
+   * hidden, to the site's body's name, else to System layout itself. */
   async function closeCard(bodyRef?: string | null): Promise<void> {
     const open = cardChoice;
     if (open === null) return;
+    const toOrder =
+      cardFrom === 'order' && (panel === 'order' || panel === null);
     cardChoice = null;
-    await tick();
+    if (toOrder && panel === null) await openPanel('order');
+    else await tick();
     if (!active) return;
+    if (toOrder) {
+      const step =
+        open.kind === 'site'
+          ? document.getElementById(`plan-step-${open.id}`)
+          : null;
+      (
+        step?.querySelector<HTMLElement>('[data-step-open]') ??
+        document.getElementById('plan-order-title')
+      )?.focus({ preventScroll: true });
+      step?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
     const shown = (element: HTMLElement | undefined) =>
       element && !element.closest('[hidden]') ? element : undefined;
     const bodyName = (ref: string | null | undefined) =>
@@ -636,20 +733,14 @@
       );
     const target =
       (open.kind === 'site'
-        ? (shown(
+        ? shown(
             [
               ...document.querySelectorAll<HTMLElement>('[data-plan-tile]'),
             ].find((tile) => tile.dataset.planTile === open.id),
-          ) ??
-          // In Build order, the step's name, which opened the card.
-          shown(
-            document
-              .getElementById(`plan-step-${open.id}`)
-              ?.querySelector<HTMLElement>('[data-step-open]') ?? undefined,
-          ))
+          )
         : undefined) ??
       bodyName(open.kind === 'body' ? open.ref : bodyRef) ??
-      document.getElementById(`plan-tab-${activeTab}`) ??
+      document.getElementById('plan-system-layout') ??
       undefined;
     target?.focus({ preventScroll: true });
   }
@@ -667,7 +758,7 @@
   /** A step named in a side panel (Your sites, Cargo to haul): the panel
    * gets out of the way and the step's card opens, as from the Summary. */
   function goToStep(id: string): void {
-    panel = null;
+    setPanel(null);
     panelOpener = null;
     void goToSite(id);
   }
@@ -733,59 +824,6 @@
         )
       : [],
   );
-
-  function selectTab(tab: PlanTab, focus = false): void {
-    if (activeTab !== tab) {
-      activeTab = tab;
-      ontabchange?.(tab);
-    }
-    if (focus)
-      document
-        .getElementById(`plan-tab-${tab}`)
-        ?.focus({ preventScroll: true });
-  }
-  function tabKeydown(event: KeyboardEvent, tab: PlanTab): void {
-    const index = PLAN_TABS.findIndex((item) => item.id === tab);
-    const next =
-      event.key === 'Home'
-        ? 0
-        : event.key === 'End'
-          ? PLAN_TABS.length - 1
-          : event.key === 'ArrowRight'
-            ? (index + 1) % PLAN_TABS.length
-            : event.key === 'ArrowLeft'
-              ? (index + PLAN_TABS.length - 1) % PLAN_TABS.length
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    selectTab(PLAN_TABS[next].id, true);
-  }
-  const panelScroll: Record<PlanTab, number> = {
-    'system-layout': 0,
-    'build-order': 0,
-  };
-  let renderedTab: PlanTab | undefined;
-  $effect.pre(() => {
-    // URL/history changes can hide the panel that currently owns focus.
-    const tab = activeTab;
-    if (renderedTab === tab) return;
-    if (renderedTab)
-      panelScroll[renderedTab] =
-        document.getElementById(`plan-${renderedTab}`)?.scrollTop ?? 0;
-    renderedTab = tab;
-    const other = tab === 'system-layout' ? 'build-order' : 'system-layout';
-    if (
-      document.getElementById(`plan-${other}`)?.contains(document.activeElement)
-    )
-      document
-        .getElementById(`plan-tab-${tab}`)
-        ?.focus({ preventScroll: true });
-    void tick().then(() => {
-      if (!active || activeTab !== tab) return;
-      const panel = document.getElementById(`plan-${tab}`);
-      if (panel) panel.scrollTop = panelScroll[tab];
-    });
-  });
 
   $effect(() => {
     const deadline = retryAt;
@@ -918,8 +956,6 @@
   // memory while the page is open (not in the browser's storage).
   let past = $state.raw<HistoryEntry[]>([]);
   let future = $state.raw<HistoryEntry[]>([]);
-  let undoButton = $state<HTMLButtonElement>();
-  let redoButton = $state<HTMLButtonElement>();
   /** The plan as this page last left it. A different one came from elsewhere
    * (another tab, say), and the steps no longer lead back from it. */
   let lastWritten: string | null = null;
@@ -1078,11 +1114,11 @@
     }.`;
     // A button that has nothing more to do is switched off: focus goes to
     // the other one, so it is not left on nothing.
-    const [pressed, other] =
-      direction === 'undo'
-        ? [undoButton, redoButton]
-        : [redoButton, undoButton];
-    if (document.activeElement === pressed && pressed?.disabled) other?.focus();
+    const pressed = document.activeElement;
+    if (pressed instanceof HTMLButtonElement && pressed.disabled)
+      pressed.parentElement
+        ?.querySelector<HTMLElement>('.plan-history-button:not(:disabled)')
+        ?.focus();
   }
 
   /** Ctrl+Z (⌘Z) undoes and Ctrl+Shift+Z or Ctrl+Y (⌘⇧Z) redoes, except
@@ -1146,7 +1182,7 @@
     await tick();
     if (active) announcement = 'Plan abandoned.';
   }
-  /** A tile still on the page (not in a hidden tab, nor filtered away). */
+  /** A tile still on the page (not filtered away). */
   function shownTile(id: string): HTMLElement | undefined {
     return [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].find(
       (tile) => tile.dataset.planTile === id && !tile.closest('[hidden]'),
@@ -1154,18 +1190,21 @@
   }
 
   /**
-   * Goes to a site the way a tile does: its card opens, and its tile (or, in
-   * Build order, its step) is brought into view where the member already is.
-   * From the Summary (a step in Needs attention, or a build in Building
-   * now), from Review & export, and from Your sites and Cargo to haul. The
-   * tab does not change, and Why stays a button on the card.
+   * Goes to a site the way a tile does: its card opens, and its tile (or,
+   * with Build order open, its step) is brought into view. From a step's
+   * name in Build order, from the Summary (a step in Needs attention, or a
+   * build in Building now), from Review & export, and from Your sites and
+   * Cargo to haul. Why stays a button on the card.
    */
   async function goToSite(id: string): Promise<void> {
     const site = model.sites.find((item) => item.site_id === id);
     if (!site) return;
-    await showCard(id);
+    const from = panel === 'order' ? 'order' : 'page';
+    await showCard(id, from);
     if (!active) return;
-    if (activeTab === 'build-order') {
+    if (from === 'order') {
+      // On a narrow screen the card is where the order was: nothing moves.
+      if (panel !== 'order') return;
       // The step may be filtered out of the list: then the list shows all.
       if (!document.getElementById(`plan-step-${id}`)) {
         filter = 'All';
@@ -1188,12 +1227,12 @@
     tile?.scrollIntoView?.({ block: 'nearest' });
   }
 
-  /** Goes to a body from Needs attention: its card opens, and in System
-   * layout its row is brought into view (the body list comes back, and a
+  /** Goes to a body from Needs attention: its card opens, and its row in
+   * System layout is brought into view (the body list comes back, and a
    * filter that hides it is lifted). */
   async function goToBody(ref: string): Promise<void> {
     await showBodyCard(ref);
-    if (!active || activeTab !== 'system-layout') return;
+    if (!active) return;
     systemPane?.showBody(ref);
     await tick();
     if (!active) return;
@@ -1203,9 +1242,11 @@
   }
 
   /** "Skip to Summary": to the Summary beside the plan, or, where it is a
-   * side panel, that panel opened. Focus goes to its heading. */
+   * side panel, that panel opened. Focus goes to its heading, which Build
+   * order would cover. */
   async function skipToSummary(event: MouseEvent): Promise<void> {
     event.preventDefault();
+    if (summaryBeside) leaveOrder();
     if (!summaryBeside && panel !== 'summary') await openPanel('summary');
     else await tick();
     if (!active) return;
@@ -1214,17 +1255,31 @@
     heading?.scrollIntoView?.({ block: 'nearest' });
   }
 
-  /** "Skip to bodies" (or to the build order): to the first body's name, or
-   * the first step, past the tab's own buttons. */
-  async function skipToTask(event: MouseEvent): Promise<void> {
+  /** "Skip to bodies": to the first body's name, past System layout's own
+   * controls. On a narrow screen Build order would cover it. */
+  async function skipToBodies(event: MouseEvent): Promise<void> {
     event.preventDefault();
-    const pane = document.getElementById(`plan-${activeTab}`);
+    if (!wide) leaveOrder();
+    await tick();
+    if (!active) return;
+    const pane = document.getElementById('plan-system-layout');
     const target =
       pane?.querySelector<HTMLElement>(
-        activeTab === 'system-layout'
-          ? '[data-plan-body] .body-name, [data-plan-tile]'
-          : '.build-step',
+        '[data-plan-body] .body-name, [data-plan-tile]',
       ) ?? pane;
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  /** "Skip to build order": its panel opens, and focus goes to the first
+   * step, past the panel's own buttons. */
+  async function skipToOrder(event: MouseEvent): Promise<void> {
+    event.preventDefault();
+    if (panel !== 'order') await openPanel('order');
+    if (!active) return;
+    const target =
+      orderPanel()?.querySelector<HTMLElement>('.build-step') ??
+      document.getElementById('plan-order-title');
     target?.focus();
     target?.scrollIntoView?.({ block: 'nearest' });
   }
@@ -1243,13 +1298,13 @@
     whySite = null;
     whyEconomy = null;
     await tick();
-    // A task change can hide the opener that the drawer would return to.
+    // A panel that closed can hide the opener the drawer would return to.
     if (
       active &&
       (document.activeElement === document.body ||
         document.activeElement?.closest('[hidden]'))
     ) {
-      document.getElementById(`plan-tab-${activeTab}`)?.focus();
+      document.getElementById('plan-system-layout')?.focus();
     }
   }
   async function selectBody(
@@ -1257,8 +1312,8 @@
     kind?: 'orbital' | 'surface',
   ): Promise<void> {
     selectedBody = ref;
+    leaveOrder();
     systemPane?.showBody(ref);
-    selectTab('system-layout');
     await tick();
     if (!active) return;
     const row = [
@@ -1665,17 +1720,42 @@
   >
 {/snippet}
 
+<!-- Undo and Redo: in the command bar, and in Build order's panel, which
+     covers them there: a build moved by mistake is put back where it was
+     moved. -->
+{#snippet historyButtons()}
+  <button
+    type="button"
+    class="plan-history-button"
+    disabled={!past.length}
+    title={undoTitle}
+    aria-keyshortcuts="Control+Z Meta+Z"
+    onclick={() => stepHistory('undo')}
+    ><Undo2 size={16} aria-hidden="true" /><span class="plan-history-word"
+      >Undo</span
+    ></button
+  >
+  <button
+    type="button"
+    class="plan-history-button"
+    disabled={!future.length}
+    title={redoTitle}
+    aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
+    onclick={() => stepHistory('redo')}
+    ><Redo2 size={16} aria-hidden="true" /><span class="plan-history-word"
+      >Redo</span
+    ></button
+  >
+{/snippet}
+
 <main class="plan-workspace product-page">
   {#if bodies.data}
     <!-- For the keyboard: past the header and the toolbar, to the plan or to
          the Summary, which are a long way apart in a big plan. Shown only
          while they have focus. -->
     <div class="plan-skip-links">
-      <a href="#plan-{activeTab}" onclick={skipToTask}
-        >{activeTab === 'system-layout'
-          ? 'Skip to bodies'
-          : 'Skip to build order'}</a
-      >
+      <a href="#plan-system-layout" onclick={skipToBodies}>Skip to bodies</a>
+      <a href="#plan-build-order" onclick={skipToOrder}>Skip to build order</a>
       <a href="#plan-summary-title" onclick={skipToSummary}>Skip to Summary</a>
     </div>
   {/if}
@@ -1743,9 +1823,8 @@
     </div>
   </header>
   <!-- One row of commands under the title, as on Raven Colonial, that stays
-       at the top of the window while the plan scrolls: what to look at (the
-       two views, and Now or After the plan), the side panels, then what to
-       do with the plan. Where the bar is short of room, the Summary in short
+       at the top of the window while the plan scrolls: Build order, Now or
+       After the plan, the other side panels, then what to do with the plan. Where the bar is short of room, the Summary in short
        takes the place of the side panels' buttons and Now / After the plan,
        which go into More; on a phone, so does Review & export. -->
   <div
@@ -1759,32 +1838,24 @@
     bind:this={commandBar}
   >
     {#if plannerDataAvailable}
-      <div class="plan-task-tabs" role="tablist" aria-label="Plan tasks">
-        {#each PLAN_TABS as tab (tab.id)}
-          <button
-            type="button"
-            role="tab"
-            id={`plan-tab-${tab.id}`}
-            aria-label={tab.label}
-            aria-selected={activeTab === tab.id}
-            aria-controls={`plan-${tab.id}`}
-            tabindex={activeTab === tab.id ? 0 : -1}
-            onclick={() => selectTab(tab.id, true)}
-            onkeydown={(event) => tabKeydown(event, tab.id)}
-            ><span class="plan-bar-long">{tab.label}</span><span
-              class="plan-bar-short"
-              aria-hidden="true">{SHORT_TAB[tab.id]}</span
-            >{#if tab.id === 'build-order'}
-              <span class="plan-tab-count">({model.sites.length})</span>
-              {#if evaluation && !stale && model.sites.length > 0 && evaluation.summary.BLOCKED > 0}
-                <span class="build-order-blocked"
-                  >· {evaluation.summary.BLOCKED} blocked</span
-                >
-              {/if}
-            {/if}</button
-          >
-        {/each}
-      </div>
+      <button
+        type="button"
+        id="plan-tool-order"
+        class="plan-tool plan-order-button"
+        aria-expanded={panel === 'order'}
+        aria-controls="plan-panel-order"
+        title="What to build next: the builds in order, with their points"
+        onclick={() => togglePanel('order')}
+        ><ListOrdered size={16} aria-hidden="true" /><span
+          ><span class="plan-bar-long">Build order</span><span
+            class="plan-bar-short"
+            aria-hidden="true">Order</span
+          >{` (${model.sites.length}) `}{#if evaluation && !stale && model.sites.length > 0 && evaluation.summary.BLOCKED > 0}<span
+              class="build-order-blocked"
+              >{`· ${evaluation.summary.BLOCKED} blocked`}</span
+            >{/if}</span
+        ></button
+      >
       {#if wide}
         {@render viewChoice(false)}
         <div class="plan-tools" role="group" aria-label="Side panels">
@@ -1797,30 +1868,7 @@
       {/if}
     {/if}
     <div class="plan-header-actions">
-      <button
-        bind:this={undoButton}
-        type="button"
-        class="plan-history-button"
-        disabled={!past.length}
-        title={undoTitle}
-        aria-keyshortcuts="Control+Z Meta+Z"
-        onclick={() => stepHistory('undo')}
-        ><Undo2 size={16} aria-hidden="true" /><span class="plan-history-word"
-          >Undo</span
-        ></button
-      >
-      <button
-        bind:this={redoButton}
-        type="button"
-        class="plan-history-button"
-        disabled={!future.length}
-        title={redoTitle}
-        aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
-        onclick={() => stepHistory('redo')}
-        ><Redo2 size={16} aria-hidden="true" /><span class="plan-history-word"
-          >Redo</span
-        ></button
-      >
+      {@render historyButtons()}
       {#if !phone}<button
           bind:this={reviewTrigger}
           type="button"
@@ -2045,9 +2093,8 @@
         </p>
       </section>
     {/if}
-    <div class="plan-columns" class:with-card={cardColumn}>
+    <div class="plan-columns" class:with-card={cardColumn && !cardBesideOrder}>
       <SystemPane
-        hidden={activeTab !== 'system-layout'}
         bodies={bodies.data}
         {model}
         {systemName}
@@ -2068,8 +2115,45 @@
         onremove={(id) => change((current) => removeSite(current, id))}
         bind:this={systemPane}
       />
+      {#if cardColumn}
+        <div
+          class="plan-card-column"
+          class:beside-order={cardBesideOrder}
+          data-plan-card-column
+          bind:this={cardColumnElement}
+        >
+          {@render siteCard(bodies.data, true)}{@render bodyCard(
+            bodies.data,
+            true,
+          )}
+        </div>
+      {/if}
+      {#if wide}
+        <div
+          class="plan-aside"
+          class:beside-order={cardBesideOrder && !summaryBeside}
+          bind:this={asideColumn}
+        >
+          {#if summaryBeside}
+            {@render summary(bodies.data, false)}
+          {:else}
+            {@render summaryStrip('column')}{@render siteCard(
+              bodies.data,
+              true,
+            )}{@render bodyCard(bodies.data, true)}
+          {/if}
+        </div>
+      {/if}
+    </div>
+    <PlanSidePanel
+      id="plan-panel-order"
+      label="Build order"
+      wide
+      open={panel === 'order'}
+      onclose={closePanel}
+      actions={historyButtons}
+    >
       <BuildOrder
-        hidden={activeTab !== 'build-order'}
         bodies={bodies.data}
         {model}
         {facilities}
@@ -2095,31 +2179,7 @@
         }}
         onrearrange={(next) => change(() => next, 'Build order rearranged')}
       />
-      {#if cardColumn}
-        <div
-          class="plan-card-column"
-          data-plan-card-column
-          bind:this={cardColumnElement}
-        >
-          {@render siteCard(bodies.data, true)}{@render bodyCard(
-            bodies.data,
-            true,
-          )}
-        </div>
-      {/if}
-      {#if wide}
-        <div class="plan-aside" bind:this={asideColumn}>
-          {#if summaryBeside}
-            {@render summary(bodies.data, false)}
-          {:else}
-            {@render summaryStrip('column')}{@render siteCard(
-              bodies.data,
-              true,
-            )}{@render bodyCard(bodies.data, true)}
-          {/if}
-        </div>
-      {/if}
-    </div>
+    </PlanSidePanel>
     <PlanSidePanel
       id="plan-panel-summary"
       label="Summary"

@@ -378,7 +378,7 @@
     void tick().then(() => {
       if (pickerTrigger?.disabled)
         document
-          .getElementById('plan-tab-system-layout')
+          .getElementById('plan-system-layout')
           ?.focus({ preventScroll: true });
     });
   }
@@ -604,10 +604,10 @@
 
 <div
   class="plan-pane system-pane"
-  role="tabpanel"
+  role="region"
   tabindex="-1"
   id="plan-system-layout"
-  aria-labelledby="plan-tab-system-layout"
+  aria-label="System layout"
   {hidden}
   inert={hidden}
 >

@@ -566,8 +566,8 @@ describe('What a visitor does', () => {
     visit(`/plan?system=${LP_634_1}`);
 
     cy.contains('h1', 'LP 634-1');
-    // One command bar under the title: the two views, Now / After the plan
-    // and the side panels, then, at its end, what can be done with the plan.
+    // One command bar under the title: Build order, Now / After the plan
+    // and the other side panels, then, at its end, what can be done with the plan.
     cy.get('.plan-header-actions').within(() => {
       cy.contains('button', 'Review & export');
       cy.contains('summary', 'More');
@@ -1174,7 +1174,6 @@ function aMemberOpensThePlan(
  * ("Add a build here" is on the body's card, which the journey above uses.)
  */
 function planInOrbit(facilityId: string): void {
-  cy.get('[role=tab][aria-controls=plan-system-layout]').click();
   cy.get('[data-plan-body]').first().find('.add-build').click();
   cy.get(`[data-facility-id=${facilityId}]`).click();
   cy.get('[data-add-to-plan]').click();
@@ -1390,7 +1389,7 @@ describe('What a member does on the Plan page', () => {
       planInOrbit('orbital_outpost_civilian');
 
       // The page says, once, that a site here is not in the plan yet.
-      cy.get('[role=tab][aria-controls=plan-build-order]').click();
+      cy.get('#plan-tool-order').click();
       cy.get('[data-testid=plan-docked-notice]')
         .should('be.visible')
         .and('contain.text', build.site_name);
@@ -1466,7 +1465,7 @@ describe('What a member does on the Plan page', () => {
       // another outpost, placed and linked.
       planInOrbit('orbital_outpost_civilian');
       planInOrbit('orbital_outpost_civilian');
-      cy.get('[role=tab][aria-controls=plan-build-order]').click();
+      cy.get('#plan-tool-order').click();
       cy.get('.build-step').should('have.length', 2);
       // Its card, which its name in Build order opens, says which site it is.
       cy.get('.build-step').eq(1).find('[data-step-open]').click();
@@ -1784,8 +1783,12 @@ describe('What a member does on the Plan page', () => {
       });
 
     // Build order: a row for each build, with what it costs and earns of
-    // each tier and the points after it, under the columns' names.
-    cy.get('#plan-tab-build-order').click();
+    // each tier and the points after it, under the columns' names. It is a
+    // side panel, with the open card beside it, and the address says so.
+    cy.get('#plan-tool-order').should('contain.text', '(3)').click();
+    cy.get('[data-testid=plan-panel-order]').should('be.visible');
+    cy.location('search').should('contain', 'tab=build-order');
+    cy.get(`[data-plan-body-card="${PLANET_1}"]`).should('be.visible');
     cy.get('.build-order-head .step-points > span').should(($names) =>
       expect($names.toArray().map((name) => name.textContent)).to.deep.equal([
         'T2',
@@ -1823,9 +1826,10 @@ describe('What a member does on the Plan page', () => {
     );
 
     // On a phone: the body's card is a side panel over the page, the strip
-    // that opens the Summary is in the command bar at the top (under the
-    // card's panel while that is open), and nothing runs off the side of the
-    // screen, in Build order or in System layout.
+    // that opens the Summary is in the command bar at the top (under a panel
+    // while one is open), and nothing runs off the side of the screen, in
+    // Build order or in System layout. Build order was open with the card, so
+    // it is back once the card closes.
     cy.viewport(390, 844);
     cy.get('[data-plan-command-bar] [data-plan-summary-strip]').should('exist');
     cy.get('[data-testid=plan-panel-body]')
@@ -1835,9 +1839,7 @@ describe('What a member does on the Plan page', () => {
     nothingScrollsSideways();
     cy.get('[data-testid=plan-panel-body-close]').click();
     cy.get('[data-testid=plan-panel-body]').should('not.be.visible');
-    cy.get('[data-plan-command-bar] [data-plan-summary-strip]').should(
-      'be.visible',
-    );
+    cy.get('[data-testid=plan-panel-order]').should('be.visible');
     cy.get('.build-step').should('have.length', 3).first().should('be.visible');
     // Each row is two lines at most: the build, then its figures.
     cy.get('.build-step').each(($row) => {
@@ -1852,7 +1854,23 @@ describe('What a member does on the Plan page', () => {
       );
     });
     nothingScrollsSideways();
-    cy.get('#plan-tab-system-layout').click();
+    // A step's name opens its card in the panel's place; closing the card
+    // brings the order back, with the hand on the same step.
+    cy.get('.build-step').eq(2).find('[data-step-open]').click();
+    cy.get('[data-testid=plan-panel-site]').should('be.visible');
+    cy.get('[data-testid=plan-panel-order]').should('not.be.visible');
+    cy.get('[data-testid=plan-panel-site-close]').click();
+    cy.get('[data-testid=plan-panel-order]').should('be.visible');
+    cy.focused().should('have.text', 'Night Lounge');
+    // Escape shuts it: System layout is the page, and the hand is back on
+    // the button.
+    cy.focused().type('{esc}');
+    cy.get('[data-testid=plan-panel-order]').should('not.be.visible');
+    cy.focused().should('have.id', 'plan-tool-order');
+    cy.location('search').should('not.contain', 'tab=');
+    cy.get('[data-plan-command-bar] [data-plan-summary-strip]').should(
+      'be.visible',
+    );
     // The command bar is one row that stays at the top of the window while
     // the page scrolls (this small plan is too short to scroll far), and the
     // first body is on the first screen.

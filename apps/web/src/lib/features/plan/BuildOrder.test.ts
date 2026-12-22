@@ -667,36 +667,52 @@ describe('build order drag and keyboard moves', () => {
     expect(onmoveto).toHaveBeenCalledExactlyOnceWith('site-50', 47);
   });
 
-  it('scrolls the page on while a step is held near the top or bottom of the window', async () => {
-    layOutRows();
+  it('scrolls the side panel it is in, not the page, while a step is held near its top or bottom', async () => {
+    // The panel from 0 to 700 px, its Close bar the top 60 px of it; the rows
+    // are the same 12 px each.
+    const boxes = layOutRows();
+    const rows = boxes.getMockImplementation()!;
+    const box = (top: number, bottom: number) =>
+      ({ top, bottom, height: bottom - top }) as DOMRect;
+    boxes.mockImplementation(function (this: HTMLElement) {
+      if (this.matches('.plan-side-panel')) return box(0, 700);
+      if (this.matches('.plan-side-panel-bar')) return box(0, 60);
+      return rows.call(this);
+    });
     const frames: FrameRequestCallback[] = [];
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => {
       frames.push(frame);
       return frames.length;
     });
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    renderReal();
+    const page = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const { container } = renderReal();
+    const panel = document.createElement('aside');
+    panel.className = 'plan-side-panel';
+    panel.innerHTML = '<div class="plan-side-panel-bar"></div>';
+    container.append(panel);
+    panel.append(document.getElementById('plan-build-order')!);
+    panel.scrollTop = 200;
     await fireEvent.pointerDown(grip('site-17'), {
       ...pointer,
       button: 0,
       clientY: middleOf(16),
     });
     frames.shift()!(0);
-    expect(scrollBy).not.toHaveBeenCalled();
-    await fireEvent.pointerMove(grip('site-17'), {
-      ...pointer,
-      clientY: window.innerHeight - 4,
-    });
+    expect(panel.scrollTop).toBe(200);
+    // 4 px from the panel's foot.
+    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 696 });
     frames.shift()!(0);
-    expect(scrollBy).toHaveBeenLastCalledWith(0, 11);
-    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 8 });
+    expect(panel.scrollTop).toBe(211);
+    // Just under its Close bar, which covers the rows above it.
+    await fireEvent.pointerMove(grip('site-17'), { ...pointer, clientY: 68 });
     frames.shift()!(0);
-    expect(scrollBy).toHaveBeenLastCalledWith(0, -10);
+    expect(panel.scrollTop).toBe(201);
     await fireEvent.pointerUp(grip('site-17'), pointer);
-    // Once dropped it stops.
+    // Once dropped it stops, and the page behind never moved.
     frames.shift()?.(0);
-    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(panel.scrollTop).toBe(201);
+    expect(page).not.toHaveBeenCalled();
   });
 
   it('drags with a finger too', async () => {

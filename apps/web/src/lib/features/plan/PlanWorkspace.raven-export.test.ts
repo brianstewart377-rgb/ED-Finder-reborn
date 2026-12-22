@@ -118,7 +118,7 @@ function saves() {
 
 async function openPage() {
   render(PlanWorkspaceTestHost, { systemId: SYSTEM });
-  await screen.findAllByRole('tab', { name: 'System layout' });
+  await screen.findAllByRole('region', { name: 'System layout' });
 }
 
 async function openMore(): Promise<HTMLDetailsElement> {
