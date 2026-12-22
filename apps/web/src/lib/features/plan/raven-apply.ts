@@ -7,6 +7,7 @@ import {
 } from './locations';
 import {
   isPlannerSite,
+  isProtectedPrimary,
   MAX_SITES,
   type PlannerModel,
   type PlannerSite,
@@ -40,11 +41,87 @@ function boundedName(value: string, limit: number): string {
   return result;
 }
 
-/** Convert already-parsed commander data using only current planner locations. */
+const STATUS_WORDS: Readonly<Record<PlannerSite['status'], string>> = {
+  planned: 'planned',
+  building: 'being built',
+  complete: 'finished',
+  demolished: 'demolished',
+};
+
+/**
+ * Raven's builds, knowing those that are the same build as one the plan
+ * already has: the same Raven site, else the same facility on the same body.
+ *
+ * A build started or finished here keeps the id it has here: the real site
+ * the member joined to it is kept by that id, and the finished Primary Port
+ * is told by it. A build still planned takes Raven's id, by which "Download
+ * for Raven Colonial" finds it again whatever is changed about it here.
+ *
+ * In the game a finished Primary Port stays the first port and stays
+ * finished, whatever Raven has been told of it.
+ */
+function keepOwnBuilds(
+  current: PlannerModel,
+  sites: PlannerSite[],
+  warn: (code: string, detail: string) => void,
+): PlannerSite[] {
+  const own = current.sites.filter(
+    ({ status }) => status === 'building' || status === 'complete',
+  );
+  // Raven's build (by its place) for each of the plan's, the surest first.
+  const place = new Map<PlannerSite, number>();
+  const taken = new Set<number>();
+  const sameBuild = (a: PlannerSite, b: PlannerSite) =>
+    a.body_ref !== null &&
+    a.body_ref === b.body_ref &&
+    a.facility_id === b.facility_id &&
+    a.slot_kind === b.slot_kind &&
+    b.status !== 'demolished';
+  const ways: ((mine: PlannerSite, theirs: PlannerSite) => boolean)[] = [
+    (mine, theirs) => mine.site_id === theirs.site_id,
+    (mine, theirs) =>
+      mine.name !== '' && mine.name === theirs.name && sameBuild(mine, theirs),
+    (mine, theirs) => mine.status === theirs.status && sameBuild(mine, theirs),
+    sameBuild,
+  ];
+  for (const same of ways)
+    for (const mine of own) {
+      if (place.has(mine)) continue;
+      const at = sites.findIndex(
+        (theirs, index) => !taken.has(index) && same(mine, theirs),
+      );
+      if (at === -1) continue;
+      taken.add(at);
+      place.set(mine, at);
+    }
+  const next = [...sites];
+  for (const [mine, at] of place)
+    next[at] = { ...next[at], site_id: mine.site_id };
+
+  const port = current.sites[0];
+  const at = port && place.get(port);
+  if (
+    at === undefined ||
+    !isProtectedPrimary(current, port.site_id) ||
+    !sameBuild(port, sites[at]) ||
+    (at === 0 && sites[at].status === 'complete')
+  )
+    return next;
+  warn(
+    'primary_port_kept',
+    `Your finished Primary Port stays first and finished. Raven Colonial has it as build ${at + 1}, ${STATUS_WORDS[sites[at].status]}.`,
+  );
+  const [kept] = next.splice(at, 1);
+  return [{ ...kept, status: 'complete' }, ...next];
+}
+
+/** Convert already-parsed commander data using only current planner locations.
+ * ``current`` is the plan these builds will replace, when there is one. */
 export function ravenToPlannerModel(
   result: RavenImportResult,
   data: PlanBodiesV1,
   facilities?: readonly PlanFacilityV1[],
+  current?: PlannerModel,
 ): { model: PlannerModel; warnings: Warning[] } {
   if (!result.ok) throw new Error('The Raven layout could not be imported.');
   if (result.system?.id64 !== data.system_id64)
@@ -277,7 +354,10 @@ export function ravenToPlannerModel(
   return {
     model: {
       system_id64: data.system_id64,
-      sites: sites.slice(0, MAX_SITES),
+      sites: (current ? keepOwnBuilds(current, sites, warn) : sites).slice(
+        0,
+        MAX_SITES,
+      ),
       slots: Object.fromEntries(slots),
     },
     warnings,
