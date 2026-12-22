@@ -148,6 +148,11 @@
       window. It needs a key: make one here and paste it into the plugin's
       settings. Make one key for each PC.
     </p>
+    <p class="identity-panel-copy">
+      It also says whether anyone has walked on a planet you scan. And if you
+      tick "Tell ED-Finder which system I'm in" in its settings, the Exobiology
+      page starts from where you are. That is off until you tick it.
+    </p>
     <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
     <p>
       <a
@@ -172,6 +177,10 @@
         journals once.
       </li>
     </ol>
+    <p class="identity-panel-copy">
+      Have it already? To update, download it again, put the new folder in place
+      of the old one and restart EDMC. Your key is kept.
+    </p>
     {#if notReady}
       <p role="status" data-testid="plugin-keys-not-ready">
         Plugin keys are not ready on this site yet.
@@ -261,6 +270,9 @@
 {/if}
 
 <style>
+  .identity-panel-copy {
+    margin-bottom: 0.75rem;
+  }
   .plugin-steps {
     display: grid;
     gap: 0.4rem;

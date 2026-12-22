@@ -1434,7 +1434,7 @@ export type ExobiologyLastSeen = {
     /**
      * Source
      */
-    source?: 'journal' | 'construction_site' | null;
+    source?: 'plugin' | 'journal' | 'construction_site' | null;
 };
 
 /**
@@ -3819,6 +3819,44 @@ export type PluginKeyRequest = {
 };
 
 /**
+ * PluginPosition
+ */
+export type PluginPosition = {
+    /**
+     * Fid
+     */
+    fid: string;
+    /**
+     * System
+     */
+    system: number;
+    /**
+     * At
+     */
+    at: string;
+};
+
+/**
+ * PluginPositionKept
+ */
+export type PluginPositionKept = {
+    /**
+     * Kept
+     */
+    kept: boolean;
+};
+
+/**
+ * PluginPositionsForgotten
+ */
+export type PluginPositionsForgotten = {
+    /**
+     * Forgotten
+     */
+    forgotten: number;
+};
+
+/**
  * PluginReceipt
  */
 export type PluginReceipt = {
@@ -5935,6 +5973,68 @@ export type SendPluginEventsResponses = {
 };
 
 export type SendPluginEventsResponse = SendPluginEventsResponses[keyof SendPluginEventsResponses];
+
+export type SendPluginPositionData = {
+    body: PluginPosition;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/position';
+};
+
+export type SendPluginPositionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendPluginPositionError = SendPluginPositionErrors[keyof SendPluginPositionErrors];
+
+export type SendPluginPositionResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginPositionKept;
+};
+
+export type SendPluginPositionResponse = SendPluginPositionResponses[keyof SendPluginPositionResponses];
+
+export type ForgetPluginPositionsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/position/forget';
+};
+
+export type ForgetPluginPositionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ForgetPluginPositionsError = ForgetPluginPositionsErrors[keyof ForgetPluginPositionsErrors];
+
+export type ForgetPluginPositionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginPositionsForgotten;
+};
+
+export type ForgetPluginPositionsResponse = ForgetPluginPositionsResponses[keyof ForgetPluginPositionsResponses];
 
 export type DownloadPluginData = {
     body?: never;

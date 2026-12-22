@@ -194,6 +194,7 @@ export function starReason(target: ExobiologyTarget): string {
 export function lastSeenLine(seen: ExobiologyLastSeen, now: Date): string {
   if (!seen.seen_at) return '';
   const when = ago(seen.seen_at, now);
+  if (seen.source === 'plugin') return `From the plugin, ${when}.`;
   return seen.source === 'construction_site'
     ? `The last construction site you docked at, ${when}.`
     : `From your uploaded journals, ${when}.`;

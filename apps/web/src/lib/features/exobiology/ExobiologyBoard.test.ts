@@ -643,5 +643,15 @@ describe('the words', () => {
         now,
       ),
     ).toBe('The last construction site you docked at, yesterday.');
+    expect(
+      lastSeenLine(
+        {
+          system: SEEN.system,
+          seen_at: '2026-12-22T10:00:00Z',
+          source: 'plugin',
+        },
+        now,
+      ),
+    ).toBe('From the plugin, today.');
   });
 });
