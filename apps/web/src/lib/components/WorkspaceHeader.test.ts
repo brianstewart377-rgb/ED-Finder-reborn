@@ -19,6 +19,8 @@ describe('WorkspaceHeader', () => {
     '/',
     '/explore',
     '/explore?by=economy',
+    '/map',
+    '/map?system=42',
     '/inspect',
     '/plan',
     '/plan?system=42',
@@ -36,6 +38,7 @@ describe('WorkspaceHeader', () => {
       const links = navigation.getAllByRole('link');
       expect(links.map((link) => link.textContent)).toEqual([
         'Explore',
+        'Map',
         'Inspect',
         'Plan',
         'Haul',
@@ -43,6 +46,7 @@ describe('WorkspaceHeader', () => {
       ]);
       for (const [index, [pathname, href]] of [
         ['/explore', '/explore?by=economy'],
+        ['/map', '/map'],
         ['/inspect', '/inspect'],
         ['/plan', '/plan'],
         ['/haul', '/haul'],

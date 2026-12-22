@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Record a tour of the map in a real browser, on this machine's graphics card.
 //
-//   node record.mjs                      the live site's Explore map, in Chrome
+//   node record.mjs                      the live site's Map tab, in Chrome
 //   node record.mjs --help               every option
 //
 // It opens the map in a window, flies the steps of a tour file (zoom, pan,

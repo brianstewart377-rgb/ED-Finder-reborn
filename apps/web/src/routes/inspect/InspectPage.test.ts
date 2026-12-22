@@ -405,7 +405,7 @@ describe('Inspect Explore navigation', () => {
       renderExplore();
       expect(
         await screen.findByText(
-          'Choose an economy, or search for a system above to see what is near it.',
+          'Choose an economy, or search for a system to see what is near it.',
         ),
       ).toBeInTheDocument();
       expect(

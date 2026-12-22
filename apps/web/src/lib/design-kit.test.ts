@@ -36,16 +36,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   getCatalogueViewportSystems: vi.fn(),
   getAuthSession: vi.fn(),
 }));
-// This contract exercises the real list DOM. Almanac's map needs a graphics
-// card; the stand-in keeps what it is given and draws nothing.
-vi.mock(
-  '@elite-dangerous-almanac/galaxy-map',
-  () => import('$lib/galaxy-map/fake-almanac'),
-);
-vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
-  nebulae: {},
-}));
-
 const sourceRoot = resolve(process.cwd(), 'src');
 const appCss = readFileSync(resolve(sourceRoot, 'app.css'), 'utf8');
 const stylesheet = parseCss(appCss);
@@ -176,7 +166,9 @@ const adoptedComponents = [
   'lib/components/WorkspaceHeader.svelte',
   'routes/+page.svelte',
   'lib/features/explore/ExploreWorkspace.svelte',
-  'lib/features/explore/ExploreMapWindow.svelte',
+  'lib/features/map/MapWorkspace.svelte',
+  'lib/features/map/MapLayersPanel.svelte',
+  'lib/features/map/MapSystemCard.svelte',
   'lib/features/explore/BodyFilters.svelte',
   'lib/features/explore/EconomyPicker.svelte',
   'lib/features/explore/EconomyResultCard.svelte',

@@ -13,10 +13,11 @@
 // The last journeys in this file are a signed-in member's, on the Haul page;
 // what is played back for those is said above them.
 //
-// The galaxy map is not tested here. It needs a real graphics card and is
+// How the galaxy map draws is not tested here. It needs a real graphics card and is
 // recorded with Playwright on one (CLAUDE.md, "Tests: one job per tool"). Each
 // journey runs as on a device whose graphics cannot draw it, which the site
-// promises to cope with: "Find, Inspect and Plan work without it."
+// promises to cope with: "The rest of the site works without it." What is
+// around the map (its panel, the card of a system, the way back to Find) is.
 
 const SOL = '10477373803';
 const LP_634_1 = '6131166483162';
@@ -151,14 +152,6 @@ function findByEconomyAnswers(): void {
 }
 
 function searchNearSol(): void {
-  // First the page finds that the map cannot start here. A system chosen
-  // while the map is still starting has the stars around it asked for, to
-  // show on the map: a question that would come or not by how quickly the
-  // map gave up.
-  cy.contains(
-    '[role=alert]',
-    'The galaxy map could not start on this device.',
-  ).should('exist');
   cy.get('#system-search').type('Sol');
   cy.wait('@suggestions');
   cy.contains('[role=option]', /^Sol$/u).click();
@@ -194,6 +187,7 @@ describe('What a visitor does', () => {
           .map((link) => [link.textContent?.trim(), link.getAttribute('href')]),
       ).to.deep.equal([
         ['Explore', '/explore?by=economy'],
+        ['Map', '/map'],
         ['Inspect', '/inspect'],
         ['Plan', '/plan'],
         ['Haul', '/haul'],
@@ -228,7 +222,7 @@ describe('What a visitor does', () => {
     cy.get('#finder-title').should('be.visible');
     cy.contains('label', 'Economy').find('select').should('have.value', '');
     cy.contains(
-      'Choose an economy, or search for a system above to see what is near it.',
+      'Choose an economy, or search for a system to see what is near it.',
     );
   });
 
@@ -451,7 +445,7 @@ describe('What a visitor does', () => {
       // What the galaxy data cannot tell is said as that, not as a guess.
       cy.contains('either it has none, or nobody has scanned it');
       cy.contains('look for the flag in the system map');
-      cy.contains('button', 'Show on map');
+      cy.contains('a', 'Show on map');
       cy.contains('a', 'Inspect');
     });
     cy.get('body').type('{esc}');
@@ -506,6 +500,89 @@ describe('What a visitor does', () => {
       for (const line of $lines.toArray())
         expect(line.textContent).to.match(/\(second\)\.\s*$/u);
     });
+  });
+
+  it('sees its results on the map, looks at one, and comes back to the list as it was', () => {
+    findByEconomyAnswers();
+    suggestionsForSol();
+    theSystemsPageAnswers();
+    // Until the page finds that the map cannot start here, it may ask for the
+    // stars around the system. The API's own answer when it is too busy.
+    cy.intercept('GET', '/api/map/systems?*', {
+      statusCode: 503,
+      headers: { 'retry-after': '2' },
+      body: { detail: 'Server busy, try again shortly' },
+    });
+    visit('/explore?page_size=10&by=economy');
+    cy.wait('@economy');
+    shutTheGuide();
+    searchNearSol();
+    cy.wait('@economy');
+    cy.contains('h2', 'Near Sol').should('be.visible');
+    // Not the rows of the search before, which stay until the new ones are in.
+    cy.get('#explore-results').should('have.attr', 'aria-busy', 'false');
+    // Find has no map in it any more.
+    cy.get('canvas').should('not.exist');
+    cy.get('[data-system-result]').should('have.length', 10);
+
+    const id64 = LP_634_1;
+    cy.get(`li[data-system-result="${id64}"]`)
+      .scrollIntoView()
+      .then(($row) => {
+        const scrolled = $row.closest('.result-list').scrollTop();
+        expect(scrolled, 'the list is scrolled').to.be.greaterThan(0);
+        cy.wrap($row)
+          .contains('a', 'Show on map')
+          .click({ scrollBehavior: false });
+        cy.location('pathname').should('eq', '/map');
+        cy.location('search').should('eq', `?system=${id64}`);
+        cy.contains(
+          '[role=alert]',
+          'The galaxy map could not start on this device.',
+        ).should('be.visible');
+        cy.get('[data-map-card]').within(() => {
+          cy.contains('h2', 'LP 634-1');
+          cy.contains('ly from Sol');
+          cy.contains('a', 'System page')
+            .should('have.attr', 'href')
+            .and('contain', id64);
+          cy.contains('a', 'Plan here');
+          cy.contains('a', 'Find near here');
+        });
+        cy.get('[data-map-layer=results]')
+          .should('contain.text', '10 systems')
+          .and('contain.text', 'Near Sol');
+        // The map has the window: nothing to scroll sideways or down.
+        cy.window().then((win) => {
+          const page = win.document.documentElement;
+          expect(page.scrollWidth).to.be.at.most(page.clientWidth);
+          expect(page.scrollHeight).to.be.at.most(page.clientHeight);
+        });
+        cy.injectAxe();
+        cy.checkA11y();
+
+        // On a phone the panel is out of the way until it is asked for.
+        cy.viewport(390, 844);
+        cy.contains('button', 'Hide').click();
+        cy.get('#map-tools').should('not.be.visible');
+        cy.contains('button', 'Search and layers').should('have.focus');
+        cy.checkA11y();
+        cy.contains('button', 'Search and layers').click();
+        cy.checkA11y();
+        cy.viewport(1440, 900);
+
+        cy.contains('a', 'Back to results').click();
+        cy.location('pathname').should('eq', '/explore');
+        cy.get(`li[data-system-result="${id64}"]`)
+          .should('have.class', 'selected')
+          .contains('a', 'Show on map')
+          .should('have.focus');
+        cy.get('.result-list').should(($list) => {
+          expect($list.scrollTop()).to.be.closeTo(scrolled!, 1);
+        });
+      });
+    // Two searches were made, and coming back made no third.
+    cy.get('@economy.all').should('have.length', 2);
   });
 
   it('finds one body for two economies together', () => {

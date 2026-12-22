@@ -8,6 +8,7 @@
   // Explore opens on Find by economy.
   const links = [
     { path: '/explore', href: findHome(), label: 'Explore' },
+    { path: '/map', href: '/map', label: 'Map' },
     { path: '/inspect', href: '/inspect', label: 'Inspect' },
     { path: '/plan', href: '/plan', label: 'Plan' },
     { path: '/haul', href: '/haul', label: 'Haul' },

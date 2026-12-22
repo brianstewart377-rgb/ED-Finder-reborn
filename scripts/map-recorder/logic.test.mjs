@@ -21,11 +21,11 @@ test('with no options it records the live site in Chrome at the plan\'s size', (
   assert.equal(options.browser, 'chrome');
   assert.deepEqual([options.width, options.height, options.scale], [1760, 988, 1]);
   assert.deepEqual([options.pause, options.headless, options.help], [false, false, false]);
-  assert.equal(options.tour, 'tours/explore.json');
+  assert.equal(options.tour, 'tours/map.json');
 });
 
 test('options are read, and only the site\'s own address is kept from --url', () => {
-  const options = parseArgs(['--url', 'http://127.0.0.1:4173/explore?x=1', '--browser', 'msedge', '--scale', '1.5',
+  const options = parseArgs(['--url', 'http://127.0.0.1:4173/map?x=1', '--browser', 'msedge', '--scale', '1.5',
     '--name', 'almanac-trial', '--pause', '--tour', 'tours/other.json']);
   assert.equal(options.url, 'http://127.0.0.1:4173');
   assert.deepEqual([options.browser, options.scale, options.name, options.pause, options.tour],
@@ -50,7 +50,7 @@ test('a wrong option is refused in plain words', () => {
 
 test('every tour in the tours folder can be used', async () => {
   const files = (await readdir(path.join(HERE, 'tours'))).filter((name) => name.endsWith('.json'));
-  assert.ok(files.includes('explore.json'));
+  assert.ok(files.includes('map.json'));
   assert.ok(files.includes(path.basename(DEFAULTS.tour)));
   for (const file of files) {
     const tour = validateTour(JSON.parse(await readFile(path.join(HERE, 'tours', file), 'utf8')));
@@ -123,25 +123,25 @@ test('a tour can probe one thing on the page or several, and can say which reque
   );
   assert.deepEqual(validateTour({ requests: { under: '/api/' }, steps }).requests, { under: '/api/' });
   // Our own tour watches which system the map shows, whether its stars are
-  // in, which of the map's own drawers is open, and /api/.
-  const explore = validateTour(JSON.parse(await readFile(path.join(HERE, 'tours', 'explore.json'), 'utf8')));
-  assert.deepEqual(explore.requests, { under: '/api/' });
-  const watched = explore.probe.flatMap((probe) => probe.attributes);
+  // in, which system's card is open, and /api/.
+  const ours = validateTour(JSON.parse(await readFile(path.join(HERE, 'tours', 'map.json'), 'utf8')));
+  assert.deepEqual(ours.requests, { under: '/api/' });
+  const watched = ours.probe.flatMap((probe) => probe.attributes);
   assert.ok(watched.includes('data-map-showing'));
   assert.ok(watched.includes('data-map-stars'));
-  assert.ok(watched.includes('data-panel'));
+  assert.ok(watched.includes('data-map-card'));
 });
 
 test('a tour can say where the map tells which drawing method it chose', async () => {
   const steps = [{ do: 'shot', name: 'a' }];
   assert.equal(validateTour({ ready: { selector: '.map' }, steps }).ready.drawnWith, null);
   assert.equal(validateTour({ ready: { selector: '.map', drawnWith: 'data-backend' }, steps }).ready.drawnWith, 'data-backend');
-  // The Explore map has one drawing method (WebGL2), so its tour names none.
-  const explore = validateTour(JSON.parse(await readFile(path.join(HERE, 'tours', 'explore.json'), 'utf8')));
-  assert.equal(explore.ready.selector, '[data-galaxy-map="ready"]');
-  assert.equal(explore.ready.drawnWith, null);
+  // The Map tab's map has one drawing method (WebGL2), so its tour names none.
+  const ours = validateTour(JSON.parse(await readFile(path.join(HERE, 'tours', 'map.json'), 'utf8')));
+  assert.equal(ours.ready.selector, '[data-galaxy-map="ready"]');
+  assert.equal(ours.ready.drawnWith, null);
   // It moves the map with the keys the map hears while they are held down.
-  assert.deepEqual(explore.steps.filter((step) => step.do === 'hold').map((step) => step.key), ['d', 'w', 'q']);
+  assert.deepEqual(ours.steps.filter((step) => step.do === 'hold').map((step) => step.key), ['d', 'w', 'q']);
 });
 
 // -- frame times -------------------------------------------------------------------
@@ -314,7 +314,7 @@ test('two attributes that change turn about are two lines of the timeline, not o
 // -- the report ------------------------------------------------------------------------
 
 const REPORT = {
-  name: 'try', when: 'Thu Nov 12 2026 22:00:00', page: 'https://ed-finder.app/explore', tour: 'explore.json',
+  name: 'try', when: 'Thu Nov 12 2026 22:00:00', page: 'https://ed-finder.app/map', tour: 'map.json',
   about: 'A tour <of> the map', browser: 'chrome', browserVersion: 'Chrome/153', headless: false,
   width: 1760, height: 988, scale: 1,
   graphics: {

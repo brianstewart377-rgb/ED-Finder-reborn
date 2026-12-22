@@ -99,6 +99,55 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('AppShell and the Map tab', () => {
+  const opened = (type: string) =>
+    vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockReturnValue([{ type } as unknown as PerformanceEntry]);
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+    vi.restoreAllMocks();
+  });
+
+  it('takes an old Explore link to a system, with no search in it, to the Map tab', async () => {
+    window.history.replaceState(null, '', `/explore?selected=${selectedId}`);
+    opened('navigate');
+    mount(`/explore?selected=${selectedId}`);
+    await waitFor(() =>
+      expect(mockedGoto).toHaveBeenCalledWith(`/map?system=${selectedId}`, {
+        replaceState: true,
+      }),
+    );
+  });
+
+  it('takes the old #map address there too', async () => {
+    window.history.replaceState(null, '', `/#map/system/${selectedId}`);
+    mount('/');
+    await waitFor(() =>
+      expect(mockedGoto).toHaveBeenCalledWith(`/map?system=${selectedId}`, {
+        replaceState: true,
+      }),
+    );
+  });
+
+  it.each(['reload', 'back_forward'])(
+    'leaves Find where it is on a %s with a system still selected',
+    async (type) => {
+      window.history.replaceState(null, '', `/explore?selected=${selectedId}`);
+      opened(type);
+      mount(`/explore?selected=${selectedId}`);
+      await screen.findByTestId('selected-system-context');
+      expect(mockedGoto).not.toHaveBeenCalled();
+    },
+  );
+
+  it('has no bar about the system on the map: its card says the same', async () => {
+    mount(`/map?system=${selectedId}`);
+    await waitFor(() => expect(get(selectedSystem).value).toBe(selectedId));
+    expect(screen.queryByTestId('selected-system-context')).toBeNull();
+  });
+});
+
 describe('AppShell selection hydration', () => {
   it('hydrates a lossless passive selection without opening detail', async () => {
     mount(`/explore?selected=${selectedId}`);

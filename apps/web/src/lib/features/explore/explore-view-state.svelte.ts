@@ -1,14 +1,13 @@
 import type { QueryKey } from '@tanstack/svelte-query';
-import { SOL_ID64, type ExploreSystem } from '$lib/api/client';
+import { SOL_ID64 } from '$lib/api/client';
 import { parseId64, type Id64 } from '$lib/domain/id64';
-import type { MapResume } from '$lib/galaxy-map/GalaxyMap.svelte';
 import type { PersistenceContext } from '$lib/persistence/context';
-import { createMapLayerPreferences } from '$lib/persistence/map-layers';
 import {
   parseEconomySearchParams,
   serializeEconomySearchParams,
   type EconomyFindState,
 } from './economy-state';
+import type { KeptPlace } from './kept-results';
 import { readExploreAnchor, type ExploreAnchor } from './navigation';
 import {
   hasRankingSearchParams,
@@ -30,8 +29,7 @@ export const MAX_RESULT_SCROLL_TOP = 10_000_000;
 
 /**
  * One instance per Explore route visit, supplied to every layout of that visit.
- * Owns view intent. Query observers and the map itself stay in the
- * workspace/window. There are no effects, subscriptions or timers here. URL inputs remain a projection of the router (including Back),
+ * Owns view intent. Query observers stay in the workspace. There are no effects, subscriptions or timers here. URL inputs remain a projection of the router (including Back),
  * rather than a second writable copy that can dispatch another search.
  */
 export class ExploreViewState {
@@ -42,8 +40,6 @@ export class ExploreViewState {
     this.selectedSystem = selections.selectedSystem;
     this.pins = selections.pins;
     this.compare = selections.compare;
-    // Hydrate once, before observers: a saved OFF must not issue an ON request.
-    this.layerPreferences.hydrate();
   }
 
   // Reuse the existing persistence services/codecs and storage keys. Saved-list
@@ -51,7 +47,6 @@ export class ExploreViewState {
   readonly selectedSystem: ExploreSelections['selectedSystem'];
   readonly pins: ExploreSelections['pins'];
   readonly compare: ExploreSelections['compare'];
-  readonly layerPreferences = createMapLayerPreferences();
 
   query = $state('');
   rankingNotice = $state('');
@@ -60,21 +55,11 @@ export class ExploreViewState {
   focusedAnchorRevision = 0;
   hydratedAnchorIdentity: string | undefined;
   hydratedExploreUrl: string | undefined;
-  // The map is always on screen. Whether the Finder panel beside it is shown
-  // is route-local presentation, never URL or storage state.
-  finderPanelOpen = $state(true);
-  // Once there are results, they and the map take turns in the space beside
-  // the Finder panel: the results are in front unless the map was asked for.
-  // Route-local presentation, like the panel.
-  mapInFront = $state(false);
-  // Where the galaxy map's camera was when the page last left it. Not page
-  // state: nothing is drawn from it.
-  mapResume: MapResume | null = null;
-  // A picked selection is immutable too; never proxy a retained API row.
-  retainedSelectedSystem = $state.raw<ExploreSystem | null>(null);
-  // A system just chosen, until the address saying so has arrived. Until
-  // then the address still names the system selected before it.
-  pendingSelection = $state<Id64 | null>(null);
+  // Set while the page is a coming back from the Map tab, until the list and
+  // the page are scrolled to where they were.
+  comingBack: KeptPlace | null = null;
+  // The rows that were open under their line then.
+  openDetails: readonly string[] = [];
   resultScrollTop = $state(0);
   hasMounted = false;
   // Retain only the displayed response identity; its immutable data stays in

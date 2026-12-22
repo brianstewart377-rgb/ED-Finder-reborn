@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import solBox from './fixtures/map-systems-sol-box.json';
 import towardsTheCore from './fixtures/systems-towards-the-core.json';
-import GalaxyMap, { type MapResume } from './GalaxyMap.svelte';
+import GalaxyMap, { type MapAim, type MapResume } from './GalaxyMap.svelte';
 import {
   failNextMap,
   FAKE_HOME,
@@ -16,7 +16,11 @@ import {
   JOURNEY_LINE_COLOUR,
   JOURNEY_LINE_WIDTH_PX,
   JOURNEY_LINES_GROUP,
+  journeysDrawing,
   JOURNEYS_GROUP,
+  mapContent,
+  OPENING_DISTANCE_LY,
+  starsDrawing,
   starsInRange,
   type BoxSystem,
   type Journey,
@@ -61,7 +65,6 @@ const asChosen = (system: BoxSystem): MapSystem => ({
 
 const looking = (chosen: MapSystem = SOL): Showing => ({
   chosen,
-  facts: null,
   stars: [],
   starsState: 'loading',
   starsCutShort: false,
@@ -83,57 +86,69 @@ const VISITED: Journey = {
   lastVisit: '2026-02-03T00:00:00Z',
 };
 
-async function started(
-  props: Partial<{
-    showing: Showing | null;
-    journeys: readonly Journey[] | null;
-    resume: MapResume | null;
-    onLeave: (resume: MapResume) => void;
-    onScreen: boolean;
-    onShowOnMap: (system: MapSystem) => void;
-    onInspect: (id64: string) => void;
-  }> = {},
-) {
-  const view = render(GalaxyMap, { props: { showing: null, ...props } });
+const LOOKS = { names: true, regions: true, nebulae: true, grid: false };
+
+/** What the page hands the map for a chosen system and the journeys. */
+type Given = Partial<{
+  showing: Showing | null;
+  journeys: readonly Journey[] | null;
+  aim: MapAim | null;
+  looks: typeof LOOKS;
+  hidden: ReadonlySet<string>;
+  resume: MapResume | null;
+  onLeave: (resume: MapResume) => void;
+  onPick: (id64: string | null) => void;
+}>;
+const asGiven = ({ showing = null, journeys = null, ...rest }: Given = {}) => ({
+  looks: LOOKS,
+  content: mapContent([
+    ...(showing ? [starsDrawing(showing)] : []),
+    ...(journeys ? [journeysDrawing(journeys)] : []),
+  ]),
+  aim: showing
+    ? {
+        key: showing.chosen.id64,
+        cursor: [showing.chosen.x, showing.chosen.y, showing.chosen.z] as const,
+        distance: OPENING_DISTANCE_LY,
+        pick: showing.chosen.id64,
+      }
+    : null,
+  ...rest,
+});
+
+async function started(given: Given = {}) {
+  const view = render(GalaxyMap, { props: asGiven(given) });
   await vi.waitFor(() =>
     expect(
       view.container.querySelector('[data-galaxy-map="ready"]'),
     ).not.toBeNull(),
   );
-  return { ...view, map: fakeMaps.at(-1) as FakeMap };
+  return {
+    ...view,
+    rerender: (next: Given) => view.rerender(asGiven(next)),
+    map: fakeMaps.at(-1) as FakeMap,
+  };
 }
 
 /** Let the promises of ended flights run. */
 const settled = () => new Promise((done) => setTimeout(done, 0));
 
-// The width of the map beside the Finder on a 1920 px screen, as measured on
-// the built page: wide enough for the map's own panel to open beside it.
-const WIDE_PX = 1446;
-let mapWidth = WIDE_PX;
-
-beforeEach(() => {
-  resetFakeMaps();
-  mapWidth = WIDE_PX;
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
-    () => mapWidth,
-  );
-});
+beforeEach(() => resetFakeMaps());
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
 describe('starting the map', () => {
-  it('opens on the whole galaxy with nothing on it, nebulae on and our own panel', async () => {
+  it('opens on the whole galaxy with nothing on it, nebulae on and none of the map’s own panels', async () => {
     const { map, container } = await started();
     expect(fakeMaps).toHaveLength(1);
     expect(map.canvas).toBe(container.querySelector('canvas'));
     expect(map.options.nebulae).toEqual({ the: 'library’s own nebulae' });
     expect(map.options.systemNames).toBe(true);
     expect(map.options.startView).toBeUndefined();
-    expect(map.options.hud).toMatchObject({ title: 'GALAXY MAP' });
-    // The map's own RANGE tile would read "0 LY" on every landed selection.
-    expect(map.options.hud).toMatchObject({ infoFields: { range: false } });
+    // The page has its own Layers panel and its own card.
+    expect(map.options.hud).toBeUndefined();
     expect(map.systemCount()).toBe(0);
     expect(map.flights).toHaveLength(0);
     expect(map.getView()).toEqual(FAKE_HOME);
@@ -145,12 +160,14 @@ describe('starting the map', () => {
     failNextMap(
       'This map needs hardware rendering. The browser reports "SwiftShader", which draws on the processor. See .devcontainer/README.md.',
     );
-    const { container } = render(GalaxyMap, { props: { showing: found() } });
+    const { container } = render(GalaxyMap, {
+      props: asGiven({ showing: found() }),
+    });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(
       'The galaxy map could not start on this device.',
     );
-    expect(alert).toHaveTextContent('Find, Inspect and Plan work without it.');
+    expect(alert).toHaveTextContent('The rest of the site works without it.');
     // Its reason is passed on, without its pointer to its developers' notes.
     expect(alert).toHaveTextContent(
       'The browser reports "SwiftShader", which draws on the processor.',
@@ -177,7 +194,6 @@ describe('starting the map', () => {
     expect(stage.tabIndex).toBe(0);
     expect(stage).toHaveAccessibleName('Galaxy map');
     expect(stage).toHaveAccessibleDescription(/W A S D R and F move it/);
-    // A group, so a screen reader can read the map's own panels inside it.
     expect(stage.getAttribute('role')).toBe('group');
     stage.focus();
     expect(map.interaction.keys).toBe(true);
@@ -242,9 +258,7 @@ describe('a system chosen in Find', () => {
 
   it('gets its real stars when they arrive, each star class its own group, with nothing taken off the map first', async () => {
     const { map, rerender } = await started({ showing: looking() });
-    // The panel is open on Sol and waits to be told how many stars it has.
     expect(map.opened).toEqual([SOL.id64]);
-    expect(await map.panelIsWaiting()).toBe(true);
     const fills = map.fills;
     await rerender({ showing: found() });
     expect(map.systemCount()).toBe(51);
@@ -266,13 +280,6 @@ describe('a system chosen in Find', () => {
     expect(map.getSelection()?.name).toBe('Sol');
     expect(map.flights).toHaveLength(1);
     expect(map.isFlying()).toBe(true);
-    // The waiting panel is told, once, with the count.
-    expect(await map.panelIsWaiting()).toBe(false);
-    expect(
-      (await map.panel(SOL.id64))!.values!.find(
-        (value) => value.label === 'STARS IN RANGE',
-      )!.value,
-    ).toBe('50');
     map.land();
     await settled();
     expect(map.getView()).toMatchObject({ cursor: [0, 0, 0], distance: 70 });
@@ -308,9 +315,7 @@ describe('a system chosen in Find', () => {
       position: [ALPHA.x, ALPHA.y, ALPHA.z],
     });
     // Sol is 4.4 ly from Alpha Centauri, so it is now one of the stars.
-    expect((await map.panel(SOL.id64))!.description).toBe(
-      'A real star within 15 ly of Alpha Centauri.',
-    );
+    expect(map.systems.has(SOL.id64)).toBe(true);
     expect(map.systemCount()).toBe(starsInRange(SOL_BOX, next).length + 1);
   });
 
@@ -338,144 +343,6 @@ describe('a system chosen in Find', () => {
     expect(map.systemCount()).toBe(52);
   });
 
-  it('tells a waiting panel that the stars did not load', async () => {
-    const { map, rerender } = await started({ showing: looking() });
-    await rerender({ showing: { ...looking(), starsState: 'failed' } });
-    expect(await map.panelIsWaiting()).toBe(false);
-    expect(
-      (await map.panel(SOL.id64))!.values!.find(
-        (value) => value.label === 'STARS IN RANGE',
-      )!.value,
-    ).not.toMatch(/\d/);
-    expect(map.opened).toEqual([SOL.id64]);
-    expect(map.flights).toHaveLength(1);
-  });
-
-  const withFacts = (): Showing => ({
-    ...found(),
-    facts: { claim: 'free' },
-  });
-  const saidBy =
-    (map: FakeMap) =>
-    async (label: string): Promise<string | undefined> =>
-      (await map.panel(SOL.id64))!.values!.find(
-        (value) => value.label === label,
-      )?.value;
-
-  it('opens the panel again, and draws nothing again, when what it says changes after it was told', async () => {
-    const { map, rerender } = await started({ showing: found() });
-    const said = saidBy(map);
-    map.land();
-    await settled();
-    expect(await said('CLAIM')).toBeUndefined();
-    const before = { fills: map.fills, adds: map.adds };
-    const landedAt = map.getView();
-    // What Find says of Sol arrives after the panel opened.
-    await rerender({ showing: withFacts() });
-    expect(map.fills).toBe(before.fills);
-    expect(map.adds).toBe(before.adds);
-    // The map reads a panel once, so it was opened a second time.
-    expect(map.opened).toEqual([SOL.id64, SOL.id64]);
-    expect(await said('CLAIM')).toBe('free');
-    expect(await said('STARS IN RANGE')).toBe('50');
-    // Opening it moves the camera: it was put back, with no flight.
-    expect(map.flights).toHaveLength(1);
-    expect(map.getView()).toEqual(landedAt);
-    expect(map.getSelection()?.name).toBe('Sol');
-  });
-
-  it('leaves the flight alone when what the panel says changes on the way, and opens the panel again on landing', async () => {
-    const { map, rerender } = await started({ showing: found() });
-    const said = saidBy(map);
-    // What Find says of Sol arrives while the map is flying there. Opening
-    // the panel again now would stop the flight and start another.
-    await rerender({ showing: withFacts() });
-    expect(map.opened).toEqual([SOL.id64]);
-    expect(map.flights).toHaveLength(1);
-    expect(map.isFlying()).toBe(true);
-    expect(await said('CLAIM')).toBeUndefined();
-
-    map.land();
-    await settled();
-    expect(map.opened).toEqual([SOL.id64, SOL.id64]);
-    expect(await said('CLAIM')).toBe('free');
-    // Still one flight, and the camera is where it landed.
-    expect(map.flights).toHaveLength(1);
-    expect(map.getView()).toMatchObject({ cursor: [0, 0, 0], distance: 70 });
-    expect(map.getSelection()?.name).toBe('Sol');
-  });
-
-  it('opens the panel again where the player took the camera on the way, and leaves the camera with the player', async () => {
-    const { map, rerender } = await started({ showing: found() });
-    const said = saidBy(map);
-    await rerender({ showing: withFacts() });
-    map.playerMovesTo({ cursor: [40, 0, -30], distance: 900 });
-    await settled();
-    expect(map.opened).toEqual([SOL.id64, SOL.id64]);
-    expect(await said('CLAIM')).toBe('free');
-    expect(map.flights).toHaveLength(1);
-    expect(map.getView()).toMatchObject({
-      cursor: [40, 0, -30],
-      distance: 900,
-    });
-  });
-
-  it('opens the panel once where the stars come in after what Find says, both on the way', async () => {
-    const { map, rerender } = await started({ showing: looking() });
-    const said = saidBy(map);
-    // What Find says arrives first: the panel has not been told yet, as it
-    // waits for the stars, so nothing is owed for it.
-    await rerender({ showing: { ...looking(), facts: withFacts().facts } });
-    await rerender({ showing: withFacts() });
-    expect(await said('CLAIM')).toBe('free');
-    expect(await said('STARS IN RANGE')).toBe('50');
-    map.land();
-    await settled();
-    expect(map.opened).toEqual([SOL.id64]);
-    expect(map.flights).toHaveLength(1);
-  });
-
-  it('does not open the panel again on landing for a system the player has since closed it on', async () => {
-    const { map, rerender } = await started({ showing: found() });
-    await rerender({ showing: withFacts() });
-    map.setSelection(null);
-    map.land();
-    await settled();
-    expect(map.opened).toEqual([SOL.id64]);
-    expect(map.getSelection()).toBeNull();
-  });
-
-  it('flies to the chosen system without opening the map’s panel where the panel would cover the map', async () => {
-    // The map beside the Finder on a 1600 px screen.
-    mapWidth = 1150;
-    const { map, rerender } = await started({ showing: looking() });
-    expect([...map.systems.keys()]).toEqual([SOL.id64]);
-    expect(map.getSelection()).toBeNull();
-    expect(map.opened).toEqual([]);
-    expect(map.flights).toHaveLength(1);
-    expect(map.spheres).toHaveLength(1);
-    await rerender({ showing: found() });
-    expect(map.systemCount()).toBe(51);
-    expect(map.getSelection()).toBeNull();
-    expect(map.flights).toHaveLength(1);
-    // The player selects it on the map: the panel opens, with its button.
-    map.playerSelects(SOL.id64);
-    expect((await map.panel(SOL.id64))!.actions!.map((a) => a.label)).toEqual([
-      'INSPECT',
-    ]);
-  });
-
-  it('does not open the panel either where the window is narrow enough for the map to use drawers', async () => {
-    mapWidth = 1380;
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(max-width: 1399px)',
-    }));
-    const { map } = await started({ showing: found() });
-    expect(map.getSelection()).toBeNull();
-    expect(map.flights).toHaveLength(1);
-    vi.unstubAllGlobals();
-  });
-
   it('takes everything off the map when nothing is chosen any more', async () => {
     const { map, rerender } = await started({ showing: found() });
     await rerender({ showing: null });
@@ -485,30 +352,84 @@ describe('a system chosen in Find', () => {
   });
 });
 
-describe('the map’s own panel', () => {
-  it('gives the chosen system a button to Inspect, and a star a button to be shown in its own right', async () => {
-    const onInspect = vi.fn();
-    const onShowOnMap = vi.fn();
-    const { map } = await started({
-      showing: found(),
-      onInspect,
-      onShowOnMap,
-    });
-    const chosen = (await map.panel(SOL.id64))!;
-    expect(chosen.actions!.map((action) => action.label)).toEqual(['INSPECT']);
-    chosen.actions![0].onSelect(map.systems.get(SOL.id64)!);
-    expect(onInspect).toHaveBeenCalledWith(SOL.id64);
+describe('the picked system', () => {
+  it('tells the page which system the player picked, and when none is', async () => {
+    const onPick = vi.fn();
+    const { map, component } = await started({ showing: found(), onPick });
+    // The chosen system is picked as the map goes to it.
+    expect(onPick.mock.calls).toEqual([[SOL.id64]]);
+    map.playerSelects(BARNARD.id64);
+    expect(onPick).toHaveBeenLastCalledWith(BARNARD.id64);
+    map.setSelection(null);
+    expect(onPick).toHaveBeenLastCalledWith(null);
+    // The page's own lists pick one the same way.
+    component.pick(ALPHA.id64);
+    expect(map.getSelection()?.name).toBe('Alpha Centauri');
+    expect(onPick).toHaveBeenLastCalledWith(ALPHA.id64);
+    expect(onPick).toHaveBeenCalledTimes(4);
+  });
 
-    const star = (await map.panel(BARNARD.id64))!;
-    expect(star.description).toBe('A real star within 15 ly of Sol.');
-    expect(star.actions!.map((action) => action.label)).toEqual([
-      'SHOW ON MAP',
-      'INSPECT',
-    ]);
-    star.actions![0].onSelect(map.systems.get(BARNARD.id64)!);
-    expect(onShowOnMap).toHaveBeenCalledWith(asChosen(BARNARD));
-    star.actions![1].onSelect(map.systems.get(BARNARD.id64)!);
-    expect(onInspect).toHaveBeenLastCalledWith(BARNARD.id64);
+  it('says nothing of it while the map is filled again with the system still picked', async () => {
+    const onPick = vi.fn();
+    const { map, rerender } = await started({
+      showing: found(),
+      journeys: [VISITED],
+      onPick,
+    });
+    map.playerSelects(BARNARD.id64);
+    onPick.mockClear();
+    const fills = map.fills;
+    await rerender({ showing: found(), journeys: null, onPick });
+    expect(map.fills).toBe(fills + 1);
+    expect(map.getSelection()?.name).toBe("Barnard's Star");
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('says so when the system picked has left the map', async () => {
+    const onPick = vi.fn();
+    const { map, rerender } = await started({ journeys: [VISITED], onPick });
+    map.playerSelects(VISITED.id64);
+    await rerender({ journeys: null, onPick });
+    expect(onPick).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('all of Find’s results in one view', () => {
+  const RESULTS: MapAim = {
+    key: 'results?by=economy',
+    cursor: [10, 20, 30],
+    distance: 400,
+    pick: null,
+  };
+
+  it('is flown to with nothing picked, and left alone when it comes again', async () => {
+    const { map, rerender } = await started({
+      journeys: [VISITED],
+      aim: RESULTS,
+    });
+    expect(map.flights).toHaveLength(1);
+    expect(map.flights[0].target).toEqual({
+      cursor: [10, 20, 30],
+      distance: 400,
+      pitch: 35,
+    });
+    expect(map.getSelection()).toBeNull();
+    await rerender({ journeys: [VISITED], aim: { ...RESULTS } });
+    expect(map.flights).toHaveLength(1);
+  });
+});
+
+describe('the switches of how the map looks', () => {
+  it('start as they were kept, and move the map’s own switches', async () => {
+    const off = { names: false, regions: false, nebulae: false, grid: true };
+    const { map, rerender } = await started({ looks: off });
+    expect(map.options.systemNames).toBe(false);
+    expect(map.looks).toEqual({ regions: false, nebulae: false, grid: true });
+    await rerender({ looks: LOOKS });
+    expect(map.looks).toEqual({ regions: true, nebulae: true, grid: false });
+    expect(map.areSystemNamesVisible()).toBe(true);
+    // Nothing on the map was touched for it.
+    expect(map.fills).toBe(1);
   });
 });
 
@@ -531,11 +452,6 @@ describe('My journeys', () => {
     expect(map.getSelection()?.name).toBe("Barnard's Star");
     expect(map.getView()).toEqual(before);
     expect(map.flights).toHaveLength(1);
-    expect((await map.panel(VISITED.id64))!.values![0]).toEqual({
-      label: 'YOUR VISITS',
-      value: '2',
-    });
-
     // Switched off again: the visited systems go, the showing stays.
     await rerender({ showing: found(), journeys: null });
     expect(map.groups.has(JOURNEYS_GROUP)).toBe(false);
@@ -543,16 +459,23 @@ describe('My journeys', () => {
     expect(map.getView()).toEqual(before);
   });
 
-  it('shows with nothing chosen, and keeps a group the player switched off switched off', async () => {
-    const { map, rerender } = await started({ journeys: [VISITED] });
+  it('shows with nothing chosen, and keeps a group that is switched off switched off', async () => {
+    const hidden = new Set(['M class star']);
+    const { map, rerender } = await started({ journeys: [VISITED], hidden });
     expect(map.namesIn(JOURNEYS_GROUP)).toEqual(['Wregoe SJ-I d9-89']);
     expect(map.flights).toHaveLength(0);
-    // The player switches the group off in the map's own Filters panel…
-    map.setCategoryVisible(JOURNEYS_GROUP, false);
-    // …and then chooses a system in Find, which fills the map again.
-    await rerender({ showing: found(), journeys: [VISITED] });
-    expect(map.isCategoryVisible(JOURNEYS_GROUP)).toBe(false);
+    // A system is chosen: its stars come, those of the class switched off too.
+    await rerender({ showing: found(), journeys: [VISITED], hidden });
+    expect(map.isCategoryVisible('M class star')).toBe(false);
     expect(map.isCategoryVisible('G class star')).toBe(true);
+    // Another system, which fills the map again.
+    await rerender({ showing: found(asChosen(ALPHA)), hidden });
+    expect(map.isCategoryVisible('M class star')).toBe(false);
+    await rerender({
+      showing: found(asChosen(ALPHA)),
+      hidden: new Set<string>(),
+    });
+    expect(map.isCategoryVisible('M class star')).toBe(true);
   });
 });
 
@@ -610,62 +533,21 @@ describe('the routes of My journeys', () => {
     expect(map.spheres).toHaveLength(1);
   });
 
-  it('keeps the lines switched off, where the player switched them off, when the map is filled again', async () => {
+  it('keeps the lines switched off when the map is filled again', async () => {
+    const hidden = new Set([JOURNEY_LINES_GROUP]);
     const { map, rerender } = await started({
       showing: found(),
       journeys: TRIP,
+      hidden,
     });
-    expect(map.isShapeCategoryVisible(JOURNEY_LINES_GROUP)).toBe(true);
-    // The player switches the lines off in the map's own panel…
-    map.setShapeCategoryVisible(JOURNEY_LINES_GROUP, false);
+    expect(map.isShapeCategoryVisible(JOURNEY_LINES_GROUP)).toBe(false);
     const fills = map.fills;
-    // …and then chooses another system, which empties and fills the map.
-    await rerender({ showing: found(asChosen(ALPHA)), journeys: TRIP });
+    // Another system is chosen, which empties and fills the map.
+    await rerender({ showing: found(asChosen(ALPHA)), journeys: TRIP, hidden });
     expect(map.fills).toBe(fills + 1);
     expect(map.lines).toEqual([ROUTE]);
     expect(map.isShapeCategoryVisible(JOURNEY_LINES_GROUP)).toBe(false);
-    expect(map.isShapeCategoryVisible(JOURNEYS_GROUP)).toBe(true);
     expect(map.isCategoryVisible(JOURNEYS_GROUP)).toBe(true);
-  });
-});
-
-describe('a map that cannot be seen', () => {
-  it('is given nothing and flies nowhere until it is seen, then catches up', async () => {
-    const { map, rerender } = await started({
-      showing: looking(),
-      onScreen: false,
-    });
-    await rerender({ showing: found(), onScreen: false });
-    await rerender({ showing: found(), journeys: [VISITED], onScreen: false });
-    expect(map.fills).toBe(0);
-    expect(map.systemCount()).toBe(0);
-    expect(map.flights).toHaveLength(0);
-    expect(map.getSelection()).toBeNull();
-
-    await rerender({ showing: found(), journeys: [VISITED], onScreen: true });
-    // Everything at once: one fill, one flight, the system selected.
-    expect(map.fills).toBe(1);
-    expect(map.systemCount()).toBe(52);
-    expect(map.getSelection()?.name).toBe('Sol');
-    expect(map.flights).toHaveLength(1);
-    expect(map.flights[0].target).toMatchObject({
-      cursor: [0, 0, 0],
-      distance: 70,
-    });
-  });
-
-  it('keeps what it shows while it is away, and moves on when it is seen again', async () => {
-    const { map, rerender } = await started({ showing: found() });
-    map.land();
-    await settled();
-    const fills = map.fills;
-    await rerender({ showing: found(asChosen(ALPHA)), onScreen: false });
-    expect(map.fills).toBe(fills);
-    expect(map.getSelection()?.name).toBe('Sol');
-    expect(map.flights).toHaveLength(1);
-    await rerender({ showing: found(asChosen(ALPHA)), onScreen: true });
-    expect(map.getSelection()?.name).toBe('Alpha Centauri');
-    expect(map.flights).toHaveLength(2);
   });
 });
 
@@ -888,7 +770,7 @@ describe('the map’s licence', () => {
 
   it('shows the notice even where the map cannot start', async () => {
     failNextMap('no graphics card');
-    const { container } = render(GalaxyMap, { props: { showing: null } });
+    const { container } = render(GalaxyMap, { props: asGiven() });
     await screen.findByRole('alert');
     expect(
       container.querySelector('.galaxy-map-notice')!.textContent,

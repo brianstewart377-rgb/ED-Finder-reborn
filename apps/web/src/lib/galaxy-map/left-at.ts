@@ -1,10 +1,10 @@
 /**
- * Where the galaxy map was when Explore was last left, kept for the visit
+ * Where the galaxy map was when its page was last left, kept for the visit
  * to the site.
  *
- * Explore's own state is made anew each time the page is opened. Without
+ * The Map page is made anew each time it is opened. Without
  * this, the map would open on the whole galaxy and fly in again every time
- * someone came back from Inspect to the system they were looking at.
+ * someone came back from a system's page to the one they were looking at.
  */
 import type { MapResume } from './GalaxyMap.svelte';
 

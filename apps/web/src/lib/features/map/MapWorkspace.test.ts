@@ -1,0 +1,1214 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
+import axe from 'axe-core';
+import { tick } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as api from '$lib/api/client';
+import { queryClient, queryKeys } from '$lib/api/query';
+import { auth } from '$lib/auth/auth';
+import { parseId64 } from '$lib/domain/id64';
+import {
+  recorded,
+  SOL as SOL_REFERENCE,
+} from '$lib/features/explore/economy-fixtures';
+import { forgetKeptResults } from '$lib/features/explore/kept-results';
+import {
+  failNextMap,
+  FAKE_HOME,
+  fakeMaps,
+  resetFakeMaps,
+  type FakeMap,
+} from '$lib/galaxy-map/fake-almanac';
+import solBox from '$lib/galaxy-map/fixtures/map-systems-sol-box.json';
+import { MAP_LAYERS, MAP_LOOKS } from '$lib/galaxy-map/layers';
+import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
+import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import FindAndMapTestHost from './FindAndMapTestHost.svelte';
+
+// Find and the Map tab together, as the site runs them: the real pages, one
+// at a time by the address. The network and the map's graphics are stood in
+// for; Find's answers and the stars around Sol are the live site's.
+
+const { mockedPage, mockedGoto } = vi.hoisted(() => ({
+  mockedPage: {
+    url: new URL('http://localhost/map'),
+    state: {} as App.PageState,
+  },
+  mockedGoto: vi.fn(),
+}));
+
+vi.mock('$app/state', () => ({ page: mockedPage }));
+vi.mock('$app/navigation', () => ({ goto: mockedGoto }));
+vi.mock(
+  '@elite-dangerous-almanac/galaxy-map',
+  () => import('$lib/galaxy-map/fake-almanac'),
+);
+vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
+  nebulae: {},
+}));
+vi.mock('$lib/api/client', async (loadOriginal) => ({
+  ...(await loadOriginal<typeof import('$lib/api/client')>()),
+  autocompleteSystems: vi.fn(),
+  findByEconomy: vi.fn(),
+  getSystem: vi.fn(),
+  getSystemSummary: vi.fn(),
+  getCatalogueViewportSystems: vi.fn(),
+  getCommanderTravelHeatmap: vi.fn(),
+  getCommanderJournalSummary: vi.fn(),
+  getAuthSession: vi.fn(),
+  getWatchlist: vi.fn(),
+}));
+
+const ANSWER = recorded('refinery-near-sol');
+const ROWS = ANSWER.results;
+const THIRD = ROWS[2];
+const SOL = { id64: SOL_REFERENCE.id64, name: 'Sol', x: 0, y: 0, z: 0 };
+const NEAR_SOL = `/explore?page_size=10&by=economy&economy=Refinery&near=${SOL.id64}`;
+// The live site's real answer for the 30 ly box around Sol on 13 Nov 2026
+// (see the fixture's own note), as the API client hands it on.
+const SOL_BOX: api.CatalogueViewportResponse = {
+  systems: solBox.response.systems.map((system) => ({
+    id64: parseId64(String(system.id64)),
+    name: system.name,
+    x: system.x,
+    y: system.y,
+    z: system.z,
+    mainStarClass: system.main_star_class,
+    populated: system.populated,
+  })),
+  truncated: false,
+};
+const ALPHA = SOL_BOX.systems.find((one) => one.name === 'Alpha Centauri')!;
+
+const at = (row: api.ExploreSystem): [number, number, number] => [
+  row.coords!.x!,
+  row.coords!.y!,
+  row.coords!.z!,
+];
+const detail = (
+  system: { id64: string; name: string } & Record<
+    'x' | 'y' | 'z',
+    number | null
+  >,
+) =>
+  ({
+    ...system,
+    id64: parseId64(system.id64),
+    lifecycleState: 'ACTIVE',
+    sourceBodyCount: null,
+    loadedBodyCount: 0,
+    sourceUpdatedAt: null,
+    bodies: [],
+    stations: [],
+  }) as api.SystemDetail;
+
+let phone = false;
+type Entry = { url: URL; state: App.PageState };
+let entries: Entry[] = [];
+let entry = 0;
+
+/** Open the site at an address, with a history behind it as a browser has. */
+function open(path: string, state: App.PageState = {}) {
+  entries = [{ url: new URL(path, 'http://localhost'), state }];
+  entry = 0;
+  mockedGoto.mockImplementation(
+    async (destination: string | URL, options = {}) => {
+      const next = {
+        url: new URL(destination, mockedPage.url),
+        state: options.state ?? {},
+      };
+      if (options.replaceState) entries[entry] = next;
+      else entries = [...entries.slice(0, ++entry), next];
+      mockedPage.state = next.state;
+      mockedPage.url = next.url;
+    },
+  );
+  return render(FindAndMapTestHost, {
+    path,
+    installPage(model) {
+      model.state = state;
+      Object.defineProperties(mockedPage, {
+        url: {
+          configurable: true,
+          get: () => model.url,
+          set: (url: URL) => (model.url = url),
+        },
+        state: {
+          configurable: true,
+          get: () => model.state,
+          set: (next: App.PageState) => (model.state = next),
+        },
+      });
+    },
+  });
+}
+
+/** The browser's own Back. */
+function back(): void {
+  entry -= 1;
+  mockedPage.state = entries[entry].state;
+  mockedPage.url = entries[entry].url;
+}
+
+async function theMap(nth = 0): Promise<FakeMap> {
+  await waitFor(() =>
+    expect(document.querySelector('[data-galaxy-map="ready"]')).not.toBeNull(),
+  );
+  await waitFor(() => expect(fakeMaps.length).toBeGreaterThan(nth));
+  return fakeMaps[nth];
+}
+const card = (name: string) => screen.findByRole('region', { name });
+const tools = () => document.getElementById('map-tools')!;
+const layer = (name: string) => screen.getByRole('switch', { name });
+const address = () => `${mockedPage.url.pathname}${mockedPage.url.search}`;
+const results = () => screen.findByRole('list', { name: 'System results' });
+const line = (list: HTMLElement, row: api.ExploreSystem) =>
+  list.querySelector<HTMLElement>(`[data-system-result="${row.id64}"]`)!;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  queryClient.clear();
+  localStorage.clear();
+  sessionStorage.clear();
+  localStorage.setItem(PERSISTENCE_KEYS.findGuideSeen, 'seen');
+  resetFakeMaps();
+  forgetMapLeftAt();
+  forgetKeptResults();
+  phone = false;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+      unobserve = vi.fn();
+    },
+  );
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: phone && query === '(max-width: 900px)',
+  }));
+  vi.stubGlobal('scrollTo', vi.fn());
+  vi.mocked(api.findByEconomy).mockResolvedValue(ANSWER);
+  vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
+  vi.mocked(api.getSystem).mockResolvedValue(detail(SOL));
+  vi.mocked(api.getSystemSummary).mockResolvedValue({
+    name: 'Sol',
+    loadedBodyCount: 40,
+    sourceBodyCount: 40,
+  });
+  vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
+    systems: [],
+    truncated: false,
+  });
+  vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue({
+    mode: 'markers',
+    visits: [],
+    count: 0,
+    truncated: false,
+  });
+  vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
+    imported_files: 1,
+    events_stored: 2,
+    unique_bodies: 0,
+    unique_bio_observations: 0,
+    systems_observed: 1,
+    last_imported_at: null,
+    event_counts: {},
+  });
+  vi.mocked(api.getAuthSession).mockResolvedValue({
+    authenticated: false,
+    user: null,
+  });
+  vi.mocked(api.getWatchlist).mockImplementation(async (key) => ({
+    sync_key: key,
+    watchlist: [],
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  queryClient.clear();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('Find’s results on the map, and back', () => {
+  async function findOpen(): Promise<HTMLElement> {
+    open(NEAR_SOL, { anchor: SOL });
+    const list = await results();
+    await waitFor(() =>
+      expect(within(list).getAllByRole('listitem')).toHaveLength(10),
+    );
+    return list;
+  }
+  const showThird = async (list: HTMLElement) =>
+    fireEvent.click(
+      within(line(list, THIRD)).getByRole('link', { name: /^Show on map/ }),
+    );
+
+  it('shows the same results on the map with the one asked for picked', async () => {
+    await showThird(await findOpen());
+    await waitFor(() => expect(address()).toBe(`/map?system=${THIRD.id64}`));
+    const map = await theMap();
+    // Every row, in Find's order, and the one asked for flown to and picked.
+    await waitFor(() =>
+      expect(map.namesIn("Find's results")).toEqual(
+        ROWS.map((row) => row.name),
+      ),
+    );
+    expect(map.flights.at(-1)!.target).toEqual({
+      cursor: at(THIRD),
+      distance: 70,
+      pitch: 35,
+    });
+    expect(map.getSelection()?.id64).toBe(THIRD.id64);
+    const picked = await card(THIRD.name!);
+    expect(picked).toHaveTextContent('Number 3 on the page of results');
+    // Find says how far it is from Sol, and so does the card.
+    expect(picked).toHaveTextContent(
+      `${THIRD.distance!.toFixed(2)} ly from Sol`,
+    );
+    expect(tools()).toHaveTextContent('10 systems · Refinery near Sol');
+    // Where it is came with it.
+    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a row pressed while the next search is still loading', async () => {
+    const list = await findOpen();
+    let finish!: (answer: api.EconomyFindResponse) => void;
+    vi.mocked(api.findByEconomy).mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Economy' }), {
+      target: { value: 'Agriculture' },
+    });
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
+    // The address is on its way when the new answer comes, without the row.
+    const arrive = mockedGoto.getMockImplementation()!;
+    mockedGoto.mockImplementationOnce(async (...args) => {
+      await arrive(...args);
+      const next = recorded('agriculture-near-sol');
+      finish({
+        ...next,
+        results: next.results.filter((row) => row.id64 !== THIRD.id64),
+      });
+      await waitFor(() => expect(line(list, THIRD)).toBeNull());
+    });
+    await showThird(list);
+    const map = await theMap();
+    await waitFor(() => expect(map.getSelection()?.id64).toBe(THIRD.id64));
+    await card(THIRD.name!);
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
+
+  it('shows them all in one view, with none picked', async () => {
+    await findOpen();
+    await fireEvent.click(
+      screen.getByRole('link', { name: 'Show all on map' }),
+    );
+    await waitFor(() => expect(address()).toBe('/map'));
+    const map = await theMap();
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    expect(map.getSelection()).toBeNull();
+    // Every result is inside the view flown to: a ball that fits a 60 degree
+    // view is no more than half as far across as the camera is away.
+    const { cursor, distance } = map.flights[0].target;
+    for (const row of ROWS) {
+      const [x, y, z] = at(row);
+      expect(
+        Math.hypot(x - cursor![0], y - cursor![1], z - cursor![2]) * 2,
+      ).toBeLessThanOrEqual(distance!);
+    }
+  });
+
+  it('Back to results is the list just as it was, with nothing asked for again', async () => {
+    const list = await findOpen();
+    // A row opened, the list scrolled, and the page too.
+    await fireEvent.click(
+      within(line(list, THIRD)).getByRole('button', { name: /^Details of/ }),
+    );
+    const before = list.textContent;
+    list.scrollTop = 256;
+    await fireEvent.scroll(list);
+    vi.stubGlobal('scrollY', 40);
+    await showThird(list);
+    await theMap();
+    // The player looks at another of them meanwhile.
+    fakeMaps[0].playerSelects(ROWS[5].id64);
+
+    await fireEvent.click(
+      screen.getByRole('link', { name: 'Back to results' }),
+    );
+    const again = await results();
+    expect(address()).toBe(
+      NEAR_SOL.replace('?page_size=10', `?page_size=10&selected=${THIRD.id64}`),
+    );
+    expect(mockedPage.state.anchor).toEqual(SOL);
+    expect(again.textContent).toBe(before);
+    expect(again.scrollTop).toBe(256);
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 40);
+    expect(line(again, THIRD)).toHaveClass('selected');
+    // The keyboard is on the link that was pressed.
+    await waitFor(() =>
+      expect(
+        within(line(again, THIRD)).getByRole('link', { name: /^Show on map/ }),
+      ).toHaveFocus(),
+    );
+    await tick();
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
+
+  it('the browser’s own Back brings the same list back', async () => {
+    const list = await findOpen();
+    list.scrollTop = 128;
+    await fireEvent.scroll(list);
+    await showThird(list);
+    await theMap();
+    back();
+    const again = await results();
+    expect(within(again).getAllByRole('listitem')).toHaveLength(10);
+    expect(again.scrollTop).toBe(128);
+    expect(line(again, THIRD)).toHaveClass('selected');
+    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
+  });
+
+  it('a reload of the map keeps the results and the way back', async () => {
+    const list = await findOpen();
+    list.scrollTop = 256;
+    await fireEvent.scroll(list);
+    await showThird(list);
+    await theMap();
+    // The page is loaded afresh: only the tab's own storage is left.
+    cleanup();
+    queryClient.clear();
+    forgetKeptResults();
+    resetFakeMaps();
+    open(`/map?system=${THIRD.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn("Find's results")).toHaveLength(10));
+    expect(map.getSelection()?.id64).toBe(THIRD.id64);
+
+    await fireEvent.click(
+      screen.getByRole('link', { name: 'Back to results' }),
+    );
+    const again = await results();
+    // The rows were not in memory any more, so they are asked for; the place
+    // in the list waits for them.
+    await waitFor(() =>
+      expect(within(again).getAllByRole('listitem')).toHaveLength(10),
+    );
+    await waitFor(() => expect(again.scrollTop).toBe(256));
+    expect(api.findByEconomy).toHaveBeenCalledTimes(2);
+  });
+
+  it('Map in the menu after a search shows that search’s results', async () => {
+    await findOpen();
+    await mockedGoto('/map');
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn("Find's results")).toHaveLength(10));
+    expect(
+      screen.getByRole('link', { name: 'Back to results' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the results when asked to, though their layer was left off', async () => {
+    localStorage.setItem(
+      PERSISTENCE_KEYS.mapLayers,
+      '{"version":1,"density":true,"journeys":false,"results":false}',
+    );
+    await showThird(await findOpen());
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn("Find's results")).toHaveLength(10));
+    expect(layer("Find's results")).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it.each([
+    'not json',
+    '{}',
+    '{"pathname":"//elsewhere.test/","search":"","title":"x","systems":[]}',
+    '{"pathname":"/explore","search":"","title":"x","systems":[{"id64":"1"}]}',
+  ])(
+    'opens as if there were none where the tab holds rubbish: %s',
+    async (raw) => {
+      sessionStorage.setItem('ed-finder:results-for-map:v1', raw);
+      open('/map');
+      const map = await theMap();
+      expect(map.systemCount()).toBe(0);
+      expect(
+        screen.queryByRole('link', { name: 'Back to results' }),
+      ).toBeNull();
+    },
+  );
+});
+
+describe('the Map tab by itself', () => {
+  it('opens on the whole galaxy, and says how to start', async () => {
+    open('/map');
+    const map = await theMap();
+    expect(map.flights).toHaveLength(0);
+    expect(map.getView()).toEqual(FAKE_HOME);
+    expect(screen.getByRole('link', { name: 'Map' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Map' }),
+    ).toBeVisible();
+    expect(tools()).toHaveTextContent('Search in Find first');
+    expect(screen.queryByRole('link', { name: 'Back to results' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All results' })).toBeNull();
+    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+  });
+
+  it('opens on the system in its address, with the real stars within 15 ly', async () => {
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    expect(map.getSelection()?.name).toBe('Sol');
+    expect(api.getCatalogueViewportSystems).toHaveBeenCalledExactlyOnceWith(
+      {
+        minX: -15,
+        maxX: 15,
+        minY: -15,
+        maxY: 15,
+        minZ: -15,
+        maxZ: 15,
+        limit: 10_000,
+      },
+      expect.anything(),
+    );
+    expect(map.namesIn('G class star')).toEqual(
+      expect.arrayContaining(['Sol', 'Alpha Centauri']),
+    );
+    expect(map.spheres).toHaveLength(1);
+    expect(document.querySelector('.selection-status')).toHaveTextContent(
+      'Sol and the 50 real stars within 15 ly of it.',
+    );
+    expect(await card('Sol')).toHaveTextContent('50 real stars within 15 ly.');
+  });
+
+  it.each([
+    ['no place', null, null, null],
+    ['the place our data gives for "not known"', 0, 0, 0],
+  ])('never draws a system with %s', async (_what, x, y, z) => {
+    vi.mocked(api.getSystem).mockResolvedValue(
+      detail({ id64: '42', name: 'Nowhere', x, y, z }),
+    );
+    open('/map?system=42');
+    const map = await theMap();
+    await waitFor(() =>
+      expect(tools()).toHaveTextContent(
+        'We do not know where Nowhere is, so it cannot be shown.',
+      ),
+    );
+    expect(map.systemCount()).toBe(0);
+    expect(map.flights).toHaveLength(0);
+  });
+
+  it.each(['?system=bad', '?system=1&system=2'])(
+    'opens on the whole galaxy for an address it cannot read: %s',
+    async (search) => {
+      open(`/map${search}`);
+      const map = await theMap();
+      expect(map.flights).toHaveLength(0);
+      expect(api.getSystem).not.toHaveBeenCalled();
+    },
+  );
+
+  it('goes to a system typed in its search box, without looking it up', async () => {
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [SOL] });
+    open('/map');
+    const map = await theMap();
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Sol' } },
+    );
+    await fireEvent.click(await screen.findByRole('option', { name: 'Sol' }));
+    await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
+    expect(address()).toBe(`/map?system=${SOL.id64}`);
+    expect(map.flights).toHaveLength(1);
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
+
+  it('opens where it was left when the visitor comes back to the same system', async () => {
+    open(`/map?system=${SOL.id64}`);
+    const first = await theMap();
+    await waitFor(() => expect(first.flights).toHaveLength(1));
+    first.land();
+    await tick();
+    first.playerMovesTo({ cursor: [100, 20, 300], distance: 400, yaw: 25 });
+    await mockedGoto('/explore?by=economy');
+    expect(first.disposed).toBe(true);
+    back();
+    const second = await theMap(1);
+    await waitFor(() => expect(second.systemCount()).toBe(1));
+    expect(second.flights).toHaveLength(0);
+    expect(second.getView()).toMatchObject({ distance: 400, yaw: 25 });
+    expect(second.getSelection()?.name).toBe('Sol');
+  });
+
+  it('works without a map: the card and its links are there, and no stars are asked for', async () => {
+    failNextMap('This map needs WebGL2.');
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [SOL] });
+    open('/map');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The galaxy map could not start on this device.',
+    );
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Sol' } },
+    );
+    await fireEvent.click(await screen.findByRole('option', { name: 'Sol' }));
+    const shown = await card('Sol');
+    expect(
+      within(shown).getByRole('link', { name: 'System page' }),
+    ).toHaveAttribute('href', `/inspect?system=${SOL.id64}`);
+    expect(screen.getByRole('button', { name: 'Whole galaxy' })).toBeDisabled();
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+  });
+
+  it('says so when the stars do not load, and tries again when asked', async () => {
+    vi.mocked(api.getCatalogueViewportSystems).mockRejectedValue(
+      new api.ApiError(503, '/api/map/systems', {}),
+    );
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    const said = document.querySelector<HTMLElement>('.selection-status')!;
+    await waitFor(() => expect(said).toHaveTextContent('did not load'), {
+      timeout: 4_000,
+    });
+    expect(map.systemCount()).toBe(1);
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    await fireEvent.click(within(said).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+  });
+
+  it('moves the camera with its buttons, and nothing else', async () => {
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.flights).toHaveLength(1));
+    map.land();
+    await tick();
+    const { cursor, distance, yaw, pitch } = FAKE_HOME;
+    await fireEvent.click(screen.getByRole('button', { name: 'Whole galaxy' }));
+    expect(map.flights.at(-1)!.target).toEqual({
+      cursor,
+      distance,
+      yaw,
+      pitch,
+    });
+    map.land();
+    await tick();
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Centre on Sol' }),
+    );
+    expect(map.flights.at(-1)!.target).toMatchObject({ distance: 70 });
+    expect(map.getSelection()?.name).toBe('Sol');
+    expect(address()).toBe(`/map?system=${SOL.id64}`);
+  });
+});
+
+describe('the card of a system pressed on the map', () => {
+  beforeEach(() =>
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX),
+  );
+
+  async function pressAlpha(): Promise<{ map: FakeMap; shown: HTMLElement }> {
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    map.playerSelects(ALPHA.id64);
+    return { map, shown: await card('Alpha Centauri') };
+  }
+
+  it('has its name to copy, its distance, and the three ways on', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const { shown } = await pressAlpha();
+    await fireEvent.click(
+      within(shown).getByRole('button', { name: 'Copy Alpha Centauri' }),
+    );
+    expect(writeText).toHaveBeenCalledWith('Alpha Centauri');
+    expect(shown).toHaveTextContent('4.38 ly from Sol');
+    expect(shown).toHaveTextContent('G class star');
+    expect(
+      within(shown)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['System page', `/inspect?system=${ALPHA.id64}`],
+      ['Plan here', `/plan?system=${ALPHA.id64}`],
+      [
+        'Find near here',
+        `/explore?by=economy&near=${ALPHA.id64}&selected=${ALPHA.id64}`,
+      ],
+    ]);
+  });
+
+  it('Find near here searches there without looking the system up', async () => {
+    const { shown } = await pressAlpha();
+    vi.mocked(api.getSystem).mockClear();
+    await fireEvent.click(
+      within(shown).getByRole('link', { name: 'Find near here' }),
+    );
+    await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.findByEconomy).mock.calls[0][0]).toMatchObject({
+      scope: 'near',
+      reference_coords: { x: ALPHA.x, y: ALPHA.y, z: ALPHA.z },
+    });
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
+
+  it('shows the stars around it when asked, and it is then the chosen one', async () => {
+    const { map, shown } = await pressAlpha();
+    expect(address()).toBe(`/map?system=${SOL.id64}`);
+    await fireEvent.click(
+      within(shown).getByRole('button', { name: 'Show the stars around it' }),
+    );
+    await waitFor(() => expect(address()).toBe(`/map?system=${ALPHA.id64}`));
+    await waitFor(() =>
+      expect(map.spheres[0]).toMatchObject({
+        position: [ALPHA.x, ALPHA.y, ALPHA.z],
+      }),
+    );
+    expect(
+      within(await card('Alpha Centauri')).queryByRole('button', {
+        name: 'Show the stars around it',
+      }),
+    ).toBeNull();
+  });
+
+  it('is reached and closed with the keyboard alone', async () => {
+    const { map } = await pressAlpha();
+    // The same card, from the layer's list of systems: real buttons.
+    const listed = tools().querySelector<HTMLButtonElement>(
+      '[data-map-list="stars"] [data-map-pick]',
+    )!;
+    const name = listed.textContent!;
+    listed.focus();
+    await fireEvent.click(listed);
+    expect(map.getSelection()?.name).toBe(name);
+    const shown = await card(name);
+    const close = within(shown).getByRole('button', { name: `Close ${name}` });
+    close.focus();
+    await fireEvent.keyDown(close, { key: 'Escape' });
+    expect(document.querySelector('[data-map-card]')).toBeNull();
+    expect(map.getSelection()).toBeNull();
+    // Not left nowhere: the keyboard is on the map.
+    expect(screen.getByRole('group', { name: 'Galaxy map' })).toHaveFocus();
+  });
+});
+
+describe('the Layers panel', () => {
+  it('has a switch for every layer in the list, and one for each look', async () => {
+    open('/map');
+    await theMap();
+    expect(
+      within(tools())
+        .getAllByRole('switch')
+        .map((one) => [
+          one.textContent!.trim(),
+          one.getAttribute('aria-checked'),
+        ]),
+    ).toEqual(MAP_LAYERS.map((one) => [one.name, String(one.startsOn)]));
+    for (const look of MAP_LOOKS)
+      expect(
+        (screen.getByRole('checkbox', { name: look.name }) as HTMLInputElement)
+          .checked,
+      ).toBe(look.startsOn);
+  });
+
+  it('opens with the choices as they were left', async () => {
+    open('/map');
+    await theMap();
+    await fireEvent.click(layer('My journeys'));
+    await fireEvent.click(layer('Stars within 15 ly'));
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Grid' }));
+    cleanup();
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap(1);
+    expect(layer('My journeys')).toHaveAttribute('aria-checked', 'true');
+    expect(layer('Stars within 15 ly')).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(map.looks.grid).toBe(true);
+    // The chosen system is still marked, and no stars are asked for.
+    await waitFor(() => expect(map.systemCount()).toBe(1));
+    expect(map.spheres).toHaveLength(0);
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+  });
+
+  it('switches one star class off by itself', async () => {
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    const dwarfs = screen.getByRole('checkbox', { name: /^M class star \(/ });
+    await fireEvent.click(dwarfs);
+    expect(map.isCategoryVisible('M class star')).toBe(false);
+    expect(map.isCategoryVisible('G class star')).toBe(true);
+    await fireEvent.click(dwarfs);
+    expect(map.isCategoryVisible('M class star')).toBe(true);
+  });
+
+  it('hides to give the map the whole window, and comes back, keeping the one map', async () => {
+    open('/map');
+    await theMap();
+    await fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(tools()).toHaveAttribute('hidden');
+    const show = screen.getByRole('button', { name: 'Search and layers' });
+    await waitFor(() => expect(show).toHaveFocus());
+    await fireEvent.click(show);
+    expect(tools()).not.toHaveAttribute('hidden');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Hide' })).toHaveFocus(),
+    );
+    expect(fakeMaps).toHaveLength(1);
+  });
+
+  it('on a phone starts out of the map’s way, and gives way to what was chosen', async () => {
+    phone = true;
+    vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [SOL] });
+    open('/map');
+    const map = await theMap();
+    expect(tools()).toHaveAttribute('hidden');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Search and layers' }),
+    );
+    expect(tools()).not.toHaveAttribute('hidden');
+    await fireEvent.input(
+      screen.getByRole('combobox', { name: 'System name' }),
+      { target: { value: 'Sol' } },
+    );
+    await fireEvent.click(await screen.findByRole('option', { name: 'Sol' }));
+    expect(tools()).toHaveAttribute('hidden');
+    await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
+    await card('Sol');
+  });
+
+  it.each([false, true])('passes axe, on a phone: %s', async (onPhone) => {
+    phone = onPhone;
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    await card('Sol');
+    const result = await axe.run(document.body, {
+      rules: { 'color-contrast': { enabled: false } },
+    });
+    expect(result.violations).toEqual([]);
+  });
+});
+
+describe('My journeys on the map', () => {
+  async function signIn(): Promise<void> {
+    vi.mocked(api.getAuthSession).mockResolvedValue({
+      authenticated: true,
+      user: {
+        account_id: 'account-a',
+        commander_name: 'CMDR Test',
+        is_owner: false,
+      },
+    });
+    await auth.bootstrap();
+  }
+
+  const journeysSwitch = () =>
+    screen.getByRole('switch', { name: 'My journeys' });
+
+  async function showTravel(): Promise<HTMLElement> {
+    if (journeysSwitch().getAttribute('aria-checked') !== 'true')
+      await fireEvent.click(journeysSwitch());
+    return document.querySelector<HTMLElement>(
+      '[data-commander-history-state]',
+    )!;
+  }
+
+  // Two real systems, with visits that are this test's own: nobody's
+  // journal is kept in the repository.
+  const visitTo = (
+    id64: string | null,
+    systemName: string,
+    position: [number, number, number],
+    visitCount: number,
+  ) => ({
+    kind: 'marker' as const,
+    systemId64: id64 === null ? null : parseId64(id64),
+    systemName,
+    x: position[0],
+    y: position[1],
+    z: position[2],
+    visitCount,
+    firstVisitedAt: '2026-01-01T00:00:00Z',
+    lastVisitedAt: '2026-01-02T00:00:00Z',
+    cellSizeLy: null,
+  });
+  const SOL_VISIT = visitTo('10477373803', 'Sol', [0, 0, 0], 3);
+  const ALPHA_VISIT = visitTo(
+    '1178708478315',
+    'Alpha Centauri',
+    [3.03125, -0.09375, 3.15625],
+    1,
+  );
+  const travel = (
+    visits: ReturnType<typeof visitTo>[],
+    truncated = false,
+  ): api.CommanderTravelHeatmapResponse => ({
+    mode: 'markers',
+    visits,
+    count: visits.length,
+    truncated,
+  });
+
+  it('is off until asked for, and asks for nothing while it is off', async () => {
+    await signIn();
+    open('/map');
+    const map = await theMap();
+    expect(journeysSwitch()).toHaveAttribute('aria-checked', 'false');
+    expect(
+      document.querySelector('[data-commander-history-state]'),
+    ).toHaveTextContent('My journeys hidden');
+    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
+    expect(map.groups.has('My journeys')).toBe(false);
+  });
+
+  it('asks a signed-out visitor to sign in and never requests travel', async () => {
+    await auth.bootstrap();
+    open('/map');
+    await theMap();
+
+    const status = await showTravel();
+
+    await waitFor(() =>
+      expect(status).toHaveAttribute(
+        'data-commander-history-state',
+        'signed-out',
+      ),
+    );
+    expect(
+      screen.getByRole('link', { name: 'Sign in and import your journals' }),
+    ).toHaveAttribute('href', '/account');
+    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
+    expect(api.getCommanderJournalSummary).not.toHaveBeenCalled();
+  });
+
+  it('offers a retry, not a sign-in prompt, when the account check fails', async () => {
+    vi.mocked(api.getAuthSession).mockRejectedValue(
+      new api.ApiError(503, '/api/v1/auth/session', {}),
+    );
+    await auth.bootstrap();
+    open('/map');
+    await theMap();
+
+    const status = await showTravel();
+
+    await waitFor(() =>
+      expect(status).toHaveAttribute(
+        'data-commander-history-state',
+        'auth-error',
+      ),
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Sign in and import your journals' }),
+    ).not.toBeInTheDocument();
+    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
+    vi.mocked(api.getAuthSession).mockResolvedValue({
+      authenticated: false,
+      user: null,
+    });
+    await fireEvent.click(
+      Array.from(status.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Retry',
+      )!,
+    );
+    await waitFor(() =>
+      expect(status).toHaveAttribute(
+        'data-commander-history-state',
+        'signed-out',
+      ),
+    );
+  });
+
+  it('reads the signed-in account’s visited systems once, for the whole galaxy, and puts them on the map', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
+      travel([
+        SOL_VISIT,
+        ALPHA_VISIT,
+        // A visit the journal gave no system id for cannot be told apart
+        // from other systems, so it is not drawn.
+        visitTo(null, 'No id', [9, 9, 9], 1),
+      ]),
+    );
+    open('/map');
+    const map = await theMap();
+
+    const status = await showTravel();
+
+    await waitFor(() =>
+      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
+    );
+    expect(status).toHaveAttribute('data-commander-history-count', '3');
+    expect(status.textContent).toMatch(/3 visited\s+systems/u);
+    expect(status.textContent).not.toContain('most recent');
+    // One marker for each system (zoom 1), for the whole galaxy, as many as
+    // the API returns at once.
+    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledExactlyOnceWith(
+      {
+        minX: -100_000,
+        maxX: 100_000,
+        minY: -100_000,
+        maxY: 100_000,
+        minZ: -100_000,
+        maxZ: 100_000,
+        limit: 20_000,
+      },
+      1,
+      expect.anything(),
+    );
+    await waitFor(() =>
+      expect(map.namesIn('My journeys')).toEqual(['Sol', 'Alpha Centauri']),
+    );
+    expect(map.groups.get('My journeys')).toMatchObject({
+      markerStyle: 'disc',
+      visible: true,
+    });
+    // Showing them moves nothing: the camera stays where the player has it.
+    expect(map.flights).toHaveLength(0);
+    expect(map.getSelection()).toBeNull();
+    // The card of a visited system says when and how often.
+    map.playerSelects(SOL_VISIT.systemId64!);
+    expect(await card('Sol')).toHaveTextContent(
+      'You have been here 3 times, first on 1 Jan 2026, last on 2 Jan 2026.',
+    );
+
+    // Switched off, they leave the map; switched on again, they come back
+    // without being asked for a second time.
+    await fireEvent.click(journeysSwitch());
+    await waitFor(() => expect(map.groups.has('My journeys')).toBe(false));
+    expect(status).toHaveTextContent('My journeys hidden');
+    await fireEvent.click(journeysSwitch());
+    await waitFor(() =>
+      expect(map.namesIn('My journeys')).toEqual(['Sol', 'Alpha Centauri']),
+    );
+    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when only the most recently visited systems are shown', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
+      travel([SOL_VISIT], true),
+    );
+    open('/map');
+    await theMap();
+    const status = await showTravel();
+    await waitFor(() =>
+      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
+    );
+    expect(status.textContent).toMatch(
+      /1 visited\s+systems · your most recent/u,
+    );
+  });
+
+  it('draws a long trip as a line, and says the lines are only the trips over 1,000 ly', async () => {
+    await signIn();
+    // Sol and three real systems on the line towards the galaxy's centre,
+    // each within a jump of the next and the last 1,346 ly out (the live
+    // site, 15 Nov 2026). When each was first reached is this test's own.
+    const trip = [
+      SOL_VISIT,
+      visitTo('83852530482', 'HIP 86404', [7.0625, 2, 461.90625], 1),
+      visitTo('83852530570', 'HIP 86522', [11.90625, -1.125, 898.4375], 1),
+      visitTo(
+        '3686969379315',
+        'Praea Euq EI-B d13-107',
+        [-9, -5.0625, 1345.53125],
+        1,
+      ),
+    ].map((visit, day) => ({
+      ...visit,
+      firstVisitedAt: `2026-03-0${day + 1}T12:00:00Z`,
+    }));
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(travel(trip));
+    open('/map');
+    const map = await theMap();
+    const status = await showTravel();
+    await waitFor(() =>
+      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
+    );
+    expect(status.textContent).toMatch(
+      /4 visited\s+systems · lines are trips over 1,000 ly/u,
+    );
+    await waitFor(() => expect(map.lines).toHaveLength(1));
+    expect(map.lines[0]).toMatchObject({
+      name: 'Your route from Sol to Praea Euq EI-B d13-107',
+      points: [
+        [0, 0, 0],
+        [-9, -5.0625, 1345.53125],
+      ],
+      categories: ['My trips over 1,000 ly'],
+    });
+    // From far out a route is its line: the markers are drawn near where
+    // the map looks.
+    expect(map.groups.get('My journeys')).toMatchObject({
+      maxDrawRange: 1_000,
+    });
+  });
+
+  it('says nothing of lines where no trip is long enough to have one', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
+      travel([SOL_VISIT, ALPHA_VISIT]),
+    );
+    open('/map');
+    const map = await theMap();
+    const status = await showTravel();
+    await waitFor(() =>
+      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
+    );
+    await waitFor(() => expect(map.namesIn('My journeys')).toHaveLength(2));
+    expect(status.textContent).toMatch(/2 visited\s+systems/u);
+    expect(status.textContent).not.toContain('lines');
+    expect(map.lines).toEqual([]);
+  });
+
+  it('distinguishes an account without imported journals from one with no travel', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
+      imported_files: 0,
+      events_stored: 0,
+      unique_bodies: 0,
+      unique_bio_observations: 0,
+      systems_observed: 0,
+      last_imported_at: null,
+      event_counts: {},
+    });
+    open('/map');
+    await theMap();
+    const status = await showTravel();
+
+    await waitFor(() =>
+      expect(status).toHaveTextContent('No imported journals yet'),
+    );
+    expect(status).toHaveAttribute(
+      'data-commander-history-state',
+      'no-journals',
+    );
+    expect(api.getCommanderJournalSummary).toHaveBeenCalled();
+  });
+
+  it('retries unavailable journal import metadata independently from the travel request', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderJournalSummary).mockRejectedValue(
+      new api.ApiError(503, '/api/v1/journal/summary', {}),
+    );
+    open('/map');
+    await theMap();
+    const status = await showTravel();
+    await waitFor(
+      () =>
+        expect(status).toHaveAttribute(
+          'data-commander-history-state',
+          'summary-error',
+        ),
+      { timeout: 3_000 },
+    );
+    expect(status).toHaveTextContent('Journal import status unavailable');
+    expect(status).not.toHaveTextContent('No imported journals yet');
+    const summaryCalls = vi.mocked(api.getCommanderJournalSummary).mock.calls
+      .length;
+    const travelCalls = vi.mocked(api.getCommanderTravelHeatmap).mock.calls
+      .length;
+    vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
+      imported_files: 0,
+      events_stored: 0,
+      unique_bodies: 0,
+      unique_bio_observations: 0,
+      systems_observed: 0,
+      last_imported_at: null,
+      event_counts: {},
+    });
+
+    await fireEvent.click(
+      within(status).getByRole('button', { name: 'Retry' }),
+    );
+
+    await waitFor(() =>
+      expect(status).toHaveTextContent('No imported journals yet'),
+    );
+    expect(api.getCommanderJournalSummary).toHaveBeenCalledTimes(
+      summaryCalls + 1,
+    );
+    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledTimes(travelCalls);
+  });
+
+  it('takes cached private visits off the map when the journal summary reports an expired session', async () => {
+    await signIn();
+    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
+      travel([SOL_VISIT]),
+    );
+    open('/map');
+    const map = await theMap();
+    const status = await showTravel();
+    await waitFor(() => expect(map.namesIn('My journeys')).toEqual(['Sol']));
+    vi.mocked(api.getCommanderJournalSummary).mockRejectedValue(
+      new api.ApiError(401, '/api/v1/journal/summary', {}),
+    );
+
+    await queryClient.invalidateQueries({
+      queryKey: [...queryKeys.auth(), 'account-a', 'journal-summary'],
+    });
+
+    await waitFor(() =>
+      expect(status).toHaveAttribute(
+        'data-commander-history-state',
+        'signed-out',
+      ),
+    );
+    expect(status).toHaveAttribute('data-commander-history-count', '0');
+    await waitFor(() => expect(map.systemCount()).toBe(0));
+    expect(map.groups.has('My journeys')).toBe(false);
+  });
+
+  it('shows an honest empty state, and a sign-in prompt on a 401', async () => {
+    await signIn();
+    open('/map');
+    await theMap();
+    const status = await showTravel();
+    await waitFor(() =>
+      expect(status).toHaveAttribute('data-commander-history-state', 'empty'),
+    );
+    expect(status.textContent).toContain(
+      'No travel in your imported journals yet',
+    );
+    cleanup();
+    queryClient.clear();
+
+    vi.mocked(api.getCommanderTravelHeatmap).mockRejectedValue(
+      new api.ApiError(401, '/api/v1/journal/travel-heatmap', {}),
+    );
+    open('/map');
+    await theMap();
+    const expired = await showTravel();
+    await waitFor(() =>
+      expect(expired).toHaveAttribute(
+        'data-commander-history-state',
+        'signed-out',
+      ),
+    );
+    // Asked again, not answered from the visit before.
+    expect(
+      vi.mocked(api.getCommanderTravelHeatmap).mock.calls.length,
+    ).toBeGreaterThan(1);
+  });
+});
