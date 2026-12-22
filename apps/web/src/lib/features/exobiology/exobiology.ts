@@ -262,26 +262,26 @@ export function whatToCheck(target: ExobiologyTarget): string {
   const counted = target.finds.filter((find) => find.counted);
   const [first] = counted;
   const signals = target.biological_signals ?? null;
+  const land =
+    target.landing === 'old_record' ? 'check you can land, then ' : '';
+  if (first.basis === 'seen')
+    return `${land}land. ${first.name} was seen there.`;
+  if (first.basis === 'genus_list') {
+    const genera = counted
+      .filter((find) => find.basis === 'genus_list')
+      .map((find) => find.genus);
+    return `${land}land. ${listed(genera, 'and')} ${genera.length === 1 ? 'is' : 'are'} on its map.`;
+  }
+  if (typeof first.chance === 'number') {
+    if (signals === null)
+      return `${land}land if it has 2 or more life signals.`;
+    if (signals > 1) return `${land}land. It has ${signals} life signals.`;
+  }
   const genera = listed(
     [...new Set(target.finds.map((find) => find.genus))],
     'or',
   );
-  const land =
-    target.landing === 'old_record' ? 'check you can land, then ' : '';
-  if (first.basis === 'seen')
-    return `${land}land: ${first.name} was seen there`;
-  if (first.basis === 'genus_list')
-    return `${land}land: ${listed(
-      counted
-        .filter((find) => find.basis === 'genus_list')
-        .map((find) => find.genus),
-      'and',
-    )} on its map`;
-  if (typeof first.chance === 'number') {
-    if (signals === null) return `${land}land if it has 2 or more life signals`;
-    if (signals > 1) return `${land}land: it has ${signals} life signals`;
-  }
   return signals === null
-    ? `${land}if it has life, map it and land for ${genera}`
-    : `${land}map it, and land for ${genera}`;
+    ? `${land}if it has life, map it, and land for ${genera}.`
+    : `${land}map it, and land for ${genera}.`;
 }

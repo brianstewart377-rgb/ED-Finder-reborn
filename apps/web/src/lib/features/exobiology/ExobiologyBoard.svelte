@@ -273,7 +273,7 @@
         {/each}
       </select>
     </div>
-    <div>
+    <div class="exo-species">
       <label for="exo-species">Looking for</label>
       <select id="exo-species" bind:value={species}>
         {#each SPECIES as one (one.id)}
@@ -629,10 +629,10 @@
   .exo-table tr:has(+ .exo-planet) > * {
     border-bottom: 0;
   }
-  .exo-planet > * {
-    padding-top: 0.15rem;
+  .exo-table .exo-planet > * {
+    padding-block: 0.15rem 0.35rem;
   }
-  .exo-planet th {
+  .exo-table .exo-planet th {
     padding-left: 1.75rem;
   }
   .exo-rank {
@@ -730,6 +730,7 @@
       grid-template-columns: 1fr 1fr;
     }
     .exo-start,
+    .exo-species,
     .exo-search > button {
       grid-column: 1 / -1;
     }
@@ -746,6 +747,12 @@
       color: var(--text-muted);
       font-size: 0.85rem;
     }
+    /* "Seen free in March 2026" would take the width the names need. */
+    .exo-badge {
+      max-width: 6.5rem;
+      border-radius: var(--radius-sm);
+      white-space: normal;
+    }
     .exo-check {
       display: block;
       margin-left: 0;
@@ -753,6 +760,9 @@
     .exo-table th,
     .exo-table td {
       padding-inline: 0.35rem;
+    }
+    .exo-table .exo-planet th {
+      padding-left: 0.9rem;
     }
   }
 </style>

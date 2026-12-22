@@ -581,13 +581,13 @@ describe('the words', () => {
     );
     const [mapped, checkMapped] = said.get('Stratum Tectonicas genus_list 5')!;
     expect(mapped).toContain('Stratum is on the map');
-    expect(checkMapped).toBe('land: Stratum on its map');
+    expect(checkMapped).toBe('land. Stratum is on its map.');
     const [single, checkSingle] = said.get('Stratum Tectonicas signals 1')!;
     expect(single).toContain('1 biological signal.');
-    expect(checkSingle).toBe('map it, and land for Stratum');
+    expect(checkSingle).toBe('map it, and land for Stratum.');
     const [two, checkTwo] = said.get('Stratum Tectonicas signals 2')!;
     expect(two).toContain('2 biological signals');
-    expect(checkTwo).toBe('land: it has 2 life signals');
+    expect(checkTwo).toBe('land. It has 2 life signals.');
     expect(said.get('Stratum Tectonicas gravity null')![0]).toContain(
       'Nobody has counted',
     );
@@ -596,9 +596,9 @@ describe('the words', () => {
     expect(chanceReason(target, target.finds[0])).toContain(
       'Players have found it on 2,208 planets of this kind.',
     );
-    expect(whatToCheck(target)).toBe('map it, and land for Fumerola');
+    expect(whatToCheck(target)).toBe('map it, and land for Fumerola.');
     expect(whatToCheck({ ...target, biological_signals: null })).toBe(
-      'if it has life, map it and land for Fumerola',
+      'if it has life, map it, and land for Fumerola.',
     );
     const logged = as({
       finds: [{ ...MAPPED.finds[0], basis: 'seen', seen_at }],
@@ -607,7 +607,9 @@ describe('the words', () => {
     expect(chanceReason(logged, logged.finds[0])).toBe(
       'A player logged it here on 20 December 2026.',
     );
-    expect(whatToCheck(logged)).toBe('land: Stratum Tectonicas was seen there');
+    expect(whatToCheck(logged)).toBe(
+      'land. Stratum Tectonicas was seen there.',
+    );
   });
 
   it('says what the star means', () => {
