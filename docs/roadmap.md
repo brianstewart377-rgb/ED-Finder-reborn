@@ -863,6 +863,13 @@ Raven's code, catalogue or numbers.
   commander, because a site or claim is kept for the account and not for the
   commander, which needs a new column and the owner's agreement; and a system
   claimed but not yet docked in.
+- Build order is a side panel (22 December, the owner's choice: wanted "just
+  when you wanted to see what to build next"). System layout is always the
+  page, and a button opens the order over it; on a wide screen a step's card
+  stands beside the order, and on a narrow one in its place. "Docked? Build
+  it" is on a build's card only, as Raven has it, and no longer on the rows.
+  The two views are called "Built so far" and "Whole plan built" (they were
+  "Now" and "After the plan"; older entries here use the old names).
 - System stats in the Summary (21 December): see step P4 below.
 - The card beside the Summary, and one way to go to a site (21 December, from
   the same look over the page). On a screen 1,400 px or wider an open site
