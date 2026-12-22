@@ -35,16 +35,18 @@ lettering and the logo. It never moves anything.
 
 ## Which token
 
-| For                            | Use                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------- |
-| A solid colour behind words    | `--panel`, `--panel-raised`, `--panel-sunken`                           |
-| A whole background             | the `...-face` names: `--frame-face`, `--plate-face`, `--well-face`     |
-| Words                          | `--text`, `--text-muted`; on metal `--text-on-plate`                    |
-| A page's name, a panel's name  | `--title`, `--heading`; on metal `--heading-on-plate`                   |
-| Lit, chosen, a link            | `--accent`, `--neon`, `--neon-hi`, `--neon-soft`                        |
-| Good, careful, bad             | `--ok`, `--warn`, `--danger`; a filled alarm is `--alarm` or `--hazard` |
-| Corners                        | a `--radius-...` and, for a cut corner, the `--shape-...` beside it     |
-| Headings, menus, large numbers | `--font-hud`                                                            |
+| For                              | Use                                                                     |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| A solid colour behind words      | `--panel`, `--panel-raised`, `--panel-sunken`                           |
+| A whole background               | the `...-face` names: `--frame-face`, `--plate-face`, `--well-face`     |
+| Words                            | `--text`, `--text-muted`; on metal `--text-on-plate`                    |
+| A page's name, a panel's name    | `--title`, `--heading`; on metal `--heading-on-plate`                   |
+| Lit, chosen, a link              | `--accent`, `--neon`, `--neon-hi`, `--neon-soft`                        |
+| Good, careful, bad               | `--ok`, `--warn`, `--danger`; a filled alarm is `--alarm` or `--hazard` |
+| A build, in its economy's colour | the `--build-...` names, on the tile (`plan/BuildTile.svelte`)          |
+| The line planets stand on        | `--rail-face`, `--rail-tick`, `--shadow-rail`                           |
+| Corners                          | a `--radius-...` and, for a cut corner, the `--shape-...` beside it     |
+| Headings, menus, large numbers   | `--font-hud`                                                            |
 
 `corner-shape` cuts HUD's corners. A browser that does not know it shows small
 round corners instead.
