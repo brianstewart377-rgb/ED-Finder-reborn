@@ -15,6 +15,8 @@
   import Badge from '$lib/components/kit/Badge.svelte';
   import Gauge from '$lib/components/kit/Gauge.svelte';
   import StatBar from '$lib/components/kit/StatBar.svelte';
+  import { markClaim } from '$lib/features/build/claim-marks';
+  import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { planStatsWeighting } from '$lib/persistence/stores';
   import { attentionCount, attentionItems } from './attention';
   import { signedPoints } from './header';
@@ -141,6 +143,13 @@
     figures.error instanceof ApiError && figures.error.status === 400,
   );
 
+  /** Claimed, and nothing else is known of it yet. */
+  const justClaimed = $derived(
+    system.claim !== null &&
+      !plan &&
+      Object.values(system.counts).every((count) => count === 0),
+  );
+
   const COUNTS = [
     ['complete', 'finished'],
     ['building', 'being built'],
@@ -210,8 +219,29 @@
 {#snippet changes()}
   {#if whose || changed}<p class="card-muted card-changed">
       {#if whose}<strong data-card-whose>{whose}</strong>{/if}
-      {#if changed}<span>Last change {changed}</span>{/if}
+      {#if changed}<span
+          >{justClaimed ? 'Claimed' : 'Last change'} {changed}</span
+        >{/if}
     </p>{/if}
+{/snippet}
+
+<!-- The claim's clock, and the way to say that the claim has gone: the game
+     tells the site of a claim, and not of one that was given up. -->
+{#snippet claimed()}
+  {#if system.claim}
+    {@const claim = system.claim}
+    <div class="card-claim">
+      <FirstPortClock {claim} />
+      <button
+        type="button"
+        class="quiet-button card-again"
+        aria-label={`No longer mine: ${label}`}
+        title="For a claim you gave up or lost. It is taken off your lists in this browser."
+        onclick={() => markClaim(claim, { gone: true })}
+        data-testid="card-no-longer-mine">No longer mine</button
+      >
+    </div>
+  {/if}
 {/snippet}
 
 <article
@@ -246,6 +276,7 @@
     </button>
   </div>
 
+  {@render claimed()}
   {#if plan}
     <div class="card-top">
       {#if finished !== null}
@@ -336,8 +367,15 @@
       class:counts-only={system.building.length === 0}
       data-card-no-plan
     >
-      {@render beingBuilt(system.building, true)}
-      {@render counts()}
+      {#if justClaimed}
+        <p class="card-muted">
+          Yours, with nothing built yet. Dock at the colonisation ship with EDMC
+          running and its shopping list is in Haul.
+        </p>
+      {:else}
+        {@render beingBuilt(system.building, true)}
+        {@render counts()}
+      {/if}
     </div>
     <div class="card-foot">
       {@render changes()}
@@ -495,6 +533,15 @@
   }
   /* With no plan, what is being built is what the card is about: that, how
      many there are, and the way in, in as little height as they take. */
+  .card-claim {
+    display: grid;
+    gap: 0.45rem;
+  }
+  .card-known p {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+  }
   .card-known {
     --gauge-size: 4.9rem;
     display: grid;

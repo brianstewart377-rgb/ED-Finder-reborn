@@ -2375,6 +2375,10 @@ export type HaulAnswer = {
      * My Commanders
      */
     my_commanders?: Array<HaulCommander>;
+    /**
+     * First Ports
+     */
+    first_ports?: Array<HaulClaim>;
 };
 
 /**
@@ -2533,7 +2537,7 @@ export type HaulCarriersAnswer = {
 /**
  * HaulClaim
  *
- * A system the member has claimed, and which of their commanders did.
+ * A system the member has claimed, and how its first port stands.
  */
 export type HaulClaim = {
     /**
@@ -2544,6 +2548,22 @@ export type HaulClaim = {
      * Journal Fid
      */
     journal_fid?: string | null;
+    /**
+     * System Name
+     */
+    system_name?: string | null;
+    /**
+     * Claimed At
+     */
+    claimed_at?: string | null;
+    /**
+     * First Port
+     */
+    first_port?: 'waiting' | 'building' | 'finished' | 'failed';
+    /**
+     * Due At
+     */
+    due_at?: string | null;
 };
 
 /**
@@ -2635,6 +2655,20 @@ export type HaulCommanderHold = {
      * Hold Size At
      */
     hold_size_at: string;
+};
+
+/**
+ * HaulDelivery
+ */
+export type HaulDelivery = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Share
+     */
+    share: number;
 };
 
 /**
@@ -2791,6 +2825,20 @@ export type HaulOffer = {
      * Old
      */
     old: boolean;
+};
+
+/**
+ * HaulPace
+ */
+export type HaulPace = {
+    /**
+     * Market Id
+     */
+    market_id: number;
+    /**
+     * Deliveries
+     */
+    deliveries: Array<HaulDelivery>;
 };
 
 /**
@@ -8549,6 +8597,36 @@ export type DeleteHaulBuildResponses = {
 };
 
 export type DeleteHaulBuildResponse = DeleteHaulBuildResponses[keyof DeleteHaulBuildResponses];
+
+export type GetHaulPaceData = {
+    body?: never;
+    path: {
+        /**
+         * Market Id
+         */
+        market_id: number;
+    };
+    query?: never;
+    url: '/api/v1/haul/builds/{market_id}/pace';
+};
+
+export type GetHaulPaceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHaulPaceError = GetHaulPaceErrors[keyof GetHaulPaceErrors];
+
+export type GetHaulPaceResponses = {
+    /**
+     * Successful Response
+     */
+    200: HaulPace;
+};
+
+export type GetHaulPaceResponse = GetHaulPaceResponses[keyof GetHaulPaceResponses];
 
 export type PutHaulCarrierStockData = {
     body: CarrierFigures;
