@@ -5,7 +5,6 @@ import towardsTheCore from './fixtures/systems-towards-the-core.json';
 import {
   boxAround,
   chosenFromFind,
-  detailsFor,
   JOURNEY_LINE_COLOUR,
   JOURNEY_LINE_STEP_LY,
   JOURNEY_LINE_WIDTH_PX,
@@ -19,7 +18,10 @@ import {
   JOURNEYS_GROUP,
   JOURNEYS_WORDS,
   LONGEST_JUMP_LY,
-  mapContent,
+  journeysDrawing,
+  mapContent as merged,
+  starsDrawing,
+  visitsInWords,
   OPENING_DISTANCE_LY,
   RANGE_LY,
   rangeSphere,
@@ -66,17 +68,25 @@ const WREGOE: MapSystem = {
 
 const solShowing = (changes: Partial<Showing> = {}): Showing => ({
   chosen: SOL,
-  facts: null,
   stars: starsInRange(SOL_BOX, SOL),
   starsState: 'ready',
   starsCutShort: false,
   ...changes,
 });
 
+/** What the map holds with the stars and My journeys on, or without one. */
+const mapContent = (
+  showing: Showing | null,
+  journeys: readonly Journey[] | null,
+) =>
+  merged([
+    ...(showing ? [starsDrawing(showing)] : []),
+    ...(journeys ? [journeysDrawing(journeys)] : []),
+  ]);
+
 // Real systems of the box, with visits that are this test's own: nobody's
 // journal is kept in the repository.
 const ALPHA = SOL_BOX.find((system) => system.name === 'Alpha Centauri')!;
-const FAR = SOL_BOX.find((system) => system.name === 'LHS 449')!;
 const visit = (
   system: BoxSystem,
   visits: number,
@@ -336,8 +346,7 @@ describe('what the map is handed', () => {
 
   it('adds the visited systems as one quiet group, each system once', () => {
     const content = mapContent(solShowing(), JOURNEYS);
-    // First of the groups: it stays while systems are chosen in Find.
-    expect(content.groups[0]).toEqual({
+    expect(content.groups.at(-2)).toEqual({
       name: JOURNEYS_GROUP,
       color: JOURNEYS_COLOUR,
       description: JOURNEYS_WORDS,
@@ -349,7 +358,7 @@ describe('what the map is handed', () => {
     expect(JOURNEYS_WORDS).toContain('within 1,000 ly');
     // Then the lines' own group, named for what the lines are, so that
     // nobody takes them for the whole of their travel. It holds no system.
-    expect(content.groups[1]).toEqual({
+    expect(content.groups.at(-1)).toEqual({
       name: 'My trips over 1,000 ly',
       color: JOURNEY_LINE_COLOUR,
       description: JOURNEY_LINES_WORDS,
@@ -362,7 +371,7 @@ describe('what the map is handed', () => {
         made.categories.includes(JOURNEY_LINES_GROUP),
       ),
     ).toBe(false);
-    expect(content.groups[2].name).toBe('G class star');
+    expect(content.groups[0].name).toBe('G class star');
     // Alpha Centauri is a star in range and visited: one marker, in its
     // star's colour, counted in both groups.
     const alpha = content.records.filter((made) => made.id64 === ALPHA.id64);
@@ -459,17 +468,20 @@ describe('what to add to the map when nothing has to come off it', () => {
     ).toBeNull();
   });
 
-  it('cannot add the journeys once stars are on the map: their group goes before the star classes', () => {
-    expect(
-      whatToAdd(
-        mapContent(solShowing(), null),
-        mapContent(solShowing(), JOURNEYS),
-      ),
-    ).toBeNull();
-    // With only a system and no stars yet, the same holds.
-    expect(
-      whatToAdd(mapContent(alone, null), mapContent(alone, JOURNEYS)),
-    ).toBeNull();
+  it('adds the journeys once stars are on the map, and takes none of them off', () => {
+    const add = whatToAdd(
+      mapContent(solShowing(), null),
+      mapContent(solShowing(), JOURNEYS),
+    )!;
+    expect(add.groups.map((group) => group.name)).toEqual([
+      JOURNEYS_GROUP,
+      JOURNEY_LINES_GROUP,
+    ]);
+    // Alpha Centauri again, now in both its groups, and the one far away.
+    expect(add.records.map((made) => made.name)).toEqual([
+      'Alpha Centauri',
+      WREGOE.name,
+    ]);
   });
 });
 
@@ -656,84 +668,26 @@ describe('the routes the player travelled, as lines', () => {
   });
 });
 
-describe('what the map’s panel says about a system', () => {
-  it('says how far a star is from the chosen system', () => {
-    expect(detailsFor(solShowing(), null, ALPHA.id64)).toEqual({
-      kind: 'star',
-      description: 'A real star within 15 ly of Sol.',
-      values: [
-        { label: 'FROM SOL', value: '4.4 ly' },
-        { label: 'ID', value: '1178708478315', copy: '1178708478315' },
-      ],
-    });
-    expect(detailsFor(solShowing(), null, 'no such id')).toBeNull();
-    expect(detailsFor(null, null, ALPHA.id64)).toBeNull();
-  });
-
-  it('says what Find said of the chosen system, and how many stars are in range', () => {
-    const showing: Showing = {
-      chosen: WREGOE,
-      facts: { claim: WREGOE_ROW.claim_status },
-      stars: [],
-      starsState: 'ready',
-      starsCutShort: false,
-    };
-    const details = detailsFor(showing, null, WREGOE.id64)!;
-    expect(details.kind).toBe('chosen');
-    expect(details.values).toEqual([
-      { label: 'CLAIM', value: 'free' },
-      { label: 'STARS IN RANGE', value: '0' },
-      { label: 'ID', value: '3068561197395', copy: '3068561197395' },
-    ]);
-    expect(details.description).toContain('15 ly around it');
-    // The map's panel takes at most 12 values.
-    expect(details.values.length).toBeLessThanOrEqual(12);
-    // A system Find said nothing of has only the count and its id.
-    expect(detailsFor(solShowing(), null, SOL.id64)!.values).toEqual([
-      { label: 'STARS IN RANGE', value: '50' },
-      { label: 'ID', value: '10477373803', copy: '10477373803' },
-    ]);
-  });
-
-  it('never passes off a count it does not have', () => {
-    const count = (changes: Partial<Showing>) =>
-      detailsFor(solShowing(changes), null, SOL.id64)!.values[0].value;
-    expect(count({ stars: [], starsState: 'loading' })).toBe('looking…');
-    expect(count({ stars: [], starsState: 'failed' })).toBe('did not load');
-    expect(count({ starsCutShort: true })).toBe('50 or more');
-  });
-
-  it('says when and how often the player visited a system', () => {
-    expect(detailsFor(null, JOURNEYS, ALPHA.id64)).toEqual({
-      kind: 'journey',
-      description: 'A system you have visited, from your imported journals.',
-      values: [
-        { label: 'YOUR VISITS', value: '3' },
-        { label: 'FIRST VISIT', value: '2 Jan 2026' },
-        { label: 'LAST VISIT', value: '4 Mar 2026' },
-        { label: 'ID', value: ALPHA.id64, copy: ALPHA.id64 },
-      ],
-    });
+describe('a visited system, in words', () => {
+  it('says when and how often the player visited it', () => {
+    expect(visitsInWords(JOURNEYS[0])).toBe(
+      'You have been here 3 times, first on 2 Jan 2026, last on 4 Mar 2026.',
+    );
     // One visit: one date, not the same date twice.
+    expect(visitsInWords(JOURNEYS[1])).toBe(
+      'You have been here once, on 1 Feb 2026.',
+    );
     expect(
-      detailsFor(null, JOURNEYS, WREGOE.id64)!.values.map(
-        (value) => value.label,
-      ),
-    ).toEqual(['YOUR VISITS', 'FIRST VISIT', 'ID']);
-    // A visited star in range says both things.
-    expect(
-      detailsFor(solShowing(), JOURNEYS, ALPHA.id64)!.values.map(
-        (value) => value.label,
-      ),
-    ).toEqual(['FROM SOL', 'YOUR VISITS', 'FIRST VISIT', 'LAST VISIT', 'ID']);
-    // A system nobody visited and nothing shows is not on the map.
-    expect(detailsFor(null, JOURNEYS, FAR.id64)).toBeNull();
+      visitsInWords({ ...JOURNEYS[1], firstVisit: null, lastVisit: null }),
+    ).toBe('You have been here once.');
   });
 });
 
 describe('the showing in words, for every reader', () => {
   it('says what is on the map, and what is still on its way', () => {
-    expect(showingInWords(null)).toBe('Select a result to show it on the map.');
+    expect(showingInWords(null)).toBe(
+      'Choose a system to see the real stars around it.',
+    );
     expect(showingInWords(solShowing())).toBe(
       'Sol and the 50 real stars within 15 ly of it.',
     );

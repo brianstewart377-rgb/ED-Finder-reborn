@@ -15,7 +15,10 @@
   } from '$lib/features/explore/navigation';
   import { usePersistenceContext } from '$lib/persistence/context';
   import { hydrateApplicationStores } from '$lib/persistence/stores';
-  import { applyLegacyHash } from '$lib/routing/legacy-hash';
+  import {
+    applyLegacyHash,
+    oldMapLinkDestination,
+  } from '$lib/routing/legacy-hash';
   import SystemOverlay from './SystemOverlay.svelte';
 
   let { children } = $props<{ children: import('svelte').Snippet }>();
@@ -68,6 +71,8 @@
       !page.url.searchParams.has('choose') &&
       (page.url.searchParams.get('system') === null || detailId !== null),
   );
+  // The map has a card for the system picked on it, with the same links.
+  const mapShown = $derived(page.url.pathname === '/map');
   const urlSelection = $derived.by((): Id64 | null => {
     if (!exploreSelection) return detailId;
     const values = page.url.searchParams.getAll('selected');
@@ -120,6 +125,17 @@
         void goto(url, { replaceState: true });
       });
     normaliseLegacyHash();
+    // Only for a link being opened: reloading Find, or going back to it, with
+    // a system still selected and its search cleared, stays in Find.
+    const [opened] = performance.getEntriesByType?.('navigation') ?? [];
+    const oldMap =
+      !location.hash &&
+      (!opened || (opened as PerformanceNavigationTiming).type === 'navigate')
+        ? oldMapLinkDestination(location.pathname, location.search)
+        : null;
+    if (oldMap)
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- compatibility destination is closed and validated
+      void goto(`${oldMap.pathname}${oldMap.search}`, { replaceState: true });
     window.addEventListener('hashchange', normaliseLegacyHash);
     void auth.bootstrap();
 
@@ -128,7 +144,7 @@
 </script>
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value && !planShown}
+{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value && !planShown && !mapShown}
   <aside class="context-chip" data-testid="selected-system-context">
     Selected system <strong
       >{selectedName.data?.name ?? $selectedSystem.value}</strong

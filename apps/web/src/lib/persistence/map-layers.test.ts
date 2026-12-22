@@ -5,6 +5,18 @@ import { createMapLayerPreferences } from './map-layers';
 import { PROFILE_SYNC_KEYS } from './profile-sync';
 import { PERSISTENCE_KEYS } from './storage';
 
+/** Every switch as a new visitor finds it. */
+const AS_NEW = {
+  density: true,
+  results: true,
+  stars: true,
+  journeys: false,
+  names: true,
+  regions: true,
+  nebulae: true,
+  grid: false,
+};
+
 describe('map layer preferences', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => {
@@ -16,7 +28,7 @@ describe('map layer preferences', () => {
     const preferences = createMapLayerPreferences();
     preferences.hydrate();
     expect(get(preferences)).toEqual({
-      value: { density: true, journeys: false },
+      value: AS_NEW,
       hydrated: true,
       diagnostic: null,
     });
@@ -25,23 +37,27 @@ describe('map layer preferences', () => {
 
   it('round-trips both switches per browser without account or journal data', () => {
     const preferences = createMapLayerPreferences();
-    expect(preferences.set({ density: false, journeys: true })).toBe(true);
+    expect(preferences.set({ ...AS_NEW, density: false, journeys: true })).toBe(
+      true,
+    );
     expect(
       JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.mapLayers)!),
     ).toEqual({
       version: 1,
+      ...AS_NEW,
       density: false,
       journeys: true,
     });
     const restored = createMapLayerPreferences();
     restored.hydrate();
-    expect(get(restored).value).toEqual({ density: false, journeys: true });
-    expect(PROFILE_SYNC_KEYS).not.toContain(PERSISTENCE_KEYS.mapLayers);
-    expect(restored.set({ density: true, journeys: false })).toBe(true);
-    expect(createMapLayerPreferences().read().value).toEqual({
-      density: true,
-      journeys: false,
+    expect(get(restored).value).toEqual({
+      ...AS_NEW,
+      density: false,
+      journeys: true,
     });
+    expect(PROFILE_SYNC_KEYS).not.toContain(PERSISTENCE_KEYS.mapLayers);
+    expect(restored.set(AS_NEW)).toBe(true);
+    expect(createMapLayerPreferences().read().value).toEqual(AS_NEW);
   });
 
   it.each([
@@ -52,12 +68,13 @@ describe('map layer preferences', () => {
     '{"version":1,"density":"false","journeys":true}',
     '{"version":1,"density":false,"journeys":1}',
     '{"version":1,"density":false}',
+    '{"version":1,"density":true,"journeys":true,"stars":"yes"}',
     '{"version":0,"density":false,"journeys":true}',
   ])('recovers invalid stored preferences using defaults: %s', (raw) => {
     localStorage.setItem(PERSISTENCE_KEYS.mapLayers, raw);
     const preferences = createMapLayerPreferences();
     preferences.hydrate();
-    expect(get(preferences).value).toEqual({ density: true, journeys: false });
+    expect(get(preferences).value).toEqual(AS_NEW);
     expect(get(preferences).diagnostic?.problem).toBe(
       raw === '{broken' ? 'corrupt-json' : 'invalid-shape',
     );
@@ -70,11 +87,11 @@ describe('map layer preferences', () => {
     const preferences = createMapLayerPreferences();
     preferences.hydrate();
     expect(get(preferences).diagnostic?.problem).toBe('unsupported-version');
-    expect(preferences.set({ density: false, journeys: false })).toBe(false);
+    expect(preferences.set({ ...AS_NEW, density: false })).toBe(false);
     expect(localStorage.getItem(PERSISTENCE_KEYS.mapLayers)).toBe(raw);
   });
 
-  it('only decodes and encodes the two switch positions', () => {
+  it('only decodes and encodes switch positions', () => {
     const preferences = createMapLayerPreferences();
     expect(
       preferences.setFromJsonValue({
@@ -89,8 +106,23 @@ describe('map layer preferences', () => {
       JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.mapLayers)!),
     ).toEqual({
       version: 1,
+      ...AS_NEW,
       density: false,
       journeys: true,
+    });
+  });
+
+  it('keeps what was saved before the Map tab, with the newer switches as they start', () => {
+    // Exactly what the site wrote until 22 December 2026.
+    localStorage.setItem(
+      PERSISTENCE_KEYS.mapLayers,
+      '{"version":1,"density":false,"journeys":true}',
+    );
+    const preferences = createMapLayerPreferences();
+    preferences.hydrate();
+    expect(get(preferences)).toMatchObject({
+      value: { ...AS_NEW, density: false, journeys: true },
+      diagnostic: null,
     });
   });
 
@@ -107,11 +139,10 @@ describe('map layer preferences', () => {
       }
       const preferences = createMapLayerPreferences();
       expect(() => preferences.hydrate()).not.toThrow();
-      expect(get(preferences).value).toEqual({
-        density: true,
-        journeys: false,
-      });
-      expect(preferences.set({ density: false, journeys: true })).toBe(false);
+      expect(get(preferences).value).toEqual(AS_NEW);
+      expect(
+        preferences.set({ ...AS_NEW, density: false, journeys: true }),
+      ).toBe(false);
       expect(get(preferences)).toMatchObject({
         value: { density: false, journeys: true },
         hydrated: true,
@@ -125,7 +156,7 @@ describe('map layer preferences', () => {
     const preferences = createMapLayerPreferences();
     expect(() => preferences.hydrate()).not.toThrow();
     expect(get(preferences)).toEqual({
-      value: { density: true, journeys: false },
+      value: AS_NEW,
       hydrated: true,
       diagnostic: null,
     });

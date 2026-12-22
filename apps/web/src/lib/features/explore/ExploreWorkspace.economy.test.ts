@@ -10,8 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { applicationStores } from '$lib/persistence/stores';
-import { resetFakeMaps } from '$lib/galaxy-map/fake-almanac';
-import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import {
   answerTo,
   NOTHING_FOUND,
@@ -54,14 +52,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getWatchlist: vi.fn(),
   };
 });
-vi.mock(
-  '@elite-dangerous-almanac/galaxy-map',
-  () => import('$lib/galaxy-map/fake-almanac'),
-);
-vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
-  nebulae: {},
-}));
-
 const SOL_ANCHOR: ExploreAnchor = { ...SOL, x: 0, y: 0, z: 0 };
 const NEAR_SOL = `near=${SOL.id64}`;
 const never = <T>() => new Promise<T>(() => undefined);
@@ -154,8 +144,6 @@ beforeEach(() => {
   // tests are of the page beneath it, so the guide counts as seen, except
   // in the one test of the guide itself.
   localStorage.setItem(GUIDE_SEEN, 'seen');
-  resetFakeMaps();
-  forgetMapLeftAt();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -216,7 +204,7 @@ describe('Find by economy on the Explore page', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'Choose an economy, or search for a system above to see what is near it.',
+        'Choose an economy, or search for a system to see what is near it.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -364,7 +352,6 @@ describe('Find by economy on the Explore page', () => {
         RECORDED['refinery-near-sol'],
       ]),
     );
-    // Sol is selected, so the map goes to it.
     expect(address()).toBe(
       `?page_size=10&selected=${SOL.id64}&by=economy&economy=Refinery&${NEAR_SOL}`,
     );
@@ -440,8 +427,8 @@ describe('Find by economy on the Explore page', () => {
     const chosen = rows()[0].getAttribute('data-system-result');
     expect(address()).toContain(`selected=${chosen}`);
     expect(
-      within(dialog).getByRole('button', { name: 'Show on map' }),
-    ).toBeInTheDocument();
+      within(dialog).getByRole('link', { name: 'Show on map' }),
+    ).toHaveAttribute('href', `/map?system=${chosen}`);
     expect(
       within(dialog).getByRole('link', { name: /Inspect/u }),
     ).toHaveAttribute(

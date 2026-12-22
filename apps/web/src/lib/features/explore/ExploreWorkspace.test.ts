@@ -1,42 +1,22 @@
 import {
   cleanup,
   fireEvent,
-  render as renderComponent,
+  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
-import { tick, type ComponentProps } from 'svelte';
+import { tick } from 'svelte';
 import * as api from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
-import { auth } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
 import { applicationStores } from '$lib/persistence/stores';
-import {
-  failNextMap,
-  fakeMaps,
-  resetFakeMaps,
-  type FakeMap,
-} from '$lib/galaxy-map/fake-almanac';
-import solBox from '$lib/galaxy-map/fixtures/map-systems-sol-box.json';
-import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { recorded, recordedNothing } from './economy-fixtures';
 import type { ExploreAnchor } from './navigation';
 import ExploreWorkspaceTestHost from './ExploreWorkspaceTestHost.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
-
-// The map is always on screen beside the Finder panel.
-function render(
-  component: typeof ExploreWorkspaceTestHost,
-  props: ComponentProps<typeof ExploreWorkspaceTestHost> = {},
-) {
-  const viewState =
-    props.viewState ??
-    new ExploreViewState(() => mockedPage, applicationStores);
-  return renderComponent(component, { ...props, viewState });
-}
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
@@ -63,46 +43,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
   };
 });
 
-// The map draws with WebGL2, which the test browser does not have. A stand-in
-// keeps what the page hands the map (see $lib/galaxy-map/fake-almanac.ts).
-vi.mock(
-  '@elite-dangerous-almanac/galaxy-map',
-  () => import('$lib/galaxy-map/fake-almanac'),
-);
-vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
-  nebulae: {},
-}));
-
-const catalogueFixture: api.CatalogueViewportResponse = {
-  systems: [
-    {
-      id64: parseId64('9007199254740993'),
-      name: 'Catalogue star',
-      x: 0,
-      y: 0,
-      z: 0,
-      mainStarClass: 'G',
-      populated: false,
-    },
-  ],
-  truncated: false,
-};
-
-/** The map of the page under test, once it has started. */
-async function theMap(): Promise<FakeMap> {
-  await waitFor(() =>
-    expect(document.querySelector('[data-galaxy-map="ready"]')).not.toBeNull(),
-  );
-  return fakeMaps.at(-1)!;
-}
-
-/** The ids of the systems on the map, in the order the map was given them. */
-const onTheMap = (map: FakeMap) => [...map.systems.keys()];
-
 function stubRuntime(): void {
-  resetFakeMaps();
-  // Each test is a new visit to the site: the map was not left anywhere.
-  forgetMapLeftAt();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -114,10 +55,6 @@ function stubRuntime(): void {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(prefers-reduced-motion: reduce)',
   }));
-  // The map beside the Finder on a 1920 by 1080 screen, as measured on the
-  // built page: wide enough for the map's own panel to open beside it.
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1446);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(765);
 }
 
 function mockFacadeDefaults(): void {
@@ -185,12 +122,7 @@ const anchorB: ExploreAnchor = {
 // other value is changed.
 const RECORDED_BAND = recorded('none-band');
 const rankedRows = RECORDED_BAND.results.slice(0, 3);
-const [FIRST, SECOND, THIRD] = rankedRows.map((row) => row.name!);
-/** Where a recorded system is, as the map's camera is given it. */
-const at = (row: api.EconomySystem): [number, number, number] => {
-  const { x, y, z } = row.coords!;
-  return [x!, y!, z!];
-};
+const [FIRST, SECOND] = rankedRows.map((row) => row.name!);
 /** A name as it is matched inside a regular expression. */
 const escaped = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 /** Text that starts with a system's name, as a line's button does. */
@@ -279,7 +211,7 @@ function renderEnabled(
   );
   const stateOwner =
     viewState ?? new ExploreViewState(() => mockedPage, applicationStores);
-  const component = renderComponent(ExploreWorkspaceTestHost, {
+  const component = render(ExploreWorkspaceTestHost, {
     viewState: stateOwner,
     initialPage: entries[0],
     installPage(model) {
@@ -345,10 +277,9 @@ async function expectPage(index: number): Promise<void> {
 }
 
 const emptyResultsPrompt =
-  'Choose an economy, or search for a system above to see what is near it.';
+  'Choose an economy, or search for a system to see what is near it.';
 
 function expectEmptyResults(): void {
-  // Before a search the map is in front, with a prompt in the Finder.
   expect(screen.getByText(emptyResultsPrompt)).toBeInTheDocument();
   expect(
     screen.queryByRole('region', { name: /^(Near|Systems|Galaxy-wide)/ }),
@@ -385,7 +316,7 @@ describe('ExploreWorkspace search intent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('starts empty without requesting results, even with cached rows, and with nothing on the map', async () => {
+  it('starts empty without requesting results, even with cached rows', async () => {
     const request: api.EconomyFindRequest = {
       scope: 'band',
       economies: [],
@@ -398,12 +329,7 @@ describe('ExploreWorkspace search intent', () => {
       finderPage(0, request.size),
     );
     renderEnabled('');
-    const map = await theMap();
     expectEmptyResults();
-    // Nothing is chosen, so the map shows the galaxy alone and no stars
-    // are asked for.
-    expect(map.systemCount()).toBe(0);
-    expect(map.flights).toHaveLength(0);
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
     expect(api.findByEconomy).not.toHaveBeenCalled();
     expect(
@@ -481,7 +407,6 @@ describe('ExploreWorkspace search intent', () => {
         }),
     );
     const navigation = renderEnabled('');
-    await theMap();
     navigation.restore('', { anchor: anchorA });
     await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(1));
     await fireEvent.input(
@@ -611,22 +536,6 @@ describe('ExploreWorkspace results, paging and selection', () => {
     await tick();
     expectEmptyResults();
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
-  });
-
-  it('resolves a selection-only link without requesting a results list', async () => {
-    renderEnabled(`selected=${anchorA.id64}`);
-    await waitFor(() =>
-      expect(api.getSystem).toHaveBeenCalledWith(
-        anchorA.id64,
-        expect.anything(),
-      ),
-    );
-    // The selected system is put on the map and flown to.
-    const map = await theMap();
-    await waitFor(() => expect(map.getSelection()?.id64).toBe(anchorA.id64));
-    expect(map.flights.at(-1)!.target).toMatchObject({ cursor: [50, 60, 70] });
-    expectEmptyResults();
-    expect(api.findByEconomy).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -1019,332 +928,17 @@ describe('ExploreWorkspace results, paging and selection', () => {
     );
   });
 
-  it('a result, and SHOW ON MAP in the map’s panel, commit lossless passive selection without opening detail', async () => {
-    // A star 3 ly from the first system, so it is one of its stars in range.
-    const [firstX, firstY, firstZ] = at(rankedRows[0]);
-    const star = {
-      ...catalogueFixture.systems[0],
-      id64: parseId64('9007199254741200'),
-      name: 'Nearby star',
-      x: firstX + 2,
-      y: firstY + 1,
-      z: firstZ + 2,
-      mainStarClass: 'M3',
-    };
-    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
-      systems: [star],
-      truncated: false,
-    });
-    renderEnabled('page_size=1&view=cards', { anchor: anchorA });
-    await screen.findByText(FIRST);
-    await fireEvent.click(
-      screen.getByRole('button', { name: startsWith(FIRST) }),
-    );
-    await waitFor(() =>
-      expect(mockedPage.url.searchParams.get('selected')).toBe(
-        rankedRows[0].id64,
-      ),
-    );
-    expect(mockedPage.url.searchParams.has('system')).toBe(false);
-    expect(mockedPage.state.anchor).toEqual(anchorA);
-    expect(mockedPage.url.searchParams.get('view')).toBe('cards');
-
-    const map = await theMap();
-    await waitFor(() =>
-      expect(onTheMap(map)).toEqual([rankedRows[0].id64, star.id64]),
-    );
-    const panel = (await map.panel(star.id64))!;
-    expect(panel.actions!.map((action) => action.label)).toEqual([
-      'SHOW ON MAP',
-      'INSPECT',
-    ]);
-    panel.actions![0].onSelect(map.systems.get(star.id64)!);
-    await waitFor(() =>
-      expect(mockedPage.url.searchParams.get('selected')).toBe(star.id64),
-    );
-    expect(mockedPage.url.searchParams.has('system')).toBe(false);
-    expect(mockedPage.state.anchor).toEqual(anchorA);
-    // The star is now the chosen system: selected and flown to, with no
-    // request for a position the map already gave.
-    await waitFor(() => expect(map.getSelection()?.id64).toBe(star.id64));
-    expect(map.flights.at(-1)!.target).toMatchObject({
-      cursor: [star.x, star.y, star.z],
-    });
-    expect(api.getSystem).not.toHaveBeenCalledWith(
-      star.id64,
-      expect.anything(),
-    );
-  });
-
-  it('carries the Finder query and committed anchor when the map’s panel opens a star in Inspect', async () => {
-    const [firstX, firstY, firstZ] = at(rankedRows[0]);
-    const star = {
-      ...catalogueFixture.systems[0],
-      id64: parseId64('9007199254741200'),
-      name: 'Nearby G2 star',
-      x: firstX + 2,
-      y: firstY + 1,
-      z: firstZ + 2,
-      mainStarClass: 'G2',
-    };
-    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
-      systems: [star],
-      truncated: false,
-    });
-    renderEnabled(`page_size=1&view=cards&selected=${rankedRows[0].id64}`, {
-      anchor: anchorA,
-    });
-    await screen.findAllByText(FIRST);
-    const map = await theMap();
-    await waitFor(() => expect(onTheMap(map)).toContain(star.id64));
-    const origin = mockedPage.url.searchParams.toString();
-    mockedGoto.mockClear();
-    mockedGoto.mockResolvedValueOnce(undefined);
-
-    const panel = (await map.panel(star.id64))!;
-    panel.actions![1].onSelect(map.systems.get(star.id64)!);
-    await waitFor(() => expect(mockedGoto).toHaveBeenCalledOnce());
-    const destination = new URL(mockedGoto.mock.calls[0][0], mockedPage.url);
-    expect(destination.pathname).toBe('/inspect');
-    expect(destination.searchParams.get('from')).toBe(origin);
-    expect(destination.searchParams.get('system')).toBe(star.id64);
-    expect(mockedGoto.mock.calls[0][1].state.anchor).toEqual(anchorA);
-  });
-
-  it('keeps the selected system on the map across pages without asking for its position again', async () => {
-    renderEnabled('page_size=1');
-    await expectPage(0);
-    await fireEvent.click(
-      screen.getByRole('button', { name: startsWith(FIRST) }),
-    );
-    const map = await theMap();
-    await waitFor(() =>
-      expect(map.getSelection()?.id64).toBe(rankedRows[0].id64),
-    );
-    expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
-    await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await screen.findByText(SECOND);
-    // The map shows the selected system, not the page of results.
-    expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
-    expect(map.getSelection()?.id64).toBe(rankedRows[0].id64);
-    expect(map.flights).toHaveLength(1);
-    expect(api.getSystem).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
-    await expectPage(0);
-    expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
-    expect(map.flights).toHaveLength(1);
-  });
-
-  it('shows an off-page selection on the map only once getSystem has given its position', async () => {
-    let finishSelection!: (detail: api.SystemDetail) => void;
-    vi.mocked(api.getSystem).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          finishSelection = resolve;
-        }),
-    );
-    renderEnabled(`page_size=1&offset=1&selected=${anchorA.id64}`);
-    await screen.findByText(SECOND);
-    await waitFor(() =>
-      expect(api.getSystem).toHaveBeenCalledExactlyOnceWith(
-        anchorA.id64,
-        expect.anything(),
-      ),
-    );
-    const map = await theMap();
-    expect(
-      screen.getByRole('heading', { name: `System ${anchorA.id64}` }),
-    ).toBeInTheDocument();
-    // Its position is not known yet: nothing is on the map, least of all
-    // a marker at a made-up place.
-    expect(map.systemCount()).toBe(0);
-    expect(map.flights).toHaveLength(0);
-    finishSelection({
-      id64: anchorA.id64,
-      name: 'Resolved selection',
-      lifecycleState: 'ACTIVE',
-      x: 50,
-      y: 60,
-      z: 70,
-      sourceBodyCount: null,
-      loadedBodyCount: 0,
-      sourceUpdatedAt: null,
-      bodies: [],
-      stations: [],
-    });
-    await screen.findByRole('heading', { name: 'Resolved selection' });
-    expect(
-      within(screen.getByRole('list', { name: 'System results' })).queryByText(
-        'Resolved selection',
-      ),
-    ).not.toBeInTheDocument();
-    await waitFor(() => expect(onTheMap(map)).toEqual([anchorA.id64]));
-    expect(map.getSelection()).toMatchObject({
-      name: 'Resolved selection',
-      position: [50, 60, 70],
-    });
-    expect(api.getSystem).toHaveBeenCalledTimes(1);
-    expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
-    expect(mockedPage.url.searchParams.has('system')).toBe(false);
-  });
-
-  it.each([
-    {
-      label: 'finite coordinates',
-      id64: anchorA.id64,
-      x: 50,
-      y: 60,
-      z: 70,
-      visible: true,
-    },
-    {
-      label: 'missing coordinates',
-      id64: anchorA.id64,
-      x: null,
-      y: null,
-      z: null,
-      visible: false,
-    },
-    {
-      label: 'nonfinite coordinates',
-      id64: anchorA.id64,
-      x: Infinity,
-      y: 1,
-      z: 2,
-      visible: false,
-    },
-    {
-      label: 'legacy origin',
-      id64: anchorA.id64,
-      x: 0,
-      y: 0,
-      z: 0,
-      visible: false,
-    },
-    {
-      label: 'Sol at the origin',
-      id64: parseId64('10477373803'),
-      x: 0,
-      y: 0,
-      z: 0,
-      visible: true,
-    },
-  ])(
-    'puts a selection read from getSystem on the map with $label, never at a place it does not have',
-    async ({ id64, x, y, z, visible }) => {
-      mockRankedPages(0);
-      vi.mocked(api.getSystem).mockResolvedValue({
-        id64,
-        name: 'Reconstructed selection',
-        lifecycleState: 'ACTIVE',
-        x,
-        y,
-        z,
-        sourceBodyCount: null,
-        loadedBodyCount: 0,
-        sourceUpdatedAt: null,
-        bodies: [],
-        stations: [],
-      } as api.SystemDetail);
-      renderEnabled(`page_size=1&selected=${id64}`);
-      await screen.findByRole('heading', { name: 'Reconstructed selection' });
-      expect(api.getSystem).toHaveBeenCalledWith(id64, expect.anything());
-      const map = await theMap();
-      await waitFor(() => expect(onTheMap(map)).toEqual(visible ? [id64] : []));
-      if (visible)
-        expect(map.getSelection()).toMatchObject({ id64, position: [x, y, z] });
-      else {
-        expect(map.flights).toHaveLength(0);
-        expect(
-          screen.getAllByText(
-            'Map coordinates unavailable for the selected system.',
-          ).length,
-        ).toBeGreaterThan(0);
-      }
-      expect(mockedPage.url.searchParams.get('selected')).toBe(id64);
-      expect(mockedPage.url.searchParams.has('system')).toBe(false);
-    },
-  );
-
-  it('retains passive selection and an empty map when getSystem fails', async () => {
-    mockRankedPages(0);
-    vi.mocked(api.getSystem).mockRejectedValue(
-      new api.ApiError(503, '/api/system', {}),
-    );
-    renderEnabled(`page_size=1&selected=${anchorA.id64}`);
-    await waitFor(() => expect(api.getSystem).toHaveBeenCalledTimes(1));
-    const map = await theMap();
-    await screen.findByRole('heading', { name: `System ${anchorA.id64}` });
-    expect(map.systemCount()).toBe(0);
-    expect(map.flights).toHaveLength(0);
-    expect(mockedPage.url.searchParams.get('selected')).toBe(anchorA.id64);
-  });
-
-  it('ignores a late selected-point response after selection changes', async () => {
-    mockRankedPages(0);
-    let finishA!: (value: api.SystemDetail) => void;
-    vi.mocked(api.getSystem).mockImplementation((id64) => {
-      if (id64 === anchorA.id64)
-        return new Promise((resolve) => {
-          finishA = resolve;
-        });
-      return Promise.resolve({
-        id64,
-        name: 'Selection B',
-        x: 40,
-        y: 50,
-        z: 60,
-        lifecycleState: 'ACTIVE',
-        sourceBodyCount: null,
-        loadedBodyCount: 0,
-        sourceUpdatedAt: null,
-        bodies: [],
-        stations: [],
-      });
-    });
-    const history = renderEnabled(`page_size=1&selected=${anchorA.id64}`);
-    await waitFor(() =>
-      expect(api.getSystem).toHaveBeenCalledWith(
-        anchorA.id64,
-        expect.anything(),
-      ),
-    );
-    history.restore(`page_size=1&selected=${anchorB.id64}`);
-    await screen.findByRole('heading', { name: 'Selection B' });
-    finishA({
-      id64: anchorA.id64,
-      name: 'Late A',
-      x: 1,
-      y: 2,
-      z: 3,
-      lifecycleState: 'ACTIVE',
-      sourceBodyCount: null,
-      loadedBodyCount: 0,
-      sourceUpdatedAt: null,
-      bodies: [],
-      stations: [],
-    });
-    const map = await theMap();
-    await waitFor(() => expect(onTheMap(map)).toEqual([anchorB.id64]));
-    expect(
-      screen.queryByRole('heading', { name: 'Late A' }),
-    ).not.toBeInTheDocument();
-    expect(map.getSelection()).toMatchObject({
-      id64: anchorB.id64,
-      position: [40, 50, 60],
-    });
-  });
-
   it('clears URL-owned selection when a history entry omits selected while preserving explicit detail', async () => {
     const history = renderEnabled(`page_size=1&selected=${rankedRows[0].id64}`);
-    const map = await theMap();
-    await waitFor(() =>
-      expect(map.getSelection()?.id64).toBe(rankedRows[0].id64),
-    );
+    const line = () =>
+      screen.getByRole('button', { name: startsWith(FIRST), pressed: true });
+    await waitFor(() => expect(line()).toBeInTheDocument());
     history.restore(`page_size=1&system=${rankedRows[0].id64}`);
-    // Nothing is selected any more, so nothing is on the map.
-    await waitFor(() => expect(map.systemCount()).toBe(0));
-    expect(map.getSelection()).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: startsWith(FIRST) }),
+      ).toHaveAttribute('aria-pressed', 'false'),
+    );
     expect(mockedPage.url.searchParams.get('system')).toBe(rankedRows[0].id64);
   });
 
@@ -1405,61 +999,6 @@ describe('ExploreWorkspace results, paging and selection', () => {
       ).toHaveFocus(),
     );
     expect(mockedPage.state.anchor).toEqual(anchorA);
-  });
-
-  it('keeps the map on the selected system when Find’s results are fetched again', async () => {
-    renderEnabled('page_size=2', { anchor: anchorA });
-    await screen.findByText('Showing 2 of 3 (results 1–2)');
-    await fireEvent.click(
-      within(screen.getByRole('list', { name: 'System results' })).getByRole(
-        'button',
-        { name: startsWith(FIRST) },
-      ),
-    );
-    const map = await theMap();
-    await waitFor(() =>
-      expect(map.getSelection()?.id64).toBe(rankedRows[0].id64),
-    );
-    expect(map.flights).toHaveLength(1);
-    const { x, y, z } = rankedRows[0].coords!;
-    expect(map.flights[0].target).toEqual({
-      cursor: [x, y, z],
-      distance: 70,
-      pitch: 35,
-    });
-    expect(mockedPage.url.searchParams.get('selected')).toBe(
-      rankedRows[0].id64,
-    );
-    expect(mockedPage.state.anchor).toEqual(anchorA);
-
-    // The results are fetched again while the flight is still in the air.
-    let finish!: (
-      response: Awaited<ReturnType<typeof api.findByEconomy>>,
-    ) => void;
-    vi.mocked(api.findByEconomy).mockImplementationOnce(
-      () => new Promise((resolve) => (finish = resolve)),
-    );
-    const refetch = queryClient.invalidateQueries({
-      queryKey: [...queryKeys.all, 'explore', 'by-economy'],
-    });
-    await screen.findByText(/Updating…/);
-    expect(screen.getByText(SECOND)).toBeInTheDocument();
-    finish({
-      ...finderPage(0, 2),
-      results: [rankedRows[0], rankedRows[2]],
-    });
-    await refetch;
-    await screen.findByText(THIRD);
-
-    // The flight lands where it was sent, and the system stays selected.
-    map.land();
-    await tick();
-    expect(map.getView()).toMatchObject({
-      cursor: at(rankedRows[0]),
-      distance: 70,
-    });
-    expect(map.getSelection()?.id64).toBe(rankedRows[0].id64);
-    expect(onTheMap(map)).toEqual([rankedRows[0].id64]);
   });
 });
 
@@ -1582,417 +1121,6 @@ describe('Choosing a result', () => {
     expect(mockedPage.url.searchParams.get('selected')).toBe(
       rankedRows[1].id64,
     );
-  });
-});
-
-describe('ExploreWorkspace My journeys (V3 journal store)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queryClient.clear();
-    stubRuntime();
-    mockFacadeDefaults();
-  });
-
-  afterEach(() => {
-    cleanup();
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  async function signIn(): Promise<void> {
-    vi.mocked(api.getAuthSession).mockResolvedValue({
-      authenticated: true,
-      user: {
-        account_id: 'account-a',
-        commander_name: 'CMDR Test',
-        is_owner: false,
-      },
-    });
-    await auth.bootstrap();
-  }
-
-  const journeysSwitch = () =>
-    screen.getByRole('switch', { name: 'My journeys' });
-
-  async function showTravel(): Promise<HTMLElement> {
-    if (journeysSwitch().getAttribute('aria-checked') !== 'true')
-      await fireEvent.click(journeysSwitch());
-    return document.querySelector<HTMLElement>(
-      '[data-commander-history-state]',
-    )!;
-  }
-
-  // Two real systems, with visits that are this test's own: nobody's
-  // journal is kept in the repository.
-  const visitTo = (
-    id64: string | null,
-    systemName: string,
-    position: [number, number, number],
-    visitCount: number,
-  ) => ({
-    kind: 'marker' as const,
-    systemId64: id64 === null ? null : parseId64(id64),
-    systemName,
-    x: position[0],
-    y: position[1],
-    z: position[2],
-    visitCount,
-    firstVisitedAt: '2026-01-01T00:00:00Z',
-    lastVisitedAt: '2026-01-02T00:00:00Z',
-    cellSizeLy: null,
-  });
-  const SOL_VISIT = visitTo('10477373803', 'Sol', [0, 0, 0], 3);
-  const ALPHA_VISIT = visitTo(
-    '1178708478315',
-    'Alpha Centauri',
-    [3.03125, -0.09375, 3.15625],
-    1,
-  );
-  const travel = (
-    visits: ReturnType<typeof visitTo>[],
-    truncated = false,
-  ): api.CommanderTravelHeatmapResponse => ({
-    mode: 'markers',
-    visits,
-    count: visits.length,
-    truncated,
-  });
-
-  it('is off until asked for, and asks for nothing while it is off', async () => {
-    await signIn();
-    render(ExploreWorkspaceTestHost);
-    const map = await theMap();
-    expect(journeysSwitch()).toHaveAttribute('aria-checked', 'false');
-    expect(
-      document.querySelector('[data-commander-history-state]'),
-    ).toHaveTextContent('My journeys hidden');
-    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
-    expect(map.groups.has('My journeys')).toBe(false);
-  });
-
-  it('asks a signed-out visitor to sign in and never requests travel', async () => {
-    await auth.bootstrap();
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-
-    const status = await showTravel();
-
-    await waitFor(() =>
-      expect(status).toHaveAttribute(
-        'data-commander-history-state',
-        'signed-out',
-      ),
-    );
-    expect(
-      screen.getByRole('link', { name: 'Sign in and import your journals' }),
-    ).toHaveAttribute('href', '/account');
-    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
-    expect(api.getCommanderJournalSummary).not.toHaveBeenCalled();
-  });
-
-  it('offers a retry, not a sign-in prompt, when the account check fails', async () => {
-    vi.mocked(api.getAuthSession).mockRejectedValueOnce(
-      new api.ApiError(503, '/api/v1/auth/session', {}),
-    );
-    await auth.bootstrap();
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-
-    const status = await showTravel();
-
-    await waitFor(() =>
-      expect(status).toHaveAttribute(
-        'data-commander-history-state',
-        'auth-error',
-      ),
-    );
-    expect(
-      screen.queryByRole('link', { name: 'Sign in and import your journals' }),
-    ).not.toBeInTheDocument();
-    expect(api.getCommanderTravelHeatmap).not.toHaveBeenCalled();
-    await fireEvent.click(
-      Array.from(status.querySelectorAll('button')).find(
-        (button) => button.textContent === 'Retry',
-      )!,
-    );
-    await waitFor(() =>
-      expect(status).toHaveAttribute(
-        'data-commander-history-state',
-        'signed-out',
-      ),
-    );
-  });
-
-  it('reads the signed-in account’s visited systems once, for the whole galaxy, and puts them on the map', async () => {
-    await signIn();
-    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
-      travel([
-        SOL_VISIT,
-        ALPHA_VISIT,
-        // A visit the journal gave no system id for cannot be told apart
-        // from other systems, so it is not drawn.
-        visitTo(null, 'No id', [9, 9, 9], 1),
-      ]),
-    );
-    render(ExploreWorkspaceTestHost);
-    const map = await theMap();
-
-    const status = await showTravel();
-
-    await waitFor(() =>
-      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
-    );
-    expect(status).toHaveAttribute('data-commander-history-count', '3');
-    expect(status.textContent).toMatch(/3 visited\s+systems/u);
-    expect(status.textContent).not.toContain('most recent');
-    // One marker for each system (zoom 1), for the whole galaxy, as many as
-    // the API returns at once.
-    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledExactlyOnceWith(
-      {
-        minX: -100_000,
-        maxX: 100_000,
-        minY: -100_000,
-        maxY: 100_000,
-        minZ: -100_000,
-        maxZ: 100_000,
-        limit: 20_000,
-      },
-      1,
-      expect.anything(),
-    );
-    await waitFor(() =>
-      expect(map.namesIn('My journeys')).toEqual(['Sol', 'Alpha Centauri']),
-    );
-    expect(map.groups.get('My journeys')).toMatchObject({
-      markerStyle: 'disc',
-      visible: true,
-    });
-    // Showing them moves nothing: the camera stays where the player has it.
-    expect(map.flights).toHaveLength(0);
-    expect(map.getSelection()).toBeNull();
-    expect((await map.panel(SOL_VISIT.systemId64!))!.values).toEqual([
-      { label: 'YOUR VISITS', value: '3' },
-      { label: 'FIRST VISIT', value: '1 Jan 2026' },
-      { label: 'LAST VISIT', value: '2 Jan 2026' },
-      { label: 'ID', value: '10477373803', copy: '10477373803' },
-    ]);
-
-    // Switched off, they leave the map; switched on again, they come back
-    // without being asked for a second time.
-    await fireEvent.click(journeysSwitch());
-    await waitFor(() => expect(map.groups.has('My journeys')).toBe(false));
-    expect(status).toHaveTextContent('My journeys hidden');
-    await fireEvent.click(journeysSwitch());
-    await waitFor(() =>
-      expect(map.namesIn('My journeys')).toEqual(['Sol', 'Alpha Centauri']),
-    );
-    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledTimes(1);
-  });
-
-  it('says so when only the most recently visited systems are shown', async () => {
-    await signIn();
-    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
-      travel([SOL_VISIT], true),
-    );
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-    const status = await showTravel();
-    await waitFor(() =>
-      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
-    );
-    expect(status.textContent).toMatch(
-      /1 visited\s+systems · your most recent/u,
-    );
-  });
-
-  it('draws a long trip as a line, and says the lines are only the trips over 1,000 ly', async () => {
-    await signIn();
-    // Sol and three real systems on the line towards the galaxy's centre,
-    // each within a jump of the next and the last 1,346 ly out (the live
-    // site, 15 Nov 2026). When each was first reached is this test's own.
-    const trip = [
-      SOL_VISIT,
-      visitTo('83852530482', 'HIP 86404', [7.0625, 2, 461.90625], 1),
-      visitTo('83852530570', 'HIP 86522', [11.90625, -1.125, 898.4375], 1),
-      visitTo(
-        '3686969379315',
-        'Praea Euq EI-B d13-107',
-        [-9, -5.0625, 1345.53125],
-        1,
-      ),
-    ].map((visit, day) => ({
-      ...visit,
-      firstVisitedAt: `2026-03-0${day + 1}T12:00:00Z`,
-    }));
-    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(travel(trip));
-    render(ExploreWorkspaceTestHost);
-    const map = await theMap();
-    const status = await showTravel();
-    await waitFor(() =>
-      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
-    );
-    expect(status.textContent).toMatch(
-      /4 visited\s+systems · lines are trips over 1,000 ly/u,
-    );
-    await waitFor(() => expect(map.lines).toHaveLength(1));
-    expect(map.lines[0]).toMatchObject({
-      name: 'Your route from Sol to Praea Euq EI-B d13-107',
-      points: [
-        [0, 0, 0],
-        [-9, -5.0625, 1345.53125],
-      ],
-      categories: ['My trips over 1,000 ly'],
-    });
-    // From far out a route is its line: the markers are drawn near where
-    // the map looks.
-    expect(map.groups.get('My journeys')).toMatchObject({
-      maxDrawRange: 1_000,
-    });
-  });
-
-  it('says nothing of lines where no trip is long enough to have one', async () => {
-    await signIn();
-    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
-      travel([SOL_VISIT, ALPHA_VISIT]),
-    );
-    render(ExploreWorkspaceTestHost);
-    const map = await theMap();
-    const status = await showTravel();
-    await waitFor(() =>
-      expect(status).toHaveAttribute('data-commander-history-state', 'ready'),
-    );
-    await waitFor(() => expect(map.namesIn('My journeys')).toHaveLength(2));
-    expect(status.textContent).toMatch(/2 visited\s+systems/u);
-    expect(status.textContent).not.toContain('lines');
-    expect(map.lines).toEqual([]);
-  });
-
-  it('distinguishes an account without imported journals from one with no travel', async () => {
-    await signIn();
-    vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
-      imported_files: 0,
-      events_stored: 0,
-      unique_bodies: 0,
-      unique_bio_observations: 0,
-      systems_observed: 0,
-      last_imported_at: null,
-      event_counts: {},
-    });
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-    const status = await showTravel();
-
-    await waitFor(() =>
-      expect(status).toHaveTextContent('No imported journals yet'),
-    );
-    expect(status).toHaveAttribute(
-      'data-commander-history-state',
-      'no-journals',
-    );
-    expect(api.getCommanderJournalSummary).toHaveBeenCalled();
-  });
-
-  it('retries unavailable journal import metadata independently from the travel request', async () => {
-    await signIn();
-    vi.mocked(api.getCommanderJournalSummary).mockRejectedValue(
-      new api.ApiError(503, '/api/v1/journal/summary', {}),
-    );
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-    const status = await showTravel();
-    await waitFor(
-      () =>
-        expect(status).toHaveAttribute(
-          'data-commander-history-state',
-          'summary-error',
-        ),
-      { timeout: 3_000 },
-    );
-    expect(status).toHaveTextContent('Journal import status unavailable');
-    expect(status).not.toHaveTextContent('No imported journals yet');
-    const summaryCalls = vi.mocked(api.getCommanderJournalSummary).mock.calls
-      .length;
-    const travelCalls = vi.mocked(api.getCommanderTravelHeatmap).mock.calls
-      .length;
-    vi.mocked(api.getCommanderJournalSummary).mockResolvedValue({
-      imported_files: 0,
-      events_stored: 0,
-      unique_bodies: 0,
-      unique_bio_observations: 0,
-      systems_observed: 0,
-      last_imported_at: null,
-      event_counts: {},
-    });
-
-    await fireEvent.click(
-      within(status).getByRole('button', { name: 'Retry' }),
-    );
-
-    await waitFor(() =>
-      expect(status).toHaveTextContent('No imported journals yet'),
-    );
-    expect(api.getCommanderJournalSummary).toHaveBeenCalledTimes(
-      summaryCalls + 1,
-    );
-    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledTimes(travelCalls);
-  });
-
-  it('takes cached private visits off the map when the journal summary reports an expired session', async () => {
-    await signIn();
-    vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue(
-      travel([SOL_VISIT]),
-    );
-    render(ExploreWorkspaceTestHost);
-    const map = await theMap();
-    const status = await showTravel();
-    await waitFor(() => expect(map.namesIn('My journeys')).toEqual(['Sol']));
-    vi.mocked(api.getCommanderJournalSummary).mockRejectedValue(
-      new api.ApiError(401, '/api/v1/journal/summary', {}),
-    );
-
-    await queryClient.invalidateQueries({
-      queryKey: [...queryKeys.auth(), 'account-a', 'journal-summary'],
-    });
-
-    await waitFor(() =>
-      expect(status).toHaveAttribute(
-        'data-commander-history-state',
-        'signed-out',
-      ),
-    );
-    expect(status).toHaveAttribute('data-commander-history-count', '0');
-    await waitFor(() => expect(map.systemCount()).toBe(0));
-    expect(map.groups.has('My journeys')).toBe(false);
-  });
-
-  it('shows an honest empty state, and a sign-in prompt on a 401', async () => {
-    await signIn();
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-    const status = await showTravel();
-    await waitFor(() =>
-      expect(status).toHaveAttribute('data-commander-history-state', 'empty'),
-    );
-    expect(status.textContent).toContain(
-      'No travel in your imported journals yet',
-    );
-    cleanup();
-    queryClient.clear();
-
-    vi.mocked(api.getCommanderTravelHeatmap).mockRejectedValue(
-      new api.ApiError(401, '/api/v1/journal/travel-heatmap', {}),
-    );
-    render(ExploreWorkspaceTestHost);
-    await theMap();
-    const expired = await showTravel();
-    await waitFor(() =>
-      expect(expired).toHaveAttribute(
-        'data-commander-history-state',
-        'signed-out',
-      ),
-    );
-    expect(api.getCommanderTravelHeatmap).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -2611,7 +1739,6 @@ describe('Explore view-state remount', () => {
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     await host.rerender({ mounted: false });
-    expect(document.querySelectorAll('canvas')).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(300_001);
     vi.useRealTimers();
     await host.rerender({ mounted: true });
@@ -2627,55 +1754,10 @@ describe('Explore view-state remount', () => {
     expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
       'Retained URL-only draft',
     );
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the map again where it was left, showing the same system, without another flight', async () => {
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    const host = renderEnabled(
-      `page_size=3&near=${anchorA.id64}`,
-      { anchor: anchorA },
-      viewState,
-    );
-    await screen.findByText(FIRST);
-    const list = screen.getByRole('list', { name: 'System results' });
-    await fireEvent.click(
-      within(list).getByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    const first = await theMap();
-    await waitFor(() =>
-      expect(first.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    expect(first.flights.at(-1)!.target).toMatchObject({
-      cursor: at(rankedRows[1]),
-      distance: 70,
-    });
-    first.land();
-    await tick();
-    // The player then looks somewhere else.
-    first.playerMovesTo({ cursor: [100, 20, 300], distance: 400, yaw: 25 });
-
-    await host.rerender({ mounted: false });
-    expect(first.disposed).toBe(true);
-    expect(document.querySelectorAll('canvas')).toHaveLength(0);
-    await host.rerender({ mounted: true });
-    await waitFor(() => expect(fakeMaps).toHaveLength(2));
-    const second = await theMap();
-    await waitFor(() => expect(onTheMap(second)).toEqual([rankedRows[1].id64]));
-    expect(second.getView()).toMatchObject({
-      cursor: [100, 20, 300],
-      distance: 400,
-      yaw: 25,
-    });
-    expect(second.flights).toHaveLength(0);
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(api.findByEconomy).toHaveBeenCalledTimes(1);
-  });
-
-  it('retains the draft, committed search, selection, scroll and My journeys switch without repeating a stale search', async () => {
+  it('retains the draft, committed search, selection and scroll without repeating a stale search', async () => {
     const viewState = new ExploreViewState(() => mockedPage, applicationStores);
     const host = renderEnabled(
       `page_size=3&near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
@@ -2700,11 +1782,6 @@ describe('Explore view-state remount', () => {
         name: startsWith(SECOND),
       }),
     );
-    const firstMap = await theMap();
-    await waitFor(() =>
-      expect(firstMap.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    await fireEvent.click(screen.getByRole('switch', { name: 'My journeys' }));
     await fireEvent.input(
       screen.getByRole('combobox', { name: 'System name' }),
       { target: { value: 'Unsubmitted next destination' } },
@@ -2714,12 +1791,8 @@ describe('Explore view-state remount', () => {
     expect(viewState.resultScrollTop).toBe(256);
     const resultText = list.textContent;
     const committedUrl = mockedPage.url.href;
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(fakeMaps).toHaveLength(1);
 
     await host.rerender({ mounted: false });
-    expect(document.querySelectorAll('canvas')).toHaveLength(0);
-    expect(firstMap.disposed).toBe(true);
     // A fresh TanStack cache alone must not mask an accidental search on
     // remount. A layout change also preserves results older than staleTime.
     const cachedResults = queryClient
@@ -2735,8 +1808,6 @@ describe('Explore view-state remount', () => {
 
     await host.rerender({ mounted: true });
     await screen.findByRole('list', { name: 'System results' });
-    await waitFor(() => expect(fakeMaps).toHaveLength(2));
-    const secondMap = await theMap();
     const restoredList = screen.getByRole('list', { name: 'System results' });
     expect(restoredList.textContent).toBe(resultText);
     expect(restoredList.scrollTop).toBe(256);
@@ -2754,16 +1825,6 @@ describe('Explore view-state remount', () => {
       }),
     ).toHaveAttribute('aria-pressed', 'true');
     expect(mockedPage.url.href).toBe(committedUrl);
-    // The same system is on the new map, and the switch is as it was left.
-    await waitFor(() =>
-      expect(onTheMap(secondMap)).toEqual([rankedRows[1].id64]),
-    );
-    expect(secondMap.disposed).toBe(false);
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
-    expect(screen.getByRole('switch', { name: 'My journeys' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
 
     await fireEvent.input(
@@ -2784,20 +1845,12 @@ describe('Explore view-state remount', () => {
       size: 3,
       from: 0,
     });
-    // The star now searched near is selected, so the map flies to it.
-    await waitFor(() =>
-      expect(secondMap.getSelection()?.id64).toBe(anchorB.id64),
-    );
-    expect(secondMap.flights.at(-1)!.target).toMatchObject({
-      cursor: [-10, -20, -30],
-      distance: 70,
-    });
-    await host.rerender({ mounted: false });
-    expect(secondMap.disposed).toBe(true);
+    // The star now searched near is the selected one.
+    expect(mockedPage.url.searchParams.get('selected')).toBe(anchorB.id64);
   });
 });
 
-describe('Full-window map beside the Finder', () => {
+describe('Find as the results page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     queryClient.clear();
@@ -2805,7 +1858,6 @@ describe('Full-window map beside the Finder', () => {
     stubRuntime();
     mockFacadeDefaults();
     mockRankedPages();
-    vi.mocked(api.getSystem).mockResolvedValue(anchorDetail(anchorA));
   });
 
   afterEach(() => {
@@ -2815,166 +1867,54 @@ describe('Full-window map beside the Finder', () => {
     vi.unstubAllGlobals();
   });
 
-  function finderPanel(): HTMLElement {
-    return document.getElementById('finder-panel')!;
-  }
+  it('holds no map, before a search or after one, and asks for no stars', async () => {
+    renderEnabled('');
+    expectEmptyResults();
+    expect(document.querySelector('canvas')).toBeNull();
+    cleanup();
+    renderEnabled(
+      `page_size=3&near=${anchorA.id64}&selected=${rankedRows[1].id64}`,
+      { anchor: anchorA },
+    );
+    await screen.findByRole('list', { name: 'System results' });
+    expect(document.querySelector('canvas')).toBeNull();
+    for (const name of ['Hide Finder', 'Show Finder', 'Show results'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+    expect(api.getSystem).not.toHaveBeenCalled();
+  });
 
-  it('leaves Show on map unavailable when selected coordinates are missing', async () => {
+  it('offers Show on map beside each result and for them all, as links a new tab can open', async () => {
+    renderEnabled('page_size=3');
+    const list = await screen.findByRole('list', { name: 'System results' });
+    await within(list).findByText(FIRST);
+    for (const row of rankedRows)
+      expect(
+        within(list).getByRole('link', { name: `Show on map: ${row.name}` }),
+      ).toHaveAttribute('href', `/map?system=${row.id64}`);
+    expect(
+      screen.getByRole('link', { name: 'Show all on map' }),
+    ).toHaveAttribute('href', '/map');
+  });
+
+  it('does not offer a system whose place is not known', async () => {
     vi.mocked(api.findByEconomy).mockResolvedValue({
       ...finderPage(0, 3),
-      results: [{ ...rankedRows[0], coords: undefined }],
+      results: [{ ...rankedRows[0], coords: undefined }, rankedRows[1]],
     });
-    renderEnabled(`page_size=3&near=${anchorA.id64}`, {
-      anchor: anchorA,
-    });
-    const selection = await screen.findByRole('button', {
-      name: startsWith(FIRST),
-    });
-    await fireEvent.click(selection);
-    for (const opener of screen.getAllByRole('button', {
-      name: 'Show on map',
-    }))
-      expect(opener).toBeDisabled();
-    // Said beside the button in the Finder, and again over the map.
-    const said = screen.getAllByText(
-      'Map coordinates unavailable for the selected system.',
-    );
-    expect(said).toHaveLength(2);
-    for (const place of said) expect(place).toBeVisible();
-    const map = await theMap();
-    expect(map.systemCount()).toBe(0);
-    expect(map.flights).toHaveLength(0);
-  });
-
-  it('opens with the map on screen beside the Finder and runs no Finder query', async () => {
-    renderEnabled('');
-    await tick();
-    expect(screen.getByRole('combobox', { name: 'System name' })).toBeVisible();
-    // The Finder panel is a labelled region named by the page heading.
-    const panel = screen.getByRole('region', {
-      name: 'Chart a promising system.',
-    });
-    expect(panel).toBe(finderPanel());
-    expect(panel).not.toHaveAttribute('hidden');
-    const map = await screen.findByRole('region', { name: 'Galaxy map' });
-    expect(screen.queryByRole('dialog', { name: /Galaxy map$/ })).toBeNull();
-    for (const name of ['Close map', 'Expand', 'Back to results'])
-      expect(within(map).queryByRole('button', { name })).toBeNull();
-    // Nothing is selected, so there is nothing to centre on.
+    renderEnabled('page_size=3');
+    const list = await screen.findByRole('list', { name: 'System results' });
+    await within(list).findByText(FIRST);
     expect(
-      within(map).getByRole('button', {
-        name: 'Centre on the selected system',
-      }),
-    ).toBeDisabled();
-    expect(document.querySelector('[inert]')).toBeNull();
-    const galaxyMap = await theMap();
-    expect(fakeMaps).toHaveLength(1);
-    expect(galaxyMap.systemCount()).toBe(0);
-    expect(
-      within(map).getByRole('button', { name: 'Whole galaxy' }),
-    ).toBeEnabled();
-    expect(map.querySelectorAll('canvas')).toHaveLength(1);
-    expect(map.querySelector('.selection-status')).toHaveTextContent(
-      'Select a result to show it on the map.',
-    );
-    expect(api.findByEconomy).not.toHaveBeenCalled();
-  });
-
-  it('moves the map’s camera with Centre on and Whole galaxy without touching the search or the URL', async () => {
-    renderEnabled(`page_size=3&near=${anchorA.id64}`, {
-      anchor: anchorA,
-    });
-    const results = await screen.findByRole('list', {
-      name: 'System results',
-    });
-    await fireEvent.click(
-      await within(results).findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    const map = await screen.findByRole('region', {
-      name: `${SECOND} · Galaxy map`,
-    });
-    const galaxyMap = await theMap();
-    await waitFor(() =>
-      expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    galaxyMap.land();
-    await tick();
-    const searchCount = vi.mocked(api.findByEconomy).mock.calls.length;
-    const url = mockedPage.url.href;
-    const home = { ...galaxyMap.flights[0].target };
-
-    await fireEvent.click(
-      within(map).getByRole('button', { name: 'Whole galaxy' }),
-    );
-    // Out to the view the map first opened on.
-    expect(galaxyMap.flights.at(-1)!.target.distance).toBeGreaterThan(50_000);
-    galaxyMap.land();
-    await tick();
-    await fireEvent.click(
-      within(map).getByRole('button', { name: `Centre on ${SECOND}` }),
-    );
-    expect(galaxyMap.flights.at(-1)!.target).toEqual(home);
-    expect(home).toEqual({
-      cursor: at(rankedRows[1]),
-      distance: 70,
-      pitch: 35,
-    });
-    // The selection, the search and the address are as they were.
-    expect(galaxyMap.getSelection()?.id64).toBe(rankedRows[1].id64);
-    expect(mockedPage.url.href).toBe(url);
-    expect(api.findByEconomy).toHaveBeenCalledTimes(searchCount);
-    expect(fakeMaps).toHaveLength(1);
-  });
-
-  it('keeps Inspect and Plan here reachable from the selected-system footer', async () => {
-    renderEnabled(`page_size=3&near=${anchorA.id64}`, {
-      anchor: anchorA,
-    });
-    const results = await screen.findByRole('list', {
-      name: 'System results',
-    });
-    await fireEvent.click(
-      await within(results).findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    const map = await screen.findByRole('region', {
-      name: `${SECOND} · Galaxy map`,
-    });
-    const origin = mockedPage.url.searchParams.toString();
-    const inspect = within(map).getByRole('link', {
-      name: `Inspect ${SECOND}`,
-    });
-    const href = new URL(inspect.getAttribute('href')!, mockedPage.url);
-    expect(href.pathname).toBe('/inspect');
-    expect(href.searchParams.get('system')).toBe(rankedRows[1].id64);
-    expect(
-      within(map).getByRole('link', { name: 'Plan here' }),
-    ).toHaveAttribute('href', `/plan?system=${rankedRows[1].id64}`);
-    expect(
-      map.querySelector(`[data-selected-system-card="${rankedRows[1].id64}"]`),
-    ).toBeInTheDocument();
-    // What the map shows is also said in words, to every reader.
-    const said = map.querySelector('.selection-status')!;
-    expect(said).toHaveAttribute('role', 'status');
-    await waitFor(() =>
-      expect(said).toHaveTextContent(
-        `${SECOND} and the 0 real stars within 15 ly of it.`,
-      ),
-    );
-    mockedGoto.mockClear();
-    await fireEvent.click(inspect);
-    const destination = new URL(mockedGoto.mock.lastCall![0], mockedPage.url);
-    expect(destination.pathname).toBe('/inspect');
-    expect(destination.searchParams.get('system')).toBe(rankedRows[1].id64);
-    expect(destination.searchParams.get('from')).toBe(origin);
-    expect(mockedGoto.mock.lastCall![1].state.anchor).toEqual(anchorA);
+      within(list)
+        .getAllByRole('link', { name: /^Show on map/ })
+        .map((link) => link.getAttribute('aria-label')),
+    ).toEqual([`Show on map: ${SECOND}`]);
   });
 
   it.each(['loading', 'empty'] as const)(
-    'dismisses %s autocomplete on Escape and keeps the map',
+    'dismisses %s autocomplete on Escape',
     async (state) => {
       if (state === 'loading')
         vi.mocked(api.autocompleteSystems).mockImplementation(
@@ -2983,7 +1923,6 @@ describe('Full-window map beside the Finder', () => {
       else
         vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
       renderEnabled('');
-      const map = await screen.findByRole('region', { name: /Galaxy map$/ });
       const input = screen.getByRole('combobox', { name: 'System name' });
       input.focus();
       await fireEvent.input(input, { target: { value: 'Qzz' } });
@@ -2998,671 +1937,20 @@ describe('Full-window map beside the Finder', () => {
         screen.queryByRole('listbox', { name: 'System suggestions' }),
       ).not.toBeInTheDocument();
       await fireEvent.keyDown(input, { key: 'Escape' });
-      expect(map).toBeInTheDocument();
       expect(input).toHaveFocus();
       expect(input).toHaveValue('Qzz');
       expect(api.findByEconomy).not.toHaveBeenCalled();
     },
   );
 
-  it('hides and restores the Finder panel keeping search, scroll, selection and the one canvas', async () => {
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    renderEnabled(
-      `page_size=3&near=${anchorA.id64}&radius=250&bodies=elw_count:1-`,
-      { anchor: anchorA },
-      viewState,
-    );
-    const list = await screen.findByRole('list', { name: 'System results' });
-    await fireEvent.click(
-      await within(list).findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    await fireEvent.input(
-      screen.getByRole('combobox', { name: 'System name' }),
-      { target: { value: 'Unsubmitted draft' } },
-    );
-    list.scrollTop = 256;
-    await fireEvent.scroll(list);
-    const first = await theMap();
-    const canvas = document.querySelector('canvas');
-    const committedUrl = mockedPage.url.href;
-    const beforeSearch = vi.mocked(api.findByEconomy).mock.calls.length;
-
-    const hide = screen.getByRole('button', { name: 'Hide Finder' });
-    expect(hide).toHaveAttribute('aria-controls', 'finder-panel');
-    expect(hide).toHaveAttribute('aria-expanded', 'true');
-    hide.focus();
-    await fireEvent.click(hide);
-    expect(viewState.finderPanelOpen).toBe(false);
-    expect(finderPanel()).toHaveAttribute('hidden');
-    // The results stay in front of the map, now across the whole width,
-    // and "Show Finder" is above them.
-    const results = screen.getByRole('region', { name: 'Near Anchor A' });
-    const map = screen.getByRole('region', { name: /Galaxy map$/ });
-    expect(
-      within(map).queryByRole('button', { name: 'Show Finder' }),
-    ).toBeNull();
-    const show = within(results).getByRole('button', {
-      name: 'Show Finder',
-    });
-    await waitFor(() => expect(show).toHaveFocus());
-    expect(list.scrollTop).toBe(256);
-
-    await fireEvent.click(show);
-    expect(viewState.finderPanelOpen).toBe(true);
-    expect(finderPanel()).not.toHaveAttribute('hidden');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Hide Finder' })).toHaveFocus(),
-    );
-    expect(list.scrollTop).toBe(256);
-    expect(
-      within(results).queryByRole('button', { name: 'Show Finder' }),
-    ).toBeNull();
-    expect(document.querySelector('canvas')).toBe(canvas);
-    expect(fakeMaps).toHaveLength(1);
-    expect(first.disposed).toBe(false);
-    expect(screen.getByRole('combobox', { name: 'System name' })).toHaveValue(
-      'Unsubmitted draft',
-    );
-    expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('250');
-    expect(screen.getByText('Earth-like ≥ 1')).toBeInTheDocument();
-    expect(
-      within(list).getByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(mockedPage.url.href).toBe(committedUrl);
-    expect(api.findByEconomy).toHaveBeenCalledTimes(beforeSearch);
-  });
-
-  /** The chosen result's line, and its "Show on map", in the result's
-   *  pop-out. */
-  const lineOf = (list: HTMLElement) =>
-    within(list).getByRole('button', { name: startsWith(SECOND) });
-  async function showOnMapFor(): Promise<HTMLElement> {
-    const details = await screen.findByRole('dialog', {
-      name: `Why here? ${SECOND}`,
-    });
-    return within(details).getByRole('button', { name: 'Show on map' });
-  }
-
-  it('at phone width Show on map hides the panel over the map and Show Finder returns to the result', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches:
-        query === '(prefers-reduced-motion: reduce)' ||
-        query === '(max-width: 900px)',
-    }));
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    renderEnabled(
-      `page_size=3&near=${anchorA.id64}`,
-      { anchor: anchorA },
-      viewState,
-    );
-    const list = await screen.findByRole('list', { name: 'System results' });
-    await fireEvent.click(
-      await within(list).findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    list.scrollTop = 96;
-    await fireEvent.scroll(list);
-    const opener = await showOnMapFor();
-    opener.focus();
-    // The Finder is in the map's place, so the map cannot be seen: it is
-    // given nothing to draw and flies nowhere while nobody is looking.
-    const map = await theMap();
-    await tick();
-    expect(map.systemCount()).toBe(0);
-    expect(map.flights).toHaveLength(0);
-    // In words, the page already says what the map will show.
-    expect(document.querySelector('.selection-status')).toHaveTextContent(
-      SECOND,
-    );
-
-    await fireEvent.click(opener);
-    expect(viewState.finderPanelOpen).toBe(false);
-    expect(finderPanel()).toHaveAttribute('hidden');
-    // Now it is seen: the system is on it and the one flight is seen too.
-    await waitFor(() => expect(onTheMap(map)).toEqual([rankedRows[1].id64]));
-    expect(map.flights).toHaveLength(1);
-    expect(map.flights[0].target).toEqual({
-      cursor: at(rankedRows[1]),
-      distance: 70,
-      pitch: 35,
-    });
-    const show = screen.getByRole('button', { name: 'Show Finder' });
-    await waitFor(() => expect(show).toHaveFocus());
-    await fireEvent.click(show);
-    expect(viewState.finderPanelOpen).toBe(true);
-    // Back to the result: its pop-out gave way to the map, so focus is on
-    // the result's own line.
-    const back = lineOf(list);
-    await waitFor(() => expect(back).toHaveFocus());
-    expect(list.scrollTop).toBe(96);
-    // Back to the map for the same system: it is centred, not filled again.
-    const fills = map.fills;
-    map.land();
-    await tick();
-    map.playerMovesTo({ cursor: [900, 0, 900], distance: 5_000 });
-    await fireEvent.click(lineOf(list));
-    await fireEvent.click(await showOnMapFor());
-    await waitFor(() => expect(map.flights).toHaveLength(2));
-    expect(map.flights[1].target).toEqual(map.flights[0].target);
-    expect(map.fills).toBe(fills);
-    expect(fakeMaps).toHaveLength(1);
-  });
-
-  it.each([true, false])(
-    'passes axe across the whole page with the Finder panel shown: %s',
-    async (shown) => {
-      renderEnabled(`page_size=3&near=${anchorA.id64}`, {
-        anchor: anchorA,
-      });
-      await screen.findByRole('list', { name: 'System results' });
-      await screen.findByRole('region', { name: /Galaxy map$/ });
-      if (!shown)
-        await fireEvent.click(
-          screen.getByRole('button', { name: 'Hide Finder' }),
-        );
-      // Landmark rules need the real document root (the page's <main>).
-      const result = await axe.run(document.body, {
-        rules: { 'color-contrast': { enabled: false } },
-      });
-      expect(result.violations).toEqual([]);
-    },
-  );
-
-  it('Show on map on a wide screen flies back to the system and keeps the Finder panel', async () => {
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    renderEnabled(
-      `page_size=3&near=${anchorA.id64}`,
-      { anchor: anchorA },
-      viewState,
-    );
-    const list = await screen.findByRole('list', { name: 'System results' });
-    await fireEvent.click(
-      await within(list).findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    const mapSection = document.querySelector<HTMLElement>(
-      '[data-explore-map-window]',
-    )!;
-    const scrollIntoView = vi.fn();
-    mapSection.scrollIntoView = scrollIntoView;
-    const map = await theMap();
-    await waitFor(() =>
-      expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    map.land();
-    await tick();
-    // The player looks elsewhere, then asks to be shown the system again.
-    map.playerMovesTo({ cursor: [900, 0, 900], distance: 5_000 });
-    await fireEvent.click(await showOnMapFor());
-    expect(viewState.finderPanelOpen).toBe(true);
-    expect(finderPanel()).not.toHaveAttribute('hidden');
-    await tick();
-    expect(scrollIntoView).not.toHaveBeenCalled();
-    expect(map.flights).toHaveLength(2);
-    expect(map.flights[1].target).toEqual({
-      cursor: at(rankedRows[1]),
-      distance: 70,
-      pitch: 35,
-    });
-  });
-
-  // With the Finder on, as the site runs: the selection is in the address.
-  // (Off, it is kept in a store shared with the tests before this one.)
-  it('Show on map with nothing selected shows the system searched near', async () => {
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    // Arriving from the home page, a link or a reload: near, nothing selected.
-    renderEnabled(
-      `page_size=3&near=${anchorA.id64}`,
-      { anchor: anchorA },
-      viewState,
-    );
+  it('passes axe across the whole page', async () => {
+    renderEnabled(`page_size=3&near=${anchorA.id64}`, { anchor: anchorA });
     await screen.findByRole('list', { name: 'System results' });
-    await fireEvent.click(
-      document.querySelector<HTMLButtonElement>('[data-explore-map-open]')!,
-    );
-    expect(viewState.mapInFront).toBe(true);
-    const map = await theMap();
-    await waitFor(() => expect(map.getSelection()?.id64).toBe(anchorA.id64));
-  });
-
-  it('on a wide screen the results and the map take turns beside the Finder', async () => {
-    const viewState = new ExploreViewState(() => mockedPage, applicationStores);
-    renderEnabled(
-      `page_size=3&near=${anchorA.id64}`,
-      { anchor: anchorA },
-      viewState,
-    );
-    const list = await screen.findByRole('list', { name: 'System results' });
-    const results = screen.getByRole('region', { name: 'Near Anchor A' });
-    const mapWindow = document.querySelector<HTMLElement>(
-      '[data-explore-map-window]',
-    )!;
-    // After a search the results are in front; the map behind them keeps
-    // following the selection but cannot be reached.
-    expect(results).not.toHaveAttribute('hidden');
-    expect(mapWindow).toHaveAttribute('data-map-in-front', 'false');
-    expect(mapWindow.inert).toBe(true);
-    await fireEvent.click(
-      await within(list).findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    const map = await theMap();
-    await waitFor(() =>
-      expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    list.scrollTop = 128;
-    await fireEvent.scroll(list);
-
-    const opener = await showOnMapFor();
-    await fireEvent.click(opener);
-    expect(viewState.mapInFront).toBe(true);
-    expect(results).toHaveAttribute('hidden');
-    // The result's pop-out gave way to the map.
-    expect(
-      screen.queryByRole('dialog', { name: `Why here? ${SECOND}` }),
-    ).toBeNull();
-    expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
-    expect(mapWindow.inert).toBe(false);
-    const back = screen.getByRole('button', { name: 'Show results' });
-    expect(back).toHaveAttribute('aria-controls', 'explore-results');
-    await waitFor(() => expect(back).toHaveFocus());
-    expect(viewState.finderPanelOpen).toBe(true);
-
-    await fireEvent.click(back);
-    expect(viewState.mapInFront).toBe(false);
-    expect(results).not.toHaveAttribute('hidden');
-    expect(mapWindow).toHaveAttribute('data-map-in-front', 'false');
-    await waitFor(() => expect(lineOf(list)).toHaveFocus());
-    expect(list.scrollTop).toBe(128);
-    expect(
-      screen.queryByRole('button', { name: 'Show results' }),
-    ).not.toBeInTheDocument();
-
-    // A changed search shows its results, even with the map in front.
-    await fireEvent.click(lineOf(list));
-    await fireEvent.click(await showOnMapFor());
-    expect(viewState.mapInFront).toBe(true);
-    await fireEvent.change(screen.getByRole('combobox', { name: 'Within' }), {
-      target: { value: '250' },
-    });
-    expect(viewState.mapInFront).toBe(false);
-    expect(results).not.toHaveAttribute('hidden');
-  });
-
-  it('before a search the map is in front and the results are not shown', async () => {
-    renderEnabled('');
-    const mapWindow = document.querySelector<HTMLElement>(
-      '[data-explore-map-window]',
-    )!;
-    expect(mapWindow).toHaveAttribute('data-map-in-front', 'true');
-    expect(mapWindow.inert).toBe(false);
-    expect(document.getElementById('explore-results')).toHaveAttribute(
-      'hidden',
-    );
-    expect(screen.getByText(emptyResultsPrompt)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Show results' }),
-    ).not.toBeInTheDocument();
-  });
-});
-
-// The live site's real answer for the 30 ly box around Sol on 13 Nov 2026
-// (see the fixture's own note), as the API client hands it on.
-const solBoxAnswer: api.CatalogueViewportResponse = {
-  systems: solBox.response.systems.map((system) => ({
-    id64: parseId64(String(system.id64)),
-    name: system.name,
-    x: system.x,
-    y: system.y,
-    z: system.z,
-    mainStarClass: system.main_star_class,
-    populated: system.populated,
-  })),
-  truncated: false,
-};
-const sol: ExploreAnchor = {
-  id64: parseId64('10477373803'),
-  name: 'Sol',
-  x: 0,
-  y: 0,
-  z: 0,
-};
-
-describe('Explore shows the selected system on the map', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    queryClient.clear();
-    localStorage.clear();
-    stubRuntime();
-    mockFacadeDefaults();
-    mockRankedPages();
-    vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [sol] });
-    vi.mocked(api.getSystem).mockResolvedValue(anchorDetail(sol));
-    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(solBoxAnswer);
-  });
-
-  afterEach(() => {
-    cleanup();
-    queryClient.clear();
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  });
-
-  async function chooseSol(): Promise<FakeMap> {
-    renderEnabled('');
-    const map = await theMap();
-    const input = screen.getByRole('combobox', { name: 'System name' });
-    await fireEvent.input(input, { target: { value: 'Sol' } });
-    // The watchlist's sort list also has an option that names Sol.
-    const suggestions = await screen.findByRole('listbox', {
-      name: 'System suggestions',
-    });
-    await fireEvent.click(
-      await within(suggestions).findByRole('option', { name: /Sol/ }),
-    );
-    return map;
-  }
-
-  it('flies to a star searched near and shows the real stars within 15 ly of it, each by its star class', async () => {
-    const map = await chooseSol();
-    await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
-    expect(map.flights.at(-1)!.target).toEqual({
-      cursor: [0, 0, 0],
-      distance: 70,
-      pitch: 35,
-    });
-    // One request, for the 30 ly box around Sol.
-    await waitFor(() => expect(map.systemCount()).toBe(51));
-    expect(api.getCatalogueViewportSystems).toHaveBeenCalledExactlyOnceWith(
-      {
-        minX: -15,
-        maxX: 15,
-        minY: -15,
-        maxY: 15,
-        minZ: -15,
-        maxZ: 15,
-        limit: 10_000,
-      },
-      expect.anything(),
-    );
-    // The box holds 84 systems; 33 are in its corners, beyond 15 ly.
-    expect(onTheMap(map)[0]).toBe(sol.id64);
-    expect(map.namesIn('G class star')).toEqual(
-      expect.arrayContaining(['Sol', 'Alpha Centauri']),
-    );
-    expect(map.namesIn('M class star')).toContain("Barnard's Star");
-    expect(map.groups.get('G class star')!.color).not.toEqual(
-      map.groups.get('M class star')!.color,
-    );
-    expect(map.spheres).toEqual([
-      expect.objectContaining({ position: [0, 0, 0], radius: 15 }),
-    ]);
-    // Find's results are a list beside the map; they are not on it.
     await screen.findByText(FIRST);
-    expect(onTheMap(map)).not.toContain(rankedRows[0].id64);
-    // The same is said in words, and the map is named for the system.
-    expect(document.querySelector('.selection-status')).toHaveTextContent(
-      'Sol and the 50 real stars within 15 ly of it.',
-    );
-    expect(
-      screen.getByRole('region', { name: 'Sol · Galaxy map' }),
-    ).toBeInTheDocument();
-    expect(
-      (await map.panel(sol.id64))!.values!.find(
-        (value) => value.label === 'STARS IN RANGE',
-      ),
-    ).toEqual({ label: 'STARS IN RANGE', value: '50' });
-  });
-
-  it('says the map could not start, asks for no stars, and leaves Find working', async () => {
-    failNextMap('This map needs WebGL2.');
-    renderEnabled('');
-    await screen.findByRole('alert');
-    const input = screen.getByRole('combobox', { name: 'System name' });
-    await fireEvent.input(input, { target: { value: 'Sol' } });
-    const suggestions = await screen.findByRole('listbox', {
-      name: 'System suggestions',
+    // Landmark rules need the real document root (the page's <main>).
+    const result = await axe.run(document.body, {
+      rules: { 'color-contrast': { enabled: false } },
     });
-    await fireEvent.click(
-      await within(suggestions).findByRole('option', { name: /Sol/ }),
-    );
-    await screen.findByText(FIRST);
-    const said = document.querySelector<HTMLElement>('.selection-status')!;
-    expect(said).toHaveTextContent(
-      'The galaxy map could not start on this device.',
-    );
-    expect(within(said).queryByRole('button', { name: 'Retry' })).toBeNull();
-    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
-    // The camera buttons have nothing to move.
-    expect(screen.getByRole('button', { name: 'Whole galaxy' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^Centre on / })).toBeDisabled();
-    // Find's own list is there all the same.
-    expect(
-      within(screen.getByRole('list', { name: 'System results' })).getAllByRole(
-        'listitem',
-      ).length,
-    ).toBeGreaterThan(0);
-  });
-
-  it('says so when the stars do not load, keeps the system on the map, and tries again when asked', async () => {
-    vi.mocked(api.getCatalogueViewportSystems).mockRejectedValue(
-      new api.ApiError(503, '/api/map/systems', {}),
-    );
-    const map = await chooseSol();
-    const said = document.querySelector<HTMLElement>('.selection-status')!;
-    await waitFor(
-      () =>
-        expect(said).toHaveTextContent(
-          'Sol is on the map. The stars within 15 ly of it did not load.',
-        ),
-      { timeout: 4_000 },
-    );
-    expect(said).toHaveAttribute('data-map-stars', 'failed');
-    expect(onTheMap(map)).toEqual([sol.id64]);
-    expect(map.getSelection()?.name).toBe('Sol');
-
-    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(solBoxAnswer);
-    await fireEvent.click(within(said).getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(map.systemCount()).toBe(51));
-    expect(said).toHaveTextContent(
-      'Sol and the 50 real stars within 15 ly of it.',
-    );
-    expect(within(said).queryByRole('button', { name: 'Retry' })).toBeNull();
-  });
-
-  it('flies to the star searched near at once, before the search has answered, and never looks it up', async () => {
-    // Seen on the live site: the flight waited a second for the search
-    // and a lookup of the star by its id, and meanwhile the page said its
-    // position was unavailable. The suggestion that was chosen carries it.
-    let answerSearch!: (page: ReturnType<typeof finderPage>) => void;
-    vi.mocked(api.findByEconomy).mockReturnValue(
-      new Promise((resolve) => {
-        answerSearch = resolve as typeof answerSearch;
-      }),
-    );
-    vi.mocked(api.getSystem).mockClear();
-    const map = await chooseSol();
-    await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
-    expect(map.flights.at(-1)!.target).toEqual({
-      cursor: [0, 0, 0],
-      distance: 70,
-      pitch: 35,
-    });
-    await waitFor(() => expect(map.systemCount()).toBe(51));
-    const said = document.querySelector('.selection-status')!;
-    expect(said).toHaveTextContent(
-      'Sol and the 50 real stars within 15 ly of it.',
-    );
-    expect(
-      screen.queryByText(
-        'Map coordinates unavailable for the selected system.',
-      ),
-    ).toBeNull();
-    expect(screen.queryByText('Looking up the selected system…')).toBeNull();
-    // The search answers afterwards, without Sol among its results, and
-    // changes nothing that is shown.
-    const flights = map.flights.length;
-    answerSearch(finderPage(0, 3));
-    await screen.findByText(FIRST);
-    expect(map.getSelection()?.name).toBe('Sol');
-    expect(map.flights).toHaveLength(flights);
-    expect(map.systemCount()).toBe(51);
-    expect(api.getSystem).not.toHaveBeenCalled();
-  });
-
-  it('keeps showing the star that was searched near when it is searched near no more', async () => {
-    vi.mocked(api.getSystem).mockClear();
-    const map = await chooseSol();
-    await waitFor(() => expect(map.systemCount()).toBe(51));
-    const flights = map.flights.length;
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Stop searching near Sol' }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Stop searching near Sol' }),
-      ).toBeNull(),
-    );
-    expect(map.getSelection()?.name).toBe('Sol');
-    expect(map.systemCount()).toBe(51);
-    expect(map.flights).toHaveLength(flights);
-    expect(api.getSystem).not.toHaveBeenCalled();
-  });
-
-  it('shows a star in its own right when SHOW ON MAP is pressed in the map’s panel, though it is no result of Find', async () => {
-    const map = await chooseSol();
-    await waitFor(() => expect(map.systemCount()).toBe(51));
-    // Alpha Centauri is one of Sol's stars in range, and inhabited: Find
-    // does not list it.
-    const star = [...map.systems.values()].find(
-      (system) => system.name === 'Alpha Centauri',
-    )!;
-    const panel = (await map.panel(star.id64!))!;
-    expect(panel.actions!.map((action) => action.label)).toEqual([
-      'SHOW ON MAP',
-      'INSPECT',
-    ]);
-    panel.actions![0].onSelect(star);
-    // It is now the system shown: selected, flown to, and named.
-    await waitFor(() =>
-      expect(map.getSelection()?.name).toBe('Alpha Centauri'),
-    );
-    expect(map.flights.at(-1)!.target).toEqual({
-      cursor: star.position,
-      distance: 70,
-      pitch: 35,
-    });
-    await waitFor(() =>
-      expect(document.querySelector('.selection-status')).toHaveTextContent(
-        /^Alpha Centauri and the \d+ real stars within 15 ly of it\.$/u,
-      ),
-    );
-    expect(
-      screen.getByRole('region', { name: 'Alpha Centauri · Galaxy map' }),
-    ).toBeInTheDocument();
-    // Its own panel now has INSPECT only: it is the chosen system.
-    expect(
-      (await map.panel(star.id64!))!.actions!.map((action) => action.label),
-    ).toEqual(['INSPECT']);
-    // The map gave its position: the site is not asked for it again.
-    expect(api.getSystem).not.toHaveBeenCalledWith(
-      star.id64,
-      expect.anything(),
-    );
-  });
-
-  it('opens the map where it was left when the page is opened again on the same system, and flies only for another', async () => {
-    const first = await chooseSol();
-    await waitFor(() => expect(first.systemCount()).toBe(51));
-    first.land();
-    await tick();
-    first.playerMovesTo({ cursor: [4, 0, 4], distance: 120, yaw: 15 });
-    const address = mockedPage.url.search.replace(/^\?/u, '');
-    const state = mockedPage.state;
-
-    // To Inspect and back: the page, and its own state, are made anew.
-    cleanup();
-    expect(first.disposed).toBe(true);
-    renderEnabled(address, state);
-    await waitFor(() => expect(fakeMaps).toHaveLength(2));
-    const second = await theMap();
-    expect(second).not.toBe(first);
-    expect(second.options.startView).toMatchObject({
-      cursor: [4, 0, 4],
-      distance: 120,
-      yaw: 15,
-    });
-    // Sol and its stars are on the map again, and nothing is flown.
-    await waitFor(() => expect(second.systemCount()).toBe(51));
-    expect(second.flights).toHaveLength(0);
-    expect(second.getView()).toMatchObject({
-      cursor: [4, 0, 4],
-      distance: 120,
-    });
-
-    // Another system: the map flies to it, as ever.
-    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
-      systems: [],
-      truncated: false,
-    });
-    await fireEvent.click(
-      await screen.findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    await waitFor(() =>
-      expect(second.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    expect(second.flights).toHaveLength(1);
-  });
-
-  it('moves on to a result when one is selected, and asks for that system’s stars', async () => {
-    const map = await chooseSol();
-    await waitFor(() => expect(map.systemCount()).toBe(51));
-    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue({
-      systems: [],
-      truncated: false,
-    });
-    await fireEvent.click(
-      await screen.findByRole('button', {
-        name: startsWith(SECOND),
-      }),
-    );
-    await waitFor(() =>
-      expect(map.getSelection()?.id64).toBe(rankedRows[1].id64),
-    );
-    expect(map.flights.at(-1)!.target).toMatchObject({
-      cursor: at(rankedRows[1]),
-      distance: 70,
-    });
-    await waitFor(() =>
-      expect(document.querySelector('.selection-status')).toHaveTextContent(
-        `${SECOND} and the 0 real stars within 15 ly of it.`,
-      ),
-    );
-    // Sol and its stars are gone: only the selected system is shown.
-    expect(onTheMap(map)).toEqual([rankedRows[1].id64]);
-    const [x, , z] = at(rankedRows[1]);
-    expect(map.spheres).toEqual([
-      expect.objectContaining({ position: at(rankedRows[1]), radius: 15 }),
-    ]);
-    // The stars within 15 ly of it are asked for: a box around it, out to
-    // whole light years.
-    expect(api.getCatalogueViewportSystems).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        minX: Math.floor(x - 15),
-        maxX: Math.ceil(x + 15),
-        minZ: Math.floor(z - 15),
-        maxZ: Math.ceil(z + 15),
-      }),
-      expect.anything(),
-    );
+    expect(result.violations).toEqual([]);
   });
 });

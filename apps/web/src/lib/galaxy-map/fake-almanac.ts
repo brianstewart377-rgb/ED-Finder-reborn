@@ -17,7 +17,6 @@ import type {
   GalaxyMapOptions,
   MapView,
   RealSystem,
-  SystemDetails,
 } from '@elite-dangerous-almanac/galaxy-map';
 
 type Group = {
@@ -56,11 +55,8 @@ export class FakeMap {
   fills = 0;
   /** How many times systems were handed to the map. */
   adds = 0;
-  /** Every system the panel was opened on, in order. */
+  /** Every system that was selected, in order. */
   readonly opened: string[] = [];
-  /** What the open panel was told about its system: asked once, on opening. */
-  private told: Promise<SystemDetails | null> | null = null;
-  private asking: AbortController | null = null;
   disposed = false;
   interaction = {
     zoom: true,
@@ -69,10 +65,9 @@ export class FakeMap {
     keys: true,
     select: true,
   };
-  readonly hud = {
-    refreshed: 0,
-    refresh: () => void (this.hud.refreshed += 1),
-  };
+  private readonly listeners = new Set<(system: RealSystem | null) => void>();
+  /** The map's own switches, as they were last set. */
+  readonly looks = { regions: true, nebulae: true, grid: false };
   /**
    * How many times the map was woken by setting its names switch, and how
    * many of those changed nothing else.
@@ -213,23 +208,29 @@ export class FakeMap {
     return this.selected ? (this.systems.get(this.selected) ?? null) : null;
   }
 
-  /**
-   * The panel follows the selection, and asks what to say about a system
-   * once, when it opens on it: selecting the same system again asks nothing.
-   */
+  /** Selecting the system that is selected already tells nobody. */
   private select(identity: string | null): void {
     if (identity === this.selected) return;
-    this.asking?.abort();
-    this.asking = null;
-    this.told = null;
     this.selected = identity;
-    const system = identity ? this.systems.get(identity) : undefined;
-    const hud = this.options.hud;
-    if (!identity || !system) return;
-    this.opened.push(identity);
-    if (typeof hud !== 'object' || !hud.details) return;
-    this.asking = new AbortController();
-    this.told = Promise.resolve(hud.details(system, this.asking.signal));
+    if (identity && this.systems.has(identity)) this.opened.push(identity);
+    for (const listener of this.listeners) listener(this.getSelection());
+  }
+
+  onSelectionChange(listener: (system: RealSystem | null) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  setRegionsVisible(on: boolean): void {
+    this.looks.regions = on;
+  }
+
+  setNebulaeVisible(on: boolean): void {
+    this.looks.nebulae = on;
+  }
+
+  setGridVisible(on: boolean): void {
+    this.looks.grid = on;
   }
 
   /** Selecting a system ends a flight and brings the camera to the system. */
@@ -270,7 +271,7 @@ export class FakeMap {
   }
 
   setSystemNamesVisible(on: boolean): void {
-    this.wakes += 1;
+    if (on === this.namesVisible) this.wakes += 1;
     this.namesVisible = on;
   }
 
@@ -280,7 +281,6 @@ export class FakeMap {
 
   dispose(): void {
     this.endFlight('interrupted');
-    this.asking?.abort();
     this.disposed = true;
   }
 
@@ -316,31 +316,6 @@ export class FakeMap {
   /** The player clicks a marker. */
   playerSelects(identity: string): void {
     this.setSelection(identity);
-  }
-
-  /**
-   * What the map's panel says about a system, with its buttons. For the
-   * selected system this is what the open panel was told when it opened,
-   * which may be out of date by now, or still on its way. For any other
-   * system it is what the panel would be told if the player opened it now.
-   */
-  async panel(identity: string): Promise<SystemDetails | null> {
-    if (identity === this.selected) return this.told;
-    const system = this.systems.get(identity);
-    const hud = this.options.hud;
-    if (!system || typeof hud !== 'object' || !hud.details) return null;
-    return hud.details(system, new AbortController().signal);
-  }
-
-  /** Whether the open panel is still waiting to be told about its system. */
-  async panelIsWaiting(): Promise<boolean> {
-    if (!this.told) return false;
-    const waiting = Symbol('waiting');
-    const first = await Promise.race([
-      this.told,
-      new Promise((done) => setTimeout(() => done(waiting), 0)),
-    ]);
-    return first === waiting;
   }
 
   /** The names of the systems in a group, in the order they were given. */

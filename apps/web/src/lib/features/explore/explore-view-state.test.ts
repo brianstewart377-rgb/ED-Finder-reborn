@@ -1,10 +1,6 @@
 import { fromStore, get, writable } from 'svelte/store';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  SOL_ID64,
-  type ExploreSystem,
-  type SystemDetail,
-} from '$lib/api/client';
+import { SOL_ID64, type SystemDetail } from '$lib/api/client';
 import { parseId64, type Id64 } from '$lib/domain/id64';
 import type { PersistenceContext } from '$lib/persistence/context';
 import { legacyPersistenceFixtures } from '$lib/persistence/fixtures';
@@ -18,7 +14,6 @@ import {
   type CompareEntry,
   type PinnedEntry,
 } from '$lib/persistence/storage';
-import type { MapResume } from '$lib/galaxy-map/GalaxyMap.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
 import type { ExploreAnchor } from './navigation';
 import { DEFAULT_RANKING_STATE } from './ranking-state';
@@ -99,9 +94,8 @@ describe('Explore view lifetime', () => {
       focusedAnchorRevision: 0,
       hydratedAnchorIdentity: undefined,
       hydratedExploreUrl: undefined,
-      finderPanelOpen: true,
-      mapResume: null,
-      retainedSelectedSystem: null,
+      comingBack: null,
+      openDetails: [],
       displayedResultsKey: null,
       hasMounted: false,
       resultScrollTop: 0,
@@ -117,10 +111,6 @@ describe('Explore view lifetime', () => {
       invalidAnchorState: false,
       rankingUrlReady: true,
     });
-    expect(get(view.layerPreferences).value).toEqual({
-      density: true,
-      journeys: false,
-    });
     expect(view.selectedSystem).toBe(persistence.selectedSystem);
     expect(view.pins).toBe(persistence.pins);
     expect(view.compare).toBe(persistence.compare);
@@ -131,22 +121,11 @@ describe('Explore view lifetime', () => {
   it('retains all mutable view fields without leaking them into another route visit', () => {
     const { view } = createView();
     const other = createView().view;
-    const selected = {
-      id64: anchor.id64,
-      name: anchor.name,
-      coords: { x: anchor.x, y: anchor.y, z: anchor.z },
-    } as ExploreSystem;
     const displayedResultsKey = [
       'ed-finder',
       'explore',
       { reference_coords: { x: anchor.x, y: anchor.y, z: anchor.z } },
     ];
-    // Where the galaxy map's camera was left, as the map hands it back.
-    const mapResume = {
-      view: { cursor: [1, 2, 3], distance: 70, yaw: 20, pitch: 35 },
-      home: { cursor: [0, 0, 25_000], distance: 100_000, yaw: 0, pitch: 50 },
-      shownId: anchor.id64,
-    } satisfies MapResume;
     const changed = {
       query: 'Unsubmitted query',
       rankingNotice: 'Unsupported link option',
@@ -155,17 +134,14 @@ describe('Explore view lifetime', () => {
       focusedAnchorRevision: 3,
       hydratedAnchorIdentity: anchor.id64,
       hydratedExploreUrl: '?near=9007199254740993',
-      finderPanelOpen: false,
-      mapResume,
-      retainedSelectedSystem: selected,
+      comingBack: { list: 320, page: 40 },
+      openDetails: [anchor.id64],
       displayedResultsKey,
       hasMounted: true,
     };
     Object.assign(view, changed);
     view.captureResultScroll(325.5);
     expect(view).toMatchObject(changed);
-    expect(view.retainedSelectedSystem).toBe(selected);
-    expect(view.retainedSelectedSystem?.coords).toBe(selected.coords);
     expect(view.displayedResultsKey).toBe(displayedResultsKey);
     expect(view.displayedResultsKey?.[2]).toBe(displayedResultsKey[2]);
     expect(view.resultScrollTop).toBe(325.5);
@@ -173,20 +149,11 @@ describe('Explore view lifetime', () => {
     expect(other).toMatchObject({
       query: '',
       resolvedAnchor: null,
-      retainedSelectedSystem: null,
       displayedResultsKey: null,
-      finderPanelOpen: true,
-      mapResume: null,
+      comingBack: null,
+      openDetails: [],
       resultScrollTop: 0,
     });
-    expect(other.layerPreferences).not.toBe(view.layerPreferences);
-    // Panel visibility and the map's camera never become URL/storage keys.
-    const beforeToggle = view.serialize().toString();
-    view.finderPanelOpen = true;
-    expect(view.serialize().toString()).toBe(beforeToggle);
-    view.finderPanelOpen = false;
-    expect(view.serialize().toString()).toBe(beforeToggle);
-    expect(view.mapResume).toBe(mapResume);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
@@ -558,7 +525,7 @@ describe('Find by economy in the address', () => {
 });
 
 describe('existing Explore browser preferences', () => {
-  it('loads legacy saved, compare, selected-system and layer keys without a new persistence format', () => {
+  it('loads legacy saved, compare, and selected-system keys without a new persistence format', () => {
     localStorage.setItem(
       PERSISTENCE_KEYS.pins,
       legacyPersistenceFixtures.pinnedBareArray,
@@ -571,10 +538,6 @@ describe('existing Explore browser preferences', () => {
       PERSISTENCE_KEYS.selectedSystem,
       legacyPersistenceFixtures.selectedSystemContext,
     );
-    localStorage.setItem(
-      PERSISTENCE_KEYS.mapLayers,
-      JSON.stringify({ version: 1, density: false, journeys: true }),
-    );
     const { view, persistence } = createView();
     for (const store of Object.values(persistence)) store.hydrate();
     expect(get(view.pins).value).toMatchObject([
@@ -584,17 +547,7 @@ describe('existing Explore browser preferences', () => {
       { id64: '42', name: 'Persisted' },
     ]);
     expect(get(view.selectedSystem).value).toBe('456');
-    expect(get(view.layerPreferences).value).toEqual({
-      density: false,
-      journeys: true,
-    });
-    expect(view.layerPreferences.set({ density: true, journeys: false })).toBe(
-      true,
-    );
-    expect(
-      JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.mapLayers)!),
-    ).toEqual({ version: 1, density: true, journeys: false });
-    expect(localStorage.length).toBe(4);
+    expect(localStorage.length).toBe(3);
     expect(sessionStorage.length).toBe(0);
   });
 });

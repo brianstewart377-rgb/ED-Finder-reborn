@@ -1,4 +1,4 @@
-// "My journeys" on the Explore page's galaxy map: the systems the signed-in
+// "My journeys" on the Map page: the systems the signed-in
 // account has visited, from its imported journals, and what the page says
 // about them while they load, fail or are switched off.
 //
@@ -33,7 +33,7 @@ export type MyJourneysState =
   | 'ready';
 
 /**
- * "My journeys" for the Explore page. `shown` says whether the visitor has
+ * "My journeys" for the Map page. `shown` says whether the visitor has
  * the layer switched on; nothing is asked of the API while it is off.
  */
 export function createMyJourneys(shown: () => boolean) {

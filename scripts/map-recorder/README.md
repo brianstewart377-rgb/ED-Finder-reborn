@@ -26,7 +26,7 @@ One command opens the map in a window and flies the steps of a tour file
 | `timeline.txt` | What happened when: every data request, every change the map reported, every freeze. |
 
 The report says which graphics card drew the map, and warns in red if the
-browser drew it in software. Almanac's map, which Explore uses, will not
+browser drew it in software. Almanac's map, which the Map tab uses, will not
 start at all in a browser that draws in software: the tour then stops at
 "the map never said it was ready". A map with more than one drawing method
 can say which it chose (`drawnWith`, below); Almanac's has one, WebGL2.
@@ -79,7 +79,7 @@ npx playwright install ffmpeg
 
 ## Recording
 
-Record the live site's Explore map in Chrome:
+Record the live site's Map tab in Chrome:
 
 ```powershell
 node record.mjs --name our-map
@@ -111,8 +111,8 @@ driven by the tour.
 ## Tours
 
 A tour is a file in `tours/`. It says which page to open, how to tell that the
-map is ready, and the steps to fly. `tours/explore.json` is the tour of the
-Explore map.
+map is ready, and the steps to fly. `tours/map.json` is the tour of the
+Map tab.
 
 Places on the screen are fractions of the window, `[across, down]`, so a tour
 works at any size. `[0.5, 0.5]` is the middle.

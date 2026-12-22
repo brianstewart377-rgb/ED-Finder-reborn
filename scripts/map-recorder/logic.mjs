@@ -6,7 +6,7 @@
 export const DEFAULTS = Object.freeze({
   url: 'https://ed-finder.app',
   browser: 'chrome',
-  tour: 'tours/explore.json',
+  tour: 'tours/map.json',
   name: 'map',
   out: 'recordings',
   // The size the plan asks for: it fits a 1920x1080 screen with the browser's
