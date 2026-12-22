@@ -11,7 +11,10 @@ import type {
   PowerplayJournalEventInput,
 } from './types';
 
-export const JOURNAL_PARSER_VERSION = 'journal-import-worker-v3';
+// Raise this whenever a field is added to EVENT_PAYLOAD_FIELDS, together with
+// JOURNAL_READER in the API's journal/event_contract.py: the Account page then
+// asks members to send their old journals once more.
+export const JOURNAL_PARSER_VERSION = 'journal-import-worker-v4';
 
 export const SUPPORTED_JOURNAL_EVENTS = [
   'ApproachBody',
@@ -99,8 +102,8 @@ const GAME_VERSION_ATTACH_EVENTS = new Set<JournalEventType>([
 
 export const EVENT_PAYLOAD_FIELDS: Record<JournalEventType, readonly string[]> = {
   ApproachBody: ['StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName'],
-  CarrierJump: ['StarSystem', 'SystemAddress', 'StarPos', 'Body', 'BodyID', 'BodyType', 'Docked'],
-  CodexEntry: ['EntryID', 'Name', 'Name_Localised', 'SubCategory', 'SubCategory_Localised', 'Category', 'Category_Localised', 'Region', 'System', 'SystemName', 'StarSystem', 'SystemAddress', 'BodyID', 'NearestDestination', 'NearestDestination_Localised', 'Latitude', 'Longitude', 'Traits'],
+  CarrierJump: ['StarSystem', 'SystemAddress', 'StarPos', 'Body', 'BodyID', 'BodyType', 'Docked', 'StationName', 'MarketID'],
+  CodexEntry: ['EntryID', 'Name', 'Name_Localised', 'SubCategory', 'SubCategory_Localised', 'Category', 'Category_Localised', 'Region', 'System', 'SystemName', 'StarSystem', 'SystemAddress', 'BodyID', 'NearestDestination', 'NearestDestination_Localised', 'Latitude', 'Longitude', 'Traits', 'IsNewEntry'],
   Commander: ['Name', 'FID'],
   Died: ['KillerName', 'KillerShip', 'KillerRank', 'Killers'],
   Disembark: ['SRV', 'Taxi', 'Multicrew', 'StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName', 'OnStation', 'OnPlanet'],
@@ -122,10 +125,10 @@ export const EVENT_PAYLOAD_FIELDS: Record<JournalEventType, readonly string[]> =
   Resurrect: ['Option', 'Cost', 'Bankrupt'],
   SAAScanComplete: ['StarSystem', 'SystemName', 'SystemAddress', 'BodyName', 'BodyID', 'ProbesUsed', 'EfficiencyTarget'],
   SAASignalsFound: ['StarSystem', 'SystemAddress', 'BodyName', 'BodyID', 'Signals', 'Genuses'],
-  Scan: ['ScanType', 'StarSystem', 'SystemAddress', 'BodyName', 'BodyID', 'DistanceFromArrivalLS', 'StarType', 'Subclass', 'StellarMass', 'Radius', 'AbsoluteMagnitude', 'Age_MY', 'SurfaceTemperature', 'Luminosity', 'SemiMajorAxis', 'Eccentricity', 'OrbitalInclination', 'Periapsis', 'OrbitalPeriod', 'RotationPeriod', 'AxialTilt', 'Rings', 'Parents', 'PlanetClass', 'Atmosphere', 'AtmosphereType', 'AtmosphereComposition', 'Volcanism', 'MassEM', 'SurfaceGravity', 'SurfacePressure', 'Landable', 'Materials', 'Composition', 'ReserveLevel', 'TerraformState', 'WasDiscovered', 'WasMapped'],
-  ScanOrganic: ['ScanType', 'Genus', 'Genus_Localised', 'Species', 'Species_Localised', 'Variant', 'Variant_Localised', 'StarSystem', 'SystemName', 'SystemAddress', 'Body', 'BodyID', 'BodyName'],
+  Scan: ['ScanType', 'StarSystem', 'SystemAddress', 'BodyName', 'BodyID', 'DistanceFromArrivalLS', 'StarType', 'Subclass', 'StellarMass', 'Radius', 'AbsoluteMagnitude', 'Age_MY', 'SurfaceTemperature', 'Luminosity', 'SemiMajorAxis', 'Eccentricity', 'OrbitalInclination', 'Periapsis', 'OrbitalPeriod', 'RotationPeriod', 'AxialTilt', 'Rings', 'Parents', 'PlanetClass', 'Atmosphere', 'AtmosphereType', 'AtmosphereComposition', 'Volcanism', 'MassEM', 'SurfaceGravity', 'SurfacePressure', 'Landable', 'Materials', 'Composition', 'ReserveLevel', 'TerraformState', 'WasDiscovered', 'WasMapped', 'WasFootfalled', 'TidalLock'],
+  ScanOrganic: ['ScanType', 'Genus', 'Genus_Localised', 'Species', 'Species_Localised', 'Variant', 'Variant_Localised', 'StarSystem', 'SystemName', 'SystemAddress', 'Body', 'BodyID', 'BodyName', 'WasLogged'],
   Screenshot: ['Filename', 'Width', 'Height', 'System', 'SystemAddress', 'Body', 'BodyID', 'Latitude', 'Longitude', 'Altitude', 'Heading'],
-  SellExplorationData: ['Systems', 'Discovered', 'BaseValue', 'Bonus'],
+  SellExplorationData: ['Systems', 'Discovered', 'BaseValue', 'Bonus', 'TotalEarnings'],
   SellOrganicData: ['MarketID', 'BioData'],
   Touchdown: ['StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName', 'Latitude', 'Longitude', 'PlayerControlled', 'NearestDestination', 'NearestDestination_Localised'],
 };

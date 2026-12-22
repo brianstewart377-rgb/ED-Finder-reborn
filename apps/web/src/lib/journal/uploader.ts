@@ -107,12 +107,18 @@ function estimateBytes(file: ParsedFile): number {
   );
 }
 
+function namesTheCommander(event: EventInput): boolean {
+  return event.event_type === 'Commander' || event.event_type === 'LoadGame';
+}
+
 /**
  * Split one parsed file into units that each fit under the byte/event budget,
  * repeating the file manifest in every slice. A single journal session can
  * exceed the ~1 MB edge limit on its own, and the server requires every event's
  * source_file to be present in the same request's manifest — so an oversized
  * file must be sent as several manifest-carrying slices rather than dropped.
+ * The lines that say whose journal it is go in every slice too: the server
+ * holds back a file, and so a slice, that does not say.
  * Idempotent: slices dedupe server-side by source_record_hash. Held reasons are
  * handled by the caller before splitting, so slices carry none.
  */
@@ -127,18 +133,22 @@ export function splitFileForUpload(
     (total <= maxBytes && file.events.length <= maxEvents)
   )
     return [{ manifest: file.manifest, events: file.events, held: [] }];
-  const manifestBytes = JSON.stringify(file.manifest).length;
+  const whose = file.events.filter((event) => namesTheCommander(event));
+  const rest = file.events.filter((event) => !namesTheCommander(event));
+  const manifestBytes =
+    JSON.stringify(file.manifest).length +
+    (whose.length ? JSON.stringify(whose).length : 0);
   const perEvent = Math.max(
     1,
     Math.ceil((total - manifestBytes) / file.events.length),
   );
   const byBytes = Math.floor((maxBytes - manifestBytes) / perEvent);
-  const sliceSize = Math.max(1, Math.min(maxEvents, byBytes));
+  const sliceSize = Math.max(1, Math.min(maxEvents - whose.length, byBytes));
   const parts: ParsedFile[] = [];
-  for (let start = 0; start < file.events.length; start += sliceSize)
+  for (let start = 0; start < rest.length; start += sliceSize)
     parts.push({
       manifest: file.manifest,
-      events: file.events.slice(start, start + sliceSize),
+      events: [...whose, ...rest.slice(start, start + sliceSize)],
       held: [],
     });
   return parts;
@@ -173,6 +183,7 @@ export async function uploadJournalBatches(
     files_skipped: 0,
     events_inserted: 0,
     duplicates_skipped: 0,
+    events_filled: 0,
     held_files: [],
   };
   const held: HeldItem[] = [];
@@ -186,6 +197,11 @@ export async function uploadJournalBatches(
   let batchShas: string[] = [];
   let batchNames: string[] = [];
   let batchBytes = 0;
+  // Slices in this batch whose file an earlier slice has already brought in:
+  // the server counts each as a file it has, which the member never sent.
+  let batchContinuations = 0;
+  // Files with a slice that did not get through.
+  const partly = new Set<string>();
   let filesParsed = 0;
   let batchesSent = 0;
 
@@ -195,6 +211,7 @@ export async function uploadJournalBatches(
     batchShas = [];
     batchNames = [];
     batchBytes = 0;
+    batchContinuations = 0;
   };
 
   const emit = () =>
@@ -226,6 +243,7 @@ export async function uploadJournalBatches(
     if (!batchFiles.length) return;
     const names = batchNames;
     const shas = batchShas;
+    const continuations = batchContinuations;
     const body: V3JournalImportRequest = {
       parser_version: options.parserVersion,
       files: batchFiles,
@@ -239,6 +257,7 @@ export async function uploadJournalBatches(
       if (signal?.aborted) throw error; // propagate abort to stop the run
       const reason = errorMessage(error);
       failed.push({ files: names, reason });
+      for (const sha of shas) partly.add(sha);
       for (const name of names)
         held.push({ name, reason: `Upload failed: ${reason}` });
       return;
@@ -246,9 +265,13 @@ export async function uploadJournalBatches(
     batchesSent += 1;
     for (const id of committedReceipt.import_ids) importIds.add(id);
     receipt.files_admitted += committedReceipt.files_admitted;
-    receipt.files_skipped += committedReceipt.files_skipped;
+    receipt.files_skipped += Math.max(
+      0,
+      committedReceipt.files_skipped - continuations,
+    );
     receipt.events_inserted += committedReceipt.events_inserted;
     receipt.duplicates_skipped += committedReceipt.duplicates_skipped;
+    receipt.events_filled += committedReceipt.events_filled ?? 0;
     receipt.held_files.push(...committedReceipt.held_files);
     for (const sha of shas) committed.add(sha);
     options.onBatchCommitted?.({
@@ -269,16 +292,30 @@ export async function uploadJournalBatches(
       }
       // An oversized file is split into manifest-carrying slices so no single
       // request exceeds the edge body limit; normal files yield one unit.
-      for (const unit of splitFileForUpload(file, maxBytes, maxEvents)) {
+      const units = splitFileForUpload(file, maxBytes, maxEvents);
+      for (const [index, unit] of units.entries()) {
         const unitBytes = estimateBytes(unit);
         if (
           batchFiles.length &&
-          (batchBytes + unitBytes > maxBytes ||
+          // The server takes a file name once in a request, so two slices of
+          // one file never share one.
+          (unit.manifest.some((entry) => batchNames.includes(entry.name)) ||
+            batchBytes + unitBytes > maxBytes ||
             batchEvents.length + unit.events.length > maxEvents ||
             batchFiles.length + unit.manifest.length > maxFiles)
         )
           await flush();
-        batchFiles.push(...unit.manifest);
+        // Only the last slice completes the file, and only if every earlier
+        // one got through. (Those have been answered by now.)
+        const complete =
+          index === units.length - 1 &&
+          !unit.manifest.some((entry) => partly.has(entry.content_sha256));
+        batchFiles.push(
+          ...(complete
+            ? unit.manifest
+            : unit.manifest.map((entry) => ({ ...entry, complete: false }))),
+        );
+        if (index > 0) batchContinuations += unit.manifest.length;
         batchEvents.push(...unit.events);
         for (const entry of unit.manifest) {
           batchShas.push(entry.content_sha256);

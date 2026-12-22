@@ -22,7 +22,9 @@ in this repo; the commander in it, its name and Frontier ID, is made up for
 the same reason. Every other fact in it is real: it is a jump to LP 634-1 and
 a scan of each of its five bodies, with the system's real address and position
 and the bodies' real names, read from the answers the live site gave on 15
-November 2026 (apps/web/cypress/fixtures/journeys/lp-634-1).
+November 2026 (apps/web/cypress/fixtures/journeys/lp-634-1). The tests of
+sending old journals again use whole lines the game wrote
+(tests/fixtures/journal and tests/fixtures/eddn_bodies).
 
 Needs RATINGS_V4_VALIDATION_DATABASE_URL. CI sets EDF_DB_TESTS_REQUIRED=1 so
 it cannot be skipped there.
@@ -46,9 +48,12 @@ os.environ.setdefault("CORS_ORIGINS", "https://journal-upload-test.invalid")
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter, settings  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.journal import store  # noqa: E402
 from edfinder_api.journal.commanders import ISSUER, associate_verified_commander  # noqa: E402
+from edfinder_api.journal.event_contract import JOURNAL_READER  # noqa: E402
 from edfinder_api.main import init_connection  # noqa: E402
 from edfinder_api.routers import v3_journal as journal_route  # noqa: E402
+from tests.helpers.eddn_bodies import AIRLESS, line as real_line  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDED = ROOT / "apps/web/cypress/fixtures/journeys/lp-634-1"
@@ -82,6 +87,10 @@ def the_journal(fid: str | None = MY_FID) -> tuple[dict, list[dict]]:
                       "StarSystem": system["name"], "SystemAddress": address, "BodyName": body["name"],
                       "BodyID": number, "DistanceFromArrivalLS": body["distance_from_arrival_ls"] or 0.0,
                       "WasDiscovered": True, "WasMapped": False})
+    return as_the_page_sends_it(lines)
+
+
+def as_the_page_sends_it(lines: list[dict], name: str = FILE_NAME) -> tuple[dict, list[dict]]:
     text = "".join(json.dumps(line, separators=(", ", ":")) + "\r\n" for line in lines)
     events, offset = [], 0
     for line in lines:
@@ -90,19 +99,19 @@ def the_journal(fid: str | None = MY_FID) -> tuple[dict, list[dict]]:
             "event_type": line["event"],
             "event_timestamp": line["timestamp"],
             "source_record_hash": hashlib.sha256(written.encode()).hexdigest(),
-            "source_file": FILE_NAME,
+            "source_file": name,
             "source_offset": offset,
             "payload": {key: value for key, value in line.items() if key not in ("timestamp", "event")},
         })
         offset += len(written.encode()) + 2
-    file = {"name": FILE_NAME, "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
+    file = {"name": name, "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
             "size_bytes": len(text.encode()), "line_count": len(lines), "event_count": len(lines),
             "first_event_at": lines[0]["timestamp"], "last_event_at": lines[-1]["timestamp"]}
     return file, events
 
 
-def upload(file: dict, events: list[dict]) -> dict:
-    return {"parser_version": "journal-import-worker-v3", "files": [file], "events": events}
+def upload(file: dict, events: list[dict], reader: str = JOURNAL_READER) -> dict:
+    return {"parser_version": reader, "files": [file], "events": events}
 
 
 @pytest.fixture(scope="module")
@@ -192,7 +201,7 @@ def stored(connection) -> int:
     return connection.execute("SELECT count(*) FROM v3_private.journal_event").fetchone()[0]
 
 
-READS = ["/summary", "/galaxy-impact",
+READS = ["/summary", "/galaxy-impact", "/send-again", "/systems/6131166483162/firsts",
          "/travel-heatmap?min_x=-50&max_x=50&min_y=-50&max_y=50&min_z=-50&max_z=50&zoom=1"]
 
 
@@ -336,3 +345,236 @@ def test_an_event_the_site_does_not_take_is_refused_and_nothing_is_kept(database
     answer = through_the_routes(database, scenario)
     assert answer.status_code == 422
     assert stored(database) == 0, "not the seven good events either: a batch is taken whole or not at all"
+
+
+# -- sending old journals again ------------------------------------------------------
+
+OLD_READER = "journal-import-worker-v3"
+# What the page did not keep before December 2026.
+NEW_FIELDS = {"WasFootfalled", "TidalLock", "WasLogged", "TotalEarnings", "IsNewEntry"}
+REAL = {row["event"]: row for row in map(json.loads, (
+    ROOT / "tests/fixtures/journal/eddi-journal-samples.jsonl").read_text(encoding="utf-8").splitlines())}
+WHOSE = {"timestamp": "2016-01-01T00:00:00Z", "event": "Commander", "FID": MY_FID, "Name": "Test Pilot"}
+# The real scan, with WasFootfalled PUT ON IT by this test: no real line that
+# has the field is at hand (tests/fixtures/journal/README.md).
+SCAN_WITH_FOOTFALL = {**AIRLESS, "WasFootfalled": False}
+SEND_AGAIN = "/api/v1/journal/send-again"
+FIRSTS = f"/api/v1/journal/systems/{AIRLESS['SystemAddress']}/firsts"
+
+
+def real_lines(*more: dict, name: str = FILE_NAME) -> tuple[dict, list[dict]]:
+    return as_the_page_sends_it([
+        WHOSE, REAL["SellExplorationData"], SCAN_WITH_FOOTFALL, real_line("CodexEntry", EntryID=2440503),
+        real_line("ScanOrganic", ScanType="Log"), REAL["SellOrganicData"], *more], name)
+
+
+def as_the_old_page_sent_it(events: list[dict]) -> list[dict]:
+    return [{**event, "payload": {key: value for key, value in event["payload"].items() if key not in NEW_FIELDS}}
+            for event in events]
+
+
+async def sent(client, body: dict, headers: dict | None = None) -> dict:
+    answer = await client.post(UPLOAD, json=body, headers=headers or me())
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+async def to_send_again(client, headers: dict | None = None) -> int:
+    answer = await client.get(SEND_AGAIN, headers=headers or me())
+    assert answer.status_code == 200, answer.text
+    return answer.json()["files"]
+
+
+def payloads(connection) -> dict[str, dict]:
+    return dict(connection.execute("SELECT event_type, event_payload FROM v3_private.journal_event").fetchall())
+
+
+def everything(connection) -> dict:
+    """Every row the upload writes, with the transaction that last wrote it:
+    a row written again with the same content shows too."""
+    return {table: sorted(map(repr, connection.execute(
+        f"SELECT xmin::text, t.* FROM {table} t").fetchall())) for table in (
+            "v3_private.journal_event", "v3_private.journal_import_file", "v3_private.journal_file_event",
+            "v3_private.private_import", "v3_source.source_run", "v3_source.source_artifact")}
+
+
+def test_an_old_file_sent_again_gains_what_was_not_kept_and_a_third_sending_changes_nothing(database):
+    file, events = real_lines()
+
+    async def scenario(client):
+        first = await sent(client, upload(file, as_the_old_page_sent_it(events), OLD_READER))
+        before, asked = payloads(database), await to_send_again(client)
+        second = await sent(client, upload(file, events))
+        after, asked_now = payloads(database), await to_send_again(client)
+        settled = everything(database)
+        third = await sent(client, upload(file, events))
+        return first, before, asked, second, after, asked_now, settled, third
+
+    first, before, asked, second, after, asked_now, settled, third = through_the_routes(database, scenario)
+    assert first["events_inserted"] == 6 and not NEW_FIELDS & {key for kept in before.values() for key in kept}
+    assert asked == 1
+    # Four of the six lines have something new; the other two are not written.
+    assert (second["events_inserted"], second["events_filled"], second["files_skipped"]) == (0, 4, 1)
+    assert {event: set(after[event]) - set(before[event]) for event in after} == {
+        "Commander": set(), "SellOrganicData": set(), "SellExplorationData": {"TotalEarnings"},
+        "Scan": {"WasFootfalled", "TidalLock"}, "CodexEntry": {"IsNewEntry"}, "ScanOrganic": {"WasLogged"}}
+    assert (after["Scan"]["WasFootfalled"], after["ScanOrganic"]["WasLogged"]) == (False, False)
+    assert all(after[event][key] == value for event, kept in before.items() for key, value in kept.items())
+    assert asked_now == 0
+    assert (third["events_inserted"], third["events_filled"], third["files_admitted"]) == (0, 0, 0)
+    assert third["import_ids"] == second["import_ids"]
+    assert everything(database) == settled
+
+
+def test_what_is_kept_is_never_changed_or_lost_by_sending_less_or_something_else(database):
+    file, events = real_lines()
+    other = [{**event, "payload": {**event["payload"], **({"WasMapped": True, "PlanetClass": "Icy body"}
+              if event["event_type"] == "Scan" else {})}} for event in events]
+
+    async def scenario(client):
+        await sent(client, upload(file, events))
+        settled = everything(database)
+        less = await sent(client, upload(file, as_the_old_page_sent_it(events), OLD_READER))
+        changed = await sent(client, upload(file, other))
+        return settled, less, changed, await to_send_again(client)
+
+    settled, less, changed, asked = through_the_routes(database, scenario)
+    assert everything(database) == settled
+    assert less["events_filled"] == changed["events_filled"] == asked == 0
+
+
+def test_a_field_the_line_does_not_have_stays_not_known(database):
+    file, events = as_the_page_sends_it([WHOSE, AIRLESS])
+
+    async def scenario(client):
+        await sent(client, upload(file, as_the_old_page_sent_it(events), OLD_READER))
+        await sent(client, upload(file, events))
+        return (await client.get(FIRSTS, headers=me())).json(), await to_send_again(client)
+
+    firsts, asked = through_the_routes(database, scenario)
+    assert "WasFootfalled" not in payloads(database)["Scan"] and payloads(database)["Scan"]["TidalLock"] is True
+    (body,) = firsts["bodies"]
+    assert body["walked"] is None and body["mapped"]["state"] == "nobody_yet"
+    assert asked == 0, "the file has been read again: that its line lacks a field is no reason to ask for ever"
+
+
+def test_a_line_is_filled_in_only_from_itself_not_from_a_later_one_about_the_same_thing(database):
+    """Two samples of one species on one body are kept as one, the first."""
+    sample = real_line("ScanOrganic", ScanType="Log")
+    later = {**sample, "timestamp": "2026-01-18T09:10:43Z", "WasLogged": True}
+    old_file, old_events = as_the_page_sends_it([WHOSE, sample])
+    new_file, new_events = as_the_page_sends_it([WHOSE, later], "Journal.2026-01-18T090000.01.log")
+
+    async def scenario(client):
+        await sent(client, upload(old_file, as_the_old_page_sent_it(old_events), OLD_READER))
+        return await sent(client, upload(new_file, new_events))
+
+    receipt = through_the_routes(database, scenario)
+    assert receipt["events_filled"] == 0 and "WasLogged" not in payloads(database)["ScanOrganic"]
+
+
+def test_a_file_is_asked_for_until_all_of_it_has_been_read_again_by_the_new_page(database):
+    file, events = real_lines()
+
+    async def scenario(client):
+        asked = [await to_send_again(client)]
+        await sent(client, upload(file, as_the_old_page_sent_it(events), OLD_READER))
+        # A page left open from before, then half the file from the new one.
+        await sent(client, upload(file, as_the_old_page_sent_it(events), OLD_READER))
+        asked.append(await to_send_again(client))
+        await sent(client, upload({**file, "complete": False}, events[:4]))
+        asked.append(await to_send_again(client))
+        await sent(client, upload(file, [events[0], *events[4:]]))
+        asked.append(await to_send_again(client))
+        return asked, await to_send_again(client, them())
+
+    assert through_the_routes(database, scenario) == ([0, 1, 1, 0], 0)
+    assert "TidalLock" in payloads(database)["Scan"] and "WasLogged" in payloads(database)["ScanOrganic"]
+
+
+def test_a_journal_first_sent_while_the_game_was_writing_it_is_not_asked_for_for_ever(database):
+    """Only the finished file is still on the member's PC."""
+    begun, begun_events = as_the_page_sends_it([WHOSE, AIRLESS])
+    file, events = as_the_page_sends_it([WHOSE, AIRLESS, REAL["SellOrganicData"]])
+
+    async def scenario(client):
+        await sent(client, upload(begun, as_the_old_page_sent_it(begun_events), OLD_READER))
+        before = await to_send_again(client)
+        receipt = await sent(client, upload(file, events))
+        return before, receipt, await to_send_again(client)
+
+    before, receipt, after = through_the_routes(database, scenario)
+    assert (before, after) == (1, 0)
+    # The finished file is new; its first two lines are not, and gained too.
+    assert (receipt["files_admitted"], receipt["events_inserted"], receipt["events_filled"]) == (1, 1, 1)
+
+
+def test_the_later_part_of_a_long_file_is_kept(database):
+    """A long file comes in several requests, each saying whose it is."""
+    file, events = real_lines()
+
+    async def scenario(client):
+        first = await sent(client, upload({**file, "complete": False}, events[:3]))
+        second = await sent(client, upload(file, [events[0], *events[3:]]))
+        return first, second
+
+    first, second = through_the_routes(database, scenario)
+    assert (first["events_inserted"], second["events_inserted"], second["held_files"]) == (3, 3, [])
+    assert first["import_ids"] == second["import_ids"] and stored(database) == 6
+
+
+def test_two_sales_of_the_same_samples_are_two_and_an_old_sale_sent_again_is_still_one(database):
+    sale = REAL["SellOrganicData"]
+    again = {**sale, "timestamp": "2026-01-18T10:26:04Z"}
+    file, events = as_the_page_sends_it([WHOSE, sale, again])
+
+    async def scenario(client):
+        await sent(client, upload({**file, "complete": False}, as_the_old_page_sent_it(events[:2]), OLD_READER))
+        # Until December 2026 a sale was kept without saying which one it was.
+        database.execute("""UPDATE v3_private.journal_event
+                               SET event_key = event_key - 'RecordHash' - 'ObservedAt'
+                             WHERE event_type = 'SellOrganicData'""")
+        return await sent(client, upload(file, events)), await sent(client, upload(file, events))
+
+    second, third = through_the_routes(database, scenario)
+    assert (second["events_inserted"], third["events_inserted"]) == (1, 0)
+    assert database.execute("""SELECT count(*), count(DISTINCT event_timestamp) FROM v3_private.journal_event
+                                WHERE event_type = 'SellOrganicData'""").fetchone() == (2, 2)
+
+
+def test_sending_again_does_not_use_up_the_day_but_new_lines_do(database, monkeypatch):
+    file, events = real_lines()
+    monkeypatch.setattr(store, "MAX_DAILY_EVENTS_PER_ACCOUNT", len(events))
+    new_file, new_events = as_the_page_sends_it([WHOSE, AIRLESS], "Journal.2026-11-16T180000.01.log")
+
+    async def scenario(client):
+        await sent(client, upload(file, as_the_old_page_sent_it(events), OLD_READER))
+        again = await sent(client, upload(file, events))
+        return again, await client.post(UPLOAD, json=upload(new_file, new_events), headers=me())
+
+    again, refused = through_the_routes(database, scenario)
+    assert again["events_filled"] == 4
+    assert refused.status_code == 429 and stored(database) == len(events)
+
+
+def test_who_was_first_is_told_to_the_member_alone(database):
+    file, events = real_lines(
+        # The real step onto a planet, MOVED by this test to the scanned one.
+        {**REAL["Disembark"], "timestamp": "2026-01-18T00:00:00Z", "SystemAddress": AIRLESS["SystemAddress"],
+         "BodyID": AIRLESS["BodyID"]})
+
+    async def scenario(client):
+        await sent(client, upload(file, events))
+        mine = await client.get(FIRSTS, headers=me())
+        theirs = await client.get(FIRSTS, headers=them())
+        elsewhere = await client.get("/api/v1/journal/systems/6131166483162/firsts", headers=me())
+        return mine, theirs.json(), elsewhere.json()
+
+    mine, theirs, elsewhere = through_the_routes(database, scenario)
+    scanned = {"scanned_at": "2023-03-25T15:50:57+00:00"}
+    assert mine.json() == {"system_id64": str(AIRLESS["SystemAddress"]), "bodies": [{
+        "frontier_body_id": "13", "body_name": AIRLESS["BodyName"],
+        "discovered": {"state": "already", **scanned}, "mapped": {"state": "nobody_yet", **scanned},
+        "walked": {"state": "first", **scanned}}]}
+    assert mine.headers["cache-control"] == "private, no-store"
+    assert theirs["bodies"] == [] and elsewhere["bodies"] == []

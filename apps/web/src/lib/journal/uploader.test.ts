@@ -16,6 +16,7 @@ function receipt(
     files_skipped: 0,
     events_inserted: 0,
     duplicates_skipped: 0,
+    events_filled: 0,
     held_files: [],
     ...over,
   };
@@ -155,6 +156,132 @@ describe('uploadJournalBatches', () => {
   it('splitFileForUpload also slices by event count', () => {
     const parts = splitFileForUpload(parsedFile('m', 10), 10_000_000, 4);
     expect(parts.map((p) => p.events.length)).toEqual([4, 4, 2]);
+  });
+
+  describe('a file too long for one request', () => {
+    /** A file that says whose it is, twice, as after a return to the menu. */
+    function longFile(name: string, events: number): ParsedFile {
+      const file = parsedFile(name, events);
+      const whose = (event_type: string, source_offset: number) => ({
+        ...file.events[0],
+        event_type,
+        source_record_hash: `${name}-${event_type}`,
+        source_offset,
+      });
+      return {
+        ...file,
+        events: [
+          whose('Commander', 0),
+          ...file.events.map((event) => ({
+            ...event,
+            source_offset: event.source_offset + 1,
+          })),
+          whose('LoadGame', events + 1),
+        ],
+      };
+    }
+
+    it('says in every part whose journal it is, and sends every line once besides', async () => {
+      const submit = vi.fn<SubmitFn>().mockResolvedValue(receipt());
+      const file = longFile('long', 25);
+      await uploadJournalBatches(stream(file), submit, {
+        parserVersion: 'test',
+        maxEvents: 12,
+        ...fastTiming,
+      });
+      const bodies = submit.mock.calls.map(([body]) => body);
+      expect(bodies).toHaveLength(3);
+      const rest: string[] = [];
+      for (const body of bodies) {
+        // The server takes a file name once in a request.
+        expect(body.files).toHaveLength(1);
+        expect(body.events!.length).toBeLessThanOrEqual(12);
+        const types = body.events!.map((event) => event.event_type);
+        expect(types.filter((type) => type !== 'Scan')).toEqual([
+          'Commander',
+          'LoadGame',
+        ]);
+        rest.push(
+          ...body
+            .events!.filter((event) => event.event_type === 'Scan')
+            .map((event) => event.source_record_hash),
+        );
+      }
+      expect(rest).toEqual(
+        parsedFile('long', 25).events.map((event) => event.source_record_hash),
+      );
+    });
+
+    it('never puts two parts of one file in a request, however small', async () => {
+      const submit = vi.fn<SubmitFn>().mockResolvedValue(receipt());
+      const file = parsedFile('a', 31);
+      // One line far bigger than the rest: the parts are of equal length, so
+      // the last two are small enough to fit in one request.
+      file.events[0].payload = { blob: 'x'.repeat(8000) };
+      await uploadJournalBatches(stream(file, parsedFile('b', 1)), submit, {
+        parserVersion: 'test',
+        maxBytes: 5000,
+        ...fastTiming,
+      });
+      for (const [body] of submit.mock.calls)
+        expect(new Set(body.files.map((ref) => ref.name)).size).toBe(
+          body.files.length,
+        );
+      expect(submit.mock.calls).toHaveLength(3);
+    });
+
+    it('calls the file complete with its last part only', async () => {
+      const submit = vi.fn<SubmitFn>().mockResolvedValue(receipt());
+      await uploadJournalBatches(
+        stream(longFile('long', 25), parsedFile('short', 1)),
+        submit,
+        { parserVersion: 'test', maxEvents: 12, ...fastTiming },
+      );
+      const said = submit.mock.calls.flatMap(([body]) =>
+        body.files.map((file) => [file.name, file.complete ?? true]),
+      );
+      expect(said).toEqual([
+        ['long', false],
+        ['long', false],
+        ['long', true],
+        ['short', true],
+      ]);
+    });
+
+    it('never calls it complete when an earlier part did not get through', async () => {
+      const submit = vi
+        .fn<SubmitFn>()
+        .mockResolvedValueOnce(receipt())
+        .mockRejectedValueOnce(
+          Object.assign(new Error('too big'), { status: 413 }),
+        )
+        .mockResolvedValue(receipt());
+      await uploadJournalBatches(stream(longFile('long', 25)), submit, {
+        parserVersion: 'test',
+        maxEvents: 12,
+        ...fastTiming,
+      });
+      expect(submit.mock.calls.map(([body]) => body.files[0].complete)).toEqual(
+        [false, false, false],
+      );
+    });
+
+    it('does not count its later parts as files the site already had', async () => {
+      const submit = vi
+        .fn<SubmitFn>()
+        .mockResolvedValueOnce(receipt({ files_admitted: 1 }))
+        .mockResolvedValue(receipt({ files_skipped: 1, events_filled: 2 }));
+      const result = await uploadJournalBatches(
+        stream(longFile('long', 25)),
+        submit,
+        { parserVersion: 'test', maxEvents: 12, ...fastTiming },
+      );
+      expect(result.receipt).toMatchObject({
+        files_admitted: 1,
+        files_skipped: 0,
+        events_filled: 4,
+      });
+    });
   });
 
   it('uses a sub-1MB default byte budget so batches clear the ~1MB edge limit', async () => {

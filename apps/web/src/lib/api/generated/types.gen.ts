@@ -2341,6 +2341,61 @@ export type HealthResponse = {
 };
 
 /**
+ * JournalBodyFact
+ */
+export type JournalBodyFact = {
+    /**
+     * State
+     */
+    state: 'already' | 'first' | 'nobody_yet';
+    /**
+     * Scanned At
+     */
+    scanned_at: string;
+};
+
+/**
+ * JournalBodyFirsts
+ */
+export type JournalBodyFirsts = {
+    /**
+     * Frontier Body Id
+     */
+    frontier_body_id: string;
+    /**
+     * Body Name
+     */
+    body_name: string | null;
+    discovered: JournalBodyFact | null;
+    mapped: JournalBodyFact | null;
+    walked: JournalBodyFact | null;
+};
+
+/**
+ * JournalSendAgain
+ */
+export type JournalSendAgain = {
+    /**
+     * Files
+     */
+    files: number;
+};
+
+/**
+ * JournalSystemFirsts
+ */
+export type JournalSystemFirsts = {
+    /**
+     * System Id64
+     */
+    system_id64: string;
+    /**
+     * Bodies
+     */
+    bodies: Array<JournalBodyFirsts>;
+};
+
+/**
  * MapViewportResponse
  *
  * Response envelope for viewport system query.
@@ -4253,6 +4308,10 @@ export type V3JournalFileRef = {
      * Last Event At
      */
     last_event_at?: string | null;
+    /**
+     * Complete
+     */
+    complete?: boolean;
 };
 
 /**
@@ -4401,6 +4460,10 @@ export type V3VerifiedImportReceipt = {
      * Duplicates Skipped
      */
     duplicates_skipped: number;
+    /**
+     * Events Filled
+     */
+    events_filled: number;
     /**
      * Held Files
      */
@@ -5548,6 +5611,52 @@ export type GetJournalGalaxyImpactResponses = {
 };
 
 export type GetJournalGalaxyImpactResponse = GetJournalGalaxyImpactResponses[keyof GetJournalGalaxyImpactResponses];
+
+export type GetJournalFilesToSendAgainData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/journal/send-again';
+};
+
+export type GetJournalFilesToSendAgainResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalSendAgain;
+};
+
+export type GetJournalFilesToSendAgainResponse = GetJournalFilesToSendAgainResponses[keyof GetJournalFilesToSendAgainResponses];
+
+export type GetJournalSystemFirstsData = {
+    body?: never;
+    path: {
+        /**
+         * System Id64
+         */
+        system_id64: string;
+    };
+    query?: never;
+    url: '/api/v1/journal/systems/{system_id64}/firsts';
+};
+
+export type GetJournalSystemFirstsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJournalSystemFirstsError = GetJournalSystemFirstsErrors[keyof GetJournalSystemFirstsErrors];
+
+export type GetJournalSystemFirstsResponses = {
+    /**
+     * Successful Response
+     */
+    200: JournalSystemFirsts;
+};
+
+export type GetJournalSystemFirstsResponse = GetJournalSystemFirstsResponses[keyof GetJournalSystemFirstsResponses];
 
 export type GetV3JournalTravelHeatmapData = {
     body?: never;

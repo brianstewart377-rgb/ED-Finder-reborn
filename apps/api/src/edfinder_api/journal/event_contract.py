@@ -11,6 +11,12 @@ client parser attaches them from the rolling Fileheader/LoadGame state.
 
 from __future__ import annotations
 
+# The reader that keeps every field listed below: JOURNAL_PARSER_VERSION in
+# journalParser.ts, and the two must be the same. Raise both whenever a field
+# is added. A file the site holds from any other reader then counts as one
+# worth sending again (journal/send_again.py), until it has been.
+JOURNAL_READER = 'journal-import-worker-v4'
+
 JOURNAL_EVENT_ALLOWLIST: frozenset[str] = frozenset({
     'ApproachBody', 'CarrierJump', 'CodexEntry', 'Commander', 'Died',
     'Disembark', 'Docked', 'Embark', 'Fileheader', 'FSDJump', 'FSDTarget',
@@ -29,14 +35,14 @@ _PARSER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     'ApproachBody': ('StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName'),
     'CarrierJump': (
         'StarSystem', 'SystemAddress', 'StarPos', 'Body', 'BodyID', 'BodyType',
-        'Docked',
+        'Docked', 'StationName', 'MarketID',
     ),
     'CodexEntry': (
         'EntryID', 'Name', 'Name_Localised', 'SubCategory',
         'SubCategory_Localised', 'Category', 'Category_Localised', 'Region',
         'System', 'SystemName', 'StarSystem', 'SystemAddress', 'BodyID',
         'NearestDestination', 'NearestDestination_Localised', 'Latitude',
-        'Longitude', 'Traits',
+        'Longitude', 'Traits', 'IsNewEntry',
     ),
     'Commander': ('Name', 'FID'),
     'Died': ('KillerName', 'KillerShip', 'KillerRank', 'Killers'),
@@ -99,17 +105,19 @@ _PARSER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
         'AtmosphereComposition', 'Volcanism', 'MassEM', 'SurfaceGravity',
         'SurfacePressure', 'Landable', 'Materials', 'Composition',
         'ReserveLevel', 'TerraformState', 'WasDiscovered', 'WasMapped',
+        # Missing from older lines, and then not known: never read as "no".
+        'WasFootfalled', 'TidalLock',
     ),
     'ScanOrganic': (
         'ScanType', 'Genus', 'Genus_Localised', 'Species', 'Species_Localised',
         'Variant', 'Variant_Localised', 'StarSystem', 'SystemName',
-        'SystemAddress', 'Body', 'BodyID', 'BodyName',
+        'SystemAddress', 'Body', 'BodyID', 'BodyName', 'WasLogged',
     ),
     'Screenshot': (
         'Filename', 'Width', 'Height', 'System', 'SystemAddress', 'Body',
         'BodyID', 'Latitude', 'Longitude', 'Altitude', 'Heading',
     ),
-    'SellExplorationData': ('Systems', 'Discovered', 'BaseValue', 'Bonus'),
+    'SellExplorationData': ('Systems', 'Discovered', 'BaseValue', 'Bonus', 'TotalEarnings'),
     'SellOrganicData': ('MarketID', 'BioData'),
     'Touchdown': (
         'StarSystem', 'SystemAddress', 'Body', 'BodyID', 'BodyName', 'Latitude',

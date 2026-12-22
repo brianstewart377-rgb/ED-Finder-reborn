@@ -20,6 +20,9 @@ export const queryKeys = {
   auth: () => [...queryKeys.all, 'auth'] as const,
   galaxyImpact: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'galaxy-impact'] as const,
+  /** Who was at each body of a system first, by the account's journals. */
+  journalFirsts: (accountId: string, id64: Id64) =>
+    [...queryKeys.auth(), accountId, 'journal-firsts', id64] as const,
   health: () => [...queryKeys.all, 'health'] as const,
   system: (id64: Id64) => [...queryKeys.all, 'system', id64] as const,
   /**
