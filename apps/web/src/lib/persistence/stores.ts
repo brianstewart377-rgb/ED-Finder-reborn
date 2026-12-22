@@ -7,6 +7,7 @@ import {
   densityCodec,
   planChartsCodec,
   commanderShownCodec,
+  mapPanelCodec,
   planFavouritesCodec,
   planCopiesCodec,
   planTilingCodec,
@@ -225,6 +226,12 @@ export const commanderShown = createPersistedStore({
   initial: () => 'all',
   codec: commanderShownCodec,
   crossTab: CROSS_TAB,
+});
+/** What the member opened and shut in the Map page's panel. */
+export const mapPanel = createPersistedStore<Record<string, boolean>>({
+  key: PERSISTENCE_KEYS.mapPanel,
+  initial: () => ({}),
+  codec: mapPanelCodec,
 });
 export const adminToken = createPersistedStore({
   key: PERSISTENCE_KEYS.adminToken,

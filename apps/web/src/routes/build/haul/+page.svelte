@@ -28,5 +28,10 @@
   <BuildSwitch on="haul" system={isId64(system) ? system : null} />
 {/snippet}
 <main class="product-page">
-  <HaulBoard {system} {switches} onpick={follow} />
+  <HaulBoard
+    {system}
+    buy={page.url.searchParams.get('buy')}
+    {switches}
+    onpick={follow}
+  />
 </main>

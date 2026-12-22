@@ -11,7 +11,13 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { ArrowLeft, Layers, PanelLeftClose, Route } from '@lucide/svelte';
+  import {
+    ArrowLeft,
+    Layers,
+    PanelLeftClose,
+    Route,
+    ShoppingCart,
+  } from '@lucide/svelte';
   import { SOL_ID64, type AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
@@ -27,6 +33,11 @@
     keptResults,
     mapOpened,
   } from '$lib/features/explore/kept-results';
+  import {
+    forgetStations,
+    keptStations,
+    takeHandedOver,
+  } from '$lib/features/haul/kept-stations';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
@@ -62,19 +73,31 @@
     OPENING_DISTANCE_LY,
     type MapSystem,
   } from '$lib/galaxy-map/map-content';
-  import { COLONIES_LIMITS, colonyNote } from '$lib/galaxy-map/my-systems';
+  import {
+    COLONIES_LIMITS,
+    colonyNote,
+    type Bookmark,
+  } from '$lib/galaxy-map/my-systems';
+  import {
+    howMany,
+    placeToBuyAt,
+    stopsOf,
+    systemsToSee,
+  } from '$lib/galaxy-map/where-to-buy';
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
+  import { mapPanel } from '$lib/persistence/stores';
   import { createBeenHere } from './been-here.svelte';
   import { createChosenSystem } from './chosen-system.svelte';
   import FlightLog from './FlightLog.svelte';
   import { createFlightLog } from './flight-log.svelte';
-  import { leftToBrowser, mapHref } from './map-href';
+  import { leftToBrowser, mapHref, whereToBuyHref } from './map-href';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
   import { createMyCarriers } from './my-carriers.svelte';
   import { createMyColonies } from './my-colonies.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
   import { createTrips } from './trips.svelte';
+  import WhereToBuyList from './WhereToBuyList.svelte';
 
   /** Must match the phone breakpoint in this component's styles. */
   const PHONE = '(max-width: 900px)';
@@ -84,13 +107,30 @@
   const layerPreferences = createMapLayerPreferences();
   // Before anything is asked for: a layer that was left off asks for nothing.
   layerPreferences.hydrate();
+  mapPanel.hydrate();
+  // Haul's answer was sent here just now: its layer is on, and open.
+  const handed = keptStations();
+  if (takeHandedOver() && handed) {
+    if (!layerPreferences.read().value.buying)
+      layerPreferences.set({ ...layerPreferences.read().value, buying: true });
+    mapPanel.set({
+      ...mapPanel.read().value,
+      'group:search': true,
+      'layer:buying': true,
+    });
+  }
   const on = $derived($layerPreferences.value);
 
   let galaxyMap = $state<ReturnType<typeof GalaxyMap>>();
   let phase = $state<'starting' | 'ready' | 'failed'>('starting');
   let typed = $state('');
   // On a phone the panel would cover the map, so there it opens when asked.
-  let panelOpen = $state(!onPhone());
+  // It also opens when what was asked for is not there, to say so.
+  let panelOpen = $state(
+    !onPhone() ||
+      (page.url.searchParams.has('buy') &&
+        handed?.search !== page.url.searchParams.get('buy')),
+  );
   let showPanel = $state<HTMLButtonElement>();
   let showLog = $state<HTMLButtonElement>();
   let hidePanel = $state<HTMLButtonElement>();
@@ -138,8 +178,33 @@
     if (whose && whose !== untrack(() => flightLog.commander))
       flightLog.choose(whose);
   });
-  /** The system the map was on when the log was opened, to go back to. */
-  let beforeLog: Id64 | null = null;
+  /** What the map was on when the log was opened, to go back to. */
+  let beforeLog: { id: Id64 | null; buy: string | null } = {
+    id: null,
+    buy: null,
+  };
+  /** The search of Haul's that the address has, when it was opened from one. */
+  const buy = $derived(page.url.searchParams.get('buy'));
+  /** Only for the account that asked. */
+  const whoAsked = $derived($auth.user?.account_id ?? null);
+  const buying = $derived(
+    handed && handed.account === whoAsked ? handed.buying : null,
+  );
+  const haulHref = $derived(
+    handed && buying
+      ? whereToBuyHref(handed.search, buying.build?.id64)
+      : buy !== null
+        ? whereToBuyHref(buy)
+        : null,
+  );
+  /** The address has an answer that this tab no longer holds. */
+  const buyingGone = $derived(
+    buy !== null && !$auth.loading && (!buying || handed?.search !== buy),
+  );
+  // Somebody else has signed in: it goes from the tab as well.
+  $effect(() => {
+    if (handed && whoAsked && whoAsked !== handed.account) forgetStations();
+  });
   /** Systems picked on this page: where they are is already known. */
   let met = $state.raw<readonly MapSystem[]>(
     [askedForOnMap()].filter((one) => one !== null),
@@ -175,6 +240,26 @@
       : null,
   );
 
+  /** Asked for already, for the card's mark. */
+  const bookmarks = $derived(
+    on.bookmarks && myNotes.state === 'ready'
+      ? myNotes.notes.map((one): Bookmark => {
+          const name = one.system_name ?? `System ${one.system_id64}`;
+          return {
+            id64: one.system_id64,
+            name,
+            place: chosenFromFind({
+              id64: one.system_id64,
+              name,
+              coords: one.place,
+            }),
+            bookmarked: one.bookmarked,
+            note: one.note,
+          };
+        })
+      : null,
+  );
+
   /** What the layers draw from: a new layer's data goes in here. */
   const mapData = $derived<MapData>({
     results: kept,
@@ -184,7 +269,48 @@
     carriers: myCarriers.carriers,
     planned: myColonies.planned,
     been: beenHere.here,
+    bookmarks,
+    buying,
   });
+  /** The layers that are on and cannot show anything, or not all they should:
+   *  each says why, whatever is folded away. */
+  const trouble = $derived.by((): ReadonlySet<MapLayerId> => {
+    const none = (list: readonly unknown[] | null) => !list?.length;
+    const colonies =
+      myColonies.state === 'error' ||
+      (myColonies.state === 'ready' &&
+        (none(mapData.colonies) || !myColonies.claimsKnown));
+    const says: Record<MapLayerId, boolean> = {
+      buying: false,
+      results: false,
+      colonies,
+      planned:
+        myColonies.state === 'error'
+          ? !on.colonies
+          : myColonies.state === 'ready' && none(mapData.planned),
+      carriers: myCarriers.state !== 'loading' && none(mapData.carriers),
+      bookmarks: myNotes.state !== 'loading' && none(bookmarks),
+      been:
+        beenHere.state === 'error' ||
+        beenHere.state === 'nothing' ||
+        beenHere.here?.been.size === 0,
+      journeys: !['checking', 'loading', 'off', 'ready'].includes(
+        myJourneys.state,
+      ),
+      stars: showing?.starsState === 'failed',
+    };
+    return new Set(
+      (Object.keys(says) as MapLayerId[]).filter(
+        (one) =>
+          (on[one] && says[one]) ||
+          // Not about the stars alone: the page has nowhere else to say it.
+          (one === 'stars' && (phase === 'failed' || chosenSystem.nowhere)),
+      ),
+    );
+  });
+  const noPlace = $derived(
+    mapData.bookmarks?.filter((one) => one.place === null) ?? [],
+  );
   const nowhere = $derived(
     mapData.colonies?.filter((colony) => colony.place === null) ?? [],
   );
@@ -209,6 +335,16 @@
     if (!kept || !on.results) return null;
     return aimAtAll(`results${kept.search}`, kept.systems);
   });
+  /** All the stops, and what they are for. */
+  const buyingAim = $derived<MapAim | null>(
+    buying && on.buying
+      ? aimAtAll(
+          `buy ${buying.searchedAt}`,
+          systemsToSee(buying),
+          onPhone() ? 1.6 : 1,
+        )
+      : null,
+  );
   const aim = $derived<MapAim | null>(
     chosen
       ? {
@@ -220,7 +356,9 @@
       : id !== null
         ? null
         : !logOpen
-          ? resultsAim
+          ? buy !== null
+            ? buyingAim
+            : resultsAim
           : flightLog.flown
             ? aimAtAll(
                 flightAimKey(flightLog.flown.day),
@@ -244,7 +382,9 @@
         ? tripAimKey(tripOpen)
         : loggedDay
           ? flightAimKey(loggedDay)
-          : (resultsAim?.key ?? null)),
+          : buy !== null
+            ? handed && `buy ${handed.buying.searchedAt}`
+            : (resultsAim?.key ?? null)),
   );
 
   // Where the map cannot start (or has not yet), the chosen system still has
@@ -273,7 +413,7 @@
       ...(flown ? [flown] : []),
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
         const said = on[layer.id] ? layer.tells(mapData, that) : null;
-        return said ? [said] : [];
+        return said ? [said].flat() : [];
       }),
     ];
   });
@@ -285,8 +425,14 @@
       return flightLog.open
         ? `Flight log · ${dayInWords(flightLog.open, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
         : 'Flight log';
+    const stops = buying && on.buying ? stopsOf(buying).length : 0;
     const words = [
       ...(chosen ? [`Around ${chosen.name}`] : []),
+      ...(buying && on.buying
+        ? [
+            `Where to buy${buying.build ? ` for ${buying.build.name}` : ''}${stops ? `, ${howMany(stops, 'stop', 'stops')}` : ''}`,
+          ]
+        : []),
       ...(kept?.systems.length
         ? [
             `${kept.systems.length} ${kept.systems.length === 1 ? 'system' : 'systems'} from Find`,
@@ -296,8 +442,12 @@
     return words.join(' · ') || 'The whole galaxy, with your own systems on it';
   });
   /** Where a distance is told from: the search's system, the chosen one, Sol. */
+  const buyingFrom = $derived(
+    buying?.from && on.buying ? placeToBuyAt(buying, buying.from) : null,
+  );
   const measuredFrom = $derived(
     [
+      ...(buyingFrom ? [buyingFrom] : []),
       ...(kept?.anchor && on.results ? [kept.anchor] : []),
       ...(chosen ? [chosen] : []),
       SOL,
@@ -369,13 +519,13 @@
   function turnTo(view: 'layers' | 'log'): void {
     const log = view === 'log';
     if (log === logOpen) return;
-    const system = log ? null : (id ?? beforeLog);
-    if (log) beforeLog = id;
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(mapHref(system, log ? 'latest' : null), {
-      keepFocus: true,
-      noScroll: true,
-    });
+    if (log) beforeLog = { id, buy };
+    const { id: system, buy: search } = beforeLog;
+    void goto(
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+      log ? mapHref(null, 'latest') : mapHref(id ?? system, null, search),
+      { keepFocus: true, noScroll: true },
+    );
   }
 
   /** Another day or trip takes the place of this one: Back leaves the log. */
@@ -389,15 +539,19 @@
     });
   }
 
-  /** All of Find's results, or the whole of the log's day or trip. */
-  function showAll(): void {
+  /** All of Find's results, or the whole of the log's day or trip; or all the
+   *  stops, for a search of Haul's. */
+  function showAll(search: string | null = null): void {
     if (onPhone()) panelOpen = false;
-    if (id === null) {
+    if (id === null && buy === search) {
       galaxyMap?.centre();
       return;
     }
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
-    void goto(mapHref(null, loggedDay), { keepFocus: true, noScroll: true });
+    void goto(mapHref(null, loggedDay, search), {
+      keepFocus: true,
+      noScroll: true,
+    });
   }
 
   async function togglePanel(open: boolean): Promise<void> {
@@ -435,6 +589,13 @@
   />
 </svelte:head>
 
+{#snippet backToBuying()}
+  <Key kind="main" href={haulHref!} data-back-to-buying>
+    {#snippet icon()}<ShoppingCart aria-hidden="true" size={17} />{/snippet}
+    Back to Where to buy
+  </Key>
+{/snippet}
+
 {#snippet back()}
   <Key
     kind="main"
@@ -450,7 +611,11 @@
 <WorkspaceHeader />
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <main class="map-page" onkeydown={keydown}>
-  <PageHeader title="Map" {facts} actions={kept ? back : undefined} />
+  <PageHeader
+    title="Map"
+    {facts}
+    actions={buy !== null && haulHref ? backToBuying : kept ? back : undefined}
+  />
   <div
     class="map-stage"
     class:panel-hidden={!panelOpen}
@@ -492,7 +657,7 @@
           {picked}
           ongo={goInLog}
           onpick={pickFromList}
-          onwhole={phase === 'ready' ? showAll : undefined}
+          onwhole={phase === 'ready' ? () => showAll() : undefined}
         />
       {:else}
         <section aria-labelledby="map-go-title">
@@ -515,13 +680,22 @@
                 }}>Centre on {chosen.name}</button
               >
             {/if}
+            {#if buyingAim}
+              <button
+                type="button"
+                class="quiet-button"
+                data-map-camera="stops"
+                disabled={phase !== 'ready'}
+                onclick={() => showAll(handed!.search)}>All stops</button
+              >
+            {/if}
             {#if resultsAim}
               <button
                 type="button"
                 class="quiet-button"
                 data-map-camera="results"
                 disabled={phase !== 'ready'}
-                onclick={showAll}>All results</button
+                onclick={() => showAll()}>All results</button
               >
             {/if}
             <button
@@ -536,6 +710,14 @@
             >
           </div>
         </section>
+
+        {#if buyingGone}
+          <p class="layer-status take-care" role="status" data-buying-gone>
+            The stations from Haul are no longer kept in this tab.
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- whereToBuyHref resolves it -->
+            <a href={haulHref}>Open Where to buy</a> and press Show on map again.
+          </p>
+        {/if}
 
         {#snippet retry(again: () => unknown)}
           · <button type="button" onclick={() => again()}>Retry</button>
@@ -599,6 +781,43 @@
                         >{colonyNote(colony)} · not on the map: we do not know where
                         it is</span
                       >
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            {/if}
+          {:else if layer === 'buying'}
+            {#if on.buying && buying && haulHref}
+              <WhereToBuyList
+                {buying}
+                {haulHref}
+                {picked}
+                onpick={pickFromList}
+              />
+            {/if}
+          {:else if layer === 'bookmarks'}
+            {#if on.bookmarks}
+              <p class="layer-status" role="status" data-map-status="bookmarks">
+                {#if myNotes.state === 'error'}
+                  Could not be read just now
+                  {@render retry(myNotes.retry)}
+                {:else if myNotes.state === 'not-ready'}
+                  Not ready on this site yet
+                {:else if myNotes.state === 'loading'}
+                  Reading your bookmarks…
+                {:else if !bookmarks?.length}
+                  None yet. Press Bookmark on a system’s page.
+                {/if}
+              </p>
+              {#if noPlace.length}
+                <ul
+                  class="nowhere"
+                  aria-label="Bookmarks that are not on the map"
+                >
+                  {#each noPlace as one (one.id64)}
+                    <li>
+                      {one.name}<CopyText text={one.name} />
+                      <span>Not on the map: we do not know where it is</span>
                     </li>
                   {/each}
                 </ul>
@@ -750,6 +969,7 @@
           {hidden}
           signedIn={$auth.authenticated}
           {signedOutHint}
+          {trouble}
           {status}
           onswitch={switchLayer}
           onhide={hideGroup}
@@ -932,10 +1152,14 @@
     line-height: 1.45;
   }
   .signed-out {
-    margin-bottom: 0.75rem;
+    padding: 0 0.75rem 0.6rem;
   }
   .take-care {
     color: var(--warn);
+  }
+  /* None of the panel's parts gives way: the panel scrolls. */
+  .map-tools > :global(*) {
+    flex: none;
   }
   .nowhere {
     margin: 0.3rem 0 0;

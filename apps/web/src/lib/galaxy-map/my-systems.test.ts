@@ -38,6 +38,8 @@ const NOTHING: MapData = {
   carriers: null,
   planned: null,
   been: null,
+  bookmarks: null,
+  buying: null,
 };
 const layer = (id: string): MapLayer =>
   MAP_LAYERS.find((one) => one.id === id)!;

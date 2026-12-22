@@ -619,6 +619,12 @@ class HaulSellersAnswer(BaseModel):
     elsewhere: list[HaulElsewhere] = []
     # Up to 60 stations: the ones with the most matches first (or the cheapest of those, when asked).
     stations: list[HaulStation]
+    # The system of the build, or of the newest of the builds counted; empty when it is not known.
+    system_id64: Optional[str] = None
+    # Where each system of the answer is, by its number, so that the map can show the stations without
+    # asking again: the stations' own, the build's, and the one distances are measured from. A system the
+    # galaxy data does not have is left out.
+    places: dict[str, SystemPlace] = Field(default_factory=dict)
 
 
 def _offer(offer: sellers.Offer, old: bool, names: dict[int, str]) -> HaulOffer:
@@ -679,6 +685,11 @@ async def sellers_answer(request: Request, pool: asyncpg.Pool, ask: SellersAsk, 
                                        max_arrival_ls=ask.arrival, near_id64=near_id64, counted=counted)
         except sellers.NoSuchBuild:
             raise HTTPException(404, "No unfinished build of yours at that site") from None
+    return sellers_said(found)
+
+
+def sellers_said(found: sellers.Sellers) -> HaulSellersAnswer:
+    """What was found, as the address says it."""
     names = found.system_names
     return HaulSellersAnswer(
         market_id=found.market_id, system_name=found.system_name, radius_ly=found.radius_ly, pad=found.pad,
@@ -711,7 +722,9 @@ async def sellers_answer(request: Request, pool: asyncpg.Pool, ask: SellersAsk, 
                                                      supply=good.supply, to_buy=good.to_buy, enough=good.enough,
                                                      tonnes=good.tonnes)
                                      for good in station.goods])
-                  for station in found.stations])
+                  for station in found.stations],
+        system_id64=None if found.system_id64 is None else str(found.system_id64),
+        places={str(id64): SystemPlace(x=x, y=y, z=z) for id64, (x, y, z) in found.places.items()})
 
 
 @router.get("/builds/{market_id}/sellers", response_model=HaulSellersAnswer, operation_id="getHaulSellers")

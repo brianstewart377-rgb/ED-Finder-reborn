@@ -37,6 +37,7 @@ import copy
 import csv
 import json
 import math
+import os
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -277,6 +278,74 @@ def test_a_market_over_30_days_old_is_marked_old():
 
 
 # -- the address, on the test database ----------------------------------------------------------
+
+
+# -- the answer the web tests and journeys show on the map ---------------------------------------
+
+FIXTURES = Path(__file__).resolve().parents[1] / "apps/web/cypress/fixtures/journeys/haul"
+STORY = FIXTURES / "where-to-buy.json"
+# When the story's search was made: some of the real markets are fresh then, and some are old.
+ASKED = datetime(2026, 9, 20, 12, 0, tzinfo=timezone.utc)
+
+
+def the_story() -> dict:
+    """What the site's own code answers for the first build of the journeys' haul.json, looked for
+    around Sol (the "Search near" box) within 50 and within 150 ly: the real stations and places."""
+    os.environ.setdefault("CORS_ORIGINS", "https://haul-sellers-test.invalid")
+    from routers.haul import sellers_said
+    build = json.loads((FIXTURES / "haul.json").read_text(encoding="utf-8"))["builds"][0]
+    wanted = [good for good in build["needs"]["goods"] if good["to_buy"] > 0]
+    to_buy = {good["symbol"]: good["to_buy"] for good in wanted}
+    names = {good["symbol"]: good["name"] for good in wanted}
+    sol, site = record_of(SOL), record_of(int(build["system_id64"]))
+    told = {}
+    for reach in (50, 150):
+        offers = [offer for offer in offers_near(position(sol), reach, "L") if offer.symbol in to_buy]
+        goods = []
+        for symbol, tonnes in to_buy.items():
+            best = sellers.ranked([offer for offer in offers if offer.symbol == symbol], tonnes, False)
+            goods.append(sellers.GoodSellers(symbol, names[symbol], tonnes, [
+                sellers.Seller(offer, offer.supply >= tonnes, sellers.is_old(offer.market_updated_at, ASKED))
+                for offer in best[:sellers.PER_GOOD]]))
+        stops, left = sellers.fewest_stops(offers, to_buy, names, ASKED)
+        elsewhere = sellers.elsewhere_in_reach(left, offers, stops, reach, False, ASKED)
+        for wider in sellers.FURTHER:
+            for one in elsewhere:
+                if wider > reach and not one.sellers:
+                    sellers.further_afield(one, offers_near(position(sol), wider, "L"), reach, wider, False, ASKED)
+        rows = [{"market_id": offer.market_id, "station_name": offer.station_name,
+                 "station_type": offer.station_type, "system_id64": offer.system_id64, "ly": offer.distance_ly,
+                 "distance_to_arrival_ls": offer.distance_to_arrival_ls, "largest_pad": offer.largest_pad,
+                 "market_updated_at": offer.market_updated_at, "symbol": offer.symbol, "buy_price": offer.price,
+                 "supply": offer.supply, "to_buy": to_buy[offer.symbol]} for offer in offers]
+        stations = sellers.stations_of(rows, names, ASKED, False)
+        shown = {SOL, site["id64"]} | {row["system_id64"] for row in rows} | {
+            seller.offer.system_id64 for one in elsewhere for seller in one.sellers}
+        found = sellers.Sellers(
+            build["market_id"], build["system_name"], reach, "L", False, False, False, False, None, SOL, "Sol",
+            ASKED - timedelta(hours=10), True, goods, stops, left, stations,
+            {id64: record_of(id64)["name"] for id64 in shown}, elsewhere, site["id64"],
+            {id64: position(record_of(id64)) for id64 in shown})
+        told["within_%d" % reach] = sellers_said(found).model_dump(mode="json")
+    return told
+
+
+def test_the_maps_story_is_what_the_site_answers():
+    """apps/web's where-to-buy.json is the code's own answer. After a change to the answer, write it again:
+    python3 -c "from tests.test_haul_sellers import *; import json; STORY.write_text(json.dumps(the_story(), indent=1))"
+    """
+    # Compared without printing a name.
+    same = json.loads(STORY.read_text(encoding="utf-8")) == the_story()
+    assert same
+
+
+def test_every_system_of_the_answer_has_its_place():
+    for answer in the_story().values():
+        stations = [stop["station"] for stop in answer["stops"]] + [row["station"] for row in answer["stations"]] + [
+            seller["station"] for one in answer["goods"] + answer["elsewhere"] for seller in one["sellers"]]
+        assert stations
+        assert {station["system_id64"] for station in stations} | {
+            answer["system_id64"], answer["near_id64"]} == set(answer["places"])
 
 
 @pytest.fixture
@@ -730,6 +799,12 @@ def test_distances_from_another_system_when_named(markets):
     found = sellers_of(answer)
     assert found == expected_sellers(site, first, "L", 50, centre=SOL)
     assert found != expected_sellers(site, first, "L", 50)
+    # Where everything is comes with it, for the map: the build, the system named, and every station's.
+    shown = {seller["station"]["system_id64"] for good in answer["goods"] for seller in good["sellers"]}
+    assert answer["system_id64"] == str(SITE_SYSTEM)
+    assert {str(SITE_SYSTEM), str(SOL)} | shown <= set(answer["places"])
+    for id64, place in answer["places"].items():
+        assert (place["x"], place["y"], place["z"]) == pytest.approx(position(record_of(int(id64))))
 
 
 def test_surface_ports_can_be_left_out(markets):

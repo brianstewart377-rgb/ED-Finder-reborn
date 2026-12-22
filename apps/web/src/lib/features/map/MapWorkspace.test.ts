@@ -20,6 +20,11 @@ import {
 } from '$lib/features/explore/economy-fixtures';
 import { forgetKeptResults } from '$lib/features/explore/kept-results';
 import {
+  forgetStations,
+  keepStations,
+  reloadStations,
+} from '$lib/features/haul/kept-stations';
+import {
   failNextMap,
   FAKE_HOME,
   fakeMaps,
@@ -27,11 +32,18 @@ import {
   type FakeMap,
 } from '$lib/galaxy-map/fake-almanac';
 import solBox from '$lib/galaxy-map/fixtures/map-systems-sol-box.json';
-import { MAP_LAYERS, MAP_LOOKS } from '$lib/galaxy-map/layers';
+import {
+  MAP_LAYER_GROUPS,
+  MAP_LAYERS,
+  MAP_LOOKS,
+  type MapLayer,
+} from '$lib/galaxy-map/layers';
+import { whereToBuyFrom } from '$lib/galaxy-map/where-to-buy';
 import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { emptyPlan, plannerToRecord } from '$lib/features/plan/model';
 import { colonyProjects } from '$lib/persistence/stores';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
 import FindAndMapTestHost from './FindAndMapTestHost.svelte';
 
 // Find and the Map tab together, as the site runs them: the real pages, one
@@ -191,6 +203,10 @@ async function signOut(): Promise<void> {
 const card = (name: string) => screen.findByRole('region', { name });
 const tools = () => document.getElementById('map-tools')!;
 const layer = (name: string) => screen.getByRole('switch', { name });
+/** The arrow before a layer's name, which opens the rest of it. */
+const detailsOf = (name: string) =>
+  screen.getByRole('button', { name: `Details of ${name}` });
+const group = (name: RegExp) => screen.getByRole('button', { name });
 const address = () => `${mockedPage.url.pathname}${mockedPage.url.search}`;
 const results = () => screen.findByRole('list', { name: 'System results' });
 const line = (list: HTMLElement, row: api.ExploreSystem) =>
@@ -204,6 +220,7 @@ beforeEach(() => {
   resetFakeMaps();
   forgetMapLeftAt();
   forgetKeptResults();
+  forgetStations();
   phone = false;
   vi.stubGlobal(
     'ResizeObserver',
@@ -742,10 +759,11 @@ describe('the card of a system pressed on the map', () => {
 });
 
 describe('the Layers panel', () => {
-  it('has a switch for every layer in the list, and one for each look', async () => {
+  it('has a switch for every layer in the list, group by group, and one for each look', async () => {
     await signIn();
     open('/map');
     await theMap();
+    const every: readonly MapLayer[] = MAP_LAYERS;
     expect(
       within(tools())
         .getAllByRole('switch')
@@ -753,7 +771,16 @@ describe('the Layers panel', () => {
           one.textContent!.trim(),
           one.getAttribute('aria-checked'),
         ]),
-    ).toEqual(MAP_LAYERS.map((one) => [one.name, String(one.startsOn)]));
+    ).toEqual(
+      MAP_LAYER_GROUPS.flatMap(({ id }) =>
+        every.filter((one) => one.group === id && !one.there),
+      ).map((one) => [one.name, String(one.startsOn)]),
+    );
+    // How the map looks is folded away at first, and says how much is on.
+    const galaxy = group(/^The galaxy/u);
+    expect(galaxy).toHaveTextContent('3 on');
+    expect(screen.queryByRole('checkbox', { name: 'Grid' })).toBeNull();
+    await fireEvent.click(galaxy);
     for (const look of MAP_LOOKS)
       expect(
         (screen.getByRole('checkbox', { name: look.name }) as HTMLInputElement)
@@ -761,11 +788,60 @@ describe('the Layers panel', () => {
       ).toBe(look.startsOn);
   });
 
+  it('shows one line for each layer until its details are opened, and keeps what was opened', async () => {
+    vi.mocked(api.getCatalogueViewportSystems).mockResolvedValue(SOL_BOX);
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.systemCount()).toBe(51));
+    const about = () => screen.getByText(/The shaded ball is 15 ly/u);
+    expect(about()).not.toBeVisible();
+    expect(detailsOf('Stars within 15 ly')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    // How many there are is on the line itself.
+    expect(layer('Stars within 15 ly')).toHaveTextContent('50');
+    await fireEvent.click(detailsOf('Stars within 15 ly'));
+    expect(about()).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Alpha Centauri' }),
+    ).toBeVisible();
+    await fireEvent.click(group(/^Mine/u));
+    expect(screen.queryByRole('switch', { name: 'My journeys' })).toBeNull();
+    cleanup();
+    open(`/map?system=${SOL.id64}`);
+    await theMap(1);
+    expect(about()).toBeVisible();
+    expect(screen.queryByRole('switch', { name: 'My journeys' })).toBeNull();
+    // Folding a group switches nothing off.
+    await fireEvent.click(group(/^Search/u));
+    expect(fakeMaps[1].systemCount()).toBe(51);
+  });
+
+  it('never folds away a layer that has something wrong', async () => {
+    aMember();
+    vi.mocked(api.getHaulColonies).mockRejectedValue(new Error('offline'));
+    open('/map');
+    await theMap();
+    await screen.findByText(/Could not be read just now/u);
+    expect(screen.getByText(/Could not be read just now/u)).toBeVisible();
+    expect(screen.getByText(/The systems you have claimed/u)).not.toBeVisible();
+    await fireEvent.click(group(/^Mine/u));
+    // The rest of the group is folded away; this is not.
+    expect(screen.getByText(/Could not be read just now/u)).toBeVisible();
+    expect(layer('My colonies')).toBeVisible();
+    expect(screen.queryByRole('switch', { name: 'Planned too' })).toBeNull();
+    // It is not said of a layer that is switched off.
+    await fireEvent.click(layer('My colonies'));
+    expect(screen.queryByRole('switch', { name: 'My colonies' })).toBeNull();
+  });
+
   it('opens with the choices as they were left', async () => {
     open('/map');
     await theMap();
     await fireEvent.click(layer('My journeys'));
     await fireEvent.click(layer('Stars within 15 ly'));
+    await fireEvent.click(group(/^The galaxy/u));
     await fireEvent.click(screen.getByRole('checkbox', { name: 'Grid' }));
     cleanup();
     open(`/map?system=${SOL.id64}`);
@@ -787,6 +863,7 @@ describe('the Layers panel', () => {
     open(`/map?system=${SOL.id64}`);
     const map = await theMap();
     await waitFor(() => expect(map.systemCount()).toBe(51));
+    await fireEvent.click(detailsOf('Stars within 15 ly'));
     const dwarfs = screen.getByRole('checkbox', { name: /^M class star \(/ });
     await fireEvent.click(dwarfs);
     expect(map.isCategoryVisible('M class star')).toBe(false);
@@ -1300,6 +1377,9 @@ describe('My carriers on the map', () => {
     );
     open('/map');
     const map = await theMap();
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Details of My carriers' }),
+    );
     const left = await screen.findByRole('list', {
       name: 'Carriers that are not on the map',
     });
@@ -1405,6 +1485,8 @@ describe('My colonies on the map', () => {
       '1 system · 2 being built · 12,345 t to deliver',
     );
     const [line] = listed('colonies');
+    expect(line).not.toBeVisible();
+    await fireEvent.click(detailsOf('My colonies'));
     expect(line).toBeVisible();
     expect(line).toHaveTextContent(
       'Claimed 14 Nov 2026 · 2 being built · 1 finished · 12,345 t to deliver',
@@ -1457,6 +1539,9 @@ describe('My colonies on the map', () => {
     );
     open('/map');
     const map = await theMap();
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Details of My colonies' }),
+    );
     const list = await screen.findByRole('list', {
       name: 'Colonies that are not on the map',
     });
@@ -1513,6 +1598,7 @@ describe('My colonies on the map', () => {
     expect(listed('colonies')[0]).toHaveTextContent(
       'Test One · Claimed 14 Nov 2026',
     );
+    await fireEvent.click(detailsOf('My colonies'));
     const pick = (name: string) =>
       fireEvent.click(within(tools()).getByRole('button', { name }));
     await pick('Test One');
@@ -1620,6 +1706,266 @@ describe('My colonies on the map', () => {
   });
 });
 
+describe('Where to buy on the map', () => {
+  // The site's own answers for a real depot list among real stations
+  // (tests/test_haul_sellers.py). Around Sol: four stops in three systems.
+  const FAR = told.within_150 as api.HaulSellersAnswer;
+  const SITE = String(FAR.market_id);
+  const hand = ({
+    ago = 0,
+    changed = false,
+    account = 'account-a',
+    answer = FAR,
+  } = {}) =>
+    keepStations(
+      account,
+      FAR.market_id!,
+      whereToBuyFrom(
+        answer,
+        new Date(Date.now() - ago).toISOString(),
+        changed,
+      )!,
+    );
+  const HAUL = `/build/haul?system=${FAR.system_id64}&buy=${SITE}`;
+  const DAY = 86_400_000;
+  const stops = () => screen.getByRole('list', { name: 'Fewest stops' });
+  const stop = (at: number) =>
+    document.querySelector<HTMLElement>(`[data-buying-stop="${at}"]`)!;
+
+  it('opens on the numbered stops, with what to buy at each, and asks the site for nothing', async () => {
+    aMember();
+    hand();
+    open(`/map?buy=${SITE}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn('Stops')).toHaveLength(3));
+    expect(map.namesIn('The build')).toEqual([FAR.system_name]);
+    expect(map.namesIn('Other stations').length).toBeGreaterThan(1);
+    // All the stops, and Sol, in one view.
+    expect(map.flights).toHaveLength(1);
+    expect(map.flights[0].target.distance).toBeGreaterThan(100);
+    expect(stops()).toBeVisible();
+    expect(within(stops()).getAllByText(/Market .+ old/u)).toHaveLength(4);
+    FAR.stops.forEach(({ goods }, at) => {
+      for (const good of goods)
+        expect(stop(at + 1)).toHaveTextContent(
+          `${good.name} ${good.tonnes.toLocaleString()} t`,
+        );
+      expect(stop(at + 1)).toHaveTextContent('large pad');
+    });
+    expect(
+      screen.getByRole('link', { name: 'Back to Where to buy' }),
+    ).toHaveAttribute('href', HAUL);
+    expect(document.querySelector('[data-buying-old]')).toBeNull();
+    expect((await axe.run(tools())).violations).toEqual([]);
+
+    const [third] = [FAR.stops[2].station];
+    await fireEvent.click(
+      stop(3).querySelector<HTMLElement>('[data-map-pick]')!,
+    );
+    expect(map.getSelection()?.id64).toBe(third.system_id64);
+    const shown = await card(third.system_name!);
+    expect(shown).toHaveTextContent('Stop 3:');
+    expect(shown).toHaveTextContent('Fruit and Vegetables 51 t');
+    expect(shown).toHaveTextContent(/ ly from Sol/u);
+    expect(address()).toBe(`/map?buy=${SITE}`);
+    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
+  });
+
+  it('is on when it comes from Haul, though it was left off, and stays off after that', async () => {
+    aMember();
+    hand();
+    open('/map');
+    await theMap();
+    await screen.findByRole('switch', { name: 'Where to buy' });
+    await fireEvent.click(layer('Where to buy'));
+    cleanup();
+    open('/map');
+    const second = await theMap(1);
+    await screen.findByRole('switch', { name: 'Where to buy' });
+    expect(layer('Where to buy')).toHaveAttribute('aria-checked', 'false');
+    expect(second.namesIn('Stops')).toEqual([]);
+    cleanup();
+    hand();
+    open(`/map?buy=${SITE}`);
+    const third = await theMap(2);
+    await waitFor(() => expect(third.namesIn('Stops')).toHaveLength(3));
+  });
+
+  it('is there after a reload, and while another system is looked at, and goes back to all the stops', async () => {
+    aMember();
+    hand();
+    reloadStations();
+    open(`/map?system=${SOL.id64}`);
+    const map = await theMap();
+    await waitFor(() => expect(map.namesIn('Stops')).toHaveLength(3));
+    await fireEvent.click(screen.getByRole('button', { name: 'All stops' }));
+    expect(address()).toBe(`/map?buy=${SITE}`);
+    await waitFor(() =>
+      expect(map.flights.at(-1)!.target.distance).toBeGreaterThan(100),
+    );
+    // The flight log takes the panel's place, and gives it back.
+    await fireEvent.click(screen.getByRole('button', { name: 'Flight log' }));
+    expect(address()).toBe('/map?log=latest');
+    await fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
+    expect(address()).toBe(`/map?buy=${SITE}`);
+  });
+
+  it.each([
+    ['a night has passed', { ago: 2 * DAY }, 'have been read again'],
+    ['the build needs something else', { changed: true }, 'has changed'],
+  ])('says so when %s, with the way back', async (_, how, words) => {
+    aMember();
+    hand(how);
+    open(`/map?buy=${SITE}`);
+    await theMap();
+    await waitFor(() =>
+      expect(document.querySelector('[data-buying-old]')).toHaveTextContent(
+        words,
+      ),
+    );
+    expect(
+      screen.getByRole('link', { name: 'Search again in Haul' }),
+    ).toHaveAttribute('href', HAUL);
+  });
+
+  it.each([false, true])(
+    'says when the answer is gone, on a phone: %s, and has no layer then',
+    async (onPhone) => {
+      phone = onPhone;
+      aMember();
+      open('/map?buy=together');
+      await theMap();
+      const gone = await screen.findByText(/no longer kept in this tab/u);
+      expect(gone).toBeVisible();
+      expect(
+        screen.getByRole('link', { name: 'Open Where to buy' }),
+      ).toHaveAttribute('href', '/build/haul?buy=together');
+      expect(screen.queryByRole('switch', { name: 'Where to buy' })).toBeNull();
+      expect((await axe.run(tools())).violations).toEqual([]);
+    },
+  );
+
+  it('is nobody else’s: not another account’s, and not there signed out', async () => {
+    aMember('account-b');
+    hand({ account: 'account-a' });
+    open('/map');
+    const map = await theMap();
+    await screen.findByRole('switch', { name: 'My colonies' });
+    expect(screen.queryByRole('switch', { name: 'Where to buy' })).toBeNull();
+    expect(map.namesIn('Stops')).toEqual([]);
+    await waitFor(() =>
+      expect(
+        sessionStorage.getItem('ed-finder:stations-for-map:v1'),
+      ).toBeNull(),
+    );
+    hand({ account: 'account-b' });
+    cleanup();
+    open('/map');
+    const second = await theMap(1);
+    await waitFor(() => expect(second.namesIn('Stops')).toHaveLength(3));
+    await signOut();
+    await waitFor(() => expect(second.namesIn('Stops')).toEqual([]));
+  });
+
+  it('keeps the map as it is with no answer: no layer, and Find’s results as before', async () => {
+    aMember();
+    open('/map');
+    await theMap();
+    await screen.findByRole('switch', { name: 'My colonies' });
+    expect(screen.queryByRole('switch', { name: 'Where to buy' })).toBeNull();
+    expect(document.querySelector('[data-buying-gone]')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All stops' })).toBeNull();
+  });
+});
+
+describe('Bookmarks on the map', () => {
+  const note = (
+    system: { id64: string; name: string; x: number; y: number; z: number },
+    more: Partial<api.SystemNote> = {},
+  ): api.SystemNote => ({
+    system_id64: parseId64(system.id64),
+    system_name: system.name,
+    place: at4(system),
+    bookmarked: true,
+    note: '',
+    changed_at: '2026-12-03T10:00:00Z',
+    ...more,
+  });
+  const ribbons = (map: FakeMap) =>
+    [...map.systems.values()].filter((one) => one.icons).map((one) => one.name);
+
+  it('starts off, and shows them with a ribbon, and the note in the list and on the card', async () => {
+    aMember();
+    vi.mocked(api.getSystemNotes).mockResolvedValue([
+      note(ALPHA),
+      note(BARNARD, { bookmarked: false, note: 'Two rings.\nCheck A 1' }),
+      note({ ...SOL, id64: '1694121347427', name: 'HR 3635' }, { place: null }),
+    ]);
+    open('/map');
+    const map = await theMap();
+    await screen.findByRole('switch', { name: 'Bookmarks' });
+    expect(layer('Bookmarks')).toHaveAttribute('aria-checked', 'false');
+    expect(map.systemCount()).toBe(0);
+    await fireEvent.click(layer('Bookmarks'));
+    expect(map.namesIn('Bookmarks')).toEqual([
+      'Alpha Centauri',
+      "Barnard's Star",
+    ]);
+    // A note by itself is not a bookmark.
+    expect(ribbons(map)).toEqual(['Alpha Centauri']);
+    expect(layer('Bookmarks')).toHaveTextContent('3');
+    await fireEvent.click(detailsOf('Bookmarks'));
+    expect(
+      screen.getByRole('list', { name: 'Bookmarks that are not on the map' }),
+    ).toHaveTextContent('HR 3635');
+    const [, second] = listed('bookmarks');
+    expect(second).toHaveTextContent('Two rings. · Check A 1');
+    expect((await axe.run(tools())).violations).toEqual([]);
+    await fireEvent.click(second);
+    expect(
+      within(await card("Barnard's Star")).getByRole('button', {
+        name: 'Your note',
+      }),
+    ).toBeVisible();
+    // The card's mark and the layer are one question.
+    expect(api.getSystemNotes).toHaveBeenCalledTimes(1);
+  });
+
+  it('says how to begin with none, and when they could not be read', async () => {
+    aMember();
+    open('/map');
+    await theMap();
+    await fireEvent.click(
+      await screen.findByRole('switch', { name: 'Bookmarks' }),
+    );
+    const words = await screen.findByText(/None yet. Press Bookmark/u);
+    expect(words).toBeVisible();
+    cleanup();
+    queryClient.clear();
+    vi.mocked(api.getSystemNotes).mockRejectedValue(new Error('offline'));
+    open('/map');
+    await waitFor(() =>
+      expect(status('bookmarks')).toHaveTextContent('Could not be read'),
+    );
+    expect(status('bookmarks')).toBeVisible();
+  });
+
+  it('keeps room among the map’s pictures for the numbers of the stops', async () => {
+    aMember();
+    vi.mocked(api.getSystemNotes).mockResolvedValue(
+      SOL_BOX.systems.slice(0, 40).map((one) => note(one)),
+    );
+    open('/map');
+    const map = await theMap();
+    await fireEvent.click(
+      await screen.findByRole('switch', { name: 'Bookmarks' }),
+    );
+    await waitFor(() => expect(map.namesIn('Bookmarks')).toHaveLength(40));
+    expect(ribbons(map)).toHaveLength(27);
+  });
+});
+
 describe('Where I’ve been', () => {
   const history = (
     system: { id64: string },
@@ -1659,6 +2005,7 @@ describe('Where I’ve been', () => {
       '1 visited · 1 with every body scanned · 49 not in the journals you have uploaded',
     );
     // The live site's answer has a system called "Test" 1 ly from Sol.
+    await fireEvent.click(detailsOf("Where I've been"));
     const [, first, second] = listed('been');
     expect(first).toHaveTextContent(
       'Alpha Centauri4.38 ly · visited, 3 scanned · 6 bodies on record',

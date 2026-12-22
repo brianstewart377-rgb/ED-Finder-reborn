@@ -5,15 +5,16 @@
  *
  * To add a layer:
  *  1. Give `MapData` a field for what the layer draws from.
- *  2. Add the layer to `MAP_LAYERS`: its name, whether it starts on, what it
- *     draws, and what it says of a system on the card.
+ *  2. Add the layer to `MAP_LAYERS`: its name, the group of the panel it goes
+ *     in, whether it starts on, what it draws, and what it says of a system on
+ *     the card.
  *  3. In `features/map/MapWorkspace.svelte`, fill that field in `mapData`
  *     (ask for the data only while the layer's switch is on).
  * Its switch, its colour key, its list of systems and its saved choice come
  * with it. A list can say something under each name (`notes`).
  *
- * The order matters twice: it is the order in the panel, and a system that
- * two layers hold is drawn in the colour of the first of them.
+ * The order matters twice: it is the order inside a group of the panel, and a
+ * system that two layers hold is drawn in the colour of the first of them.
  */
 import {
   journeysDrawing,
@@ -32,6 +33,8 @@ import {
   beenDrawing,
   beenInWords,
   beenOnCard,
+  BOOKMARKS_GROUP,
+  bookmarksDrawing,
   CARRIERS_GROUP,
   carriersDrawing,
   carriersNote,
@@ -46,10 +49,19 @@ import {
   stillToScan,
   stillToScanNote,
   type BeenHere,
+  type Bookmark,
   type Carrier,
   type Colony,
   type PlannedSystem,
 } from './my-systems';
+import { noteInShort } from '$lib/features/notes/note-words';
+import {
+  buyingOnCard,
+  howMany,
+  stopsOf,
+  whereToBuyDrawing,
+  type WhereToBuy,
+} from './where-to-buy';
 
 /** The results Find handed over, as the map needs them. */
 export type ResultsOnMap = Readonly<{
@@ -70,43 +82,68 @@ export type MapData = Readonly<{
   /** The systems that have only a plan, kept in this browser. */
   planned: readonly PlannedSystem[] | null;
   been: BeenHere | null;
+  bookmarks: readonly Bookmark[] | null;
+  /** Haul's answer to "Where to buy", once it was sent to the map. */
+  buying: WhereToBuy | null;
 }>;
+
+/** The panel's groups, in its order. */
+export const MAP_LAYER_GROUPS = [
+  { id: 'search', name: 'Search', startsOpen: true },
+  { id: 'mine', name: 'Mine', startsOpen: true },
+  // How the map itself looks: set once, so it starts folded.
+  { id: 'galaxy', name: 'The galaxy', startsOpen: false },
+] as const;
+
+export type MapLayerGroupId = (typeof MAP_LAYER_GROUPS)[number]['id'];
 
 export type MapLayer = Readonly<{
   id: string;
   name: string;
+  /** The group of the panel it is in. */
+  group: MapLayerGroupId;
   /** What it shows, in a sentence. */
   about: string;
   /** Whether it is on until the visitor says otherwise. */
   startsOn: boolean;
   /** About the member's own systems: not there at all when signed out. */
   signedInOnly?: boolean;
+  /** For a layer that is only there while it has something: whether it has. */
+  there?: (data: MapData) => boolean;
   /** What it puts on the map, or null when there is nothing to put. */
   draw: (data: MapData) => MapDrawing | null;
-  /** How it stands, in a few words under its switch. */
+  /** How many it has, beside its name while it is on; null for none. */
+  count: (data: MapData) => string | null;
+  /** How it stands, in a few words, with its details. */
   says: (data: MapData) => string;
   /** Its systems in the order its list shows them, first the one most wanted. */
   list: (data: MapData) => readonly MapSystem[];
   /**
    * For a list that is worth reading by itself: its name, and what it says
-   * under a system. It starts open, and each name can be copied.
+   * under a system. Each name can be copied.
    */
   notes?: Readonly<{
     title: string;
     of: (data: MapData, id64: string) => string | null;
   }>;
   /** What it says of one system on that system's card, or null. */
-  tells: (data: MapData, id64: string) => string | null;
+  tells: (data: MapData, id64: string) => string | readonly string[] | null;
 }>;
+
+/** A count for a layer's row: nothing at all for none. */
+const number = (count: number | undefined): string | null =>
+  count ? count.toLocaleString('en-GB') : null;
 
 export const MAP_LAYERS = [
   {
     id: 'colonies',
     name: COLONIES_GROUP,
+    group: 'mine',
     about: 'The systems you have claimed. Only you see them.',
     startsOn: true,
     signedInOnly: true,
     draw: ({ colonies }) => (colonies ? coloniesDrawing(colonies) : null),
+    count: ({ colonies }) => number(colonies?.length),
     says: ({ colonies }) => (colonies ? coloniesInWords(colonies) : ''),
     list: ({ colonies }) =>
       colonies?.flatMap(({ place }) => (place ? [place] : [])) ?? [],
@@ -125,10 +162,12 @@ export const MAP_LAYERS = [
   {
     id: 'carriers',
     name: CARRIERS_GROUP,
+    group: 'mine',
     about: 'Where your fleet carriers were last seen. Only you see them.',
     startsOn: true,
     signedInOnly: true,
     draw: ({ carriers }) => (carriers ? carriersDrawing(carriers) : null),
+    count: ({ carriers }) => number(carriers?.length),
     // The list under it has all there is to say.
     says: () => '',
     list: ({ carriers }) => (carriers ? carriersPlaces(carriers) : []),
@@ -145,10 +184,12 @@ export const MAP_LAYERS = [
   {
     id: 'planned',
     name: 'Planned too',
+    group: 'mine',
     about: 'Systems with only a plan. Plans are kept in this browser.',
     startsOn: false,
     signedInOnly: true,
     draw: ({ planned }) => (planned ? plannedDrawing(planned) : null),
+    count: ({ planned }) => number(planned?.length),
     says: ({ planned }) =>
       planned
         ? planned.length
@@ -164,6 +205,7 @@ export const MAP_LAYERS = [
   {
     id: 'been',
     name: "Where I've been",
+    group: 'mine',
     about: BEEN_ABOUT,
     startsOn: false,
     signedInOnly: true,
@@ -174,6 +216,7 @@ export const MAP_LAYERS = [
             ...(showing ? [showing.chosen, ...showing.stars] : []),
           ])
         : null,
+    count: ({ been }) => number(been?.been.size),
     says: ({ been, showing }) => (been ? beenInWords(been, showing) : ''),
     list: ({ been, showing }) => (been ? stillToScan(been, showing) : []),
     notes: {
@@ -186,11 +229,32 @@ export const MAP_LAYERS = [
       been ? beenOnCard(been, id64, journeys === null) : null,
   },
   {
+    id: 'buying',
+    name: 'Where to buy',
+    group: 'search',
+    about:
+      'Where Haul found what you still need: the fewest stops, numbered, and the other stations.',
+    startsOn: true,
+    signedInOnly: true,
+    there: ({ buying }) => buying !== null,
+    draw: ({ buying }) => (buying ? whereToBuyDrawing(buying) : null),
+    count: ({ buying }) =>
+      buying && stopsOf(buying).length
+        ? howMany(stopsOf(buying).length, 'stop', 'stops')
+        : null,
+    // Its list is of stations, not of systems, and says all there is to say.
+    says: () => '',
+    list: () => [],
+    tells: ({ buying }, id64) => (buying ? buyingOnCard(buying, id64) : null),
+  },
+  {
     id: 'results',
     name: RESULTS_GROUP,
+    group: 'search',
     about: 'The page of results you last had on screen in Find.',
     startsOn: true,
     draw: ({ results }) => (results ? resultsDrawing(results.systems) : null),
+    count: ({ results }) => number(results?.systems.length),
     says: ({ results }) =>
       results
         ? `${results.systems.length} ${results.systems.length === 1 ? 'system' : 'systems'} · ${results.title}`
@@ -204,12 +268,36 @@ export const MAP_LAYERS = [
     },
   },
   {
+    id: 'bookmarks',
+    name: BOOKMARKS_GROUP,
+    group: 'mine',
+    about: 'The systems you bookmarked or wrote a note about.',
+    startsOn: false,
+    signedInOnly: true,
+    draw: ({ bookmarks }) => (bookmarks ? bookmarksDrawing(bookmarks) : null),
+    count: ({ bookmarks }) => number(bookmarks?.length),
+    says: () => '',
+    list: ({ bookmarks }) =>
+      bookmarks?.flatMap(({ place }) => (place ? [place] : [])) ?? [],
+    notes: {
+      title: 'Your bookmarks and notes',
+      of: ({ bookmarks }, id64) => {
+        const one = bookmarks?.find((each) => each.id64 === id64);
+        return one?.note ? noteInShort(one.note, 120) : null;
+      },
+    },
+    // The card has the ribbon and the note on it, whatever is switched on.
+    tells: () => null,
+  },
+  {
     id: 'stars',
     name: 'Stars within 15 ly',
+    group: 'search',
     about:
       'The real stars around the chosen system, each in the colour of its star class. The shaded ball is 15 ly: how far a colony can be claimed from.',
     startsOn: true,
     draw: ({ showing }) => (showing ? starsDrawing(showing) : null),
+    count: ({ showing }) => number(showing?.stars.length),
     says: ({ showing }) => showingInWords(showing),
     list: ({ showing }) => showing?.stars ?? [],
     tells: ({ showing }, id64) =>
@@ -220,10 +308,12 @@ export const MAP_LAYERS = [
   {
     id: 'journeys',
     name: JOURNEYS_GROUP,
+    group: 'mine',
     about:
       'Every system you have visited, all days at once, from your journals. Only you see them.',
     startsOn: false,
     draw: ({ journeys }) => (journeys ? journeysDrawing(journeys) : null),
+    count: ({ journeys }) => number(journeys?.length),
     says: ({ journeys }) =>
       journeys ? `${journeys.length.toLocaleString('en-GB')} systems` : '',
     // The flight log is its list, a day at a time.

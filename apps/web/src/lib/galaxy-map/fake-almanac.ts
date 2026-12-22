@@ -44,6 +44,18 @@ export const FAKE_HOME: MapView = {
   pitch: 50,
 };
 
+function goodIcons(icons: unknown): boolean {
+  if (icons === undefined) return true;
+  return (
+    Array.isArray(icons) &&
+    icons.length <= 4 &&
+    icons.every((icon) => {
+      const url = typeof icon === 'string' ? '' : String(icon?.url);
+      return !/^[a-z][a-z0-9+.-]*:/iu.test(url) || /^https?:/iu.test(url);
+    })
+  );
+}
+
 export class FakeMap {
   readonly groups = new Map<string, Group>();
   readonly systems = new Map<string, RealSystem>();
@@ -123,6 +135,10 @@ export class FakeMap {
         rejected.push({ index, reason: 'no-coords' });
       else if (categories.some((name) => !this.groups.has(name)))
         rejected.push({ index, reason: 'unknown-category' });
+      // The real map refuses a system with more pictures over it than four, and
+      // a picture that is not a file: "data:" too, whatever its notes say.
+      else if (!goodIcons(record.icons))
+        rejected.push({ index, reason: 'bad-icon' });
       else {
         const id64 = record.id64 == null ? undefined : String(record.id64);
         this.systems.set(id64 ?? String(record.name), {
@@ -131,6 +147,9 @@ export class FakeMap {
           categories,
           id64,
           primaryStar: record.primaryStar as string | undefined,
+          ...(record.icons
+            ? { icons: record.icons as RealSystem['icons'] }
+            : {}),
         });
       }
     });

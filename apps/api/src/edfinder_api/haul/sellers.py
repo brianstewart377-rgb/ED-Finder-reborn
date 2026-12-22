@@ -234,6 +234,11 @@ class Sellers:
     # One for each good in ``not_covered``, in the same order: where the rest
     # of it can be had.
     elsewhere: list[Elsewhere] = field(default_factory=list)
+    # The system of the build, or of the newest of the builds counted.
+    system_id64: Optional[int] = None
+    # Where each system of the answer is, for the map: the stations', the
+    # build's and the one distances are measured from.
+    places: dict[int, tuple[float, float, float]] = field(default_factory=dict)
 
 
 class NoSuchBuild(LookupError):
@@ -551,16 +556,22 @@ async def load(conn: Any, account_id: Any, market_id: Optional[int], galaxy_sche
                 further_afield(one, _offers(rows), radius_ly, wider, cheapest_first, now)
 
     system_names: dict[int, str] = {}
-    shown = sorted({seller.offer.system_id64 for good in goods for seller in good.sellers}
+    places: dict[int, tuple[float, float, float]] = {}
+    shown = sorted({one for one in (system_id64, near_id64) if one is not None}
+                   | {seller.offer.system_id64 for good in goods for seller in good.sellers}
                    | {stop.offer.system_id64 for stop in stops}
                    | {station.offer.system_id64 for station in stations}
                    | {seller.offer.system_id64 for one in elsewhere for seller in one.sellers})
     if galaxy_schema and shown:
-        system_names = {int(row["id64"]): row["name"] for row in await conn.fetch(
-            f"SELECT id64, name FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])", shown)}
+        for row in await conn.fetch(
+                f"SELECT id64, name, x_ly, y_ly, z_ly FROM {galaxy_schema}.systems WHERE id64 = ANY($1::bigint[])",
+                shown):
+            system_names[int(row["id64"])] = row["name"]
+            places[int(row["id64"])] = (float(row["x_ly"]), float(row["y_ly"]), float(row["z_ly"]))
     return Sellers(market_id, system_name, radius_ly, pad, cheapest_first, hide_old, only_enough,
                    no_surface, max_arrival_ls, near_id64, near_name, markets_as_of,
-                   position is not None, goods, stops, not_covered, stations, system_names, elsewhere)
+                   position is not None, goods, stops, not_covered, stations, system_names, elsewhere,
+                   system_id64, places)
 
 
 def _offers(rows: Sequence[Mapping[str, Any]]) -> list[Offer]:

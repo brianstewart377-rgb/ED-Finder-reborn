@@ -25,6 +25,9 @@ import {
   type SpanshGood,
   type SpanshStation,
 } from './__fixtures__/real-sites';
+import { goto } from '$app/navigation';
+import told from '../../../../cypress/fixtures/journeys/haul/where-to-buy.json';
+import { forgetStations, keptStations } from './kept-stations';
 import WhereToBuy from './WhereToBuyTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -32,6 +35,11 @@ vi.mock('$lib/api/client', () => ({
   getHaulSellersTogether: vi.fn(),
   autocompleteSystems: vi.fn(),
 }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$lib/auth/auth', async () => {
+  const { writable } = await import('svelte/store');
+  return { auth: writable({ user: { account_id: 'account-a' } }) };
+});
 
 // EDDI's first real depot list (tests/fixtures/haul): what is still to buy.
 const depot = readFileSync(
@@ -956,6 +964,75 @@ describe('where to buy', () => {
     await fireEvent.click(screen.getByTestId('haul-find'));
     expect(await screen.findByTestId('haul-where-problem')).toHaveTextContent(
       'The site could not be reached. Try again in a minute.',
+    );
+  });
+});
+
+describe('showing the stations on the map', () => {
+  // The site's own answer, with where everything is
+  // (tests/test_haul_sellers.py holds the file to the code).
+  const placed = told.within_150 as HaulSellersAnswer;
+  const wanted = (more = 0): HaulTable => ({
+    ...needs,
+    goods: placed.goods.map((good) => ({
+      symbol: good.symbol,
+      name: good.name,
+      required: good.to_buy + more,
+      provided: 0,
+      left: good.to_buy + more,
+      carrier: null,
+      to_buy: good.to_buy + more,
+    })),
+  });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    forgetStations();
+    vi.mocked(api.getHaulSellers).mockResolvedValue(placed);
+    vi.mocked(api.getHaulSellersTogether).mockResolvedValue(placed);
+  });
+  afterEach(() => cleanup());
+
+  it('hands the answer on screen to the map, and asks for nothing more', async () => {
+    render(WhereToBuy, { marketId: SITE, needs: wanted() });
+    expect(screen.queryByRole('button', { name: 'Show on map' })).toBeNull();
+    await findStations();
+    await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
+    expect(goto).toHaveBeenCalledExactlyOnceWith(`/map?buy=${SITE}`);
+    expect(keptStations()).toMatchObject({
+      account: 'account-a',
+      search: String(SITE),
+      buying: { changed: false, withinLy: 150 },
+    });
+    expect(
+      keptStations()!.buying.stations.filter((one) => one.stop !== null),
+    ).toHaveLength(placed.stops.length);
+    expect(api.getHaulSellers).toHaveBeenCalledTimes(1);
+  });
+
+  it('says to the map which search it was, and that the need has changed since', async () => {
+    const { rerender } = render(WhereToBuy, {
+      marketId: null,
+      counted: [SITE],
+      needs: wanted(),
+    });
+    await findStations();
+    await rerender({ marketId: null, counted: [SITE], needs: wanted(5) });
+    await fireEvent.click(screen.getByRole('button', { name: 'Show on map' }));
+    expect(goto).toHaveBeenCalledWith('/map?buy=together');
+    expect(keptStations()!.buying.changed).toBe(true);
+  });
+
+  it('has no such button for an answer kept from before the places came, and says why', async () => {
+    vi.mocked(api.getHaulSellers).mockResolvedValue({
+      ...placed,
+      places: undefined,
+    });
+    render(WhereToBuy, { marketId: SITE, needs: wanted() });
+    await findStations();
+    expect(screen.queryByRole('button', { name: 'Show on map' })).toBeNull();
+    expect(screen.getByTestId('haul-no-map-yet')).toHaveTextContent(
+      'Press Find stations again',
     );
   });
 });
