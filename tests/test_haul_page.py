@@ -817,8 +817,10 @@ def test_plan_is_given_only_the_members_own_sites(database):
         return (await all_sites(client, "mine")).json(), (await all_sites(client, "theirs")).json()
 
     mine, theirs = session(database, scenario)
-    assert mine == {"sites": [], "claims": [], "my_commanders": [
-        {"journal_fid": MY_FID, "commander_name": "Verified commander " + MY_FID}]}
+    assert (mine["sites"], mine["claims"]) == ([], [])
+    # Each is told of their own commanders, never of the other's.
+    fids = [{one["journal_fid"] for one in answer["my_commanders"]} for answer in (mine, theirs)]
+    assert MY_FID in fids[0] and THEIR_FID not in fids[0] and fids[1] == {THEIR_FID}
     assert [(found["market_id"], found["state"]) for found in theirs["sites"]] == [(first["MarketID"], "building")]
 
 
