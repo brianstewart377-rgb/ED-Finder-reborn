@@ -1120,7 +1120,11 @@ and exobiology, so that the site is a one-stop shop. In this order:
   member's scan, and a system's page shows it. A journal the site already has
   can be sent again: only what is missing is added, and nothing kept is
   changed. The Account page says how many files are worth sending again.
-- **4. My samples, unsold data and income.**
+- **4. My samples, unsold data and income (22 December, built).** The
+  Exobiology page has a second view: what a commander would lose by dying now,
+  the samples on board, and income by month, from the uploaded journals. A
+  planet already sampled is left off the target list. What a scan pays is an
+  estimate, and what a death takes is what players report.
 - **5. The flight log**, sent by the plugin as the member plays: a tick-box,
   off to start with.
 - **6. Notes, where my carriers are, and named trips.** Each needs a table, so
