@@ -13,6 +13,7 @@
   import { attentionCount, attentionItems } from './attention';
   import { facilityName } from './facility-names';
   import { planStatsWeighting } from '$lib/persistence/stores';
+  import Term from '$lib/features/explore/Term.svelte';
   import PlanIcon from './PlanIcon.svelte';
   import SnapshotBar from './SnapshotBar.svelte';
   import SnapshotChange from './SnapshotChange.svelte';
@@ -90,6 +91,9 @@
     /** The page's snapshots: they outlast this pane. */
     snapshots?: Snapshots;
   } = $props();
+  /** Why the weighting is marked experimental. */
+  const WEIGHTING_NOTE =
+    "The percentages are Frontier's. Which build counts as the first is our guess: the first one counted in the build order, of any kind.";
   const totals = $derived(evaluation?.[view]);
   // Whether the experimental weighting is applied: this browser's choice.
   planStatsWeighting.hydrate();
@@ -208,13 +212,14 @@
 <svelte:element
   this={inPanel ? 'section' : 'aside'}
   class="plan-pane summary-pane"
-  aria-labelledby="plan-summary-title"
+  aria-label="Summary"
   data-plan-summary
   aria-busy={pending}
 >
   <div class="pane-heading">
-    <!-- Focus comes here from "Skip to Summary". -->
-    <h2 id="plan-summary-title" tabindex="-1">Summary</h2>
+    <!-- Focus comes here from "Skip to Summary"; a side panel has the word
+         in its own bar. -->
+    {#if !inPanel}<h2 id="plan-summary-title" tabindex="-1">Summary</h2>{/if}
     <!-- Which figures: the choice is in the command bar at the top. -->
     <span class="summary-view" data-summary-view
       >{view === 'now' ? 'Built so far' : 'Whole plan built'}</span
@@ -277,135 +282,12 @@
           {evaluation.summary.NEEDS_INFO} Needs info</span
         >
       </div>
-      {#if stats}<div
-          class="plan-stats"
-          class:comparing={!!statsThen}
-          data-plan-stats
-        >
-          <h3>System stats</h3>
-          <dl>
-            {#each STAT_ROWS as [key, label] (key)}
-              {@const value = stats[key]}
-              {@const direction = statDirection(value)}
-              <div data-plan-stat={key}>
-                <dt>{label}</dt>
-                <dd>
-                  <span class="stat-track" aria-hidden="true"
-                    ><span class="stat-half minus"
-                      >{#if direction === 'minus'}<span
-                          class="stat-bar"
-                          style:width={`${statBarPercent(value, scale)}%`}
-                        ></span>{/if}</span
-                    ><span class="stat-half plus"
-                      >{#if direction === 'plus'}<span
-                          class="stat-bar"
-                          style:width={`${statBarPercent(value, scale)}%`}
-                        ></span>{/if}</span
-                    ></span
-                  ><span class="stat-value">{signedStat(value)}</span
-                  >{#if statsThen}<SnapshotChange
-                      change={figureChange(value, statsThen[key], STAT_PLACES)}
-                    />{/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
-          {#if weightedStats}<div class="stats-weighting">
-              <div class="stats-weighting-choice">
-                <label
-                  ><input
-                    type="checkbox"
-                    checked={weightingOn}
-                    aria-describedby="plan-weighting-mark plan-weighting-note"
-                    data-plan-stats-weighting
-                    onchange={(event) =>
-                      planStatsWeighting.set(
-                        event.currentTarget.checked ? 'on' : 'off',
-                      )}
-                  />
-                  <span
-                    >Apply the first-port bonus and later-build reduction</span
-                  ></label
-                >
-                <span id="plan-weighting-mark" class="experimental-mark"
-                  >Experimental</span
-                >
-              </div>
-              <p id="plan-weighting-note" class="plan-muted">
-                The percentages are Frontier's, but which build counts as the
-                first is not confirmed. Here it is the first one counted in the
-                build order, of any kind.
-              </p>
-            </div>{/if}
-          <p class="plan-muted" data-plan-stats-note>
-            {#if weightingOn}Each build's figures with its percentage applied,
-              then added up. A build's own card shows its figures without it.
-              They are{:else}Each build's figures added up,{/if} from the facility
-            data sheet (Colonization Construction v3, by DaftMav). Population and
-            the system score are not worked out yet.
-          </p>
-        </div>{/if}
     {:else if model.sites.length}<p class="plan-empty">
         Construction points show here once the plan is worked out.
       </p>{/if}
   </div>
-  {#if model.sites.length}
-    <!-- Under the stats, as on Raven Colonial's system card: what the builds
-         counted in this view unlock for the whole system, from the plan
-         itself, then the haul. -->
-    <div class="summary-extras" data-summary-extras>
-      <h3 id="plan-unlocks-title">System unlocks</h3>
-      {#if unlocks.length}<ul
-          class="summary-unlocks"
-          aria-labelledby="plan-unlocks-title"
-          data-summary-unlocks
-        >
-          {#each unlocks as unlock (unlock)}<li>{unlock}</li>{/each}
-        </ul>{:else}<p class="plan-muted" data-summary-unlocks>
-          Nothing unlocked yet.
-        </p>{/if}
-      {#if haulLeft || progress}
-        <h3 id="plan-haul-title">Haul</h3>
-        <dl class="summary-haul">
-          {#if haulLeft}<div
-              class:stale={stale && view === 'after_plan'}
-              data-summary-haul="left"
-            >
-              <dt>Cargo for planned builds</dt>
-              {#if view === 'now'}<dd class="plan-muted">
-                  counted for “Whole plan built” only
-                </dd>{:else if haulLeft.builds === 0}<dd>
-                  nothing: no build is only planned
-                  <SnapshotChange
-                    change={haulChange}
-                    better="fewer"
-                    unit=" t"
-                  />
-                </dd>{:else}<dd>
-                  {stillToHaulText(haulLeft)}
-                  <SnapshotChange
-                    change={haulChange}
-                    better="fewer"
-                    unit=" t"
-                  />
-                </dd>{/if}
-            </div>{/if}
-          {#if progress}<div data-summary-haul="building">
-              <dt>Being built</dt>
-              <dd>{inGameProgressText(progress)}</dd>
-            </div>{/if}
-        </dl>
-      {/if}
-    </div>
-  {/if}
-  {#if ports}<div class:stale>
-      <SnapshotPorts
-        {...ports}
-        name={(id) => (stepOf(id) ? name(id) : (then?.names[id] ?? id))}
-        {stepOf}
-        {onsite}
-      />
-    </div>{/if}
+  <!-- What the member may have to act on comes first, in view without
+       scrolling. -->
   <h3 id="plan-attention-title">
     Needs attention ({attentionTotal})
     <SnapshotChange
@@ -503,17 +385,145 @@
           >
         </li>{/each}
     </ul>{:else}<p class="plan-muted">No builds in progress.</p>{/if}
+  {#if evaluation}<div class:stale>
+      {#if stats}<div
+          class="plan-stats"
+          class:comparing={!!statsThen}
+          data-plan-stats
+        >
+          <h3>
+            <Term
+              label="System stats"
+              help={weightingOn
+                ? "All your builds added up, with the percentages applied. A build's own card shows its figures without them. Data by DaftMav."
+                : 'All your builds added up. Data by DaftMav.'}
+            />
+          </h3>
+          <dl>
+            {#each STAT_ROWS as [key, label] (key)}
+              {@const value = stats[key]}
+              {@const direction = statDirection(value)}
+              <div data-plan-stat={key}>
+                <dt>{label}</dt>
+                <dd>
+                  <span class="stat-track" aria-hidden="true"
+                    ><span class="stat-half minus"
+                      >{#if direction === 'minus'}<span
+                          class="stat-bar"
+                          style:width={`${statBarPercent(value, scale)}%`}
+                        ></span>{/if}</span
+                    ><span class="stat-half plus"
+                      >{#if direction === 'plus'}<span
+                          class="stat-bar"
+                          style:width={`${statBarPercent(value, scale)}%`}
+                        ></span>{/if}</span
+                    ></span
+                  ><span class="stat-value">{signedStat(value)}</span
+                  >{#if statsThen}<SnapshotChange
+                      change={figureChange(value, statsThen[key], STAT_PLACES)}
+                    />{/if}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+          {#if weightedStats}<div class="stats-weighting">
+              <div class="stats-weighting-choice">
+                <label
+                  ><input
+                    type="checkbox"
+                    checked={weightingOn}
+                    aria-describedby="plan-weighting-mark plan-weighting-note"
+                    data-plan-stats-weighting
+                    onchange={(event) =>
+                      planStatsWeighting.set(
+                        event.currentTarget.checked ? 'on' : 'off',
+                      )}
+                  />
+                  <span
+                    >Apply the first-port bonus and later-build reduction</span
+                  ></label
+                >
+                <span id="plan-weighting-mark" class="experimental-mark"
+                  ><Term label="Experimental" help={WEIGHTING_NOTE} /></span
+                >
+              </div>
+              <span id="plan-weighting-note" hidden>{WEIGHTING_NOTE}</span>
+            </div>{/if}
+        </div>{/if}
+    </div>{/if}
+  {#if ports}<div class:stale>
+      <SnapshotPorts
+        {...ports}
+        name={(id) => (stepOf(id) ? name(id) : (then?.names[id] ?? id))}
+        {stepOf}
+        {onsite}
+      />
+    </div>{/if}
+  {#if model.sites.length}
+    <!-- Under the stats, as on Raven Colonial's system card: what the builds
+         counted in this view unlock for the whole system, from the plan
+         itself, folded with how many there are; then the haul. -->
+    <div class="summary-extras" data-summary-extras>
+      {#if unlocks.length}<details data-summary-unlocks>
+          <summary
+            ><h3 id="plan-unlocks-title">
+              System unlocks ({unlocks.length})
+            </h3></summary
+          >
+          <ul class="summary-unlocks" aria-labelledby="plan-unlocks-title">
+            {#each unlocks as unlock (unlock)}<li>{unlock}</li>{/each}
+          </ul>
+        </details>{:else}<h3 id="plan-unlocks-title">System unlocks</h3>
+        <p class="plan-muted" data-summary-unlocks>Nothing unlocked yet.</p>
+      {/if}
+      {#if haulLeft || progress}
+        <h3 id="plan-haul-title">Haul</h3>
+        <dl class="summary-haul">
+          {#if haulLeft}<div
+              class:stale={stale && view === 'after_plan'}
+              data-summary-haul="left"
+            >
+              <dt>Cargo for planned builds</dt>
+              {#if view === 'now'}<dd class="plan-muted">
+                  counted for “Whole plan built” only
+                </dd>{:else if haulLeft.builds === 0}<dd>
+                  nothing: no build is only planned
+                  <SnapshotChange
+                    change={haulChange}
+                    better="fewer"
+                    unit=" t"
+                  />
+                </dd>{:else}<dd>
+                  {stillToHaulText(haulLeft)}
+                  <SnapshotChange
+                    change={haulChange}
+                    better="fewer"
+                    unit=" t"
+                  />
+                </dd>{/if}
+            </div>{/if}
+          {#if progress}<div data-summary-haul="building">
+              <dt>Being built</dt>
+              <dd>{inGameProgressText(progress)}</dd>
+            </div>{/if}
+        </dl>
+      {/if}
+    </div>
+  {/if}
   {#if evaluation}<details class="summary-about">
       <summary>About these figures</summary>
       <p class="plan-muted">
-        The points and the checks follow ED-Finder's colonisation rules, release <code
-          >{evaluation.rulebook_release}</code
-        >.
+        Rules version <code>{evaluation.rulebook_release}</code>. System stats
+        from Colonization Construction v3, by DaftMav. Population and the system
+        score are not worked out yet.
       </p>
     </details>{/if}
 </svelte:element>
 
 <style>
+  .summary-pane > h3 {
+    margin: 0.75rem 0 0.35rem;
+  }
   /* Needs attention: a warning mark, the problem in words, then a small
      button for each step or body it is about. */
   .attention-line {
@@ -647,10 +657,6 @@
     min-width: 3.2rem;
     text-align: right;
   }
-  .plan-stats p {
-    margin: 0;
-    font-size: 0.75rem;
-  }
   /* The experimental weighting: a small choice under the figures it changes. */
   .stats-weighting {
     margin: 0.5rem 0;
@@ -701,10 +707,17 @@
   }
   /* A bullet for each, so that one that runs onto a second line is not
      read as two. */
+  .summary-extras summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+  .summary-extras summary h3 {
+    display: inline;
+  }
   .summary-unlocks {
     display: grid;
     gap: 0.2rem;
-    margin: 0;
+    margin: 0.4rem 0 0;
     padding-left: 1.1rem;
     list-style: disc;
     font-size: 0.8rem;
