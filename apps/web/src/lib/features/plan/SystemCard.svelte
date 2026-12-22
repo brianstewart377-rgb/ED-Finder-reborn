@@ -189,7 +189,10 @@
           <span aria-hidden="true">·</span>
           {@render tierPoints(3, points.t3)}
         </p>
-        {#if stats}<dl class="card-stats" aria-label="System stats, built so far">
+        {#if stats}<dl
+            class="card-stats"
+            aria-label="System stats, built so far"
+          >
             {#each STAT_ROWS as [key, name] (key)}
               {@const value = stats[key]}
               {@const direction = statDirection(value)}
