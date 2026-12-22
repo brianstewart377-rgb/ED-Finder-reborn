@@ -29,6 +29,13 @@ galaxy map underneath.
 - **Plan**: ground slots are predicted by Raven Colonial's rule, which was
   right for 99.93% of the 4,599 bodies on the owner's sheet of in-game counts.
 
+**The pages, since 22 December** (the owner's choice): Find (it was Explore),
+Map (a page of its own, no longer on Explore), System (it was Inspect), Build
+(Plan and Haul in one, with a switch, as Raven Colonial has it) and
+Exobiology. Old addresses go to the new ones for good. Entries below from
+before that day use the old names. The map's layers are one list in the code
+(`apps/web/src/lib/galaxy-map/layers.ts`), made for the ones that come next.
+
 ## Now: the ratings rebuild
 
 Find stops giving made-up scores. You pick what you want to build, one
