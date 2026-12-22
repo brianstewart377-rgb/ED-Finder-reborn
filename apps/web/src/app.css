@@ -1955,8 +1955,7 @@ footer {
   color: var(--accent-text);
 }
 /* One that takes something away. */
-:where(#main-content, .overlay, .workspace-header)
-  .kit-key.danger {
+:where(#main-content, .overlay, .workspace-header) .kit-key.danger {
   border-color: var(--danger-line);
   background: var(--danger-face);
   background-origin: border-box;

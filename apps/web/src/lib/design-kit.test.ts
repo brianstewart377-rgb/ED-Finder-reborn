@@ -304,7 +304,7 @@ describe('design-kit action opt-in', () => {
       });
       await auth.bootstrap();
       // The live header sits outside #main-content and must receive the kit
-      // through its account-controls scope, independently of the route body.
+      // through its own scope, independently of the route body.
       main.removeAttribute('id');
       render(WorkspaceHeader, { target: main });
       const signIn = screen.getByRole('button', {

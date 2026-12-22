@@ -1,10 +1,11 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { asset, resolve } from '$app/paths';
-  import { ArrowUpRight } from '@lucide/svelte';
   import type { AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
+  import Key from '$lib/components/kit/Key.svelte';
+  import Select from '$lib/components/kit/Select.svelte';
   import { ECONOMY_NAMES } from '$lib/features/explore/economy-state';
   import { economyLabel } from '$lib/features/explore/economy-words';
   import { findHome } from '$lib/features/explore/find-home';
@@ -30,21 +31,23 @@
     void goto(resolve(destination));
   }
 
+  const economies = [
+    { value: '', text: 'Any economy' },
+    ...ECONOMY_NAMES.map((name) => ({ value: name, text: economyLabel(name) })),
+  ];
+
   const steps = [
     {
-      number: '01',
       href: findHome(),
       label: 'Find your system',
       detail: 'Choose an economy, or two together, and refine your search.',
     },
     {
-      number: '02',
       href: '/system',
       label: 'Understand its potential',
       detail: 'See its bodies, its stations and which economies suit it.',
     },
     {
-      number: '03',
       href: '/build',
       label: 'Plan your colony',
       detail: 'Choose sites, order builds and review your plan.',
@@ -62,8 +65,8 @@
 
 <WorkspaceHeader />
 <main class="home-page">
-  <section class="home-hero" aria-labelledby="home-heading">
-    <picture class="hero-art" aria-hidden="true">
+  <section class="kit-panel home-hero" aria-labelledby="home-heading">
+    <picture class="hero-art cut-frame" aria-hidden="true">
       <source
         media="(max-width: 640px)"
         srcset={asset('/assets/home-hero-black-hole-960.webp')}
@@ -78,59 +81,53 @@
       />
     </picture>
     <div class="hero-copy">
-      <p class="eyebrow">Your colony starts here</p>
-      <h1 id="home-heading">Find your next <br />frontier<span>.</span></h1>
+      <h1 id="home-heading">Find your next <br />frontier.</h1>
       <p class="lede">
-        Discover promising systems.<br />
-        Compare colony potential. Plan what comes next.
+        Discover promising systems. Compare colony potential. Plan what comes
+        next.
       </p>
-      <form
-        class="home-find-form with-economy"
-        aria-label="Find a system"
-        method="get"
-        action={resolve('/find')}
-        onsubmit={submit}
-      >
-        <ReferenceSystemCombobox
-          bind:this={referenceInput}
-          bind:selected
-          {invalid}
-          describedBy={invalid ? 'home-reference-error' : undefined}
-        />
-        <div class="economy-field">
-          <label for="home-economy">Economy</label>
-          <select id="home-economy" bind:value={economy}>
-            <option value="">Any economy</option>
-            {#each ECONOMY_NAMES as name (name)}
-              <option value={name}>{economyLabel(name)}</option>
-            {/each}
-          </select>
-        </div>
-        <button type="submit" class="primary-button">Find a system →</button>
-        {#if invalid}
-          <p id="home-reference-error" class="form-error" role="alert">
-            Choose a system from the list
-          </p>
-        {/if}
-      </form>
-      <a class="open-explore" href={resolve(findHome())}
-        >Or open Find without a reference system</a
-      >
       <!-- Signed in there is nothing to say, but its room stays, so that the
            page does not move. -->
       <p class="hero-note" class:signed-in={$auth.authenticated}>
         You can look around without signing in.
       </p>
     </div>
+    <form
+      class="home-find-form kit-plate cut-frame"
+      aria-label="Find a system"
+      method="get"
+      action={resolve('/find')}
+      onsubmit={submit}
+    >
+      <ReferenceSystemCombobox
+        bind:this={referenceInput}
+        bind:selected
+        {invalid}
+        describedBy={invalid ? 'home-reference-error' : undefined}
+      />
+      <Select
+        id="home-economy"
+        label="Economy"
+        options={economies}
+        bind:value={economy}
+      />
+      <Key kind="main" type="submit">Find a system</Key>
+      {#if invalid}
+        <p id="home-reference-error" class="form-error" role="alert">
+          Choose a system from the list
+        </p>
+      {/if}
+      <a class="open-explore" href={resolve(findHome())}
+        >Or open Find without a reference system</a
+      >
+    </form>
   </section>
 
   <section class="home-steps" aria-label="Your colony journey">
     {#each steps as step (step.href)}
-      <a class="journey-step" href={resolve(step.href)}>
-        <span class="step-number">{step.number}</span>
+      <a class="kit-tile journey-step" href={resolve(step.href)}>
         <h2>{step.label}</h2>
         <p>{step.detail}</p>
-        <ArrowUpRight class="step-arrow" size={20} aria-hidden="true" />
       </a>
     {/each}
   </section>
@@ -150,31 +147,33 @@
 </footer>
 
 <style>
-  .home-page {
-    width: 100%;
+  .home-page,
+  .site-footer {
+    width: min(1800px, calc(100% - 2rem));
+    margin-inline: auto;
   }
 
-  /* The home composition remains still, including the shared kit hover paint. */
-  main.home-page :global(:is(a, button, input, select):hover),
-  main.home-page :global(:is(a, button, input, select):focus-visible) {
-    transition: none;
+  .home-page {
+    display: grid;
+    gap: 0.9rem;
+    padding-top: 1.1rem;
   }
 
   .home-hero {
     position: relative;
     isolation: isolate;
-    display: flex;
-    align-items: center;
-    min-height: calc(100svh - 6rem);
-    padding: 4rem max(3rem, calc((100% - 80rem) / 2));
-    background: var(--bg-void);
+    display: grid;
+    align-content: space-between;
+    gap: 2rem;
+    min-height: min(41rem, calc(100svh - 14.5rem));
   }
 
   .hero-art {
     position: absolute;
-    z-index: -2;
-    inset: 0 0 0 18%;
+    z-index: -1;
+    inset: 0;
     overflow: hidden;
+    border-radius: var(--radius-screen);
     pointer-events: none;
   }
 
@@ -182,204 +181,110 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center;
+    object-position: 50% 40%;
   }
 
-  /* Token-only scrim: all desktop copy ends before the 52% stop. Even over
-     white pixels, 94% --panel yields >=6.55:1 for --text-muted (see CHANGES).
-     The photo stays decorative and its loading cannot change hero geometry. */
-  .home-hero::before {
+  /* The dark the words stand on, and the screen's lit edge. */
+  .hero-art::after {
     content: '';
     position: absolute;
-    z-index: -1;
     inset: 0;
-    pointer-events: none;
+    border-radius: inherit;
     background: linear-gradient(
       90deg,
-      var(--bg-void) 0%,
-      color-mix(in srgb, var(--panel) 94%, transparent) 52%,
-      color-mix(in srgb, var(--bg-void) 45%, transparent) 70%,
-      color-mix(in srgb, var(--bg-void) 8%, transparent) 100%
+      color-mix(in srgb, var(--bg-void) 90%, transparent),
+      color-mix(in srgb, var(--bg-void) 78%, transparent) 30%,
+      transparent 68%
     );
+    box-shadow: var(--shadow-screen);
   }
 
   .hero-copy {
-    width: 46%;
-    max-width: 38rem;
-    min-width: 0;
-  }
-
-  .eyebrow,
-  .step-number {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin: 0;
-    color: var(--accent);
-    font-family: var(--font-hud);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    line-height: 1.5;
-    text-transform: uppercase;
-  }
-
-  .eyebrow::after,
-  .step-number::after {
-    content: '';
-    width: 3rem;
-    height: 1px;
-    background: var(--accent);
+    max-width: 46rem;
+    padding: clamp(2rem, 7vh, 4.4rem) 3.2rem 0;
   }
 
   .home-hero h1 {
-    margin: 1.25rem 0 1.5rem;
-    font-family: var(--font-hud);
-    font-size: clamp(3.25rem, 6vw, 5.5rem);
-    font-weight: 700;
-    line-height: 1.03;
-    letter-spacing: 0.01em;
-    text-transform: none;
-  }
-
-  .home-hero h1 span {
-    color: var(--accent);
+    margin: 0;
+    font-size: clamp(2.8rem, 5vw, 4.75rem);
+    line-height: 0.98;
   }
 
   .lede {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 1rem;
-    line-height: 1.75;
-  }
-
-  .home-find-form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 0.75rem;
-    margin-top: 2rem;
-  }
-
-  .home-find-form.with-economy {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
-
-  .economy-field {
-    display: grid;
-    gap: 0.5rem;
-    min-width: 0;
-  }
-
-  .economy-field label {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    line-height: 1.5;
-  }
-
-  .economy-field select {
-    width: 100%;
-    min-width: 0;
-    height: 3rem;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: 0.6rem;
-    background: var(--panel-sunken);
+    max-width: 33rem;
+    margin: 1rem 0 0;
     color: var(--text);
-    font: inherit;
-    font-size: 0.875rem;
-  }
-
-  .home-find-form button {
-    min-height: 3rem;
-    padding-inline: 1rem;
-    white-space: nowrap;
-    font-size: 0.875rem;
-  }
-
-  .form-error {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--text);
-    font-size: 0.875rem;
+    font-size: 1.06rem;
     line-height: 1.5;
-  }
-
-  .open-explore {
-    display: inline-block;
-    margin-top: 1rem;
-    color: var(--text);
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    text-underline-offset: 0.2em;
   }
 
   .hero-note {
-    margin: 1rem 0 0;
+    max-width: 33rem;
+    margin: 0.75rem 0 0;
     color: var(--text-muted);
-    font-size: 0.8125rem;
-    line-height: 1.6;
+    font-size: 0.85rem;
+    line-height: 1.5;
   }
 
   .hero-note.signed-in {
     visibility: hidden;
   }
 
-  .home-steps,
-  .site-footer {
-    width: min(80rem, calc(100% - 6rem));
-    margin-inline: auto;
+  .home-find-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 0.6rem 0.9rem;
+    margin: 0 clamp(0.6rem, 2vw, 1.75rem) clamp(0.6rem, 2vw, 1.6rem);
+    padding: 1rem 1.1rem 0.9rem;
+    border-radius: var(--radius-frame);
+  }
+
+  .form-error,
+  .open-explore {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin: 0;
+    color: var(--text);
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .open-explore {
+    text-underline-offset: 0.2em;
+  }
+
+  .open-explore:hover {
+    color: var(--neon-hi);
   }
 
   .home-steps {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3rem;
-    padding-block: 3rem;
+    gap: 0.8rem;
   }
 
   .journey-step {
-    position: relative;
-    display: block;
-    border-radius: var(--radius-sm);
-    padding-right: 1.75rem;
+    padding: 1.1rem 1.25rem 1.2rem;
     text-decoration: none;
   }
 
-  .step-number {
-    font-size: 1.25rem;
-  }
-
   .journey-step h2 {
-    margin: 1rem 0 0.5rem;
-    font-family: var(--font-hud);
-    font-size: 1.5rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    line-height: 1.2;
+    margin: 0 0 0.35rem;
+    font-size: 1.4rem;
+    line-height: 1.15;
   }
 
   .journey-step p {
     margin: 0;
-    color: var(--text-muted);
-    font-size: 0.875rem;
-    line-height: 1.6;
-  }
-
-  .journey-step :global(.step-arrow) {
-    position: absolute;
-    top: 0.3rem;
-    right: 0;
-    color: var(--accent);
-  }
-
-  .journey-step:hover h2 {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    color: var(--text-on-plate);
+    font-size: 0.88rem;
+    line-height: 1.5;
   }
 
   .site-footer {
-    padding-block: 1.5rem 2rem;
+    margin-top: 2rem;
+    padding-block: 1.1rem 2rem;
     border-top: 1px solid var(--line);
     color: var(--text-muted);
     font-size: 0.75rem;
@@ -395,97 +300,44 @@
 
   .site-footer strong {
     color: var(--text);
-    letter-spacing: 0.06em;
   }
 
   .frontier-credit {
     max-width: 150ch;
-    margin: 1.25rem 0 0;
-  }
-
-  @media (max-width: 1100px) {
-    .home-find-form.with-economy {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .with-economy button {
-      grid-column: 1 / -1;
-    }
+    margin: 0.75rem 0 0;
   }
 
   @media (max-width: 900px) {
-    .home-hero {
-      padding-inline: 2rem;
-    }
-
-    .hero-copy {
-      width: 70%;
-    }
-
-    /* Wider copy on tablets retains the same worst-case 94% token scrim. */
-    .home-hero::before {
-      background: linear-gradient(
-        90deg,
-        var(--bg-void),
-        color-mix(in srgb, var(--panel) 94%, transparent) 78%,
-        color-mix(in srgb, var(--bg-void) 45%, transparent)
-      );
-    }
-
-    .home-steps,
-    .site-footer {
-      width: calc(100% - 4rem);
-    }
-
     .home-steps {
-      gap: 1.5rem;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (max-width: 640px) {
-    .home-hero {
-      min-height: calc(100svh - 10rem);
-      padding: 3rem 1.5rem;
+    .home-page,
+    .site-footer {
+      width: calc(100% - 1rem);
     }
 
-    .hero-art {
-      inset-inline-start: 0;
-    }
-
-    .hero-art img {
-      object-position: 60% center;
-    }
-
-    .home-hero::before {
-      background: linear-gradient(
-        90deg,
-        color-mix(in srgb, var(--bg-void) 97%, transparent),
-        color-mix(in srgb, var(--panel) 94%, transparent)
-      );
+    .home-page {
+      padding-top: 0.75rem;
     }
 
     .hero-copy {
-      width: 100%;
+      padding: 1.75rem 1.1rem 0;
     }
 
-    .home-hero h1 {
-      font-size: clamp(2.75rem, 12vw, 4rem);
-    }
-
-    .home-find-form,
-    .home-find-form.with-economy,
-    .home-steps {
+    .home-find-form {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .home-steps,
-    .site-footer {
-      width: calc(100% - 3rem);
-    }
-
-    .home-steps {
-      gap: 2rem;
-      padding-block: 2.5rem;
+    .hero-art::after {
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--bg-void) 82%, transparent),
+        color-mix(in srgb, var(--bg-void) 74%, transparent) 60%,
+        color-mix(in srgb, var(--bg-void) 40%, transparent)
+      );
     }
   }
 </style>

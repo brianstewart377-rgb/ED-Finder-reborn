@@ -233,7 +233,6 @@ describe('the two looks', () => {
         "--pick-line",
         "--pick-off",
         "--pick-on-line",
-        "--top-bars-width",
       ]
     `);
   });

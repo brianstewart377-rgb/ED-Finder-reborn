@@ -58,7 +58,9 @@
       disabled={signingOut}
     >
       <LogOut size={16} aria-hidden="true" />
-      {signingOut ? 'Signing out…' : 'Sign out'}
+      <span class="sign-out-word"
+        >{signingOut ? 'Signing out…' : 'Sign out'}</span
+      >
     </button>
   {:else}
     <button
@@ -66,7 +68,8 @@
       type="button"
       onclick={() => auth.signIn()}
     >
-      <LogIn size={17} aria-hidden="true" />Sign in with Frontier
+      <LogIn size={17} aria-hidden="true" />
+      <span>Sign in{' '}<span class="sign-in-rest">with Frontier</span></span>
     </button>
   {/if}
 </section>
