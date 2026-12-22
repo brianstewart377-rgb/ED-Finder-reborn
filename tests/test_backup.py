@@ -248,8 +248,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 121
-    assert "DONE:" in said and "121 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 122
+    assert "DONE:" in said and "122 tables" in said
 
     # Bring it back into an empty database, and count.
     live = row_counts(kit.galaxy.conninfo)
@@ -258,8 +258,9 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # added the nine of Haul, 121 until 036 dropped Ratings V4's seven, 116
     # until 040 added the one that holds each commander's hold size, 117 until
     # 041 added the builds a member has removed from their Haul list, 118 until
-    # 042 added the listener's three about planets.
-    assert len(live) == 121
+    # 042 added the listener's three about planets, 121 until 043 added the
+    # system each commander is in.
+    assert len(live) == 122
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
