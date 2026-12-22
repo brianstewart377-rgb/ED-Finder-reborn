@@ -1076,12 +1076,16 @@ agreed to its tables, and to making it a tab of its own, on 22 December.
   the chance the life is there, its worth with the first-time bonus counted,
   the jumps, and whether the bonus is likely still there. One press opens the
   reasons and what to check before landing. It is worked out when it is asked,
-  within the limits in `CLAUDE.md`. It covers Stratum Tectonicas, the one
-  species with measured chances. Next here: the other 11 species, for which
-  the owner has rules made from sightings ("can grow here", with no chance);
-  planets of one system taken as one stop, since they share the jumps; and how
-  long a search takes on the Pi.
-- **3. Walked on or free, in that list**, from the tables of step 1.
+  within the limits in `CLAUDE.md`.
+- **3. Walked on or free, more species, one stop a system (22 December).** The
+  page reads step 1's tables where they are there: walked on, or seen free and
+  when (which counts for less the older it is, over two years: a working rule).
+  Eleven species of 13 million credits or more: Stratum Tectonicas with its
+  measured chances, and ten that "can grow" on a planet, never with a
+  percentage, from a table made from players' finds in Spansh. Planets of one
+  system are one stop, and the next stop is one large line with one button.
+  Open: Spansh's terms for reusing that table; Stratum Cucumisis, which needs
+  the galactic region; and how long a search takes on the Pi.
 - **4. The plugin** says of each planet scanned whether it is free, and shows
   the next target.
 

@@ -17,3 +17,15 @@ What they hold that the tests need:
 - planets of the right kind under a class G star;
 - records from before Odyssey, and later ones that say "not landable";
 - planets just colder than 165 K, and ones heavier than has been measured.
+
+`spansh-species-sightings.zip`: 25 more systems, taken the same way on the same
+day and not edited, for the other high-value species. None has any inhabitants.
+
+- For each of the ten species, the nearest system to Eta Carinae where Spansh
+  lists a player's find of it (its bodies search, asked by species). One of
+  them, NGC 3324 Sector QP-L b22-1, is already in the first file. The dumps do
+  not carry the finds themselves; tests/test_exobiology.py names the planets.
+- The systems within 50 ly of Stock 14 Sector MS-T c3-0, one of those, that
+  have a planet with a thin atmosphere of a kind one of the species is found
+  under: a neighbourhood with Stratum Tectonicas, Fumerola Extremus and a
+  planet with three of the species.

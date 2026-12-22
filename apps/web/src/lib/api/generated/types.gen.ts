@@ -1371,21 +1371,55 @@ export type ExobiologyBonus = {
 };
 
 /**
- * ExobiologyChance
+ * ExobiologyFind
+ *
+ * One species on one planet.
  */
-export type ExobiologyChance = {
+export type ExobiologyFind = {
+    /**
+     * Species Id
+     */
+    species_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Genus
+     */
+    genus: string;
+    /**
+     * Value Cr
+     */
+    value_cr: number;
+    /**
+     * Value With Bonus Cr
+     */
+    value_with_bonus_cr: number;
+    /**
+     * Sample Spacing M
+     */
+    sample_spacing_m: number;
     /**
      * Chance
      */
-    chance: number;
+    chance?: number | null;
     /**
      * Basis
      */
-    basis: 'genus_list' | 'signals' | 'gravity';
+    basis: 'seen' | 'genus_list' | 'signals' | 'gravity' | 'not_counted';
     /**
-     * Biological Signals
+     * Sightings
      */
-    biological_signals?: number | null;
+    sightings?: number | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
+     * Counted
+     */
+    counted: boolean;
 };
 
 /**
@@ -1401,6 +1435,24 @@ export type ExobiologyLastSeen = {
      * Source
      */
     source?: 'journal' | 'construction_site' | null;
+};
+
+/**
+ * ExobiologyLookingFor
+ */
+export type ExobiologyLookingFor = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Species
+     */
+    species: Array<ExobiologySpecies>;
 };
 
 /**
@@ -1437,10 +1489,6 @@ export type ExobiologySpecies = {
      * Value With Bonus Cr
      */
     value_with_bonus_cr: number;
-    /**
-     * Sample Spacing M
-     */
-    sample_spacing_m: number;
 };
 
 /**
@@ -1450,7 +1498,7 @@ export type ExobiologyStar = {
     /**
      * State
      */
-    state: 'fits' | 'unknown';
+    state: 'fits' | 'unknown' | 'blocked';
     /**
      * Star Class
      */
@@ -1458,9 +1506,11 @@ export type ExobiologyStar = {
 };
 
 /**
- * ExobiologyTarget
+ * ExobiologyStop
+ *
+ * A system, and the targets in it as one trip.
  */
-export type ExobiologyTarget = {
+export type ExobiologyStop = {
     /**
      * Rank
      */
@@ -1479,9 +1529,33 @@ export type ExobiologyTarget = {
      */
     planets_known: number;
     /**
-     * Also Here
+     * Evidence
      */
-    also_here: number;
+    evidence: 'known' | 'possible' | 'not_counted';
+    /**
+     * Pay Cr
+     */
+    pay_cr: number;
+    /**
+     * Minutes
+     */
+    minutes: number;
+    /**
+     * Cr Per Hour
+     */
+    cr_per_hour: number;
+    /**
+     * Targets
+     */
+    targets: Array<ExobiologyTarget>;
+};
+
+/**
+ * ExobiologyTarget
+ *
+ * A planet.
+ */
+export type ExobiologyTarget = {
     /**
      * Body Id
      */
@@ -1494,21 +1568,24 @@ export type ExobiologyTarget = {
      * Distance To Arrival Ls
      */
     distance_to_arrival_ls?: number | null;
-    species: ExobiologyChance;
+    /**
+     * Evidence
+     */
+    evidence: 'known' | 'possible' | 'not_counted';
+    /**
+     * Finds
+     */
+    finds: Array<ExobiologyFind>;
+    /**
+     * Biological Signals
+     */
+    biological_signals?: number | null;
     walked: ExobiologyWalked;
     bonus: ExobiologyBonus;
     /**
-     * Expected Cr
+     * Pay Cr
      */
-    expected_cr: number;
-    /**
-     * Minutes
-     */
-    minutes: number;
-    /**
-     * Cr Per Hour
-     */
-    cr_per_hour: number;
+    pay_cr: number;
     /**
      * Gravity G
      */
@@ -1525,7 +1602,7 @@ export type ExobiologyTarget = {
      * Pressure Atm
      */
     pressure_atm?: number | null;
-    star: ExobiologyStar;
+    star?: ExobiologyStar | null;
     /**
      * Landing
      */
@@ -1544,7 +1621,7 @@ export type ExobiologyTarget = {
  * ExobiologyTargets
  */
 export type ExobiologyTargets = {
-    species: ExobiologySpecies;
+    looking_for: ExobiologyLookingFor;
     start: ExobiologyPlace;
     /**
      * Radius Ly
@@ -1563,13 +1640,21 @@ export type ExobiologyTargets = {
      */
     searched_ly: number;
     /**
+     * Walks Recorded
+     */
+    walks_recorded: boolean;
+    /**
      * Total
      */
     total: number;
     /**
-     * Targets
+     * Total Stops
      */
-    targets: Array<ExobiologyTarget>;
+    total_stops: number;
+    /**
+     * Stops
+     */
+    stops: Array<ExobiologyStop>;
 };
 
 /**
@@ -1584,6 +1669,10 @@ export type ExobiologyWalked = {
      * Seen At
      */
     seen_at?: string | null;
+    /**
+     * Visited Since
+     */
+    visited_since?: boolean;
 };
 
 /**

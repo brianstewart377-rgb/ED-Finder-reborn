@@ -1,5 +1,5 @@
-// The Exobiology page. The answer it shows is the one the site's own code
-// gives for real systems (tests/test_exobiology.py holds the file to it).
+// The Exobiology page. The answers it shows are the ones the site's own code
+// gives for real systems (tests/test_exobiology.py holds the files to it).
 import {
   cleanup,
   fireEvent,
@@ -15,12 +15,14 @@ import * as api from '$lib/api/client';
 import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
+import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
 import recorded from '../../../../cypress/fixtures/journeys/exobiology-near-eta-carinae.json';
 import ExobiologyBoard from './ExobiologyBoardTestHost.svelte';
 import {
   bonusBadge,
   bonusReason,
   chanceReason,
+  chanceText,
   FIRST_ROWS,
   jumpRange,
   lastSeenLine,
@@ -29,6 +31,7 @@ import {
   shortBody,
   starReason,
   totalLine,
+  whatToCheck,
 } from './exobiology';
 
 vi.mock('$lib/api/client', () => ({
@@ -42,12 +45,20 @@ vi.mock('$lib/auth/auth', async () => {
 });
 
 const real = recorded as ExobiologyTargets;
+/** Every high-value species, around another real system. */
+const all = recordedAll as ExobiologyTargets;
+const NOW = new Date('2026-12-22T12:00:00Z');
 const session = auth as unknown as { set: (state: Partial<AuthState>) => void };
 const asked = vi.mocked(api.getExobiologyTargets);
 const lastSeen = vi.mocked(api.getExobiologyLastSeen);
-const FIRST = real.targets[0];
+/** Two planets, then one with three, then one with one. */
+const [FIRST, SECOND, THIRD] = real.stops;
+const PLANETS = real.stops.flatMap((stop) => stop.targets);
 /** Four planets here have Stratum on someone's map of them. */
-const MAPPED = real.targets.find((one) => one.species.basis === 'genus_list')!;
+const MAPPED_STOP = real.stops.find(
+  (stop) => stop.targets[0].finds[0].basis === 'genus_list',
+)!;
+const MAPPED = MAPPED_STOP.targets[0];
 
 const SEEN = {
   system: { id64: real.start.id64, name: real.start.name },
@@ -175,7 +186,7 @@ describe('the search', () => {
   });
 
   it('says so when there is nothing near', async () => {
-    asked.mockResolvedValue({ ...real, total: 0, targets: [] });
+    asked.mockResolvedValue({ ...real, total: 0, total_stops: 0, stops: [] });
     await open();
     await search();
     expect(await screen.findByTestId('exo-empty')).toHaveTextContent(
@@ -204,113 +215,258 @@ describe('the search', () => {
 });
 
 describe('the list', () => {
-  it('shows each target on one line, best first', async () => {
+  it('has one entry for each system, with its planets under it', async () => {
     await openAndSearch();
     expect(screen.getByTestId('exo-total')).toHaveTextContent(
-      '28 targets within 50 ly of Eta Carinae',
+      '28 planets in 17 systems within 50 ly of Eta Carinae',
     );
     expect(rowsShown()).toHaveLength(FIRST_ROWS);
-    const first = within(rowsShown()[0]);
-    expect(first.getByText(FIRST.system.name)).toBeVisible();
+    const first = screen.getAllByTestId('exo-stop')[0];
+    expect(within(first).getByText(FIRST.system.name)).toBeVisible();
     expect(
-      first.getByRole('button', { name: `Copy ${FIRST.system.name}` }),
+      within(first).getByRole('button', { name: `Copy ${FIRST.system.name}` }),
     ).toBeVisible();
-    expect(rowsShown()[0]).toHaveTextContent('Planet 3');
-    expect(rowsShown()[0]).toHaveTextContent('97%');
+    // The trip's worth together, and each planet's own.
+    expect(rowsShown()[0]).toHaveTextContent('2 planets on one trip');
+    expect(rowsShown()[0]).toHaveTextContent('178 M 138 M an hour');
     expect(rowsShown()[0]).toHaveTextContent('2 jumps');
-    expect(rowsShown()[0]).toHaveTextContent('Likely');
-    expect(rowsShown()[0]).toHaveTextContent('89 M 131 M an hour');
+    const planets = within(first).getAllByTestId('exo-planet');
+    expect(planets).toHaveLength(2);
+    expect(planets[0]).toHaveTextContent('Planet D 4');
+    expect(planets[0]).toHaveTextContent('97%');
+    expect(planets[0]).toHaveTextContent('Likely');
+    expect(planets[0]).toHaveTextContent('89 M');
     // An old record cannot say whether the planet can be landed on.
-    expect(FIRST.landing).toBe('old_record');
-    expect(rowsShown()[0]).toHaveTextContent('check you can land');
+    expect(FIRST.targets[0].landing).toBe('old_record');
+    expect(planets[0]).toHaveTextContent('check you can land');
+    // One planet alone stays on one line.
+    const alone = screen.getAllByTestId('exo-stop')[2];
+    expect(within(alone).queryAllByTestId('exo-planet')).toHaveLength(0);
+    expect(alone).toHaveTextContent('Planet 3 check you can land');
+    expect(alone).toHaveTextContent('89 M 131 M an hour');
     await fireEvent.click(screen.getByTestId('exo-every-row'));
-    expect(rowsShown()).toHaveLength(real.targets.length);
+    expect(rowsShown()).toHaveLength(real.stops.length);
   });
 
-  it('copies the next target, and moves on once it is marked', async () => {
+  it('keeps done and skipped in this browser, and can put them back', async () => {
     await openAndSearch();
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Copy next target' }),
+      screen.getByRole('button', { name: `Done with ${FIRST.system.name}` }),
     );
-    expect(copied).toHaveBeenLastCalledWith(FIRST.system.name);
-    await screen.findByText(`Copied ${FIRST.system.name}`);
     await fireEvent.click(
-      screen.getByRole('button', { name: `Done with ${FIRST.body_name}` }),
+      screen.getByRole('button', { name: `Skip ${THIRD.system.name}` }),
     );
-    expect(screen.getByTestId('exo-next')).toHaveTextContent(
-      real.targets[1].system.name,
+    const names = () => rowsShown().map((row) => row.textContent);
+    expect(names().some((name) => name?.includes(FIRST.system.name))).toBe(
+      false,
     );
+    expect(kept().marks).toEqual({
+      [FIRST.targets[0].body_id]: 'done',
+      [FIRST.targets[1].body_id]: 'done',
+      [THIRD.targets[0].body_id]: 'skip',
+    });
+    // The next visit remembers.
+    cleanup();
+    await openAndSearch();
+    await fireEvent.click(screen.getByLabelText('Show the 3 you marked'));
+    expect(rowsShown()[0]).toHaveTextContent('Done');
+    expect(rowsShown()[2]).toHaveTextContent('Skipped');
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: `Put ${FIRST.system.name} back on the list`,
+      }),
+    );
+    expect(kept().marks).toEqual({ [THIRD.targets[0].body_id]: 'skip' });
+  });
+
+  it('counts only the planets left once one of them is marked', async () => {
+    localStorage.setItem(
+      PERSISTENCE_KEYS.exobiology,
+      JSON.stringify({ marks: { [FIRST.targets[0].body_id]: 'done' } }),
+    );
+    await openAndSearch();
+    expect(rowsShown()[0]).toHaveTextContent('1 planet');
+    expect(rowsShown()[0]).toHaveTextContent('89 M');
+    // The pay for an hour was for the whole trip.
+    expect(rowsShown()[0]).not.toHaveTextContent('an hour');
+    expect(screen.getByTestId('exo-next')).not.toHaveTextContent('Planet D 4');
+  });
+});
+
+describe('all the high-value species', () => {
+  async function searchForAll(): Promise<void> {
+    asked.mockResolvedValue(all);
+    await open();
+    await fireEvent.change(screen.getByLabelText('Looking for'), {
+      target: { value: 'high-value' },
+    });
+    await search();
+    await screen.findByTestId('exo-table');
+  }
+  const stopAt = (evidence: string) =>
+    all.stops.findIndex((stop) => stop.evidence === evidence);
+
+  it('is one more choice, and Stratum Tectonicas stays the first', async () => {
+    await open();
+    expect(screen.getByLabelText('Looking for')).toHaveValue(
+      'stratum-tectonicas',
+    );
+    cleanup();
+    await searchForAll();
+    expect(asked.mock.calls[0][0].species).toBe('high-value');
+    expect(
+      screen.getByText(
+        /These 11 species pay 14.3 M to 20.0 M, or 71.6 M to 100.0 M/u,
+      ),
+    ).toBeVisible();
+  });
+
+  it('gives a percentage only to the species whose chance was measured', async () => {
+    await searchForAll();
+    const row = rowsShown()[stopAt('possible')];
+    expect(row).toHaveTextContent('2 planets on one trip');
+    expect(row).toHaveTextContent('128 M if it is there');
+    expect(row).not.toHaveTextContent('an hour');
+    const planet = within(row.closest('tbody')!).getAllByTestId(
+      'exo-planet',
+    )[0];
+    expect(planet).toHaveTextContent('Fumerola Extremus');
+    expect(planet).toHaveTextContent(/Can grow \d+ life signals/u);
+    expect(planet).not.toHaveTextContent('%');
+    for (const find of all.stops.flatMap((stop) =>
+      stop.targets.flatMap((target) => target.finds),
+    ))
+      expect(chanceText(find).endsWith('%')).toBe(
+        find.name === 'Stratum Tectonicas',
+      );
+  });
+
+  it('says in the panel what is known of each species on a planet', async () => {
+    await searchForAll();
+    const stop = all.stops.find((one) => one.targets[0].finds.length === 3)!;
+    await fireEvent.click(
+      screen.getByRole('button', {
+        name: new RegExp(`${stop.system.name}: why this one`, 'u'),
+      }),
+    );
+    const panel = await screen.findByTestId('exo-panel');
+    expect(panel).toHaveTextContent('Cactoida is on the map');
+    expect(panel).toHaveTextContent('on 13,347 planets of this kind');
+    expect(panel).toHaveTextContent('It could still be another Cactoida.');
+    expect(panel).toHaveTextContent(
+      'three samples of each at least 500 m (Stratum), 300 m (Cactoida), 200 m (Tussock) apart',
+    );
+    expect(await axe.run(document.body)).toHaveProperty('violations', []);
+  });
+
+  it('says how the list is ordered, in the help of its column', async () => {
+    await searchForAll();
+    await fireEvent.click(screen.getByRole('button', { name: 'Worth about' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'First come systems where a species is known to be there',
+    );
+  });
+});
+
+describe('the next stop', () => {
+  const go = () => screen.getByTestId('exo-go');
+  const card = () => screen.getByTestId('exo-next');
+
+  it('is one line, what to check, and one button that keeps moving on', async () => {
+    await openAndSearch();
+    expect(card()).toHaveTextContent(`${FIRST.system.name} 2 jumps`);
+    expect(card()).toHaveTextContent(
+      'Planet D 4: check you can land, then land if it has 2 or more life signals',
+    );
+    expect(go()).toHaveTextContent('Copy next target');
+    await fireEvent.click(go());
+    expect(copied).toHaveBeenLastCalledWith(FIRST.system.name);
+    expect(card()).toHaveTextContent(`Copied ${FIRST.system.name}.`);
+    expect(kept().marks ?? {}).toEqual({});
+    // Now the same button finishes the stop and copies the one after it.
+    for (const [before, after] of [
+      [FIRST, SECOND],
+      [SECOND, THIRD],
+    ]) {
+      expect(go()).toHaveTextContent('Done, copy the next');
+      await fireEvent.click(go());
+      expect(copied).toHaveBeenLastCalledWith(after.system.name);
+      await screen.findByText(
+        `Done with ${before.system.name}. Copied ${after.system.name}.`,
+      );
+      expect(card()).toHaveTextContent(`${after.system.name} 2 jumps`);
+    }
+    expect(Object.keys(kept().marks)).toHaveLength(
+      FIRST.targets.length + SECOND.targets.length,
+    );
+  });
+
+  it('takes the second half of a double click for what it is', async () => {
+    await openAndSearch();
+    await fireEvent.click(go(), { detail: 1 });
+    await fireEvent.click(go(), { detail: 2 });
+    expect(kept().marks ?? {}).toEqual({});
+  });
+
+  it('can be undone', async () => {
+    await openAndSearch();
+    await fireEvent.click(go());
+    await fireEvent.click(go());
+    await fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(kept().marks).toEqual({});
+    expect(card()).toHaveTextContent(FIRST.system.name);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('can be skipped, which copies nothing', async () => {
+    await openAndSearch();
+    await fireEvent.click(within(card()).getByRole('button', { name: 'Skip' }));
+    expect(kept().marks[FIRST.targets[0].body_id]).toBe('skip');
+    expect(copied).not.toHaveBeenCalled();
+    expect(go()).toHaveTextContent('Copy next target');
   });
 
   it('says how to copy by hand where copying is refused', async () => {
     copied.mockRejectedValue(new Error('no'));
     await openAndSearch();
-    await fireEvent.click(
-      screen.getByRole('button', { name: 'Copy next target' }),
-    );
+    await fireEvent.click(go());
     await screen.findByText(/copy it by hand/u);
-  });
-
-  it('keeps done and skipped in this browser, and can put them back', async () => {
-    await openAndSearch();
-    const [first, second] = real.targets;
-    await fireEvent.click(
-      screen.getByRole('button', { name: `Done with ${first.body_name}` }),
-    );
-    await fireEvent.click(
-      screen.getByRole('button', { name: `Skip ${second.body_name}` }),
-    );
-    const names = () => rowsShown().map((row) => row.textContent);
-    expect(names().some((name) => name?.includes(first.system.name))).toBe(
-      false,
-    );
-    expect(kept().marks).toEqual({
-      [first.body_id]: 'done',
-      [second.body_id]: 'skip',
-    });
-    // The next visit remembers.
-    cleanup();
-    await openAndSearch();
-    await fireEvent.click(screen.getByLabelText('Show the 2 you marked'));
-    expect(rowsShown()[0]).toHaveTextContent('Done');
-    expect(rowsShown()[1]).toHaveTextContent('Skipped');
-    await fireEvent.click(
-      screen.getByRole('button', {
-        name: `Put ${first.body_name} back on the list`,
-      }),
-    );
-    expect(kept().marks).toEqual({ [second.body_id]: 'skip' });
+    expect(go()).toHaveTextContent('Done, copy the next');
   });
 
   it('says so when every target is marked', async () => {
-    asked.mockResolvedValue({ ...real, total: 1, targets: [FIRST] });
+    asked.mockResolvedValue({ ...real, total: 1, stops: [THIRD] });
     await openAndSearch();
-    await fireEvent.click(
-      screen.getByRole('button', { name: `Skip ${FIRST.body_name}` }),
-    );
+    await fireEvent.click(go());
+    expect(go()).toHaveTextContent(/^\s*Done\s*$/u);
+    await fireEvent.click(go());
     expect(screen.getByTestId('exo-all-marked')).toBeVisible();
-    expect(screen.queryByTestId('exo-next')).toBeNull();
+    expect(screen.queryByTestId('exo-go')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible();
   });
 });
 
 describe('one target', () => {
+  const [TARGET] = FIRST.targets;
   async function openFirst(): Promise<HTMLElement> {
     await openAndSearch();
-    await fireEvent.click(within(rowsShown()[0]).getByTestId('exo-open'));
+    await fireEvent.click(screen.getAllByTestId('exo-open')[0]);
     return screen.findByTestId('exo-panel');
   }
 
   it('says why it is listed and what to check, in one press', async () => {
     const panel = await openFirst();
-    expect(panel).toHaveTextContent(FIRST.body_name);
+    expect(panel).toHaveTextContent(TARGET.body_name);
     expect(
       within(panel).getByRole('heading', { name: 'Why this one' }),
     ).toBeVisible();
+    expect(panel).toHaveTextContent('It pays 19.0 M, or 95.1 M with the bonus');
     expect(panel).toHaveTextContent('Class K, which suits it.');
     expect(panel).toHaveTextContent('no record of who has walked here');
     expect(panel).toHaveTextContent('Of 192 planets like that, 17');
-    expect(panel).toHaveTextContent('12 October 2020');
     expect(panel).toHaveTextContent('does not change its place');
+    expect(panel).toHaveTextContent('1 more planet in this system');
+    expect(panel).toHaveTextContent('About 77 minutes on average');
     expect(within(panel).getByTestId('exo-checklist')).toHaveTextContent(
       'Check the system map says you can land',
     );
@@ -321,7 +477,7 @@ describe('one target', () => {
 
   it('shuts on Escape and gives the focus back', async () => {
     await openAndSearch();
-    const button = within(rowsShown()[0]).getByTestId('exo-open');
+    const button = screen.getAllByTestId('exo-open')[0];
     button.focus();
     await fireEvent.click(button);
     await screen.findByTestId('exo-panel');
@@ -334,7 +490,9 @@ describe('one target', () => {
     const panel = await openFirst();
     await fireEvent.click(within(panel).getByRole('button', { name: 'Done' }));
     expect(screen.queryByTestId('exo-panel')).toBeNull();
-    expect(kept().marks).toEqual({ [FIRST.body_id]: 'done' });
+    // The other planet of the system is still to do.
+    expect(kept().marks).toEqual({ [TARGET.body_id]: 'done' });
+    expect(screen.getByTestId('exo-next')).toHaveTextContent(FIRST.system.name);
   });
 
   it('has nothing axe finds wrong, list and panel', async () => {
@@ -346,73 +504,135 @@ describe('one target', () => {
 describe('the words', () => {
   const as = (change: Partial<ExobiologyTarget>) => ({ ...MAPPED, ...change });
 
+  const seen_at = '2026-12-20T10:00:00Z';
+  const free = (when: string, chance: number, visited_since = false) =>
+    as({
+      walked: { state: 'no', seen_at: when, visited_since },
+      bonus: { chance, basis: 'not_walked_on' },
+    });
+
   it('never calls a chance certain', () => {
-    expect(MAPPED.species.chance).toBe(1);
-    expect(percent(MAPPED.species.chance)).toBe('99%');
+    expect(MAPPED.finds[0].chance).toBe(1);
+    expect(chanceText(MAPPED.finds[0])).toBe('99%');
     expect(percent(0.21)).toBe('21%');
   });
 
   it('is plain about whether anyone has walked there', () => {
-    expect(new Set(real.targets.map((one) => one.walked.state))).toEqual(
+    expect(new Set(PLANETS.map((one) => one.walked.state))).toEqual(
       new Set(['unknown']),
     );
-    const seen_at = '2026-12-20T10:00:00Z';
     const walked = as({
       walked: { state: 'yes', seen_at },
       bonus: { chance: 0.5, basis: 'walked_on' },
     });
-    expect(bonusBadge(walked)).toEqual({ text: 'Walked on', tone: 'poor' });
+    expect(bonusBadge(walked, NOW)).toEqual({
+      text: 'Walked on',
+      tone: 'poor',
+    });
     expect(bonusReason(walked)).toBe(
       'Someone has walked here, seen 20 December 2026. The bonus goes to the first to sell, so it may still be there.',
     );
-    const free = as({
-      walked: { state: 'no', seen_at },
-      bonus: { chance: 1, basis: 'not_walked_on' },
+    expect(bonusBadge(free(seen_at, 0.999), NOW)).toEqual({
+      text: 'Seen free 2 days ago',
+      tone: 'good',
     });
-    expect(bonusBadge(free)).toEqual({ text: 'Not walked on', tone: 'good' });
-    expect(bonusReason(free)).toBe(
-      'Nobody had walked here on 20 December 2026.',
+    expect(bonusReason(free(seen_at, 0.999))).toContain(
+      'Nobody had walked here on 20 December 2026. That counts for a little less each day',
     );
+    expect(bonusBadge(free('2026-03-01T10:00:00Z', 0.86), NOW)).toEqual({
+      text: 'Seen free in March 2026',
+      tone: 'fair',
+    });
+    // Someone mapped it since: no longer called free.
+    const since = free(seen_at, 0.692, true);
+    expect(bonusBadge(since, NOW)).toEqual({ text: 'Maybe', tone: 'fair' });
+    expect(bonusReason(since)).toContain('logged life here since');
+  });
+
+  it('says whether the site keeps a record of who walked where', async () => {
+    for (const [walks_recorded, said] of [
+      [false, 'no record yet of who has walked where'],
+      [true, 'come from what players reported'],
+    ] as const) {
+      asked.mockResolvedValue({ ...real, walks_recorded });
+      await openAndSearch();
+      await fireEvent.click(screen.getByRole('button', { name: 'Bonus' }));
+      expect(screen.getByRole('tooltip')).toHaveTextContent(said);
+      cleanup();
+    }
   });
 
   it('calls the odds of the bonus likely only when they are', () => {
-    const words = real.targets.map((one) => [
+    const words = PLANETS.map((one) => [
       one.bonus.chance >= 0.9,
-      bonusBadge(one).text,
+      bonusBadge(one, NOW).text,
     ]);
     expect(new Set(words.map(String))).toEqual(
       new Set(['true,Likely', 'false,Maybe']),
     );
   });
 
-  it('gives each kind of evidence its own reason', () => {
-    const reasons = new Map(
-      real.targets.map((one) => [
-        `${one.species.basis} ${one.species.biological_signals}`,
-        chanceReason(one, 'Stratum'),
+  it('gives each kind of evidence its own reason and its own check', () => {
+    const said = new Map(
+      [...PLANETS, ...all.stops.flatMap((stop) => stop.targets)].map((one) => [
+        `${one.finds[0].name} ${one.finds[0].basis} ${one.biological_signals}`,
+        [chanceReason(one, one.finds[0]), whatToCheck(one)],
       ]),
     );
-    expect(reasons.get('genus_list 5')).toContain('Stratum is on the map');
-    expect(reasons.get('signals 1')).toContain('1 biological signal.');
-    expect(reasons.get('signals 2')).toContain('2 biological signals');
-    expect(reasons.get('gravity null')).toContain('Nobody has counted');
+    const [mapped, checkMapped] = said.get('Stratum Tectonicas genus_list 5')!;
+    expect(mapped).toContain('Stratum is on the map');
+    expect(checkMapped).toBe('land. Stratum is on its map.');
+    const [single, checkSingle] = said.get('Stratum Tectonicas signals 1')!;
+    expect(single).toContain('1 biological signal.');
+    expect(checkSingle).toBe('map it, and land for Stratum.');
+    const [two, checkTwo] = said.get('Stratum Tectonicas signals 2')!;
+    expect(two).toContain('2 biological signals');
+    expect(checkTwo).toBe('land. It has 2 life signals.');
+    expect(said.get('Stratum Tectonicas gravity null')![0]).toContain(
+      'Nobody has counted',
+    );
+    const possible = all.stops.find((stop) => stop.evidence === 'possible')!;
+    const [target] = possible.targets;
+    expect(chanceReason(target, target.finds[0])).toContain(
+      'Players have found it on 2,208 planets of this kind.',
+    );
+    expect(whatToCheck(target)).toBe('map it, and land for Fumerola.');
+    expect(whatToCheck({ ...target, biological_signals: null })).toBe(
+      'if it has life, map it, and land for Fumerola.',
+    );
+    const logged = as({
+      finds: [{ ...MAPPED.finds[0], basis: 'seen', seen_at }],
+    });
+    expect(chanceText(logged.finds[0])).toBe('Seen there');
+    expect(chanceReason(logged, logged.finds[0])).toBe(
+      'A player logged it here on 20 December 2026.',
+    );
+    expect(whatToCheck(logged)).toBe(
+      'land. Stratum Tectonicas was seen there.',
+    );
+  });
+
+  it('says what the star means', () => {
     expect(
       starReason(as({ star: { state: 'unknown', star_class: null } })),
     ).toContain('Not known');
     expect(
       starReason(as({ star: { state: 'unknown', star_class: 'G or K' } })),
     ).toContain('cannot tell');
+    expect(
+      starReason(as({ star: { state: 'blocked', star_class: 'G' } })),
+    ).toContain('seen here all the same');
   });
 
   it('gives small things their plain form', () => {
-    expect(shortBody(MAPPED)).toBe('A 5');
+    expect(shortBody(MAPPED, MAPPED_STOP.system.name)).toBe('A 5');
     expect(jumpRange(' 30 ')).toBe(30);
     expect(jumpRange('30ly')).toBeNull();
     expect(searchedLine(real)).toBeNull();
-    expect(totalLine({ ...real, total: 200 })).toBe(
-      '200 targets within 50 ly of Eta Carinae, the best 28 listed',
+    expect(totalLine({ ...real, total: 200, total_stops: 90 })).toBe(
+      '200 planets in 90 systems within 50 ly of Eta Carinae, the best 17 listed',
     );
-    const now = new Date('2026-12-22T12:00:00Z');
+    const now = NOW;
     expect(
       lastSeenLine(
         {

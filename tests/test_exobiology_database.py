@@ -1,9 +1,9 @@
 """What the Exobiology page's list reads from PostgreSQL
 (edfinder_api/exobiology/targets.py), and how.
 
-The galaxy is the twelve real fixture systems with the 33 real systems around
-Eta Carinae (tests/fixtures/exobiology/README.md) added by the nightly galaxy
-update's own code. What is read must be what the same records give without a
+The galaxy is the twelve real fixture systems with the real systems of
+tests/fixtures/exobiology/README.md added by the nightly galaxy update's own
+code. What is read must be what the same records give without a
 database (tests/helpers/exobiology_systems.py), which is what
 tests/test_exobiology.py checks the rules on.
 
@@ -15,6 +15,8 @@ RATINGS_V4_VALIDATION_DATABASE_URL, like the other database tests.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -28,7 +30,7 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import rules, targets  # noqa: E402
+from edfinder_api.exobiology import ranking, rules, sightings, targets  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
@@ -36,7 +38,8 @@ from tests.test_map_star_queries import on_the_database  # noqa: E402
 
 pytestmark = pytest.mark.db
 
-STRATUM = rules.SPECIES["stratum-tectonicas"]
+STRATUM, EVERYTHING = (rules.CHOICES[choice].species for choice in ("stratum-tectonicas", "high-value"))
+SPECIES_FILE = "spansh-species-sightings"
 MINE, THEIRS = uuid.UUID(int=71), uuid.UUID(int=72)
 # Real systems of the fixture: four planets with Stratum on their maps, and
 # the one where Stratum Tectonicas itself was logged.
@@ -50,23 +53,30 @@ def galaxy(tmp_path_factory):
         conninfo = make_conninfo(os.environ["RATINGS_V4_VALIDATION_DATABASE_URL"], dbname=database)
         with psycopg.connect(conninfo, autocommit=True) as connection:
             found = Galaxy(connection, schema, records, conninfo)
-            run(found, directory, list(real.records().values()), made_at=real.RECORDED)
+            run(found, directory, [*real.records().values(), *real.records(SPECIES_FILE).values()],
+                made_at=real.RECORDED)
             for account in (MINE, THEIRS):
                 connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
             yield found
 
 
-def read(galaxy: Galaxy, radius_ly: float = 60, account: uuid.UUID = MINE) -> targets.Found:
+def read(galaxy: Galaxy, radius_ly: float = 60, account: uuid.UUID = MINE, species=STRATUM,
+         start_at: int = real.ETA_CARINAE) -> targets.Found:
     async def work(connection):
-        start = await targets.start_system(connection, galaxy.schema, real.ETA_CARINAE)
-        return await targets.read(connection, galaxy.schema, STRATUM, (start["x_ly"], start["y_ly"], start["z_ly"]),
+        start = await targets.start_system(connection, galaxy.schema, start_at)
+        return await targets.read(connection, galaxy.schema, species, (start["x_ly"], start["y_ly"], start["z_ly"]),
                                   radius_ly, account)
     return on_the_database(galaxy, work)
 
 
-@pytest.mark.parametrize("radius_ly, planets", [(25, 3), (60, 47)])
-def test_what_is_read_is_what_the_records_hold(galaxy, radius_ly, planets):
-    stored, expected = read(galaxy, radius_ly), real.found_near(STRATUM, radius_ly=radius_ly)
+@pytest.mark.parametrize("species, dumps, start, radius_ly, planets", [
+    (STRATUM, "spansh-system-dumps", real.ETA_CARINAE, 25, 3), (STRATUM, "spansh-system-dumps", real.ETA_CARINAE, 60, 47),
+    (EVERYTHING, "spansh-system-dumps", real.ETA_CARINAE, 60, 53),
+    (EVERYTHING, SPECIES_FILE, real.STOCK_14, 50, 15),
+])
+def test_what_is_read_is_what_the_records_hold(galaxy, species, dumps, start, radius_ly, planets):
+    stored = read(galaxy, radius_ly, species=species, start_at=start)
+    expected = real.found_near(species, start=start, radius_ly=radius_ly, name=dumps)
     assert list(stored.systems) == list(expected.systems)
     assert [one.name for one in stored.systems.values()] == [one.name for one in expected.systems.values()]
     for id64, system in expected.systems.items():
@@ -75,10 +85,114 @@ def test_what_is_read_is_what_the_records_hold(galaxy, radius_ly, planets):
     assert list(stored.planets) == list(expected.planets)
     assert stored.neighbours == expected.neighbours
     assert (stored.systems_looked_at, stored.searched_ly) == (len(expected.systems), radius_ly)
+    # The listener's tables are there, and have nothing to say.
+    assert (stored.walks_recorded, stored.walked) == (True, {})
+
+
+def test_a_planet_without_the_volcanism_a_species_needs_is_not_read(galaxy):
+    """Fumerola Extremus was logged on this real planet, which has silicate
+    geysers. It would not be there without them, or where nothing is said."""
+    name = "Stock 14 Sector MS-T c3-0 1 d a"
+    bodies = sql.Identifier(galaxy.schema, "bodies")
+
+    def is_read() -> bool:
+        found = read(galaxy, 5, species=EVERYTHING, start_at=real.STOCK_14)
+        return name in {one.name for one in found.planets}
+
+    assert is_read()
+    before = galaxy.connection.execute(
+        sql.SQL("SELECT volcanism_type_id FROM {} WHERE name = %s").format(bodies), (name,)).fetchone()[0]
+    none = galaxy.connection.execute(
+        "SELECT volcanism_type_id FROM v3_vocab.volcanism_type WHERE display_name = 'No volcanism'").fetchone()[0]
+    change = sql.SQL("UPDATE {} SET volcanism_type_id = %s WHERE name = %s").format(bodies)
+    try:
+        for value in (none, None):
+            galaxy.connection.execute(change, (value, name))
+            assert not is_read()
+    finally:
+        galaxy.connection.execute(change, (before, name))
 
 
 def names(found: targets.Found) -> set[str]:
     return {one.system.name for one in targets.ranked(STRATUM, found, 30, real.RECORDED)}
+
+
+# -- what the listener has seen --------------------------------------------------------
+
+LISTENERS = ("body_flag_sighting", "body_signal_sighting", "codex_sighting")
+
+
+@contextmanager
+def heard(galaxy, **tables):
+    """Rows in the listener's tables, which let nothing be taken out again but
+    by a session that says it is copying."""
+    connection = galaxy.connection
+    for table, rows in tables.items():
+        for row in rows:
+            connection.execute(sql.SQL("INSERT INTO v3_observe.{} ({}) VALUES ({})").format(
+                sql.Identifier(table), sql.SQL(", ").join(map(sql.Identifier, row)),
+                sql.SQL(", ").join(sql.Placeholder() * len(row))), list(row.values()))
+    try:
+        yield
+    finally:
+        with connection.transaction():
+            connection.execute("SET LOCAL session_replication_role = replica")
+            for table in LISTENERS:
+                connection.execute(sql.SQL("DELETE FROM v3_observe.{}").format(sql.Identifier(table)))
+
+
+def about(planet: rules.Planet, when: datetime, **row) -> dict:
+    return {"system_id64": planet.system_id64, "body_id": planet.frontier_body_id, "source_record_ts": when,
+            "observed_at": when, **row}
+
+
+def test_what_the_listener_saw_is_read_with_the_planets(galaxy):
+    """The view's answer for each flag; the newest count; the genera and the
+    species by the game's own names."""
+    plain = real.found_near(STRATUM)
+    first, second, third, fourth = plain.planets[:4]
+    day = real.RECORDED - timedelta(days=9)
+    later = day + timedelta(days=2)
+    with heard(
+        galaxy,
+        body_flag_sighting=[about(first, day, walked=False), about(first, later, walked=True),
+                            about(second, day, walked=False), about(third, day, mapped=True)],
+        body_signal_sighting=[
+            about(second, day, biological_count=1, origin="system_scan"),
+            about(second, later, biological_count=2, origin="surface_map", genera=["Bacterial", "Stratum"])],
+        codex_sighting=[
+            about(fourth, later, species_code="Stratum_07_K", origin="sampled"),
+            {**about(third, day, species_code="Stratum_07_K", origin="codex", body_name=third.name),
+             "body_id": None},
+            # Of a planet that is not on the list.
+            {**about(third, day, species_code="Stratum_07_K", origin="codex"), "body_id": 4000}],
+    ):
+        found = read(galaxy)
+    assert found.walked == {
+        first.body_pk: ranking.Walked("yes", later), second.body_pk: ranking.Walked("no", day, visited_since=True),
+        third.body_pk: ranking.Walked(), fourth.body_pk: ranking.Walked("yes", later)}
+    assert list(found.planets) == [
+        replace(first, is_landable=True),
+        replace(second, is_landable=True, signals={**second.signals, "Biological": 2}, signals_at=later,
+                genera=frozenset({"Bacterial", "Stratum"})),
+        replace(third, is_landable=True, seen={"Stratum_07_K": day}),
+        replace(fourth, is_landable=True, seen={"Stratum_07_K": later}), *plain.planets[4:]]
+    assert found.walks_recorded
+
+
+def test_before_migration_042_the_page_works_from_the_galaxy_alone(galaxy):
+    """The API's build can go live first: with the listener's tables away,
+    everything else is read as it was."""
+    before = read(galaxy)
+    names_ = (*(("TABLE", name) for name in LISTENERS), ("VIEW", "body_flags_current"))
+    for kind, name in names_:
+        galaxy.connection.execute(f"ALTER {kind} v3_observe.{name} RENAME TO {name}_away")
+    try:
+        found = read(galaxy)
+    finally:
+        for kind, name in names_:
+            galaxy.connection.execute(f"ALTER {kind} v3_observe.{name}_away RENAME TO {name}")
+    assert found == replace(before, walks_recorded=False)
 
 
 @pytest.mark.parametrize("population, stations", [(1000, 0), (0, 1)], ids=["inhabited", "a building site only"])
@@ -184,10 +298,13 @@ def test_the_newest_place_a_member_was_seen(galaxy):
 # -- how it is read, at the Pi's sizes -------------------------------------------------
 
 # The Pi's galaxy in November 2026 (routers/map.py, tests/helpers/finder_seed.py).
-# The two tables of signals and genera have not been counted: the size given
+# The tables of signals, genera and composition have not been counted: the size given
 # here only has to be one at which reading them whole would be a mistake.
 PRODUCTION_ROWS = {"systems": 198_500_000, "bodies": 599_000_000,
-                   "body_signal_current": 100_000_000, "body_genus_current": 50_000_000}
+                   "body_signal_current": 100_000_000, "body_genus_current": 50_000_000,
+                   "body_composition": 400_000_000}
+# The listener's tables have no rows on the Pi yet: a few years' worth.
+OBSERVED_ROWS = {"body_flag_sighting": 60_000_000, "body_signal_sighting": 30_000_000, "codex_sighting": 5_000_000}
 PI_PLANNER_SETTINGS = {"effective_cache_size": "10GB", "work_mem": "32MB", "random_page_cost": "1.1"}
 SIZED = "v3_gen_sized"
 MADE_UP_SYSTEMS = 20_000
@@ -228,8 +345,22 @@ def pi_sized(galaxy):
         connection.execute(
             f"INSERT INTO {SIZED}.{table} (body_pk, {column}{extra}, source_run_id, observed_at) "
             f"SELECT body_pk, 1{', 2' if extra else ''}, source_run_id, freshness_checked_at FROM {SIZED}.bodies")
-    for table, production in PRODUCTION_ROWS.items():
-        name = f"{SIZED}.{table}"
+    connection.execute(
+        f"""INSERT INTO {SIZED}.body_composition (body_pk, atmosphere, atmosphere_complete, source_run_id, observed_at)
+            SELECT body_pk, '{{"Sulphur dioxide": 100}}', true, source_run_id, freshness_checked_at FROM {SIZED}.bodies""")
+    # The listener's own tables, not copies: the view reads those.
+    who = "system_id64, body_id, source_record_ts, observed_at"
+    row = "mod(n, %s) + 1, mod(n, 5), %s, %s"
+    for table, columns, values in (
+            ("body_flag_sighting", "walked", "false"), ("body_signal_sighting", "biological_count, origin", "1, 'system_scan'"),
+            ("codex_sighting", "species_code, origin", "'Stratum_07_K', 'sampled'")):
+        connection.execute(f"ALTER TABLE v3_observe.{table} SET (autovacuum_enabled = false)")
+        connection.execute(
+            f"INSERT INTO v3_observe.{table} ({who}, {columns}) SELECT {row}, {values} "
+            f"FROM generate_series(1, %s) n ON CONFLICT DO NOTHING", (MADE_UP_SYSTEMS, when, when, MADE_UP_SYSTEMS * 5))
+    for schema, table, production in (*((SIZED, *one) for one in PRODUCTION_ROWS.items()),
+                                      *(("v3_observe", *one) for one in OBSERVED_ROWS.items())):
+        name = f"{schema}.{table}"
         connection.execute(f"ANALYZE {name}")
         relations = connection.execute(
             """SELECT c.relname, c.reltuples, pg_relation_size(c.oid) / current_setting('block_size')::int
@@ -243,7 +374,7 @@ def pi_sized(galaxy):
             connection.execute(
                 "SELECT pg_restore_relation_stats('schemaname', %s::text, 'relname', %s::text, "
                 "'relpages', %s::integer, 'reltuples', %s::real)",
-                (SIZED, relation, int(pages), float(round(production * float(tuples) / float(rows)))))
+                (schema, relation, int(pages), float(round(production * float(tuples) / float(rows)))))
     return connection
 
 
@@ -265,37 +396,49 @@ def leading_columns(connection, table: str) -> dict[str, str]:
              FROM pg_index i
              JOIN pg_class c ON c.oid = i.indexrelid
              JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
-            WHERE i.indrelid = %s::regclass""", (f"{SIZED}.{table}",)).fetchall())
+            WHERE i.indrelid = %s::regclass""", (table,)).fetchall())
 
 
-def statements() -> dict[str, tuple[str, str, list]]:
-    """Each statement on a big table: the table, and the values of the widest
-    search, over as many systems and planets as it may read."""
+def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
+    """Each statement on a big table: the tables, the column they are looked
+    into by, and the values of the widest search, over as many systems and
+    planets as it may read."""
     centre, reach = (3.0, -4.0, 8.0), float(targets.RADIUS_MAX_LY)
     systems = list(range(1, targets.SYSTEMS_MAX + 1))
     planets = [number * 10 + 1 for number in range(1, targets.PLANETS_MAX + 1)]
-    return {
-        targets.SYSTEMS_SQL: ("systems", "macro_grid_key", [
+    homes = systems[:targets.PLANETS_MAX]
+    kinds = {number: name for name, number in (("Thin Ammonia", 2), ("Thin Sulphur dioxide", 3), ("Thin Water", 4))}
+
+    def planets_of(species) -> list:
+        return [systems, rules.ODYSSEY, targets.PLANETS_MAX + 1, 1,
+                *map(list, zip(*targets.windows(species, kinds), strict=True))]
+
+    return [
+        (targets.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
-        targets.PLANETS_SQL: ("bodies", "system_id64", [
-            systems, STRATUM["body_classes"], [2, 3, 4], STRATUM["min_temperature_k"], rules.ODYSSEY,
-            targets.PLANETS_MAX + 1]),
-        targets.SIGNALS_SQL: ("body_signal_current", "body_pk", [planets]),
-        targets.GENERA_SQL: ("body_genus_current", "body_pk", [planets]),
-        targets.NEIGHBOURS_SQL: ("bodies", "system_id64", [systems[:targets.PLANETS_MAX]]),
-        targets.START_SQL: ("systems", "id64", [42]),
-    }
+        (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(STRATUM)),
+        (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(EVERYTHING)),
+        (targets.SIGNALS_SQL, (f"{SIZED}.body_signal_current",), "body_pk", [planets]),
+        (targets.GENERA_SQL, (f"{SIZED}.body_genus_current",), "body_pk", [planets]),
+        (targets.SULPHUR_DIOXIDE_SQL, (f"{SIZED}.body_composition",), "body_pk", [planets]),
+        (targets.NEIGHBOURS_SQL, (f"{SIZED}.bodies",), "system_id64", [homes]),
+        (targets.START_SQL, (f"{SIZED}.systems",), "id64", [42]),
+        (sightings.FLAGS_SQL, ("v3_observe.body_flag_sighting", "v3_observe.codex_sighting"), "system_id64", [homes]),
+        (sightings.LIFE_SQL, ("v3_observe.body_signal_sighting",), "system_id64", [homes]),
+        (sightings.SEEN_SQL, ("v3_observe.codex_sighting",), "system_id64", [homes]),
+    ]
 
 
 @pytest.mark.parametrize("mode", ["force_generic_plan", "force_custom_plan"])
 def test_at_the_pis_sizes_no_big_table_is_read_whole(pi_sized, mode):
-    """Every look into a table of the galaxy goes by an index on what is
-    asked for, however much PostgreSQL expects to find."""
-    for statement, (table, column, values) in statements().items():
+    """Every look into a table of the galaxy, or of the listener, goes by an
+    index on what is asked for, however much PostgreSQL expects to find."""
+    for statement, tables, column, values in statements():
         found = list(plan_nodes(plan(pi_sized, statement.format(schema=SIZED), values, mode)))
         whole = [node["Relation Name"] for node in found if node["Node Type"] in ("Seq Scan", "Sample Scan")]
-        assert not set(whole) & set(PRODUCTION_ROWS), (table, whole)
-        ordered_by = leading_columns(pi_sized, table)
-        used = {node["Index Name"] for node in found if node.get("Index Name") in ordered_by}
-        assert used, (table, [node["Node Type"] for node in found])
-        assert {ordered_by[index] for index in used} == {column}, table
+        assert not set(whole) & {*PRODUCTION_ROWS, *OBSERVED_ROWS}, (tables, whole)
+        for table in tables:
+            ordered_by = leading_columns(pi_sized, table)
+            used = {node["Index Name"] for node in found if node.get("Index Name") in ordered_by}
+            assert used, (table, [node["Node Type"] for node in found])
+            assert {ordered_by[index] for index in used} == {column}, table

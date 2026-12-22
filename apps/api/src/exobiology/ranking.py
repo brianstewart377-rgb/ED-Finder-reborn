@@ -1,10 +1,10 @@
 """What a target is worth and how long it takes, from the figures in
 ``rules.json``.
 
-Whether anyone has walked on the planet is one input of its own
-(``Walked``): yes, no or unknown, and when that was seen. The site keeps no
-record of it yet, so today it is always unknown and the chance comes from
-what the public records say. When there is a record, only ``Walked`` changes.
+Whether anyone has walked on the planet is one input of its own (``Walked``):
+yes, no or unknown, and when that was seen. It comes from what the listener
+keeps (sightings.py); where that says nothing it is unknown, and the chance
+comes from what the public records say.
 """
 from __future__ import annotations
 
@@ -27,16 +27,18 @@ BASIS_WALKED, BASIS_NOT_WALKED = "walked_on", "not_walked_on"
 @dataclass(frozen=True)
 class Walked:
     """Has anyone walked on the planet: yes, no or unknown, and when that
-    was seen."""
+    was seen: first seen walked on, or last seen free."""
 
     state: str = UNKNOWN
     seen_at: datetime | None = None
+    # Seen free, but someone has mapped it or logged life there since.
+    visited_since: bool = False
 
 
 @dataclass(frozen=True)
 class Bonus:
     """The chance that the first-time bonus is still there, and the measured
-    group it comes from (none where a record says walked or not)."""
+    group it comes from (none where a record says it was walked on)."""
 
     chance: float
     basis: str
@@ -44,16 +46,9 @@ class Bonus:
     of: int | None = None
 
 
-@dataclass(frozen=True)
-class Worth:
-    expected_cr: int
-    minutes: float
-    cr_per_hour: int
-
-
 def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
     """Which measured group the planet is in: the strongest sign first."""
-    if planet.genera:
+    if planet.genera or planet.seen:
         return "genus_list"
     if planet.signals.get("Biological"):
         return "signals"
@@ -63,18 +58,23 @@ def sign(planet: Planet, neighbours: Iterable[Neighbour], now: datetime) -> str:
     return "nothing_recent"
 
 
-def bonus(walked: Walked, group: str) -> Bonus:
+def bonus(walked: Walked, group: str, now: datetime) -> Bonus:
     """The chance the bonus is still there. A walk before yours lowers it but
     does not end it: the bonus goes to the first to sell the species from the
-    planet."""
+    planet. "Nobody had walked there" is worth less the older it is
+    ("free_fades" in rules.json)."""
     if_walked = _BONUS["if_walked"]
-    if walked.state == NO:
-        return Bonus(1.0, BASIS_NOT_WALKED)
     if walked.state == YES:
         return Bonus(if_walked, BASIS_WALKED)
+    share, basis = 1.0, group
+    if walked.state == NO:
+        group = "recent_upload" if group == "nothing_recent" else group
+        basis = BASIS_NOT_WALKED
+        if walked.seen_at is not None and not walked.visited_since:
+            share = min(1.0, max(0.0, (now - walked.seen_at) / RECENT))
     counts: Mapping[str, Any] = _BONUS["walked"][group]
-    been = (counts["walked"] + 1) / (counts["of"] + 2)
-    return Bonus((1 - been) + been * if_walked, group, counts["walked"], counts["of"])
+    been = share * (counts["walked"] + 1) / (counts["of"] + 2)
+    return Bonus((1 - been) + been * if_walked, basis, counts["walked"], counts["of"])
 
 
 def jumps(distance_ly: float, jump_range_ly: float) -> int:
@@ -82,14 +82,24 @@ def jumps(distance_ly: float, jump_range_ly: float) -> int:
     return math.ceil(distance_ly / jump_range_ly - 1e-9) if distance_ly > 0 else 0
 
 
-def worth(value_cr: int, chance: float, still_there: Bonus, jump_count: int, planets: int) -> Worth:
-    """The pay to expect and the minutes it costs. The ordinary pay is always
-    paid; the time of a landing counts as often as the species is there."""
-    times = 1 + (_BONUS["multiplier"] - 1) * still_there.chance
-    expected = chance * value_cr * times
-    minutes = (_TIME["minutes_per_jump"] * jump_count + _TIME["minutes_to_scan_system"]
-               + _TIME["minutes_per_planet"] * planets + _TIME["minutes_per_landing"] * chance)
-    return Worth(round(expected), round(minutes, 1), round(expected / minutes * 60))
+def pay(value_cr: int, still_there: Bonus) -> float:
+    """What a sample brings on average, the bonus's odds counted. The ordinary
+    pay is always paid."""
+    return value_cr * (1 + (_BONUS["multiplier"] - 1) * still_there.chance)
+
+
+def landing_minutes(species_there: float) -> float:
+    """The time on the planets: a landing for each species that is there. No
+    figure exists for a second species on the same landing, so it is given a
+    whole one's time."""
+    return _TIME["minutes_per_landing"] * species_there
+
+
+def trip_minutes(jump_count: int, planets: int) -> float:
+    """The way to a system and the scan of it, which every planet there
+    shares."""
+    return (_TIME["minutes_per_jump"] * jump_count + _TIME["minutes_to_scan_system"]
+            + _TIME["minutes_per_planet"] * planets)
 
 
 def with_bonus(value_cr: int) -> int:

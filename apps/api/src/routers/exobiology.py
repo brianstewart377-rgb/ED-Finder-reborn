@@ -2,7 +2,7 @@
 wherever the pilot is.
 
 ``GET /api/v1/exobiology/targets``: the ranked list near a system, for one
-species. Worked out when it is asked, within the limits in
+species or for all the high-value ones, one entry for each system. Worked out when it is asked, within the limits in
 ``edfinder_api.exobiology.targets``.
 
 ``GET /api/v1/exobiology/last-seen``: the newest system the member's own
@@ -30,7 +30,6 @@ router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 
 NOT_READY = "The galaxy is not ready on this site yet."
 TOO_SLOW = "That search took too long. Try a smaller distance, or try again in a minute."
-STRATUM = "stratum-tectonicas"
 
 
 class _Model(BaseModel):
@@ -43,7 +42,13 @@ class ExobiologySpecies(_Model):
     # What it pays, and what it pays with the first-time bonus.
     value_cr: int
     value_with_bonus_cr: int
-    sample_spacing_m: int
+
+
+class ExobiologyLookingFor(_Model):
+    # One species, or "high-value": all of those in ``species``.
+    id: str
+    name: str
+    species: list[ExobiologySpecies]
 
 
 class ExobiologyPlace(_Model):
@@ -52,20 +57,13 @@ class ExobiologyPlace(_Model):
     name: str
 
 
-class ExobiologyChance(_Model):
-    # From 0 to 1, and what it is from: the genera a surface map listed, the
-    # number of biological signals, or the gravity.
-    chance: float
-    basis: Literal["genus_list", "signals", "gravity"]
-    # None where they have not been counted.
-    biological_signals: Optional[int] = None
-
-
 class ExobiologyWalked(_Model):
-    # Whether anyone has walked on the planet, and when that was seen. Unknown
-    # until the site keeps a record of it.
+    # Whether anyone has walked on the planet: first seen walked on, or last
+    # seen free (right to within a week).
     state: Literal["yes", "no", "unknown"]
     seen_at: Optional[datetime] = None
+    # Seen free, but someone has mapped it or logged life there since.
+    visited_since: bool = False
 
 
 class ExobiologyBonus(_Model):
@@ -73,41 +71,64 @@ class ExobiologyBonus(_Model):
     chance: float
     basis: Literal["walked_on", "not_walked_on", "genus_list", "signals", "recent_upload", "nothing_recent"]
     # Of ``measured`` planets with the same signs, ``measured_walked`` had been
-    # walked on. None where a record says walked or not.
+    # walked on. None where a record says it was walked on.
     measured_walked: Optional[int] = None
     measured: Optional[int] = None
 
 
 class ExobiologyStar(_Model):
     # "unknown": which star decides, or its class, cannot be told.
-    state: Literal["fits", "unknown"]
+    # "blocked" only where the species was seen there all the same.
+    state: Literal["fits", "unknown", "blocked"]
     star_class: Optional[str] = None
 
 
+class ExobiologyFind(_Model):
+    """One species on one planet."""
+
+    species_id: str
+    name: str
+    genus: str
+    value_cr: int
+    value_with_bonus_cr: int
+    sample_spacing_m: int
+    # From 0 to 1. None where how often it is there has not been measured.
+    chance: Optional[float] = None
+    # What says it may be there: it was logged there; a surface map lists its
+    # genus; life signals were counted; the planet's gravity; or only that it
+    # can grow on such a planet.
+    basis: Literal["seen", "genus_list", "signals", "gravity", "not_counted"]
+    # On how many planets of this kind players have logged it.
+    sightings: Optional[int] = None
+    seen_at: Optional[datetime] = None
+    # Whether it is in the planet's worth.
+    counted: bool
+
+
 class ExobiologyTarget(_Model):
-    rank: int
-    system: ExobiologyPlace
-    distance_ly: float
-    # The fewest, in a straight line.
-    jumps: int
-    planets_known: int
-    # Other targets on the list in the same system.
-    also_here: int
+    """A planet."""
+
     body_id: str
     body_name: str
     distance_to_arrival_ls: Optional[float] = None
-    species: ExobiologyChance
+    # "known": there, or with a measured chance; "possible": something can
+    # grow there and it has life; "not_counted": nobody has counted its life.
+    evidence: Literal["known", "possible", "not_counted"]
+    # Those in its worth first.
+    finds: list[ExobiologyFind]
+    # None where they have not been counted.
+    biological_signals: Optional[int] = None
     walked: ExobiologyWalked
     bonus: ExobiologyBonus
-    # Estimates: the pay to expect, all chances counted, and the time.
-    expected_cr: int
-    minutes: float
-    cr_per_hour: int
+    # The pay to expect, all chances counted; or, where nothing is known to be
+    # there, the pay if the best species that can grow there is.
+    pay_cr: int
     gravity_g: float
     temperature_k: float
     atmosphere: str
     pressure_atm: Optional[float] = None
-    star: ExobiologyStar
+    # Only where a species asks for it.
+    star: Optional[ExobiologyStar] = None
     # "old_record": from before Odyssey, when no planet with an atmosphere
     # could be landed on, so the record does not say.
     landing: Literal["yes", "old_record"]
@@ -115,8 +136,26 @@ class ExobiologyTarget(_Model):
     record_before_odyssey: bool
 
 
+class ExobiologyStop(_Model):
+    """A system, and the targets in it as one trip."""
+
+    rank: int
+    system: ExobiologyPlace
+    distance_ly: float
+    # The fewest, in a straight line.
+    jumps: int
+    planets_known: int
+    # That of its best target. Only targets as sure as that are in the worth.
+    evidence: Literal["known", "possible", "not_counted"]
+    # Estimates, for the trip as a whole.
+    pay_cr: int
+    minutes: float
+    cr_per_hour: int
+    targets: list[ExobiologyTarget]
+
+
 class ExobiologyTargets(_Model):
-    species: ExobiologySpecies
+    looking_for: ExobiologyLookingFor
     start: ExobiologyPlace
     radius_ly: int
     jump_range_ly: float
@@ -124,9 +163,12 @@ class ExobiologyTargets(_Model):
     # Everything out to here was looked at; less than the radius where a
     # limit was reached.
     searched_ly: float
-    # How many targets there are; the list holds the best of them.
+    # Whether the site keeps a record of who has walked where.
+    walks_recorded: bool
+    # How many targets and systems there are; the list holds the best.
     total: int
-    targets: list[ExobiologyTarget]
+    total_stops: int
+    stops: list[ExobiologyStop]
 
 
 class ExobiologyLastSeen(_Model):
@@ -137,38 +179,51 @@ class ExobiologyLastSeen(_Model):
     source: Optional[Literal["journal", "construction_site"]] = None
 
 
-def answer(species: dict, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,
+def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,
            found: targets.Found, now: datetime) -> ExobiologyTargets:
     """The answer, from what was read."""
-    ranked = targets.ranked(species, found, jump_range_ly, now)
+    stops = targets.ranked(choice.species, found, jump_range_ly, now)
     return ExobiologyTargets(
-        species=ExobiologySpecies(
-            id=species["id"], name=species["name"], value_cr=species["value_cr"],
-            value_with_bonus_cr=ranking.with_bonus(species["value_cr"]),
-            sample_spacing_m=species["sample_spacing_m"]),
+        looking_for=ExobiologyLookingFor(id=choice.id, name=choice.name, species=[
+            ExobiologySpecies(id=one["id"], name=one["name"], value_cr=one["value_cr"],
+                              value_with_bonus_cr=ranking.with_bonus(one["value_cr"]))
+            for one in choice.species]),
         start=start, radius_ly=radius_ly, jump_range_ly=jump_range_ly,
         systems_looked_at=found.systems_looked_at, searched_ly=round(found.searched_ly, 1),
-        total=len(ranked),
-        targets=[_target(place, one) for place, one in enumerate(ranked[:targets.TARGETS_MAX], start=1)])
+        walks_recorded=found.walks_recorded,
+        total=sum(len(one.targets) for one in stops), total_stops=len(stops),
+        stops=[_stop(place, one) for place, one in enumerate(targets.listed(stops), start=1)])
 
 
-def _target(rank: int, one: targets.Target) -> ExobiologyTarget:
-    planet = one.planet
-    return ExobiologyTarget(
+def _stop(rank: int, one: targets.Stop) -> ExobiologyStop:
+    return ExobiologyStop(
         rank=rank, system=ExobiologyPlace(id64=str(one.system.id64), name=one.system.name),
         distance_ly=round(one.system.distance_ly, 1), jumps=one.jumps, planets_known=one.planets_known,
-        also_here=one.also_here, body_id=str(planet.body_pk), body_name=planet.name,
-        distance_to_arrival_ls=planet.distance_from_arrival_ls,
-        species=ExobiologyChance(chance=one.likely.chance, basis=one.likely.basis,
-                                 biological_signals=one.likely.biological_signals),
-        walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at),
+        evidence=one.evidence, pay_cr=round(one.pay_cr), minutes=round(one.minutes, 1),
+        cr_per_hour=round(one.cr_per_hour), targets=[_target(target) for target in one.targets])
+
+
+def _target(one: targets.Target) -> ExobiologyTarget:
+    planet, first = one.planet, one.finds[0].likely
+    star = next((find.likely.star for find in one.finds if find.likely.star is not None), None)
+    return ExobiologyTarget(
+        body_id=str(planet.body_pk), body_name=planet.name,
+        distance_to_arrival_ls=planet.distance_from_arrival_ls, evidence=one.evidence,
+        finds=[ExobiologyFind(
+            species_id=find.species["id"], name=find.species["name"], genus=find.species["genus"],
+            value_cr=find.species["value_cr"], value_with_bonus_cr=ranking.with_bonus(find.species["value_cr"]),
+            sample_spacing_m=find.species["sample_spacing_m"],
+            chance=find.likely.chance, basis=find.likely.basis, sightings=find.likely.sightings,
+            seen_at=find.likely.seen_at, counted=find.counted) for find in one.finds],
+        biological_signals=first.biological_signals,
+        walked=ExobiologyWalked(state=one.walked.state, seen_at=one.walked.seen_at,
+                                visited_since=one.walked.visited_since),
         bonus=ExobiologyBonus(chance=round(one.bonus.chance, 3), basis=one.bonus.basis,
                               measured_walked=one.bonus.walked, measured=one.bonus.of),
-        expected_cr=one.worth.expected_cr, minutes=one.worth.minutes, cr_per_hour=one.worth.cr_per_hour,
-        gravity_g=planet.gravity_g, temperature_k=planet.temperature_k, atmosphere=planet.atmosphere,
-        pressure_atm=one.pressure_atm,
-        star=ExobiologyStar(state=one.likely.star.state, star_class=one.likely.star.star_class),
-        landing=one.likely.landing, record_at=planet.updated_at,
+        pay_cr=round(one.pay_cr), gravity_g=planet.gravity_g, temperature_k=planet.temperature_k,
+        atmosphere=planet.atmosphere, pressure_atm=one.pressure_atm,
+        star=star and ExobiologyStar(state=star.state, star_class=star.star_class),
+        landing=first.landing, record_at=planet.updated_at,
         record_before_odyssey=planet.updated_at is not None and planet.updated_at < rules.ODYSSEY)
 
 
@@ -194,13 +249,13 @@ async def exobiology_targets(
     radius_ly: int = Query(targets.RADIUS_DEFAULT_LY, ge=1, le=targets.RADIUS_MAX_LY),
     jump_range_ly: float = Query(ge=targets.JUMP_RANGE_MIN_LY, le=targets.JUMP_RANGE_MAX_LY,
                                  allow_inf_nan=False),
-    species: str = Query(STRATUM, max_length=60),
+    species: str = Query(rules.STRATUM, max_length=60),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> ExobiologyTargets:
     user = await _member(request)
-    chosen = rules.SPECIES.get(species)
+    chosen = rules.CHOICES.get(species)
     if chosen is None:
-        raise HTTPException(422, f"Unknown species. Valid values: {list(rules.SPECIES)}")
+        raise HTTPException(422, f"Unknown species. Valid values: {list(rules.CHOICES)}")
     id64 = int(system)
     if id64 > targets.BIGGEST_ID:
         raise HTTPException(422, "system is not a system's number.")
@@ -211,7 +266,7 @@ async def exobiology_targets(
             start = await targets.start_system(connection, schema, id64)
             if start is None:
                 raise HTTPException(404, "ED-Finder does not have that system.")
-            found = await targets.read(connection, schema, chosen,
+            found = await targets.read(connection, schema, chosen.species,
                                        (start["x_ly"], start["y_ly"], start["z_ly"]), radius_ly, user.account_id)
     except asyncpg.exceptions.QueryCanceledError as error:
         log.warning("exobiology: a search of %s ly was ended after %s ms", radius_ly, targets.STATEMENT_TIMEOUT_MS)

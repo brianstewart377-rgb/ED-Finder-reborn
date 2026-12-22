@@ -2,20 +2,23 @@
 // time come from the site (apps/api/src/exobiology); nothing is worked out
 // again here.
 import type {
+  ExobiologyFind,
   ExobiologyLastSeen,
+  ExobiologyStop,
   ExobiologyTarget,
   ExobiologyTargets,
 } from '$lib/api/client';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 
-/** The species the site has measured chances for. */
+/** What can be looked for (CHOICES in apps/api/src/exobiology/rules.py). */
 export const SPECIES = [
   { id: 'stratum-tectonicas', name: 'Stratum Tectonicas' },
+  { id: 'high-value', name: 'All high-value species' },
 ] as const;
 export const DISTANCES = [25, 50, 100] as const;
 export const JUMP_RANGE_MIN = 5;
 export const JUMP_RANGE_MAX = 500;
-/** How many rows the list opens with. */
+/** How many systems the list opens with. */
 export const FIRST_ROWS = 15;
 
 const wholeNumber = new Intl.NumberFormat('en-GB', {
@@ -46,8 +49,7 @@ export function jumpsText(jumps: number): string {
 }
 
 /** The planet's own part of its name: "A 5" of "Some System A 5". */
-export function shortBody(target: ExobiologyTarget): string {
-  const system = target.system.name;
+export function shortBody(target: ExobiologyTarget, system: string): string {
   return target.body_name.startsWith(`${system} `)
     ? target.body_name.slice(system.length + 1)
     : target.body_name;
@@ -60,12 +62,18 @@ export type BonusBadge = Readonly<{
 
 /** The first-time bonus in a word. Only a record says whether anyone has
  * walked there; without one these are odds, and "likely" says so. */
-export function bonusBadge(target: ExobiologyTarget): BonusBadge {
-  if (target.walked.state === 'no')
-    return { text: 'Not walked on', tone: 'good' };
-  if (target.walked.state === 'yes') return { text: 'Walked on', tone: 'poor' };
-  if (target.bonus.chance >= 0.9) return { text: 'Likely', tone: 'good' };
-  return { text: 'Maybe', tone: 'fair' };
+export function bonusBadge(target: ExobiologyTarget, now: Date): BonusBadge {
+  const { state, seen_at, visited_since } = target.walked;
+  const likely = target.bonus.chance >= 0.9;
+  if (state === 'yes') return { text: 'Walked on', tone: 'poor' };
+  if (state === 'no' && !visited_since)
+    return {
+      text: seen_at ? `Seen free ${ago(seen_at, now)}` : 'Seen free',
+      tone: likely ? 'good' : 'fair',
+    };
+  return likely
+    ? { text: 'Likely', tone: 'good' }
+    : { text: 'Maybe', tone: 'fair' };
 }
 
 const day = new Intl.DateTimeFormat('en-GB', {
@@ -78,9 +86,70 @@ export function onDay(when: string): string {
   return day.format(new Date(when));
 }
 
-/** Why the species is likely there, in one sentence. */
-export function chanceReason(target: ExobiologyTarget, genus: string): string {
-  const { basis, biological_signals: signals } = target.species;
+const month = new Intl.DateTimeFormat('en-GB', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+/** "today", "3 days ago", or "in March 2026" once it is long ago. */
+export function ago(when: string, now: Date): string {
+  const days = Math.floor(
+    (now.getTime() - new Date(when).getTime()) / 86_400_000,
+  );
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  return days < 60 ? `${days} days ago` : `in ${month.format(new Date(when))}`;
+}
+
+function listed(words: readonly string[], joiner: string): string {
+  return words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} ${joiner} ${words.at(-1)}`;
+}
+
+/** The species that count towards a planet's worth, by name. */
+export function countedNames(target: ExobiologyTarget): string {
+  return listed(
+    target.finds.filter((find) => find.counted).map((find) => find.name),
+    'and',
+  );
+}
+
+/** How sure one species is, in a word or a figure. Only a measured chance is
+ * a figure. */
+export function chanceText(find: ExobiologyFind): string {
+  if (find.basis === 'seen') return 'Seen there';
+  if (typeof find.chance === 'number') return percent(find.chance);
+  return find.basis === 'genus_list' ? 'On its map' : 'Can grow';
+}
+
+/** What stands under "Can grow" on a planet's line. */
+export function lifeText(target: ExobiologyTarget): string | null {
+  if (target.evidence === 'known') return null;
+  const signals = target.biological_signals ?? null;
+  if (signals === null) return 'life not counted';
+  return signals === 1 ? '1 life signal' : `${signals} life signals`;
+}
+
+/** Why the species is likely there, or can be, in a sentence or two. */
+export function chanceReason(
+  target: ExobiologyTarget,
+  find: ExobiologyFind,
+): string {
+  const { basis, genus, chance } = find;
+  const signals = target.biological_signals ?? null;
+  if (basis === 'seen')
+    return `A player logged it here${find.seen_at ? ` on ${onDay(find.seen_at)}` : ''}.`;
+  if (typeof chance !== 'number') {
+    const found = `Players have found it on ${wholeNumber.format(find.sightings ?? 0)} planets of this kind.`;
+    if (basis === 'genus_list')
+      return `Someone has mapped this planet, and ${genus} is on the map. ${found} It could still be another ${genus}.`;
+    const life =
+      signals === null
+        ? 'Nobody has counted the life here yet.'
+        : `This one has ${signals === 1 ? '1 biological signal' : `${signals} biological signals`}, of a kind not known.`;
+    return `${found} ${life} How often it is there has not been measured.`;
+  }
   if (basis === 'genus_list')
     return `Someone has mapped this planet, and ${genus} is on the map.`;
   if (basis === 'signals')
@@ -94,11 +163,15 @@ export function chanceReason(target: ExobiologyTarget, genus: string): string {
 export function bonusReason(target: ExobiologyTarget): string {
   const { basis, measured_walked: walked, measured } = target.bonus;
   if (basis === 'not_walked_on')
-    return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}.`;
+    return `Nobody had walked here${target.walked.seen_at ? ` on ${onDay(target.walked.seen_at)}` : ''}. ${
+      target.walked.visited_since
+        ? 'Someone has mapped it or logged life here since, so it counts like a planet with no record.'
+        : 'That counts for a little less each day, for two years.'
+    }`;
   if (basis === 'walked_on')
     return `Someone has walked here${target.walked.seen_at ? `, seen ${onDay(target.walked.seen_at)}` : ''}. The bonus goes to the first to sell, so it may still be there.`;
   const sign = {
-    genus_list: 'Someone has mapped this planet.',
+    genus_list: 'Someone has mapped this planet or logged life on it.',
     signals: 'Its life has been counted, so someone has been close.',
     recent_upload:
       'Someone reported another planet here in the last two years.',
@@ -108,8 +181,10 @@ export function bonusReason(target: ExobiologyTarget): string {
 }
 
 export function starReason(target: ExobiologyTarget): string {
-  const { state, star_class: star } = target.star;
+  const { state, star_class: star } = target.star ?? {};
   if (state === 'fits') return `Class ${star}, which suits it.`;
+  if (state === 'blocked')
+    return `Class ${star}, under which it is hardly ever found. It was seen here all the same.`;
   return star
     ? `Class ${star}. ED-Finder cannot tell whether that suits it.`
     : 'Not known. Under a class G, A, B or O star it would not be there.';
@@ -118,11 +193,7 @@ export function starReason(target: ExobiologyTarget): string {
 /** Where the member was last seen, and how ED-Finder knows. */
 export function lastSeenLine(seen: ExobiologyLastSeen, now: Date): string {
   if (!seen.seen_at) return '';
-  const days = Math.floor(
-    (now.getTime() - new Date(seen.seen_at).getTime()) / 86_400_000,
-  );
-  const when =
-    days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  const when = ago(seen.seen_at, now);
   return seen.source === 'construction_site'
     ? `The last construction site you docked at, ${when}.`
     : `From your uploaded journals, ${when}.`;
@@ -134,24 +205,83 @@ export function searchedLine(answer: ExobiologyTargets): string | null {
   return `There is so much here that the search stopped at ${answer.searched_ly} ly.`;
 }
 
+function count(number: number, word: string): string {
+  return `${wholeNumber.format(number)} ${word}${number === 1 ? '' : 's'}`;
+}
+
 export function totalLine(answer: ExobiologyTargets): string {
-  const count =
-    answer.total === 1
-      ? '1 target'
-      : `${wholeNumber.format(answer.total)} targets`;
   const best =
-    answer.total > answer.targets.length
-      ? `, the best ${answer.targets.length} listed`
+    answer.total_stops > answer.stops.length
+      ? `, the best ${answer.stops.length} listed`
       : '';
-  return `${count} within ${answer.radius_ly} ly of ${answer.start.name}${best}`;
+  return `${count(answer.total, 'planet')} in ${count(answer.total_stops, 'system')} within ${answer.radius_ly} ly of ${answer.start.name}${best}`;
+}
+
+/** What the species looked for pay, with and without the bonus. */
+export function payRange(answer: ExobiologyTargets): {
+  alone: string;
+  bonus: string;
+} {
+  const range = (values: number[]) => {
+    const [low, high] = [Math.min(...values), Math.max(...values)];
+    return low === high
+      ? millions(low)
+      : `${millions(low)} to ${millions(high)}`;
+  };
+  const { species } = answer.looking_for;
+  return {
+    alone: range(species.map((one) => one.value_cr)),
+    bonus: range(species.map((one) => one.value_with_bonus_cr)),
+  };
 }
 
 export type Marks = Readonly<Record<string, ExobiologyMark>>;
 
-/** The rows to show: those not marked, or all of them. */
-export function openTargets(
-  targets: readonly ExobiologyTarget[],
+/** The planets of a stop that are not marked. */
+export function openPlanets(
+  stop: ExobiologyStop,
   marks: Marks,
 ): ExobiologyTarget[] {
-  return targets.filter((target) => marks[target.body_id] === undefined);
+  return stop.targets.filter((target) => marks[target.body_id] === undefined);
+}
+
+/** What the planets still to do at a stop are worth together. As on the
+ * site, only those as sure as the stop's best one count. */
+export function worthTogether(
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): number {
+  return planets
+    .filter((target) => target.evidence === stop.evidence)
+    .reduce((sum, target) => sum + target.pay_cr, 0);
+}
+
+/** What to look at before landing on a planet, short enough to read beside
+ * the game. */
+export function whatToCheck(target: ExobiologyTarget): string {
+  const counted = target.finds.filter((find) => find.counted);
+  const [first] = counted;
+  const signals = target.biological_signals ?? null;
+  const land =
+    target.landing === 'old_record' ? 'check you can land, then ' : '';
+  if (first.basis === 'seen')
+    return `${land}land. ${first.name} was seen there.`;
+  if (first.basis === 'genus_list') {
+    const genera = counted
+      .filter((find) => find.basis === 'genus_list')
+      .map((find) => find.genus);
+    return `${land}land. ${listed(genera, 'and')} ${genera.length === 1 ? 'is' : 'are'} on its map.`;
+  }
+  if (typeof first.chance === 'number') {
+    if (signals === null)
+      return `${land}land if it has 2 or more life signals.`;
+    if (signals > 1) return `${land}land. It has ${signals} life signals.`;
+  }
+  const genera = listed(
+    [...new Set(target.finds.map((find) => find.genus))],
+    'or',
+  );
+  return signals === null
+    ? `${land}if it has life, map it, and land for ${genera}.`
+    : `${land}map it, and land for ${genera}.`;
 }
