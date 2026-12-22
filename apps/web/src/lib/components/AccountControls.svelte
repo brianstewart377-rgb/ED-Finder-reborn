@@ -69,7 +69,7 @@
       onclick={() => auth.signIn()}
     >
       <LogIn size={17} aria-hidden="true" />
-      <span>Sign in{' '}<span class="sign-in-rest">with Frontier</span></span>
+      <span>Sign in <span class="sign-in-rest">with Frontier</span></span>
     </button>
   {/if}
 </section>
