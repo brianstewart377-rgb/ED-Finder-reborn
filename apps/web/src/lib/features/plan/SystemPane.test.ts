@@ -123,9 +123,8 @@ describe('the key to the marks', () => {
       'A',
       'V',
       'T',
-      '◎Ring mark',
+      'Ring mark',
       'G2, B1',
-      'Box with a dashed line',
       'Coloured circle',
       '2',
       '★',
@@ -251,8 +250,7 @@ describe('System pane site groups', () => {
     const line = body.firstElementChild!;
     expect(line).toHaveClass('body-line');
     expect([...line.children].map((part) => part.className)).toEqual([
-      expect.stringContaining('compact-body-row'),
-      expect.stringContaining('body-controls'),
+      expect.stringContaining('body-head'),
       expect.stringContaining('site-box'),
     ]);
     const box = line.querySelector('[data-site-box]')!;

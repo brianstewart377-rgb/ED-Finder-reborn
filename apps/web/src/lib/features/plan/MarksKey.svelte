@@ -109,27 +109,13 @@
     </div>
     <div>
       <dt>
-        <span aria-hidden="true">◎</span><span class="plan-sr-only"
-          >Ring mark</span
-        >
+        <PlanIcon kind="rings" /><span class="plan-sr-only">Ring mark</span>
       </dt>
       <dd>Rings</dd>
     </div>
     <div>
       <dt>G2, B1</dt>
       <dd>Geological and biological signals, and how many</dd>
-    </div>
-    <div>
-      <dt>
-        <span class="key-box" aria-hidden="true"></span><span
-          class="plan-sr-only">Box with a dashed line</span
-        >
-      </dt>
-      <dd>
-        The builds on the body: orbital builds over the dashed line, surface
-        builds under it. In Line, orbital builds stand over the body and surface
-        builds hang under it.
-      </dd>
     </div>
     <!-- The colours take the key's whole width: there are many of them. -->
     <div class="key-body-colours">
@@ -186,13 +172,17 @@
       <dt>
         <PlanIcon kind="orbital" /><span class="plan-sr-only">Dotted ring</span>
       </dt>
-      <dd>An orbital build</dd>
+      <dd>
+        An orbital build: first of those on its body, and over the body in Line
+      </dd>
     </div>
     <div>
       <dt>
         <PlanIcon kind="surface" /><span class="plan-sr-only">Globe</span>
       </dt>
-      <dd>A surface build</dd>
+      <dd>
+        A surface build: after the orbital ones, and under the body in Line
+      </dd>
     </div>
     {#each STATUS_MARKS as [status, shape, look] (status)}
       <div>
@@ -310,19 +300,6 @@
   .key-disc.unknown {
     border: 1px dashed var(--text-muted);
     background: var(--panel-raised);
-  }
-  .key-box {
-    display: inline-block;
-    width: 1.6rem;
-    height: 0.9rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 3px;
-    background: linear-gradient(
-      transparent calc(50% - 0.5px),
-      var(--line-strong) calc(50% - 0.5px) calc(50% + 0.5px),
-      transparent calc(50% + 0.5px)
-    );
-    vertical-align: -0.15rem;
   }
   .key-bar {
     display: inline-block;

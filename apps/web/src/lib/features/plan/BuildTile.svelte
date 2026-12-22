@@ -91,7 +91,6 @@
     class="plan-tile"
     class:blocked={checked?.result === 'BLOCKED'}
     class:stale
-    class:charted={chart.length > 0}
     title={label}
     aria-label={label}
     aria-pressed={selected}
@@ -190,8 +189,11 @@
     gap: 1px 0.2rem;
     width: 100%;
     min-width: 0;
-    min-height: 2.65rem;
-    padding: 0.25rem 0.45rem 0.25rem 0.75rem;
+    /* As tall as every other: room for a name on two lines, and for a port's
+       economies along its foot, whether it has them or not. */
+    height: 3.6rem;
+    align-content: center;
+    padding: 0.1rem 0.45rem 0.45rem 0.75rem;
     border: 1.5px solid transparent;
     border-radius: var(--radius-sm);
     background: linear-gradient(180deg, var(--lit), var(--lit-low));
@@ -202,7 +204,7 @@
     color: var(--build-text);
     font-size: 0.72rem;
     font-weight: 400;
-    line-height: 1.25;
+    line-height: 1.2;
     text-align: left;
     transition:
       transform 0.15s var(--ease),
@@ -219,11 +221,15 @@
     transform: var(--key-sink);
   }
   .site-name {
+    display: -webkit-box;
     overflow: hidden;
     font-size: 0.8rem;
     font-weight: 650;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
   .plan-tile > :global(svg) {
     justify-self: end;
@@ -260,7 +266,7 @@
     flex-wrap: wrap;
     gap: 0 0.35rem;
     min-width: 0;
-    height: 1.25em;
+    height: 1.2em;
     overflow: hidden;
   }
   .tile-words > * {
@@ -356,16 +362,13 @@
   .stale {
     filter: grayscale(1);
   }
-  :global(.plan-workspace) .plan-tile.charted {
-    padding-bottom: 0.75rem;
-  }
   .economy-chart {
     position: absolute;
     right: 0.55rem;
-    bottom: 0.3rem;
+    bottom: 0.25rem;
     left: 0.75rem;
     display: flex;
-    height: 5px;
+    height: 4px;
     overflow: hidden;
     border-radius: 3px;
     background: var(--build-ground);

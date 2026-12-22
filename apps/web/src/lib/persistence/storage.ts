@@ -25,6 +25,7 @@ export const PERSISTENCE_KEYS = {
   recentSystems: 'ed-finder:recent-systems:v1',
   planCharts: 'ed-finder:plan-charts:v1',
   planSystemView: 'ed-finder:plan-system-view:v1',
+  planTiling: 'ed-finder:plan-tiling:v1',
   planHideEmptyBodies: 'ed-finder:plan-hide-empty-bodies:v1',
   planSchematic: 'ed-finder:plan-schematic:v1',
   exobiology: 'ed-finder:exobiology:v1',
@@ -53,6 +54,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.recentSystems,
   PERSISTENCE_KEYS.planCharts,
   PERSISTENCE_KEYS.planSystemView,
+  PERSISTENCE_KEYS.planTiling,
   PERSISTENCE_KEYS.planHideEmptyBodies,
   PERSISTENCE_KEYS.planSchematic,
   PERSISTENCE_KEYS.exobiology,
@@ -1205,6 +1207,10 @@ export const lookCodec = rawStringCodec(
  * line, or as a table of builds. */
 export const planSystemViewCodec = rawStringCodec(
   (value) => value === 'bodies' || value === 'line' || value === 'table',
+);
+/** Plan's Bodies laid out as a band for each planet, or as cards in columns. */
+export const planTilingCodec = rawStringCodec(
+  (value) => value === 'rows' || value === 'columns',
 );
 /** Whether Plan's body tree hides the bodies with no builds on them. */
 export const planHideEmptyBodiesCodec = rawStringCodec(

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { Columns3, Rows3 } from '@lucide/svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -43,6 +44,7 @@
     planCharts,
     planHideEmptyBodies,
     planSystemView,
+    planTiling,
   } from '$lib/persistence/stores';
   import PlanIcon from './PlanIcon.svelte';
   import SlotEditor from './SlotEditor.svelte';
@@ -146,6 +148,7 @@
   // Charts. The feature ticks are not kept.
   planSystemView.hydrate();
   planHideEmptyBodies.hydrate();
+  planTiling.hydrate();
   const VIEWS = [
     ['bodies', 'Bodies', 'A card for each planet, with its moons and builds'],
     [
@@ -158,6 +161,18 @@
   const systemView = $derived(
     VIEWS.find(([value]) => value === $planSystemView.value)?.[0] ?? 'bodies',
   );
+  /** How the bodies are laid out. Where there is no room for a band's builds
+   * beside its name, on a phone, the two are the same and there is no choice. */
+  const TILINGS = [
+    ['rows', 'Rows', 'A band across the page for each planet', Rows3],
+    [
+      'columns',
+      'Columns',
+      'A card for each planet, read down each column',
+      Columns3,
+    ],
+  ] as const;
+  const tiling = $derived($planTiling.value === 'rows' ? 'rows' : 'columns');
   const hideEmpty = $derived($planHideEmptyBodies.value === 'yes');
   let ticked = $state<BodyFeature[]>([]);
   let match = $state<FeatureMatch>('including');
@@ -288,7 +303,7 @@
   function lifecycleLabel(state: string): string {
     return state === 'RETIRED' ? 'retired' : 'missing from the latest data';
   }
-  type Feature = { marker: string; label: string; icon?: 'landable' };
+  type Feature = { marker: string; label: string; icon?: 'landable' | 'rings' };
   function features(location: PlannerLocation): Feature[] {
     if (location.belt)
       return [location.belt.ring_type, location.belt.reserve]
@@ -296,11 +311,14 @@
         .map((label) => ({ marker: label[0], label }));
     const body = location.body!;
     return [
-      // A drawn mark, not an "L": the picker's "L" is the large pad.
+      // Drawn marks: an "L" is the picker's large pad, and a ring from a
+      // font is an "i" in some browsers.
       body.is_landable === true
         ? { marker: '', label: 'Landable', icon: 'landable' as const }
         : null,
-      body.has_rings ? { marker: '◎', label: 'Rings' } : null,
+      body.has_rings
+        ? { marker: '', label: 'Rings', icon: 'rings' as const }
+        : null,
       body.geological_signals
         ? {
             marker: `G${body.geological_signals}`,
@@ -354,28 +372,6 @@
     }
     return found;
   });
-
-  /** Keeps each card as many rows of the grid as it is tall, so that a short
-   * card is followed at once by the next one: the cards read across, in the
-   * system's order, with no gaps down the page. */
-  let packed = $state(false);
-  function pack(card: HTMLElement) {
-    if (typeof ResizeObserver === 'undefined') return;
-    const inner = card.firstElementChild as HTMLElement;
-    const measure = () => {
-      if (inner.offsetHeight === 0) return;
-      card.style.setProperty(
-        '--rows',
-        String(Math.ceil((inner.offsetHeight + PACK_GAP) / PACK_ROW)),
-      );
-      packed = true;
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(inner);
-    return () => observer.disconnect();
-  }
-  const PACK_ROW = 4;
-  const PACK_GAP = 14;
 
   function positionPicker() {
     if (!pickerPanel || !pickerTrigger) return;
@@ -635,24 +631,26 @@
     (site) => site.body_ref === location.body_ref,
   )}
   <div class="body-line" class:has-sites={here.length > 0}>
-    <div class="compact-body-row">
-      <Planet
-        look={lookAt(location)}
-        {size}
-        ringed={location.has_rings}
-        class="body-disc"
-      />
-      <button
-        type="button"
-        class="body-name"
-        title={location.name}
-        aria-pressed={selectedBody === location.body_ref}
-        onclick={() => (onopenbody ?? onselectbody)(location.body_ref)}
-        >{shortName(location)}</button
-      >
-      {@render bodyFeatures(location)}
+    <div class="body-head">
+      <div class="compact-body-row">
+        <Planet
+          look={lookAt(location)}
+          {size}
+          ringed={location.has_rings}
+          class="body-disc"
+        />
+        <button
+          type="button"
+          class="body-name"
+          title={location.name}
+          aria-pressed={selectedBody === location.body_ref}
+          onclick={() => (onopenbody ?? onselectbody)(location.body_ref)}
+          >{shortName(location)}</button
+        >
+        {@render bodyFeatures(location)}
+      </div>
+      {@render bodyControls(location)}
     </div>
-    {@render bodyControls(location)}
     {#if here.length}
       <div class="site-box" data-site-box>
         {@render siteGroups(here, `on ${shortName(location)}`)}
@@ -693,6 +691,23 @@
       </div>
       {#if systemView !== 'table'}
         <div class="system-view-controls">
+          {#if systemView === 'bodies'}<div
+              class="system-view-switch tiling-switch kit-switch-row"
+              role="group"
+              aria-label="Lay the bodies out in"
+              data-tiling-switch
+            >
+              {#each TILINGS as [value, label, title, Icon] (value)}<button
+                  type="button"
+                  aria-pressed={tiling === value}
+                  aria-label={label}
+                  {title}
+                  onclick={() => planTiling.set(value)}
+                  ><Icon size={15} aria-hidden="true" /><span
+                    class="tiling-word">{label}</span
+                  ></button
+                >{/each}
+            </div>{/if}
           <label class="names-choice"
             ><input
               type="checkbox"
@@ -839,9 +854,15 @@
         tiles={siteGroups}
       />{/if}
   {:else}
-    <ul class="plan-body-tree" class:packed hidden={systemView === 'table'}>
+    <ul
+      class="plan-body-tree"
+      class:rows={tiling === 'rows'}
+      class:columns={tiling === 'columns'}
+      hidden={systemView === 'table'}
+      data-tiling={tiling}
+    >
       {#each shownFamilies as { head, moons } (head.body_ref)}
-        <li class="family" {@attach pack}>
+        <li class="family">
           <div class="family-card">
             <div
               class="plan-body"
@@ -1085,6 +1106,13 @@
   :global(.plan-workspace) .filter-toggle[aria-expanded='true'] {
     border-color: var(--neon);
   }
+  :global(.plan-workspace) .tiling-switch button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0 0.65rem;
+    font-size: 0.8rem;
+  }
   .filter-count {
     padding: 0 0.35rem;
     border-radius: var(--radius-pill);
@@ -1161,25 +1189,29 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  /* The cards: one for each planet with its moons, across the page in the
-     system's order. The grid's rows are a few pixels each, and a card takes as
-     many as it is tall (pack, above), so each goes under the shortest column. */
+  /* Every build's plate is as wide and as tall as the next, on one grid that
+     planets and moons share, and every body's line is one height. */
   .plan-body-tree {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19.5rem), 1fr));
-    column-gap: 0.85rem;
-    align-items: start;
+    --plate: minmax(min(100%, 10.75rem), 1fr);
+    container: body-tree / inline-size;
     margin: 0;
   }
-  .plan-body-tree:not(.packed) {
-    row-gap: 14px;
+  /* Columns: a card for each planet with its moons. The system's order goes
+     down one column and on at the top of the next; the browser makes the
+     columns about as long as each other. */
+  .plan-body-tree.columns {
+    columns: 26rem;
+    column-gap: 0.85rem;
   }
-  .plan-body-tree.packed {
-    grid-auto-rows: 4px;
-    grid-auto-flow: dense;
+  .columns .family {
+    break-inside: avoid;
+    padding-bottom: 0.85rem;
   }
-  .plan-body-tree.packed .family {
-    grid-row: span var(--rows, 12);
+  /* Rows: a band for each planet, its name and slots at the left and its builds
+     beside them, with its moons as thinner bands on the same columns. */
+  .plan-body-tree.rows {
+    display: grid;
+    gap: 0.5rem;
   }
   .table-frame {
     border: var(--bezel) solid transparent;
@@ -1211,9 +1243,9 @@
   .plan-body {
     border-radius: var(--radius-sm);
   }
-  /* A moon of a moon stands a step further in. */
-  .plan-body.child {
-    margin-left: calc(var(--under) * 0.8rem);
+  /* A moon of a moon stands a step further in; its builds keep to the grid. */
+  .plan-body.child .compact-body-row {
+    padding-left: calc(0.2rem + var(--under, 0) * 0.8rem);
   }
   .plan-body.selected > .body-line > .compact-body-row > .body-name {
     color: var(--heading-on-plate);
@@ -1221,6 +1253,11 @@
     text-underline-offset: 0.2em;
   }
   .body-line {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+  .body-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1253,16 +1290,18 @@
   .body-slots > :global(.slot-container:has(> .slot-box:disabled)) {
     display: none;
   }
-  /* The builds: a screen sunk into the card. */
+  /* The builds stand on the card itself, so that a lone one has no dark hole
+     beside it. In orbit first, then on the ground, on one grid. */
   .site-box {
     display: grid;
     flex: 1 1 100%;
+    grid-template-columns: repeat(
+      auto-fill,
+      var(--plate, minmax(10.75rem, 1fr))
+    );
     gap: 0.4rem;
     min-width: 0;
-    padding: 0.4rem;
-    border-radius: var(--radius);
-    background: var(--well-face);
-    box-shadow: var(--shadow-screen-flat);
+    padding: 0.1rem 0 0.35rem;
   }
   .site-box.loose {
     margin: 0.4rem 0 0.9rem;
@@ -1275,10 +1314,57 @@
     padding: 0;
     list-style: none;
   }
-  /* A thin line between what is in orbit and what is on the ground. */
+  .site-box > .plan-sites {
+    display: contents;
+  }
+  /* On a moon in Line: a thin line between its orbit and its ground. */
   .plan-sites + .plan-sites {
+    margin-top: 0.4rem;
     padding-top: 0.4rem;
     border-top: 1px dashed var(--line-strong);
+  }
+  /* A phone keeps two plates side by side. */
+  @container body-tree (max-width: 26rem) {
+    .site-box {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+    }
+  }
+  @container body-tree (min-width: 44rem) {
+    .rows .body-line {
+      display: grid;
+      grid-template-columns: 19rem minmax(0, 1fr);
+      align-items: start;
+      column-gap: 0.9rem;
+    }
+    .rows .family-card {
+      padding: 0.3rem 0.6rem;
+    }
+    /* A name stands level with the first line of its builds. A body with none
+       is a thin line. */
+    .rows .compact-body-row {
+      min-height: 2.5rem;
+    }
+    .rows .child .compact-body-row {
+      min-height: 1.75rem;
+    }
+    .rows .has-sites .compact-body-row {
+      min-height: 3.6rem;
+    }
+    .rows .site-box {
+      padding: 0;
+    }
+    .rows .family-moons {
+      gap: 0.25rem;
+      margin-top: 0.25rem;
+      padding: 0;
+      border: 0;
+    }
+    .rows .child {
+      padding-top: 0.25rem;
+      border-top: 1px solid
+        color-mix(in srgb, var(--line-strong) 45%, transparent);
+      border-radius: 0;
+    }
   }
   :global(.plan-workspace) .body-name {
     flex: 0 1 auto;
@@ -1348,7 +1434,7 @@
   }
   /* Where the controls are short of room the word that heads them, and the
      one before the charts, go: they are still said by a screen reader. */
-  @container plan-controls (max-width: 54rem) {
+  @container plan-controls (max-width: 62rem) {
     .first-to-go {
       position: absolute;
       width: 1px;
@@ -1356,6 +1442,16 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+  @container plan-controls (max-width: 62rem) {
+    .tiling-word {
+      display: none;
+    }
+  }
+  @container plan-controls (max-width: 45rem) {
+    .tiling-switch {
+      display: none;
     }
   }
   /* On a phone the controls keep to two lines. */
@@ -1370,7 +1466,7 @@
       order: -2;
     }
     :global(.plan-workspace) .system-view-switch button {
-      padding: 0 0.7rem;
+      padding: 0 0.6rem;
     }
   }
   @media (pointer: coarse) {

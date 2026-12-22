@@ -8,6 +8,7 @@ import {
   planChartsCodec,
   planFavouritesCodec,
   planCopiesCodec,
+  planTilingCodec,
   planHideEmptyBodiesCodec,
   planSchematicCodec,
   planStatsWeightingCodec,
@@ -143,6 +144,13 @@ export const planSystemView = createPersistedStore({
   key: PERSISTENCE_KEYS.planSystemView,
   initial: () => 'bodies',
   codec: planSystemViewCodec,
+  crossTab: CROSS_TAB,
+});
+/** Whether Plan's Bodies are bands across the page or cards in columns. */
+export const planTiling = createPersistedStore({
+  key: PERSISTENCE_KEYS.planTiling,
+  initial: () => 'columns',
+  codec: planTilingCodec,
   crossTab: CROSS_TAB,
 });
 /** Whether Plan's body tree leaves out the bodies with no builds. */

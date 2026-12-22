@@ -255,15 +255,17 @@ describe("each body's line", () => {
         const row = bodyRow(location.body_ref);
         const line = row.querySelector(':scope > .body-line')!;
         const parts = [...line.children];
-        expect(parts[0]).toHaveClass('compact-body-row');
-        expect(parts[1]).toHaveClass('body-controls');
+        expect(parts[0]).toHaveClass('body-head');
+        const [name, controls] = parts[0].children;
+        expect(name).toHaveClass('compact-body-row');
+        expect(controls).toHaveClass('body-controls');
         // The slot counts, then the "+" at the end, on every body alike.
-        expect(parts[1].firstElementChild).toHaveClass('body-slots');
-        expect(parts[1].lastElementChild).toHaveClass('add-build');
+        expect(controls.firstElementChild).toHaveClass('body-slots');
+        expect(controls.lastElementChild).toHaveClass('add-build');
         const box = row.querySelector('[data-site-box]');
         if (builtOn.has(location.body_ref)) {
-          expect(parts).toHaveLength(3);
-          expect(parts[2]).toBe(box);
+          expect(parts).toHaveLength(2);
+          expect(parts[1]).toBe(box);
           expect(line).toHaveClass('has-sites');
           const here = sites.filter(
             (site) => site.body_ref === location.body_ref,
@@ -272,7 +274,7 @@ describe("each body's line", () => {
             here.length,
           );
         } else {
-          expect(parts).toHaveLength(2);
+          expect(parts).toHaveLength(1);
           expect(box).toBeNull();
           expect(line).not.toHaveClass('has-sites');
         }
@@ -360,7 +362,11 @@ describe('one mark for one meaning', () => {
         // The ring or the globe.
         const kind = drawing(line.querySelector('.tile-kind svg'));
         expect(said(kind)).toEqual([
-          site.slot_kind === 'surface' ? 'A surface build' : 'An orbital build',
+          expect.stringMatching(
+            site.slot_kind === 'surface'
+              ? /^A surface build: /
+              : /^An orbital build: /,
+          ),
         ]);
         // How far along it is.
         const status = drawing(line.querySelector(':scope > svg'));

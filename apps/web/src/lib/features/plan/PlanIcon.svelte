@@ -10,7 +10,8 @@
       | PlanStepV1['result']
       | 'orbital'
       | 'surface'
-      | 'landable';
+      | 'landable'
+      | 'rings';
   } = $props();
 </script>
 
@@ -54,6 +55,9 @@
     <circle cx="8" cy="11.5" r="0.7" fill="currentColor" stroke="none" />
   {:else if kind === 'IGNORED'}
     <path d="M3 8h10" />
+  {:else if kind === 'rings'}
+    <circle cx="8" cy="8" r="3.6" fill="currentColor" stroke="none" />
+    <path d="M1.5 10.5c3 1 9.5-1.5 13-5" />
   {:else if kind === 'landable'}
     <!-- Down onto the ground: a ship can land there. Not an "L", which is
          the large landing pad in the facility picker. -->
