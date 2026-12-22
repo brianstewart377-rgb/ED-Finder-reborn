@@ -14,7 +14,8 @@
     title: string;
     /** The title is a system's name, which can be copied. */
     system?: boolean;
-    facts?: string;
+    /** A line of words, or a line with buttons and links of its own. */
+    facts?: string | Snippet;
     switches?: Snippet;
     /** Quiet keys first, the main one last. */
     actions?: Snippet;
@@ -28,7 +29,8 @@
     {:else}
       <h1>{title}</h1>
     {/if}
-    {#if facts}<p>{facts}</p>{/if}
+    {#if typeof facts === 'string'}<p>{facts}</p>
+    {:else if facts}<div class="facts">{@render facts()}</div>{/if}
   </div>
   {#if switches}<div class="row">{@render switches()}</div>{/if}
   {#if actions}<div class="row actions">{@render actions()}</div>{/if}
@@ -54,7 +56,8 @@
     font-weight: 700;
     line-height: 1.1;
   }
-  p {
+  p,
+  .facts {
     margin: 0.2rem 0 0;
     color: var(--text);
     font-size: 0.85rem;
@@ -64,5 +67,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
+  }
+  /* On a phone the actions have a row of their own. */
+  @media (max-width: 640px) {
+    .actions {
+      flex: 1 1 100%;
+    }
   }
 </style>
