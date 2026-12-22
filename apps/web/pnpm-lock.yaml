@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@elite-dangerous-almanac/galaxy-map@0.7.1': cef8d1a6a5082beb1dae0b6d4bf82c29d9dba744acd16f0c35eff33e05fecd69
+
 importers:
 
   .:
@@ -16,7 +19,7 @@ importers:
         version: file:../../packages/planner-core(@ed-finder/api-client@file:../../packages/api-client)
       '@elite-dangerous-almanac/galaxy-map':
         specifier: 0.7.1
-        version: 0.7.1
+        version: 0.7.1(patch_hash=cef8d1a6a5082beb1dae0b6d4bf82c29d9dba744acd16f0c35eff33e05fecd69)
       '@eluvade/cosmos':
         specifier: 1.3.0
         version: 1.3.0
@@ -2639,7 +2642,7 @@ snapshots:
 
   '@elite-dangerous-almanac/core@0.2.16': {}
 
-  '@elite-dangerous-almanac/galaxy-map@0.7.1':
+  '@elite-dangerous-almanac/galaxy-map@0.7.1(patch_hash=cef8d1a6a5082beb1dae0b6d4bf82c29d9dba744acd16f0c35eff33e05fecd69)':
     dependencies:
       '@elite-dangerous-almanac/core': 0.2.16
       gl-matrix: 3.4.4

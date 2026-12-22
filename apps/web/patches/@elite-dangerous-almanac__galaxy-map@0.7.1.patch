@@ -1,0 +1,29 @@
+diff --git a/dist/index.js b/dist/index.js
+index 867c238f0da8405500c261f6af85c6376277c60a..9e8aa15047c87b1fbe8e7895e83fae41e7dbeb6d 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -2361,7 +2361,7 @@ var Qr = "#version 300 es\n// Expands one boundary segment into a screen-space r
+ 	.9,
+ 	.79,
+ 	.52
+-], ri = .62, ii = .25, ai = .087, oi = .016, si = 3e4, ci = 2e4, li = 5e3, ui = 8e3, di = 12e3, fi = new Float32Array([
++], ri = .62, ii = .25, ai = .087, oi = .016, si = 9e4, ci = 7e4, li = 5e3, ui = 8e3, di = 12e3, fi = new Float32Array([
+ 	0,
+ 	-1,
+ 	0,
+diff --git a/dist/types/render/region-pass.d.ts b/dist/types/render/region-pass.d.ts
+index e3125c57587ac4b1ae0746c3857d20dff68fe46c..cf9e918622e6e71f5c9a7d74bdb3a055c3ca045b 100644
+--- a/dist/types/render/region-pass.d.ts
++++ b/dist/types/render/region-pass.d.ts
+@@ -53,9 +53,9 @@ export declare const REGION_BAND_HALF_WIDTH_MAX_CSS = 24;
+  */
+ export declare const REGION_BAND_HALF_WIDTH_FLOOR_CSS = 2;
+ /** The zoom distance above which the overlay draws nothing, in light years. */
+-export declare const REGION_FADE_IN_FAR = 30000;
++export declare const REGION_FADE_IN_FAR = 90000;
+ /** The zoom distance at and below which the overlay draws in full, in light years. */
+-export declare const REGION_FADE_IN_NEAR = 20000;
++export declare const REGION_FADE_IN_NEAR = 70000;
+ /**
+  * The range at and below which a line draws nothing, in light years. The range is read
+  * per pixel, from the camera to the plane point the pixel sees, and not from the zoom.

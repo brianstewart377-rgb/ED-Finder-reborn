@@ -215,7 +215,8 @@ they are illustrations, not pictures of the real surface or Frontier media.
 The galaxy map on Explore (`apps/web/src/lib/galaxy-map/`) is
 [Galaxy-Map](https://github.com/Elite-Dangerous-Almanac/Galaxy-Map) by the
 Elite Dangerous Almanac project (`@elite-dangerous-almanac/galaxy-map` 0.7.1, an
-npm dependency of `apps/web`), used exactly as published. It is under the
+npm dependency of `apps/web`), used as published but for two numbers: how far out
+the region borders are drawn (`apps/web/patches/README.md`). It is under the
 **PolyForm Noncommercial License 1.0.0**, which allows noncommercial use only
 and requires this line to be passed on with it:
 

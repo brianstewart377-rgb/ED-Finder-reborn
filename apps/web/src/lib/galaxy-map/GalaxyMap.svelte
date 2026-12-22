@@ -23,8 +23,9 @@
 
 <script lang="ts">
   /**
-   * The galaxy map: Almanac's Galaxy-Map, exactly as published, given our own
-   * data (`./map-content`). This file only hands that data to the map and
+   * The galaxy map: Almanac's Galaxy-Map, as published but for how far out the
+   * region borders are drawn (`patches/README.md`), given our own data
+   * (`./map-content`). This file only hands that data to the map and
    * moves its camera; every rule about what is shown is in `./layers.ts` and
    * `./map-content.ts`.
    *
@@ -39,6 +40,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { asset } from '$app/paths';
   import type { GalaxyMap } from '@elite-dangerous-almanac/galaxy-map';
+  import Key from '$lib/components/kit/Key.svelte';
   import type { MapLooks } from './layers';
   import { OPENING_PITCH_DEG, whatToAdd, type MapContent } from './map-content';
 
@@ -75,6 +77,8 @@
   let stage = $state<HTMLDivElement>();
   let canvas = $state<HTMLCanvasElement>();
   let problem = $state('');
+  /** The map's own two reasons for having no graphics card to draw with. */
+  const noCard = $derived(/WebGL2|hardware rendering/u.test(problem));
   // The map itself is not page state: nothing is drawn from it by Svelte.
   let map: GalaxyMap | null = null;
   let home: MapView | null = null;
@@ -412,9 +416,13 @@
             <strong>The galaxy map could not start on this device.</strong>
           </p>
           <p>
-            It needs a browser with WebGL2 and a graphics card it can use. The
-            rest of the site works without it.
+            {#if noCard}Your browser would not give it the graphics card. Close
+              every window of the browser and open it again: that is often all
+              it needs. If not, check in the browser's settings that hardware
+              acceleration is on.{/if}
+            The rest of the site works without it.
           </p>
+          <Key onclick={() => location.reload()}>Try again</Key>
           {#if problem}<p class="galaxy-map-problem">{problem}</p>{/if}
         </div>
       {/if}

@@ -43,6 +43,8 @@ minimumReleaseAgeExclude:
   - 'systeminformation@5.33.8'
   - 'typescript-eslint@8.69.0'
   - 'zimmerframe@1.1.5'
+patchedDependencies:
+  '@elite-dangerous-almanac/galaxy-map@0.7.1': patches/@elite-dangerous-almanac__galaxy-map@0.7.1.patch
 trustPolicy: no-downgrade
 trustPolicyExclude:
   - 'chokidar@4.0.3'
