@@ -89,6 +89,30 @@ def test_what_is_read_is_what_the_records_hold(galaxy, species, dumps, start, ra
     assert (stored.walks_recorded, stored.walked) == (True, {})
 
 
+def test_a_planet_without_the_volcanism_a_species_needs_is_not_read(galaxy):
+    """Fumerola Extremus was logged on this real planet, which has silicate
+    geysers. It would not be there without them, or where nothing is said."""
+    name = "Stock 14 Sector MS-T c3-0 1 d a"
+    bodies = sql.Identifier(galaxy.schema, "bodies")
+
+    def is_read() -> bool:
+        found = read(galaxy, 5, species=EVERYTHING, start_at=real.STOCK_14)
+        return name in {one.name for one in found.planets}
+
+    assert is_read()
+    before = galaxy.connection.execute(
+        sql.SQL("SELECT volcanism_type_id FROM {} WHERE name = %s").format(bodies), (name,)).fetchone()[0]
+    none = galaxy.connection.execute(
+        "SELECT volcanism_type_id FROM v3_vocab.volcanism_type WHERE display_name = 'No volcanism'").fetchone()[0]
+    change = sql.SQL("UPDATE {} SET volcanism_type_id = %s WHERE name = %s").format(bodies)
+    try:
+        for value in (none, None):
+            galaxy.connection.execute(change, (value, name))
+            assert not is_read()
+    finally:
+        galaxy.connection.execute(change, (before, name))
+
+
 def names(found: targets.Found) -> set[str]:
     return {one.system.name for one in targets.ranked(STRATUM, found, 30, real.RECORDED)}
 
