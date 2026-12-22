@@ -62,20 +62,22 @@ beforeEach(() => {
   vi.mocked(api.getSystemNotes).mockImplementation(
     async () => kept && [...kept],
   );
-  vi.mocked(api.saveSystemNote).mockImplementation(async (id64, note, was) => {
-    const before = kept!.find((one) => one.system_id64 === id64);
-    if ((before?.note ?? '') !== was && before?.note !== note)
-      return { saved: false, now: before ?? null };
-    const now =
-      note || before?.bookmarked
-        ? { ...(before ?? row()), system_id64: id64, note }
-        : null;
-    kept = [
-      ...(now ? [now] : []),
-      ...kept!.filter((one) => one.system_id64 !== id64),
-    ];
-    return { saved: true, now };
-  });
+  vi.mocked(api.saveSystemNote).mockImplementation(
+    async (_account, id64, note, was) => {
+      const before = kept!.find((one) => one.system_id64 === id64);
+      if ((before?.note ?? '') !== was && before?.note !== note)
+        return { saved: false, now: before ?? null };
+      const now =
+        note || before?.bookmarked
+          ? { ...(before ?? row()), system_id64: id64, note }
+          : null;
+      kept = [
+        ...(now ? [now] : []),
+        ...kept!.filter((one) => one.system_id64 !== id64),
+      ];
+      return { saved: true, now };
+    },
+  );
   vi.mocked(api.setSystemBookmark).mockImplementation(
     async (id64, bookmarked) => {
       const before = kept!.find((one) => one.system_id64 === id64) ?? row();
@@ -138,7 +140,7 @@ describe('Your notes on a system’s page', () => {
     await fireEvent.blur(box());
     await waitFor(() => expect(status()).toHaveTextContent(/^Saved /u));
     expect(vi.mocked(api.saveSystemNote).mock.calls).toEqual([
-      [LP.id64, 'Two', 'One'],
+      [`member-${account}`, LP.id64, 'Two', 'One'],
     ]);
     expect(kept![0]).toMatchObject({ note: 'Two', bookmarked: true });
     const found = await axe.run(container, {
@@ -152,6 +154,18 @@ describe('Your notes on a system’s page', () => {
     await type('Typed and gone');
     page.unmount();
     await waitFor(() => expect(kept?.[0]?.note).toBe('Typed and gone'));
+  });
+
+  it('saves what one member typed as theirs, whoever has signed in since', async () => {
+    await open();
+    await type('From the first member');
+    session.set(signedIn('another-member'));
+    await waitFor(() => expect(box()).toHaveValue(''));
+    await waitFor(() => expect(api.saveSystemNote).toHaveBeenCalled());
+    // The site refuses it by this: it is not kept on the other's account.
+    expect(vi.mocked(api.saveSystemNote).mock.calls).toEqual([
+      [`member-${account}`, LP.id64, 'From the first member', ''],
+    ]);
   });
 
   it('keeps two systems’ notes apart when the page goes from one to the other', async () => {

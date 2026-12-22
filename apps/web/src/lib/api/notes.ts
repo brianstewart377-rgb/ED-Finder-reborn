@@ -8,6 +8,7 @@ import {
   putSystemBookmark,
   putSystemNote,
 } from './generated/sdk.gen';
+import { SHOWN_FOR } from './shown-for';
 
 /** The longest note, and the most systems at once: the API's own limits. */
 export const NOTE_MAX = 4000;
@@ -40,9 +41,12 @@ export const getSystemNotes = async (
   return data.ready ? data.notes.map(noteFrom) : null;
 };
 
-/** Keep a note that was changed from `was`. It still goes when the page is
- *  being closed. */
+/** Keep a note that was changed from `was`, on the account of the member who
+ *  wrote it: a note not saved yet can be tried again when somebody else has
+ *  signed in in this browser, and is refused then. It still goes when the page
+ *  is being closed. */
 export const saveSystemNote = async (
+  account: string,
   id64: Id64,
   note: string,
   was: string,
@@ -50,6 +54,7 @@ export const saveSystemNote = async (
   const { data } = await putSystemNote({
     path: at(id64),
     body: { note, was },
+    headers: { [SHOWN_FOR]: account },
     throwOnError: true,
     keepalive: true,
   });

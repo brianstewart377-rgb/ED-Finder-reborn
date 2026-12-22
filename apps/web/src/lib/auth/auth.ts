@@ -1,4 +1,4 @@
-import { writable, derived, type Readable } from 'svelte/store';
+import { derived, get, writable, type Readable } from 'svelte/store';
 import { browser } from '$app/environment';
 import {
   authLogout,
@@ -6,6 +6,7 @@ import {
   frontierLoginUrl,
   getAuthSession,
 } from '$lib/api/client';
+import { showingFor, whenSomebodyElse } from '$lib/api/shown-for';
 import { adminToken } from '$lib/persistence/stores';
 
 export interface AuthUser {
@@ -43,7 +44,8 @@ export function createAuthStore(
 ) {
   const state = writable<AuthState>({ ...empty, loading: browser });
   let operationGeneration = 0;
-  const accept = (session: Awaited<ReturnType<AuthApi['session']>>) =>
+  const accept = (session: Awaited<ReturnType<AuthApi['session']>>) => {
+    showingFor(session.user?.account_id ?? null);
     state.set({
       loading: false,
       authenticated: session.authenticated,
@@ -58,6 +60,7 @@ export function createAuthStore(
       ownerClaimAvailable: session.owner_claim_available ?? false,
       error: null,
     });
+  };
   const fail = (error: unknown) =>
     state.set({
       ...empty,
@@ -138,3 +141,9 @@ export function createAuthStore(
 }
 
 export const auth = createAuthStore();
+
+// Another member has signed in in this browser since: who is it? Many requests
+// can be refused at once, and one question answers them all.
+whenSomebodyElse(() => {
+  if (!get(auth).loading) void auth.bootstrap();
+});

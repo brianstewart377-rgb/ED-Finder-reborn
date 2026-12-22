@@ -25,7 +25,7 @@ export function noteTrouble(error: unknown): { words: string; again: boolean } {
   const status = error instanceof ApiError ? error.status : 0;
   if (status === 401)
     return { words: 'You are no longer signed in.', again: false };
-  if (status === 409 || status === 503) {
+  if (status === 403 || status === 409 || status === 503) {
     const body = (error as ApiError).body;
     const said =
       body && typeof body === 'object' && 'detail' in body ? body.detail : null;
@@ -156,7 +156,7 @@ export function createMyNotes() {
     saver(id64: Id64): (text: string, was: string) => Promise<Saved> {
       const account = accountId ?? '';
       return async (text, was) => {
-        const { saved, now } = await saveSystemNote(id64, text, was);
+        const { saved, now } = await saveSystemNote(account, id64, text, was);
         await heard(account, id64, now);
         return { saved, kept: now?.note ?? '', at: now?.changed_at ?? null };
       };

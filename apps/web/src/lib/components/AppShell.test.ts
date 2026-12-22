@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/svelte';
+import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -249,5 +250,45 @@ describe('AppShell selection hydration', () => {
     await waitFor(() => expect(get(selectedSystem).value).toBe(inspectedId));
     restore('/find');
     await waitFor(() => expect(get(selectedSystem).value).toBeNull());
+  });
+});
+
+describe('another member signing in in the same browser', () => {
+  type State = Parameters<Parameters<typeof auth.subscribe>[0]>[0];
+  const member = (account_id: string): State => ({
+    loading: false,
+    authenticated: true,
+    user: { account_id, commander_name: null, is_owner: false },
+    ownerClaimAvailable: false,
+    error: null,
+  });
+
+  it('starts every page again, with nothing kept of the member before', async () => {
+    let state: State = { ...member(''), authenticated: false, user: null };
+    const told = new Set<(state: State) => void>();
+    vi.spyOn(auth, 'subscribe').mockImplementation((run) => {
+      told.add(run);
+      run(state);
+      return () => told.delete(run);
+    });
+    const tell = (next: State) => {
+      state = next;
+      for (const run of told) run(next);
+    };
+    mount('/build');
+    const box = screen.getByRole('textbox', { name: 'A box' });
+    const theirs = ['ed-finder', 'haul-sites'];
+    // Signing in at first, and being told again who it is, changes nothing.
+    tell(member('one'));
+    await tick();
+    queryClient.setQueryData(theirs, 'of the first member');
+    tell(member('one'));
+    await tick();
+    expect(screen.getByRole('textbox', { name: 'A box' })).toBe(box);
+    expect(queryClient.getQueryData(theirs)).toBe('of the first member');
+    tell(member('two'));
+    await tick();
+    expect(screen.getByRole('textbox', { name: 'A box' })).not.toBe(box);
+    expect(queryClient.getQueryData(theirs)).toBeUndefined();
   });
 });
