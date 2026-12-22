@@ -203,7 +203,15 @@ jobs:
           EXACT: ${{ steps.meta.outputs.exact }}
         run: |
           set -euo pipefail
-          docker push "$EXACT"
+          # The images share layers and are sent at the same time. GitHub's
+          # store sometimes loses track of one of those ("unknown blob").
+          # Sending again is safe: what has arrived is not sent twice.
+          for try in 1 2 3; do
+            if docker push "$EXACT"; then exit 0; fi
+            echo "::warning::Upload $try of 3 failed."
+            sleep $((try * 10))
+          done
+          exit 1
 
   publish:
     # Only once every build has passed its smoke test: join the two
