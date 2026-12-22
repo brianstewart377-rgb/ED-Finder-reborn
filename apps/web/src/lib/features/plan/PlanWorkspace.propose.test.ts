@@ -14,6 +14,7 @@ import {
   proposeV3Plan,
   type PlanBodiesV1,
   type PlanFacilityV1,
+  type PlanEvaluationV1,
   type PlanProposalsV1,
   type PlanProposeRequestV1,
 } from '$lib/api';
@@ -21,6 +22,7 @@ import { queryClient } from '$lib/api/query';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { colonyProjects } from '$lib/persistence/stores';
 import PlanWorkspaceTestHost from './PlanWorkspaceTestHost.svelte';
+import realEvaluation from './__fixtures__/plan-evaluate-real.json';
 import real from './__fixtures__/plan-propose-real.json';
 import {
   findPlannerProject,
@@ -170,6 +172,30 @@ it(
     // The layouts were worked out for the plan as it was, and say so.
     expect(await screen.findByTestId('plan-propose-stale')).toBeInTheDocument();
     expect(screen.getByTestId('plan-propose-take')).toBeDisabled();
+  },
+  HEAVY,
+);
+
+it(
+  'says beside a layout what is built so far, with the number the Summary has for it',
+  async () => {
+    // Plan's own answer for this very plan.
+    vi.mocked(evaluateV3Plan).mockResolvedValue(
+      realEvaluation.answer as unknown as PlanEvaluationV1,
+    );
+    render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+    await fireEvent.click(
+      await screen.findByRole('button', { name: 'Propose builds' }),
+    );
+    await fireEvent.click(await screen.findByTestId('plan-propose-go'));
+    await vi.waitFor(() =>
+      expect(
+        screen
+          .getByTestId('plan-propose-points')
+          .textContent?.replace(/\s+/g, ' ')
+          .trim(),
+      ).toMatch(/^Built so far T2 \+1 T3 −12 Whole plan built, with these/),
+    );
   },
   HEAVY,
 );

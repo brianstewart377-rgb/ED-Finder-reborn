@@ -379,6 +379,25 @@
   margin-left: 0.4rem;
   padding: 0.1rem 0.35rem;
 }
+.plan-propose-points {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.6rem 0;
+}
+.plan-propose-points > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+.plan-propose-points dt {
+  color: var(--text-muted);
+}
+.plan-propose-points dd {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
 .plan-propose summary {
   cursor: pointer;
   font-weight: 650;

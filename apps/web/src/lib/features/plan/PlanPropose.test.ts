@@ -26,6 +26,7 @@ import type {
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { tonnes } from '$lib/features/haul/haul';
+import realEvaluation from './__fixtures__/plan-evaluate-real.json';
 import real from './__fixtures__/plan-propose-real.json';
 import PlanPropose from './PlanProposeTestHost.svelte';
 import { resolvePlanLocations } from './locations';
@@ -84,6 +85,7 @@ function show(
   overrides: Partial<{
     model: PlannerModel;
     bodies: PlanBodiesV1;
+    builtSoFar: { t2: number; t3: number };
     ontake: Mock<Take>;
   }> = {},
 ) {
@@ -97,6 +99,7 @@ function show(
     locations,
     systemName: real.system_name,
     request: toPlanRequest(plan, data),
+    builtSoFar: overrides.builtSoFar ?? null,
     ontake,
   });
   return ontake;
@@ -115,6 +118,11 @@ const slider = () =>
   screen.getByTestId<HTMLInputElement>('plan-propose-slider');
 const stopHeading = () =>
   within(screen.getByTestId('plan-propose-stop')).getByRole('heading');
+
+const points = () =>
+  [...screen.getByTestId('plan-propose-points').children].map((row) =>
+    row.textContent?.replace(/\s+/g, ' ').trim(),
+  );
 
 async function proposed(): Promise<void> {
   await fireEvent.click(go());
@@ -289,11 +297,11 @@ describe('the layouts', () => {
     expect(slider()).toHaveAttribute('max', '4');
     expect(slider()).toHaveValue('4');
     expect(stopHeading()).toHaveTextContent(
-      'Stop 5 of 5, the strongest: 79 new builds',
+      'Layout 5 of 5, the strongest: 79 new builds',
     );
     expect(slider()).toHaveAttribute(
       'aria-valuetext',
-      'Stop 5 of 5, the strongest: 79 new builds',
+      'Layout 5 of 5, the strongest: 79 new builds',
     );
     // 478,086 t at 257 t a trip, and at 25,000 t a carrier load.
     await vi.waitFor(() =>
@@ -315,9 +323,11 @@ describe('the layouts', () => {
     expect(screen.getByTestId('plan-propose-weak')).toHaveTextContent(
       'Builds that add to the ports you asked about only by weak links: 79 of 79 (a weak link is 5%, whatever is built).',
     );
-    expect(screen.getByTestId('plan-propose-stop')).toHaveTextContent(
-      'Points now: T2 3, T3 -9. After these builds: T2 18, T3 23.',
-    );
+    // The Summary's words for the same thing, and what it will show once these
+    // builds are taken into the plan.
+    expect(points()).toEqual([
+      'Whole plan built, with these builds T2 +18 T3 +23',
+    ]);
     expect(
       within(screen.getByTestId('plan-propose-steps')).getAllByRole('listitem'),
     ).toHaveLength(79);
@@ -326,6 +336,18 @@ describe('the layouts', () => {
     );
     expect(screen.queryByTestId('plan-propose-missed')).toBeNull();
     expect(screen.queryByTestId('plan-propose-incomplete')).toBeNull();
+  });
+
+  it('says what is built so far as the Summary does, and not with what is still being built', async () => {
+    // The same plan's own answer: five of its builds are still going up, so
+    // the solver starts from T2 3 and T3 -9, and the Summary says less.
+    expect(answer.points_before).toEqual({ t2: 3, t3: -9 });
+    show({ builtSoFar: realEvaluation.answer.now });
+    await proposed();
+    expect(points()).toEqual([
+      'Built so far T2 +1 T3 −12',
+      'Whole plan built, with these builds T2 +18 T3 +23',
+    ]);
   });
 
   it('lists every layout in a table, what each gives the ports asked about', async () => {
@@ -337,7 +359,7 @@ describe('the layouts', () => {
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'Stop',
+      'Layout',
       'New builds',
       'Tourism at 7',
       'High Tech at 4',
@@ -383,7 +405,7 @@ describe('the layouts', () => {
     await proposed();
     await fireEvent.input(slider(), { target: { value: '0' } });
     expect(stopHeading()).toHaveTextContent(
-      'Stop 1 of 5, the cheapest: 0 new builds',
+      'Layout 1 of 5, the cheapest: 0 new builds',
     );
     // Both ports already sell what was asked for.
     expect(screen.getByTestId('plan-propose-nothing')).toHaveTextContent(
@@ -397,7 +419,7 @@ describe('the layouts', () => {
         name: '2',
       }),
     );
-    expect(stopHeading()).toHaveTextContent('Stop 2 of 5: 3 new builds');
+    expect(stopHeading()).toHaveTextContent('Layout 2 of 5: 3 new builds');
     expect(slider()).toHaveValue('1');
     const steps = within(screen.getByTestId('plan-propose-steps')).getAllByRole(
       'listitem',
@@ -473,7 +495,7 @@ describe('the layouts', () => {
       'No layout gives every port the market you asked for. Each one comes as near as it can; what is missed is shown below.',
     );
     expect(stopHeading()).toHaveTextContent(
-      'Stop 3 of 3, the strongest: 20 new builds',
+      'Layout 3 of 3, the strongest: 20 new builds',
     );
     const stop = screen.getByTestId('plan-propose-stop');
     expect(stop).toHaveTextContent(
@@ -503,7 +525,7 @@ describe('the layouts', () => {
     // One layout: nothing to slide between.
     expect(screen.queryByTestId('plan-propose-slider')).toBeNull();
     expect(stopHeading()).toHaveTextContent(
-      'Stop 1 of 1, the strongest: 20 new builds',
+      'Layout 1 of 1, the strongest: 20 new builds',
     );
     expect(
       within(screen.getByTestId('plan-propose-stops')).getByText(
@@ -530,7 +552,7 @@ describe('the layouts', () => {
     );
     expect(screen.queryByTestId('plan-propose-slider')).toBeNull();
     expect(stopHeading()).toHaveTextContent(
-      'Stop 1 of 1, the strongest: 81 new builds',
+      'Layout 1 of 1, the strongest: 81 new builds',
     );
     expect(
       within(screen.getByTestId('plan-propose-stops')).getByText(

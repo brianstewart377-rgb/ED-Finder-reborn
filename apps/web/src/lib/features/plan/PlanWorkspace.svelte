@@ -2425,6 +2425,7 @@
         {locations}
         {systemName}
         {request}
+        builtSoFar={stale ? null : (evaluation?.now ?? null)}
         ontake={(setAside, stop) =>
           change((current) => takeProposal(current, setAside, stop))}
       />

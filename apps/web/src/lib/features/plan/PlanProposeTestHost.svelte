@@ -6,6 +6,7 @@
     PlanFacilityV1,
     PlanProposalV1,
     PlanRequestV1,
+    PlanTotalsV1,
   } from '$lib/api/client';
   import PlanPropose from './PlanPropose.svelte';
   import type { PlannerLocation } from './locations';
@@ -18,6 +19,7 @@
     locations,
     systemName,
     request,
+    builtSoFar = null,
     ontake,
   }: {
     model: PlannerModel;
@@ -26,6 +28,7 @@
     locations: PlannerLocation[];
     systemName: string;
     request: PlanRequestV1 | null;
+    builtSoFar?: PlanTotalsV1 | null;
     ontake: (setAside: string[], stop: PlanProposalV1) => boolean;
   } = $props();
   const client = new QueryClient({
@@ -41,6 +44,7 @@
     {locations}
     {systemName}
     {request}
+    {builtSoFar}
     {ontake}
   /></QueryClientProvider
 >
