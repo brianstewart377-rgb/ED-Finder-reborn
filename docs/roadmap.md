@@ -848,8 +848,13 @@ Raven's code, catalogue or numbers.
   scrolls; build names show their state at a glance (planned in grey
   italics, being built in yellow, demolished struck through, as Raven shows
   planned sites differently); and bodies are coloured by their type, in the
-  list and the drawing (ordinary stars share one colour, as Plan's bodies
-  answer does not say a star's class).
+  list and the drawing. Since 22 December Plan's bodies answer also sends
+  each body's class (as Look Up has it), so stars are coloured by class (O
+  to M, brown dwarfs) and gas giants by class (I to V, helium, water- and
+  ammonia-based life, water giant), and the body card says "K-type star
+  (yellow-orange)" or "Class II gas giant". A water giant is still a body
+  Plan's economy check does not know the kind of: that would be a rule
+  change, for the owner.
 - System stats in the Summary (21 December): see step P4 below.
 - The card beside the Summary, and one way to go to a site (21 December, from
   the same look over the page). On a screen 1,400 px or wider an open site
