@@ -14,9 +14,15 @@ concurrency:
 
 jobs:
   python:
-    name: Python, database and deploy-tool tests
+    name: Python, database and deploy-tool tests (${{ matrix.share }} of 4)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    # One machine took 16 minutes. Each of these runs its share of the files
+    # against a database of its own (tests/ci_share.py says which).
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4]
     services:
       postgres:
         # Same major version as the real database.
@@ -65,7 +71,11 @@ jobs:
       - name: Lint the Python (settings in pyproject.toml)
         run: python -m ruff check .
       - name: Run tests
-        run: python -m pytest -q tests
+        run: |
+          set -euo pipefail
+          python tests/ci_share.py ${{ matrix.share }} 4 > share.txt
+          cat share.txt
+          xargs python -m pytest -q --durations=5 < share.txt
 
   web:
     name: Web app checks, tests and build
