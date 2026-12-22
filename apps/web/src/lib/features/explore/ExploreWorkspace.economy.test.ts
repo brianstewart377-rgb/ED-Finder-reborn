@@ -299,7 +299,7 @@ describe('Find by economy on the Explore page', () => {
       'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 LY',
     );
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
-      'Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2 also Industrial 1.4',
+      'Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2, also Industrial 1.4',
     );
 
     await fireEvent.click(screen.getByRole('button', { name: 'Purest' }));

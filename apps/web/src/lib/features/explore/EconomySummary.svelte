@@ -25,6 +25,7 @@
   const UP_TO = ' up to ';
   const AT = ' at ';
   const SPACE = ' ';
+  const COMMA = ', ';
   const card = $derived(system.card);
   const places = $derived(summaryPlaces(card?.picks ?? []));
   const also = $derived(alsoThere(system, context));
@@ -69,8 +70,7 @@
           >{:else}{own}{/if}</span
       >
     {/each}
-  {/if}
-  {#if also}{SPACE}<span class="quiet">{also}</span>{/if}
+  {/if}{#if also}{COMMA}<span class="quiet">{also}</span>{/if}
   {#if isPure(system, context)}{SPACE}<Badge tone="good"
       >{card!.picks[0].numbers.length > 1 ? 'pure pair' : 'pure'}</Badge
     >{/if}
