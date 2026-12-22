@@ -7,6 +7,7 @@ import {
   densityCodec,
   planChartsCodec,
   commanderShownCodec,
+  oldJournalsNoteCodec,
   mapPanelCodec,
   planFavouritesCodec,
   planAccountCodec,
@@ -300,6 +301,16 @@ export const commanderShown = createPersistedStore({
   codec: commanderShownCodec,
   crossTab: CROSS_TAB,
 });
+/** Whether the Account page asks for older journal files, or the member has
+ * hidden that. Kept in this browser, apart for each account: the site has no
+ * table for what a member chose. */
+export const createOldJournalsNote = (of: () => string | undefined) =>
+  createPersistedStore({
+    key: PERSISTENCE_KEYS.oldJournalsNote,
+    initial: () => 'shown',
+    codec: oldJournalsNoteCodec,
+    of,
+  });
 /** What the member opened and shut in the Map page's panel. */
 export const mapPanel = createPersistedStore<Record<string, boolean>>({
   key: PERSISTENCE_KEYS.mapPanel,
