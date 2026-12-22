@@ -16,6 +16,16 @@ and `Tests/CrimeMonitorTests.cs`), a mapped planet
 `tests/helpers/my_journal.py` changes the time and place of most of them, and
 says so.
 
+`both-ways.txt`: one journal file, with the game's line endings, that is read by
+the page's upload (`packages/planner-core/src/journal/journalParser.test.ts`) and
+by the EDMC plugin (`tests/test_plugin_journal.py`). Its middle is every line of
+the two files above and of `../eddn_bodies`, unchanged. PUT TOGETHER for the test
+are the first six lines and the last: a made-up commander, and a jump, a fleet
+carrier's jump, a discovery scan and an "all bodies found" in LP 634-1, whose name,
+number, position and count of bodies are real (from the live site's own answer).
+`both-ways.json` is what the page sends of it, recorded from the page's own reader:
+`RECORD_BOTH_WAYS=1` with that Vitest test writes it again.
+
 The scans, samples and codex entries the tests use are in `../eddn_bodies`.
 
 Still wanted as real lines, from a journal of 2025 or later:

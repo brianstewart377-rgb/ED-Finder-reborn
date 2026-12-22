@@ -1,0 +1,614 @@
+"""A member's exploration, sent by ED-Finder's EDMC plugin only when they have
+chosen that: the plugin's side (apps/edmc-plugin/EDFinder/load.py) and the
+site's (routers/plugin_journal.py, journal/store.py).
+
+What must hold: with the box not ticked nothing of it leaves the PC; ticked, the
+kinds of line the member was told of go and no other; a line the plugin sends
+and the same line from the Account page's upload are one row, whichever comes
+first; one journal file stays one row while the game writes it; only a linked
+commander's lines are taken, and only that account reads them; an ED-Finder
+without the address, or one that is busy, holds up nothing else.
+
+The journal both sides read is tests/fixtures/journal/both-ways.txt, and what the
+page sends of it was recorded from the page's own reader (both-ways.json; a
+Vitest test holds the page to it). The database tests go through the addresses
+against real PostgreSQL 18, and need RATINGS_V4_VALIDATION_DATABASE_URL. CI sets
+EDF_DB_TESTS_REQUIRED=1 so they cannot be skipped there.
+"""
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import uuid
+
+from fastapi import FastAPI
+import httpx
+import pytest
+
+os.environ.setdefault("CORS_ORIGINS", "https://plugin-journal-test.invalid")
+
+from edfinder_api.auth import AuthenticatedUser  # noqa: E402
+from edfinder_api.config import limiter  # noqa: E402
+from edfinder_api.deps import get_pool  # noqa: E402
+from edfinder_api.haul import keys  # noqa: E402
+from edfinder_api.journal import event_contract, store  # noqa: E402
+from edfinder_api.routers import plugin_journal as route  # noqa: E402
+from edfinder_api.routers import v3_journal as page_route  # noqa: E402
+from tests.test_edmc_plugin import Box, Clock, FakeConfig, Site as AnySite, plugin, receipt, samples  # noqa: E402
+from tests.test_journal_upload import (  # noqa: E402
+    MINE, MY_FID, THEIR_FID, THEIRS, link_the_commanders, me, sent, stored, the_apis_own_pool, them,
+    to_send_again,
+)
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures/journal"
+JOURNAL = (FIXTURES / "both-ways.txt").read_bytes()
+FROM_THE_PAGE = json.loads((FIXTURES / "both-ways.json").read_text(encoding="utf-8"))
+NAME = FROM_THE_PAGE["files"][0]["name"]
+KINDS = event_contract.EXPLORATION_KINDS
+SHARED = [event for event in FROM_THE_PAGE["events"] if event["event_type"] in KINDS]
+EVENTS = "https://ed-finder.test" + plugin.ADDRESS
+LINES = "https://ed-finder.test" + plugin.JOURNAL_ADDRESS
+# The system of the journal's jump, and two of its scans.
+SYSTEM = "6131166483162"
+
+
+class Site(AnySite):
+    """The answers given are those to exploration; Haul's events are always taken."""
+
+    def post(self, url, body, key):
+        if url == LINES:
+            return super().post(url, body, key)
+        self.posted.append((url, json.loads(json.dumps(body)), key))
+        return 200
+
+
+class Settings(FakeConfig):
+    def __init__(self, ticked: bool | None = None):
+        super().__init__()
+        if ticked is not None:
+            self.tick(ticked)
+
+    def tick(self, on: bool) -> None:
+        plugin.ExploreChoice(lambda: self).choose(on)
+
+
+def pc(folder, site, config, data: bytes = JOURNAL):
+    """The plugin on one PC with one journal file, read as the game writes it."""
+    (folder / NAME).write_bytes(data)
+    told, clock = [], Clock(1000.0)
+    out = plugin.Sender(site.post, lambda: ("edfp_key", "https://ed-finder.test/"), told.append, clock=clock,
+                        explore=plugin.ExploreChoice(lambda: config) if config is not None else None)
+    follower = plugin.Follower(lambda: folder, out)
+    follower.look()
+    return out, follower, told, clock
+
+
+def more(folder, data: bytes) -> None:
+    with (folder / NAME).open("ab") as file:
+        file.write(data)
+
+
+def bodies(site) -> list[dict]:
+    return [body for url, body, _ in site.posted if url == LINES]
+
+
+def as_kept(event: dict) -> dict:
+    """The line as the site keeps it, whoever sent it."""
+    return {**event, "payload": event_contract.strip_payload(event["event_type"], event["payload"])[0]}
+
+
+def in_parts(count: int) -> list[bytes]:
+    lines = JOURNAL.split(b"\r\n")[:-1]
+    size = -(-len(lines) // count)
+    return [b"".join(line + b"\r\n" for line in lines[at:at + size]) for at in range(0, len(lines), size)]
+
+
+# -- what is sent, and that it is the page's own ---------------------------------------------
+
+
+def test_the_plugin_and_the_site_agree_on_the_kinds_and_the_fields():
+    assert set(plugin.EXPLORED) == KINDS
+    assert plugin.EXPLORATION_READER == event_contract.EXPLORATION_READER
+    # One number for both readers: they keep the same fields.
+    assert event_contract.EXPLORATION_READER.rsplit("-", 1)[1] == event_contract.JOURNAL_READER.rsplit("-", 1)[1]
+    for kind, fields in plugin.EXPLORED.items():
+        assert {*fields, "GameVersion", "GameBuild"} == event_contract.EVENT_PAYLOAD_ALLOWLIST[kind], kind
+    assert not KINDS & plugin.KINDS
+
+
+def test_every_line_is_sent_as_the_page_sends_it(tmp_path):
+    """The same fingerprint, time, place in the file and fields, line by line."""
+    assert {event["event_type"] for event in SHARED} == KINDS and len(SHARED) == 23
+    page = [as_kept(event) for event in SHARED]
+    live, whole = Site(), Site()
+    out, _, _, clock = pc(tmp_path, live, Settings(True))
+    out.one_round()
+    (body,) = bodies(live)
+    assert body["events"] == page
+    # And as text, so that 5 and 5.0, or 1 and true, are not taken for the same.
+    for mine, theirs in zip(body["events"], page, strict=True):
+        assert json.dumps(mine, sort_keys=True) == json.dumps(theirs, sort_keys=True)
+    clock.now += 1000
+    out.post = whole.post
+    plugin.queue_past_exploration([tmp_path / NAME], out, lambda text: None)
+    out.one_round()
+    assert bodies(whole)[0]["events"] == page
+    # A finished file has the page's own fingerprint too, so it is one file.
+    (file,) = bodies(whole)[0]["files"]
+    theirs = FROM_THE_PAGE["files"][0]
+    assert {key: file[key] for key in ("name", "content_sha256", "size_bytes", "line_count")} == {
+        key: theirs[key] for key in ("name", "content_sha256", "size_bytes", "line_count")}
+    # The page sends kinds the plugin leaves out, so the plugin never calls a file complete.
+    assert file["complete"] is False and file["event_count"] == len(SHARED) < theirs["event_count"]
+
+
+def test_a_line_is_read_by_its_bytes_not_by_what_it_says():
+    """Spaces round the line are not in the fingerprint; those in it are."""
+    whose = b'{ "timestamp":"2026-11-15T18:00:05Z", "event":"Commander", "FID":"F1000001" }\n'
+    line = JOURNAL.split(b"\r\n")[2]
+    prints = []
+    for written in (line + b"\r\n", b"\xef\xbb\xbf " + line + b"\t\n", line.replace(b'", "', b'","', 1) + b"\n"):
+        (one,) = plugin.ExplorationFile(NAME).read(whose + written)
+        prints.append(one.event["source_record_hash"])
+    assert prints[0] == prints[1] == hashlib.sha256(line).hexdigest() != prints[2]
+
+
+def test_a_journal_that_is_not_clearly_one_commanders_is_left_out():
+    jump = JOURNAL.split(b"\r\n")[2] + b"\n"
+
+    def whose(fid: str) -> bytes:
+        return b'{ "timestamp":"2026-11-15T18:00:05Z", "event":"Commander", "FID":"%s" }\n' % fid.encode()
+
+    for data, count in ((jump, 0), (whose("nonsense") + jump, 0), (whose("F1") + jump + whose("F1") + jump, 2),
+                        (whose("F1") + jump + whose("F2") + jump, 1), (b"not json\n[]\n5\n" + whose("F1") + jump, 1),
+                        (whose("F1") + jump[:-1], 0)):
+        assert len(plugin.ExplorationFile(NAME).read(data)) == count, data
+    # A finished file's last line needs no ending.
+    assert len(plugin.ExplorationFile(NAME).read_all(whose("F1") + jump[:-1])) == 1
+
+
+# -- off means off ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("config", [None, FakeConfig(), Settings(False),
+                                    FakeConfig(**{plugin.EXPLORE_SETTING: "0"}),
+                                    FakeConfig(**{plugin.EXPLORE_SETTING: "True"}),
+                                    FakeConfig(**{plugin.PLACE_SETTING: plugin.YES})],
+                         ids=["no choice", "never asked", "unticked", "0", "True", "only the other box"])
+def test_not_ticked_nothing_of_it_leaves_the_pc(tmp_path, config):
+    site = Site()
+    haul = json.dumps(samples()[0]).encode() + b"\r\n"
+    out, follower, told, clock = pc(tmp_path, site, config, JOURNAL + haul)
+    for _ in range(4):
+        out.one_round()
+        more(tmp_path, JOURNAL.split(b"\r\n")[2] + b"\r\n" + haul)
+        follower.look()
+        clock.now += 1000
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    out.settings_changed()
+    out.one_round()
+    assert {url for url, _, _ in site.posted} == {EVENTS} and not out.explored
+    said = json.dumps([body for _, body, _ in site.posted])
+    assert not [kind for kind in KINDS if '"%s"' % kind in said]
+    assert not [text for text in told if "xploration" in text]
+
+
+def test_unticking_stops_it_at_once_and_throws_away_what_was_waiting(tmp_path):
+    site, config = Site(503), Settings(True)
+    out, follower, told, clock = pc(tmp_path, site, config, in_parts(3)[0])
+    out.one_round()
+    assert len(bodies(site)) == 1 and out.explore_batch is not None
+    config.tick(False)
+    clock.now += 1000
+    out.one_round()
+    assert not out.explored and out.explore_batch is None
+    more(tmp_path, in_parts(3)[1])
+    follower.look()
+    # Ticked again: what was done meanwhile stays on the PC, what comes after goes.
+    config.tick(True)
+    more(tmp_path, in_parts(3)[2])
+    follower.look()
+    out.one_round()
+    assert len(bodies(site)) == 2
+    before = len(in_parts(3)[0]) + len(in_parts(3)[1])
+    assert bodies(site)[1]["events"] == [as_kept(one) for one in SHARED if one["source_offset"] >= before]
+    # The file's fingerprint is still the whole file's: it was read all along.
+    assert bodies(site)[1]["files"][0]["content_sha256"] in {
+        hashlib.sha256(JOURNAL[:end]).hexdigest() for end in range(before, len(JOURNAL) + 1)}
+
+
+def test_ok_alone_keeps_the_choice(monkeypatch):
+    config = FakeConfig()
+    monkeypatch.setattr(plugin, "_config", lambda: config)
+    monkeypatch.setattr(plugin, "_sender", None)
+    monkeypatch.setitem(plugin._ui, "key_var", Box("edfp_key"))
+    monkeypatch.setitem(plugin._ui, "site_var", Box(""))
+    monkeypatch.setitem(plugin._ui, "explore_var", Box(1))
+    plugin._save_settings()
+    assert plugin._explore_choice().on() is False
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._explore_choice().on() is True and plugin._choice().on() is False
+    monkeypatch.setitem(plugin._ui, "explore_var", Box(0))
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._explore_choice().on() is False
+
+
+def test_the_settings_and_the_guide_say_what_is_sent_and_how_to_stop():
+    guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
+    assert plugin.SEND_EXPLORATION in guide
+    for said in ("jumps", "scans, mapping", "samples", "sales of scans and samples", "every couple of minutes",
+                 "every commander you play on this PC", "Only you can see them", "with the journals you upload",
+                 "ntick", "already sent stays"):
+        assert said in plugin.SEND_EXPLORATION_MEANS and said in guide, said
+    # Which boxes there are is said wherever the plugin says what it sends.
+    page = (Path(__file__).resolve().parents[1] / "apps/web/src/lib/components/PluginKeysPanel.svelte").read_text(
+        encoding="utf-8")
+    assert plugin.SEND_EXPLORATION in " ".join(page.split())
+    assert plugin.SEND_EXPLORATION in " ".join(plugin.__doc__.split())
+
+
+# -- how it goes ------------------------------------------------------------------------------
+
+
+def test_playing_sends_a_batch_now_and_then_and_not_a_request_a_line(tmp_path):
+    parts = [line + b"\r\n" for line in JOURNAL.split(b"\r\n")[:-1]]
+    site = Site()
+    out, follower, told, clock = pc(tmp_path, site, Settings(True), b"".join(parts[:3]))
+    out.one_round()
+    assert len(bodies(site)) == 1 and told[-1].startswith("Sent 1 line of exploration ·")
+    for part in parts[3:-1]:
+        more(tmp_path, part)
+        follower.look()
+        clock.now += 1
+        out.one_round()
+    assert len(bodies(site)) == 1
+    clock.now += plugin.EXPLORE_EVERY_SECONDS
+    out.one_round()
+    assert len(bodies(site)) == 2 and len(bodies(site)[1]["events"]) == 22
+    # The game closes: what is left goes at once.
+    more(tmp_path, parts[2])
+    follower.look()
+    out.wake.clear()
+    out.one_round()
+    assert len(bodies(site)) == 2
+    more(tmp_path, parts[-1])
+    follower.look()
+    assert out.wake.is_set()
+    clock.now += plugin.EXPLORE_PAUSE_SECONDS
+    out.one_round()
+    assert len(bodies(site)) == 3 and not out.explored
+
+
+def test_a_growing_file_says_what_it_grew_from(tmp_path):
+    site = Site()
+    first, second, third = in_parts(3)
+    out, follower, _, clock = pc(tmp_path, site, Settings(True), first)
+    out.one_round()
+    for part in (second, third):
+        more(tmp_path, part)
+        follower.look()
+        clock.now += 1000
+        out.one_round()
+    files = [body["files"][0] for body in bodies(site)]
+    assert [file.get("grew_from") for file in files] == [None, *(file["content_sha256"] for file in files[:-1])]
+    for file in files:
+        assert file["content_sha256"] == hashlib.sha256(JOURNAL[:file["size_bytes"]]).hexdigest()
+        assert file["line_count"] == JOURNAL[:file["size_bytes"]].count(b"\n")
+    assert [event for body in bodies(site) for event in body["events"]] == [as_kept(event) for event in SHARED]
+
+
+def test_past_journals_go_in_batches_the_site_takes_one_a_round(tmp_path):
+    """Ten years of journals: many small files together, a long one in parts,
+    each commander's apart, and Haul's events between them."""
+    site = Site()
+    out, _, told, clock = pc(tmp_path, site, Settings(True), b"")
+    for number in range(60):
+        (tmp_path / ("Journal.2026-11-16T1800%02d.01.log" % number)).write_bytes(JOURNAL)
+    other = JOURNAL.replace(MY_FID.encode(), THEIR_FID.encode())
+    (tmp_path / "Journal.2026-11-17T180000.01.log").write_bytes(other)
+    plugin.queue_past_journals(tmp_path, out, told.append)
+    assert told[-1] == "Past exploration queued: %s lines" % "{:,}".format(61 * 23)
+    rounds = 0
+    while out.explored:
+        # However often it is woken, there is a pause between two batches.
+        for _ in range(3):
+            out.one_round()
+        assert out.pause == plugin.EXPLORE_PAUSE_SECONDS or not out.explored
+        clock.now += plugin.EXPLORE_PAUSE_SECONDS
+        rounds += 1
+        assert len(bodies(site)) == rounds
+    assert rounds > 2
+    for body in bodies(site):
+        route.PluginJournalLines(**body)
+        assert len(json.dumps(body)) < 600_000 and len(body["events"]) <= plugin.BATCH_MAX
+    assert {body["fid"] for body in bodies(site)} == {MY_FID, THEIR_FID}
+    assert sum(len(body["events"]) for body in bodies(site) if body["fid"] == THEIR_FID) == 23
+    assert plugin.BATCH_MAX == route.MAX_LINES and plugin.EXPLORE_FILES_MAX == route.MAX_FILES
+
+
+@pytest.mark.parametrize("answer, wait", [(404, 3600), (405, 3600), (503, 5), (530, 5), ((429, 40), 40),
+                                          ((503, 10 ** 6), plugin.RETRY_AFTER_MAX_SECONDS), (OSError("no way"), 5)])
+def test_an_old_site_or_a_busy_one_holds_up_nothing_else_and_loses_nothing(tmp_path, answer, wait):
+    site = Site(answer)
+    haul = json.dumps(samples()[0]).encode() + b"\r\n"
+    out, follower, told, clock = pc(tmp_path, site, Settings(True), JOURNAL + haul)
+    out.one_round()
+    assert [url for url, _, _ in site.posted] == [EVENTS, LINES] and len(out.explored) == 23
+    asked = bodies(site)[0]
+    clock.now += wait - 1
+    more(tmp_path, haul + JOURNAL.split(b"\r\n")[2] + b"\r\n")
+    follower.look()
+    out.one_round()
+    assert [url for url, _, _ in site.posted] == [EVENTS, LINES, EVENTS]
+    clock.now += 2
+    out.one_round()
+    # The batch goes again as it was, so that a lost answer makes no second file.
+    assert bodies(site)[1] == asked and len(out.explored) == 1
+
+
+def test_a_site_without_the_address_does_not_keep_the_past_journals_waiting(tmp_path, monkeypatch):
+    monkeypatch.setattr(plugin, "PAST_JOURNALS_ROOM", 10)
+    out, _, told, _ = pc(tmp_path, Site(404), Settings(True))
+    out.one_round()
+    assert out.explore_no_address
+    plugin.queue_past_exploration([tmp_path / NAME] * 3, out, told.append)
+    assert told[-1] == "This ED-Finder cannot take your exploration yet: press Send past journals again later"
+
+
+def test_a_refused_key_or_batch_is_said(tmp_path):
+    for answer, said, waiting in (
+            (401, "ED-Finder did not accept the key", 23), (403, "This commander is not linked", 0),
+            (422, "ED-Finder refused some of your exploration (422)", 0),
+            ((200, receipt(3, ["Scan: BodyID must be a uint64"])), "Sent 20 lines of exploration", 0)):
+        out, _, told, _ = pc(tmp_path, Site(answer), Settings(True))
+        out.one_round()
+        assert told[-1].startswith(said) and len(out.explored) == waiting
+        assert out.key_refused is (answer == 401)
+    assert "3 refused" in told[-1]
+
+
+def test_a_full_queue_drops_the_oldest(tmp_path, monkeypatch):
+    monkeypatch.setattr(plugin, "QUEUE_MAX", 5)
+    site = Site()
+    out, _, _, _ = pc(tmp_path, site, Settings(True))
+    out.one_round()
+    assert bodies(site)[0]["events"] == [as_kept(event) for event in SHARED[-5:]] and not out.explored
+
+
+# -- the address, without a database ------------------------------------------------------------
+
+
+def asked(files: list[dict] | None = None, events: list[dict] | None = None, **changes) -> dict:
+    """The plugin's own request for the whole journal."""
+    lines = plugin.ExplorationFile(NAME).read_all(JOURNAL)
+    body = plugin.ExplorationBatch(lines).body()
+    return {**body, "files": files or body["files"], "events": events or body["events"], **changes}
+
+
+def test_the_address_takes_only_what_the_plugin_sends():
+    route.PluginJournalLines(**asked())
+    file, event = asked()["files"][0], asked()["events"][0]
+    page_line = next(one for one in FROM_THE_PAGE["events"] if one["event_type"] == "Commander")
+    for wrong in (asked(events=[page_line]), asked(events=[{**event, "event_type": "Died"}]),
+                  asked(events=[event] * 501), asked(files=[file] * 2), asked(events=[{**event, "source_file": "x"}]),
+                  asked(reader=event_contract.JOURNAL_READER), asked(more=1), {**asked(), "events": []},
+                  asked(files=[{**file, "grew_from": "x"}])):
+        with pytest.raises(ValueError):
+            route.PluginJournalLines(**wrong)
+
+
+def test_one_odd_line_does_not_lose_the_rest():
+    events = [event.model_dump() for event in route.PluginJournalLines(**asked()).events]
+    jump, odd = events[0], [{"StarSystem": "Nowhere"}, {"SystemAddress": "-5"}, {"SystemAddress": SYSTEM, "x": "a\0b"}]
+    good, reasons = route.readable([*({**jump, "payload": payload} for payload in odd), *events])
+    assert good == events and len(reasons) == 3
+
+
+# -- the two ways together, in the database -------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def journal_database():
+    from tests import test_v3_derived_product_publication as publication
+    from tests.helpers import finder_seed
+    from tests.ratings_v4_pg_fixture import canonical_database
+
+    with canonical_database() as database:
+        connection = database[0]
+        for name in finder_seed.migration_names():
+            connection.execute((publication.MIGRATIONS / name).read_text(encoding="utf-8"))
+        for account in (MINE, THEIRS):
+            connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
+        asyncio.run(link_the_commanders(connection))
+        yield connection
+
+
+@pytest.fixture
+def database(journal_database, monkeypatch):
+    journal_database.execute(
+        "TRUNCATE v3_private.private_import, v3_private.journal_event, v3_private.journal_import_file CASCADE")
+    journal_database.execute("DELETE FROM v3_identity.plugin_key")
+    limiter.reset()
+
+    async def who_is_asking(request):
+        account = {"mine": MINE, "theirs": THEIRS}.get(request.headers.get("X-Test-Account", ""))
+        if account is None:
+            return None
+        return AuthenticatedUser(account_id=account, commander_name=None, is_owner=False,
+                                 recent_auth_at=datetime.now(timezone.utc), session_id=uuid.uuid4())
+    monkeypatch.setattr(page_route, "get_request_user", who_is_asking)
+    return journal_database
+
+
+def through_the_addresses(connection, scenario):
+    """Run ``scenario(client, key)``, the key being a live one of MINE's."""
+    async def run():
+        pool = await the_apis_own_pool(connection)
+        app = FastAPI()
+        app.state.limiter = limiter
+        app.include_router(page_route.router)
+        app.include_router(route.router)
+        app.dependency_overrides[get_pool] = lambda: pool
+        try:
+            async with pool.acquire() as conn, conn.transaction():
+                _, key = await keys.make_key(conn, MINE, "gaming PC")
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="http://journal.test") as client:
+                return await scenario(client, key)
+        finally:
+            await pool.close()
+    return asyncio.run(run())
+
+
+def by_plugin(client, key: str, body: dict):
+    return client.post(plugin.JOURNAL_ADDRESS, json=body, headers={"Authorization": "Bearer %s" % key})
+
+
+async def taken(client, key: str, body: dict) -> dict:
+    answer = await by_plugin(client, key, body)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def kept(connection) -> list[tuple]:
+    """Every row's own facts: what it is, when, its key, its fields and its fingerprint."""
+    return connection.execute(
+        """SELECT event_type, event_timestamp, event_key::text, event_payload::text, encode(source_record_hash, 'hex'),
+                  source_offset, owner_account_id, owner_commander_id
+             FROM v3_private.journal_event ORDER BY source_offset""").fetchall()
+
+
+def the_files(connection) -> list[tuple]:
+    return connection.execute(
+        """SELECT file_name, encode(content_sha256, 'hex'), size_bytes, line_count
+             FROM v3_private.journal_import_file ORDER BY size_bytes, created_at""").fetchall()
+
+
+PAGE_FILE = (NAME, FROM_THE_PAGE["files"][0]["content_sha256"], len(JOURNAL), JOURNAL.count(b"\n"))
+
+
+def test_the_same_line_from_the_plugin_and_the_page_is_one_row(database):
+    async def page_first(client, key):
+        return await sent(client, FROM_THE_PAGE), await taken(client, key, asked())
+
+    page, mine = through_the_addresses(database, page_first)
+    assert (page["events_inserted"], page["held_files"]) == (len(FROM_THE_PAGE["events"]), [])
+    assert mine == {"received": 23, "kept": 0, "repeated": 23, "refused": 0, "reasons": []}
+    from_the_page = kept(database)
+    assert len(from_the_page) == len(FROM_THE_PAGE["events"]) and the_files(database) == [PAGE_FILE]
+    database.execute(
+        "TRUNCATE v3_private.private_import, v3_private.journal_event, v3_private.journal_import_file CASCADE")
+
+    async def plugin_first(client, key):
+        first, again = await taken(client, key, asked()), await taken(client, key, asked())
+        alone = kept(database)
+        return first, again, alone, await sent(client, FROM_THE_PAGE)
+
+    first, again, alone, page = through_the_addresses(database, plugin_first)
+    assert (first["kept"], again["kept"], again["repeated"]) == (23, 0, 23)
+    # What the plugin alone gives is, row for row, what the page gives of those kinds.
+    assert alone == [row for row in from_the_page if row[0] in KINDS]
+    # And the page then adds only the kinds the plugin leaves out.
+    assert (page["events_inserted"], page["duplicates_skipped"], page["events_filled"], page["held_files"]) == (
+        len(FROM_THE_PAGE["events"]) - 23, 23, 0, [])
+    assert kept(database) == from_the_page and the_files(database) == [PAGE_FILE]
+
+
+def test_a_file_the_game_is_writing_stays_one_row_and_the_upload_joins_it(database, tmp_path):
+    """The plugin follows the file; every answer it gets is the site's own."""
+    site = Site()
+    out, follower, _, clock = pc(tmp_path, site, Settings(True), in_parts(3)[0])
+    out.one_round()
+    for part in in_parts(3)[1:]:
+        more(tmp_path, part)
+        follower.look()
+        clock.now += 1000
+        out.one_round()
+
+    async def scenario(client, key):
+        seen = []
+        for body in bodies(site):
+            await taken(client, key, body)
+            seen.append(the_files(database))
+        # The last again, as after an answer that was lost.
+        await taken(client, key, bodies(site)[-1])
+        seen.append(the_files(database))
+        asked_for = await to_send_again(client)
+        return seen, asked_for, await sent(client, FROM_THE_PAGE)
+
+    seen, asked_for, page = through_the_addresses(database, scenario)
+    assert len(bodies(site)) == 3 and [len(files) for files in seen] == [1, 1, 1, 1]
+    assert [files[0][1:] for files in seen[:3]] == [
+        (file["content_sha256"], file["size_bytes"], file["line_count"])
+        for file in (body["files"][0] for body in bodies(site))]
+    assert asked_for == 0 and page["held_files"] == []
+    assert stored(database) == len(FROM_THE_PAGE["events"])
+    # Every kept line is counted under the file, whichever batch brought it.
+    assert database.execute("SELECT count(DISTINCT journal_event_id) FROM v3_private.journal_file_event"
+                            ).fetchone()[0] == len(FROM_THE_PAGE["events"])
+
+
+def test_a_file_from_an_upload_is_never_changed_by_the_plugin(database):
+    longer = {**asked()["files"][0], "content_sha256": "ab" * 32, "size_bytes": len(JOURNAL) + 5,
+              "grew_from": PAGE_FILE[1]}
+
+    async def scenario(client, key):
+        await sent(client, FROM_THE_PAGE)
+        return await taken(client, key, asked(files=[longer]))
+
+    assert through_the_addresses(database, scenario)["repeated"] == 23
+    assert [row[1] for row in the_files(database)] == [PAGE_FILE[1], "ab" * 32]
+
+
+def test_only_a_linked_commanders_lines_with_a_live_key_and_only_the_account_reads_them(database):
+    async def scenario(client, key):
+        refused = [
+            (await client.post(plugin.JOURNAL_ADDRESS, json=asked())).status_code,
+            (await by_plugin(client, "edfp_wrong", asked())).status_code,
+            (await by_plugin(client, key, asked(fid=THEIR_FID))).status_code,
+            (await by_plugin(client, key, asked(fid="nonsense"))).status_code,
+        ]
+        none = stored(database)
+        await taken(client, key, asked())
+        address = "/api/v1/journal/systems/%s/firsts" % SYSTEM
+        mine, theirs = (await client.get(address, headers=who)).json(), (await client.get(address, headers=them())).json()
+        return refused, none, mine, theirs, (await client.get(address)).status_code
+
+    who = me()
+    refused, none, mine, theirs, nobody = through_the_addresses(database, scenario)
+    assert refused == [401, 401, 403, 403] and none == 0 and nobody == 401
+    assert (mine["visits"], mine["every_body_scanned"]) == (2, True) and theirs["visits"] == 0
+    assert database.execute("SELECT DISTINCT owner_account_id FROM v3_private.journal_event").fetchall() == [(MINE,)]
+
+
+def test_an_odd_line_is_refused_and_the_rest_kept_and_the_days_limit_holds(database, monkeypatch):
+    events = asked()["events"]
+    odd = {**events[0], "payload": {"StarSystem": "Nowhere"}}
+
+    async def scenario(client, key):
+        some = await taken(client, key, asked(events=[odd, *events[1:3]]))
+        monkeypatch.setattr(store, "MAX_DAILY_EVENTS_PER_ACCOUNT", 5)
+        return some, (await by_plugin(client, key, asked())).status_code, stored(database)
+
+    some, full, count = through_the_addresses(database, scenario)
+    assert (some["kept"], some["refused"], len(some["reasons"])) == (2, 1, 1)
+    assert full == 429 and count == 2
+
+
+def test_an_older_upload_is_still_asked_for_and_the_plugins_file_is_not(database):
+    """The plugin leaves kinds out, so it does not stand in for sending an old file again."""
+    async def scenario(client, key):
+        await sent(client, {**FROM_THE_PAGE, "parser_version": "journal-import-worker-v3"})
+        before = await to_send_again(client)
+        await taken(client, key, asked())
+        longer = {**asked()["files"][0], "content_sha256": "cd" * 32, "size_bytes": len(JOURNAL) + 5}
+        await taken(client, key, asked(files=[longer]))
+        after = await to_send_again(client)
+        await sent(client, FROM_THE_PAGE)
+        return before, after, await to_send_again(client)
+
+    assert through_the_addresses(database, scenario) == (1, 1, 0)

@@ -72,6 +72,37 @@ and the page starts from the one who moved last; unticked, none is sent and all
 are forgotten. If the plugin is on a second PC with the box ticked there, that PC
 goes on sending.
 
+## Send your exploration
+
+ED-Finder keeps the journals you upload on the Account page: where you have
+been, what you scanned and mapped, your samples and what you sold. The plugin
+can send those as you play, so that you need not upload them. This is off until
+you switch it on:
+
+1. In EDMC open **File → Settings** and the **ED-Finder** tab.
+2. Tick **Send my exploration to ED-Finder** and press **OK**.
+3. To send what you did before today too, press **Send past journals**. A few
+   years of journals can take half an hour. EDMC's main window counts the lines.
+   ED-Finder takes 200,000 new lines a day: with more than that, press it again
+   the next day.
+
+- **What is sent:** your jumps (and your fleet carrier's, with you aboard), your
+  scans, mapping and samples, and your sales of scans and samples. Each has its
+  time and place, the name of the journal file, and your commander's Frontier
+  ID. They go every couple of minutes, and when you close the game.
+- **What is not:** where you land, codex entries and deaths. After you die,
+  upload that journal on the Account page, or the Exobiology page goes on
+  counting what you lost.
+- **Who sees it:** Only you can see them, signed in to ED-Finder. They are kept
+  with the journals you upload. A line that comes both ways counts once, so you
+  can still upload.
+- **How to stop:** untick the box and press **OK**. Nothing more is sent. What
+  was already sent stays, as an uploaded journal does.
+
+The box is for every commander you play on this PC, and each is kept apart. If
+you close EDMC before the game, the last lines may not be sent: start EDMC again
+within two hours, or press **Send past journals**.
+
 ## Two commanders at once
 
 If you play two commanders at once on one PC, link both to the same
@@ -90,8 +121,8 @@ commander is linked to your account. From the game's Commander and LoadGame
 events only the time and the Frontier ID are sent, not your credits, ship or
 name. At the start of a session it sends whether you are docked, and where if you
 are. A docking names the station and its system: Haul needs that to know which
-site you are at. Which system you are in otherwise is sent only if you switch it
-on, as above. Nothing is sent from the game's beta.
+site you are at. Which system you are in otherwise, and your exploration, are
+sent only if you switch them on, as above. Nothing is sent from the game's beta.
 
 ### The goods on your fleet carrier
 

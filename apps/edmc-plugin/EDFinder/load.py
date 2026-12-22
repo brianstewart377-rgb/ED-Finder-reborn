@@ -33,6 +33,14 @@ fleet carrier's jump with you aboard, and at the start of a session. The site
 keeps the latest for each commander and nothing older, for you alone; untick
 the box and it is told to forget them.
 
+And only if you tick "Send my exploration to ED-Finder" in the settings (it is
+not ticked to start with): the lines listed in ``EXPLORED``, which are your
+jumps, scans, mapping, samples and sales of scans and samples. Of each line the
+fields named there are sent, with the time, the name of the journal file, the
+line's place in it and fingerprints of both. The site keeps them with the
+journals you upload, for you alone. The Account page's upload makes the same
+fingerprint of a line, so a line that comes both ways counts once.
+
 The reading and the sending happen on background threads, as EDMC's rules
 for plugins require; the window is only ever changed from EDMC's main thread.
 
@@ -42,6 +50,7 @@ no code was copied. MIT licence: see LICENSE.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -50,15 +59,17 @@ import re
 import threading
 import time
 from collections import deque
+from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
 PLACE_ADDRESS = "/api/v1/plugin/position"
 FORGET_ADDRESS = PLACE_ADDRESS + "/forget"
+JOURNAL_ADDRESS = "/api/v1/plugin/journal"
 KEY_SETTING = "edfinder_plugin_key"
 SITE_SETTING = "edfinder_plugin_site"
 # Whether the member has ticked "Tell ED-Finder which system I'm in": YES, or
@@ -67,6 +78,9 @@ PLACE_SETTING = "edfinder_plugin_tell_system"
 # Whether the site may still hold a system this plugin sent: YES from the
 # moment the box is ticked until the site has said that it has forgotten.
 PLACE_HELD_SETTING = "edfinder_plugin_system_held"
+# Whether the member has ticked "Send my exploration to ED-Finder": YES, or
+# anything else (nothing, to start with) for no.
+EXPLORE_SETTING = "edfinder_plugin_send_exploration"
 YES = "yes"
 
 # The kinds of journal event ED-Finder takes. Kept the same as the site's own
@@ -84,6 +98,45 @@ KINDS = frozenset({
     "CapiFleetCarrier",
 })
 CAPI_CARRIER = "CapiFleetCarrier"
+
+# The exploration lines, sent only when the member has chosen that, and the
+# fields sent of each. The same fields as the Account page's upload sends
+# (apps/api/src/edfinder_api/journal/event_contract.py); a test checks it.
+EXPLORATION_READER = "edmc-plugin-exploration-v4"
+EXPLORED = {
+    "FSDJump": ("StarSystem", "SystemAddress", "StarPos", "StarClass", "JumpDist", "FuelUsed", "FuelLevel"),
+    "CarrierJump": ("StarSystem", "SystemAddress", "StarPos", "Body", "BodyID", "BodyType", "Docked",
+                    "StationName", "MarketID"),
+    "FSSDiscoveryScan": ("StarSystem", "SystemAddress", "Progress", "BodyCount", "NonBodyCount"),
+    "FSSAllBodiesFound": ("StarSystem", "SystemAddress", "Count"),
+    "FSSBodySignals": ("StarSystem", "SystemAddress", "BodyName", "BodyID", "Signals"),
+    "Scan": (
+        "ScanType", "StarSystem", "SystemAddress", "BodyName", "BodyID", "DistanceFromArrivalLS", "StarType",
+        "Subclass", "StellarMass", "Radius", "AbsoluteMagnitude", "Age_MY", "SurfaceTemperature", "Luminosity",
+        "SemiMajorAxis", "Eccentricity", "OrbitalInclination", "Periapsis", "OrbitalPeriod", "RotationPeriod",
+        "AxialTilt", "Rings", "Parents", "PlanetClass", "Atmosphere", "AtmosphereType", "AtmosphereComposition",
+        "Volcanism", "MassEM", "SurfaceGravity", "SurfacePressure", "Landable", "Materials", "Composition",
+        "ReserveLevel", "TerraformState", "WasDiscovered", "WasMapped", "WasFootfalled", "TidalLock"),
+    "SAAScanComplete": ("StarSystem", "SystemName", "SystemAddress", "BodyName", "BodyID", "ProbesUsed",
+                        "EfficiencyTarget"),
+    "SAASignalsFound": ("StarSystem", "SystemAddress", "BodyName", "BodyID", "Signals", "Genuses"),
+    "ScanOrganic": (
+        "ScanType", "Genus", "Genus_Localised", "Species", "Species_Localised", "Variant", "Variant_Localised",
+        "StarSystem", "SystemName", "SystemAddress", "Body", "BodyID", "BodyName", "WasLogged"),
+    "SellOrganicData": ("MarketID", "BioData"),
+    "SellExplorationData": ("Systems", "Discovered", "BaseValue", "Bonus", "TotalEarnings"),
+    "MultiSellExplorationData": ("Discovered", "BaseValue", "Bonus", "TotalEarnings"),
+}
+# These carry the game's version too, from the lines that start a session.
+WITH_GAME_VERSION = frozenset({"FSSDiscoveryScan", "FSSAllBodiesFound", "FSSBodySignals", "Scan",
+                               "SAAScanComplete", "SAASignalsFound", "ScanOrganic", "SellOrganicData"})
+# Exploration goes in batches, not line by line: at most this often while you
+# play, sooner when this many lines are waiting, and at once when the game closes.
+EXPLORE_EVERY_SECONDS = 120.0
+EXPLORE_MANY = 200
+# The time between two batches when there are more waiting (past journals).
+EXPLORE_PAUSE_SECONDS = 2.0
+EXPLORE_FILES_MAX = 50
 BATCH_MAX = 500
 # The web server in front of ED-Finder takes at most 1 MB a request, and 500
 # construction-site lists come to about 1.4 MB, so a batch is also cut at
@@ -322,6 +375,188 @@ class Planets:
         return out
 
 
+# -- exploration, for members who choose to send it --------------------------------------
+
+# What JavaScript's trim() takes off a line: the page's upload makes a line's
+# fingerprint from what is left.
+JS_SPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+
+
+def as_the_page_writes(value: Any, key: str = "") -> Any:
+    """A value of a journal line as the page's upload sends it: the numbers of
+    systems, bodies and markets as text, since JavaScript cannot hold them all."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, float) and value.is_integer() and abs(value) < 2 ** 53:
+        value = int(value)
+    if isinstance(value, int) and (key == "id64" or key.endswith(("ID", "Id", "Address"))):
+        return str(value)
+    if isinstance(value, list):
+        return [as_the_page_writes(one) for one in value]
+    if isinstance(value, dict):
+        return {name: as_the_page_writes(one, name) for name, one in value.items()}
+    return value
+
+
+def _words(value: Any) -> Optional[str]:
+    return value.strip(JS_SPACE) or None if isinstance(value, str) else None
+
+
+class ExplorationFile:
+    """One journal file read for exploration: whose it is, and its fingerprint
+    so far. It is always read from its start and in order, or the fingerprint
+    would not be the file's. Reading sends nothing."""
+
+    def __init__(self, name: str):
+        self.name = name
+        self.fid: Optional[str] = None
+        # A file that names two commanders, or one that cannot be read: the
+        # upload leaves such a file out, and so does the plugin from there on.
+        self.unclear = False
+        self.version: Optional[str] = None
+        self.build: Optional[str] = None
+        self.hash = hashlib.sha256()
+        self.size = 0
+        self.lines = 0
+        self.count = 0
+        # The game has closed.
+        self.over = False
+        # The file's fingerprint when the site last took some of it.
+        self.told: Optional[str] = None
+
+    def read(self, data: bytes) -> "list[Exploration]":
+        """Read the next whole lines of the file; what they hold to send."""
+        out = []
+        for raw in data.split(b"\n")[:-1]:
+            out += self._line(raw, raw + b"\n")
+        return out
+
+    def read_all(self, data: bytes) -> "list[Exploration]":
+        """Read a finished file. Every line goes with the fingerprint of the
+        whole file, as from the page."""
+        rows = data.split(b"\n")
+        out = []
+        for raw in rows[:-1]:
+            out += self._line(raw, raw + b"\n")
+        if rows[-1]:
+            out += self._line(rows[-1], rows[-1])
+        for one in out:
+            one.manifest = self.manifest()
+        return out
+
+    def manifest(self) -> dict:
+        """The file as far as it has been read. Never called complete: the
+        plugin leaves out kinds of line that the upload sends."""
+        return {"name": self.name, "content_sha256": self.hash.hexdigest(), "size_bytes": self.size,
+                "line_count": self.lines, "event_count": self.count, "complete": False}
+
+    def _line(self, raw: bytes, whole: bytes) -> "list[Exploration]":
+        start = self.size
+        self.hash.update(whole)
+        self.size += len(whole)
+        self.lines += 1
+        text = raw.decode("utf-8", errors="replace").strip(JS_SPACE)
+        try:
+            entry = json.loads(text)
+        except ValueError:
+            return []
+        if not isinstance(entry, dict):
+            return []
+        event = self._event(entry, text, start)
+        # After, as the page does: a line is dressed with what came before it.
+        self.version = _words(entry.get("gameversion")) or self.version
+        self.build = _words(entry.get("build")) or _words(entry.get("gamebuild")) or self.build
+        if event is None:
+            return []
+        self.count += 1
+        return [Exploration(self, event, self.manifest())]
+
+    def _event(self, entry: dict, text: str, start: int) -> Optional[dict]:
+        kind = entry.get("event")
+        if kind in ("Commander", "LoadGame"):
+            fid = entry.get("FID")
+            if not isinstance(fid, str) or not FID.fullmatch(fid) or self.fid not in (None, fid):
+                self.unclear = True
+            else:
+                self.fid = fid
+            return None
+        self.over = kind == "Shutdown"
+        fields = EXPLORED.get(kind) if isinstance(kind, str) else None
+        at = entry.get("timestamp")
+        if (fields is None or self.fid is None or self.unclear
+                or not isinstance(at, str) or not JOURNAL_TIME.fullmatch(at)):
+            return None
+        payload = {name: as_the_page_writes(entry[name], name) for name in fields if entry.get(name) is not None}
+        if kind in WITH_GAME_VERSION:
+            if self.version:
+                payload["GameVersion"] = self.version
+            if self.build:
+                payload["GameBuild"] = self.build
+        return {"event_type": kind, "event_timestamp": at,
+                "source_record_hash": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                "source_file": self.name, "source_offset": start, "payload": payload}
+
+
+class Exploration:
+    """One line waiting to be sent, and its file as it stood with that line."""
+
+    def __init__(self, file: ExplorationFile, event: dict, manifest: dict):
+        self.file = file
+        self.event = event
+        self.manifest = manifest
+
+
+class ExplorationBatch:
+    """The first lines waiting: one commander's, from at most
+    ``EXPLORE_FILES_MAX`` files, ``BATCH_MAX`` lines and about ``BATCH_BYTES``."""
+
+    def __init__(self, waiting: "list[Exploration]"):
+        self.fid = str(waiting[0].file.fid)
+        self.events: list[dict] = []
+        # The last line of each file, whose fingerprint covers those before it.
+        self.files: dict[str, Exploration] = {}
+        size = 0
+        for one in waiting[:BATCH_MAX]:
+            weight = len(json.dumps(one.event, separators=(",", ":"))) + 1
+            known = self.files.get(one.file.name)
+            if (one.file.fid != self.fid or (self.events and size + weight > BATCH_BYTES)
+                    or (known is None and len(self.files) >= EXPLORE_FILES_MAX)
+                    # A file read again from its start is not the same reading.
+                    or (known is not None and known.file is not one.file)):
+                break
+            self.files[one.file.name] = one
+            self.events.append(one.event)
+            size += weight
+
+    def body(self) -> dict:
+        files = []
+        for one in self.files.values():
+            manifest = dict(one.manifest)
+            if one.file.told and one.file.told != manifest["content_sha256"]:
+                manifest["grew_from"] = one.file.told
+            files.append(manifest)
+        return {"fid": self.fid, "plugin_version": VERSION, "reader": EXPLORATION_READER,
+                "files": files, "events": self.events}
+
+    def taken(self) -> None:
+        for one in self.files.values():
+            one.file.told = one.manifest["content_sha256"]
+
+
+class ExploreChoice:
+    """The member's choice to send their exploration, as EDMC keeps it on this
+    PC, for every commander played on it. Off until the box is ticked."""
+
+    def __init__(self, config: Callable[[], Any]):
+        self.config = config
+
+    def on(self) -> bool:
+        return self.config().get_str(EXPLORE_SETTING) == YES
+
+    def choose(self, on: bool) -> None:
+        self.config().set(EXPLORE_SETTING, YES if on else "")
+
+
 # -- sending ------------------------------------------------------------------------
 
 
@@ -437,11 +672,15 @@ class Sender:
     same key, but only while ``choice`` says so; with no ``choice`` it never
     does. Only the newest system of each commander waits to be sent, since the
     site keeps no other, so these never fill the queue or hold up its events.
+
+    Exploration goes the same way, only while ``explore`` says so; with no
+    ``explore`` it never does. It has a queue of its own, one batch a round,
+    so that a member's whole past never holds up Haul's events.
     """
 
     def __init__(self, post: Callable[[str, dict, str], Any], settings: Callable[[], tuple[str, str]],
                  tell: Callable[[str], None], choice: Optional[PlaceChoice] = None,
-                 clock: Callable[[], float] = time.monotonic):
+                 clock: Callable[[], float] = time.monotonic, explore: Optional[ExploreChoice] = None):
         self.post = post
         self.settings = settings
         self.tell = tell
@@ -454,6 +693,21 @@ class Sender:
         self.place_failures = 0
         self.place_not_before = 0.0
         self.place_problem: Optional[str] = None
+        self.explore = explore
+        self.explored: "deque[Exploration]" = deque()
+        # A batch on its way: sent again as it was until the site has answered.
+        self.explore_batch: Optional[ExplorationBatch] = None
+        self.explore_sent = 0
+        self.explore_last: Optional[float] = None
+        # Send what is waiting now: the game has closed, or it is of the past.
+        self.explore_hurry = False
+        self.explore_failures = 0
+        self.explore_not_before = 0.0
+        self.explore_problem: Optional[str] = None
+        # How long the next round is waited for, unless something wakes it.
+        self.pause = SEND_EVERY_SECONDS
+        # An ED-Finder that has no address for exploration yet.
+        self.explore_no_address = False
         self.items: deque = deque()
         self.numbered = 0
         self.lock = threading.Lock()
@@ -488,7 +742,36 @@ class Sender:
         self.place_problem = None
         # A commander or key that was refused may be right now.
         self.places_told = {}
+        self.explore_not_before = 0.0
+        self.explore_problem = None
+        self.explore_no_address = False
+        self.exploring()
         self.wake.set()
+
+    def exploring(self) -> bool:
+        """Whether the member has chosen to send their exploration. When not,
+        what was waiting is thrown away: it must not go if the box is ticked
+        again later."""
+        if self.explore is not None and self.explore.on():
+            return True
+        with self.lock:
+            self.explored.clear()
+            self.explore_batch = None
+            self.explore_hurry = False
+        return False
+
+    # Called from the journals' thread, or from the past-journals thread.
+    def add_exploration(self, lines: "list[Exploration]", hurry: bool = False) -> None:
+        if not self.exploring():
+            return
+        with self.lock:
+            self.explored.extend(lines)
+            while len(self.explored) > QUEUE_MAX:
+                self.explored.popleft()
+            if hurry and self.explored:
+                self.explore_hurry = True
+        if hurry:
+            self.wake.set()
 
     # Called from the journals' thread.
     def arrived(self, fid: str, place: Place) -> None:
@@ -516,7 +799,7 @@ class Sender:
 
     def run(self) -> None:
         while not self.stopping.is_set():
-            self.wake.wait(SEND_EVERY_SECONDS)
+            self.wake.wait(self.pause)
             self.wake.clear()
             if not self.stopping.is_set():
                 self.one_round()
@@ -525,8 +808,12 @@ class Sender:
         """One round of sending. Whatever goes wrong in it is said and
         written to EDMC's log, and the next round tries again: the sending
         must never stop without a word."""
+        self.pause = SEND_EVERY_SECONDS
         try:
             self.send_waiting()
+            left = self.exploration_wait()
+            if left is not None:
+                self.pause = min(SEND_EVERY_SECONDS, max(left, EXPLORE_PAUSE_SECONDS))
         except Exception as failure:  # noqa: BLE001 - see the docstring
             logger.exception("ED-Finder: sending failed")
             self.failures += 1
@@ -540,7 +827,7 @@ class Sender:
         key, site = self.settings()
         with self.lock:
             waiting = list(self.items)
-        if not waiting and not self.places_waiting():
+        if not waiting and not self.places_waiting() and not self.exploration_due():
             return
         if not key or self.key_refused or not safe_address(site):
             # Kept until the key (or the address) is put right, and said, so
@@ -553,6 +840,83 @@ class Sender:
         self.held = None
         if self.send_events(waiting, key, site):
             self.send_places(key, site)
+            self.send_exploration(key, site)
+
+    def exploration_wait(self) -> Optional[float]:
+        """The seconds until a batch of exploration is to go; None when there
+        is none to send. However much waits, there is a pause between two."""
+        if not self.explored or not self.exploring():
+            return None
+        at = self.explore_not_before
+        if self.explore_last is not None:
+            soon = self.explore_hurry or self.explore_batch is not None or len(self.explored) >= EXPLORE_MANY
+            at = max(at, self.explore_last + (EXPLORE_PAUSE_SECONDS if soon else EXPLORE_EVERY_SECONDS))
+        return max(0.0, at - self.clock())
+
+    def exploration_due(self) -> bool:
+        return self.exploration_wait() == 0
+
+    def send_exploration(self, key: str, site: str) -> None:
+        """Send one batch of exploration, if one is due."""
+        if self.key_refused or self.stopping.is_set() or not self.exploration_due():
+            return
+        with self.lock:
+            if self.explore_batch is None and self.explored:
+                self.explore_batch = ExplorationBatch(list(islice(self.explored, BATCH_MAX)))
+            batch = self.explore_batch
+        if batch is None:
+            return
+        try:
+            answer = self.post(site.rstrip("/") + JOURNAL_ADDRESS, batch.body(), key)
+        except Exception as failure:  # noqa: BLE001 - any network failure means "try later"
+            logger.info("ED-Finder: sending exploration failed: %s", failure)
+            self.exploration_later("ED-Finder can't be reached; will try again")
+            return
+        status, receipt = answer if isinstance(answer, tuple) else (answer, None)
+        if status == 401:
+            self.key_refused = True
+            self.tell("ED-Finder did not accept the key: check it in Settings")
+            return
+        if status in (404, 405):
+            self.explore_no_address = True
+            self.exploration_later("This ED-Finder cannot take your exploration yet", NO_SUCH_ADDRESS_SECONDS)
+            return
+        if status in RETRY_STATUSES or status >= 500:
+            self.exploration_later("ED-Finder cannot take your exploration now; will try again",
+                                   min(receipt, RETRY_AFTER_MAX_SECONDS) if isinstance(receipt, int) else 0)
+            return
+        self.explore_failures = 0
+        self.explore_problem = None
+        self.explore_no_address = False
+        self.explore_last = self.clock()
+        with self.lock:
+            # Unless they were thrown away meanwhile, or pushed out by newer ones.
+            gone = {id(event) for event in batch.events}
+            while self.explored and id(self.explored[0].event) in gone:
+                self.explored.popleft()
+            self.explore_batch = None
+            if not self.explored:
+                self.explore_hurry = False
+        if status == 200:
+            batch.taken()
+            refused = self.refused_in(batch, receipt)
+            self.explore_sent += len(batch.events) - refused
+            self.refused += refused
+            self.tell(self.with_refused("Sent %s line%s of exploration · %s" % (
+                "{:,}".format(self.explore_sent), "" if self.explore_sent == 1 else "s", time.strftime("%H:%M"))))
+        elif status == 403:
+            self.tell("This commander is not linked to your ED-Finder account")
+        else:
+            self.tell("ED-Finder refused some of your exploration (%d)" % status)
+
+    def exploration_later(self, problem: str, at_least: int = 0) -> None:
+        self.explore_failures += 1
+        delay = RETRY_SECONDS[min(self.explore_failures, len(RETRY_SECONDS)) - 1]
+        self.explore_not_before = self.clock() + max(delay, at_least)
+        # Said once, so that it does not hide what else is said.
+        if problem != self.explore_problem:
+            self.explore_problem = problem
+            self.tell(problem)
 
     def places_waiting(self) -> bool:
         """Whether there is anything to tell the site, or to have it forget."""
@@ -675,7 +1039,7 @@ class Sender:
                 self.tell("ED-Finder refused some events (%d)" % status)
         return True
 
-    def refused_in(self, batch: Batch, receipt: Any) -> int:
+    def refused_in(self, batch: Any, receipt: Any) -> int:
         """How many of the batch's events the site refused, from its receipt
         (0 when the answer has no such count, as with an older site). The
         reasons it gave go to EDMC's log: a refused event is never sent again,
@@ -825,14 +1189,48 @@ def queue_past_journals(folder: Path, sender: Sender, tell: Callable[[str], None
             tell("Reading past journals: %d of %d files" % (number, len(files)))
     tell("Past journals queued: %s events from %d files" % ("{:,}".format(count), len(files)))
     sender.wake.set()
+    queue_past_exploration(files, sender, tell)
+    return count
+
+
+def queue_past_exploration(files: list[Path], sender: Sender, tell: Callable[[str], None]) -> int:
+    """Queue the exploration in these journal files, if the member has chosen to
+    send it. After Haul's events, and stopped by nothing of theirs. Returns how
+    many lines."""
+    count = 0
+    if not sender.exploring():
+        return count
+    for number, path in enumerate(files, start=1):
+        while len(sender.explored) > PAST_JOURNALS_ROOM and sender.exploring():
+            if sender.explore_no_address:
+                # It may be hours before it can: nothing is left waiting for that.
+                tell("This ED-Finder cannot take your exploration yet: press Send past journals again later")
+                return count
+            if sender.stopping.wait(1.0):
+                return count
+        if not sender.exploring():
+            return count
+        try:
+            data = path.read_bytes()
+        except OSError as failure:
+            logger.info("ED-Finder: could not read %s: %s", path.name, failure)
+            continue
+        lines = ExplorationFile(path.name).read_all(data)
+        sender.add_exploration(lines, hurry=True)
+        count += len(lines)
+        if number % 20 == 0:
+            tell("Reading past exploration: %d of %d files" % (number, len(files)))
+    tell("Past exploration queued: %s lines" % "{:,}".format(count))
     return count
 
 
 class Followed:
     """How far one journal file has been read."""
 
-    def __init__(self, sender: Sender, offset: int, changed_at: float):
+    def __init__(self, sender: Sender, offset: int, changed_at: float, name: str):
+        self.sender = sender
         self.reader = Reader(sender, live=True)
+        self.exploration = ExplorationFile(name)
         self.offset = offset
         self.changed_at = changed_at
         # Not written to for a long while: looked at only now and then.
@@ -926,7 +1324,7 @@ class Follower:
                 continue
             if followed is None:
                 old = changed_at < self.started - FOLLOW_RECENT_SECONDS
-                followed = Followed(self.sender, size if old else 0, changed_at)
+                followed = Followed(self.sender, size if old else 0, changed_at, path.name)
                 followed.done = old
                 followed.looked_at = now
                 self.files[path.name] = followed
@@ -945,11 +1343,13 @@ class Follower:
                     # event once).
                     followed.offset = 0
                     followed.reader = Reader(self.sender, live=True)
+                    followed.exploration = ExplorationFile(path.name)
                     followed.from_start = True
             if size < followed.offset:
                 # The file is shorter than what was read: read it again.
                 followed.offset = 0
                 followed.reader = Reader(self.sender, live=True)
+                followed.exploration = ExplorationFile(path.name)
                 followed.from_start = True
             if size > followed.offset:
                 # A file already read up to here has grown since the last look,
@@ -979,6 +1379,11 @@ class Follower:
         if end < 0:
             return 0
         followed.offset += end + 1
+        # Read whatever the member has chosen, so that the file's fingerprint is
+        # right if they choose it later; the sender takes it only if they have.
+        explored = followed.exploration.read(data[:end + 1])
+        if explored or followed.exploration.over:
+            followed.sender.add_exploration(explored, hurry=followed.exploration.over)
         text = data[:end].decode("utf-8", errors="replace")
         return sum(1 for line in text.splitlines() if line.strip() and followed.reader.line(line))
 
@@ -1022,6 +1427,10 @@ def _settings() -> tuple[str, str]:
 
 def _choice() -> PlaceChoice:
     return PlaceChoice(_config)
+
+
+def _explore_choice() -> ExploreChoice:
+    return ExploreChoice(_config)
 
 
 def _post(url: str, body: dict, key: str) -> Any:
@@ -1088,7 +1497,7 @@ def _journal_folder() -> Optional[Path]:
 
 def plugin_start3(plugin_dir: str) -> str:
     global _sender, _watcher, _follower
-    _sender = Sender(_post, _settings, _tell, _choice())
+    _sender = Sender(_post, _settings, _tell, _choice(), explore=_explore_choice())
     _watcher = Watcher()
     _follower = Follower(_journal_folder, _sender)
     _sender.start()
@@ -1142,6 +1551,12 @@ TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "
     "ED-Finder's Exobiology page can start from there. Only you can see it. To stop, untick this and press OK: "
     "ED-Finder then forgets it.")
+SEND_EXPLORATION = "Send my exploration to ED-Finder"
+SEND_EXPLORATION_MEANS = (
+    "Sends your jumps, scans, mapping, samples, and your sales of scans and samples, every couple of minutes, for "
+    "every commander you play on this PC. ED-Finder keeps them with the journals you upload. Only you can see "
+    "them. To send older ones, press OK and then \"Send past journals\". To stop, untick this and press OK: what "
+    "was already sent stays.")
 
 
 def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
@@ -1163,14 +1578,19 @@ def plugin_prefs(parent: Any, cmdr: str, is_beta: bool) -> Any:
         row=3, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(10, 0))
     nb.Label(frame, text=TELL_PLACE_MEANS, justify=tk.LEFT, wraplength=520).grid(
         row=4, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
+    _ui["explore_var"] = tk.IntVar(value=1 if _explore_choice().on() else 0)
+    nb.Checkbutton(frame, text=SEND_EXPLORATION, variable=_ui["explore_var"]).grid(
+        row=5, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(6, 0))
+    nb.Label(frame, text=SEND_EXPLORATION_MEANS, justify=tk.LEFT, wraplength=520).grid(
+        row=6, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 6))
     _ui["prefs_status"] = nb.Label(frame, text="")
     nb.Button(frame, text="Test connection", command=lambda: _test_connection(cmdr)).grid(
-        row=5, column=0, sticky=tk.W, padx=10, pady=6)
+        row=7, column=0, sticky=tk.W, padx=10, pady=6)
     nb.Button(frame, text="Send past journals", command=_send_past_journals).grid(
-        row=5, column=1, sticky=tk.W, padx=10, pady=6)
-    _ui["prefs_status"].grid(row=6, column=0, columnspan=2, sticky=tk.W, padx=10)
+        row=7, column=1, sticky=tk.W, padx=10, pady=6)
+    _ui["prefs_status"].grid(row=8, column=0, columnspan=2, sticky=tk.W, padx=10)
     nb.Label(frame, text="\"Send past journals\" and \"Open Haul page\" are also in EDMC's main window.").grid(
-        row=7, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
+        row=9, column=0, columnspan=2, sticky=tk.W, padx=10, pady=(0, 10))
     return frame
 
 
@@ -1188,9 +1608,12 @@ def _save_settings() -> None:
 
 def prefs_changed(cmdr: str, is_beta: bool) -> None:
     """OK was pressed. Only this changes whether ED-Finder is told which
-    system you are in; the tab's buttons leave that as it was."""
+    system you are in and is sent your exploration; the tab's buttons leave
+    both as they were."""
     if _ui.get("place_var") is not None:
         _choice().choose(bool(_ui["place_var"].get()))
+    if _ui.get("explore_var") is not None:
+        _explore_choice().choose(bool(_ui["explore_var"].get()))
     _save_settings()
 
 

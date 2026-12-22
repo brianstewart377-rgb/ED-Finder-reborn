@@ -277,6 +277,31 @@ def _idempotency_key(account_id: uuid.UUID, parser_version: str, files: list[dic
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
 
+# A journal the EDMC plugin follows is still being written, so each sending has
+# more of it. Its row then stands for the longer file: its hash, size and counts
+# are those of the file as far as it has been read, as they are when a page
+# uploads a journal the game is still writing. One file stays one row, not one
+# for each sending. Only a row the same reader began, for the same commander, is
+# moved on: what a page uploaded stays as it is.
+_GROW_FILE_SQL = '''
+    UPDATE v3_private.journal_import_file f
+       SET content_sha256 = $4, size_bytes = $5, line_count = $6, event_count = $7
+      FROM v3_private.private_import i
+      JOIN v3_source.source_run r ON r.source_run_id = i.source_run_id
+     WHERE f.owner_account_id = $1
+       AND f.content_sha256 = $3
+       AND f.size_bytes < $5
+       AND i.private_import_id = f.private_import_id
+       AND i.owner_account_id = f.owner_account_id
+       AND i.owner_commander_id = $2
+       AND r.importer_version = $8
+       AND NOT EXISTS (
+           SELECT 1 FROM v3_private.journal_import_file already
+            WHERE already.owner_account_id = $1 AND already.content_sha256 = $4
+       )
+'''
+
+
 @asynccontextmanager
 async def _connection(pool, connection):
     if connection is not None:
@@ -478,7 +503,7 @@ async def import_journal_batch(
     """Import one journal batch for one account in a single transaction.
 
     ``files``: ``[{name, content_sha256(hex), size_bytes, line_count,
-    event_count, first_event_at?, last_event_at?, complete?}]``
+    event_count, first_event_at?, last_event_at?, complete?, grew_from?}]``
     ``events``: ``[{event_type, event_timestamp(tz-aware), source_record_hash(hex),
     source_file, source_offset, payload}]`` — events whose ``source_file``
     is not among ``files`` are not processed.
@@ -486,6 +511,8 @@ async def import_journal_batch(
     A file the account already has is counted in ``files_skipped``, and its
     events add only what is missing. If an older reader kept it, and this is
     all of it (``complete``), it is written down as read by the present one.
+    ``grew_from`` is the content hash a file had when an earlier part of it was
+    sent, while the game was writing it (``_GROW_FILE_SQL``).
 
     Returns ``(import ids the files are now under, counts)``. Raises
     ``JournalQuotaExceededError`` when the daily per-account event cap would
@@ -530,6 +557,14 @@ async def import_journal_batch(
                 ''',
                 account_id,
             ) or 0)
+            for item in files:
+                if item.get('grew_from') and commander_id is not None:
+                    await conn.execute(
+                        _GROW_FILE_SQL, account_id, commander_id,
+                        _hash_bytes(item['grew_from'], field='grew_from'), _content_sha(item),
+                        int(item.get('size_bytes') or 0), int(item.get('line_count') or 0),
+                        int(item.get('event_count') or 0), parser_version,
+                    )
             # The files this account already has, and which reader kept each.
             known = {
                 bytes(row['content_sha256']): row

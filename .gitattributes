@@ -5,6 +5,8 @@ tests/fixtures/ratings_v4_sources/source-metadata.json -text
 tests/fixtures/ratings_v4_sources/spansh-system-dumps.zip -text
 # Recovered canonical source is verified against the published run's byte hash.
 apps/importer/src/v3_spansh/*.py -text
+# Read by the plugin's tests and the page's: its line endings are the game's own.
+tests/fixtures/journal/both-ways.txt -text
 sql/v3/migrations/001_v3_baseline.sql -text
 sql/v3/migrations/002_v3_accounts_identity.sql -text
 sql/v3/migrations/003_ratings_v4_derived.sql -text

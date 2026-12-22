@@ -17,6 +17,23 @@ from __future__ import annotations
 # worth sending again (journal/send_again.py), until it has been.
 JOURNAL_READER = 'journal-import-worker-v4'
 
+# The same fields as read by ED-Finder's EDMC plugin (EXPLORATION_READER in
+# apps/edmc-plugin/EDFinder/load.py): raise it with the one above. It has a name
+# of its own because it reads fewer kinds of line: only EXPLORATION_KINDS, which
+# is what the owner agreed the plugin may send, and only for members who tick
+# the box. A file read by the plugin alone still gains from an upload.
+EXPLORATION_READER = 'edmc-plugin-exploration-v4'
+EXPLORATION_KINDS: frozenset[str] = frozenset({
+    # Jumps.
+    'FSDJump', 'CarrierJump',
+    # Scans.
+    'FSSDiscoveryScan', 'FSSAllBodiesFound', 'FSSBodySignals', 'Scan',
+    # Mapping.
+    'SAAScanComplete', 'SAASignalsFound',
+    # Samples, and the sales of scans and samples.
+    'ScanOrganic', 'SellOrganicData', 'SellExplorationData', 'MultiSellExplorationData',
+})
+
 JOURNAL_EVENT_ALLOWLIST: frozenset[str] = frozenset({
     'ApproachBody', 'CarrierJump', 'CodexEntry', 'Commander', 'Died',
     'Disembark', 'Docked', 'Embark', 'Fileheader', 'FSDJump', 'FSDTarget',

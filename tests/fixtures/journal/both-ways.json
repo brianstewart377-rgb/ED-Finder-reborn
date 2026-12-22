@@ -1,0 +1,1546 @@
+{
+ "parser_version": "journal-import-worker-v4",
+ "files": [
+  {
+   "name": "Journal.2026-11-15T180000.01.log",
+   "content_sha256": "1c2137882a0b71fccf496f5b2b645ba5c13f1dcb291d1418f9caa8b3a23d0fab",
+   "size_bytes": 30089,
+   "event_count": 33,
+   "line_count": 34
+  }
+ ],
+ "events": [
+  {
+   "event_type": "Fileheader",
+   "event_timestamp": "2026-11-15T18:00:00Z",
+   "source_record_hash": "b1ed553765ce9bf2a14315ec5be9f3681699a8ce17b814669247e848a1e693f6",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 0,
+   "payload": {
+    "part": 1,
+    "language": "English/UK",
+    "Odyssey": true,
+    "gameversion": "4.2.0.0",
+    "build": "r312744/r0 "
+   }
+  },
+  {
+   "event_type": "Commander",
+   "event_timestamp": "2026-11-15T18:00:05Z",
+   "source_record_hash": "eb839593311d901164af57828b02537848ec5add5ba82c647af8af80ac293fb3",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 161,
+   "payload": {
+    "Name": "Test Pilot",
+    "FID": "F1000001",
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "FSDJump",
+   "event_timestamp": "2026-11-15T18:02:10Z",
+   "source_record_hash": "6809fa9e07c7ad7d997edde2b3e0474f2c9012e13203ab9b6303cf7ff199eea9",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 261,
+   "payload": {
+    "StarSystem": "LP 634-1",
+    "SystemAddress": "6131166483162",
+    "StarPos": [
+     -23.34375,
+     -9.78125,
+     28.1875
+    ],
+    "JumpDist": 11.2,
+    "FuelUsed": 1.9,
+    "FuelLevel": 14,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "FSSDiscoveryScan",
+   "event_timestamp": "2026-11-15T18:02:20Z",
+   "source_record_hash": "585b21ff7402f1963eac21ef8e0ab5adca414ebd4be5df4cba7aa2c5358c2ea5",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 479,
+   "payload": {
+    "SystemAddress": "6131166483162",
+    "Progress": 1,
+    "BodyCount": 5,
+    "NonBodyCount": 0,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "FSSAllBodiesFound",
+   "event_timestamp": "2026-11-15T18:02:21Z",
+   "source_record_hash": "acce670300a7d02fea707f7256aa0df114a546d993f68dc2e409aa54f15e6030",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 657,
+   "payload": {
+    "SystemAddress": "6131166483162",
+    "Count": 5,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "CarrierJump",
+   "event_timestamp": "2026-11-15T19:02:10Z",
+   "source_record_hash": "dda603ab00840b590cf7bca08c9b42047a6e8128ff953156a1d1693684dbf277",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 793,
+   "payload": {
+    "StarSystem": "LP 634-1",
+    "SystemAddress": "6131166483162",
+    "StarPos": [
+     -23.34375,
+     -9.78125,
+     28.1875
+    ],
+    "Body": "LP 634-1",
+    "BodyID": "0",
+    "BodyType": "Star",
+    "Docked": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "CodexEntry",
+   "event_timestamp": "2023-07-22T04:10:26Z",
+   "source_record_hash": "73a1ca78f66c0412fa23caec113ef32eea1d6cb302e9a736e655969e49d3783a",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 1017,
+   "payload": {
+    "EntryID": "2440503",
+    "Name": "$Codex_Ent_Shrubs_05_F_Name;",
+    "Name_Localised": "Frutexa Fera - Green",
+    "SubCategory": "$Codex_SubCategory_Organic_Structures;",
+    "SubCategory_Localised": "Organic structures",
+    "Category": "$Codex_Category_Biology;",
+    "Category_Localised": "Biological and Geological",
+    "Region": "$Codex_RegionName_5;",
+    "System": "Greae Phio FO-G d11-1005",
+    "SystemAddress": "34542299533283",
+    "BodyID": "42",
+    "Latitude": -45.382187,
+    "Longitude": 173.182938,
+    "IsNewEntry": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "CodexEntry",
+   "event_timestamp": "2025-07-07T01:58:57Z",
+   "source_record_hash": "c3f97dd381502d2a421b022752499292d6e5fb764d0dccca4b722564e96441e9",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 1582,
+   "payload": {
+    "EntryID": "1400306",
+    "Name": "$Codex_Ent_Lava_Spouts_SilicateMagma_Name;",
+    "Name_Localised": "Silicate Magma Lava Spout",
+    "SubCategory": "$Codex_SubCategory_Geology_and_Anomalies;",
+    "SubCategory_Localised": "Geology and anomalies",
+    "Category": "$Codex_Category_Biology;",
+    "Category_Localised": "Biological and Geological",
+    "Region": "$Codex_RegionName_18;",
+    "System": "HIP 15304",
+    "SystemAddress": "2793616165211",
+    "BodyID": "58",
+    "Latitude": -14.272595,
+    "Longitude": -144.836014,
+    "IsNewEntry": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "CodexEntry",
+   "event_timestamp": "2024-03-17T07:39:39Z",
+   "source_record_hash": "21ad67b528c5f642646b70f25f487192370f1feeba2b88b723e56c2fb0da22ea",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 2188,
+   "payload": {
+    "EntryID": "1200601",
+    "Name": "$Codex_Ent_Standard_Sudarsky_Class_II_Name;",
+    "Name_Localised": "Standard gas giant",
+    "SubCategory": "$Codex_SubCategory_Gas_Giants;",
+    "SubCategory_Localised": "Gas giant planets",
+    "Category": "$Codex_Category_StellarBodies;",
+    "Category_Localised": "Astronomical Bodies",
+    "Region": "$Codex_RegionName_34;",
+    "System": "Outotz LX-K c8-1",
+    "SystemAddress": "359267438922",
+    "BodyID": "1",
+    "IsNewEntry": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "CodexEntry",
+   "event_timestamp": "2019-07-02T03:02:31Z",
+   "source_record_hash": "8c4a925ee6295aee96c346da0099ffa2fbf1e1bd0ed1afb7a9f93d2a6fa107fd",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 2706,
+   "payload": {
+    "EntryID": "2301801",
+    "Name": "$Codex_Ent_L_Org_Moll03_V3_Def_Name;",
+    "Name_Localised": "Luteolum Umbrella Mollusc",
+    "SubCategory": "$Codex_SubCategory_Organic_Structures;",
+    "SubCategory_Localised": "Organic structures",
+    "Category": "$Codex_Category_Biology;",
+    "Category_Localised": "Biological and Geological",
+    "Region": "$Codex_RegionName_9;",
+    "System": "Canonnia",
+    "SystemAddress": "13603220441236",
+    "Traits": [
+     "o_l_turn01_idle"
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "ScanOrganic",
+   "event_timestamp": "2023-07-22T04:01:18Z",
+   "source_record_hash": "7eacc21d7776031195054c0b5a7df56383c8d63a050ffb2484734abef94f2336",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 3266,
+   "payload": {
+    "ScanType": "Sample",
+    "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+    "Genus_Localised": "Frutexa",
+    "Species": "$Codex_Ent_Shrubs_05_Name;",
+    "Species_Localised": "Frutexa Fera",
+    "Variant": "$Codex_Ent_Shrubs_05_F_Name;",
+    "Variant_Localised": "Frutexa Fera - Green",
+    "SystemAddress": "34542299533283",
+    "Body": 42,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "ScanOrganic",
+   "event_timestamp": "2026-01-17T09:10:43Z",
+   "source_record_hash": "9529f234d9c30dc7f89f4d0a3a693e4edef6f5129c0dab3b4d69366f94ac8193",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 3625,
+   "payload": {
+    "ScanType": "Log",
+    "Genus": "$Codex_Ent_Ingensradices_Genus_Name;",
+    "Genus_Localised": "Radicoida",
+    "Species": "$Codex_Ent_Ingensradices_Unicus_Name;",
+    "Species_Localised": "Radicoida Unica",
+    "Variant": "$Codex_Ent_Ingensradices_Unicus_Name;",
+    "Variant_Localised": "Radicoida Unica",
+    "SystemAddress": "147882789259",
+    "Body": 1,
+    "WasLogged": false,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "ScanOrganic",
+   "event_timestamp": "2025-04-04T21:05:27Z",
+   "source_record_hash": "3b8910c1fbba34594e0146b127334b9220299e38ec82a57c5b259093291134a3",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 4024,
+   "payload": {
+    "ScanType": "Sample",
+    "Genus": "$Codex_Ent_Cone_Name;",
+    "Genus_Localised": "Bark Mounds",
+    "Species": "$Codex_Ent_Cone_Name;",
+    "Species_Localised": "Bark Mounds",
+    "Variant": "$Codex_Ent_Cone_Name;",
+    "Variant_Localised": "Bark Mounds",
+    "SystemAddress": "7142932230673",
+    "Body": 88,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "ScanOrganic",
+   "event_timestamp": "2025-03-08T21:38:23Z",
+   "source_record_hash": "db222676829b26ff2fb33d86c9c5d4c071b44b4d9e3d2baf2c2ebc6fb19fb341",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 4356,
+   "payload": {
+    "ScanType": "Analyse",
+    "Genus": "$Codex_Ent_Brancae_Name;",
+    "Genus_Localised": "Brain Trees",
+    "Species": "$Codex_Ent_SeedABCD_02_Name;",
+    "Species_Localised": "Ostrinum Brain Tree",
+    "Variant": "$Codex_Ent_SeedABCD_02_Name;",
+    "Variant_Localised": "Ostrinum Brain Tree",
+    "SystemAddress": "4483241153218",
+    "Body": 6,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAASignalsFound",
+   "event_timestamp": "2019-08-19T00:36:40Z",
+   "source_record_hash": "9c0ae433dcc850e509e14e9047b113cddc350b0f34add3b7818f5875a4f7b26a",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 4721,
+   "payload": {
+    "SystemAddress": "3721345878371",
+    "BodyName": "Oponner 6 a",
+    "BodyID": "30",
+    "Signals": [
+     {
+      "Type": "$SAA_SignalType_Geological;",
+      "Type_Localised": "Geological",
+      "Count": 48
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAASignalsFound",
+   "event_timestamp": "2025-05-26T05:23:29Z",
+   "source_record_hash": "386a3d4e2ae1992e14c802819cb2cebbe851526e9b87b340c9f0498b3c80a63c",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 4957,
+   "payload": {
+    "SystemAddress": "1184102126066",
+    "BodyName": "Col 69 Sector TP-E c12-4 B 11",
+    "BodyID": "25",
+    "Signals": [
+     {
+      "Type": "$SAA_SignalType_Biological;",
+      "Type_Localised": "Biological",
+      "Count": 1
+     }
+    ],
+    "Genuses": [
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium"
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAASignalsFound",
+   "event_timestamp": "2022-12-08T04:32:21Z",
+   "source_record_hash": "16d8e749c9bed902157108206eea2ea8f08b5e0b3c1ad7b3bcaa8207105978b2",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 5303,
+   "payload": {
+    "SystemAddress": "2553098013019",
+    "BodyName": "Gurabru 4 a",
+    "BodyID": "18",
+    "Signals": [
+     {
+      "Type": "$SAA_SignalType_Biological;",
+      "Type_Localised": "Biological",
+      "Count": 8
+     }
+    ],
+    "Genuses": [
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium"
+     },
+     {
+      "Genus": "$Codex_Ent_Cactoid_Genus_Name;",
+      "Genus_Localised": "Cactoida"
+     },
+     {
+      "Genus": "$Codex_Ent_Clypeus_Genus_Name;",
+      "Genus_Localised": "Clypeus"
+     },
+     {
+      "Genus": "$Codex_Ent_Conchas_Genus_Name;",
+      "Genus_Localised": "Concha"
+     },
+     {
+      "Genus": "$Codex_Ent_Fungoids_Genus_Name;",
+      "Genus_Localised": "Fungoida"
+     },
+     {
+      "Genus": "$Codex_Ent_Osseus_Genus_Name;",
+      "Genus_Localised": "Osseus"
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa"
+     },
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock"
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAASignalsFound",
+   "event_timestamp": "2025-05-04T08:00:23Z",
+   "source_record_hash": "f333f9f546b6a2f1efbd7139df70a53fe54c92c7d8d8dcd5049a7d8117eb457b",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 6156,
+   "payload": {
+    "SystemAddress": "525974046971",
+    "BodyName": "Col 69 Sector ZK-O d6-15 7 B Ring",
+    "BodyID": "19",
+    "Signals": [
+     {
+      "Type": "Serendibite",
+      "Count": 5
+     },
+     {
+      "Type": "Alexandrite",
+      "Count": 2
+     },
+     {
+      "Type": "Benitoite",
+      "Count": 7
+     },
+     {
+      "Type": "Monazite",
+      "Count": 3
+     },
+     {
+      "Type": "Musgravite",
+      "Count": 4
+     }
+    ],
+    "Genuses": [],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "FSSBodySignals",
+   "event_timestamp": "2022-03-17T18:20:53Z",
+   "source_record_hash": "d57e3a0806b986f67cd2a073d5ed8bf205124365852df3fce7239f30c6d8332c",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 6523,
+   "payload": {
+    "SystemAddress": "36293555558035",
+    "BodyName": "Phroi Blou EW-W d1-1056 2 a",
+    "BodyID": "18",
+    "Signals": [
+     {
+      "Type": "$SAA_SignalType_Geological;",
+      "Type_Localised": "Geological",
+      "Count": 3
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAASignalsFound",
+   "event_timestamp": "2022-07-01T09:14:32Z",
+   "source_record_hash": "96b623b67d2f55c3c6a2745e016e96087b268d54d5da4f02e1e87e3ef1db24b9",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 6774,
+   "payload": {
+    "SystemAddress": "1144348739947",
+    "BodyName": "Asellus 3a",
+    "BodyID": "10",
+    "Signals": [
+     {
+      "Type": "$SAA_SignalType_Biological;",
+      "Type_Localised": "Biological",
+      "Count": 2
+     },
+     {
+      "Type": "$SAA_SignalType_Geological;",
+      "Type_Localised": "Geological",
+      "Count": 3
+     },
+     {
+      "Type": "$SAA_SignalType_Human;",
+      "Type_Localised": "Human",
+      "Count": 8
+     }
+    ],
+    "Genuses": [
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium"
+     },
+     {
+      "Genus": "$Codex_Ent_Stratum_Genus_Name;",
+      "Genus_Localised": "Stratum"
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAASignalsFound",
+   "event_timestamp": "2019-09-24T02:40:34Z",
+   "source_record_hash": "7c7527774798782f49ac21e542a0800b81c40c124b88a709252e42fd694e284f",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 7334,
+   "payload": {
+    "SystemAddress": "61461226668",
+    "BodyName": "HIP 41908 AB 1 c a",
+    "BodyID": "11",
+    "Signals": [
+     {
+      "Type": "$SAA_SignalType_Biological;",
+      "Type_Localised": "Biological",
+      "Count": 16
+     },
+     {
+      "Type": "$SAA_SignalType_Geological;",
+      "Type_Localised": "Geological",
+      "Count": 17
+     },
+     {
+      "Type": "$SAA_SignalType_Human;",
+      "Type_Localised": "Human",
+      "Count": 4
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Scan",
+   "event_timestamp": "2023-03-25T15:50:57Z",
+   "source_record_hash": "7ea38c6b442c662289cb1cba4b688c4439f3a0abe440e9aaa28aea8eb509c057",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 7734,
+   "payload": {
+    "ScanType": "AutoScan",
+    "StarSystem": "TestSystem",
+    "SystemAddress": "9999999999999",
+    "BodyName": "Flyae Drye HT-X b48-1 A 4",
+    "BodyID": "13",
+    "DistanceFromArrivalLS": 16.503368,
+    "Radius": 1542120.75,
+    "SurfaceTemperature": 393.717072,
+    "SemiMajorAxis": 4949231207.370758,
+    "Eccentricity": 0.0006,
+    "OrbitalInclination": -1.754364,
+    "Periapsis": 261.345506,
+    "OrbitalPeriod": 402408.725023,
+    "RotationPeriod": 402409.275143,
+    "AxialTilt": 0.07747,
+    "Parents": [
+     {
+      "Star": 2
+     },
+     {
+      "Null": 1
+     },
+     {
+      "Null": 0
+     }
+    ],
+    "PlanetClass": "High metal content body",
+    "Atmosphere": "",
+    "AtmosphereType": "None",
+    "Volcanism": "",
+    "MassEM": 0.013128,
+    "SurfaceGravity": 2.200283,
+    "SurfacePressure": 0,
+    "Landable": true,
+    "Materials": [
+     {
+      "Name": "iron",
+      "Percent": 21.079741
+     },
+     {
+      "Name": "nickel",
+      "Percent": 15.943832
+     },
+     {
+      "Name": "sulphur",
+      "Percent": 14.770421
+     },
+     {
+      "Name": "carbon",
+      "Percent": 12.420394
+     },
+     {
+      "Name": "chromium",
+      "Percent": 9.48026
+     },
+     {
+      "Name": "manganese",
+      "Percent": 8.705718
+     },
+     {
+      "Name": "phosphorus",
+      "Percent": 7.951749
+     },
+     {
+      "Name": "zinc",
+      "Percent": 5.728685
+     },
+     {
+      "Name": "cadmium",
+      "Percent": 1.636938
+     },
+     {
+      "Name": "tin",
+      "Percent": 1.352916
+     },
+     {
+      "Name": "antimony",
+      "Percent": 0.929354
+     }
+    ],
+    "Composition": {
+     "Ice": 0,
+     "Rock": 0.667369,
+     "Metal": 0.332631
+    },
+    "TerraformState": "",
+    "WasDiscovered": true,
+    "WasMapped": false,
+    "TidalLock": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SellExplorationData",
+   "event_timestamp": "2016-09-23T18:57:55Z",
+   "source_record_hash": "0c92ca180efdda5f0893d9e072bb40fcb282414c9fcb31a4804e499e800fedcb",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 9136,
+   "payload": {
+    "Systems": [
+     "Gamma Tucanae",
+     "Rho Capricorni",
+     "Dain",
+     "Col 285 Sector BR-S b18-0",
+     "LP 571-80",
+     "Kawilocidi",
+     "Irulachan",
+     "Alrai Sector MC-M a7-0",
+     "Col 285 Sector FX-Q b19-5",
+     "Col 285 Sector EX-Q b19-7",
+     "Alrai Sector FB-O a6-3"
+    ],
+    "Discovered": [
+     "Irulachan"
+    ],
+    "BaseValue": 63573,
+    "Bonus": 1445,
+    "TotalEarnings": 65018,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Disembark",
+   "event_timestamp": "2021-05-02T22:52:25Z",
+   "source_record_hash": "3c697b92da18068c22b359ea6636e9c788820072cfa12a1bd0d591b004a4e56a",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 9529,
+   "payload": {
+    "SRV": true,
+    "Taxi": false,
+    "Multicrew": false,
+    "StarSystem": "Nervi",
+    "SystemAddress": "2518721481067",
+    "Body": "Nervi 2 a",
+    "BodyID": "17",
+    "OnStation": false,
+    "OnPlanet": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SellOrganicData",
+   "event_timestamp": "2026-01-17T10:26:04Z",
+   "source_record_hash": "004bec53fe30899a458752cf0a1c907eaac3b9e85707b16d941526ce6fda9d4b",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 9766,
+   "payload": {
+    "MarketID": "4289150467",
+    "BioData": [
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_12_Name;",
+      "Species_Localised": "Bacterium Cerbrus",
+      "Variant": "$Codex_Ent_Bacterial_12_M_Name;",
+      "Variant_Localised": "Bacterium Cerbrus - Teal",
+      "Value": 1689800,
+      "Bonus": 0
+     },
+     {
+      "Genus": "$Codex_Ent_Ingensradices_Genus_Name;",
+      "Genus_Localised": "Radicoida",
+      "Species": "$Codex_Ent_Ingensradices_Unicus_Name;",
+      "Species_Localised": "Radicoida Unica",
+      "Variant": "$Codex_Ent_Ingensradices_Unicus_Name;",
+      "Variant_Localised": "Radicoida Unica",
+      "Value": 952296,
+      "Bonus": 0
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SellOrganicData",
+   "event_timestamp": "2023-08-29T19:15:06Z",
+   "source_record_hash": "63fa4ef556bfadb1199b14a09740d908761769e183037419b126b5e0f70c8466",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 10444,
+   "payload": {
+    "MarketID": "3704044544",
+    "BioData": [
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock",
+      "Species": "$Codex_Ent_Tussocks_03_Name;",
+      "Species_Localised": "Tussock Ignis",
+      "Variant": "$Codex_Ent_Tussocks_03_F_Name;",
+      "Variant_Localised": "Tussock Ignis - Yellow",
+      "Value": 1849000,
+      "Bonus": 7396000
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Tubus_Genus_Name;",
+      "Genus_Localised": "Tubus",
+      "Species": "$Codex_Ent_Tubus_05_Name;",
+      "Species_Localised": "Tubus Compagibus",
+      "Variant": "$Codex_Ent_Tubus_05_F_Name;",
+      "Variant_Localised": "Tubus Compagibus - Grey",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock",
+      "Species": "$Codex_Ent_Tussocks_02_Name;",
+      "Species_Localised": "Tussock Ventusa",
+      "Variant": "$Codex_Ent_Tussocks_02_F_Name;",
+      "Variant_Localised": "Tussock Ventusa - Yellow",
+      "Value": 3227700,
+      "Bonus": 12910800
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_10_Name;",
+      "Species_Localised": "Bacterium Bullaris",
+      "Variant": "$Codex_Ent_Bacterial_10_Antimony_Name;",
+      "Variant_Localised": "Bacterium Bullaris - Cobalt",
+      "Value": 1152500,
+      "Bonus": 4610000
+     },
+     {
+      "Genus": "$Codex_Ent_Fonticulus_Genus_Name;",
+      "Genus_Localised": "Fonticulua",
+      "Species": "$Codex_Ent_Fonticulus_06_Name;",
+      "Species_Localised": "Fonticulua Digitos",
+      "Variant": "$Codex_Ent_Fonticulus_06_G_Name;",
+      "Variant_Localised": "Fonticulua Digitos - Teal",
+      "Value": 1804100,
+      "Bonus": 7216400
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_10_Name;",
+      "Species_Localised": "Bacterium Bullaris",
+      "Variant": "$Codex_Ent_Bacterial_10_Tellurium_Name;",
+      "Variant_Localised": "Bacterium Bullaris - Lime",
+      "Value": 1152500,
+      "Bonus": 4610000
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_10_Name;",
+      "Species_Localised": "Bacterium Bullaris",
+      "Variant": "$Codex_Ent_Bacterial_10_Ruthenium_Name;",
+      "Variant_Localised": "Bacterium Bullaris - Aquamarine",
+      "Value": 1152500,
+      "Bonus": 4610000
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_10_Name;",
+      "Species_Localised": "Bacterium Bullaris",
+      "Variant": "$Codex_Ent_Bacterial_10_Tellurium_Name;",
+      "Variant_Localised": "Bacterium Bullaris - Lime",
+      "Value": 1152500,
+      "Bonus": 4610000
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_10_Name;",
+      "Species_Localised": "Bacterium Bullaris",
+      "Variant": "$Codex_Ent_Bacterial_10_Antimony_Name;",
+      "Variant_Localised": "Bacterium Bullaris - Cobalt",
+      "Value": 1152500,
+      "Bonus": 4610000
+     },
+     {
+      "Genus": "$Codex_Ent_Sphere_Name;",
+      "Genus_Localised": "Luteolum Anemone",
+      "Species": "$Codex_Ent_Sphere_Name;",
+      "Species_Localised": "Luteolum Anemone",
+      "Variant": "$Codex_Ent_Sphere_Name;",
+      "Variant_Localised": "Luteolum Anemone",
+      "Value": 1499900,
+      "Bonus": 5999600
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_07_Name;",
+      "Species_Localised": "Bacterium Tela",
+      "Variant": "$Codex_Ent_Bacterial_07_Niobium_Name;",
+      "Variant_Localised": "Bacterium Tela - Magenta",
+      "Value": 1949000,
+      "Bonus": 7796000
+     },
+     {
+      "Genus": "$Codex_Ent_Sphere_Name;",
+      "Genus_Localised": "Luteolum Anemone",
+      "Species": "$Codex_Ent_Sphere_Name;",
+      "Species_Localised": "Luteolum Anemone",
+      "Variant": "$Codex_Ent_Sphere_Name;",
+      "Variant_Localised": "Luteolum Anemone",
+      "Value": 1499900,
+      "Bonus": 5999600
+     },
+     {
+      "Genus": "$Codex_Ent_Sphere_Name;",
+      "Genus_Localised": "Luteolum Anemone",
+      "Species": "$Codex_Ent_SphereEFGH_Name;",
+      "Species_Localised": "Blatteum Bioluminescent Anemone",
+      "Variant": "$Codex_Ent_SphereEFGH_Name;",
+      "Variant_Localised": "Blatteum Bioluminescent Anemone",
+      "Value": 1499900,
+      "Bonus": 5999600
+     },
+     {
+      "Genus": "$Codex_Ent_Stratum_Genus_Name;",
+      "Genus_Localised": "Stratum",
+      "Species": "$Codex_Ent_Stratum_07_Name;",
+      "Species_Localised": "Stratum Tectonicas",
+      "Variant": "$Codex_Ent_Stratum_07_K_Name;",
+      "Variant_Localised": "Stratum Tectonicas - Lime",
+      "Value": 19010800,
+      "Bonus": 0
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Tubus_Genus_Name;",
+      "Genus_Localised": "Tubus",
+      "Species": "$Codex_Ent_Tubus_05_Name;",
+      "Species_Localised": "Tubus Compagibus",
+      "Variant": "$Codex_Ent_Tubus_05_F_Name;",
+      "Variant_Localised": "Tubus Compagibus - Grey",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Stratum_Genus_Name;",
+      "Genus_Localised": "Stratum",
+      "Species": "$Codex_Ent_Stratum_01_Name;",
+      "Species_Localised": "Stratum Excutitus",
+      "Variant": "$Codex_Ent_Stratum_01_F_Name;",
+      "Variant_Localised": "Stratum Excutitus - Emerald",
+      "Value": 2448900,
+      "Bonus": 9795600
+     },
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock",
+      "Species": "$Codex_Ent_Tussocks_08_Name;",
+      "Species_Localised": "Tussock Albata",
+      "Variant": "$Codex_Ent_Tussocks_08_F_Name;",
+      "Variant_Localised": "Tussock Albata - Yellow",
+      "Value": 3252500,
+      "Bonus": 13010000
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Tubus_Genus_Name;",
+      "Genus_Localised": "Tubus",
+      "Species": "$Codex_Ent_Tubus_05_Name;",
+      "Species_Localised": "Tubus Compagibus",
+      "Variant": "$Codex_Ent_Tubus_05_F_Name;",
+      "Variant_Localised": "Tubus Compagibus - Grey",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock",
+      "Species": "$Codex_Ent_Tussocks_02_Name;",
+      "Species_Localised": "Tussock Ventusa",
+      "Variant": "$Codex_Ent_Tussocks_02_F_Name;",
+      "Variant_Localised": "Tussock Ventusa - Yellow",
+      "Value": 3227700,
+      "Bonus": 12910800
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Stratum_Genus_Name;",
+      "Genus_Localised": "Stratum",
+      "Species": "$Codex_Ent_Stratum_03_Name;",
+      "Species_Localised": "Stratum Laminamus",
+      "Variant": "$Codex_Ent_Stratum_03_F_Name;",
+      "Variant_Localised": "Stratum Laminamus - Emerald",
+      "Value": 2788300,
+      "Bonus": 0
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_06_Name;",
+      "Species_Localised": "Bacterium Alcyoneum",
+      "Variant": "$Codex_Ent_Bacterial_06_F_Name;",
+      "Variant_Localised": "Bacterium Alcyoneum - Lime",
+      "Value": 1658500,
+      "Bonus": 0
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_05_Name;",
+      "Species_Localised": "Bacterium Vesicula",
+      "Variant": "$Codex_Ent_Bacterial_05_Ruthenium_Name;",
+      "Variant_Localised": "Bacterium Vesicula - Mulberry",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Cone_Name;",
+      "Genus_Localised": "Bark Mounds",
+      "Species": "$Codex_Ent_Cone_Name;",
+      "Species_Localised": "Bark Mounds",
+      "Variant": "$Codex_Ent_Cone_Name;",
+      "Variant_Localised": "Bark Mounds",
+      "Value": 1471900,
+      "Bonus": 5887600
+     },
+     {
+      "Genus": "$Codex_Ent_Stratum_Genus_Name;",
+      "Genus_Localised": "Stratum",
+      "Species": "$Codex_Ent_Stratum_04_Name;",
+      "Species_Localised": "Stratum Araneamus",
+      "Variant": "$Codex_Ent_Stratum_04_F_Name;",
+      "Variant_Localised": "Stratum Araneamus - Emerald",
+      "Value": 2448900,
+      "Bonus": 9795600
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_12_Name;",
+      "Species_Localised": "Bacterium Cerbrus",
+      "Variant": "$Codex_Ent_Bacterial_12_A_Name;",
+      "Variant_Localised": "Bacterium Cerbrus - Yellow",
+      "Value": 1689800,
+      "Bonus": 6759200
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_12_Name;",
+      "Species_Localised": "Bacterium Cerbrus",
+      "Variant": "$Codex_Ent_Bacterial_12_A_Name;",
+      "Variant_Localised": "Bacterium Cerbrus - Yellow",
+      "Value": 1689800,
+      "Bonus": 6759200
+     },
+     {
+      "Genus": "$Codex_Ent_Stratum_Genus_Name;",
+      "Genus_Localised": "Stratum",
+      "Species": "$Codex_Ent_Stratum_07_Name;",
+      "Species_Localised": "Stratum Tectonicas",
+      "Variant": "$Codex_Ent_Stratum_07_K_Name;",
+      "Variant_Localised": "Stratum Tectonicas - Lime",
+      "Value": 19010800,
+      "Bonus": 76043200
+     },
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock",
+      "Species": "$Codex_Ent_Tussocks_04_Name;",
+      "Species_Localised": "Tussock Cultro",
+      "Variant": "$Codex_Ent_Tussocks_04_K_Name;",
+      "Variant_Localised": "Tussock Cultro - Green",
+      "Value": 1766600,
+      "Bonus": 7066400
+     },
+     {
+      "Genus": "$Codex_Ent_Fungoids_Genus_Name;",
+      "Genus_Localised": "Fungoida",
+      "Species": "$Codex_Ent_Fungoids_01_Name;",
+      "Species_Localised": "Fungoida Setisis",
+      "Variant": "$Codex_Ent_Fungoids_01_Antimony_Name;",
+      "Variant_Localised": "Fungoida Setisis - Peach",
+      "Value": 1670100,
+      "Bonus": 6680400
+     },
+     {
+      "Genus": "$Codex_Ent_Osseus_Genus_Name;",
+      "Genus_Localised": "Osseus",
+      "Species": "$Codex_Ent_Osseus_03_Name;",
+      "Species_Localised": "Osseus Spiralis",
+      "Variant": "$Codex_Ent_Osseus_03_K_Name;",
+      "Variant_Localised": "Osseus Spiralis - Indigo",
+      "Value": 2404700,
+      "Bonus": 9618800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_06_Name;",
+      "Species_Localised": "Bacterium Alcyoneum",
+      "Variant": "$Codex_Ent_Bacterial_06_K_Name;",
+      "Variant_Localised": "Bacterium Alcyoneum - Green",
+      "Value": 1658500,
+      "Bonus": 6634000
+     },
+     {
+      "Genus": "$Codex_Ent_Conchas_Genus_Name;",
+      "Genus_Localised": "Concha",
+      "Species": "$Codex_Ent_Conchas_03_Name;",
+      "Species_Localised": "Concha Labiata",
+      "Variant": "$Codex_Ent_Conchas_03_F_Name;",
+      "Variant_Localised": "Concha Labiata - Grey",
+      "Value": 2352400,
+      "Bonus": 9409600
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Tubus_Genus_Name;",
+      "Genus_Localised": "Tubus",
+      "Species": "$Codex_Ent_Tubus_05_Name;",
+      "Species_Localised": "Tubus Compagibus",
+      "Variant": "$Codex_Ent_Tubus_05_F_Name;",
+      "Variant_Localised": "Tubus Compagibus - Grey",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Conchas_Genus_Name;",
+      "Genus_Localised": "Concha",
+      "Species": "$Codex_Ent_Conchas_03_Name;",
+      "Species_Localised": "Concha Labiata",
+      "Variant": "$Codex_Ent_Conchas_03_F_Name;",
+      "Variant_Localised": "Concha Labiata - Grey",
+      "Value": 2352400,
+      "Bonus": 9409600
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 0
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Tubus_Genus_Name;",
+      "Genus_Localised": "Tubus",
+      "Species": "$Codex_Ent_Tubus_05_Name;",
+      "Species_Localised": "Tubus Compagibus",
+      "Variant": "$Codex_Ent_Tubus_05_F_Name;",
+      "Variant_Localised": "Tubus Compagibus - Grey",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Conchas_Genus_Name;",
+      "Genus_Localised": "Concha",
+      "Species": "$Codex_Ent_Conchas_03_Name;",
+      "Species_Localised": "Concha Labiata",
+      "Variant": "$Codex_Ent_Conchas_03_F_Name;",
+      "Variant_Localised": "Concha Labiata - Grey",
+      "Value": 2352400,
+      "Bonus": 9409600
+     },
+     {
+      "Genus": "$Codex_Ent_Shrubs_Genus_Name;",
+      "Genus_Localised": "Frutexa",
+      "Species": "$Codex_Ent_Shrubs_02_Name;",
+      "Species_Localised": "Frutexa Acus",
+      "Variant": "$Codex_Ent_Shrubs_02_F_Name;",
+      "Variant_Localised": "Frutexa Acus - Green",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_01_Name;",
+      "Species_Localised": "Bacterium Aurasus",
+      "Variant": "$Codex_Ent_Bacterial_01_F_Name;",
+      "Variant_Localised": "Bacterium Aurasus - Lime",
+      "Value": 1000000,
+      "Bonus": 4000000
+     },
+     {
+      "Genus": "$Codex_Ent_Tubus_Genus_Name;",
+      "Genus_Localised": "Tubus",
+      "Species": "$Codex_Ent_Tubus_05_Name;",
+      "Species_Localised": "Tubus Compagibus",
+      "Variant": "$Codex_Ent_Tubus_05_F_Name;",
+      "Variant_Localised": "Tubus Compagibus - Grey",
+      "Value": 7774700,
+      "Bonus": 0
+     },
+     {
+      "Genus": "$Codex_Ent_Tussocks_Genus_Name;",
+      "Genus_Localised": "Tussock",
+      "Species": "$Codex_Ent_Tussocks_04_Name;",
+      "Species_Localised": "Tussock Cultro",
+      "Variant": "$Codex_Ent_Tussocks_04_K_Name;",
+      "Variant_Localised": "Tussock Cultro - Green",
+      "Value": 1766600,
+      "Bonus": 7066400
+     },
+     {
+      "Genus": "$Codex_Ent_Aleoids_Genus_Name;",
+      "Genus_Localised": "Aleoida",
+      "Species": "$Codex_Ent_Aleoids_04_Name;",
+      "Species_Localised": "Aleoida Laminiae",
+      "Variant": "$Codex_Ent_Aleoids_04_K_Name;",
+      "Variant_Localised": "Aleoida Laminiae - Turquoise",
+      "Value": 3385200,
+      "Bonus": 13540800
+     },
+     {
+      "Genus": "$Codex_Ent_Fungoids_Genus_Name;",
+      "Genus_Localised": "Fungoida",
+      "Species": "$Codex_Ent_Fungoids_01_Name;",
+      "Species_Localised": "Fungoida Setisis",
+      "Variant": "$Codex_Ent_Fungoids_01_Ruthenium_Name;",
+      "Variant_Localised": "Fungoida Setisis - Gold",
+      "Value": 1670100,
+      "Bonus": 6680400
+     },
+     {
+      "Genus": "$Codex_Ent_Conchas_Genus_Name;",
+      "Genus_Localised": "Concha",
+      "Species": "$Codex_Ent_Conchas_02_Name;",
+      "Species_Localised": "Concha Aureolas",
+      "Variant": "$Codex_Ent_Conchas_02_K_Name;",
+      "Variant_Localised": "Concha Aureolas - Red",
+      "Value": 7774700,
+      "Bonus": 31098800
+     },
+     {
+      "Genus": "$Codex_Ent_Bacterial_Genus_Name;",
+      "Genus_Localised": "Bacterium",
+      "Species": "$Codex_Ent_Bacterial_06_Name;",
+      "Species_Localised": "Bacterium Alcyoneum",
+      "Variant": "$Codex_Ent_Bacterial_06_K_Name;",
+      "Variant_Localised": "Bacterium Alcyoneum - Green",
+      "Value": 1658500,
+      "Bonus": 6634000
+     },
+     {
+      "Genus": "$Codex_Ent_Sphere_Name;",
+      "Genus_Localised": "Luteolum Anemone",
+      "Species": "$Codex_Ent_SphereEFGH_Name;",
+      "Species_Localised": "Blatteum Bioluminescent Anemone",
+      "Variant": "$Codex_Ent_SphereEFGH_Name;",
+      "Variant_Localised": "Blatteum Bioluminescent Anemone",
+      "Value": 1499900,
+      "Bonus": 5999600
+     },
+     {
+      "Genus": "$Codex_Ent_Sphere_Name;",
+      "Genus_Localised": "Luteolum Anemone",
+      "Species": "$Codex_Ent_SphereEFGH_Name;",
+      "Species_Localised": "Blatteum Bioluminescent Anemone",
+      "Variant": "$Codex_Ent_SphereEFGH_Name;",
+      "Variant_Localised": "Blatteum Bioluminescent Anemone",
+      "Value": 1499900,
+      "Bonus": 5999600
+     }
+    ],
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "MultiSellExplorationData",
+   "event_timestamp": "2018-11-14T10:35:35Z",
+   "source_record_hash": "6ee95ff01487b869bc67756bf4a0105246698677d32c848dabfa1a069755ee35",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 27557,
+   "payload": {
+    "Discovered": [
+     {
+      "SystemName": "HIP 84742",
+      "NumBodies": 23
+     },
+     {
+      "SystemName": "Col 359 Sector NY-S b20-1",
+      "NumBodies": 9
+     }
+    ],
+    "BaseValue": 2938186,
+    "Bonus": 291000,
+    "TotalEarnings": 3229186,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "SAAScanComplete",
+   "event_timestamp": "2018-10-05T15:06:12Z",
+   "source_record_hash": "70592cff73badb6b1a3e46003fb4123a1f69c76615d307a29b86aeac4659e3b9",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 27819,
+   "payload": {
+    "SystemAddress": "2832631632594",
+    "BodyName": "Eranin 5",
+    "BodyID": "5",
+    "ProbesUsed": 6,
+    "EfficiencyTarget": 9,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Scan",
+   "event_timestamp": "2019-04-12T04:49:10Z",
+   "source_record_hash": "3cf879643054d7bb486f31364320d034a13aca4b7e1cb16a79404137d66db4d2",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 27990,
+   "payload": {
+    "ScanType": "Detailed",
+    "StarSystem": "Pleiades Sector MN-T c3-14",
+    "SystemAddress": "3932008911514",
+    "BodyName": "Pleiades Sector MN-T c3-14 B",
+    "BodyID": "2",
+    "DistanceFromArrivalLS": 84306.257813,
+    "StarType": "M",
+    "Subclass": 8,
+    "StellarMass": 0.246094,
+    "Radius": 316421920,
+    "AbsoluteMagnitude": 10.680222,
+    "Age_MY": 702,
+    "SurfaceTemperature": 2228,
+    "Luminosity": "Va",
+    "SemiMajorAxis": 20863141281792,
+    "Eccentricity": 0.278661,
+    "OrbitalInclination": -103.465088,
+    "Periapsis": 32.983871,
+    "OrbitalPeriod": 104334450688,
+    "RotationPeriod": 212050.53125,
+    "AxialTilt": 0,
+    "Parents": [
+     {
+      "Null": 0
+     }
+    ],
+    "WasDiscovered": true,
+    "WasMapped": false,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Scan",
+   "event_timestamp": "2019-04-12T04:42:10Z",
+   "source_record_hash": "65cc326af931c54a8287bb631a7864f05670e46403f27dc73a4ed525661d4d4b",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 28694,
+   "payload": {
+    "ScanType": "AutoScan",
+    "StarSystem": "HR 1185",
+    "SystemAddress": "1774711381",
+    "BodyName": "HR 1185 A 1",
+    "BodyID": "4",
+    "DistanceFromArrivalLS": 45.276505,
+    "Radius": 8014977,
+    "SurfaceTemperature": 4894.569336,
+    "SemiMajorAxis": 15315170,
+    "Eccentricity": 0.021248,
+    "OrbitalInclination": -4.599963,
+    "Periapsis": 144.548447,
+    "OrbitalPeriod": 27184.082031,
+    "RotationPeriod": 39590.453125,
+    "AxialTilt": 0.120614,
+    "Parents": [
+     {
+      "Null": 3
+     },
+     {
+      "Star": 1
+     },
+     {
+      "Null": 0
+     }
+    ],
+    "PlanetClass": "High metal content body",
+    "Atmosphere": "hot thick silicate vapour atmosphere",
+    "AtmosphereType": "SilicateVapour",
+    "AtmosphereComposition": [
+     {
+      "Name": "Silicates",
+      "Percent": 99.989662
+     }
+    ],
+    "Volcanism": "major silicate vapour geysers volcanism",
+    "MassEM": 2.428317,
+    "SurfaceGravity": 15.066424,
+    "SurfacePressure": 6359968768,
+    "Landable": false,
+    "Composition": {
+     "Ice": 0.000073,
+     "Rock": 0.671092,
+     "Metal": 0.322412
+    },
+    "TerraformState": "",
+    "WasDiscovered": true,
+    "WasMapped": true,
+    "TidalLock": true,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0",
+    "GameVersion": "4.2.0.0",
+    "GameBuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Died",
+   "event_timestamp": "2021-05-07T12:08:29Z",
+   "source_record_hash": "ce89ba27c02688d26c70d3d0b924a2360cadd697ed0b897af4fa9ed5888ea151",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 29711,
+   "payload": {
+    "KillerShip": "ps_turretbasesmall_3m",
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Resurrect",
+   "event_timestamp": "2016-09-20T12:27:59Z",
+   "source_record_hash": "be6839fae9e223c888e21507df5c78a27fd3ff8c003bb5e6632bd611adb18d30",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 29805,
+   "payload": {
+    "Option": "rebuy",
+    "Cost": 36479,
+    "Bankrupt": false,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  },
+  {
+   "event_type": "Resurrect",
+   "event_timestamp": "2026-06-01T04:01:39Z",
+   "source_record_hash": "fee0da1f7536e88b11be9749a4b311414024bfff168e8109925b67320cd0df3d",
+   "source_file": "Journal.2026-11-15T180000.01.log",
+   "source_offset": 29916,
+   "payload": {
+    "Option": "recover",
+    "Cost": 14500,
+    "Bankrupt": false,
+    "gameversion": "4.2.0.0",
+    "gamebuild": "r312744/r0"
+   }
+  }
+ ]
+}

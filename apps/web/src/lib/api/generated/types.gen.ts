@@ -4122,6 +4122,132 @@ export type PluginBatch = {
 };
 
 /**
+ * PluginJournalFile
+ */
+export type PluginJournalFile = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Content Sha256
+     */
+    content_sha256: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Line Count
+     */
+    line_count: number;
+    /**
+     * Event Count
+     */
+    event_count: number;
+    /**
+     * First Event At
+     */
+    first_event_at?: string | null;
+    /**
+     * Last Event At
+     */
+    last_event_at?: string | null;
+    /**
+     * Complete
+     */
+    complete?: boolean;
+    /**
+     * Grew From
+     */
+    grew_from?: string | null;
+};
+
+/**
+ * PluginJournalLine
+ */
+export type PluginJournalLine = {
+    /**
+     * Event Type
+     */
+    event_type: string;
+    /**
+     * Event Timestamp
+     */
+    event_timestamp: string;
+    /**
+     * Source Record Hash
+     */
+    source_record_hash: string;
+    /**
+     * Source File
+     */
+    source_file: string;
+    /**
+     * Source Offset
+     */
+    source_offset: number;
+    /**
+     * Payload
+     */
+    payload: {
+        [key: string]: unknown;
+    };
+};
+
+/**
+ * PluginJournalLines
+ */
+export type PluginJournalLines = {
+    /**
+     * Fid
+     */
+    fid: string;
+    /**
+     * Plugin Version
+     */
+    plugin_version: string;
+    /**
+     * Reader
+     */
+    reader: string;
+    /**
+     * Files
+     */
+    files: Array<PluginJournalFile>;
+    /**
+     * Events
+     */
+    events: Array<PluginJournalLine>;
+};
+
+/**
+ * PluginJournalReceipt
+ */
+export type PluginJournalReceipt = {
+    /**
+     * Received
+     */
+    received: number;
+    /**
+     * Kept
+     */
+    kept: number;
+    /**
+     * Repeated
+     */
+    repeated: number;
+    /**
+     * Refused
+     */
+    refused: number;
+    /**
+     * Reasons
+     */
+    reasons: Array<string>;
+};
+
+/**
  * PluginKey
  */
 export type PluginKey = {
@@ -6417,6 +6543,37 @@ export type ForgetPluginPositionsResponses = {
 };
 
 export type ForgetPluginPositionsResponse = ForgetPluginPositionsResponses[keyof ForgetPluginPositionsResponses];
+
+export type SendPluginJournalData = {
+    body: PluginJournalLines;
+    headers?: {
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/plugin/journal';
+};
+
+export type SendPluginJournalErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendPluginJournalError = SendPluginJournalErrors[keyof SendPluginJournalErrors];
+
+export type SendPluginJournalResponses = {
+    /**
+     * Successful Response
+     */
+    200: PluginJournalReceipt;
+};
+
+export type SendPluginJournalResponse = SendPluginJournalResponses[keyof SendPluginJournalResponses];
 
 export type DownloadPluginData = {
     body?: never;

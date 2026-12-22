@@ -1,7 +1,7 @@
 <script lang="ts">
   // "My samples": what the member would lose by dying now, sample by sample,
-  // and what they have been paid each month. All of it from the journals they
-  // uploaded, so how far those go is said first.
+  // and what they have been paid each month. All of it from their journals, as
+  // uploaded or as the plugin sent them, so how far those go is said first.
   import { onDestroy, onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import {
@@ -70,7 +70,8 @@
     <p class="words">
       Upload your journals on the <a href={resolve('/account')}>Account page</a> and
       this shows the samples you have not sold, what they are worth, and what you
-      earned each month. The plugin does not send them.
+      earned each month. The plugin can send them too: tick "Send my exploration to
+      ED-Finder" in its settings.
     </p>
   </Panel>
 {:else}
@@ -164,6 +165,7 @@
               ? ' and lost everything then.'
               : ', on foot, and kept your scans.'}
           {/if}
+          The plugin does not send deaths: after one, upload that journal.
         </p>
       </div>
     </Panel>
