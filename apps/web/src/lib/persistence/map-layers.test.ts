@@ -13,6 +13,7 @@ const AS_NEW = {
   planned: false,
   been: false,
   buying: true,
+  targets: true,
   bookmarks: false,
   results: true,
   stars: true,

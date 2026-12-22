@@ -38,6 +38,13 @@
     keptStations,
     takeHandedOver,
   } from '$lib/features/haul/kept-stations';
+  import {
+    forgetTargets,
+    keptTargets,
+    TARGETS_ON_MAP,
+    takeTargets,
+  } from '$lib/features/exobiology/kept-targets';
+  import { targetsStart, targetsToSee } from '$lib/galaxy-map/exo-targets';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import { notKnownText } from '$lib/features/build/commanders';
@@ -109,15 +116,18 @@
   // Before anything is asked for: a layer that was left off asks for nothing.
   layerPreferences.hydrate();
   mapPanel.hydrate();
-  // Haul's answer was sent here just now: its layer is on, and open.
+  // What Haul or Exobiology sent here just now: its layer is on, and open.
   const handed = keptStations();
-  if (takeHandedOver() && handed) {
-    if (!layerPreferences.read().value.buying)
-      layerPreferences.set({ ...layerPreferences.read().value, buying: true });
+  if (takeHandedOver() && handed) openOn('buying');
+  const handedTargets = keptTargets();
+  if (takeTargets() && handedTargets) openOn('targets');
+  function openOn(layer: MapLayerId): void {
+    if (!layerPreferences.read().value[layer])
+      layerPreferences.set({ ...layerPreferences.read().value, [layer]: true });
     mapPanel.set({
       ...mapPanel.read().value,
       'group:search': true,
-      'layer:buying': true,
+      [`layer:${layer}`]: true,
     });
   }
   const on = $derived($layerPreferences.value);
@@ -127,10 +137,13 @@
   let typed = $state('');
   // On a phone the panel would cover the map, so there it opens when asked.
   // It also opens when what was asked for is not there, to say so.
+  const askedFor = page.url.searchParams.get('buy');
   let panelOpen = $state(
     !onPhone() ||
-      (page.url.searchParams.has('buy') &&
-        handed?.search !== page.url.searchParams.get('buy')),
+      (askedFor !== null &&
+        (askedFor === TARGETS_ON_MAP
+          ? !handedTargets
+          : handed?.search !== askedFor)),
   );
   let showPanel = $state<HTMLButtonElement>();
   let showLog = $state<HTMLButtonElement>();
@@ -184,8 +197,10 @@
     id: null,
     buy: null,
   };
-  /** The search of Haul's that the address has, when it was opened from one. */
+  /** The search of Haul's that the address has, when it was opened from one;
+   *  or ``TARGETS_ON_MAP``, for the targets from Exobiology. */
   const buy = $derived(page.url.searchParams.get('buy'));
+  const onTargets = $derived(buy === TARGETS_ON_MAP);
   /** Only for the account that asked. */
   const whoAsked = $derived($auth.user?.account_id ?? null);
   const buying = $derived(
@@ -194,17 +209,28 @@
   const haulHref = $derived(
     handed && buying
       ? whereToBuyHref(handed.search, buying.build?.id64)
-      : buy !== null
+      : buy !== null && !onTargets
         ? whereToBuyHref(buy)
         : null,
   );
+  const targets = $derived(
+    handedTargets && handedTargets.account === whoAsked
+      ? handedTargets.shown
+      : null,
+  );
   /** The address has an answer that this tab no longer holds. */
   const buyingGone = $derived(
-    buy !== null && !$auth.loading && (!buying || handed?.search !== buy),
+    buy !== null &&
+      !onTargets &&
+      !$auth.loading &&
+      (!buying || handed?.search !== buy),
   );
+  const targetsGone = $derived(onTargets && !$auth.loading && !targets);
   // Somebody else has signed in: it goes from the tab as well.
   $effect(() => {
     if (handed && whoAsked && whoAsked !== handed.account) forgetStations();
+    if (handedTargets && whoAsked && whoAsked !== handedTargets.account)
+      forgetTargets();
   });
   /** Systems picked on this page: where they are is already known. */
   let met = $state.raw<readonly MapSystem[]>(
@@ -272,6 +298,7 @@
     been: beenHere.here,
     bookmarks,
     buying,
+    targets,
   });
   /** The layers that are on and cannot show anything, or not all they should:
    *  each says why, whatever is folded away. */
@@ -283,6 +310,7 @@
         (none(mapData.colonies) || !myColonies.claimsKnown));
     const says: Record<MapLayerId, boolean> = {
       buying: false,
+      targets: false,
       results: false,
       colonies,
       planned:
@@ -346,6 +374,11 @@
         )
       : null,
   );
+  const targetsAim = $derived<MapAim | null>(
+    targets && on.targets
+      ? aimAtAll(TARGETS_ON_MAP, targetsToSee(targets), onPhone() ? 1.6 : 1)
+      : null,
+  );
   const aim = $derived<MapAim | null>(
     chosen
       ? {
@@ -358,7 +391,9 @@
         ? null
         : !logOpen
           ? buy !== null
-            ? buyingAim
+            ? onTargets
+              ? targetsAim
+              : buyingAim
             : resultsAim
           : flightLog.flown
             ? aimAtAll(
@@ -384,7 +419,9 @@
         : loggedDay
           ? flightAimKey(loggedDay)
           : buy !== null
-            ? handed && `buy ${handed.buying.searchedAt}`
+            ? onTargets
+              ? TARGETS_ON_MAP
+              : handed && `buy ${handed.buying.searchedAt}`
             : (resultsAim?.key ?? null)),
   );
 
@@ -434,6 +471,9 @@
             `Where to buy${buying.build ? ` for ${buying.build.name}` : ''}${stops ? `, ${howMany(stops, 'stop', 'stops')}` : ''}`,
           ]
         : []),
+      ...(targets && on.targets
+        ? [`${targets.lookingFor} near ${targets.start.name}`]
+        : []),
       ...(kept?.systems.length
         ? [
             `${kept.systems.length} ${kept.systems.length === 1 ? 'system' : 'systems'} from Find`,
@@ -446,9 +486,13 @@
   const buyingFrom = $derived(
     buying?.from && on.buying ? placeToBuyAt(buying, buying.from) : null,
   );
+  const targetsFrom = $derived(
+    targets && on.targets ? targetsStart(targets) : null,
+  );
   const measuredFrom = $derived(
     [
       ...(buyingFrom ? [buyingFrom] : []),
+      ...(targetsFrom ? [targetsFrom] : []),
       ...(kept?.anchor && on.results ? [kept.anchor] : []),
       ...(chosen ? [chosen] : []),
       SOL,
@@ -597,6 +641,13 @@
   </Key>
 {/snippet}
 
+{#snippet backToTargets()}
+  <Key kind="main" href={resolve('/exobiology')} data-back-to-targets>
+    {#snippet icon()}<ArrowLeft aria-hidden="true" size={17} />{/snippet}
+    Back to Exobiology
+  </Key>
+{/snippet}
+
 {#snippet back()}
   <Key
     kind="main"
@@ -615,7 +666,13 @@
   <PageHeader
     title="Map"
     {facts}
-    actions={buy !== null && haulHref ? backToBuying : kept ? back : undefined}
+    actions={onTargets
+      ? backToTargets
+      : buy !== null && haulHref
+        ? backToBuying
+        : kept
+          ? back
+          : undefined}
   />
   <div
     class="map-stage"
@@ -690,6 +747,15 @@
                 onclick={() => showAll(handed!.search)}>All stops</button
               >
             {/if}
+            {#if targetsAim}
+              <button
+                type="button"
+                class="quiet-button"
+                data-map-camera="targets"
+                disabled={phase !== 'ready'}
+                onclick={() => showAll(TARGETS_ON_MAP)}>All targets</button
+              >
+            {/if}
             {#if resultsAim}
               <button
                 type="button"
@@ -717,6 +783,14 @@
             The stations from Haul are no longer kept in this tab.
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- whereToBuyHref resolves it -->
             <a href={haulHref}>Open Where to buy</a> and press Show on map again.
+          </p>
+        {/if}
+
+        {#if targetsGone}
+          <p class="layer-status take-care" role="status" data-targets-gone>
+            The targets are no longer kept in this tab.
+            <a href={resolve('/exobiology')}>Open Exobiology</a> and press Show on
+            map again.
           </p>
         {/if}
 

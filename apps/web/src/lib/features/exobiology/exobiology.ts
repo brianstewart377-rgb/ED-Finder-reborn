@@ -111,6 +111,18 @@ export function ago(when: string, now: Date): string {
   return days < 60 ? `${days} days ago` : `in ${month.format(new Date(when))}`;
 }
 
+/** What there is at a stop, for the map: "Planet D 4 and D 6, worth about
+ * 174 M". */
+export function whatIsThere(
+  stop: ExobiologyStop,
+  planets: readonly ExobiologyTarget[],
+): string {
+  const names = planets.map((planet) => shortBody(planet, stop.system.name));
+  return `${names.length === 1 ? 'Planet' : 'Planets'} ${listed(names, 'and')}, ${
+    stop.evidence === 'known' ? 'worth about' : 'if it is there'
+  } ${millions(worthTogether(stop, planets), 0)}`;
+}
+
 function listed(words: readonly string[], joiner: string): string {
   return words.length < 2
     ? words.join('')

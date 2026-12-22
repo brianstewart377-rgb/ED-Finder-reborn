@@ -56,6 +56,13 @@ import {
 } from './my-systems';
 import { noteInShort } from '$lib/features/notes/note-words';
 import {
+  targetNote,
+  targetOnCard,
+  targetsDrawing,
+  targetsPlaces,
+  type TargetsOnMap,
+} from './exo-targets';
+import {
   buyingOnCard,
   howMany,
   stopsOf,
@@ -85,6 +92,8 @@ export type MapData = Readonly<{
   bookmarks: readonly Bookmark[] | null;
   /** Haul's answer to "Where to buy", once it was sent to the map. */
   buying: WhereToBuy | null;
+  /** The Exobiology page's targets, once they were sent to the map. */
+  targets: TargetsOnMap | null;
 }>;
 
 /** The panel's groups, in its order. */
@@ -246,6 +255,29 @@ export const MAP_LAYERS = [
     says: () => '',
     list: () => [],
     tells: ({ buying }, id64) => (buying ? buyingOnCard(buying, id64) : null),
+  },
+  {
+    id: 'targets',
+    name: 'Exobiology targets',
+    group: 'search',
+    about:
+      'The targets you last had on screen in Exobiology. The first ten have their numbers.',
+    startsOn: true,
+    signedInOnly: true,
+    there: ({ targets }) => targets !== null,
+    draw: ({ targets }) => (targets ? targetsDrawing(targets) : null),
+    count: ({ targets }) => number(targets?.targets.length),
+    says: ({ targets }) =>
+      targets
+        ? `${targets.lookingFor} near ${targets.start.name}, ${targets.ordered ? 'in a good order' : 'best first'}`
+        : '',
+    list: ({ targets }) => (targets ? targetsPlaces(targets) : []),
+    notes: {
+      title: 'Your targets',
+      of: ({ targets }, id64) => (targets ? targetNote(targets, id64) : null),
+    },
+    tells: ({ targets }, id64) =>
+      targets ? targetOnCard(targets, id64) : null,
   },
   {
     id: 'results',
