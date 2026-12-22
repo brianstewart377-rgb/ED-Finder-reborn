@@ -29,6 +29,7 @@ export const PERSISTENCE_KEYS = {
   planSchematic: 'ed-finder:plan-schematic:v1',
   exobiology: 'ed-finder:exobiology:v1',
   planStatsWeighting: 'ed-finder:plan-stats-weighting:v1',
+  planFavourites: 'ed-finder:plan-favourites:v1',
   adminToken: SHARED_ADMIN_TOKEN_SESSION_KEY,
 } as const;
 
@@ -54,6 +55,7 @@ export const LOCAL_STORAGE_KEYS = [
   PERSISTENCE_KEYS.planSchematic,
   PERSISTENCE_KEYS.exobiology,
   PERSISTENCE_KEYS.planStatsWeighting,
+  PERSISTENCE_KEYS.planFavourites,
 ] as const;
 
 export const SESSION_STORAGE_KEYS = [PERSISTENCE_KEYS.adminToken] as const;
@@ -1162,6 +1164,24 @@ export const planSchematicCodec = rawStringCodec(
 export const planStatsWeightingCodec = rawStringCodec(
   (value) => value === 'on' || value === 'off',
 );
+/** The systems starred on Plan's opening page, and whether it shows only
+ * those. */
+export interface PlanFavourites {
+  systems: Id64[];
+  only: boolean;
+}
+export const planFavouritesCodec = jsonCodec<PlanFavourites>((value) => {
+  if (!isRecord(value) || !Array.isArray(value.systems)) return null;
+  const systems = new Set<Id64>();
+  for (const id of value.systems) {
+    try {
+      if (typeof id === 'string') systems.add(parseId64(id));
+    } catch {
+      // Not a system's number: the others are kept.
+    }
+  }
+  return { systems: [...systems], only: value.only === true };
+});
 
 function isRecord(value: unknown): value is JsonRecord {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

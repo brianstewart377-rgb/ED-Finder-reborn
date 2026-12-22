@@ -139,7 +139,7 @@ describe('choosing a system', () => {
       await screen.findByRole('heading', { name: 'Colony planner' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Systems you are building in' }),
+      screen.getByRole('heading', { name: 'Your systems' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('combobox', { name: 'System name' }),
@@ -165,7 +165,7 @@ describe('choosing a system', () => {
     renderPage('?choose=1');
     expect(
       await screen.findByRole('heading', {
-        name: 'Systems you are building in',
+        name: 'Your systems',
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'System layout' })).toBeNull();

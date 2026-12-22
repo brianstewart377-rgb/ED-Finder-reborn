@@ -1,0 +1,174 @@
+// Plan's opening page: one card for each system the member is colonising,
+// made from the construction sites Haul knows of and the plans kept in this
+// browser, joined by the system's number.
+import type { HaulSite } from '$lib/api/client';
+import type { Id64 } from '$lib/domain/id64';
+import type {
+  ColonyProjectRecord,
+  PlanFavourites,
+} from '$lib/persistence/storage';
+import {
+  planStep,
+  sitesBySystem,
+  sitesIn,
+  statusToSet,
+  type JoinedSites,
+} from './haul-sites';
+import {
+  findPlannerProject,
+  recordToPlanner,
+  type PlannerModel,
+} from './model';
+
+export interface SiteCounts {
+  complete: number;
+  building: number;
+  planned: number;
+  failed: number;
+}
+
+export interface SystemOverview {
+  id64: string;
+  /** Null when neither Haul nor the plan has a name for it. */
+  name: string | null;
+  /** The plan kept in this browser, with its steps moved on as opening it
+   * would move them; null when there is none. */
+  plan: PlannerModel | null;
+  counts: SiteCounts;
+  /** Real sites that are no step of the plan: its points leave them out. */
+  notInPlan: number;
+  /** The newest of the sites' readings and the plan's last change. */
+  changedAt: string | null;
+}
+
+function hasPlannerSites(project: ColonyProjectRecord): boolean {
+  return (
+    !project.archived_at &&
+    project.build_plan_placements.some(
+      (placement) => placement.schema === 'cpe_site_v1',
+    )
+  );
+}
+
+function savedName(project: ColonyProjectRecord | undefined): string | null {
+  const name = project?.system_name;
+  return typeof name === 'string' && name && !/^System \d+$/.test(name)
+    ? name
+    : null;
+}
+
+function timeOf(value: unknown): number {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN;
+  return Number.isNaN(time) ? -Infinity : time;
+}
+
+/** One entry for each system, the most recently changed first. ``follow`` is
+ * the member's own choice, on a plan's page, that a plan moves on by itself
+ * with the game: the counts then say what the plan will when it is opened. */
+export function systemOverviews(
+  projects: Record<string, ColonyProjectRecord>,
+  haulSites: readonly HaulSite[],
+  joined: JoinedSites = {},
+  follow = true,
+): SystemOverview[] {
+  const inHaul = new Map(
+    sitesBySystem(haulSites).map((system) => [system.system_id64, system]),
+  );
+  const ids = new Set<string>([
+    ...inHaul.keys(),
+    ...Object.values(projects)
+      .filter(hasPlannerSites)
+      .map((project) => project.system_id64),
+  ]);
+  return [...ids]
+    .map((id64): SystemOverview => {
+      const sites = sitesIn(haulSites, id64);
+      const project = findPlannerProject(projects, id64);
+      const kept =
+        project && hasPlannerSites(project) ? recordToPlanner(project) : null;
+      const counts = { complete: 0, building: 0, planned: 0, failed: 0 };
+      const steps = kept ? kept.sites.map((site) => ({ ...site })) : [];
+      const taken = new Set<number>();
+      let notInPlan = 0;
+      for (const site of sites) {
+        if (site.state === 'failed') counts.failed += 1;
+        const step = planStep(site, steps, joined);
+        // Two real sites of one name are two sites, not one step twice.
+        if (step !== null && !taken.has(step)) {
+          taken.add(step);
+          const next = statusToSet(steps[step].status, site.state);
+          if (follow && next) steps[step].status = next;
+        } else if (site.state !== 'failed') {
+          counts[site.state] += 1;
+          if (kept) notInPlan += 1;
+        }
+      }
+      for (const step of steps)
+        if (step.status !== 'demolished') counts[step.status] += 1;
+      const newest = [
+        ...sites.map((site) => site.read_at),
+        kept ? project?.updated_at : null,
+      ].reduce<unknown>(
+        (best, at) => (timeOf(at) > timeOf(best) ? at : best),
+        null,
+      );
+      return {
+        id64,
+        name: inHaul.get(id64)?.system_name || savedName(project),
+        plan: kept && { ...kept, sites: steps },
+        counts,
+        notInPlan,
+        changedAt: typeof newest === 'string' ? newest : null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        // Two with no date are equal; -Infinity less itself is no number.
+        (timeOf(b.changedAt) === timeOf(a.changedAt)
+          ? 0
+          : timeOf(b.changedAt) - timeOf(a.changedAt)) ||
+        systemLabel(a).localeCompare(systemLabel(b)),
+    );
+}
+
+export function systemLabel(system: SystemOverview): string {
+  return system.name ?? `System ${system.id64}`;
+}
+
+/** The favourites first, each part in the order it came in; with "Favourites
+ * only" on, nothing else. */
+export function favouritesFirst(
+  systems: readonly SystemOverview[],
+  favourites: PlanFavourites,
+): SystemOverview[] {
+  const starred = new Set<string>(favourites.systems);
+  return [
+    ...systems.filter((system) => starred.has(system.id64)),
+    ...(favourites.only
+      ? []
+      : systems.filter((system) => !starred.has(system.id64))),
+  ];
+}
+
+export function toggleFavourite(
+  favourites: PlanFavourites,
+  id64: string,
+): PlanFavourites {
+  const systems = favourites.systems.filter((id) => id !== id64);
+  return {
+    ...favourites,
+    systems:
+      systems.length === favourites.systems.length
+        ? [...systems, id64 as Id64]
+        : systems,
+  };
+}
+
+/** Every count of the systems shown, added up. */
+export function totalCounts(systems: readonly SystemOverview[]): SiteCounts {
+  const total = { complete: 0, building: 0, planned: 0, failed: 0 };
+  for (const { counts } of systems)
+    for (const key of ['complete', 'building', 'planned', 'failed'] as const)
+      total[key] += counts[key];
+  return total;
+}

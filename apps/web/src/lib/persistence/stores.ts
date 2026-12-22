@@ -6,6 +6,7 @@ import {
   createPersistedStore,
   densityCodec,
   planChartsCodec,
+  planFavouritesCodec,
   planHideEmptyBodiesCodec,
   planSchematicCodec,
   planStatsWeightingCodec,
@@ -30,6 +31,7 @@ import {
   type FcState,
   type MyWorkCollection,
   type PinnedEntry,
+  type PlanFavourites,
 } from './storage';
 import type { Id64 } from '../domain/id64';
 
@@ -187,6 +189,14 @@ export const planStatsWeighting = createPersistedStore({
   key: PERSISTENCE_KEYS.planStatsWeighting,
   initial: () => 'on',
   codec: planStatsWeightingCodec,
+  crossTab: CROSS_TAB,
+});
+/**
+/** The systems starred on Plan's opening page, and its "Favourites only". */
+export const planFavourites = createPersistedStore<PlanFavourites>({
+  key: PERSISTENCE_KEYS.planFavourites,
+  initial: () => ({ systems: [], only: false }),
+  codec: planFavouritesCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({
