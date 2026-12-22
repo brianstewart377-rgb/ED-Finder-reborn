@@ -566,12 +566,12 @@ describe('What a visitor does', () => {
     visit(`/plan?system=${LP_634_1}`);
 
     cy.contains('h1', 'LP 634-1');
-    // One command bar under the title: Build order, Now / After the plan
+    // One command bar under the title: Build order, Built so far / Whole plan built
     // and the other side panels, then, at its end, what can be done with the plan.
     cy.get('.plan-header-actions').within(() => {
       cy.contains('button', 'Review & export');
       cy.contains('summary', 'More');
-      cy.contains('button', 'Now').should('not.exist');
+      cy.contains('button', 'Built so far').should('not.exist');
     });
     // The More menu starts shut, opens on a click and shuts on a second one.
     // Cypress counts the choices of a shut <details> as visible, because the
@@ -626,14 +626,14 @@ describe('What a visitor does', () => {
       cy.contains('button', 'Import from Raven');
       cy.contains('button', 'Import a Raven file');
     });
-    // Now / After the plan is in the command bar, which changes the whole
+    // Built so far / Whole plan built is in the command bar, which changes the whole
     // page; the Summary says which it shows.
     cy.get('[data-plan-command-bar]').contains(
       '[role=group]',
-      'After the plan',
+      'Whole plan built',
     );
     cy.get('[data-plan-summary]').within(() => {
-      cy.get('[data-summary-view]').should('have.text', 'After the plan');
+      cy.get('[data-summary-view]').should('have.text', 'Whole plan built');
       cy.contains("Add a Primary Port to see this plan's construction points.");
     });
     // Every body of the system, with its slot counts and marks.
@@ -1808,7 +1808,7 @@ describe('What a member does on the Plan page', () => {
         );
       // The two finished builds, in full; the one being built, what it
       // costs, and the Tier 3 point it earns when finished, which the total
-      // after the plan counts already: each column adds up to the total.
+      // with the whole plan built counts already: each column adds up to the total.
       expect(cells).to.deep.equal([
         ['0', '+1', '0', '1'],
         ['+1', '0', '1', '1'],
@@ -1822,7 +1822,9 @@ describe('What a member does on the Plan page', () => {
         cy.get('[data-step-later]').should('have.text', '+1 T3 when finished');
       });
     cy.get('[data-testid=build-order-total]').should(($total) =>
-      expect(wordsOf($total)).to.equal('Total after the plan: T2 0 · T3 2'),
+      expect(wordsOf($total)).to.equal(
+        'Total with the whole plan built: T2 0 · T3 2',
+      ),
     );
 
     // On a phone: the body's card is a side panel over the page, the strip

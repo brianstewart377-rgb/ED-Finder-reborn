@@ -306,7 +306,7 @@ describe('build order points columns', () => {
   it('ends with the totals after the plan', async () => {
     const { container, rerender } = renderReal();
     expect(screen.getByTestId('build-order-total')).toHaveTextContent(
-      /^Total after the plan: T2 5 · T3 6$/,
+      /^Total with the whole plan built: T2 5 · T3 6$/,
     );
     expect(
       container.querySelector('[data-testid="build-order-total"] .negative'),
@@ -323,7 +323,7 @@ describe('a step being built', () => {
     const { container } = renderReal();
     // site-13, a Security Station being built: it has cost its Tier 2
     // point, and earns its Tier 3 point once finished (the catalogue's).
-    // The plan check counts that point in "After the plan" but not on the
+    // The plan check counts that point in "Whole plan built" but not on the
     // step, so its running totals stay as they are.
     expect(shownPoints('site-13')).toEqual(['−1', '+1', '−4', '6']);
     expect(tierCell('site-13', 3).querySelector('.later')).toHaveTextContent(
@@ -332,10 +332,10 @@ describe('a step being built', () => {
     expect(tierCell('site-13', 2).querySelector('.later')).toBeNull();
     expect(tierCell('site-13', 3)).toHaveAttribute(
       'title',
-      '+1 T3 when finished: counted in the total after the plan',
+      '+1 T3 when finished: counted in the total with the whole plan built',
     );
     expect(tierCell('site-13', 3)).toHaveTextContent(
-      'Earns 1 Tier 3 point when finished, counted in the total after the plan.',
+      'Earns 1 Tier 3 point when finished, counted in the total with the whole plan built.',
     );
     expect(row('site-13').querySelector('[data-step-later]')).toHaveTextContent(
       /^\+1 T3 when finished$/,

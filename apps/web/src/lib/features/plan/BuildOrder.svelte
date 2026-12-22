@@ -222,7 +222,7 @@
   /**
    * What the step itself costs (−) and earns (+), as the order panel shows
    * it. What a step being built will earn once finished is a part of its
-   * own, shown muted: the plan counts it in the total after the plan.
+   * own, shown muted: the total with the whole plan built counts it.
    */
   function pointsShown(
     step: PlanStepV1,
@@ -262,7 +262,7 @@
               ? ''
               : `No Tier ${tier} points.`;
     return coming
-      ? `${said} Earns ${points(coming, tier)} when finished, counted in the total after the plan.`.trim()
+      ? `${said} Earns ${points(coming, tier)} when finished, counted in the total with the whole plan built.`.trim()
       : said;
   }
   /**
@@ -315,7 +315,7 @@
       short === null ? null : needsMorePoints(short, tier),
       raised(step, facility, tier) ? raisedSaid(step) : null,
       later(step, facility, tier) > 0
-        ? `+${later(step, facility, tier)} T${tier} when finished: counted in the total after the plan`
+        ? `+${later(step, facility, tier)} T${tier} when finished: counted in the total with the whole plan built`
         : null,
     ].filter(Boolean);
     return said.length ? said.join('. ') : undefined;
@@ -877,7 +877,7 @@
   {#if evaluation && model.sites.length}
     <p class="build-order-total" class:stale data-testid="build-order-total">
       <span
-        >Total after the plan: <span
+        >Total with the whole plan built: <span
           class:negative={evaluation.after_plan.t2 < 0}
           >T2 {signed(evaluation.after_plan.t2)}</span
         >

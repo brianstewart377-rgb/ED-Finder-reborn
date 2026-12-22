@@ -1,7 +1,7 @@
 // The Plan page's one command bar, on a real system with its real plan, the
 // check's real answer for it, and the member's real construction sites (EDDI's
 // lists, put in this system): what is in the bar and in what order, that it
-// stays at the top, Now / After the plan driving the whole page, what folds
+// stays at the top, Built so far / Whole plan built driving the whole page, what folds
 // into More where the bar is short of room, and the side panels and Review &
 // export opening a step's card rather than switching to Build order. Each
 // fixture's `source` says how it was made.
@@ -239,12 +239,12 @@ describe('at a desk', () => {
         document.querySelector('header.plan-header')!.nextElementSibling,
       ).toBe(bar());
       expect(bar()).toHaveAccessibleName('Plan commands');
-      // Build order, Now / After the plan, the other side panels, then
+      // Build order, Built so far / Whole plan built, the other side panels, then
       // what to do with the plan.
       const names = [
         'Build order (50) · 6 blocked',
-        'Now',
-        'After the plan',
+        'Built so far',
+        'Whole plan built',
         'Your sites (2)',
         'Port economies',
         'Cargo to haul',
@@ -261,7 +261,9 @@ describe('at a desk', () => {
       );
       const parts = within(bar());
       expect(parts.queryByRole('tab')).toBeNull();
-      expect(parts.getByRole('group', { name: 'Points shown' })).toBeVisible();
+      expect(
+        parts.getByRole('group', { name: 'Builds counted' }),
+      ).toBeVisible();
       expect(parts.getByRole('group', { name: 'Side panels' })).toBeVisible();
       // The Summary is beside the plan: no Summary in short in the bar, and
       // the bar has no second copy of any command in More.
@@ -269,7 +271,9 @@ describe('at a desk', () => {
       expect(
         within(more()).queryByRole('button', { name: 'Port economies' }),
       ).toBeNull();
-      expect(within(more()).queryByRole('button', { name: 'Now' })).toBeNull();
+      expect(
+        within(more()).queryByRole('button', { name: 'Built so far' }),
+      ).toBeNull();
       expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(5);
     },
     HEAVY,
@@ -304,15 +308,24 @@ describe('at a desk', () => {
   );
 
   it(
-    'shows the whole page Now or After the plan from the bar: the title row, the Summary and the body list',
+    'shows the whole page Built so far or Whole plan built from the bar: the title row, the Summary and the body list',
     async () => {
       windowWidth(1568);
       await open();
-      const choice = within(bar()).getByRole('group', { name: 'Points shown' });
-      const now = within(choice).getByRole('button', { name: 'Now' });
-      const after = within(choice).getByRole('button', {
-        name: 'After the plan',
+      const choice = within(bar()).getByRole('group', {
+        name: 'Builds counted',
       });
+      const now = within(choice).getByRole('button', { name: 'Built so far' });
+      const after = within(choice).getByRole('button', {
+        name: 'Whole plan built',
+      });
+      // Each says which builds it counts, and the choice is named "Show:".
+      expect(choice).toHaveTextContent(/^Show:/u);
+      expect(now).toHaveAttribute('title', 'Counts finished builds only');
+      expect(after).toHaveAttribute(
+        'title',
+        'Counts finished, being built and planned builds',
+      );
       const label = () =>
         summary()!.querySelector('[data-summary-view]')!.textContent;
       const points = () =>
@@ -324,12 +337,12 @@ describe('at a desk', () => {
           ),
         ].map((chart) => chart.getAttribute('aria-label')!);
       expect(after).toHaveAttribute('aria-pressed', 'true');
-      expect(label()).toBe('After the plan');
+      expect(label()).toBe('Whole plan built');
       expect(points()).toMatch(/T3\s+\+6/u);
       expect(charts().length).toBeGreaterThan(0);
       expect(
         charts().every((chart) =>
-          chart.startsWith('Economies after the plan:'),
+          chart.startsWith('Economies with the whole plan built:'),
         ),
       ).toBe(true);
 
@@ -337,13 +350,13 @@ describe('at a desk', () => {
       expect(now).toHaveAttribute('aria-pressed', 'true');
       expect(after).toHaveAttribute('aria-pressed', 'false');
       // The real plan is 12 Tier 3 points short now.
-      expect(label()).toBe('Now');
+      expect(label()).toBe('Built so far');
       expect(points()).toMatch(/T3\s+\u221212/u);
       expect(document.querySelector('[data-plan-balance="3"]')).toHaveClass(
         'short',
       );
       expect(
-        charts().every((chart) => chart.startsWith('Economies now:')),
+        charts().every((chart) => chart.startsWith('Economies built so far:')),
       ).toBe(true);
 
       // A card opened now shows the same view.
@@ -352,10 +365,10 @@ describe('at a desk', () => {
       );
       const economy = () =>
         within(siteCard()!).getByRole('heading', { name: /^Economy · / });
-      expect(economy()).toHaveTextContent('Economy · Now');
+      expect(economy()).toHaveTextContent('Economy · Built so far');
       await fireEvent.click(after);
-      expect(economy()).toHaveTextContent('Economy · After the plan');
-      expect(label()).toBe('After the plan');
+      expect(economy()).toHaveTextContent('Economy · Whole plan built');
+      expect(label()).toBe('Whole plan built');
       expect(points()).toMatch(/T3\s+\+6/u);
     },
     HEAVY,
@@ -444,7 +457,7 @@ describe('where the bar is short of room', () => {
       ).toHaveLength(1);
       const names = [
         /^Build order \(50\)/,
-        /^Summary\s*Points after the plan:.*T2 \+5.*T3 \+6.*6 blocked.*Needs attention: 6/u,
+        /^Summary\s*Points with the whole plan built:.*T2 \+5.*T3 \+6.*6 blocked.*Needs attention: 6/u,
         'Undo',
         'Redo',
         'More plan actions',
@@ -470,7 +483,7 @@ describe('where the bar is short of room', () => {
         );
       }
 
-      // More holds Review & export, Now / After the plan and the side
+      // More holds Review & export, Built so far / Whole plan built and the side
       // panels first, then its own choices.
       const menu = await openMore();
       const choices = [
@@ -480,8 +493,8 @@ describe('where the bar is short of room', () => {
       ];
       const expected = [
         'Review & export',
-        'Now',
-        'After the plan',
+        'Built so far',
+        'Whole plan built',
         'Your sites (2)',
         'Port economies',
         'Cargo to haul',
@@ -496,7 +509,7 @@ describe('where the bar is short of room', () => {
         expect(choices[index]).toHaveAccessibleName(name),
       );
       expect(
-        within(menu).getByRole('group', { name: 'Points shown' }),
+        within(menu).getByRole('group', { name: 'Builds counted' }),
       ).toBeVisible();
       expect(
         within(menu).getByRole('group', { name: 'Side panels' }),
@@ -506,7 +519,7 @@ describe('where the bar is short of room', () => {
   );
 
   it(
-    'at 1024 px keeps Review & export in the bar, and puts the side panels and Now / After the plan in More',
+    'at 1024 px keeps Review & export in the bar, and puts the side panels and Built so far / Whole plan built in More',
     async () => {
       windowWidth(1024);
       await open();
@@ -523,7 +536,9 @@ describe('where the bar is short of room', () => {
       expect(
         within(menu).getByRole('button', { name: 'Cargo to haul' }),
       ).toBeVisible();
-      expect(within(menu).getByRole('button', { name: 'Now' })).toBeVisible();
+      expect(
+        within(menu).getByRole('button', { name: 'Built so far' }),
+      ).toBeVisible();
     },
     HEAVY,
   );
@@ -554,7 +569,7 @@ describe('where the bar is short of room', () => {
       windowWidth(390);
       await open();
       const menu = await openMore();
-      const now = within(menu).getByRole('button', { name: 'Now' });
+      const now = within(menu).getByRole('button', { name: 'Built so far' });
       now.focus();
       await fireEvent.click(now);
       expect(menu.open).toBe(false);
@@ -562,12 +577,12 @@ describe('where the bar is short of room', () => {
       const strip = bar().querySelector<HTMLElement>(
         '[data-plan-summary-strip]',
       )!;
-      expect(strip).toHaveTextContent('Points now:');
+      expect(strip).toHaveTextContent('Points built so far:');
       expect(strip.querySelector('[data-plan-strip-balance="3"]')).toHaveClass(
         'short',
       );
       expect(summary()!.querySelector('[data-summary-view]')).toHaveTextContent(
-        'Now',
+        'Built so far',
       );
     },
     HEAVY,
@@ -613,7 +628,9 @@ describe('where the bar is short of room', () => {
       expect(more().querySelector('#plan-tool-economies')).not.toBeNull();
       expect(document.querySelectorAll('#plan-tool-economies')).toHaveLength(1);
       expect(
-        document.querySelectorAll('[role="group"][aria-label="Points shown"]'),
+        document.querySelectorAll(
+          '[role="group"][aria-label="Builds counted"]',
+        ),
       ).toHaveLength(1);
       await width.resize(1568);
       expect(more().querySelector('#plan-tool-economies')).toBeNull();

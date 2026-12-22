@@ -314,7 +314,7 @@ describe('Why, for a step of a real plan', () => {
     expect(screen.queryByText(/Counted/)).toBeNull();
     expect(screen.getByRole('row', { name: 'Earns 0 0' })).toBeInTheDocument();
     expect(document.querySelector('[data-why-later]')).toHaveTextContent(
-      'It earns +1 T3 when finished. “After the plan” counts these points already; this table does not yet.',
+      'It earns +1 T3 when finished. “Whole plan built” counts these points already; this table does not yet.',
     );
   });
 

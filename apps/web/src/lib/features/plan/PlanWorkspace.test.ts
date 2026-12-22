@@ -1260,19 +1260,21 @@ describe('Review and DRAFT export', () => {
     expect(primary).toHaveLength(1);
     expect(primary[0]).toHaveAccessibleName('Review & export');
     // The actions at the end of the command bar are actions only; Now /
-    // After the plan is earlier in the bar, beside the two views, and the
+    // Whole plan built is earlier in the bar, beside the two views, and the
     // Summary only says which it shows.
     const actions = document.querySelector('.plan-header-actions')!;
     expect(
-      within(actions as HTMLElement).queryByRole('button', { name: 'Now' }),
+      within(actions as HTMLElement).queryByRole('button', {
+        name: 'Built so far',
+      }),
     ).toBeNull();
     const bar = document.querySelector<HTMLElement>('[data-plan-command-bar]')!;
     expect(
-      within(bar).getByRole('group', { name: 'Points shown' }),
+      within(bar).getByRole('group', { name: 'Builds counted' }),
     ).toBeVisible();
     const summary = document.querySelector<HTMLElement>('[data-plan-summary]')!;
     expect(
-      within(summary).queryByRole('group', { name: 'Points shown' }),
+      within(summary).queryByRole('group', { name: 'Builds counted' }),
     ).toBeNull();
   });
 

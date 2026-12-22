@@ -472,9 +472,9 @@ describe('what the step costs and gives', () => {
     );
   });
 
-  it('shows what a step being built earns when finished, and says it is counted in After the plan', () => {
+  it('shows what a step being built earns when finished, and says it is counted in Whole plan built', () => {
     // site-13, a Security Station being built: the check gives it no points
-    // of its own yet, and counts its Tier 3 point in "After the plan".
+    // of its own yet, and counts its Tier 3 point in "Whole plan built".
     show('site-13');
     const points = within(card()).getByRole('region', {
       name: 'Construction points',
@@ -486,7 +486,7 @@ describe('what the step costs and gives', () => {
       'site-card-later',
     );
     expect(points.querySelector('[data-plan-site-later]')).toHaveTextContent(
-      'It earns these when it is finished. They are already counted in “After the plan”, but not yet in “After this step”.',
+      'It earns these when it is finished. They are already counted in “Whole plan built”, but not yet in “After this step”.',
     );
     expect(
       within(points).getByText('After this step').nextElementSibling,
@@ -537,10 +537,10 @@ describe('a port’s economy and market links', () => {
   it('shows the economies and counts the links from the economy items', async () => {
     const { oneconomywhy } = show('site-04');
     const economy = within(card()).getByRole('region', {
-      name: 'Economy · After the plan',
+      name: 'Economy · Whole plan built',
     });
     expect(
-      within(economy).getByRole('group', { name: 'After the plan' }),
+      within(economy).getByRole('group', { name: 'Whole plan built' }),
     ).toBeVisible();
     const table = within(economy).getByRole('table', { name: 'Market links' });
     const rows = within(table)
@@ -568,7 +568,9 @@ describe('a port’s economy and market links', () => {
         .map((b) => b.textContent),
     ).toEqual(['Commercial (step 27)']);
     await fireEvent.click(
-      within(economy).getByRole('button', { name: /^After the plan: Tourism/ }),
+      within(economy).getByRole('button', {
+        name: /^Whole plan built: Tourism/,
+      }),
     );
     expect(oneconomywhy).toHaveBeenCalledWith(
       expect.objectContaining({ siteId: 'site-04', economyName: 'Tourism' }),
@@ -598,9 +600,11 @@ describe('a port’s economy and market links', () => {
   it('follows the Summary’s Now view', () => {
     show('site-04', { view: 'now' });
     const economy = within(card()).getByRole('region', {
-      name: 'Economy · Now',
+      name: 'Economy · Built so far',
     });
-    expect(within(economy).getByRole('group', { name: 'Now' })).toBeVisible();
+    expect(
+      within(economy).getByRole('group', { name: 'Built so far' }),
+    ).toBeVisible();
     // Before the plan, the converted port next to it is not finished: no
     // strong links yet.
     expect(
@@ -618,7 +622,7 @@ describe('what a facility feeds', () => {
   it('names the port it sends a strong link to, and counts the weak ones', async () => {
     show('site-49');
     const links = within(card()).getByRole('region', {
-      name: 'Market links · After the plan',
+      name: 'Market links · Whole plan built',
     });
     const feeds = within(links).getByRole('list', {
       name: 'Sends a strong link to:',

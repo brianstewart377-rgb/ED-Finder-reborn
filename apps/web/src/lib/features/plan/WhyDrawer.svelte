@@ -229,8 +229,8 @@
       </table>
       {#if finished}
         <p class:stale data-why-later>
-          It earns {whenFinishedWords(finished)}. “After the plan” counts these
-          points already; this table does not yet.
+          It earns {whenFinishedWords(finished)}. “Whole plan built” counts
+          these points already; this table does not yet.
         </p>
       {/if}
       {#if step.counted_port_number !== null}

@@ -67,9 +67,9 @@ export function economyTotal(economies: EconomyV1[]): number {
 }
 
 /**
- * How an economy changes with the plan, in a few words: "Up 30 after the
- * plan" beside its Now figure, "Up 30 from now" beside its figure after the
- * plan (the figures are per cent, so 40% to 70% is up 30). Nothing for a
+ * How an economy changes with the plan, in a few words: "Up 30 with
+ * the whole plan built" beside its Built so far figure, "Up 30 from what is
+ * built so far" beside its Whole plan built figure (the figures are per cent, so 40% to 70% is up 30). Nothing for a
  * change of 5 or less.
  */
 export function economyChange(
@@ -80,13 +80,13 @@ export function economyChange(
 ): string | null {
   const before = now.find((economy) => economy.name === name);
   const next = after.find((economy) => economy.name === name);
-  if (!before && next) return 'Appears after the plan';
-  if (before && !next) return 'Disappears after the plan';
+  if (!before && next) return 'Appears with the whole plan built';
+  if (before && !next) return 'Disappears with the whole plan built';
   if (!before || !next) return null;
   const change = (next.strength - before.strength) * 100;
   // Ignore only floating point noise at the documented strict threshold.
   if (Math.abs(change) <= ECONOMY_CHANGE_THRESHOLD + 1e-9) return null;
-  return `${change > 0 ? 'Up' : 'Down'} ${numberFormat.format(Math.abs(change))} ${view === 'now' ? 'after the plan' : 'from now'}`;
+  return `${change > 0 ? 'Up' : 'Down'} ${numberFormat.format(Math.abs(change))} ${view === 'now' ? 'with the whole plan built' : 'from what is built so far'}`;
 }
 
 export function economyRuleIds(

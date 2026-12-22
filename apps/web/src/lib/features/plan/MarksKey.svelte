@@ -210,8 +210,9 @@
         >
       </dt>
       <dd>
-        A build's economy: for a port, its strongest economy (Now or After the
-        plan, as the Summary shows); for a facility, the economy it gives out.
+        A build's economy: for a port, its strongest economy (Built so far or
+        Whole plan built, as the Summary shows); for a facility, the economy it
+        gives out.
         <ul class="key-colours" aria-label="Economy colours">
           {#each colours as { colour, names } (colour)}
             <li>

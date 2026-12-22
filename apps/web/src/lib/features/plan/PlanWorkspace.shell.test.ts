@@ -297,7 +297,7 @@ describe('More on a short screen', () => {
         const choices = [
           ...panel.querySelectorAll<HTMLElement>('button, a'),
         ].filter((choice) => !(choice as HTMLButtonElement).disabled);
-        // From Now and After the plan to the last link: Open on EDSM
+        // From Built so far and Whole plan built to the last link: Open on EDSM
         // (Abandon plan is switched off: the Primary Port is finished).
         expect(choices.length).toBeGreaterThan(12);
         expect(choices.at(-1)).toHaveAccessibleName(
@@ -430,7 +430,7 @@ describe('one count of what needs attention', () => {
         '.plan-aside [data-plan-summary-strip]',
       )!;
       expect(words(strip)).toBe(
-        'Summary Points after the plan: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
+        'Summary Points with the whole plan built: T2 +5 T3 +6, 6 blocked, Needs attention: 6›',
       );
       await fireEvent.click(strip);
       expect(
@@ -456,7 +456,7 @@ describe('one count of what needs attention', () => {
   );
 
   it(
-    'counts the line about the points short as one more, Now',
+    'counts the line about the points short as one more, in Built so far',
     async () => {
       windowWidth(1024);
       await open();
@@ -465,7 +465,9 @@ describe('one count of what needs attention', () => {
       )!;
       expect(strip).toHaveTextContent('Needs attention: 6');
       const menu = await openMore();
-      await fireEvent.click(within(menu).getByRole('button', { name: 'Now' }));
+      await fireEvent.click(
+        within(menu).getByRole('button', { name: 'Built so far' }),
+      );
       // Now the system is also 12 Tier 3 points short: one line more.
       expect(strip).toHaveTextContent('Needs attention: 7');
       await fireEvent.click(strip);

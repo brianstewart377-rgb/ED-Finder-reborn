@@ -117,7 +117,7 @@
     systemName: string;
     evaluation: PlanEvaluationV1 | null;
     stale: boolean;
-    /** Now or After the plan, as the Summary shows it. */
+    /** Built so far or Whole plan built, as the Summary shows it. */
     view: 'now' | 'after_plan';
     /** Off inside a side panel, which has a Close button of its own. */
     closeButton?: boolean;
@@ -297,7 +297,7 @@
     view === 'now' ? PLAN_WORDS.now : PLAN_WORDS.afterThePlan,
   );
   const TIERS: readonly Tier[] = [2, 3];
-  /** What a step being built will earn once finished: "After the plan"
+  /** What a step being built will earn once finished: "Whole plan built"
    * counts it already, the step's own figures not yet. */
   const finished = $derived(step ? earnsWhenFinished(step, facility) : null);
   /** The tiers this step is short of, each with how many points. */
@@ -707,7 +707,7 @@
         </dl>
         {#if finished}<p class="plan-muted" data-plan-site-later>
             It earns these when it is finished. They are already counted in
-            “After the plan”, but not yet in “After this step”.
+            “Whole plan built”, but not yet in “After this step”.
           </p>{/if}
         {#if !restatesStatus(site.status, step.result)}<p
             class="site-card-result"
@@ -775,7 +775,7 @@
           {/if}
         {/if}
         {#if blocked}<p class="plan-muted" class:stale data-plan-site-blocked>
-            Its figures still count in “After the plan” while this step is
+            Its figures still count in “Whole plan built” while this step is
             blocked, as its economy does. Its construction points do not.
           </p>{/if}
         {#if unlocks.length}

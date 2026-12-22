@@ -85,7 +85,7 @@
     /** The site whose card is open; its tile shows it is chosen. */
     selectedSite?: string | null;
     stale: boolean;
-    /** The Summary's Now / After the plan: the economies follow it. */
+    /** The Summary's Built so far / Whole plan built: the economies follow it. */
     view?: 'now' | 'after_plan';
     hidden?: boolean;
     onselectbody: (ref: string) => void;
@@ -240,7 +240,9 @@
       ).map((port) => [port.site_id, port]),
     ),
   );
-  const viewWords = $derived(view === 'now' ? 'now' : 'after the plan');
+  const viewWords = $derived(
+    view === 'now' ? 'built so far' : 'with the whole plan built',
+  );
   /** The colour square on a site's line: a port's strongest economy, or
    * the economy a facility gives out. None when there is none. */
   function siteEconomy(
