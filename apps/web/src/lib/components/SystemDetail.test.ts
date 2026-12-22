@@ -436,7 +436,10 @@ describe('shared system detail', () => {
     // placeholder rows remain.
     const overview = screen.getByRole('tabpanel', { name: 'Overview' });
     expect(overview.children[0]).toHaveAttribute('data-system-glance');
-    expect(overview.children[1]).toHaveClass('system-economies');
+    // Then the economies. What stands at the side is a column of its own.
+    const [, side, next] = overview.children;
+    expect(side).toHaveClass('beside');
+    expect(next).toHaveClass('system-economies');
     expect(overview).not.toHaveTextContent('Not integrated yet');
     expect(
       screen.queryByText('Development fit', { selector: 'dt' }),
