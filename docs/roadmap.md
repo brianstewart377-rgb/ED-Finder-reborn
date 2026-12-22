@@ -886,6 +886,10 @@ Raven's code, catalogue or numbers.
   it" is on a build's card only, as Raven has it, and no longer on the rows.
   The two views are called "Built so far" and "Whole plan built" (they were
   "Now" and "After the plan"; older entries here use the old names).
+- Named copies (22 December), like Raven's "Save a named copy": the More menu
+  saves the plan under a name and opens, renames or deletes a copy, up to 20 a
+  system. Opening one asks first and is one Undo. A finished Primary Port stays
+  finished. Copies are kept in this browser only, as the plan is.
 - System stats in the Summary (21 December): see step P4 below.
 - The card beside the Summary, and one way to go to a site (21 December, from
   the same look over the page). On a screen 1,400 px or wider an open site
