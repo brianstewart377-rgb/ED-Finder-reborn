@@ -4,6 +4,8 @@ It sends the journal events ED-Finder's Haul page uses to the member's
 ED-Finder account, and shows the construction site you are docked at in
 EDMC's main window: how far along it is, what it still needs, as the game
 itself writes it, and how many trips that is in the ship you are flying.
+It also says, of each planet you scan that has an atmosphere and can be landed
+on, whether anyone has walked there, from the game's own line for the scan.
 The main window also has "Send past journals", which sends what is already
 on this PC, and "Open Haul page".
 
@@ -181,6 +183,119 @@ def site_summary(depot: dict, site_name: Optional[str] = None, top: int = 3,
         first += ", %s %s in this ship" % ("{:,}".format(trips), "trip" if trips == 1 else "trips")
     second = " · ".join("%s %s" % (label, "{:,}".format(left)) for left, label in goods[:top])
     return first, second
+
+
+# -- what is shown about the planets scanned -------------------------------------------
+
+BIOLOGICAL = "$SAA_SignalType_Biological;"
+# The game counts a body's signals when the system is scanned, and again when
+# its surface is mapped.
+COUNTED = ("FSSBodySignals", "SAASignalsFound")
+ARRIVED = ("FSDJump", "CarrierJump", "Location")
+PLANETS_SHOWN = 4
+
+
+class Planet:
+    """What the game has said, in this system, of one body."""
+
+    def __init__(self) -> None:
+        self.name = ""
+        # Whether anyone has walked there. None: the game has not said.
+        self.walked: Optional[bool] = None
+        # Its biological signals. None: they have not been counted.
+        self.life: Optional[int] = None
+        # Its place among the scans: a later one is higher.
+        self.scanned = 0
+
+    def worth(self) -> int:
+        """How much it is worth showing, lowest first: life where nobody has
+        walked, then life not counted, then the same where someone has."""
+        if self.life == 0:
+            return 4
+        return (2 if self.walked else 0) + (1 if self.life is None else 0)
+
+    def line(self) -> str:
+        text = "%s: %s" % (self.name, "already walked on" if self.walked else "nobody has walked here")
+        if self.life is None:
+            return text
+        count = str(self.life) if self.life else "no"
+        return "%s · %s biological signal%s" % (text, count, "" if self.life == 1 else "s")
+
+
+def can_be_walked_on(scan: dict) -> bool:
+    """A planet that can be landed on and has an atmosphere: the life worth
+    sampling needs both. The game gives the atmosphere as a kind and in words;
+    an airless planet has "None" and "" there."""
+    if scan.get("Landable") is not True:
+        return False
+    return any(isinstance(scan.get(key), str)
+               and scan[key].strip().lower() not in ("", "none", "no atmosphere")
+               for key in ("AtmosphereType", "Atmosphere"))
+
+
+class Planets:
+    """The planets scanned in the system the commander is in, from the
+    game's own lines alone: no site and no account are asked."""
+
+    def __init__(self) -> None:
+        self.system: Any = None
+        self.bodies: dict[Any, Planet] = {}
+        self.scans = 0
+
+    def entry(self, entry: dict) -> bool:
+        """Take one journal line. True when it was about planets."""
+        kind = entry.get("event")
+        if kind in ARRIVED:
+            # A session that starts where the last one ended keeps its planets.
+            return self._now_in(entry.get("SystemAddress"), kind != "Location")
+        if kind != "Scan" and kind not in COUNTED:
+            return False
+        number = entry.get("BodyID")
+        if isinstance(number, bool) or not isinstance(number, int):
+            return False
+        if entry.get("SystemAddress") is not None:
+            self._now_in(entry["SystemAddress"], False)
+        if kind == "Scan":
+            return self._scanned(number, entry)
+        signals = entry.get("Signals")
+        if not isinstance(signals, list):
+            return False
+        counts = [one.get("Count") for one in signals if isinstance(one, dict) and one.get("Type") == BIOLOGICAL]
+        if any(isinstance(count, bool) or not isinstance(count, int) for count in counts):
+            return False
+        self.bodies.setdefault(number, Planet()).life = sum(counts)
+        return True
+
+    def _now_in(self, system: Any, jumped: bool) -> bool:
+        if system == self.system and not jumped:
+            return False
+        self.system = system
+        self.bodies = {}
+        return True
+
+    def _scanned(self, number: int, scan: dict) -> bool:
+        walked, name = scan.get("WasFootfalled"), scan.get("BodyName")
+        # A line that does not say whether anyone has walked there claims nothing.
+        if not isinstance(walked, bool) or not isinstance(name, str) or not can_be_walked_on(scan):
+            return False
+        planet = self.bodies.setdefault(number, Planet())
+        system = scan.get("StarSystem")
+        # "A 4", as the game's system map has it, not the system's name again.
+        planet.name = name[len(system) + 1:] if isinstance(system, str) and name.startswith(system + " ") else name
+        # Walked on is final: one kind of scan has been seen to say yes and another no.
+        planet.walked = walked or bool(planet.walked)
+        self.scans += 1
+        planet.scanned = self.scans
+        return True
+
+    def lines(self) -> list[str]:
+        """The planets most worth it, the newest scan first."""
+        known = [planet for planet in self.bodies.values() if planet.walked is not None]
+        best = sorted(known, key=lambda planet: (planet.worth(), -planet.scanned))[:PLANETS_SHOWN]
+        out = [planet.line() for planet in sorted(best, key=lambda planet: -planet.scanned)]
+        if len(known) > len(best):
+            out.append("and %d more" % (len(known) - len(best)))
+        return out
 
 
 # -- sending ------------------------------------------------------------------------
@@ -409,7 +524,8 @@ class Sender:
 
 class Watcher:
     """Keeps what EDMC's window shows about the construction site you are
-    docked at, from EDMC's own journal feed. Sending is the Follower's."""
+    docked at and the planets you have scanned, from EDMC's own journal feed.
+    Sending is the Follower's."""
 
     def __init__(self) -> None:
         self.docked: Optional[dict] = None
@@ -417,13 +533,14 @@ class Watcher:
         # The hold size of the ship being flown, from the game's Loadout line.
         self.hold: Optional[int] = None
         self.site_lines: tuple[str, str] = ("", "")
+        self.planets = Planets()
 
     def entry(self, entry: dict, is_beta: bool = False) -> bool:
-        """True when the site summary changed."""
+        """True when what is shown changed."""
         if is_beta or not isinstance(entry, dict):
             return False
         kind = entry.get("event")
-        changed = False
+        changed = self.planets.entry(entry)
         if kind == "Docked":
             self.docked = dict(entry)
             if "ConstructionDepot" not in str(entry.get("StationType") or ""):
@@ -756,6 +873,13 @@ def _show_site() -> None:
     first, second = _watcher.site_lines
     _ui["site"]["text"] = first
     _ui["goods"]["text"] = second
+    planets = _watcher.planets.lines()
+    _ui["planets"]["text"] = "\n".join(planets)
+    # No empty line in the window while there is nothing to say.
+    if planets:
+        _ui["planets"].grid()
+    else:
+        _ui["planets"].grid_remove()
 
 
 def _journal_folder() -> Optional[Path]:
@@ -804,8 +928,11 @@ def plugin_app(parent: Any) -> Any:
     _ui["site"].grid(row=1, column=0, columnspan=2, sticky=tk.EW)
     _ui["goods"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
     _ui["goods"].grid(row=2, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"] = tk.Label(frame, text="", anchor=tk.W, justify=tk.LEFT, wraplength=320)
+    _ui["planets"].grid(row=3, column=0, columnspan=2, sticky=tk.EW)
+    _ui["planets"].grid_remove()
     buttons = tk.Frame(frame)
-    buttons.grid(row=3, column=0, columnspan=2, sticky=tk.W)
+    buttons.grid(row=4, column=0, columnspan=2, sticky=tk.W)
     tk.Button(buttons, text="Send past journals", command=_send_past_journals_now).grid(row=0, column=0, sticky=tk.W)
     tk.Button(buttons, text="Open Haul page", command=_open_haul_page).grid(row=0, column=1, sticky=tk.W, padx=(6, 0))
     _ui["frame"] = frame
