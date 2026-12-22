@@ -237,6 +237,62 @@ describe('Bodies or Table', () => {
   );
 });
 
+describe('Rows or Columns', () => {
+  const TILING = 'ed-finder:plan-tiling:v1';
+  const tilingSwitch = () =>
+    screen.queryByRole('group', { name: 'Lay the bodies out in' });
+  const tiled = () =>
+    document.querySelector<HTMLElement>('[data-tiling]')!.dataset.tiling;
+  const choice = (name: 'Rows' | 'Columns') =>
+    within(tilingSwitch()!).getByRole('button', { name });
+
+  it(
+    'opens in columns, goes to rows and back with the same bodies and builds in the same order, and is remembered',
+    async () => {
+      render(SystemPane, props());
+      expect(tiled()).toBe('columns');
+      expect(choice('Columns')).toHaveAttribute('aria-pressed', 'true');
+      const builds = () =>
+        [...document.querySelectorAll<HTMLElement>('[data-plan-tile]')].map(
+          (tile) => tile.dataset.planTile,
+        );
+      const before = builds();
+      expect(before).toHaveLength(real.sites.length);
+      await fireEvent.click(choice('Rows'));
+      expect(tiled()).toBe('rows');
+      expect(choice('Rows')).toHaveAttribute('aria-pressed', 'true');
+      expect(shownBodies()).toEqual(tree.map((location) => location.body_ref));
+      expect(builds()).toEqual(before);
+      expect(localStorage.getItem(TILING)).toBe('rows');
+      cleanup();
+
+      render(SystemPane, props());
+      expect(tiled()).toBe('rows');
+      await fireEvent.click(choice('Columns'));
+      expect(localStorage.getItem(TILING)).toBe('columns');
+      cleanup();
+      // Anything else kept under the name is set aside.
+      localStorage.setItem(TILING, 'heap');
+      render(SystemPane, props());
+      expect(tiled()).toBe('columns');
+    },
+    HEAVY,
+  );
+
+  it(
+    'is a choice of Bodies only',
+    async () => {
+      render(SystemPane, props());
+      expect(tilingSwitch()).toBeVisible();
+      for (const view of ['Line', 'Table']) {
+        await fireEvent.click(screen.getByRole('button', { name: view }));
+        expect(tilingSwitch()).toBeNull();
+      }
+    },
+    HEAVY,
+  );
+});
+
 describe('Filter bodies', () => {
   // The rows' own marks, read from the body list with nothing filtered.
   function unfilteredMarks(): Map<string, string[]> {

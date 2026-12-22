@@ -60,7 +60,9 @@ describe('compact planner layout', () => {
       const bodyLine = system.container.querySelector(
         `[data-plan-body="${body.body_id}"] > .body-line`,
       )!;
-      const row = bodyLine.querySelector(':scope > .compact-body-row')!;
+      const row = bodyLine.querySelector(
+        ':scope > .body-head > .compact-body-row',
+      )!;
       expect(
         bodyLine.querySelectorAll('.body-controls .slot-box'),
       ).toHaveLength(2);
@@ -149,8 +151,9 @@ describe('compact planner layout', () => {
       expect(marker).toHaveAttribute('aria-label', label);
       expect(marker).toHaveAccessibleName(label);
       expect(marker).toHaveClass('body-feature');
-      if (label === 'Landable') {
-        // A drawn mark, not the letter L, which is the large pad elsewhere.
+      if (label === 'Landable' || label === 'Rings') {
+        // Drawn marks: L is the large pad elsewhere, and a ring from a font
+        // looks like an "i" in some browsers.
         expect(marker.textContent!.trim()).toBe('');
         expect(marker.querySelector('svg')).toHaveAttribute(
           'aria-hidden',

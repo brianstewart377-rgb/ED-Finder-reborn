@@ -672,6 +672,8 @@
   }
   .pill-step,
   .pill-short {
+    flex: none;
+    white-space: nowrap;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }

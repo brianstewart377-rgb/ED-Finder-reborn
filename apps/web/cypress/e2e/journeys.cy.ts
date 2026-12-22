@@ -1157,6 +1157,63 @@ describe('What a visitor does', () => {
     cy.focused().should('have.text', 'How to read the bars').type('{esc}');
     cy.get('#plan-panel-economies').should('not.be.visible');
     cy.focused().should('have.id', 'plan-tool-economies');
+    // Rows and Columns: every build's plate is one size, on one grid, and the
+    // planets follow the system's order without a zigzag.
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+    const plates = () =>
+      cy.get('.plan-body-tree [data-plan-tile]').should(($plates) => {
+        expect($plates, 'builds').to.have.length(50);
+        const all = $plates.toArray().map((at) => at.getBoundingClientRect());
+        for (const plate of all) {
+          expect(near(plate.width, all[0].width), 'one width').to.equal(true);
+          expect(near(plate.height, all[0].height), 'one height').to.equal(
+            true,
+          );
+        }
+      });
+    const cards = () =>
+      cy
+        .get('.plan-body-tree > li')
+        .then(($cards) =>
+          $cards.toArray().map((card) => card.getBoundingClientRect()),
+        );
+    plates();
+    // Down one column, then on at the top of the next.
+    cards().then((all) => {
+      const lefts = [...new Set(all.map((card) => Math.round(card.left)))];
+      expect(lefts.length, 'columns').to.be.at.least(2);
+      all.slice(1).forEach((card, at) => {
+        const last = all[at];
+        if (near(card.left, last.left))
+          expect(card.top, 'under the last').to.be.at.least(last.bottom - 1);
+        else {
+          expect(card.left, 'the next column').to.be.greaterThan(last.right);
+          expect(near(card.top, all[0].top), 'at its top').to.equal(true);
+        }
+      });
+    });
+    cy.contains('[aria-label="Lay the bodies out in"] button', 'Rows').click();
+    plates();
+    cards().then((all) =>
+      all.slice(1).forEach((card, at) => {
+        expect(near(card.left, all[0].left), 'one band wide').to.equal(true);
+        expect(card.top, 'under the last').to.be.at.least(all[at].bottom);
+      }),
+    );
+    // The builds of planets and moons stand in the same columns, beside the
+    // names.
+    cy.get('.plan-body-tree [data-site-box]').should(($boxes) => {
+      const lefts = $boxes
+        .toArray()
+        .map((box) => box.getBoundingClientRect().left);
+      for (const left of lefts)
+        expect(near(left, lefts[0]), 'one grid').to.equal(true);
+    });
+    cy.checkA11y();
+    cy.contains(
+      '[aria-label="Lay the bodies out in"] button',
+      'Columns',
+    ).click();
     // Line: the planets of a row stand on one line, each with its builds in
     // orbit over it and the ones on its ground under it.
     const theLineIsStraight = () =>
@@ -1187,6 +1244,17 @@ describe('What a visitor does', () => {
     cy.contains('[aria-label="Show the system as"] button', 'Line').click();
     theLineIsStraight();
     cy.get('[data-plan-line] [data-plan-tile]').should('have.length', 50);
+    // The plates are one height here too, and none is stretched over two
+    // places.
+    cy.get('[data-plan-line] [data-plan-tile]').should(($plates) => {
+      const all = $plates.toArray().map((at) => at.getBoundingClientRect());
+      const widths = all.map((plate) => plate.width);
+      expect(Math.max(...widths), 'the widest').to.be.below(
+        Math.min(...widths) * 1.5,
+      );
+      for (const plate of all)
+        expect(near(plate.height, all[0].height), 'one height').to.equal(true);
+    });
     cy.checkA11y();
     // The other look has the same page, and nothing in it hard to read.
     cy.contains('[aria-label=Look] button', 'HUD').click();
