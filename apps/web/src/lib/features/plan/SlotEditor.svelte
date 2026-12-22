@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { Pencil } from '@lucide/svelte';
   import {
     isTopmostPopout,
     registerPopout,
@@ -14,6 +15,10 @@
     prediction?: number | null;
     disabled?: boolean;
     hidden?: boolean;
+    /** Says in words where a surface count comes from. Off in the body list,
+     * where a small mark does (a pencil, or ~ for our guess): "What the marks
+     * mean" says once what each is. */
+    sourceWords?: boolean;
     onchange: (value: number | null) => void;
   };
   let {
@@ -25,9 +30,14 @@
     prediction = null,
     disabled = false,
     hidden = false,
+    sourceWords = false,
     onchange,
   }: Props = $props();
 
+  const SOURCE_WORDS = {
+    predicted: 'our guess',
+    'entered by you': 'entered by you',
+  } as const;
   const id = $props.id();
   let open = $state(false);
   let draft = $state<number | null>(null);
@@ -41,6 +51,12 @@
   const slotLabel = $derived(kind === 'orbital' ? 'Orbital' : 'Surface');
   const showSource = $derived(
     kind === 'surface' && value !== null && !disabled,
+  );
+  const guessed = $derived(showSource && source === 'predicted');
+  const said = $derived(
+    disabled
+      ? `${slotLabel} slots on ${label}: not available`
+      : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}`,
   );
 
   async function toggle() {
@@ -140,25 +156,31 @@
     data-slot-kind={kind}
     class:over-capacity={overCapacity && !disabled}
     {disabled}
-    aria-label={disabled
-      ? `${slotLabel} slots on ${label}: not available`
-      : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}`}
+    aria-label={said}
     aria-haspopup="dialog"
     aria-expanded={open}
     aria-controls={open ? `${id}-editor` : undefined}
     aria-describedby={showSource ? `${id}-source` : undefined}
-    title={disabled
-      ? `${slotLabel} slots on ${label}: not available`
-      : `${slotLabel} slots on ${label}: ${used} used, ${value ?? 'unknown'} total${overCapacity ? ', over capacity' : ''}`}
+    title={showSource ? `${said} (${SOURCE_WORDS[source]})` : said}
+    data-slot-source={showSource ? source : undefined}
     onclick={toggle}
   >
     <span aria-hidden="true">{kind === 'orbital' ? '◌' : '◍'}</span>
-    <strong>{disabled ? '–' : `${used}/${value ?? '?'}`}</strong>
+    <strong
+      >{disabled ? '–' : `${used}/${guessed ? '~' : ''}${value ?? '?'}`}</strong
+    >{#if showSource && !guessed}<Pencil
+        size={8}
+        aria-hidden="true"
+        class="slot-pencil"
+      />{/if}
     {#if overCapacity && !disabled}<span class="warning" aria-hidden="true"
         >!</span
       ><span class="slot-sr-only">Over capacity</span>{/if}
   </button>
-  {#if showSource}<span class="slot-source" id={`${id}-source`}>{source}</span
+  {#if showSource}<span
+      class="slot-source"
+      id={`${id}-source`}
+      hidden={!sourceWords}>{SOURCE_WORDS[source]}</span
     >{/if}
   {#if open}
     <div
@@ -175,15 +197,10 @@
     >
       <h4 id={`${id}-title`}>{slotLabel} slots on {label}</h4>
       <p id={`${id}-help`}>
-        {#if kind === 'orbital'}This value is entered by the commander. Copy
-          orbital slots from Architect Mode.
-        {:else if value !== null && source === 'predicted'}Predicted slots —
-          high-accuracy algorithm, not guaranteed. Verify in Architect Mode.
-        {:else if value !== null}This value was entered by you.
-        {:else}Surface slots are unknown. Verify in Architect Mode.{/if}
-        Enter 0–64{prediction !== null
-          ? ', or use the prediction.'
-          : ', or leave it unknown.'}
+        {#if guessed}Our guess. Check it in Architect Mode.
+        {:else if value !== null && kind === 'surface'}Entered by you. Architect
+          Mode shows the number.
+        {:else}Set the number Architect Mode shows.{/if}
       </p>
       <div class="stepper">
         <button
@@ -204,7 +221,7 @@
       </div>
       <div class="editor-actions">
         <button type="button" onclick={() => change(null)}
-          >{prediction !== null ? 'Use prediction' : 'Unknown'}</button
+          >{prediction !== null ? 'Use our guess' : 'Unknown'}</button
         >
         <button type="button" onclick={close}>Done</button>
       </div>
@@ -240,6 +257,10 @@
   .slot-box strong {
     font-size: inherit;
     font-variant-numeric: tabular-nums;
+  }
+  .slot-box :global(.slot-pencil) {
+    flex: none;
+    color: var(--text-muted);
   }
   .over-capacity {
     border-color: var(--accent);
