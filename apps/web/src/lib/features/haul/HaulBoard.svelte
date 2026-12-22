@@ -10,6 +10,7 @@
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     Check,
+    CircleAlert,
     Container,
     PackageCheck,
     ShoppingCart,
@@ -43,10 +44,11 @@
   import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
-  import { carrierRoom } from './carrier-fit';
+  import { carrierHeading, carrierRoom } from './carrier-fit';
   import { carrierState } from './carrier-link';
   import CarrierPanel from './CarrierPanel.svelte';
   import { fitToWindow } from './pane-height';
+  import { PHONE_PX, tableShape } from './table-shape';
   import RemoveBuild from './RemoveBuild.svelte';
   import WhereToBuy from './WhereToBuy.svelte';
   import {
@@ -59,6 +61,7 @@
     carrierLabel,
     commanderHolds,
     commanderName,
+    eachHolds,
     HAULER_HOLD_T,
     holdLine,
     isCovered,
@@ -213,8 +216,14 @@
   const onlyCarrierRoom = $derived(
     answer?.carriers?.length === 1 ? carrierRoom(answer.carriers[0]) : null,
   );
+  // How much of the table there is room for. The width is 0 until it is on the
+  // screen, and on a phone, where each good is a card with room for all of it.
+  let tableRem = $state(0);
+  const shape = $derived(tableShape(tableRem, splitCarriers.length));
+  // The carriers' columns, unless they share one because there is no room.
+  const columnsOfTheirOwn = $derived(shape === 'merged' ? [] : splitCarriers);
   const carrierSpan = $derived(
-    carrierColumn ? Math.max(1, splitCarriers.length) : 0,
+    carrierColumn ? Math.max(1, columnsOfTheirOwn.length) : 0,
   );
   // One empty cell for each carrier column, for the rows with no figures.
   const carrierSlots = $derived(
@@ -314,6 +323,22 @@
     const to = planKey;
     untrack(() => void askForCarriers(to));
   });
+
+  /** Keeps the table's width, in the page's own letter sizes. */
+  function measure(node: HTMLElement): () => void {
+    const read = (): void => {
+      const rem = parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      );
+      tableRem =
+        window.innerWidth <= PHONE_PX ? 0 : node.clientWidth / (rem || 16);
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return () => {};
+    const watcher = new ResizeObserver(read);
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }
 
   function shut(which: typeof panel): void {
     if (panel === which) panel = null;
@@ -527,11 +552,18 @@
     <Key
       class={carrier.needsYou ? 'haul-carrier-needs-you' : undefined}
       aria-expanded={panel === 'carrier'}
+      title={carrier.each}
       onclick={() => (panel = 'carrier')}
       data-testid="haul-carrier-open"
     >
       {#snippet icon()}<Container size={17} aria-hidden="true" />{/snippet}
-      Carrier: {carrier.text}
+      Carrier: {carrier.text}{#if carrier.late}<span
+          class="haul-carrier-late"
+          data-testid="haul-carrier-late"
+          ><CircleAlert size={15} aria-hidden="true" /><span class="sr-only"
+            >{carrier.late}</span
+          ></span
+        >{/if}
     </Key>
     <Key
       aria-expanded={panel === 'fit'}
@@ -905,14 +937,32 @@
               {/if}
             </p>
           {:else}
-            <div class="haul-table-scroll">
-              <table class="haul-table" data-testid="haul-table">
+            <div
+              class="haul-table-scroll"
+              class:haul-table-lifted={shape === 'whole' &&
+                (splitCarriers.length > 0 || onlyCarrierRoom !== null)}
+              {@attach measure}
+            >
+              <table
+                class="haul-table"
+                class:haul-table-snug={shape !== 'whole'}
+                data-testid="haul-table"
+              >
                 <thead>
                   <tr>
                     <th scope="col" class="haul-head-plain">Good</th>
                     <th scope="col" class="haul-head-plain">Still to deliver</th
                     >
-                    {#if carrierColumn && splitCarriers.length > 0}
+                    {#if carrierColumn && shape === 'merged'}<th
+                        scope="col"
+                        class="haul-head-plain"
+                        data-testid="haul-carriers-merged"
+                        ><Term
+                          label="On carriers"
+                          help={splitCarriers.map(carrierHeading).join('. ')}
+                        /></th
+                      >
+                    {:else if carrierColumn && splitCarriers.length > 0}
                       {#each splitCarriers as one, index (one.carrier_id)}
                         {@const room = carrierRoom(one)}
                         <th
@@ -959,20 +1009,39 @@
                         style:--share={good.required > 0
                           ? good.provided / good.required
                           : 0}
-                        >{good.name ??
-                          good.symbol}{#if isSplit(good, splitCarriers)}<span
-                            class="haul-mark haul-mark-split"
-                            data-testid="haul-split-mark"
-                            ><Split size={14} aria-hidden="true" />Split</span
-                          >{:else if isCovered(good)}<span
-                            class="haul-mark haul-mark-covered"
-                            ><Check size={14} aria-hidden="true" />Covered</span
-                          >{/if}</th
+                        ><span class="haul-good"
+                          ><span class="haul-good-name"
+                            >{good.name ??
+                              good.symbol}{#if isSplit(good, splitCarriers)}<span
+                                class="haul-mark haul-mark-split"
+                                data-testid="haul-split-mark"
+                                ><Split
+                                  size={14}
+                                  aria-hidden="true"
+                                />Split</span
+                              >{:else if isCovered(good)}<span
+                                class="haul-mark haul-mark-covered"
+                                ><Check
+                                  size={14}
+                                  aria-hidden="true"
+                                />Covered</span
+                              >{/if}</span
+                          ><span class="haul-share"></span></span
+                        ></th
                       >
                       <td class="haul-cell-needed" data-label="Still to deliver"
                         >{tonnes(good.left)}</td
                       >
-                      {#if carrierColumn && splitCarriers.length > 0}
+                      {#if carrierColumn && shape === 'merged'}<td
+                          class="haul-cell-carrier"
+                          class:haul-cell-none={(good.carrier ?? 0) === 0}
+                          data-label="On carriers"
+                          data-testid="haul-carriers-cell"
+                          >{#if (good.carrier ?? 0) > 0}<Term
+                              label={tonnes(good.carrier ?? 0)}
+                              help={eachHolds(good, splitCarriers)}
+                            />{:else}{tonnes(0)}{/if}</td
+                        >{:else if carrierColumn && splitCarriers.length > 0}
                         {#each splitCarriers as one, index (one.carrier_id)}
                           <td
                             class="haul-cell-carrier"
@@ -1156,6 +1225,7 @@
         {carriersFailed}
         haulingTo={planKey ? (active?.name ?? null) : null}
         oncarriers={() => void askForCarriers(planKey)}
+        counted={{ carriers: answer.carriers ?? [], at: answer.carrier_at }}
         onreturned={backFromFrontier}
         onsaved={() => refresh()}
       />
@@ -1183,6 +1253,9 @@
   .haul-plugin-quiet,
   .haul-stale {
     color: var(--warn);
+  }
+  .haul-bar :global(.kit-key svg) {
+    flex: none;
   }
   /* More than the edge: it says "needs you" too. */
   .haul-bar :global(.haul-carrier-needs-you) {
@@ -1217,10 +1290,18 @@
     line-height: 1.5;
   }
 
-  /* The builds at the left; the figures, then the goods, beside them. */
+  .haul-carrier-late {
+    display: inline-flex;
+    margin-left: 0.4rem;
+    color: var(--warn);
+    vertical-align: -0.15em;
+  }
+
+  /* The builds at the left; the figures, then the goods, beside them. The
+     goods need the room more: the list gives way first. */
   .haul-layout {
     display: grid;
-    grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+    grid-template-columns: clamp(17.5rem, 27vw, 21rem) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     gap: 1rem;
     align-items: start;
@@ -1241,7 +1322,7 @@
      list and the goods at the foot of a long table were never on the screen
      at once. The padding is room for a card's focus ring, which a scrolling
      box would cut off. */
-  @media (min-width: 761px) {
+  @media (min-width: 901px) {
     .haul-builds {
       position: sticky;
       top: 12px;
@@ -1391,7 +1472,7 @@
 
   /* A build is one press: the figures beside it are then about it. */
   .haul-build {
-    --gauge-size: 5.4rem;
+    --gauge-size: clamp(4.4rem, 6vw, 5.4rem);
     display: grid;
     gap: 0.2rem;
     width: 100%;
@@ -1430,6 +1511,7 @@
     padding: 0.6rem 2.6rem 0.6rem 0.7rem;
   }
   .haul-build strong {
+    overflow-wrap: anywhere;
     font-family: var(--font-hud);
     font-size: 1.1rem;
     line-height: 1.15;
@@ -1470,9 +1552,10 @@
   .haul-table-scroll {
     overflow-x: auto;
   }
-  /* The columns' names stand beside the panel's own. */
-  @media (min-width: 761px) {
-    .haul-table-scroll {
+  /* Headings of two lines and more stand beside the panel's own name, where
+     there is width for both. */
+  @media (min-width: 901px) {
+    .haul-table-lifted {
       margin-top: -1.9rem;
     }
   }
@@ -1500,16 +1583,23 @@
     text-align: left;
   }
   .haul-table tbody th {
-    --names: 14.5rem;
-    position: relative;
     width: 100%;
-    min-width: calc(var(--names) + 5rem);
     font-weight: 500;
   }
-  .haul-table tbody th::after {
-    content: '';
-    position: absolute;
-    inset: calc(50% - 0.28rem) 0.75rem auto var(--names);
+  /* The bars start at one place, or after a name that is longer than most: a
+     name and its mark never lie over one. */
+  .haul-good {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .haul-good-name {
+    min-width: 13.5rem;
+    white-space: normal;
+  }
+  .haul-share {
+    flex: 1 1 3rem;
+    min-width: 3rem;
     height: 0.56rem;
     border-radius: var(--bar-radius);
     background:
@@ -1519,6 +1609,27 @@
   }
   .haul-table tbody tr:hover {
     background: var(--neon-soft);
+  }
+  /* Less room: the bar is a line under the name, and a long name takes a
+     second line. table-shape.ts says when. */
+  .haul-table-snug tbody th {
+    min-width: 10.5rem;
+    white-space: normal;
+  }
+  .haul-table-snug .haul-good {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .haul-table-snug .haul-good-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .haul-table-snug .haul-share {
+    min-width: 0;
+    height: 0.25rem;
+  }
+  .haul-table-snug :is(th, td) {
+    padding-inline: 0.55rem;
   }
   .haul-table thead th {
     color: var(--text-muted);
@@ -1534,6 +1645,10 @@
   }
   .haul-carrier-head {
     min-width: 8.75rem;
+    overflow-wrap: anywhere;
+  }
+  .haul-table-snug .haul-carrier-head {
+    min-width: 7rem;
   }
   .haul-cell-needed {
     font-weight: 650;
@@ -1641,7 +1756,7 @@
       font-size: 1.3rem;
     }
   }
-  @media (max-width: 760px) {
+  @media (max-width: 900px) {
     .haul-layout {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: none;
@@ -1733,15 +1848,18 @@
       grid-column: 1 / -1;
     }
     .haul-table tbody th[scope='row'] {
-      padding-bottom: 0.75rem;
+      padding-bottom: 0.25rem;
       font-weight: 650;
     }
-    .haul-table tbody th::after {
-      inset: auto 0 0.1rem;
-      height: 0.4rem;
+    .haul-good {
+      display: grid;
+      gap: 0.35rem;
     }
-    .haul-row-delivered th::after {
-      display: none;
+    .haul-good-name {
+      min-width: 0;
+    }
+    .haul-share {
+      height: 0.4rem;
     }
     .haul-table td[data-label]::before {
       content: attr(data-label);

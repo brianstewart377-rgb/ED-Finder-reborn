@@ -413,6 +413,30 @@ def test_a_later_sign_in_swaps_in_the_newest_key_for_a_commander_who_agreed(data
     assert row[3] == "ready" and row[4] is not None and row[7] == 0 and row[8] is None
 
 
+@pytest.mark.parametrize("with_the_button", [True, False])
+def test_a_sign_in_after_a_refused_list_asks_for_one_more_try_and_says_so(database, frontier, with_the_button):
+    account = new_account(database)
+
+    async def scenario(client, pool):
+        await agree(client, account)
+        database.execute(
+            "UPDATE v3_private.haul_frontier_link SET wanted_at = NULL, failures = 1, last_problem = 'list_refused', "
+            "next_try_at = now() + interval '10 minutes' WHERE account_id = %s", (account,))
+        newest = frontier.new_key()
+        await (agree(client, account) if with_the_button else plain_sign_in(client, pool))
+        return newest, (await client.get(STATUS, headers=signed_in(account))).json()
+
+    newest, status = through_the_routes(database, scenario)
+    (row,) = kept(database, account)
+    assert lock.unseal(bytes(row[2]), account_id=account, journal_fid=frontier.fid) == newest
+    assert row[3] == "ready" and row[4] is not None and row[7] == 0
+    assert status["links"][0]["last_problem"] == "asking_again"
+    (minutes,) = database.execute(
+        "SELECT extract(epoch FROM next_try_at - now()) / 60 FROM v3_private.haul_frontier_link "
+        "WHERE account_id = %s", (account,)).fetchone()
+    assert 9 < minutes <= 10, "never brought nearer: Frontier was asked five minutes ago"
+
+
 def test_a_later_sign_in_does_not_turn_a_no_carrier_commander_back_on(database, frontier):
     account = new_account(database)
 

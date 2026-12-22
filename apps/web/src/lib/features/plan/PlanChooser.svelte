@@ -32,6 +32,7 @@
     toggleFavourite,
     totalCounts,
   } from './overview';
+  import { noPlanText } from './no-plan';
   import PlanIcon from './PlanIcon.svelte';
   import SystemCard from './SystemCard.svelte';
 
@@ -81,6 +82,9 @@
     who ? listed.filter(({ id64 }) => !whose.has(id64)).length : 0,
   );
   const totals = $derived(totalCounts(shown));
+  const noPlan = $derived(
+    noPlanText(shown.filter(({ plan }) => !plan).length, shown.length),
+  );
 
   let grid = $state<HTMLUListElement>();
   let onlySwitch = $state<HTMLButtonElement>();
@@ -197,6 +201,11 @@
 
     {#if systems.length > 0}
       {#if shown.length > 0}
+        {#if noPlan}
+          <p class="state-copy plan-choose-no-plan" data-testid="plan-no-plan">
+            {noPlan}
+          </p>
+        {/if}
         <ul
           class="plan-choose-grid"
           aria-label="Your systems"
@@ -204,7 +213,7 @@
           bind:this={grid}
         >
           {#each shown as system (system.id64)}
-            <li>
+            <li class:with-plan={system.plan !== null}>
               <SystemCard
                 {system}
                 favourite={favourites.systems.some((id) => id === system.id64)}
@@ -312,6 +321,16 @@
   .plan-choose-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr));
+    /* A system with a plan has much more to show. Its card is as tall as two
+       of the others, which close up beside it. */
+    grid-auto-flow: dense;
     gap: 1rem;
+  }
+  .plan-choose-grid .with-plan {
+    grid-row: span 2;
+  }
+  .plan-choose-no-plan {
+    margin: 0 0.35rem 0.9rem;
+    font-size: 0.85rem;
   }
 </style>

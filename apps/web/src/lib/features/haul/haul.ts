@@ -292,6 +292,19 @@ export function carrierLabel(carrier: HaulCarrier, index: number): string {
   return carrier.commander_name || carrier.callsign || `Carrier ${index + 1}`;
 }
 
+/** What each carrier holds of a good: "Test Commander One 300 t. …". */
+export function eachHolds(
+  good: HaulGood,
+  carriers: readonly HaulCarrier[],
+): string {
+  return carriers
+    .map(
+      (one, index) =>
+        `${carrierLabel(one, index)}: ${tonnes(onCarrier(good, one))}`,
+    )
+    .join('. ');
+}
+
 /** How much of a good one carrier holds. */
 export function onCarrier(good: HaulGood, carrier: HaulCarrier): number {
   return good.by_carrier?.[carrier.carrier_id] ?? 0;

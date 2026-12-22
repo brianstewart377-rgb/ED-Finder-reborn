@@ -44,8 +44,8 @@ One read
 4. Turn the answer into Haul's list and pass it to ``carrier.set_frontier``,
    the code the plugin's lists go through, so the counting rules are the same.
 
-What goes wrong, three kinds
-----------------------------
+What goes wrong, four kinds
+---------------------------
 * Frontier refuses the refresh key (a 401 from the sign-in address, or the
   error words ``invalid_grant`` / ``invalid_token``): the row becomes
   ``sign_in_needed`` and the member signs in again. If the member signed in
@@ -53,6 +53,16 @@ What goes wrong, three kinds
 * Frontier is down or slow (server errors, 418 maintenance, 429, a page
   instead of data, a timeout, an answer the site does not know): the state
   stays and the row waits 15 minutes, then 30, then 60, then 4 hours.
+* Frontier refuses the list itself (a 400 from the carrier address, though it
+  has just given an access key). It is known to happen to accounts that play
+  through Epic (Frontier's issue 21258), and asking again by itself does not
+  help. So the row says ``list_refused`` and nothing is wanted: it is asked
+  again when the member signs in again (``frontier_link.replace_key``) or when
+  their plugin reports carrier activity, never within 15 minutes of the last
+  time. The site does not know which store an account is from (Frontier's
+  sign-in answer has a ``platform``, which is neither read nor kept, and its
+  documents name no word for Epic), so the member is told what is known to
+  help and not that theirs is one.
 * Our side (no client settings, or Frontier saying the client itself is
   wrong): no member is changed, the row goes back to due, and the loop stands
   down for 15 minutes. A locked key that will not open belongs to its row: the
@@ -96,7 +106,7 @@ FIRST_PASS_SECONDS = 20
 # it is tried again after its 15 minutes). The longest a read can honestly take
 # is two rounds of asking for a key and for the list (see ``_ask``).
 PASS_SECONDS = 180
-CLAIM_MINUTES = 15
+CLAIM_MINUTES = lock.ASK_EVERY_MINUTES
 PAUSE_SECONDS = 15 * 60
 # A held access key with less than this left is not used.
 KEEP_SECONDS = 10 * 60
@@ -116,6 +126,7 @@ SET_ASIDE = 'set_aside'
 NO_CARRIER = 'no_carrier'
 REFUSED = 'refused'
 DOWN = 'down'
+LIST_REFUSED = lock.LIST_REFUSED  # also the word the screens know
 UNREADABLE = 'unreadable'
 PAUSED = 'paused'
 SKIPPED = 'skipped'
@@ -156,6 +167,11 @@ class Stop(Exception):
 
 class KeyRefused(Stop):
     """Frontier's sign-in address refused the refresh key."""
+
+
+class ListRefused(Stop):
+    """The carrier address refused the list (a 400), with a key it had just
+    been given."""
 
 
 class FrontierDown(Stop):
@@ -331,6 +347,8 @@ class Frontier:
             return data
         if status == 401:
             raise AccessExpired('expired', status)
+        if status == 400:
+            raise ListRefused('refused', status)
         if _busy(status):
             raise FrontierDown('busy', status)
         raise FrontierDown('unexpected', status)
@@ -458,6 +476,12 @@ class CarrierReader:
             self.keys.forget(account_id, fid)
             await self._refused(row, KEY_REFUSED)
             return REFUSED
+        except ListRefused as stop:
+            log.warning('Carrier reader: Frontier refused the carrier list (status %s)', stop.status)
+            # The next try starts with a new access key.
+            self.keys.forget(account_id, fid)
+            await self._list_refused(row)
+            return LIST_REFUSED
         except OurSide as stop:
             self._paused_until = self._clock() + PAUSE_SECONDS
             self._say_once('ours', 'standing down for 15 minutes: %s (status %s)' % (stop.word, stop.status))
@@ -637,6 +661,21 @@ class CarrierReader:
                           SET wanted_at = now(), next_try_at = now(), updated_at = now()
                         WHERE account_id = $1 AND journal_fid = $2 AND state = 'ready'""",
                     row['account_id'], row['journal_fid'])
+
+    async def _list_refused(self, row: asyncpg.Record) -> None:
+        """The row is not wanted again by itself, and keeps the 15 minutes the
+        taking gave it. ``wanted_at`` is left alone: the taking cleared it, so
+        if it is set now the plugin or a new sign-in set it meanwhile. A sign-in
+        that asked for another try meanwhile keeps its own word."""
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                """UPDATE v3_private.haul_frontier_link
+                      SET failures = failures + 1,
+                          last_problem = CASE WHEN last_problem = $4 AND wanted_at IS NOT NULL
+                                              THEN last_problem ELSE $3 END,
+                          updated_at = now()
+                    WHERE account_id = $1 AND journal_fid = $2""",
+                row['account_id'], row['journal_fid'], LIST_REFUSED, lock.ASKING_AGAIN)
 
     async def _down(self, row: asyncpg.Record, problem: str) -> None:
         """Wait longer each time: 15 minutes, then 30, then 60, then 4 hours.
