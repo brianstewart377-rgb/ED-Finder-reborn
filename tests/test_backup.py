@@ -248,8 +248,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 121
-    assert "DONE:" in said and "121 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 122
+    assert "DONE:" in said and "122 tables" in said
 
     # Bring it back into an empty database, and count.
     live = row_counts(kit.galaxy.conninfo)
@@ -258,8 +258,9 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # added the nine of Haul, 121 until 036 dropped Ratings V4's seven, 116
     # until 040 added the one that holds each commander's hold size, 117 until
     # 041 added the builds a member has removed from their Haul list, 118 until
-    # 042 added the listener's three about planets.
-    assert len(live) == 121
+    # 042 added the listener's three about planets, 121 until 043 added the
+    # system each commander is in.
+    assert len(live) == 122
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -359,10 +360,10 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     about = json.loads((folder / "about.json").read_text())
     # The tables of the two schemas: 26 until migration 034 added the plugin
     # keys and Haul's four private tables, 037 added the claimed systems,
-    # 040 added each commander's hold size and 041 the builds a member has
-    # removed from their list.
-    assert about["tables"] == 35 and about["schemas"] == ["v3_identity", "v3_private"]
-    assert "35 tables" in said
+    # 040 added each commander's hold size, 041 the builds a member has
+    # removed from their list and 043 the system each commander is in.
+    assert about["tables"] == 36 and about["schemas"] == ["v3_identity", "v3_private"]
+    assert "36 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
     # three about planets. The fifth table there is filled by migration 030.
     assert about["sightings_tables"] == 4 and about["sightings_schemas"] == ["v3_observe"]
@@ -719,7 +720,7 @@ def test_the_list_of_drives_is_read_for_the_backup_folder_only(tmp_path):
 def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
-    assert "The small backup: 35 tables (v3_identity, v3_private)." in said and "READY." in said
+    assert "The small backup: 36 tables (v3_identity, v3_private)." in said and "READY." in said
     assert "And in it, what the listener has gathered: 4 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)

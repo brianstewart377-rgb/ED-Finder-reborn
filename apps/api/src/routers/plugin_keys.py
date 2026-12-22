@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin, write_security_audit_event
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
+from edfinder_api.exobiology import position
 from edfinder_api.haul import keys
 
 router = APIRouter(prefix="/api/v1/plugin/keys", tags=["plugin-keys"])
@@ -113,4 +114,9 @@ async def revoke_plugin_key(
             await write_security_audit_event(
                 conn, event_type="plugin_key.revoked", succeeded=True, account_id=user.account_id,
                 metadata={"plugin_key_id": str(plugin_key_id)})
+            # With the last key goes where the plugin said the member is: a
+            # plugin without a key can no longer ask for that to be forgotten.
+            live = any(row["revoked_at"] is None for row in await keys.list_keys(conn, user.account_id))
+            if not live and await position.ready(conn):
+                await position.forget(conn, user.account_id)
     return Response(status_code=204)

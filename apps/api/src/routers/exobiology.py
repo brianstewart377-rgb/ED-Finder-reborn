@@ -175,8 +175,9 @@ class ExobiologyLastSeen(_Model):
     # None where nothing the member has sent says where they are.
     system: Optional[ExobiologyPlace] = None
     seen_at: Optional[datetime] = None
-    # An uploaded journal, or a construction site the plugin saw them docked at.
-    source: Optional[Literal["journal", "construction_site"]] = None
+    # The plugin, for a member who has it say which system they are in; an
+    # uploaded journal; or a construction site the plugin saw them docked at.
+    source: Optional[Literal["plugin", "journal", "construction_site"]] = None
 
 
 def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_range_ly: float,

@@ -6,6 +6,9 @@ what it still needs, as the game itself writes it, and how many trips that is
 in the ship you are flying. Below it are two buttons: **Send past journals**
 and **Open Haul page**.
 
+It also says whether anyone has walked on the planets you scan, for
+exobiology's first-time bonus.
+
 ## Installing
 
 1. On ED-Finder's Account page, make a key and copy it.
@@ -19,6 +22,55 @@ and **Open Haul page**.
    window should say "Connected to ED-Finder".
 6. Press **Send past journals** once (in EDMC's main window, or in that tab),
    so builds you started before installing the plugin appear too.
+
+## Updating
+
+On ED-Finder's Account page press **Download the EDMC plugin**, unzip it, and
+put the `EDFinder` folder in EDMC's plugins folder in place of the old one.
+Restart EDMC. Your key stays in EDMC's settings. The **ED-Finder** tab there
+gives the plugin's version.
+
+## Has anyone walked here?
+
+When you scan a planet that has an atmosphere and can be landed on, EDMC's main
+window says one of:
+
+- `A 4: nobody has walked here`
+- `A 4: already walked on`
+
+That is the game's own word, from the line it writes in your journal for the
+scan. Where the line does not say, nothing is shown. Once the game has counted
+the planet's signals (after a full scan of the system, or a surface map), the
+number of biological signals is beside it. At most four planets are shown, those
+most worth it, the newest scan first. They are cleared by your next jump.
+
+It needs no key and no ED-Finder account. It shows what is scanned while EDMC is
+running, for the commander EDMC follows.
+
+## Tell ED-Finder which system you are in
+
+ED-Finder's Exobiology page looks for planets near you. It can start from where
+you are now, if you let the plugin say. This is off until you switch it on:
+
+1. In EDMC open **File → Settings** and the **ED-Finder** tab.
+2. Tick **Tell ED-Finder which system I'm in** and press **OK**.
+
+- **What is sent:** the system and the time, with the commander's Frontier ID.
+  It is sent after each jump, after a fleet carrier's jump with you aboard, and
+  at the start of a session. The first is sent as soon as you press OK, if EDMC
+  has seen where you are.
+- **Who sees it:** Only you can see it, signed in to ED-Finder. The site keeps
+  the latest system for each commander and nothing older.
+- **How to stop:** untick the box and press **OK**. Nothing more is sent, and
+  ED-Finder forgets it at once, or when it can next be reached; EDMC's main
+  window says when it has. A copy may stay in the site's nightly backups until
+  they are replaced. Do this before you remove the plugin. Cancelling your last
+  key on the Account page has the site forget it too.
+
+The box is for every commander you play on this PC: ticked, each is kept apart,
+and the page starts from the one who moved last; unticked, none is sent and all
+are forgotten. If the plugin is on a second PC with the box ticked there, that PC
+goes on sending.
 
 ## Two commanders at once
 
@@ -36,7 +88,10 @@ docking, your ship's cargo and loadout, carrier transfers and carrier and
 market trades, and your commander's Frontier ID, so ED-Finder can check the
 commander is linked to your account. From the game's Commander and LoadGame
 events only the time and the Frontier ID are sent, not your credits, ship or
-name. Nothing is sent from the game's beta.
+name. At the start of a session it sends whether you are docked, and where if you
+are. A docking names the station and its system: Haul needs that to know which
+site you are at. Which system you are in otherwise is sent only if you switch it
+on, as above. Nothing is sent from the game's beta.
 
 ### The goods on your fleet carrier
 

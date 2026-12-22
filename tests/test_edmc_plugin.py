@@ -20,6 +20,7 @@ holds the plugin, its licence and its guide.
 """
 from __future__ import annotations
 
+import copy
 import importlib.util
 import io
 import json
@@ -36,6 +37,7 @@ os.environ.setdefault("CORS_ORIGINS", "https://edmc-plugin-test.invalid")
 
 from edfinder_api.haul import carrier, readings  # noqa: E402
 from edfinder_api.routers import plugin_download, plugin_events  # noqa: E402
+from tests.helpers import eddn_bodies  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "apps" / "edmc-plugin" / "EDFinder" / "load.py"
@@ -158,8 +160,8 @@ def test_a_location_line_is_sent_cut_down_and_says_where_the_ship_is_docked():
     reader.line(json.dumps(located(False)))
     reader.line(json.dumps({"timestamp": "2025-04-11T07:02:00Z", "event": "Cargo", "Vessel": "Ship", "Count": 0}))
     assert list(out.items)[-1][3] is None
-    assert list(out.items)[-2][2] == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": False,
-                                            "SystemAddress": 10477373803}
+    # Not docked, it does not say which system the ship is in: that is the member's choice.
+    assert list(out.items)[-2][2] == {"timestamp": "2025-04-11T07:00:30Z", "event": "Location", "Docked": False}
 
 
 def test_the_games_beta_journals_are_never_read(tmp_path):
@@ -789,6 +791,148 @@ def test_a_closed_settings_window_is_not_written_to(monkeypatch):
     assert "prefs_status" not in plugin._ui
 
 
+# -- the planets scanned, in EDMC's window -------------------------------------------------------
+
+
+def planet_line(event: str, **wanted) -> dict:
+    """The one real journal line of EDDI's (tests/fixtures/eddn_bodies) with these fields."""
+    return copy.deepcopy(eddn_bodies.line(event, **wanted))
+
+
+HOME = "Flyae Drye HT-X b48-1"
+HOME_ADDRESS = 9999999999999
+
+
+def scanned(planet: str = "A 4", number: int = 13, walked=False, **changes) -> dict:
+    """A scan of a planet that can be landed on and has an atmosphere.
+
+    CHANGED in the fields that matter: no real line at hand has them. It is the
+    game's real scan of an airless planet, with an atmosphere put on it, the
+    system's name put back (EDDI's authors had replaced it) and ``WasFootfalled``
+    added (``walked=None`` leaves it out, as the real line does).
+    """
+    line = {**planet_line("Scan"), "StarSystem": HOME, "BodyName": "%s %s" % (HOME, planet), "BodyID": number,
+            "AtmosphereType": "SulphurDioxide", "Atmosphere": "thin sulfur dioxide atmosphere"}
+    if walked is not None:
+        line["WasFootfalled"] = walked
+    return {**line, **changes}
+
+
+def counted(number: int = 13, life=3, event: str = "FSSBodySignals") -> dict:
+    """The game's real count of a body's signals (geological alone), moved to the
+    planet scanned, with a biological count put in it unless ``life`` is None."""
+    line = {**planet_line("FSSBodySignals"), "event": event, "SystemAddress": HOME_ADDRESS, "BodyID": number}
+    if life is not None:
+        line["Signals"] = [{"Type": "$SAA_SignalType_Biological;", "Type_Localised": "Biological", "Count": life},
+                           *line["Signals"]]
+    return line
+
+
+def jumped(system: int = 10477373803, event: str = "FSDJump", name: str = "Next System", **changes) -> dict:
+    """An arrival. MADE UP from the game's own field names: the repo has no real
+    line of a jump. Nothing else a real one holds is read or sent."""
+    return {"timestamp": "2026-12-22T10:00:00Z", "event": event, "StarSystem": name, "SystemAddress": system,
+            "StarPos": [1.0, 2.0, 3.0], "Body": name, "BodyID": 0, "BodyType": "Star", **changes}
+
+
+def planets_shown(*entries: dict) -> list[str]:
+    watcher = plugin.Watcher()
+    for entry in entries:
+        watcher.entry(entry)
+    return watcher.planets.lines()
+
+
+def test_a_scanned_planet_says_whether_anyone_has_walked_there():
+    assert planets_shown(scanned(walked=False)) == ["A 4: nobody has walked here"]
+    assert planets_shown(scanned(walked=True)) == ["A 4: already walked on"]
+    # A name that does not begin with its system's is shown whole.
+    assert planets_shown(scanned(BodyName="Test's Rest")) == ["Test's Rest: nobody has walked here"]
+
+
+def test_nothing_is_claimed_where_the_game_does_not_say():
+    # The real line as it is: airless, and written before the game said who had walked.
+    assert planets_shown(planet_line("Scan")) == []
+    for walked in (None, "false", 0, 1, []):
+        assert planets_shown(scanned(walked=walked)) == [], walked
+    # Its signals alone say nothing of who has walked there.
+    assert planets_shown(counted(), scanned(walked=None)) == []
+
+
+def test_only_planets_with_an_atmosphere_that_can_be_landed_on_are_shown():
+    for change in ({"Landable": False}, {"AtmosphereType": "None", "Atmosphere": ""},
+                   {"AtmosphereType": "", "Atmosphere": ""}, {"Landable": None}):
+        assert planets_shown(scanned(**change)) == [], change
+
+
+def test_the_number_of_biological_signals_is_beside_it_whichever_line_comes_first():
+    said = ["A 4: nobody has walked here · 3 biological signals"]
+    assert planets_shown(scanned(), counted()) == said
+    assert planets_shown(counted(), scanned()) == said
+    assert planets_shown(scanned(), counted(life=1)) == ["A 4: nobody has walked here · 1 biological signal"]
+    # The game's real count, geological signals alone.
+    assert planets_shown(scanned(walked=True), counted(life=None)) == ["A 4: already walked on · no biological signals"]
+
+
+def test_a_real_surface_maps_count_is_read_too():
+    """The game's real line for a mapped planet with 8 biological signals; the
+    scan is put in its system."""
+    mapped = planet_line("SAASignalsFound", BodyName="Gurabru 4 a")
+    scan = scanned(walked=True, StarSystem="Gurabru", BodyName="Gurabru 4 a", BodyID=mapped["BodyID"],
+                   SystemAddress=mapped["SystemAddress"])
+    assert planets_shown(scan, mapped) == ["4 a: already walked on · 8 biological signals"]
+
+
+def test_walked_on_is_final_and_a_second_scan_is_not_a_second_planet():
+    assert planets_shown(scanned(walked=True), scanned(walked=False)) == ["A 4: already walked on"]
+    assert planets_shown(scanned(walked=False), scanned(walked=True)) == ["A 4: already walked on"]
+
+
+def test_several_planets_show_the_ones_worth_it_newest_scan_first():
+    few = [scanned("A %d" % number, number, walked=number == 2) for number in range(1, 5)]
+    assert planets_shown(*few) == ["A 4: nobody has walked here", "A 3: nobody has walked here",
+                                   "A 2: already walked on", "A 1: nobody has walked here"]
+    # Seven: life where nobody has walked, then life not counted, then the walked ones.
+    many = [scanned("A 1", 1), scanned("A 2", 2), scanned("A 3", 3, walked=True), scanned("A 4", 4, walked=True),
+            scanned("A 5", 5), scanned("A 6", 6), scanned("A 7", 7),
+            counted(1, 2), counted(2, None), counted(3, 9), counted(5, 1)]
+    assert planets_shown(*many) == [
+        "A 7: nobody has walked here", "A 6: nobody has walked here",
+        "A 5: nobody has walked here · 1 biological signal", "A 1: nobody has walked here · 2 biological signals",
+        "and 3 more"]
+
+
+def test_the_planets_are_cleared_by_the_next_jump_and_kept_by_a_restart_of_the_game():
+    for arrival in (jumped(), jumped(event="CarrierJump"), jumped(HOME_ADDRESS), jumped(event="Location")):
+        assert planets_shown(scanned(), arrival) == [], arrival
+    # The game started again in the same system.
+    assert planets_shown(scanned(), jumped(HOME_ADDRESS, "Location")) == ["A 4: nobody has walked here"]
+    # The jump itself was not seen: the next scan is of another system all the same.
+    assert planets_shown(scanned(), scanned("B 1", 20, SystemAddress=77)) == ["B 1: nobody has walked here"]
+
+
+def test_the_window_is_told_when_the_planets_change_and_never_shows_the_games_beta():
+    watcher = plugin.Watcher()
+    assert watcher.entry(scanned(), is_beta=True) is False and watcher.planets.lines() == []
+    assert watcher.entry(scanned()) is True and watcher.entry(counted()) is True
+    assert watcher.entry(jumped()) is True
+    # A planet scanned while docked at a site leaves the site's lines as they are.
+    watcher.entry(docked_at(depot()["MarketID"]))
+    watcher.entry(depot())
+    site = watcher.site_lines
+    watcher.entry(scanned())
+    assert watcher.site_lines == site and site[0] and watcher.planets.lines()
+
+
+def test_lines_that_are_not_what_the_game_writes_are_passed_over():
+    good = scanned()
+    for odd in ({"BodyID": None}, {"BodyID": [1]}, {"BodyID": True}, {"BodyName": None}):
+        assert planets_shown({**good, **odd}) == [], odd
+    for odd in ({"Signals": None}, {"Signals": [{"Type": plugin.BIOLOGICAL, "Count": "3"}]}):
+        assert planets_shown(good, {**counted(), **odd}) == ["A 4: nobody has walked here"], odd
+    assert planets_shown(good, {**counted(), "Signals": ["odd"]}) == [
+        "A 4: nobody has walked here · no biological signals"]
+
+
 # -- two games at once on one PC ---------------------------------------------------------------
 
 
@@ -1031,6 +1175,329 @@ def test_a_file_that_became_shorter_is_read_again(tmp_path):
     assert follower.look() == 3
     path.write_text(json.dumps(commander(MY_FID)) + "\n", encoding="utf-8")
     assert follower.look() == 1
+
+
+# -- which system the member is in, only when they choose to say ------------------------------------
+
+PLACE = "https://ed-finder.test" + plugin.PLACE_ADDRESS
+FORGET = "https://ed-finder.test" + plugin.FORGET_ADDRESS
+EVENTS = "https://ed-finder.test" + plugin.ADDRESS
+
+
+class Settings(FakeConfig):
+    """EDMC's settings on this PC, with the box as the member left it."""
+
+    def __init__(self, ticked=None, **saved):
+        super().__init__(**saved)
+        if ticked is not None:
+            self.tick(ticked)
+
+    def tick(self, on: bool) -> None:
+        plugin.PlaceChoice(lambda: self).choose(on)
+
+    def held(self) -> bool:
+        return plugin.PlaceChoice(lambda: self).must_forget()
+
+
+def pc(tmp_path, site, config, *files):
+    """The plugin on one PC: a journal file for each list of lines, read as the
+    game writes them. Gives the sender, the follower, what was said and the clock."""
+    for number, lines in enumerate(files, start=1):
+        write(tmp_path / ("Journal.2026-12-22T0%d0000.01.log" % number), *lines)
+    told, clock = [], Clock(1000.0)
+    out = plugin.Sender(site.post, lambda: ("edfp_key", "https://ed-finder.test/"), told.append,
+                        plugin.PlaceChoice(lambda: config), clock=clock)
+    follower = plugin.Follower(lambda: tmp_path, out, clock=Clock(time.time()))
+    follower.look()
+    return out, follower, told, clock
+
+
+def journal(tmp_path, number=1):
+    return tmp_path / ("Journal.2026-12-22T0%d0000.01.log" % number)
+
+
+def places_sent(site) -> list[dict]:
+    return [body for url, body, _ in site.posted if url == PLACE]
+
+
+def a_journey() -> list[dict]:
+    """Every kind of line that says where a commander is, with everything the game writes in it."""
+    return [commander(MY_FID), located(False), jumped(101), jumped(102, "CarrierJump", Docked=True, StationName="AAA-000",
+            StationType="FleetCarrier", MarketID=3700000007), jumped(103, "Location"), scanned(), counted()]
+
+
+def test_the_box_is_not_ticked_to_start_with():
+    for config in (FakeConfig(), Settings(), Settings(False), FakeConfig(**{plugin.PLACE_SETTING: ""}),
+                   FakeConfig(**{plugin.PLACE_SETTING: "0"}), FakeConfig(**{plugin.PLACE_SETTING: "True"})):
+        choice = plugin.PlaceChoice(lambda config=config: config)
+        assert choice.on() is False and choice.must_forget() is False
+    assert plugin.PlaceChoice(lambda: Settings(True)).on() is True
+
+
+@pytest.mark.parametrize("config", [None, FakeConfig(), Settings(False)], ids=["no choice", "never asked", "unticked"])
+def test_off_sends_nothing_of_where_anyone_is(tmp_path, config):
+    """Whatever the journey and however often the sending comes round: the
+    system goes to no address, in no event, under no name."""
+    site = Site()
+    out, follower, told, clock = pc(tmp_path, site, config or FakeConfig(), a_journey(),
+                                    [commander(OTHER_FID), jumped(201)])
+    if config is None:
+        out.choice = None
+    for turn in range(5):
+        out.one_round()
+        write(journal(tmp_path), jumped(300 + turn, timestamp="2026-12-22T11:00:0%dZ" % turn))
+        follower.look()
+        clock.now += 1000
+    out.settings_changed()
+    out.one_round()
+    assert {url for url, _, _ in site.posted} == {EVENTS}
+    said = json.dumps([body for _, body, _ in site.posted])
+    for secret in (*range(101, 104), 201, *range(300, 305), 10477373803, HOME_ADDRESS, "Next System", "Test System",
+                   "StarPos", "FSDJump", "CarrierJump"):
+        assert str(secret) not in said, secret
+    assert not any("which system" in text or "you are in" in text for text in told)
+
+
+def test_ticked_it_sends_the_system_and_the_time_and_nothing_else(tmp_path):
+    site = Site()
+    out, follower, told, _ = pc(tmp_path, site, Settings(True), a_journey()[:3])
+    out.one_round()
+    assert site.posted[-1] == (PLACE, {"fid": MY_FID, "system": 101, "at": "2026-12-22T10:00:00Z"}, "edfp_key")
+    # Only the newest: the site keeps no other.
+    assert len(places_sent(site)) == 1
+    assert told[-1].startswith("Sent: you are in Next System · ")
+    # Told once.
+    out.one_round()
+    assert len(places_sent(site)) == 1
+    # A carrier's jump with the commander aboard, and the start of a session.
+    for system, event in ((102, "CarrierJump"), (103, "Location")):
+        write(journal(tmp_path), jumped(system, event, timestamp="2026-12-22T10:0%d:00Z" % (system - 100)))
+        follower.look()
+        out.one_round()
+        assert places_sent(site)[-1] == {"fid": MY_FID, "system": system,
+                                         "at": "2026-12-22T10:0%d:00Z" % (system - 100)}
+    # And the jump lines themselves never go with the events.
+    assert not {"FSDJump", "CarrierJump"} & {
+        event["event"] for url, body, _ in site.posted if url == EVENTS for event in body["events"]}
+
+
+def test_a_jump_wakes_the_sending_at_once_and_only_one_of_a_known_commander(tmp_path):
+    out, follower, _, _ = pc(tmp_path, Site(), Settings(True), [jumped(100)])
+    assert not out.wake.is_set() and out.places == {}
+    write(journal(tmp_path), commander(MY_FID))
+    follower.look()
+    out.wake.clear()
+    write(journal(tmp_path), jumped(101))
+    follower.look()
+    assert out.wake.is_set()
+
+
+def test_past_journals_never_say_where_the_member_is(tmp_path):
+    site = Site()
+    out, _, _, _ = pc(tmp_path, site, Settings(True))
+    write(journal(tmp_path), *a_journey())
+    plugin.queue_past_journals(tmp_path, out, lambda text: None)
+    out.one_round()
+    assert {url for url, _, _ in site.posted} == {EVENTS} and out.places == {}
+
+
+def test_two_commanders_on_one_pc_are_told_apart_and_one_box_is_for_both(tmp_path):
+    site, config = Site(), Settings(True)
+    out, follower, told, _ = pc(tmp_path, site, config, [commander(MY_FID), jumped(101)],
+                                [commander(OTHER_FID), jumped(201)])
+    out.one_round()
+    assert {body["fid"]: body["system"] for body in places_sent(site)} == {MY_FID: 101, OTHER_FID: 201}
+    # One jumps: only theirs is sent.
+    write(journal(tmp_path, 2), jumped(202, timestamp="2026-12-22T10:05:00Z"))
+    follower.look()
+    out.one_round()
+    assert [body["fid"] for body in places_sent(site)] == [MY_FID, OTHER_FID, OTHER_FID]
+    # Unticked, neither's is, and the site is told once, for both.
+    config.tick(False)
+    for number, system in ((1, 102), (2, 203)):
+        write(journal(tmp_path, number), jumped(system, timestamp="2026-12-22T10:06:00Z"))
+    follower.look()
+    out.one_round()
+    out.one_round()
+    assert len(places_sent(site)) == 3 and [url for url, _, _ in site.posted].count(FORGET) == 1
+
+
+def test_a_commander_the_account_does_not_have_does_not_stop_the_other(tmp_path):
+    site = Site()
+    out, _, told, _ = pc(tmp_path, site, Settings(True), [commander(MY_FID), jumped(101)],
+                         [commander(OTHER_FID), jumped(201)])
+    out.items.clear()
+    site.answers = [403, 200]
+    out.one_round()
+    out.one_round()
+    assert [body["fid"] for body in places_sent(site)] == [MY_FID, OTHER_FID]
+    assert told[0] == "This commander is not linked to your ED-Finder account" and "you are in" in told[1]
+
+
+def test_unticking_the_box_has_the_site_forget_and_say_so(tmp_path):
+    site, config = Site(), Settings(True)
+    out, follower, told, _ = pc(tmp_path, site, config, [commander(MY_FID), jumped(101)])
+    out.one_round()
+    config.tick(False)
+    out.settings_changed()
+    write(journal(tmp_path), jumped(102, timestamp="2026-12-22T10:05:00Z"))
+    follower.look()
+    out.one_round()
+    # It says which member by the key alone, and no system.
+    assert site.posted[-1] == (FORGET, {}, "edfp_key") and len(places_sent(site)) == 1
+    assert told[-1] == "ED-Finder has forgotten which system you are in" and not config.held()
+    posted = len(site.posted)
+    out.one_round()
+    assert len(site.posted) == posted
+    # Ticked again: where they are now is sent.
+    config.tick(True)
+    out.settings_changed()
+    out.one_round()
+    assert places_sent(site)[-1]["system"] == 102
+
+
+def test_forgetting_waits_for_the_site_and_for_the_next_start_of_edmc(tmp_path):
+    site, config = Site(ConnectionError("no network"), 503, 404, 422, 200), Settings(True)
+    config.tick(False)
+    out, _, told, clock = pc(tmp_path, site, config)
+    for wait in (6, 16, plugin.NO_SUCH_ADDRESS_SECONDS + 1, 301):
+        out.one_round()
+        assert config.held() and [url for url, _, _ in site.posted] == [FORGET] * len(site.posted)
+        before = len(site.posted)
+        out.one_round()
+        assert len(site.posted) == before, "it is left alone for a while"
+        clock.now += wait
+    # EDMC is closed and started again: what is still to be done was kept.
+    out, _, told, _ = pc(tmp_path, site, config)
+    out.one_round()
+    assert len(site.posted) == 5 and not config.held()
+    assert told == ["ED-Finder has forgotten which system you are in"]
+
+
+def test_unticking_while_a_system_is_on_its_way_still_has_it_forgotten(tmp_path):
+    """The member unticks the box while the first of two systems is being sent:
+    the second never goes, and the first is forgotten."""
+    config, posted = Settings(True), []
+
+    def post(url, body, key):
+        posted.append(url)
+        if url == PLACE:
+            config.tick(False)
+        return 200
+
+    out, _, _, _ = pc(tmp_path, Site(), config, [commander(MY_FID), jumped(101)], [commander(OTHER_FID), jumped(201)])
+    out.items.clear()
+    out.post = post
+    out.one_round()
+    assert posted == [PLACE, FORGET] and not config.held()
+
+
+def test_ticking_again_while_the_site_forgets_does_not_lose_the_next_forgetting(tmp_path):
+    config, posted = Settings(True), []
+    config.tick(False)
+
+    def post(url, body, key):
+        posted.append(url)
+        if posted == [FORGET]:
+            config.tick(True)
+        return 200
+
+    out, _, _, _ = pc(tmp_path, Site(), config, [commander(MY_FID), jumped(101)])
+    out.items.clear()
+    out.post = post
+    out.one_round()
+    out.one_round()
+    assert posted == [FORGET, PLACE]
+    config.tick(False)
+    out.one_round()
+    assert posted == [FORGET, PLACE, FORGET]
+
+
+@pytest.mark.parametrize("answer", [404, 405, 503, (503, 120), ConnectionError("no network")])
+def test_an_old_site_or_none_at_all_stops_nothing_else(tmp_path, answer, monkeypatch):
+    """An ED-Finder without the address, without the table, or not there: said
+    once, tried again later, and the events go on being sent meanwhile."""
+    def post(url, body, key):
+        posted.append(url)
+        if url == EVENTS:
+            return 200
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    posted: list[str] = []
+    out, follower, told, clock = pc(tmp_path, Site(), Settings(True), [commander(MY_FID), jumped(101)])
+    out.post = post
+    monkeypatch.setattr(out, "wait_before_retry", lambda *_: pytest.fail("the events were held up"))
+    for turn in range(4):
+        write(journal(tmp_path), samples()[0], jumped(102 + turn, timestamp="2026-12-22T10:05:0%dZ" % turn))
+        follower.look()
+        out.one_round()
+    assert posted.count(EVENTS) == 4 and posted.count(PLACE) == 1 and not out.items
+    assert len([text for text in told if not text.startswith("Sent")]) == 1
+    # Later it is tried again, with the newest system alone, and works.
+    clock.now += plugin.NO_SUCH_ADDRESS_SECONDS + 1
+    site = Site()
+    out.post = site.post
+    out.one_round()
+    assert [body["system"] for body in places_sent(site)] == [105]
+
+
+def test_without_a_key_or_with_a_refused_one_no_system_is_sent(tmp_path):
+    site = Site(200, 401)
+    out, follower, told, _ = pc(tmp_path, site, Settings(True), [commander(MY_FID), jumped(101)])
+    out.one_round()
+    assert out.key_refused and "did not accept the key" in told[-1]
+    out.one_round()
+    assert len(site.posted) == 2 and told[-1] == plugin.KEY_REFUSED
+    out.settings_changed()
+    out.one_round()
+    assert len(places_sent(site)) == 2
+    out.settings = lambda: ("", "https://ed-finder.test/")
+    write(journal(tmp_path), jumped(102, timestamp="2026-12-22T10:05:00Z"))
+    follower.look()
+    out.one_round()
+    assert len(site.posted) == 3 and told[-1] == plugin.NO_KEY
+    # Nor to an address that is not https.
+    out.settings = lambda: ("edfp_key", "http://ed-finder.test/")
+    out.one_round()
+    assert len(site.posted) == 3 and told[-1] == plugin.NOT_HTTPS
+
+
+def test_an_older_line_never_replaces_a_newer_and_an_odd_one_says_nothing():
+    out = plugin.Sender(Site().post, lambda: ("k", "https://x.test"), lambda text: None)
+    reader = plugin.Reader(out, live=True)
+    reader.line(json.dumps(commander(MY_FID)))
+    reader.line(json.dumps(jumped(101)))
+    for odd in (jumped(102, timestamp="2026-12-22T09:59:59Z"), jumped(True), jumped(0), jumped("103"),
+                jumped(104, timestamp="tomorrow"), jumped(105, timestamp=None), jumped(106, event="FSDTarget"),
+                jumped(107, event="StartJump")):
+        reader.line(json.dumps(odd))
+    assert out.places[MY_FID].system == 101
+
+
+def test_ok_alone_keeps_the_choice_and_the_tabs_buttons_leave_it(settings_tab, monkeypatch):
+    config, out = settings_tab
+    monkeypatch.setitem(plugin._ui, "place_var", Box(1))
+    monkeypatch.setattr(plugin, "_say_in_prefs", lambda text: None)
+    monkeypatch.setitem(plugin._last_fid, "fid", None)
+    plugin._test_connection("Test Pilot")
+    assert plugin._choice().on() is False
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._choice().on() is True and out.wake.is_set()
+    monkeypatch.setitem(plugin._ui, "place_var", Box(0))
+    plugin._test_connection("Test Pilot")
+    assert plugin._choice().on() is True
+    plugin.prefs_changed("Test Pilot", False)
+    assert plugin._choice().on() is False and plugin._choice().must_forget()
+
+
+def test_the_settings_and_the_guide_say_what_is_sent_who_sees_it_and_how_to_stop():
+    guide = " ".join((PLUGIN.parent / "README.md").read_text(encoding="utf-8").split())
+    assert plugin.TELL_PLACE in guide
+    for said in ("the system and the time", "every commander you play on this PC", "Only you can see it", "untick",
+                 "forgets"):
+        assert said in plugin.TELL_PLACE_MEANS and said in guide, said
 
 
 # -- the download -----------------------------------------------------------------------------

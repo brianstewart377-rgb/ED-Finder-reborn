@@ -66,7 +66,7 @@ class PluginReceipt(BaseModel):
     reasons: list[str]
 
 
-def _key_from(authorization: Optional[str]) -> Optional[str]:
+def key_from(authorization: Optional[str]) -> Optional[str]:
     if not authorization:
         return None
     scheme, _, value = authorization.partition(" ")
@@ -83,7 +83,7 @@ async def send_plugin_events(
     authorization: Optional[str] = Header(default=None),
     pool: asyncpg.Pool = Depends(get_pool),
 ) -> PluginReceipt:
-    secret = _key_from(authorization)
+    secret = key_from(authorization)
     if secret is None:
         raise HTTPException(401, "A plugin key is needed", headers={"WWW-Authenticate": "Bearer"})
     async with pool.acquire() as conn:

@@ -45,7 +45,7 @@ import uuid
 
 import asyncpg
 
-from edfinder_api.exobiology import cells, ranking, rules, sightings
+from edfinder_api.exobiology import cells, position, ranking, rules, sightings
 from edfinder_api.fake_systems import not_fake_sql
 from shared_contracts.surface_pressure import true_atmospheres
 
@@ -470,6 +470,15 @@ SELECT system_id64::text AS system_id64, read_at AS seen_at
  ORDER BY read_at DESC
  LIMIT 1
 """
+# Where the plugin says they are, for a member who has chosen that: the newest
+# of their commanders'.
+PLUGIN_SQL = """
+SELECT system_id64::text AS system_id64, seen_at
+  FROM v3_private.commander_position
+ WHERE owner_account_id = $1
+ ORDER BY seen_at DESC
+ LIMIT 1
+"""
 NAME_SQL = "SELECT name FROM {schema}.systems WHERE id64 = $1"
 BIGGEST_ID: Final = (1 << 63) - 1
 
@@ -489,7 +498,9 @@ async def last_seen(connection: asyncpg.Connection, schema: str, account_id: uui
         await connection.execute("SELECT set_config('statement_timeout', $1, true)", str(STATEMENT_TIMEOUT_MS))
         journal = await connection.fetchrow(JOURNAL_SQL, account_id, list(_TRAVELLED))
         docked = await connection.fetchrow(DOCKED_SQL, account_id)
-        seen = [(row, source) for row, source in ((journal, "journal"), (docked, "construction_site")) if row]
+        plugin = await connection.fetchrow(PLUGIN_SQL, account_id) if await position.ready(connection) else None
+        seen = [(row, source) for row, source in (
+            (plugin, "plugin"), (journal, "journal"), (docked, "construction_site")) if row]
         for row, source in sorted(seen, key=lambda one: one[0]["seen_at"], reverse=True):
             text = row["system_id64"] or ""
             if not (text.isascii() and text.isdigit()) or int(text) > BIGGEST_ID:
