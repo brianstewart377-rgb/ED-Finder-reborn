@@ -10,6 +10,8 @@ import * as api from '$lib/api/client';
 import { ApiError } from '@ed-finder/api-client/core';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { claimMarks } from '$lib/features/build/claim-marks';
+import { dayText } from '$lib/features/build/first-port';
 import { planAccount } from './account/plan-account.svelte';
 import {
   SHIP_SYSTEM,
@@ -88,6 +90,7 @@ describe('choosing the system to plan', () => {
     planFavourites.hydrate();
     commanderShown.hydrate();
     planStatsWeighting.hydrate();
+    claimMarks.hydrate();
     vi.mocked(api.getHaulSites).mockResolvedValue({ sites });
     vi.mocked(api.listV3PlanBodies).mockResolvedValue(bodies);
     vi.mocked(api.evaluateV3Plan).mockResolvedValue(
@@ -395,6 +398,119 @@ describe('choosing the system to plan', () => {
     expect(
       within(card).queryByRole('button', { name: /^Try again/ }),
     ).toBeNull();
+  });
+
+  describe('with a claim whose first port is still due', () => {
+    const DAY = 86_400_000;
+    /** Claimed so many days ago, with nothing read there. */
+    const claim = (
+      days: number,
+      more: Partial<api.HaulClaim> = {},
+    ): api.HaulClaim => {
+      const at = Date.now() - days * DAY;
+      return {
+        system_id64: REAL_SYSTEM,
+        system_name: 'Test claim',
+        claimed_at: new Date(at).toISOString(),
+        first_port: 'waiting',
+        due_at: new Date(at + 28 * DAY).toISOString(),
+        ...more,
+      };
+    };
+
+    it('has its card at once, before any docking, with the day and the days left', async () => {
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: [],
+        claims: [claim(2)],
+      });
+      render(PlanChooser);
+      const card = await cardOf(REAL_SYSTEM);
+      expect(card).toHaveTextContent('Test claim');
+      expect(card).toHaveTextContent(/First port due by\s+about \d+ \w+/);
+      expect(card).toHaveTextContent('26 days left');
+      expect(card).toHaveTextContent('Yours, with nothing built yet.');
+      expect(card).toHaveTextContent(/Claimed \w/);
+      // Haul knowing no site is not the news here.
+      expect(screen.queryByTestId('plan-choose-none')).toBeNull();
+      expect(within(card).getByTestId('first-port-clock')).not.toHaveClass(
+        'late',
+      );
+      expect((await axe.run(document.body)).violations).toEqual([]);
+    });
+
+    it('turns amber in the last week, and takes the day the game shows', async () => {
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites: [],
+        claims: [claim(22)],
+      });
+      render(PlanChooser);
+      const card = await cardOf(REAL_SYSTEM);
+      const clock = within(card).getByTestId('first-port-clock');
+      expect(clock).toHaveClass('late');
+      expect(clock).toHaveTextContent('6 days left');
+      await fireEvent.click(
+        within(card).getByRole('button', { name: 'Set the date' }),
+      );
+      const box = within(card).getByLabelText('The day in the game');
+      expect(box).toHaveFocus();
+      const day = new Date(Date.now() + 10 * DAY);
+      await fireEvent.input(box, { target: { value: dayText(day) } });
+      await fireEvent.click(within(card).getByRole('button', { name: 'Set' }));
+      expect(clock).toHaveTextContent('10 days left');
+      expect(clock).not.toHaveTextContent('about');
+      cleanup();
+      // It is kept, and can be taken back.
+      render(PlanChooser);
+      const again = await cardOf(REAL_SYSTEM);
+      expect(again).toHaveTextContent('10 days left');
+      await fireEvent.click(
+        within(again).getByRole('button', { name: 'Change the date' }),
+      );
+      await fireEvent.click(
+        within(again).getByRole('button', { name: 'Back to four weeks' }),
+      );
+      expect(again).toHaveTextContent('6 days left');
+    });
+
+    it('shows the clock on the card of the first port, and none once it is finished', async () => {
+      const ship = claim(2, {
+        system_id64: SHIP_SYSTEM,
+        first_port: 'building',
+      });
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites,
+        claims: [
+          ship,
+          { ...claim(9), system_id64: TWO_SITE_SYSTEM, due_at: null },
+        ],
+      });
+      render(PlanChooser);
+      expect(await cardOf(SHIP_SYSTEM)).toHaveTextContent('26 days left');
+      expect(await cardOf(TWO_SITE_SYSTEM)).not.toHaveTextContent('First port');
+    });
+
+    it('takes a claim that is no longer the member’s away, and puts it back', async () => {
+      vi.mocked(api.getHaulSites).mockResolvedValue({
+        sites,
+        claims: [claim(2, { system_id64: SHIP_SYSTEM })],
+      });
+      render(PlanChooser);
+      await fireEvent.click(
+        within(await cardOf(SHIP_SYSTEM)).getByRole('button', {
+          name: /^No longer mine/,
+        }),
+      );
+      const ids = () =>
+        screen.queryAllByRole('article').map((card) => card.dataset.systemCard);
+      expect(ids()).toEqual([TWO_SITE_SYSTEM]);
+      const gone = screen.getByTestId('plan-no-longer-mine');
+      expect(gone).toHaveTextContent('Test claim: no longer yours.');
+      await fireEvent.click(
+        within(gone).getByRole('button', { name: 'Put back' }),
+      );
+      expect(ids()).toContain(SHIP_SYSTEM);
+      expect(screen.queryByTestId('plan-no-longer-mine')).toBeNull();
+    });
   });
 
   it('asks about a plan only once its card has stayed on the screen', async () => {

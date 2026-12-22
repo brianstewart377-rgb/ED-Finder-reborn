@@ -27,6 +27,7 @@ import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 vi.mock('$lib/api/client', () => ({
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
+  getHaulPace: vi.fn(),
   putCarrierStock: vi.fn(),
   removeHaulBuild: vi.fn(),
   getHaulSellers: vi.fn(),
@@ -2817,6 +2818,90 @@ describe('the Haul page', () => {
       expect(screen.getByTestId(`haul-build-${build.market_id}`)).toBeTruthy();
       // The button can be pressed again.
       expect(screen.getByTestId('haul-remove-yes')).not.toBeDisabled();
+    });
+  });
+
+  describe('a build’s pace and a claim’s clock', () => {
+    const [site, ship] = (journey as unknown as HaulAnswer).builds;
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    /** The colonisation ship, read just now, in a system claimed 26 days ago. */
+    const withClaim = (): HaulAnswer => ({
+      ...(journey as unknown as HaulAnswer),
+      builds: [
+        { ...ship, read_at: ago(0) },
+        { ...site, read_at: ago(1) },
+      ],
+      first_ports: [
+        {
+          system_id64: ship.system_id64!,
+          system_name: ship.system_name,
+          claimed_at: ago(26),
+          first_port: 'building',
+          due_at: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+        },
+      ],
+    });
+    /** Deliveries of a share each, so many days ago. */
+    const brought = (share: number, ...days: number[]) => ({
+      market_id: ship.market_id,
+      deliveries: days.map((day) => ({ at: ago(day), share })),
+    });
+
+    it('says when a build would be done, under its percentage, once it is chosen', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(withClaim());
+      // A tenth is left, and a twentieth came in on each of three days.
+      vi.mocked(api.getHaulPace).mockResolvedValue(brought(0.05, 3, 2, 1));
+      render(HaulBoard);
+      await showSystemOf(ship);
+      // Several builds together have no pace.
+      expect(api.getHaulPace).not.toHaveBeenCalled();
+      await fireEvent.click(screen.getByTestId(`haul-build-${ship.market_id}`));
+      const pace = await screen.findByTestId('build-pace');
+      expect(screen.getByTestId('haul-now')).toContainElement(pace);
+      expect(pace).toHaveTextContent(
+        /^At the pace of your last evenings: done about \w+day$/,
+      );
+      expect(api.getHaulPace).toHaveBeenCalledExactlyOnceWith(
+        ship.market_id,
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('says when that is after the claim runs out, and nothing of too few deliveries', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(withClaim());
+      vi.mocked(api.getHaulPace).mockResolvedValue(brought(0.01, 3, 2, 1));
+      render(HaulBoard);
+      await showSystemOf(ship);
+      await fireEvent.click(screen.getByTestId(`haul-build-${ship.market_id}`));
+      expect(await screen.findByTestId('build-pace')).toHaveTextContent(
+        /done about \d+ \w+, after the claim runs out$/,
+      );
+      cleanup();
+      vi.mocked(api.getHaulPace).mockClear();
+      vi.mocked(api.getHaulPace).mockResolvedValue(brought(0.05, 2, 1));
+      render(HaulBoard);
+      await showSystemOf(ship);
+      await fireEvent.click(screen.getByTestId(`haul-build-${ship.market_id}`));
+      await waitFor(() => expect(api.getHaulPace).toHaveBeenCalled());
+      expect(screen.queryByTestId('build-pace')).toBeNull();
+    });
+
+    it('shows a first port’s clock by its system, or beside its figures, and once', async () => {
+      vi.mocked(api.getHaul).mockResolvedValue(withClaim());
+      vi.mocked(api.getHaulPace).mockResolvedValue(brought(0.05));
+      render(HaulBoard);
+      await showSystemOf(ship);
+      const group = screen.getByTestId(`haul-system-${ship.system_id64}`);
+      expect(within(group).getByTestId('first-port-clock')).toHaveTextContent(
+        '2 days left',
+      );
+      await fireEvent.click(screen.getByTestId(`haul-build-${ship.market_id}`));
+      expect(screen.getAllByTestId('first-port-clock')).toHaveLength(1);
+      expect(
+        within(screen.getByTestId('haul-now')).getByTestId('first-port-clock'),
+      ).toBeVisible();
+      await showSystemOf(site);
+      expect(screen.queryByTestId('first-port-clock')).toBeNull();
     });
   });
 
