@@ -10,6 +10,9 @@ is private until a later step lets a member share one.
 ``GET /api/v1/haul/sites``: every construction site the member has a reading
 of, finished ones too, for Plan to list beside a system's plan.
 
+``GET /api/v1/haul/colonies``: every system the member has claimed, where it
+is, and how its builds stand, for the Map page (``edfinder_api.haul.colonies``).
+
 ``PUT /api/v1/haul/carrier/stock`` (step 7): what the member types for what
 their own carrier holds, good by good. The journal gives only transfers, so
 this is the starting figure they add to.
@@ -38,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from edfinder_api.auth import get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import builds, carrier, removed, sellers
+from edfinder_api.haul import builds, carrier, colonies, removed, sellers
 from edfinder_api.journal.commanders import verified_commanders
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -247,6 +250,88 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
                  progress=site.progress, state=site.state, left_t=site.left_t)
         for site in found])
+
+
+class SystemPlace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    x: float
+    y: float
+    z: float
+
+
+class HaulColony(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # A system's number does not fit a JavaScript number, so it is text.
+    system_id64: str
+    system_name: Optional[str] = None
+    # Empty when the galaxy data does not have the system.
+    place: Optional[SystemPlace] = None
+    # Empty while no claim of the member's is known.
+    claimed_at: Optional[datetime] = None
+    building: int
+    complete: int
+    # Tonnes still to deliver to the builds under way, by the game's figures.
+    left_t: int
+
+
+class PlannedSystem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    system_id64: str
+    system_name: str
+    place: SystemPlace
+
+
+class HaulColoniesAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    colonies: list[HaulColony]
+    # When false, every system with a site the member has docked at is listed,
+    # other commanders' too.
+    claims_known: bool
+    # Where the systems named in "planned" are, for the ones the galaxy has.
+    planned: list[PlannedSystem]
+
+
+# Up to 200 systems' numbers, separated by commas.
+PLANNED_PATTERN = r"^([1-9][0-9]{0,18}(,[1-9][0-9]{0,18}){0,199})?$"
+
+
+@router.get("/colonies", response_model=HaulColoniesAnswer, operation_id="getHaulColonies")
+async def get_haul_colonies(
+    request: Request,
+    planned: str = Query("", max_length=4000, pattern=PLANNED_PATTERN,
+                         description="Systems the browser keeps a plan for, comma separated: "
+                                     "only looked up, never kept."),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> HaulColoniesAnswer:
+    """The systems the member has claimed, with their builds. Only the member's own."""
+    user = await get_request_user(request)
+    if user is None:
+        raise HTTPException(401, "Sign-in required")
+    wanted = [number for number in map(int, filter(None, planned.split(","))) if number < 1 << 63]
+    galaxy = await current_generation_schema(pool)
+    async with pool.acquire() as conn:
+        if not await builds.ready(conn):
+            raise HTTPException(503, NOT_READY)
+        found, claims_known = await colonies.load(conn, user.account_id, galaxy)
+        where = await colonies.places(conn, galaxy, [*wanted, *(one.system_id64 for one in found)])
+
+    def place_of(system: int) -> Optional[SystemPlace]:
+        place = where.get(system)
+        return SystemPlace(x=place.x, y=place.y, z=place.z) if place else None
+
+    return HaulColoniesAnswer(
+        colonies=[HaulColony(
+            system_id64=str(one.system_id64),
+            system_name=where[one.system_id64].name if one.system_id64 in where else one.system_name,
+            place=place_of(one.system_id64), claimed_at=one.claimed_at,
+            building=one.building, complete=one.complete, left_t=one.left_t) for one in found],
+        claims_known=claims_known,
+        planned=[PlannedSystem(system_id64=str(one), system_name=where[one].name, place=place_of(one))
+                 for one in dict.fromkeys(wanted) if one in where])
 
 
 class HaulOffer(BaseModel):

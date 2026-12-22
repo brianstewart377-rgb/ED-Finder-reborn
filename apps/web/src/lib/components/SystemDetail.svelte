@@ -27,7 +27,10 @@
     placedInWords,
     stationInWords,
   } from '$lib/system-map/words';
+  import YourHistory from './YourHistory.svelte';
   import {
+    doneInWords,
+    doneMark,
     firstsInWords,
     firstsMark,
     firstsOf,
@@ -262,24 +265,26 @@
     enabled: tab === 'bodies',
     retry: false,
   }));
-  // Who was at each body first, by the signed-in member's own journals. Asked
-  // for with the Bodies tab; signed out, or if it fails, nothing is said.
+  // What the signed-in member's own journals say of the system: their visits,
+  // what they did at each body, and who was there first. Signed out, or if it
+  // fails, nothing is said.
   const accountId = $derived(
     $auth.authenticated ? ($auth.user?.account_id ?? null) : null,
   );
   const journalFirsts = createQuery(() => ({
     queryKey: queryKeys.journalFirsts(accountId ?? '', id64),
     queryFn: ({ signal }) => getSystemFirsts(String(id64), signal),
-    enabled: tab === 'bodies' && accountId !== null,
+    enabled: accountId !== null,
     retry: false,
   }));
-  const firsts = $derived(
+  const history = $derived(
     accountId !== null &&
       !journalFirsts.isError &&
       journalFirsts.data?.system_id64 === String(id64)
-      ? journalFirsts.data.bodies
+      ? journalFirsts.data
       : null,
   );
+  const firsts = $derived(history?.bodies ?? null);
   const mapTree = $derived.by(() => {
     const system = detail.data;
     if (!system || system.id64 !== id64) return null;
@@ -506,6 +511,9 @@
       hidden={tab !== 'overview'}
       inert={tab !== 'overview'}
     >
+      {#if history}
+        <YourHistory {history} bodies={detail.data.bodies} />
+      {/if}
       <SystemEconomies
         active={tab === 'overview'}
         {id64}
@@ -711,7 +719,7 @@
                           <dt>Your journals</dt>
                           <dd>
                             {#if own}
-                              {#each firstsInWords(own, selectedBody.isLandable) as sentence (sentence)}
+                              {#each [...doneInWords(own.done), ...firstsInWords(own, selectedBody.isLandable)] as sentence (sentence)}
                                 <p>{sentence}</p>
                               {/each}
                             {:else}
@@ -751,7 +759,11 @@
                 <ol aria-label="System bodies">
                   {#each detail.data.bodies as body (body.bodyKey)}
                     {@const own = firsts ? firstsOf(firsts, body) : null}
-                    {@const mark = own ? firstsMark(own) : null}
+                    {@const marks = own
+                      ? [doneMark(own.done), firstsMark(own)].filter(
+                          (mark) => mark !== null,
+                        )
+                      : []}
                     <li>
                       <button
                         type="button"
@@ -761,7 +773,9 @@
                       >
                         <strong>{body.name}</strong>
                         <span>{bodyClass(body)}</span>
-                        {#if mark}<span class="journal-mark">{mark}</span>{/if}
+                        {#each marks as mark (mark)}<span class="journal-mark"
+                            >{mark}</span
+                          >{/each}
                       </button>
                     </li>
                   {/each}

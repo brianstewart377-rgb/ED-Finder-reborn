@@ -14,8 +14,10 @@
   import { ArrowLeft, Layers, PanelLeftClose } from '@lucide/svelte';
   import { SOL_ID64, type AutocompleteSystem } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import CopyText from '$lib/components/CopyText.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import { parseId64, type Id64 } from '$lib/domain/id64';
+  import Term from '$lib/features/explore/Term.svelte';
   import SystemSearchBox from '$lib/features/explore/SystemSearchBox.svelte';
   import {
     askedForOnMap,
@@ -39,11 +41,14 @@
     OPENING_DISTANCE_LY,
     type MapSystem,
   } from '$lib/galaxy-map/map-content';
+  import { COLONIES_LIMITS, colonyNote } from '$lib/galaxy-map/my-systems';
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
+  import { createBeenHere } from './been-here.svelte';
   import { createChosenSystem } from './chosen-system.svelte';
   import { leftToBrowser, mapHref } from './map-href';
   import MapLayersPanel from './MapLayersPanel.svelte';
   import MapSystemCard from './MapSystemCard.svelte';
+  import { createMyColonies } from './my-colonies.svelte';
   import { createMyJourneys } from './my-journeys.svelte';
 
   /** Must match the phone breakpoint in this component's styles. */
@@ -92,18 +97,40 @@
       kept?.systems.find((one) => one.id64 === id64) ??
       (kept?.anchor?.id64 === id64 ? { ...kept.anchor, star: null } : null),
     // A map that could not start has nowhere to show them.
-    wantStars: () => on.stars && phase !== 'failed',
+    // "Where I've been" marks the stars and lists them, switched on by itself.
+    wantStars: () =>
+      (on.stars || (on.been && $auth.authenticated)) && phase !== 'failed',
   });
   const chosen = $derived(chosenSystem.chosen);
   const showing = $derived(chosenSystem.showing);
   const myJourneys = createMyJourneys(() => on.journeys);
+  const myColonies = createMyColonies(() => on);
+  /** None come for a map that could not start: then there is no waiting. */
+  const starsOnTheWay = $derived(
+    showing?.starsState === 'loading' && phase !== 'failed',
+  );
+  /** Asked once, when the stars around the chosen system are known. */
+  const beenHere = createBeenHere(() =>
+    on.been && !starsOnTheWay
+      ? [
+          ...((on.results && kept?.systems) || []),
+          ...(showing ? [showing.chosen, ...showing.stars] : []),
+        ].map((one) => one.id64)
+      : null,
+  );
 
   /** What the layers draw from: a new layer's data goes in here. */
   const mapData = $derived<MapData>({
     results: kept,
     showing,
     journeys: myJourneys.journeys,
+    colonies: myColonies.colonies,
+    planned: myColonies.planned,
+    been: beenHere.here,
   });
+  const nowhere = $derived(
+    mapData.colonies?.filter((colony) => colony.place === null) ?? [],
+  );
   const content = $derived(
     mapContent([
       ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
@@ -357,8 +384,77 @@
         </div>
       </section>
 
+      {#snippet retry(again: () => unknown)}
+        · <button type="button" onclick={() => again()}>Retry</button>
+      {/snippet}
+      {#snippet signedOutHint()}
+        {#if !$auth.loading && !$auth.authenticated && !$auth.error}
+          <p class="layer-status signed-out" data-map-signed-out>
+            <a href={resolve('/account')}>Sign in</a> to see your colonies and where
+            you’ve been.
+          </p>
+        {/if}
+      {/snippet}
       {#snippet status(layer: MapLayerId, words: string)}
-        {#if layer === 'journeys'}
+        {#if layer === 'colonies' || layer === 'planned'}
+          {#if on[layer]}
+            <p class="layer-status" role="status" data-map-status={layer}>
+              {#if myColonies.state === 'error'}
+                {myColonies.notReady
+                  ? 'Not ready on this site yet'
+                  : 'Could not be read just now'}
+                {@render retry(myColonies.retry)}
+              {:else if myColonies.state === 'loading'}
+                Reading your colonies…
+              {:else if layer === 'colonies' && !mapData.colonies?.length}
+                None known yet. In EDMC, press Send past journals in the
+                ED-Finder plugin once.
+              {:else}
+                {words}
+              {/if}
+              {#if layer === 'colonies' && mapData.colonies?.length}
+                · <Term label="Good to know" help={COLONIES_LIMITS} />
+              {/if}
+            </p>
+            {#if layer === 'colonies' && !myColonies.claimsKnown && mapData.colonies?.length}
+              <p class="layer-status take-care" data-map-claims-unknown>
+                This may include other commanders’ systems. To fix it, press
+                Send past journals in the plugin once.
+              </p>
+            {/if}
+            {#if layer === 'colonies' && nowhere.length}
+              <ul class="nowhere" aria-label="Colonies that are not on the map">
+                {#each nowhere as colony (colony.id64)}
+                  <li>
+                    {colony.name}<CopyText text={colony.name} />
+                    <span
+                      >{colonyNote(colony)} · not on the map: we do not know where
+                      it is</span
+                    >
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          {/if}
+        {:else if layer === 'been'}
+          {#if on.been}
+            <p class="layer-status" role="status" data-map-status="been">
+              {#if beenHere.state === 'error'}
+                Your journals could not be read just now
+                {@render retry(beenHere.retry)}
+              {:else if starsOnTheWay || beenHere.state === 'loading'}
+                Reading your journals…
+              {:else if beenHere.state === 'nothing'}
+                Choose a system, or search in Find first.
+              {:else if beenHere.here?.been.size === 0}
+                None of these is in the journals you have uploaded.
+                <a href={resolve('/account')}>Upload journals</a>
+              {:else}
+                {words}
+              {/if}
+            </p>
+          {/if}
+        {:else if layer === 'journeys'}
           <p
             class="layer-status"
             role="status"
@@ -433,6 +529,8 @@
         data={mapData}
         {on}
         {hidden}
+        signedIn={$auth.authenticated}
+        {signedOutHint}
         {status}
         onswitch={switchLayer}
         onhide={hideGroup}
@@ -478,7 +576,11 @@
                 from={measuredFrom}
                 facts={cardFacts}
                 search={kept?.search ?? null}
-                onaround={pickedSystem.id64 === id || !on.stars
+                haul={mapData.colonies?.some(
+                  (one) => one.id64 === pickedSystem.id64 && one.building > 0,
+                )}
+                onaround={pickedSystem.id64 === id ||
+                !(on.stars || mapData.been)
                   ? undefined
                   : () => choose(pickedSystem)}
                 onclose={closeCard}
@@ -528,6 +630,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .map-tools {
+    /* What a copy button says to a screen reader stays inside its scroll. */
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 1.1rem;
@@ -591,6 +695,26 @@
     color: var(--text-muted);
     font-size: 0.8rem;
     line-height: 1.45;
+  }
+  .signed-out {
+    margin-bottom: 0.75rem;
+  }
+  .take-care {
+    color: var(--warn);
+  }
+  .nowhere {
+    margin: 0.3rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.82rem;
+  }
+  .nowhere span {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.76rem;
+  }
+  .layer-status a {
+    text-decoration: underline;
   }
   .map-window {
     position: relative;

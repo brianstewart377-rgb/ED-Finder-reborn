@@ -65,6 +65,8 @@
   import type { ExploreResultCache } from './explore-result-cache';
   import type { ExploreViewState } from './explore-view-state.svelte.ts';
   import { chosenFromFind, type MapSystem } from '$lib/galaxy-map/map-content';
+  import { beenTagInFull } from '$lib/galaxy-map/my-systems';
+  import { createBeenHere } from '$lib/features/map/been-here.svelte';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
   import { createMapLayerPreferences } from '$lib/persistence/map-layers';
   import { askForOnMap, keepPlace, keepResults } from './kept-results';
@@ -556,6 +558,8 @@
   const systems = $derived(
     viewState.hasResultsIntent ? (displayedResults?.results ?? []) : [],
   );
+  /** Which of them the member's own journals mention: one question a page. */
+  const beenHere = createBeenHere(() => systems.map((one) => one.id64));
   const selectedId = $derived(viewState.urlSelection);
   // The result whose details are shown, while its line is on the page.
   const detailsSystem = $derived(
@@ -999,6 +1003,7 @@
           aria-describedby="results-scope"
         >
           {#each systems as system (system.id64)}
+            {@const been = beenHere.here?.been.get(system.id64)}
             <li
               class="economy-result"
               class:selected={$selectedSystem.value === system.id64}
@@ -1022,6 +1027,11 @@
                         >{starClassLabel(system.main_star_type)}</span
                       >{/if}{#if system.claim_status === 'claim_ended_unknown'}<span
                         class="claim-chip">Claim ended?</span
+                      >{/if}
+                    {#if been}<span
+                        class="been-chip"
+                        data-been-here
+                        title={beenTagInFull(been)}>You've been here</span
                       >{/if}</span
                   ></span
                 >
@@ -1410,13 +1420,16 @@
     color: var(--text-muted);
     font-size: 0.78rem;
   }
-  .claim-chip {
+  .claim-chip,
+  .been-chip {
     padding: 0 0.4rem;
     border: 1px solid currentColor;
     border-radius: var(--radius-pill);
-    color: var(--warn);
     font-size: 0.72rem;
     white-space: nowrap;
+  }
+  .claim-chip {
+    color: var(--warn);
   }
   .result-distance {
     font-size: 0.88rem;

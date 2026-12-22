@@ -546,7 +546,9 @@ function day(stamp: string | null): string | null {
 }
 
 /** "You have been here 3 times, first on 2 Jan 2026, last on 4 Mar 2026." */
-export function visitsInWords(journey: Journey): string {
+export function visitsInWords(
+  journey: Pick<Journey, 'visits' | 'firstVisit' | 'lastVisit'>,
+): string {
   const times =
     journey.visits === 1
       ? 'once'

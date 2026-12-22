@@ -572,9 +572,13 @@ def test_who_was_first_is_told_to_the_member_alone(database):
 
     mine, theirs, elsewhere = through_the_routes(database, scenario)
     scanned = {"scanned_at": "2023-03-25T15:50:57+00:00"}
-    assert mine.json() == {"system_id64": str(AIRLESS["SystemAddress"]), "bodies": [{
-        "frontier_body_id": "13", "body_name": AIRLESS["BodyName"],
-        "discovered": {"state": "already", **scanned}, "mapped": {"state": "nobody_yet", **scanned},
-        "walked": {"state": "first", **scanned}}]}
+    assert mine.json() == {
+        "system_id64": str(AIRLESS["SystemAddress"]), "every_body_scanned": False, "visits": 1,
+        "first_visited_at": "2023-03-25T15:50:57+00:00", "last_visited_at": "2026-01-18T00:00:00+00:00",
+        "bodies": [{
+            "frontier_body_id": "13", "body_name": AIRLESS["BodyName"],
+            "discovered": {"state": "already", **scanned}, "mapped": {"state": "nobody_yet", **scanned},
+            "walked": {"state": "first", **scanned},
+            "done": {"scanned": True, "mapped": False, "landed": True, "sampled": []}}]}
     assert mine.headers["cache-control"] == "private, no-store"
     assert theirs["bodies"] == [] and elsewhere["bodies"] == []
