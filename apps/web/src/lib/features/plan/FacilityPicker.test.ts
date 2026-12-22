@@ -489,7 +489,7 @@ describe('Facility picker server previews', () => {
       screen.getAllByText('CP preview unavailable').length,
     ).toBeGreaterThan(0);
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Cost previews are temporarily unavailable.',
+      'Costs not shown. You can still add builds.',
     );
     expect(
       within(facilityButtons()[0].closest('li')!).getByRole('button'),

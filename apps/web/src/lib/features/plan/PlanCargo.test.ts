@@ -115,9 +115,7 @@ describe("what a plan's planned builds take to build", () => {
   it('shows the tonnes of each good, most first, for the planned builds together', () => {
     show(checked(saved));
     const pane = screen.getByTestId('plan-cargo');
-    expect(
-      within(pane).getByRole('heading', { name: 'Cargo for planned builds' }),
-    ).toBeInTheDocument();
+    expect(pane).toHaveAccessibleName('Cargo for planned builds');
     const rest = within(pane).getByTestId('plan-cargo-rest');
     expect(
       within(rest).getByRole('heading', { name: 'The 39 planned builds' }),
@@ -140,13 +138,18 @@ describe("what a plan's planned builds take to build", () => {
     expect(within(pane).queryByTestId('plan-cargo-all')).toBeNull();
   });
 
-  it('says each figure is an estimate and whose, and that sites being built are in Haul', () => {
+  it('says each figure is an estimate and whose, and that sites being built are in Haul', async () => {
     show(checked(saved));
     const source = screen.getByTestId('plan-cargo-source');
     expect(source).toHaveTextContent(
-      'Each figure is an estimate, from Colonization Construction v3 (By DaftMav), version 3.4: a real site asks a little more or less.',
+      /^Estimate\. Planned builds only: Haul has what the sites being built still need\.$/,
     );
-    expect(source).toHaveTextContent('Sites being built are not counted here');
+    await fireEvent.click(
+      within(source).getByRole('button', { name: 'Estimate' }),
+    );
+    expect(within(source).getByRole('tooltip')).toHaveTextContent(
+      'From Colonization Construction v3 (By DaftMav), version 3.4. A real site asks a little more or less.',
+    );
     expect(within(source).getByRole('link', { name: 'Haul' })).toHaveAttribute(
       'href',
       '/build/haul',
