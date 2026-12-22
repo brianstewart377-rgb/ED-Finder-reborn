@@ -88,32 +88,55 @@
   .impact-totals,
   .impact-finds {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-    gap: 1rem;
-    margin-block: 1.5rem;
+    margin: 0.75rem 0;
   }
-  .impact-totals div,
+  .impact-totals {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .impact-totals div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem 0.7rem;
+    border: 1px solid var(--number-line);
+    border-radius: var(--radius);
+    background: var(--number-face);
+    box-shadow: var(--shadow-well);
+  }
   .impact-finds div {
-    padding: 1rem;
-    border: 1px solid var(--line);
-    background: var(--panel);
-    background-image: var(--panel-gloss);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-panel);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .impact-finds div:last-child {
+    border-bottom: 0;
+  }
+  p {
+    margin: 0.5rem 0;
   }
   dt {
     color: var(--muted);
+    font-size: 0.85rem;
   }
   dd {
-    margin: 0.5rem 0 0;
-    font-size: 1.75rem;
-    font-weight: 700;
+    margin: 0;
     font-variant-numeric: tabular-nums;
+    font-weight: 700;
   }
   .impact-totals dd {
-    font-size: clamp(2rem, 5vw, 3rem);
+    margin-top: 0.3rem;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 2.1rem;
+    line-height: 1;
+    text-shadow: var(--number-glow);
   }
   h3 {
-    margin-block: 1.5rem 0;
+    margin: 1rem 0 0;
+    font-size: 1.05rem;
   }
 </style>

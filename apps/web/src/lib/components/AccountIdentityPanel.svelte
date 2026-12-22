@@ -97,10 +97,7 @@
 {#if $auth.authenticated}
   <section class="identity-panel" aria-labelledby="identity-panel-heading">
     <div class="identity-panel-heading">
-      <div>
-        <p class="eyebrow">Account access</p>
-        <h2 id="identity-panel-heading">Linked Frontier accounts</h2>
-      </div>
+      <h2 id="identity-panel-heading">Linked Frontier accounts</h2>
       <button
         type="button"
         class="secondary-button"
@@ -152,3 +149,20 @@
     {/if}
   </section>
 {/if}
+
+<style>
+  .identity-panel-heading {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+  p {
+    margin: 0.35rem 0;
+    font-size: 0.88rem;
+  }
+  .identity-list {
+    margin: 0.9rem 0;
+  }
+  .identity-list strong {
+    overflow-wrap: anywhere;
+  }
+</style>

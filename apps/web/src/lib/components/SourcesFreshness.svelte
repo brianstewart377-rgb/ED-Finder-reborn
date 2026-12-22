@@ -98,7 +98,7 @@
           catalogue.
         </p>
         <p>
-          <strong>Available</strong> — catalogue facts loaded for this system.
+          <strong>Available</strong>: catalogue facts loaded for this system.
         </p>
         <p>
           Updated:
@@ -107,8 +107,7 @@
           {:else}
             <span data-unavailable-fields data-availability="unknown"
               >Unknown</span
-            >
-            — no update time supplied.
+            >: no update time supplied.
           {/if}
         </p>
         {#if canonicalGenerationLabel || canonicalGenerationId}
@@ -130,15 +129,16 @@
         </p>
         {#if !facts || facts.status === 'loading'}
           <p role="status">
-            <strong>Loading</strong> — reading this system's economies.
+            <strong>Loading</strong>: reading this system's economies.
           </p>
         {:else if facts.status === 'available'}
           <p>
-            <strong>Available</strong> — its economies were worked out for this page.
+            <strong>Available</strong>: its economies were worked out for this
+            page.
           </p>
         {:else}
           <p data-unavailable-fields data-availability={facts.status}>
-            <strong>{AVAILABILITY_LABELS[facts.status]}</strong> —
+            <strong>{AVAILABILITY_LABELS[facts.status]}</strong>:
             {facts.status === 'unknown'
               ? 'Find keeps no facts for this system.'
               : 'the request failed.'}
@@ -155,8 +155,8 @@
                 >{finished}</time
               >{:else}Unknown{/if}
             {#if facts.facts.updating}
-              — being worked out again for a new rulebook; the numbers here are
-              from the data as it is now.
+              (being worked out again for a new rulebook; the numbers here are
+              from the data as it is now.)
             {/if}
           </p>
           <p class="source-identity">Rulebook {facts.facts.version}</p>
@@ -173,12 +173,12 @@
           </p>
           {#if hasEconomies}
             <p>
-              <strong>Available</strong> — station economy values were returned.
+              <strong>Available</strong>: station economy values were returned.
             </p>
           {:else}
             <p data-unavailable-fields data-availability="unknown">
-              <strong>Unknown</strong> — the source has no economy value for these
-              stations.
+              <strong>Unknown</strong>: the source has no economy value for
+              these stations.
             </p>
           {/if}
           {#if latestObservation}
@@ -213,8 +213,8 @@
           fit.
         </p>
         <p data-unavailable-fields data-availability="not-integrated">
-          <strong>Not integrated yet</strong> — ED-Finder does not read these fields
-          yet.
+          <strong>Not integrated yet</strong>: ED-Finder does not read these
+          fields yet.
         </p>
       </dd>
     </div>

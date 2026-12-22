@@ -569,7 +569,7 @@ describe('shared system detail', () => {
     expect(
       observations.querySelector('[data-availability="unknown"]'),
     ).toHaveTextContent(
-      'Unknown — the source has no economy value for these stations',
+      'Unknown: the source has no economy value for these stations',
     );
     expect(within(observations).getByText('No observation yet')).toBeVisible();
     expect(observations.querySelector('time')).toBeNull();

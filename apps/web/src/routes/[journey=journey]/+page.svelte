@@ -1,21 +1,21 @@
 <script lang="ts">
+  // The one old address with no page of its own any more: reviewing and
+  // exporting a plan is done on the plan itself.
   import { resolve } from '$app/paths';
-  import { page } from '$app/state';
+  import Key from '$lib/components/kit/Key.svelte';
+  import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
-  const names: Record<string, string> = {
-    review: 'Review / Export',
-  };
-  const title = $derived(names[page.params.journey ?? ''] ?? 'ED-Finder');
 </script>
 
-<svelte:head><title>{title} — ED-Finder V3</title></svelte:head>
+<svelte:head><title>Review and export · ED-Finder</title></svelte:head>
 <WorkspaceHeader />
-<main class="placeholder">
-  <a href={resolve('/')}>← ED-Finder V3</a>
-  <p class="eyebrow">Migration placeholder</p>
-  <h1>{title}</h1>
-  <p>
-    This product surface has not been ported yet. Your selected-system context
-    remains available.
-  </p>
+<main class="product-page">
+  <PageHeader
+    title="Review and export"
+    facts="This is part of the plan now: open one of your plans and press Review & export."
+  >
+    {#snippet actions()}
+      <Key kind="main" href={resolve('/build')}>Your plans</Key>
+    {/snippet}
+  </PageHeader>
 </main>

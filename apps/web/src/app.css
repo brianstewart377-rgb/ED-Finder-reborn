@@ -761,8 +761,8 @@ h2 {
   margin: 0.25rem 0;
 }
 .identity-panel {
-  margin: 0 0 3rem;
-  padding: 1.5rem;
+  margin: 0;
+  padding: 1.1rem 1.3rem 1.3rem;
 }
 .identity-panel-heading {
   display: flex;
@@ -771,7 +771,9 @@ h2 {
   gap: 1.5rem;
 }
 .identity-panel h2 {
-  margin: 0.25rem 0;
+  margin: 0 0 0.5rem;
+  font-size: 1.35rem;
+  line-height: 1.2;
 }
 .identity-panel-copy,
 .identity-panel-note,

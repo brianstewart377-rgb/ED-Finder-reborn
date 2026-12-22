@@ -143,12 +143,7 @@
 
 {#if $auth.authenticated}
   <section class="identity-panel" aria-labelledby="plugin-keys-heading">
-    <div class="identity-panel-heading">
-      <div>
-        <p class="eyebrow">Haul</p>
-        <h2 id="plugin-keys-heading">The EDMC plugin</h2>
-      </div>
-    </div>
+    <h2 id="plugin-keys-heading">The EDMC plugin</h2>
     <p class="identity-panel-copy">
       The plugin sends your construction sites' shopping lists here. It needs a
       key: make one for each PC.
@@ -281,33 +276,74 @@
 
 <style>
   .identity-panel-copy {
-    margin-bottom: 0.75rem;
+    margin: 0 0 0.75rem;
   }
+  .plugin-setup {
+    margin: 1rem 0;
+  }
+  .plugin-setup summary {
+    width: fit-content;
+    color: var(--neon);
+    cursor: pointer;
+  }
+  /* The steps, in order, each with its number on a plate of its own. */
   .plugin-steps {
     display: grid;
-    gap: 0.4rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 0.6rem;
     margin: 0.75rem 0 1rem;
-    padding-left: 1.4rem;
-    list-style: decimal;
+    padding: 0;
+    counter-reset: step;
+    list-style: none;
+    font-size: 0.9rem;
     line-height: 1.5;
   }
+  .plugin-steps li {
+    padding: 0.7rem 0.9rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--row-face);
+    counter-increment: step;
+  }
+  .plugin-steps li::before {
+    content: counter(step);
+    display: block;
+    color: var(--number);
+    font-family: var(--font-hud);
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
   .plugin-key-shown {
-    border: 1px solid var(--border-strong, currentColor);
-    border-radius: 6px;
-    padding: 0.75rem;
     margin-block: 0.75rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--number-line);
+    border-radius: var(--radius);
+    background: var(--number-face);
   }
   .plugin-key-secret {
     display: block;
+    margin-block: 0.5rem;
+    color: var(--number);
+    font-size: 1.05rem;
     overflow-wrap: anywhere;
     user-select: all;
-    margin-block: 0.5rem;
   }
   .plugin-key-actions,
   .plugin-key-form {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.5rem;
+  }
+  .plugin-key-form label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .plugin-key-form input {
+    flex: 0 1 16rem;
+    min-width: 8rem;
+    min-height: 2.7rem;
+    padding-inline: 0.8rem;
   }
 </style>

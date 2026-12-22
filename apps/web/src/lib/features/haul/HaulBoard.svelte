@@ -1092,6 +1092,9 @@
   .haul-text-button:focus-visible {
     color: var(--neon-hi);
   }
+  [data-testid='haul-empty'] {
+    margin-bottom: 1rem;
+  }
   .haul-notice {
     margin: 0.9rem 0 0;
     padding: 0.6rem 0.9rem;
