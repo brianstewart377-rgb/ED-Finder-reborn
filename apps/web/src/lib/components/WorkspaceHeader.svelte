@@ -11,6 +11,7 @@
     { path: '/inspect', href: '/inspect', label: 'Inspect' },
     { path: '/plan', href: '/plan', label: 'Plan' },
     { path: '/haul', href: '/haul', label: 'Haul' },
+    { path: '/exobiology', href: '/exobiology', label: 'Exobiology' },
   ] as const;
 </script>
 

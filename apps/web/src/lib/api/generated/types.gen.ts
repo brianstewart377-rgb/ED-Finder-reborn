@@ -1349,6 +1349,244 @@ export type EconomyV1 = {
 };
 
 /**
+ * ExobiologyBonus
+ */
+export type ExobiologyBonus = {
+    /**
+     * Chance
+     */
+    chance: number;
+    /**
+     * Basis
+     */
+    basis: 'walked_on' | 'not_walked_on' | 'genus_list' | 'signals' | 'recent_upload' | 'nothing_recent';
+    /**
+     * Measured Walked
+     */
+    measured_walked?: number | null;
+    /**
+     * Measured
+     */
+    measured?: number | null;
+};
+
+/**
+ * ExobiologyChance
+ */
+export type ExobiologyChance = {
+    /**
+     * Chance
+     */
+    chance: number;
+    /**
+     * Basis
+     */
+    basis: 'genus_list' | 'signals' | 'gravity';
+    /**
+     * Biological Signals
+     */
+    biological_signals?: number | null;
+};
+
+/**
+ * ExobiologyLastSeen
+ */
+export type ExobiologyLastSeen = {
+    system?: ExobiologyPlace | null;
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+    /**
+     * Source
+     */
+    source?: 'journal' | 'construction_site' | null;
+};
+
+/**
+ * ExobiologyPlace
+ */
+export type ExobiologyPlace = {
+    /**
+     * Id64
+     */
+    id64: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ExobiologySpecies
+ */
+export type ExobiologySpecies = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Value Cr
+     */
+    value_cr: number;
+    /**
+     * Value With Bonus Cr
+     */
+    value_with_bonus_cr: number;
+    /**
+     * Sample Spacing M
+     */
+    sample_spacing_m: number;
+};
+
+/**
+ * ExobiologyStar
+ */
+export type ExobiologyStar = {
+    /**
+     * State
+     */
+    state: 'fits' | 'unknown';
+    /**
+     * Star Class
+     */
+    star_class?: string | null;
+};
+
+/**
+ * ExobiologyTarget
+ */
+export type ExobiologyTarget = {
+    /**
+     * Rank
+     */
+    rank: number;
+    system: ExobiologyPlace;
+    /**
+     * Distance Ly
+     */
+    distance_ly: number;
+    /**
+     * Jumps
+     */
+    jumps: number;
+    /**
+     * Planets Known
+     */
+    planets_known: number;
+    /**
+     * Also Here
+     */
+    also_here: number;
+    /**
+     * Body Id
+     */
+    body_id: string;
+    /**
+     * Body Name
+     */
+    body_name: string;
+    /**
+     * Distance To Arrival Ls
+     */
+    distance_to_arrival_ls?: number | null;
+    species: ExobiologyChance;
+    walked: ExobiologyWalked;
+    bonus: ExobiologyBonus;
+    /**
+     * Expected Cr
+     */
+    expected_cr: number;
+    /**
+     * Minutes
+     */
+    minutes: number;
+    /**
+     * Cr Per Hour
+     */
+    cr_per_hour: number;
+    /**
+     * Gravity G
+     */
+    gravity_g: number;
+    /**
+     * Temperature K
+     */
+    temperature_k: number;
+    /**
+     * Atmosphere
+     */
+    atmosphere: string;
+    /**
+     * Pressure Atm
+     */
+    pressure_atm?: number | null;
+    star: ExobiologyStar;
+    /**
+     * Landing
+     */
+    landing: 'yes' | 'old_record';
+    /**
+     * Record At
+     */
+    record_at?: string | null;
+    /**
+     * Record Before Odyssey
+     */
+    record_before_odyssey: boolean;
+};
+
+/**
+ * ExobiologyTargets
+ */
+export type ExobiologyTargets = {
+    species: ExobiologySpecies;
+    start: ExobiologyPlace;
+    /**
+     * Radius Ly
+     */
+    radius_ly: number;
+    /**
+     * Jump Range Ly
+     */
+    jump_range_ly: number;
+    /**
+     * Systems Looked At
+     */
+    systems_looked_at: number;
+    /**
+     * Searched Ly
+     */
+    searched_ly: number;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Targets
+     */
+    targets: Array<ExobiologyTarget>;
+};
+
+/**
+ * ExobiologyWalked
+ */
+export type ExobiologyWalked = {
+    /**
+     * State
+     */
+    state: 'yes' | 'no' | 'unknown';
+    /**
+     * Seen At
+     */
+    seen_at?: string | null;
+};
+
+/**
  * ExternalIdentityResponse
  */
 export type ExternalIdentityResponse = {
@@ -5814,3 +6052,63 @@ export type RemoveCarrierLinkResponses = {
 };
 
 export type RemoveCarrierLinkResponse = RemoveCarrierLinkResponses[keyof RemoveCarrierLinkResponses];
+
+export type GetExobiologyTargetsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * System
+         *
+         * The system to search around, by its id64.
+         */
+        system: string;
+        /**
+         * Radius Ly
+         */
+        radius_ly?: number;
+        /**
+         * Jump Range Ly
+         */
+        jump_range_ly: number;
+        /**
+         * Species
+         */
+        species?: string;
+    };
+    url: '/api/v1/exobiology/targets';
+};
+
+export type GetExobiologyTargetsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetExobiologyTargetsError = GetExobiologyTargetsErrors[keyof GetExobiologyTargetsErrors];
+
+export type GetExobiologyTargetsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyTargets;
+};
+
+export type GetExobiologyTargetsResponse = GetExobiologyTargetsResponses[keyof GetExobiologyTargetsResponses];
+
+export type GetExobiologyLastSeenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/exobiology/last-seen';
+};
+
+export type GetExobiologyLastSeenResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExobiologyLastSeen;
+};
+
+export type GetExobiologyLastSeenResponse = GetExobiologyLastSeenResponses[keyof GetExobiologyLastSeenResponses];

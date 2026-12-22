@@ -197,6 +197,7 @@ describe('What a visitor does', () => {
         ['Inspect', '/inspect'],
         ['Plan', '/plan'],
         ['Haul', '/haul'],
+        ['Exobiology', '/exobiology'],
       ]);
     });
     cy.get('a.journey-step').then(($steps) => {
@@ -985,6 +986,100 @@ describe('What a member does on the Haul page', () => {
         .should('have.attr', 'title', 'Copied');
       cy.get(box).should('be.checked');
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What a member does on the Exobiology page, at a desk and on a phone.
+//
+// The answer played back (fixtures/journeys/exobiology-near-eta-carinae.json)
+// is the one the site's own code gives for real systems, as Spansh recorded
+// them on 22 December 2026, around a well-known landmark
+// (tests/test_exobiology.py holds the file to the code). The member is made
+// up, and so is their having last been seen there.
+// ---------------------------------------------------------------------------
+
+function aMemberFindsTargets(): void {
+  aSignedOutVisitor();
+  cy.intercept('GET', '/api/v1/auth/session', {
+    fixture: 'journeys/haul/session-member.json',
+  });
+  cy.intercept('GET', '/api/v1/exobiology/last-seen', {
+    body: {
+      system: { id64: '11304103', name: 'Eta Carinae' },
+      seen_at: '2026-12-21T20:00:00Z',
+      source: 'journal',
+    },
+  });
+  cy.intercept('GET', '/api/v1/exobiology/targets*', {
+    fixture: 'journeys/exobiology-near-eta-carinae.json',
+  }).as('targets');
+  visit('/exobiology');
+  cy.get('#exo-start').should('have.value', 'Eta Carinae');
+  cy.get('#exo-range').type('30');
+  cy.contains('button', 'Find targets').click();
+  cy.wait('@targets').then(({ request }) => {
+    expect(new URL(request.url).search).to.equal(
+      '?system=11304103&radius_ly=50&jump_range_ly=30&species=stratum-tectonicas',
+    );
+  });
+  cy.get('[data-testid=exo-row]').should('have.length', 15);
+}
+
+describe('What a member does on the Exobiology page', () => {
+  beforeEach(() => {
+    unanswered = [];
+  });
+  afterEach(() => {
+    cy.wrap(null).then(() =>
+      expect(
+        unanswered,
+        'questions the page asked that this journey has no answer for',
+      ).to.deep.equal([]),
+    );
+  });
+
+  it('finds targets, looks at one, and works down the list', () => {
+    cy.viewport(1568, 900);
+    aMemberFindsTargets();
+    cy.injectAxe();
+    cy.checkA11y();
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'Bleia Eork YR-U c19-1',
+    );
+    cy.get('[data-testid=exo-open]').first().click();
+    cy.get('[data-testid=exo-panel]')
+      .should('be.visible')
+      .and('contain.text', 'Why this one')
+      .and('contain.text', 'Before you land');
+    cy.checkA11y();
+    cy.get('[data-testid=exo-panel]').contains('button', 'Done').click();
+    cy.get('[data-testid=exo-panel]').should('not.exist');
+    // The one marked is off the list, and still is on the next visit.
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'NGC 3324 Sector YU-P d5-18',
+    );
+    cy.reload();
+    cy.get('#exo-range').should('have.value', '30');
+    cy.contains('button', 'Find targets').click();
+    cy.contains('label', 'Show the 1 you marked').should('be.visible');
+  });
+
+  it('fits a phone, list and panel', () => {
+    cy.viewport(390, 844);
+    aMemberFindsTargets();
+    nothingScrollsSideways();
+    cy.get('[data-testid=exo-row]')
+      .first()
+      .should('contain.text', '97%')
+      .find('.exo-narrow')
+      .should('be.visible')
+      .and('contain.text', '2 jumps');
+    cy.get('[data-testid=exo-open]').first().click();
+    cy.get('[data-testid=exo-checklist]').scrollIntoView().should('be.visible');
+    nothingScrollsSideways();
   });
 });
 

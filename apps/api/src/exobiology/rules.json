@@ -1,0 +1,71 @@
+{
+  "version": "exobiology-1",
+  "about": "What the Exobiology page's figures are made from. Every rule and number says where it is from. The species rules are measured from sightings and body records: none is taken from another tool's rules. To add a species, add an entry to \"species\"; no code changes.",
+  "odyssey_released": {
+    "at": "2021-05-19T11:30:00+00:00",
+    "source": "Odyssey's release. Until then no planet with an atmosphere could be landed on, and life on them was not counted, so an older record says nothing about either."
+  },
+  "bonus": {
+    "multiplier": 5,
+    "multiplier_source": "Frontier's notes for Update 14: the first-time bonus went from 2 to 5 times. 5 is the whole pay, the ordinary pay included.",
+    "if_walked": 0.5,
+    "if_walked_source": "A working figure, plausibly 0.1 to 0.6. Players report that the bonus goes to the first to sell the species from that planet, not to the first to walk there; Frontier has not said. Planets already walked on still paid it in 2 of 8 systems (6 of 14 samples) sold in 2026.",
+    "recent_years": 2,
+    "walked": {
+      "genus_list": {"walked": 7, "of": 11},
+      "signals": {"walked": 18, "of": 34},
+      "recent_upload": {"walked": 20, "of": 58},
+      "nothing_recent": {"walked": 17, "of": 192}
+    },
+    "walked_source": "How many planets with life had been walked on, by what the public records said beforehand: 338 planets in 156 systems, from game journals, 20 December 2026. The groups overlap and the counts are small, so the ranking uses (walked + 1) / (of + 2)."
+  },
+  "time": {
+    "minutes_per_jump": 1.2,
+    "minutes_to_scan_system": 0.83,
+    "minutes_per_planet": 0.083,
+    "minutes_per_landing": 37.5,
+    "source": "Medians from game journals, December 2026. A landing is the whole visit, from approach to leaving (measured averages 30 to 38 minutes). The credits an hour that come out are still on the high side: use them to compare targets."
+  },
+  "species": [
+    {
+      "id": "stratum-tectonicas",
+      "name": "Stratum Tectonicas",
+      "genus": "Stratum",
+      "value_cr": 19010800,
+      "value_source": "The game's price at Vista Genomics.",
+      "sample_spacing_m": 500,
+      "sample_spacing_source": "The game's own minimum distance between samples of Stratum.",
+      "body_classes": ["High metal content world"],
+      "body_classes_source": "On these planets a Stratum is always Tectonicas: 8,609 of 8,609 logged. It grows on some other planets too, which this version does not list.",
+      "atmosphere": "thin",
+      "min_temperature_k": 165.0,
+      "min_temperature_source": "The coldest of 83,915 Canonn records checked is 165.0 K.",
+      "blocked_star_classes": ["O", "B", "A", "G"],
+      "star_source": "Of 1,675 planets whose brightest parent star was one of these, 5 had Stratum; none of 8,051 confirmed planets was under a G, A or B star. The brightest parent star gives the same answer as working out the light at the planet on all but 36 of 9,808 planets.",
+      "never_landable": [
+        {
+          "atmosphere_contains": "carbon dioxide",
+          "max_gravity_g": 0.27,
+          "above_temperature_k": 195.5,
+          "source": "Planets like this are never landable in the records checked, whatever an old record says."
+        }
+      ],
+      "chance_if_genus_listed": 1.0,
+      "chance_if_genus_listed_source": "A surface map that lists Stratum on such a planet: always Tectonicas, as above.",
+      "chance_by_signals": [
+        {"signals": 1, "chance": 0.21},
+        {"signals": 2, "chance": 0.99},
+        {"signals": 3, "or_more": true, "max_gravity_g": 0.45, "chance": 0.95}
+      ],
+      "chance_by_signals_source": "Measured by the number of biological signals, on planets of 165 K or warmer, 20 and 21 December 2026. 2 signals held above 0.45 g too (239 of 239); 3 or more has only been measured up to 0.45 g.",
+      "chance_by_gravity": [
+        {"max_gravity_g": 0.10, "chance": 0.72},
+        {"max_gravity_g": 0.27, "chance": 0.97},
+        {"max_gravity_g": 0.35, "chance": 0.92},
+        {"max_gravity_g": 0.45, "chance": 0.41},
+        {"max_gravity_g": 0.62, "chance": 0.12}
+      ],
+      "chance_by_gravity_source": "Measured by surface gravity where no signals are known, on planets of 165 K or warmer under a star that is not ruled out, 20 December 2026. Canonn's species records against EDSM's body counts gave the same shape. Heavier than 0.62 g has not been measured and is not listed."
+    }
+  ]
+}

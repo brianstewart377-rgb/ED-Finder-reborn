@@ -9,6 +9,7 @@ import {
   planHideEmptyBodiesCodec,
   planSchematicCodec,
   planSystemViewCodec,
+  exobiologyCodec,
   expansionPlansCodec,
   fcCodec,
   generateSyncKey,
@@ -23,6 +24,7 @@ import {
   syncKeyCodec,
   type ColonyProjectCollection,
   type CompareEntry,
+  type ExobiologyChoices,
   type ExpansionPlanCollection,
   type FcState,
   type MyWorkCollection,
@@ -163,6 +165,16 @@ export const planSchematic = createPersistedStore({
   key: PERSISTENCE_KEYS.planSchematic,
   initial: () => '',
   codec: planSchematicCodec,
+  crossTab: CROSS_TAB,
+});
+/**
+ * The Exobiology page's jump range and distance, and the planets marked done
+ * or skipped. This browser's own: not synced with a profile.
+ */
+export const exobiology = createPersistedStore<ExobiologyChoices>({
+  key: PERSISTENCE_KEYS.exobiology,
+  initial: () => ({ jumpRange: '', distance: null, marks: {} }),
+  codec: exobiologyCodec,
   crossTab: CROSS_TAB,
 });
 export const adminToken = createPersistedStore({

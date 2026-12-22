@@ -8,9 +8,15 @@
   kept only for the systems within 500 ly of an inhabited system (about 41
   million), and brought up to date every night. Nothing is worked out "on
   request".
-- One exception: Plan's layout solver (`apps/api/src/layout_solver`). It is
+- Two exceptions. The first: Plan's layout solver (`apps/api/src/layout_solver`). It is
   not sized for the Pi, and it works a plan out when it is asked. The owner
   expects to run it on his gaming PC or a small server (`docs/roadmap.md`).
+- The second: the Exobiology page's list (`apps/api/src/exobiology`). The
+  owner wants it around wherever the pilot is, mostly far outside the 500 ly
+  band, so it is worked out when it is asked, for signed-in members and
+  within limits: at most 100 ly, the nearest 10,000 systems, 600 planets of
+  the right kind, 50 targets, 5 seconds a statement, and as many searches a
+  minute as Find allows. It reads by indexes the database already has.
 
 ## How we work
 
