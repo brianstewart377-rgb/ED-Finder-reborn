@@ -1112,9 +1112,13 @@ agreed to its tables, and to making it a tab of its own, on 22 December.
 The owner asked on 22 December for the EDSM features that help with colonising
 and exobiology, so that the site is a one-stop shop. In this order:
 
-- **1. My colonies on the map.**
-- **2. What have I done here?** Visited and fully scanned systems on the map,
-  on a system's page and in Find.
+- **1. My colonies on the map (22 December, built).** A layer and a list of the
+  systems the member has claimed, with builds under way, finished, and tonnes
+  to deliver; "Planned too" adds those that have only a plan.
+- **2. What have I done here? (22 December, built)** "Where I've been" on the
+  map marks nearby stars and Find's results, with a "Still to scan" list; a
+  system's page has "Your history here"; a result in Find says "You've been
+  here". All from the uploaded journals, of the member alone.
 - **3. Who was there first (22 December, built).** An uploaded journal now
   keeps whether a body had been discovered, mapped or walked on before the
   member's scan, and a system's page shows it. A journal the site already has
@@ -1132,9 +1136,8 @@ and exobiology, so that the site is a one-stop shop. In this order:
 
 ## Next, in this order
 
-1. **The map's other two jobs.** All of a player's colonies on the map,
-   planned ones too; and the nearby systems that sell what a build needs. The
-   second uses what Haul builds.
+1. **The map's other job:** the nearby systems that sell what a build needs,
+   from what Haul has. (The member's colonies are on it since 22 December.)
 2. **BGS.**
 
 ## Housekeeping on the Pi
