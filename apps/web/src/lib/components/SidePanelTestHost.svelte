@@ -1,10 +1,19 @@
 <script lang="ts">
   // A page with two side panels, and a pop-out that opens over them.
+  import { untrack } from 'svelte';
   import InspectPopout from './InspectPopout.svelte';
   import SidePanel from './SidePanel.svelte';
 
-  let { early = false }: { early?: boolean } = $props();
-  let first = $state(false);
+  let {
+    early = false,
+    openFirst = false,
+  }: {
+    early?: boolean;
+    /** Open as the page comes up, by its address. */ openFirst?: boolean;
+  } = $props();
+  let first = $state(untrack(() => openFirst));
+  let menu = $state<HTMLDetailsElement>();
+  let third = $state(false);
   let second = $state(false);
   let popout = $state(false);
   let popoutButton = $state<HTMLButtonElement>();
@@ -16,12 +25,32 @@
 >
 <button onclick={() => (second = true)}>Open second</button>
 <button>Elsewhere</button>
+<details bind:this={menu}>
+  <summary>Menu</summary>
+  <button
+    onclick={() => {
+      if (menu) menu.open = false;
+      third = true;
+    }}>Open third</button
+  >
+</details>
+<SidePanel
+  id="third"
+  heading="Third panel"
+  trigger={() => menu?.querySelector('summary')}
+  open={third}
+  onclose={() => (third = false)}
+>
+  {#snippet actions()}<button>Undo</button>{/snippet}
+  <p>Third contents</p>
+</SidePanel>
 <SidePanel
   id="first"
   heading="First panel"
   subtitle="About it"
   {early}
   trigger={firstButton}
+  quiet={openFirst}
   open={first}
   onclose={() => (first = false)}
 >

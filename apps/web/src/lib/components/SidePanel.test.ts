@@ -1,5 +1,11 @@
 import axe from 'axe-core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { registerPopout } from './popout-stack';
 import Host from './SidePanelTestHost.svelte';
@@ -58,6 +64,37 @@ describe('the side panel', () => {
     await fireEvent.click(button);
     await fireEvent.click(screen.getByTestId('first-close'));
     expect(button).toHaveFocus();
+  });
+
+  it('gives the focus to the button the page names, when what opened it went with its menu', async () => {
+    render(Host);
+    const menu = screen.getByText('Menu');
+    await fireEvent.click(menu);
+    await press('Open third');
+    expect(screen.getByTestId('third-close')).toHaveFocus();
+    await fireEvent.click(screen.getByTestId('third-close'));
+    expect(menu).toHaveFocus();
+  });
+
+  it('leaves the focus alone when the page says nobody pressed for it', async () => {
+    render(Host, { openFirst: true });
+    expect(first()).toBeVisible();
+    expect(document.body).toHaveFocus();
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(first()).not.toBeVisible();
+  });
+
+  it('can have buttons of its own beside Close, and a heading to move the focus to', async () => {
+    render(Host);
+    await fireEvent.click(screen.getByText('Menu'));
+    await press('Open third');
+    expect(
+      within(screen.getByTestId('third'))
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Undo', 'Close']);
+    document.getElementById('third-title')!.focus();
+    expect(screen.getByRole('heading', { name: 'Third panel' })).toHaveFocus();
   });
 
   it('leaves the focus where the member has moved it', async () => {
