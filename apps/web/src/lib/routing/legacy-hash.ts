@@ -1,7 +1,7 @@
 import { parseId64, type Id64 } from '$lib/domain/id64';
 
 export interface LegacyDestination {
-  pathname: '/explore' | '/inspect' | '/plan' | '/review';
+  pathname: '/find' | '/map' | '/system' | '/build/plan' | '/review';
   search: string;
 }
 
@@ -27,25 +27,60 @@ function withQuery(
   return { pathname, search: encoded ? `?${encoded}` : '' };
 }
 
+/** The Map tab, on the system an old address named, if it named one. */
+function mapDestination(
+  currentSearch: string,
+  system: Id64 | null,
+): LegacyDestination {
+  const selected = new URLSearchParams(currentSearch).getAll('selected');
+  return withQuery('/map', '', [
+    ['system', system ?? (selected.length === 1 ? id(selected[0]) : null)],
+  ]);
+}
+
 /**
- * Map the retired React hash vocabulary into the four canonical V3 journey
- * routes. Unknown legacy surfaces return to Explore; they never establish a
- * second route model.
+ * Explore, as Find was called, showed the map until it had a tab of its own.
+ * An /explore address with a system selected and no search in it opened the
+ * map on that system, so it goes to the Map tab. Any search option makes it
+ * Find's own. (/find never showed the map, so its addresses stay as they are.)
+ */
+export function oldMapLinkDestination(
+  search: string,
+): LegacyDestination | null {
+  const params = new URLSearchParams(search);
+  // What an address without a search could still carry.
+  const beside = ['selected', 'by', 'reach', 'radius', 'view'];
+  if ([...params.keys()].some((name) => !beside.includes(name))) return null;
+  const destination = mapDestination(search, null);
+  return destination.search ? destination : null;
+}
+
+/**
+ * Map the retired React hash vocabulary into today's pages. Unknown legacy
+ * surfaces go to Review; they never establish a second route model.
  */
 export function legacyHashDestination(
   hash: string,
   currentSearch = '',
 ): LegacyDestination | null {
-  if (!hash) return null;
+  // "Skip to main content" is a place on the page, not an old address.
+  if (!hash || hash === '#main-content') return null;
   const parts = hash.replace(/^#\/?/u, '').split('/').filter(Boolean);
   const host = parts[0] ?? 'finder';
+
+  // The old map, with or without a system open over it.
+  if (host === 'map')
+    return mapDestination(
+      currentSearch,
+      parts[1] === 'system' ? id(parts[2]) : null,
+    );
 
   if (
     host === 'system' ||
     (parts[1] === 'system' && host !== 'colony-planner')
   ) {
     const system = id(host === 'system' ? parts[1] : parts[2]);
-    return withQuery('/inspect', currentSearch, [['system', system]]);
+    return withQuery('/system', currentSearch, [['system', system]]);
   }
 
   if (host === 'colony-planner') {
@@ -58,7 +93,7 @@ export function legacyHashDestination(
       try {
         entries.push(['project', decodeURIComponent(parts[cursor + 1])]);
       } catch {
-        return withQuery('/plan', currentSearch, []);
+        return withQuery('/build/plan', currentSearch, []);
       }
       cursor += 2;
     }
@@ -69,13 +104,13 @@ export function legacyHashDestination(
     if (parts[cursor] === 'detail') {
       entries.push(['detail', id(parts[cursor + 1])]);
     }
-    return withQuery('/plan', currentSearch, entries);
+    return withQuery('/build/plan', currentSearch, entries);
   }
 
-  if (host === 'map' || host === 'finder' || host === 'search-tuning')
-    return withQuery('/explore', currentSearch, []);
+  if (host === 'finder' || host === 'search-tuning')
+    return withQuery('/find', currentSearch, []);
   if (host === 'fc')
-    return withQuery('/plan', currentSearch, [['view', 'fleet-carrier']]);
+    return withQuery('/build/plan', currentSearch, [['view', 'fleet-carrier']]);
   return withQuery('/review', currentSearch, [['legacy', host]]);
 }
 

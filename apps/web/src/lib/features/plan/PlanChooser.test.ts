@@ -111,7 +111,9 @@ describe('choosing the system to plan', () => {
           .getAllByRole('link')
           .map((link) => link.getAttribute('href')),
       ).toEqual(
-        Array(2).fill(`/plan?system=${card.dataset.systemCard}`) as string[],
+        Array(2).fill(
+          `/build/plan?system=${card.dataset.systemCard}`,
+        ) as string[],
       );
     expect(cards[0]).toHaveTextContent('2 being built');
     // BGS-Tally's colonisation ship is in this system.
@@ -155,6 +157,17 @@ describe('choosing the system to plan', () => {
     sign(false);
     render(PlanChooser);
     expect(screen.getByTestId('plan-choose-sign-in')).toBeTruthy();
+    const choice = within(
+      screen.getByRole('navigation', { name: 'Plan or Haul' }),
+    );
+    expect(choice.getByRole('link', { name: 'Plan' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(choice.getByRole('link', { name: 'Haul' })).toHaveAttribute(
+      'href',
+      '/build/haul',
+    );
     expect(api.getHaulSites).not.toHaveBeenCalled();
   });
 
@@ -354,7 +367,9 @@ describe('choosing the system to plan', () => {
     );
     await fireEvent.click(await screen.findByRole('option', { name: /Sol/ }));
     await vi.waitFor(() =>
-      expect(goto).toHaveBeenCalledExactlyOnceWith('/plan?system=10477373803'),
+      expect(goto).toHaveBeenCalledExactlyOnceWith(
+        '/build/plan?system=10477373803',
+      ),
     );
   });
 });

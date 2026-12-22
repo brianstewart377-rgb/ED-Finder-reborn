@@ -472,7 +472,7 @@ describe('one target', () => {
     );
     expect(
       within(panel).getByRole('link', { name: "Open the system's page" }),
-    ).toHaveAttribute('href', `/inspect?system=${FIRST.system.id64}`);
+    ).toHaveAttribute('href', `/system?system=${FIRST.system.id64}`);
   });
 
   it('shuts on Escape and gives the focus back', async () => {

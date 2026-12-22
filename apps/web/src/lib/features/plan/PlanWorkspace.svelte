@@ -66,6 +66,7 @@
     type PlannerModel,
     type PlannerSite,
   } from './model';
+  import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
   import PlanCargo from './PlanCargo.svelte';
   import PlanCopies from './PlanCopies.svelte';
   import { keepOpened, openedNow, type PlanCopy } from './copies';
@@ -371,7 +372,7 @@
     {
       name: 'cargo',
       id: 'plan-panel-cargo',
-      label: 'Cargo to haul',
+      label: 'Cargo for planned builds',
       short: 'Cargo',
       icon: Package,
     },
@@ -775,7 +776,7 @@
     } removed from the plan.`;
     void closeCard(site.body_ref);
   }
-  /** A step named in a side panel (Your sites, Cargo to haul): the panel
+  /** A step named in a side panel (Your sites, Cargo for planned builds): the panel
    * gets out of the way and the step's card opens, as from the Summary. */
   function goToStep(id: string): void {
     setPanel(null);
@@ -1233,7 +1234,7 @@
    * with Build order open, its step) is brought into view. From a step's
    * name in Build order, from the Summary (a step in Needs attention, or a
    * build in Building now), from Review & export, and from Your sites and
-   * Cargo to haul. Why stays a button on the card.
+   * Cargo for planned builds. Why stays a button on the card.
    */
   async function goToSite(id: string): Promise<void> {
     const site = model.sites.find((item) => item.site_id === id);
@@ -1806,10 +1807,9 @@
   {/if}
   <header class="plan-header">
     <nav aria-label="Planner breadcrumbs">
-      <a href={resolve(findHome())}>Explore</a><span aria-hidden="true">›</span
-      ><a href={resolve(`/inspect?system=${systemId}`)}>Inspect</a><span
-        aria-hidden="true">›</span
-      ><span aria-current="page">Plan</span>
+      <a href={resolve(findHome())}>Find</a><span aria-hidden="true">›</span><a
+        href={resolve(`/system?system=${systemId}`)}>System</a
+      ><span aria-hidden="true">›</span><span aria-current="page">Build</span>
     </nav>
     <div class="plan-title">
       <div>
@@ -1862,11 +1862,12 @@
               what="ID64"
             /> · Kept in this browser</span
           >
-          <a class="plan-change-system" href={resolve('/plan?choose=1')}
+          <a class="plan-change-system" href={resolve('/build')}
             >Choose another system</a
           >
         </p>
       </div>
+      <BuildSwitch on="plan" system={systemId} />
     </div>
   </header>
   <!-- One row of commands under the title, as on Raven Colonial, that stays
@@ -2342,7 +2343,7 @@
     </PlanSidePanel>
     <PlanSidePanel
       id="plan-panel-cargo"
-      label="Cargo to haul"
+      label="Cargo for planned builds"
       open={panel === 'cargo'}
       onclose={closePanel}
     >

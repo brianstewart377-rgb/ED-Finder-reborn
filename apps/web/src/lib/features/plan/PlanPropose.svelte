@@ -658,9 +658,10 @@
         </div>
         <p class="plan-muted" data-testid="plan-propose-small-print">
           Worked out in {result.seconds.toFixed(1)} s. Every layout passed Plan's
-          own check. Each cargo figure is an estimate, as under Cargo to haul. Carrier
-          loads are counted at a fleet carrier's whole {tonnes(CARRIER_TONNES)}:
-          yours holds less with services aboard.
+          own check. Each cargo figure is an estimate, as under Cargo for planned
+          builds. Carrier loads are counted at a fleet carrier's whole {tonnes(
+            CARRIER_TONNES,
+          )}: yours holds less with services aboard.
         </p>
       </div>
     {/if}

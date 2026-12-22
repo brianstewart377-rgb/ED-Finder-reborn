@@ -287,7 +287,7 @@ it(
     await fireEvent.click(
       within(document.querySelector<HTMLElement>('.plan-more')!).getByRole(
         'button',
-        { name: 'Cargo to haul' },
+        { name: 'Cargo for planned builds' },
       ),
     );
     expect(card()).toBeNull();

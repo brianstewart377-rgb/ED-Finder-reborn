@@ -9,21 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import * as api from '$lib/api/client';
 import { queryClient, queryKeys } from '$lib/api/query';
-import { parseId64 } from '$lib/domain/id64';
 import { applicationStores } from '$lib/persistence/stores';
-import {
-  fakeMaps,
-  resetFakeMaps,
-  type FakeMap,
-} from '$lib/galaxy-map/fake-almanac';
-import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import { recorded } from './economy-fixtures';
 import ExploreWorkloadTestHost from './ExploreWorkloadTestHost.svelte';
 import { ExploreViewState } from './explore-view-state.svelte';
 
 const { page, goto } = vi.hoisted(() => ({
   page: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
   goto: vi.fn(),
@@ -31,14 +24,6 @@ const { page, goto } = vi.hoisted(() => ({
 
 vi.mock('$app/state', () => ({ page }));
 vi.mock('$app/navigation', () => ({ goto }));
-// Almanac's map needs a graphics card; the stand-in keeps what it is given.
-vi.mock(
-  '@elite-dangerous-almanac/galaxy-map',
-  () => import('$lib/galaxy-map/fake-almanac'),
-);
-vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
-  nebulae: {},
-}));
 vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
@@ -61,38 +46,6 @@ const at = (system: api.EconomySystem, dx = 0, dy = 0, dz = 0) => ({
   y: system.coords!.y! + dy,
   z: system.coords!.z! + dz,
 });
-// What the site answers for the box around either system: the two systems
-// themselves, with a star class, as the real answer holds the system asked
-// about; a star 5 ly from the first; and one in a corner of the box,
-// beyond the range of both. (Only the two systems are the live site's: the
-// map's answers here are made up around them, to count the map's work.)
-const starsNearby: api.CatalogueViewportResponse = {
-  systems: [
-    ...systems.map((system) => ({
-      id64: system.id64,
-      name: system.name!,
-      ...at(system),
-      mainStarClass: 'G',
-      populated: false,
-    })),
-    {
-      id64: parseId64('9007199254742001'),
-      name: 'Workload neighbour',
-      ...at(first, 3, 0, 4),
-      mainStarClass: 'M',
-      populated: false,
-    },
-    {
-      id64: parseId64('9007199254742002'),
-      name: 'Workload corner',
-      ...at(first, 15, 15, 35),
-      mainStarClass: 'K',
-      populated: false,
-    },
-  ],
-  truncated: false,
-};
-
 function finderResponse(size: number, offset = 0): api.EconomyFindResponse {
   const results = systems.slice(offset, offset + size);
   return {
@@ -111,21 +64,17 @@ function finderResponse(size: number, offset = 0): api.EconomyFindResponse {
 }
 
 /**
- * What the page asks of the network and of the map through one ordinary
- * visit: open Explore, search near a star, select a result, page the list,
- * hide and show the Finder, leave.
+ * What Find asks of the network through one ordinary visit: open it, search
+ * near a star, select a result, page the list, leave.
  *
  * The real Svelte components and TanStack observers run throughout; only the
- * HTTP answers and Almanac's map (which needs a graphics card) are replaced.
- * The counts were measured by running this file, not worked out from the
- * code. They are here so that a change which makes the page ask twice, or
- * empty and fill the map when nothing on it changed, fails a test.
+ * HTTP answers are replaced. The counts were measured by running this file,
+ * not worked out from the code. They are here so that a change which makes
+ * the page ask twice, or ask for the map's stars again, fails a test.
  */
 describe('Explore load and interaction work budget', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetFakeMaps();
-    forgetMapLeftAt();
     queryClient.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -140,9 +89,6 @@ describe('Explore load and interaction work budget', () => {
       },
     );
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
-    // The map beside the Finder on a 1920 px screen, as measured on the
-    // built page: wide enough for the map's own panel to open beside it.
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1446);
     vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
     vi.mocked(api.getSystemSummary).mockResolvedValue({
       name: first.name!,
@@ -151,9 +97,6 @@ describe('Explore load and interaction work budget', () => {
     });
     vi.mocked(api.findByEconomy).mockImplementation(async (request) =>
       finderResponse(request.size ?? 50, request.from ?? 0),
-    );
-    vi.mocked(api.getCatalogueViewportSystems).mockImplementation(async () =>
-      structuredClone(starsNearby),
     );
     vi.mocked(api.getCommanderTravelHeatmap).mockResolvedValue({
       mode: 'markers',
@@ -186,16 +129,7 @@ describe('Explore load and interaction work budget', () => {
         await tick();
       }
     };
-    const theMap = () => fakeMaps[0] as FakeMap;
     const work = () => ({
-      maps: fakeMaps.length,
-      // Times the map was emptied, handed systems, flown, and its panel
-      // opened.
-      fills: theMap().fills,
-      adds: theMap().adds,
-      flights: theMap().flights.length,
-      panelOpenings: theMap().opened.length,
-      onTheMap: theMap().systemCount(),
       activeQueries: queryClient
         .getQueryCache()
         .getAll()
@@ -213,7 +147,6 @@ describe('Explore load and interaction work budget', () => {
       },
     });
     const viewState = new ExploreViewState(() => page, applicationStores);
-    // The map is always on screen beside the Finder panel.
     const mounted = render(ExploreWorkloadTestHost, {
       viewState,
       installPage(model) {
@@ -238,17 +171,15 @@ describe('Explore load and interaction work budget', () => {
     await vi.dynamicImportSettled();
     await settle();
 
-    // Opening Explore: the map starts with nothing on it and nothing is
-    // asked of Find or of the galaxy data.
+    // Opening Find: nothing is asked of it or of the galaxy data.
     expect(
       screen.getByText(
-        'Choose an economy, or search for a system above to see what is near it.',
+        'Choose an economy, or search for a system to see what is near it.',
       ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('list', { name: 'System results' }),
     ).not.toBeInTheDocument();
-    expect(document.querySelectorAll('canvas')).toHaveLength(1);
     const loaded = work();
 
     vi.mocked(api.autocompleteSystems).mockResolvedValueOnce({
@@ -274,12 +205,7 @@ describe('Explore load and interaction work budget', () => {
     );
     await settle();
     const selected = work();
-    // The selected system and the one star within 15 ly of it.
-    expect(theMap().getSelection()?.name).toBe(first.name);
-    expect(theMap().namesIn('M class star')).toEqual(['Workload neighbour']);
-
-    // The same answers come again: asked for once more, and nothing on the
-    // map is emptied, filled, reopened or flown.
+    // The same answers come again: asked for once more.
     await queryClient.invalidateQueries({ queryKey: queryKeys.all });
     await settle();
     const refreshed = work();
@@ -291,10 +217,10 @@ describe('Explore load and interaction work budget', () => {
       await tick();
     }
     expect(work()).toEqual(refreshed);
-    expect(fakeMaps).toHaveLength(1);
-    expect(theMap().disposed).toBe(false);
 
+    // Nothing of the map's, and nothing about the visitor's travel.
     const quiet = {
+      stars: 0,
       selected: 0,
       summary: 0,
       travel: 0,
@@ -302,121 +228,28 @@ describe('Explore load and interaction work budget', () => {
       auth: 0,
     };
     expect(loaded).toEqual({
-      maps: 1,
-      // The map is handed its (empty) contents once, when it is ready.
-      fills: 1,
-      adds: 1,
-      flights: 0,
-      panelOpenings: 0,
-      onTheMap: 0,
-      // Watched but not asked: nobody is signed in and nothing is chosen.
-      // One more is watched and not asked: the count of a page that the
-      // API answered before counting its matches, which no page here is.
-      // The watchlist is not among them until a result's Watch button, or
-      // the Saved systems pop-out, needs it.
-      activeQueries: 7,
-      api: { ...quiet, finder: 0, stars: 0, autocomplete: 0 },
+      // Watched but not asked: nothing is chosen. The watchlist is not among
+      // them until a result's Watch button, or the Saved systems pop-out,
+      // needs it.
+      activeQueries: 4,
+      api: { ...quiet, finder: 0, autocomplete: 0 },
     });
-    // Choosing a star to search near: one search and one request for its
-    // stars. The star is shown and flown to at once, from the position
-    // its suggestion came with, before the search has answered. Its star
-    // class comes with its stars a moment later: it is taken off and put
-    // back in its class's colour, which is a second fill, add, flight and
-    // panel opening. (What Find says of the star comes while the map is
-    // still flying there. The flight is left alone: the panel is opened
-    // again for it on landing.)
+    // Choosing a star to search near: one search.
     expect(anchored).toEqual({
-      maps: 1,
-      fills: 2,
-      adds: 3,
-      flights: 2,
-      panelOpenings: 2,
-      onTheMap: 1,
-      // A result's Pin, Compare and Watch are in its details, so nothing
-      // watches the watchlist yet.
-      activeQueries: 7,
-      api: { ...quiet, finder: 1, stars: 1, autocomplete: 1 },
+      activeQueries: 4,
+      api: { ...quiet, finder: 1, autocomplete: 1 },
     });
-    // Selecting a result: no new search. The map is emptied, to take the
-    // last system off, and handed the new one and, when they arrive, its
-    // stars. A result of Find comes without its star class (the API does
-    // not send one), so, as for the star searched near, the class comes
-    // with its stars: it is taken off and put back in its class's colour,
-    // a second fill, flight and panel opening.
+    // Selecting a result: no new search. Its details open in a pop-out, whose
+    // Watch button watches the watchlist.
     expect(selected).toEqual({
-      maps: 1,
-      fills: anchored.fills + 2,
-      adds: anchored.adds + 2,
-      flights: anchored.flights + 2,
-      panelOpenings: anchored.panelOpenings + 2,
-      onTheMap: 2,
-      // The selected result is watched by id; its details open in a
-      // pop-out, whose Watch button watches the watchlist.
-      activeQueries: 9,
-      api: {
-        ...quiet,
-        finder: 1,
-        stars: 2,
-        autocomplete: 1,
-      },
+      activeQueries: 5,
+      api: { ...quiet, finder: 1, autocomplete: 1 },
     });
-    // Everything on screen asked for once more, and the map untouched.
     expect(refreshed).toEqual({
       ...selected,
-      api: {
-        ...quiet,
-        finder: 2,
-        stars: 3,
-        autocomplete: 2,
-      },
+      api: { ...quiet, finder: 2, autocomplete: 2 },
     });
 
-    const assertCleanup = async () => {
-      // Show on map, then hiding and showing the Finder: the one map stays
-      // and nothing is asked for again.
-      const opener = document.querySelector<HTMLButtonElement>(
-        '[data-explore-map-open]',
-      )!;
-      await fireEvent.click(opener);
-      await settle();
-      const visible = work();
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Hide Finder' }),
-      );
-      await settle();
-      expect(viewState.finderPanelOpen).toBe(false);
-      expect(work()).toEqual(visible);
-      expect(document.querySelectorAll('canvas')).toHaveLength(1);
-      await fireEvent.click(
-        screen.getByRole('button', { name: 'Show Finder' }),
-      );
-      await settle();
-      expect(viewState.finderPanelOpen).toBe(true);
-      expect(work()).toEqual(visible);
-
-      mounted.unmount();
-      await settle();
-      expect(document.querySelectorAll('canvas')).toHaveLength(0);
-      expect(fakeMaps).toHaveLength(1);
-      expect(theMap().disposed).toBe(true);
-      expect(work().activeQueries).toBe(0);
-      expect(work().api).toEqual(visible.api);
-    };
-
-    // Paging the list, or a search that fails, is no business of the map:
-    // the selected system stays on it, untouched.
-    const mapWork = () => {
-      const current = work();
-      return {
-        fills: current.fills,
-        adds: current.adds,
-        flights: current.flights,
-        panelOpenings: current.panelOpenings,
-        onTheMap: current.onTheMap,
-        stars: current.api.stars,
-      };
-    };
-    const beforePaging = mapWork();
     await fireEvent.change(
       screen.getByRole('spinbutton', { name: 'Results per page' }),
       { target: { value: '1' } },
@@ -440,18 +273,18 @@ describe('Explore load and interaction work budget', () => {
       target: { value: '' },
     });
     await settle();
-    expect(mapWork()).toEqual(beforePaging);
-    expect(theMap().getSelection()?.name).toBe(first.name);
     // Five more searches (three pages, the failed economy, back to none),
-    // and still nothing asked of the galaxy data or of the map.
-    // The result's details shut when its line left the page, and with them
-    // its Watch button: nothing watches the watchlist any more.
-    expect(work()).toEqual({
+    // and nothing else asked for. The result's details shut when its line
+    // left the page, and with them its Watch button.
+    const left = work();
+    expect(left).toEqual({
       ...refreshed,
       activeQueries: refreshed.activeQueries - 1,
       api: { ...refreshed.api, finder: 7 },
     });
+    mounted.unmount();
+    await settle();
+    expect(work()).toEqual({ activeQueries: 0, api: left.api });
     expect(api.getSystem).not.toHaveBeenCalled();
-    await assertCleanup();
   }, 30_000);
 });

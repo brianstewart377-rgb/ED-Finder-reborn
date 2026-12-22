@@ -5,14 +5,19 @@
   import { findHome } from '$lib/features/explore/find-home';
   import AccountControls from './AccountControls.svelte';
 
-  // Explore opens on Find by economy.
+  // Find opens on Find by economy. Build is Plan and Haul.
   const links = [
-    { path: '/explore', href: findHome(), label: 'Explore' },
-    { path: '/inspect', href: '/inspect', label: 'Inspect' },
-    { path: '/plan', href: '/plan', label: 'Plan' },
-    { path: '/haul', href: '/haul', label: 'Haul' },
+    { path: '/find', href: findHome(), label: 'Find' },
+    { path: '/map', href: '/map', label: 'Map' },
+    { path: '/system', href: '/system', label: 'System' },
+    { path: '/build', href: '/build', label: 'Build' },
     { path: '/exobiology', href: '/exobiology', label: 'Exobiology' },
   ] as const;
+
+  /** A page belongs to its menu item, and so do the pages under it. */
+  function current(path: string): boolean {
+    return `${page.url.pathname}/`.startsWith(`${path}/`);
+  }
 </script>
 
 <header class="workspace-header">
@@ -28,8 +33,7 @@
     {#each links as link (link.path)}
       <a
         href={resolve(link.href)}
-        aria-current={page.url.pathname === link.path ? 'page' : undefined}
-        >{link.label}</a
+        aria-current={current(link.path) ? 'page' : undefined}>{link.label}</a
       >
     {/each}
   </nav>

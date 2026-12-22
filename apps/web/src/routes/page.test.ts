@@ -91,15 +91,16 @@ describe('ED-Finder V3 home and shell', () => {
     expect(
       within(header).getByRole('navigation', { name: 'Product journey' }),
     ).toBeInTheDocument();
-    expect(
-      within(header).getByRole('link', { name: 'Explore' }),
-    ).toHaveAttribute('href', '/explore?by=economy');
+    expect(within(header).getByRole('link', { name: 'Find' })).toHaveAttribute(
+      'href',
+      '/find?by=economy',
+    );
     expect(
       await screen.findByRole('button', { name: 'Sign in with Frontier' }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Explore freely. Sign in with Frontier when you need your commander account.',
+        'Look around freely. Sign in with Frontier when you need your commander account.',
       ),
     ).toBeInTheDocument();
     expect(mockedGetHealth).not.toHaveBeenCalled();
@@ -122,13 +123,13 @@ describe('ED-Finder V3 home and shell', () => {
   it('opens Find by economy from the header and the link', () => {
     renderPage();
     expect(
-      within(screen.getByRole('banner')).getByRole('link', { name: 'Explore' }),
-    ).toHaveAttribute('href', '/explore?by=economy');
+      within(screen.getByRole('banner')).getByRole('link', { name: 'Find' }),
+    ).toHaveAttribute('href', '/find?by=economy');
     expect(
       screen.getByRole('link', {
-        name: 'Or open Explore without a reference system',
+        name: 'Or open Find without a reference system',
       }),
-    ).toHaveAttribute('href', '/explore?by=economy');
+    ).toHaveAttribute('href', '/find?by=economy');
   });
 
   it('offers Any economy and then the seven economies', () => {
@@ -168,7 +169,7 @@ describe('ED-Finder V3 home and shell', () => {
     await fireEvent.submit(findForm());
     // Find by economy, and the system is selected too, so the map shows it.
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/explore?by=economy&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&near=9007199254740993&selected=9007199254740993',
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -181,7 +182,7 @@ describe('ED-Finder V3 home and shell', () => {
     });
     await fireEvent.submit(findForm());
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/explore?by=economy&economy=HighTech&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&economy=HighTech&near=9007199254740993&selected=9007199254740993',
     );
   });
 
@@ -221,7 +222,7 @@ describe('ED-Finder V3 home and shell', () => {
     await chooseReferenceSystem();
     await fireEvent.submit(findForm());
     expect(mockedGoto).toHaveBeenCalledExactlyOnceWith(
-      '/explore?by=economy&near=9007199254740993&selected=9007199254740993',
+      '/find?by=economy&near=9007199254740993&selected=9007199254740993',
     );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -238,19 +239,19 @@ describe('ED-Finder V3 home and shell', () => {
         number: '01',
         label: 'Find your system',
         detail: 'Choose an economy, or two together, and refine your search.',
-        href: '/explore?by=economy',
+        href: '/find?by=economy',
       },
       {
         number: '02',
         label: 'Understand its potential',
-        detail: 'Inspect bodies, resources and rating evidence.',
-        href: '/inspect',
+        detail: 'See its bodies, its stations and which economies suit it.',
+        href: '/system',
       },
       {
         number: '03',
         label: 'Plan your colony',
         detail: 'Choose sites, order builds and review your plan.',
-        href: '/plan',
+        href: '/build',
       },
     ];
     steps.forEach(({ number, label, detail, href }, index) => {
@@ -299,7 +300,7 @@ describe('ED-Finder V3 home and shell', () => {
     renderPage();
     const footer = screen.getByRole('contentinfo');
     expect(footer).toHaveTextContent('Your Elite Dangerous companion.');
-    expect(footer).toHaveTextContent('Explore. Discover. Make it yours.');
+    expect(footer).toHaveTextContent('Find. Build. Make it yours.');
     expect(within(footer).getByText(frontierCredit)).toBeVisible();
   });
 

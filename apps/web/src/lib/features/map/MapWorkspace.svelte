@@ -1,0 +1,645 @@
+<script lang="ts">
+  // The Map tab: the galaxy map as large as the window allows, with
+  // everything that works it in one panel at its side: back to Find's
+  // results, a system to go to, the camera, and the layers.
+  //
+  // What the map shows is worked out from the address (the chosen system),
+  // the results Find handed over (../explore/kept-results.ts) and the list of
+  // layers ($lib/galaxy-map/layers.ts).
+  import { onMount, tick, untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { ArrowLeft, Layers, PanelLeftClose } from '@lucide/svelte';
+  import { SOL_ID64, type AutocompleteSystem } from '$lib/api/client';
+  import { auth } from '$lib/auth/auth';
+  import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
+  import { parseId64, type Id64 } from '$lib/domain/id64';
+  import SystemSearchBox from '$lib/features/explore/SystemSearchBox.svelte';
+  import {
+    askedForOnMap,
+    keptResults,
+    mapOpened,
+  } from '$lib/features/explore/kept-results';
+  import GalaxyMap, { type MapAim } from '$lib/galaxy-map/GalaxyMap.svelte';
+  import {
+    MAP_LAYERS,
+    type MapData,
+    type MapLayer,
+    type MapLayerId,
+    type MapLookId,
+  } from '$lib/galaxy-map/layers';
+  import { mapLeftAtFor, rememberMapLeftAt } from '$lib/galaxy-map/left-at';
+  import {
+    chosenDrawing,
+    chosenFromFind,
+    JOURNEY_LINES_IN_SHORT,
+    mapContent,
+    OPENING_DISTANCE_LY,
+    type MapSystem,
+  } from '$lib/galaxy-map/map-content';
+  import { createMapLayerPreferences } from '$lib/persistence/map-layers';
+  import { createChosenSystem } from './chosen-system.svelte';
+  import { leftToBrowser, mapHref } from './map-href';
+  import MapLayersPanel from './MapLayersPanel.svelte';
+  import MapSystemCard from './MapSystemCard.svelte';
+  import { createMyJourneys } from './my-journeys.svelte';
+
+  /** Must match the phone breakpoint in this component's styles. */
+  const PHONE = '(max-width: 900px)';
+  const SOL = { id64: SOL_ID64, name: 'Sol', x: 0, y: 0, z: 0 };
+
+  const kept = keptResults();
+  const layerPreferences = createMapLayerPreferences();
+  // Before anything is asked for: a layer that was left off asks for nothing.
+  layerPreferences.hydrate();
+  const on = $derived($layerPreferences.value);
+
+  let galaxyMap = $state<ReturnType<typeof GalaxyMap>>();
+  let phase = $state<'starting' | 'ready' | 'failed'>('starting');
+  let typed = $state('');
+  // On a phone the panel would cover the map, so there it opens when asked.
+  let panelOpen = $state(!onPhone());
+  let showPanel = $state<HTMLButtonElement>();
+  let hidePanel = $state<HTMLButtonElement>();
+  /** The system whose card is open. */
+  let picked = $state<string | null>(null);
+  /** Groups switched off by themselves, a star class or the lines of trips. */
+  const hidden = new SvelteSet<string>();
+
+  function onPhone(): boolean {
+    return window.matchMedia?.(PHONE).matches === true;
+  }
+
+  const id = $derived.by((): Id64 | null => {
+    const named = page.url.searchParams.getAll('system');
+    if (named.length !== 1) return null;
+    try {
+      return parseId64(named[0]);
+    } catch {
+      return null;
+    }
+  });
+  /** Systems picked on this page: where they are is already known. */
+  let met = $state.raw<readonly MapSystem[]>(
+    [askedForOnMap()].filter((one) => one !== null),
+  );
+  const chosenSystem = createChosenSystem({
+    id: () => id,
+    known: (id64) =>
+      met.find((one) => one.id64 === id64) ??
+      kept?.systems.find((one) => one.id64 === id64) ??
+      (kept?.anchor?.id64 === id64 ? { ...kept.anchor, star: null } : null),
+    // A map that could not start has nowhere to show them.
+    wantStars: () => on.stars && phase !== 'failed',
+  });
+  const chosen = $derived(chosenSystem.chosen);
+  const showing = $derived(chosenSystem.showing);
+  const myJourneys = createMyJourneys(() => on.journeys);
+
+  /** What the layers draw from: a new layer's data goes in here. */
+  const mapData = $derived<MapData>({
+    results: kept,
+    showing,
+    journeys: myJourneys.journeys,
+  });
+  const content = $derived(
+    mapContent([
+      ...MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
+        const drawing = on[layer.id] ? layer.draw(mapData) : null;
+        return drawing ? [drawing] : [];
+      }),
+      ...(showing ? [chosenDrawing(showing)] : []),
+    ]),
+  );
+
+  // All the results in one view, for the map opened on all of them. The far
+  // side of the ball around them just fills a view from twice its radius.
+  const resultsAim: MapAim | null = untrack(() => {
+    if (!kept?.systems.length || !on.results) return null;
+    const middle = (axis: 'x' | 'y' | 'z') => {
+      const along = kept.systems.map((one) => one[axis]);
+      return (Math.min(...along) + Math.max(...along)) / 2;
+    };
+    const cursor = [middle('x'), middle('y'), middle('z')] as const;
+    const reach = Math.max(
+      ...kept.systems.map((one) =>
+        Math.hypot(one.x - cursor[0], one.y - cursor[1], one.z - cursor[2]),
+      ),
+    );
+    return {
+      key: `results${kept.search}`,
+      cursor,
+      distance: Math.max(OPENING_DISTANCE_LY, Math.ceil(reach * 2.2)),
+      pick: null,
+    };
+  });
+  const aim = $derived<MapAim | null>(
+    chosen
+      ? {
+          key: chosen.id64,
+          cursor: [chosen.x, chosen.y, chosen.z],
+          distance: OPENING_DISTANCE_LY,
+          pick: chosen.id64,
+        }
+      : id === null
+        ? resultsAim
+        : null,
+  );
+
+  // Where the map cannot start (or has not yet), the chosen system still has
+  // its card, with its links. A map that has started says what is picked.
+  $effect(() => {
+    if (chosen && phase !== 'ready') picked = chosen.id64;
+  });
+  const pickedSystem = $derived.by((): MapSystem | null => {
+    const found = content.records.find((one) => one.id64 === picked);
+    return found
+      ? {
+          id64: found.id64,
+          name: found.name,
+          ...found.coords,
+          star: found.primaryStar ?? null,
+        }
+      : null;
+  });
+  const cardFacts = $derived(
+    pickedSystem
+      ? MAP_LAYERS.flatMap((layer: MapLayer & { id: MapLayerId }) => {
+          const said = on[layer.id]
+            ? layer.tells(mapData, pickedSystem.id64)
+            : null;
+          return said ? [said] : [];
+        })
+      : [],
+  );
+  /** Where a distance is told from: the search's system, the chosen one, Sol. */
+  const measuredFrom = $derived(
+    [
+      ...(kept?.anchor && on.results ? [kept.anchor] : []),
+      ...(chosen ? [chosen] : []),
+      SOL,
+    ].filter(
+      (one, at, all) =>
+        all.findIndex((other) => other.id64 === one.id64) === at,
+    ),
+  );
+
+  onMount(() => mapOpened());
+
+  /** Choose a system: the map flies there and shows the stars around it. */
+  function choose(system: MapSystem): void {
+    met = [system, ...met.filter((one) => one.id64 !== system.id64)];
+    if (onPhone()) panelOpen = false;
+    if (system.id64 === id) {
+      pick(system.id64);
+      galaxyMap?.centre();
+      return;
+    }
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    void goto(mapHref(system.id64), { keepFocus: true, noScroll: true });
+  }
+
+  function goToSystem(hit: AutocompleteSystem): void {
+    const system = chosenFromFind({
+      id64: hit.id64,
+      name: hit.name,
+      coords: { x: hit.x, y: hit.y, z: hit.z },
+    });
+    if (system) choose(system);
+    // Where it is did not come with its name: it is looked up.
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    else void goto(mapHref(hit.id64), { keepFocus: true, noScroll: true });
+  }
+
+  /** Open a system's card, as pressing it on the map does. */
+  function pick(id64: string | null): void {
+    picked = id64;
+    galaxyMap?.pick(id64);
+  }
+
+  function pickFromList(id64: string): void {
+    if (onPhone()) panelOpen = false;
+    pick(id64);
+  }
+
+  function closeCard(): void {
+    pick(null);
+    galaxyMap?.focus();
+  }
+
+  function backToResults(event: MouseEvent): void {
+    if (!kept || leftToBrowser(event)) return;
+    event.preventDefault();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- Find's own address, as it was
+    void goto(`${kept.pathname}${kept.search}`, {
+      state: { anchor: kept.anchor, finderRequested: kept.finderRequested },
+      // Find puts the page and the keyboard back where they were.
+      keepFocus: true,
+      noScroll: true,
+    });
+  }
+
+  function showAllResults(): void {
+    if (onPhone()) panelOpen = false;
+    if (id === null) galaxyMap?.centre();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    else void goto(mapHref(), { keepFocus: true, noScroll: true });
+  }
+
+  async function togglePanel(open: boolean): Promise<void> {
+    panelOpen = open;
+    await tick();
+    (open ? hidePanel : showPanel)?.focus({ preventScroll: true });
+  }
+
+  function switchLayer(which: MapLayerId | MapLookId): void {
+    layerPreferences.set({ ...on, [which]: !on[which] });
+  }
+
+  function hideGroup(name: string): void {
+    if (!hidden.delete(name)) hidden.add(name);
+  }
+
+  /** Escape closes the card, or on a phone the panel, from anywhere in it. */
+  function keydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.target instanceof HTMLInputElement) return;
+    if (panelOpen && onPhone()) void togglePanel(false);
+    else if (picked) closeCard();
+    else return;
+    event.preventDefault();
+  }
+</script>
+
+<svelte:head>
+  <title>Map — ED-Finder</title>
+  <meta
+    name="description"
+    content="The Elite Dangerous galaxy, with your search results on it"
+  />
+</svelte:head>
+
+<WorkspaceHeader />
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<main class="map-page" onkeydown={keydown}>
+  <h1 class="map-sr-only">Map</h1>
+  <div class="map-stage" class:panel-hidden={!panelOpen}>
+    <aside
+      id="map-tools"
+      class="map-tools"
+      aria-label="Map tools"
+      hidden={!panelOpen}
+    >
+      <div class="map-tools-top">
+        {#if kept}
+          <!-- eslint-disable svelte/no-navigation-without-resolve -- Find's own address, as it was -->
+          <a
+            class="secondary-button back"
+            href={`${kept.pathname}${kept.search}`}
+            data-back-to-results
+            onclick={backToResults}
+            ><ArrowLeft aria-hidden="true" size={15} /> Back to results</a
+          >
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        {/if}
+        <button
+          bind:this={hidePanel}
+          type="button"
+          class="quiet-button hide"
+          aria-controls="map-tools"
+          aria-expanded="true"
+          data-map-panel-hide
+          onclick={() => void togglePanel(false)}
+          ><PanelLeftClose aria-hidden="true" size={15} /> Hide</button
+        >
+      </div>
+      <section aria-labelledby="map-go-title">
+        <h2 id="map-go-title">Go to a system</h2>
+        <SystemSearchBox
+          bind:query={typed}
+          onchoose={goToSystem}
+          onemptied={() => {}}
+        />
+        <div class="camera" role="group" aria-label="Map camera">
+          {#if chosen}
+            <button
+              type="button"
+              class="quiet-button"
+              data-map-camera="chosen"
+              disabled={phase !== 'ready'}
+              onclick={() => {
+                if (onPhone()) panelOpen = false;
+                galaxyMap?.centre();
+              }}>Centre on {chosen.name}</button
+            >
+          {/if}
+          {#if resultsAim}
+            <button
+              type="button"
+              class="quiet-button"
+              data-map-camera="results"
+              disabled={phase !== 'ready'}
+              onclick={showAllResults}>All results</button
+            >
+          {/if}
+          <button
+            type="button"
+            class="quiet-button"
+            data-map-camera="galaxy"
+            disabled={phase !== 'ready'}
+            onclick={() => {
+              if (onPhone()) panelOpen = false;
+              galaxyMap?.wholeGalaxy();
+            }}>Whole galaxy</button
+          >
+        </div>
+      </section>
+
+      {#snippet status(layer: MapLayerId, words: string)}
+        {#if layer === 'journeys'}
+          <p
+            class="layer-status"
+            role="status"
+            aria-label="My journeys"
+            data-commander-history-count={myJourneys.state === 'ready'
+              ? myJourneys.count
+              : 0}
+            data-commander-history-state={myJourneys.state}
+          >
+            {#if myJourneys.state === 'checking'}
+              Checking your sign-in…
+            {:else if myJourneys.state === 'auth-error'}
+              Account check unavailable · <button
+                type="button"
+                onclick={() => void auth.bootstrap()}>Retry</button
+              >
+            {:else if myJourneys.state === 'signed-out'}
+              <a href={resolve('/account')}>Sign in and import your journals</a>
+            {:else if myJourneys.state === 'summary-error'}
+              Journal import status unavailable · <button
+                type="button"
+                onclick={() => myJourneys.retrySummary()}>Retry</button
+              >
+            {:else if myJourneys.state === 'off'}
+              My journeys hidden
+            {:else if myJourneys.state === 'no-journals'}
+              No imported journals yet
+            {:else if myJourneys.state === 'loading'}
+              Reading imported journal visits…
+            {:else if myJourneys.state === 'error'}
+              My journeys unavailable · <button
+                type="button"
+                onclick={() => myJourneys.retryVisits()}>Retry</button
+              >
+            {:else if myJourneys.state === 'empty'}
+              No travel in your imported journals yet
+            {:else}
+              {myJourneys.count.toLocaleString()} visited systems{myJourneys.truncated
+                ? ' · your most recent'
+                : ''}{myJourneys.haveLines
+                ? ` · ${JOURNEY_LINES_IN_SHORT}`
+                : ''}
+            {/if}
+          </p>
+        {:else if layer === 'stars'}
+          <p
+            class="layer-status selection-status"
+            role="status"
+            data-map-showing={showing?.chosen.id64 ?? ''}
+            data-map-stars={showing?.starsState ?? ''}
+          >
+            {#if phase === 'failed'}
+              The galaxy map could not start on this device.
+            {:else if chosenSystem.lookingUp}
+              Looking up the system…
+            {:else if chosenSystem.nowhere}
+              We do not know where {chosenSystem.name} is, so it cannot be shown.
+            {:else if on.stars}
+              {words}
+            {/if}
+            {#if phase !== 'failed' && on.stars && showing?.starsState === 'failed'}
+              · <button type="button" onclick={() => chosenSystem.retryStars()}
+                >Retry</button
+              >
+            {/if}
+          </p>
+        {:else if words}
+          <p class="layer-status">{words}</p>
+        {/if}
+      {/snippet}
+      <MapLayersPanel
+        data={mapData}
+        {on}
+        {hidden}
+        {status}
+        onswitch={switchLayer}
+        onhide={hideGroup}
+        onpick={pickFromList}
+      />
+    </aside>
+
+    <section
+      class="map-window"
+      aria-label={chosenSystem.name
+        ? `${chosenSystem.name} · Galaxy map`
+        : 'Galaxy map'}
+      inert={panelOpen && onPhone()}
+    >
+      <GalaxyMap
+        bind:this={galaxyMap}
+        bind:phase
+        {content}
+        {aim}
+        looks={on}
+        hidden={new Set(hidden)}
+        resume={untrack(() => mapLeftAtFor(id ?? resultsAim?.key ?? null))}
+        onLeave={rememberMapLeftAt}
+        onPick={(id64) => (picked = id64)}
+      >
+        {#snippet over()}
+          {#if !panelOpen}
+            <button
+              bind:this={showPanel}
+              type="button"
+              class="quiet-button show"
+              aria-controls="map-tools"
+              aria-expanded="false"
+              data-map-panel-show
+              onclick={() => void togglePanel(true)}
+              ><Layers aria-hidden="true" size={15} /> Search and layers</button
+            >
+          {/if}
+          {#if pickedSystem}
+            <div class="card-place">
+              <MapSystemCard
+                system={pickedSystem}
+                from={measuredFrom}
+                facts={cardFacts}
+                search={kept?.search ?? null}
+                onaround={pickedSystem.id64 === id || !on.stars
+                  ? undefined
+                  : () => choose(pickedSystem)}
+                onclose={closeCard}
+              />
+            </div>
+          {/if}
+        {/snippet}
+      </GalaxyMap>
+    </section>
+  </div>
+</main>
+
+<style>
+  /* The map takes all the window has below the site's header. */
+  :global(#main-content:has(> .map-page)) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 34rem;
+  }
+  .map-page {
+    display: flex;
+    flex: 1;
+    width: calc(100% - 1rem);
+    min-height: 0;
+    margin-inline: auto;
+    padding: 0.5rem 0;
+  }
+  .map-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .map-stage {
+    position: relative;
+    display: grid;
+    flex: 1;
+    grid-template-columns: 19rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .map-stage.panel-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    min-height: 0;
+    padding: 0.75rem;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--panel);
+    background-image: var(--panel-gloss);
+  }
+  .map-tools[hidden] {
+    display: none;
+  }
+  .map-tools-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .map-tools-top > *,
+  .show {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+  }
+  .hide {
+    margin-left: auto;
+  }
+  .map-tools h2 {
+    margin: 0 0 0.5rem;
+    font-size: 0.95rem;
+  }
+  .camera {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.6rem;
+  }
+  .camera button {
+    max-width: 100%;
+    padding: 0.3rem 0.7rem;
+    overflow: hidden;
+    font-size: 0.78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .camera button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .layer-status {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+  .map-window {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+  }
+  .show {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 3;
+    background: var(--panel);
+  }
+  /* Only the card itself takes presses: the rest is the map's. */
+  .card-place {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    z-index: 3;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .card-place > :global(*) {
+    pointer-events: auto;
+  }
+  @media (max-width: 900px) {
+    .map-page {
+      width: calc(100% - 0.5rem);
+      padding: 0.25rem 0;
+    }
+    .map-stage,
+    .map-stage.panel-hidden {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* Over the map, which keeps its size behind it. */
+    .map-tools {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+    }
+    /* Under the middle, which is where the map puts the system. */
+    .card-place {
+      top: auto;
+      bottom: 0.5rem;
+      right: 0.5rem;
+      left: 0.5rem;
+    }
+  }
+</style>

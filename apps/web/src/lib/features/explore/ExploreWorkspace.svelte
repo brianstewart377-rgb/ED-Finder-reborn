@@ -1,10 +1,10 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { resolve } from '$app/paths';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { ArrowRight, ChevronDown, CircleHelp } from '@lucide/svelte';
+  import { ArrowRight, ChevronDown, CircleHelp, MapPin } from '@lucide/svelte';
   import { findGuideSeen } from '$lib/persistence/stores';
   import {
     ApiError,
@@ -14,8 +14,7 @@
     type ExploreSystem,
   } from '$lib/api/client';
   import { queryClient, queryKeys } from '$lib/api/query';
-  import { auth } from '$lib/auth/auth';
-  import { parseId64, type Id64 } from '$lib/domain/id64';
+  import type { Id64 } from '$lib/domain/id64';
   import {
     hasRankingSearchParams,
     normalizeRankingState,
@@ -66,15 +65,10 @@
   } from './search-state';
   import type { ExploreResultCache } from './explore-result-cache';
   import type { ExploreViewState } from './explore-view-state.svelte.ts';
-  import MapToolPopout from './MapToolPopout.svelte';
-  import ExploreMapWindow from './ExploreMapWindow.svelte';
-  import GalaxyMap from '$lib/galaxy-map/GalaxyMap.svelte';
-  import { mapLeftAtFor, rememberMapLeftAt } from '$lib/galaxy-map/left-at';
-  import {
-    JOURNEY_LINES_IN_SHORT,
-    showingInWords,
-    type MapSystem,
-  } from '$lib/galaxy-map/map-content';
+  import { chosenFromFind, type MapSystem } from '$lib/galaxy-map/map-content';
+  import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
+  import { createMapLayerPreferences } from '$lib/persistence/map-layers';
+  import { askForOnMap, keepPlace, keepResults } from './kept-results';
   import WorkspaceHeader from '$lib/components/WorkspaceHeader.svelte';
   import SystemActions from './SystemActions.svelte';
   import WatchlistPanel from './WatchlistPanel.svelte';
@@ -82,16 +76,12 @@
   import InspectPopout from '$lib/components/InspectPopout.svelte';
   import SystemSearchBox from './SystemSearchBox.svelte';
   import { createFinderResults } from './finder-results.svelte';
-  import { createMyJourneys } from './my-journeys.svelte';
-  import { createSelectedSystem } from './selected-system.svelte';
 
   let { viewState, resultCache } = $props<{
     viewState: ExploreViewState;
     resultCache: ExploreResultCache;
   }>();
-  const { selectedSystem, pins, compare, layerPreferences } = untrack(
-    () => viewState,
-  );
+  const { selectedSystem, pins, compare } = untrack(() => viewState);
   // Only a layout remount reuses this instance. A fresh route visit retains
   // the existing query freshness/refetch policy.
   const remount = untrack(() => viewState.hasMounted);
@@ -123,7 +113,7 @@
   // The system-name box, which lives in a file of its own.
   let searchBox = $state<ReturnType<typeof SystemSearchBox>>();
   // Saved systems and Compare open as pop-outs from the Finder panel, so
-  // they are in reach without leaving the map and the results.
+  // they are in reach without leaving the results.
   let savedOpen = $state(false);
   let compareOpen = $state(false);
   let savedTrigger = $state<HTMLButtonElement>();
@@ -133,44 +123,9 @@
   let detailsTrigger = $state<HTMLButtonElement>();
   let finderPanel = $state<HTMLElement>();
   let compareTrigger = $state<HTMLButtonElement>();
-  let mapSection = $state<HTMLDivElement>();
   let resultsSection = $state<HTMLElement>();
-  // The control that hid the Finder panel gets focus back when it reopens.
-  let panelToggleOrigin: HTMLElement | null = null;
   let stage = $state<HTMLDivElement>();
   let stageTop = $state(0);
-  // The galaxy map itself, for the camera buttons of the page.
-  let galaxyMap = $state<ReturnType<typeof GalaxyMap>>();
-  let mapPhase = $state<'starting' | 'ready' | 'failed'>('starting');
-  // Must match the phone breakpoint in this component's styles.
-  const PHONE_STAGE_QUERY = '(max-width: 900px)';
-  // At phone width the Finder (with its results) and the map take turns, so
-  // while the Finder is shown the map cannot be seen. On a wider screen the
-  // results and the map take turns beside the Finder panel.
-  let phoneWidth = $state(false);
-  $effect(() => {
-    const query = window.matchMedia?.(PHONE_STAGE_QUERY);
-    if (!query) return;
-    phoneWidth = query.matches;
-    const changed = () => (phoneWidth = query.matches);
-    query.addEventListener?.('change', changed);
-    return () => query.removeEventListener?.('change', changed);
-  });
-  const resultsInFront = $derived(
-    viewState.hasResultsIntent &&
-      (phoneWidth ? viewState.finderPanelOpen : !viewState.mapInFront),
-  );
-  // Whether the map can be seen. On a wider screen the map behind the results
-  // still follows the selection, so it is ready when brought in front; at
-  // phone width it is given nothing to draw while the Finder covers it.
-  const mapInFront = $derived(
-    phoneWidth ? !viewState.finderPanelOpen : !resultsInFront,
-  );
-  const mapOnScreen = $derived(!(phoneWidth && viewState.finderPanelOpen));
-  // On a wider screen the map can be brought in front of the results.
-  const resultsBehindMap = $derived(
-    !phoneWidth && viewState.hasResultsIntent && viewState.mapInFront,
-  );
   $effect(() => {
     const element = stage;
     if (!element) return;
@@ -178,7 +133,7 @@
     // selection, which moves the stage without a window resize.
     void $selectedSystem.value;
     void $selectedSystem.hydrated;
-    // The map fills the window below the site header. The header wraps at
+    // The results fill the window below the site header. The header wraps at
     // narrower widths, so measure where the stage starts in the document.
     const measure = () => {
       stageTop = Math.max(
@@ -199,15 +154,40 @@
   $effect(() => {
     const list = resultList;
     if (list && !restoredResultScroll) {
+      const back = viewState.comingBack;
+      // Back from the map after a reload the rows are asked for again: there
+      // is nothing to scroll to until they are in.
+      if (back && systems.length === 0 && !results.isError) return;
       restoredResultScroll = true;
-      untrack(() => viewState.restoreResultScroll(list));
+      untrack(() => {
+        viewState.restoreResultScroll(list);
+        if (!back) return;
+        viewState.comingBack = null;
+        window.scrollTo?.(0, back.page);
+        // Until the page has measured its own height the list is taller, and
+        // scrolls less far: once more when it has.
+        const again = () => {
+          if (list.isConnected) list.scrollTop = back.list;
+        };
+        void tick().then(again);
+        requestAnimationFrame(() => void tick().then(again));
+        // The keyboard goes back to where the map was opened from.
+        const line = viewState.urlSelection
+          ? list.querySelector(
+              `[data-system-result="${viewState.urlSelection}"] [data-result-map-open]`,
+            )
+          : null;
+        const opener =
+          line ?? document.querySelector('[data-results-map-open]');
+        if (opener instanceof HTMLElement)
+          opener.focus({ preventScroll: true });
+      });
     } else if (list) {
       // An explicit search can replace the list with a new element. Preserve
       // that existing reset rather than restoring another result set's scroll.
       untrack(() => viewState.captureResultScroll(list.scrollTop));
     }
   });
-  const showTravelHeatmap = $derived($layerPreferences.value.journeys);
 
   // Body filters join every search: near a system, and galaxy-wide, where
   // they thin the window of the best 10,000. The radius needs a system.
@@ -232,21 +212,13 @@
   const updatingResults = $derived(finder.updatingResults);
   const shownPage = $derived(finder.shownPage);
   const countingMatches = $derived(finder.countingMatches);
-  // With nothing selected, Show on map shows the system searched near.
-  const anchorAsSystem = $derived<ExploreSystem | null>(
-    anchor
-      ? {
-          id64: anchor.id64,
-          name: anchor.name,
-          coords: { x: anchor.x, y: anchor.y, z: anchor.z },
-        }
-      : null,
-  );
   // The answer on screen: its rows carry their cards.
   const economyAnswer = $derived(displayedResults ?? null);
   // The results whose details are open. A result's line says the most; its
   // details open under it, one by one.
-  const openDetails = new SvelteSet<string>();
+  const openDetails = new SvelteSet<string>(
+    untrack(() => viewState.openDetails),
+  );
   function toggleDetails(id64: string): void {
     if (openDetails.has(id64)) openDetails.delete(id64);
     else openDetails.add(id64);
@@ -411,8 +383,6 @@
     resetOffset = true,
   ): void {
     viewState.rankingNotice = '';
-    // A changed search or page is shown as a list.
-    viewState.mapInFront = false;
     // A later picker/page action supersedes an unfinished anchor autofocus.
     viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
     const state = normalizeRankingState({
@@ -441,7 +411,6 @@
     order: EconomyOrder;
   }): void {
     viewState.rankingNotice = '';
-    viewState.mapInFront = false;
     viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
     const params = serializeEconomySearchParams(
       { on: true, ...next },
@@ -468,7 +437,6 @@
   /** "Show the systems with the most room": no economy, no system. */
   function showMostRoom(): void {
     viewState.rankingNotice = '';
-    viewState.mapInFront = false;
     void navigateWithAnchor(
       exploreDestination(
         serializeRankingSearchParams(
@@ -483,17 +451,11 @@
   function commitSelection(id64: Id64): void {
     const params = new URLSearchParams(page.url.searchParams);
     params.set('selected', id64);
-    // Until the new address arrives, the old one still names the system
-    // selected before: nothing is looked up for it meanwhile.
-    viewState.pendingSelection = id64;
     void navigateWithAnchor(
       exploreDestination(
         serializeRankingSearchParams(viewState.rankingState, params),
       ),
-    ).finally(() => {
-      if (viewState.pendingSelection === id64)
-        viewState.pendingSelection = null;
-    });
+    );
   }
 
   async function clearAnchor(): Promise<void> {
@@ -549,7 +511,6 @@
     // starts the results again from the first page.
     resultsChange = true,
   ): Promise<void> {
-    if (resultsChange) viewState.mapInFront = false;
     viewState.focusedAnchorRevision = viewState.anchorSelectionRevision;
     const committed = normalizeBodyFilters(value);
     const params = serializeExploreSearchParams(
@@ -617,21 +578,10 @@
     void navigateWithAnchor(inspectHref(id64, page.url));
   }
 
-  const myJourneys = createMyJourneys(() => showTravelHeatmap);
-
   const systems = $derived(
     viewState.hasResultsIntent ? (displayedResults?.results ?? []) : [],
   );
-  // Which system is selected, and what the map shows of it, live in a file
-  // of their own.
-  const selection = createSelectedSystem({
-    viewState: () => viewState,
-    systems: () => systems,
-    results,
-    anchor: () => anchor,
-    mapPhase: () => mapPhase,
-  });
-  const selectedId = $derived(selection.selectedId);
+  const selectedId = $derived(viewState.urlSelection);
   // The result whose details are shown, while its line is on the page.
   const detailsSystem = $derived(
     detailsFor === null
@@ -646,8 +596,8 @@
   });
   let lastSelected: Id64 | null = null;
   $effect(() => {
-    // Another system was selected (a star picked on the map, say): these
-    // details are no longer the selected system's.
+    // Another system was selected (with Back, say): these details are no
+    // longer the selected system's.
     const selected = selectedId;
     if (
       selected !== lastSelected &&
@@ -657,14 +607,34 @@
       detailsFor = null;
     lastSelected = selected;
   });
-  const selectedMapSystem = $derived(selection.selectedMapSystem);
-  const selectedMapName = $derived(selection.selectedMapName);
-  const chosenSystem = $derived(selection.chosenSystem);
-  const selectionBeingLookedUp = $derived(selection.selectionBeingLookedUp);
-  const selectionCannotBeShown = $derived(selection.selectionCannotBeShown);
-  const starsNearChosen = selection.starsNearChosen;
-  const showing = $derived(selection.showing);
-  const selectedStarPresentation = $derived(selection.selectedStarPresentation);
+  // What is on screen is kept for the Map tab, which draws it, and for coming
+  // back from there. See ./kept-results.ts.
+  let onScreenIsKept = false;
+  $effect(() => {
+    onScreenIsKept = false;
+    const answer = economyAnswer;
+    const key = viewState.displayedResultsKey;
+    if (!currentResponse || !answer || !key || systems.length === 0) return;
+    keepResults(
+      {
+        pathname: page.url.pathname,
+        search: page.url.search,
+        anchor,
+        finderRequested: page.state.finderRequested === true,
+        title: economyHeading(economyAsked, anchor?.name ?? null),
+        systems: systems
+          .map(chosenFromFind)
+          .filter((system): system is MapSystem => system !== null),
+        openDetails: [...openDetails],
+      },
+      { key, data: answer, at: results.dataUpdatedAt },
+    );
+    onScreenIsKept = true;
+  });
+  onDestroy(() => {
+    if (onScreenIsKept)
+      keepPlace({ list: viewState.resultScrollTop, page: window.scrollY });
+  });
 
   $effect(() => {
     if (!anchor || !results.data || results.isFetching) return;
@@ -685,7 +655,6 @@
   // The box has already written the chosen name and closed its suggestions.
   function chooseSuggestion(hit: AutocompleteSystem): void {
     viewState.rankingNotice = '';
-    viewState.mapInFront = false;
     const committedAnchor = readExploreAnchor({ anchor: hit });
     const params = serializeExploreSearchParams(
       {
@@ -696,7 +665,6 @@
       },
       page.url.searchParams,
     );
-    // The chosen star is selected, so the map flies to it.
     params.set('selected', hit.id64);
     if (committedAnchor) viewState.anchorSelectionRevision += 1;
     void navigateWithAnchor(
@@ -711,10 +679,6 @@
   }
 
   function selectResult(system: ExploreSystem): void {
-    // Kept with its position, so a system that is no result of Find (a star
-    // picked on the map) can still be shown.
-    viewState.retainedSelectedSystem = system;
-    // The map shows the selected system, so selecting one flies it there.
     commitSelection(system.id64);
   }
 
@@ -739,119 +703,44 @@
     detailsFor = system.id64;
   }
 
-  /** "Show on map" in a result's details: the details give way to the map. */
-  function showMapFromDetails(event: MouseEvent, system: ExploreSystem): void {
-    const line = detailsTrigger;
-    detailsFor = null;
-    showMap(event, system);
-    // Back from the map, focus returns to the result's own line: the
-    // pop-out's button is gone by then.
-    if (line) panelToggleOrigin = line;
-  }
-
-  function showMap(
+  const mapSwitches = createMapLayerPreferences();
+  /**
+   * Show on map: these results on the Map tab, with this system chosen there,
+   * or all of them in one view.
+   */
+  async function showOnMap(
     event: MouseEvent,
-    system: ExploreSystem | null = selectedMapSystem,
-  ): void {
-    // Presentation only: this never submits or changes a search.
-    const alreadySelected = !system || system.id64 === selectedId;
-    if (system && !alreadySelected) selectResult(system);
-    // At phone width the Finder covers the map: hide the panel. On a wider
-    // screen the results are in front of the map: bring the map in front.
-    // Either way, centre the map once it can be seen.
-    if (window.matchMedia(PHONE_STAGE_QUERY).matches) {
-      hideFinderPanel(event);
-    } else if (!viewState.mapInFront) {
-      bringMapInFront(event);
-    } else if (alreadySelected) {
-      galaxyMap?.centre();
-      return;
+    system: ExploreSystem | null,
+  ): Promise<void> {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    detailsFor = null;
+    askForOnMap(chosenFromFind(system));
+    // Asked for by name, so shown even if that layer was switched off.
+    mapSwitches.hydrate();
+    const switches = mapSwitches.read().value;
+    if (!switches.results) mapSwitches.set({ ...switches, results: true });
+    if (system && system.id64 !== selectedId) {
+      // The line it was opened from is the selected one on coming back, by
+      // Back to results or by the browser's own Back.
+      const params = new URLSearchParams(page.url.searchParams);
+      params.set('selected', system.id64);
+      await navigateWithAnchor(
+        exploreDestination(
+          serializeRankingSearchParams(viewState.rankingState, params),
+        ),
+        { replaceState: true },
+      );
+      await tick();
     }
-    if (alreadySelected) void tick().then(() => galaxyMap?.centre());
-  }
-
-  function bringMapInFront(event: MouseEvent): void {
-    panelToggleOrigin = event.currentTarget as HTMLElement;
-    if (resultList) viewState.captureResultScroll(resultList.scrollTop);
-    viewState.mapInFront = true;
-    void tick().then(() =>
-      mapSection
-        ?.querySelector<HTMLElement>('[data-results-show]')
-        ?.focus({ preventScroll: true }),
-    );
-  }
-
-  function showResults(): void {
-    viewState.mapInFront = false;
-    void tick().then(() => {
-      // The results keep their scroll position, and focus returns to the
-      // control that brought the map in front (or the list).
-      if (resultList) viewState.restoreResultScroll(resultList);
-      const target: { focus(options?: FocusOptions): void } | undefined =
-        panelToggleOrigin?.isConnected ? panelToggleOrigin : resultList;
-      target?.focus({ preventScroll: true });
-    });
-  }
-
-  function hideFinderPanel(event: MouseEvent): void {
-    panelToggleOrigin = event.currentTarget as HTMLElement;
-    if (resultList) viewState.captureResultScroll(resultList.scrollTop);
-    viewState.finderPanelOpen = false;
-    void tick().then(() => {
-      // At phone width the map fills the screen below the scrolled-away
-      // header; on a wide screen it is already in view.
-      if (window.matchMedia(PHONE_STAGE_QUERY).matches)
-        mapSection?.scrollIntoView?.({ behavior: 'instant', block: 'start' });
-      // "Show Finder" is above whichever of the results and the map is in
-      // front.
-      (resultsInFront ? resultsSection : mapSection)
-        ?.querySelector<HTMLElement>('[data-finder-panel-show]')
-        ?.focus({ preventScroll: true });
-    });
-  }
-
-  function showFinderPanel(): void {
-    viewState.finderPanelOpen = true;
-    void tick().then(() => {
-      // The results keep their scroll position, and focus returns to the
-      // control that hid the panel (or the search box).
-      if (resultList) viewState.restoreResultScroll(resultList);
-      const target: { focus(options?: FocusOptions): void } | undefined =
-        panelToggleOrigin?.isConnected ? panelToggleOrigin : searchBox;
-      target?.focus({
-        preventScroll: !window.matchMedia(PHONE_STAGE_QUERY).matches,
-      });
-    });
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- mapHref resolves the Map route
+    void goto(mapHref(system?.id64 ?? null));
   }
 
   function captureResultScroll(event: Event): void {
-    if (!resultsInFront) return;
     viewState.captureResultScroll(
       (event.currentTarget as HTMLUListElement).scrollTop,
     );
-  }
-
-  /** A star or visited system on the map was asked to be shown in its own right. */
-  function showFromMap(system: MapSystem): void {
-    try {
-      selectResult({
-        id64: parseId64(system.id64),
-        name: system.name,
-        coords: { x: system.x, y: system.y, z: system.z },
-        main_star_type: system.star,
-      });
-    } catch {
-      // An id the site cannot hold exactly is not selected.
-    }
-  }
-
-  function inspectFromMap(id64: string): void {
-    try {
-      const parsed = parseId64(id64);
-      void navigateWithAnchor(inspectHref(parsed, page.url));
-    } catch {
-      // As above.
-    }
   }
 
   function handleResultKeydown(
@@ -862,22 +751,10 @@
     event.preventDefault();
     openResult(event, system);
   }
-
-  function toggleTravelHeatmap(): void {
-    layerPreferences.set({
-      ...$layerPreferences.value,
-      journeys: !showTravelHeatmap,
-    });
-  }
-
-  const population = (value: number | null | undefined) =>
-    typeof value === 'number' && value > 0
-      ? new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value)
-      : null;
 </script>
 
 <svelte:head>
-  <title>Explore — ED-Finder V3</title>
+  <title>Find — ED-Finder</title>
   <meta
     name="description"
     content="Discover and inspect Elite Dangerous systems"
@@ -888,7 +765,6 @@
 <main class="explore-page product-page">
   <div
     class="explore-stage"
-    class:is-finder-hidden={!viewState.finderPanelOpen}
     bind:this={stage}
     style:--explore-stage-top={`${stageTop}px`}
   >
@@ -897,21 +773,12 @@
       id="finder-panel"
       class="finder-panel"
       aria-labelledby="explore-title"
-      hidden={!viewState.finderPanelOpen}
     >
       <header class="product-intro">
         <div>
-          <p class="eyebrow">Explore · Finder</p>
+          <p class="eyebrow">Find</p>
           <h1 id="explore-title">Chart a promising system.</h1>
         </div>
-        <button
-          type="button"
-          class="quiet-button finder-panel-toggle"
-          data-finder-panel-hide
-          aria-controls="finder-panel"
-          aria-expanded="true"
-          onclick={hideFinderPanel}>Hide Finder</button
-        >
       </header>
 
       <nav class="shortlist-nav" aria-label="Your saved systems">
@@ -1052,89 +919,75 @@
           Every search keeps to systems this close to an inhabited system.
         </p>
       </div>
-      {#if !viewState.hasResultsIntent}
-        <p class="finder-prompt">
-          Choose an economy, or search for a system above to see what is near
-          it.
-        </p>
-        <button
-          type="button"
-          class="secondary-button pill-action"
-          data-most-room
-          onclick={showMostRoom}>Show the systems with the most room</button
-        >
-      {/if}
     </section>
 
     <section
       id="explore-results"
       class="results-panel"
       bind:this={resultsSection}
-      hidden={!resultsInFront}
       aria-labelledby="results-title"
       aria-busy={viewState.hasResultsIntent && updatingResults}
     >
-      {#if !viewState.finderPanelOpen}
-        <button
-          type="button"
-          class="quiet-button finder-panel-toggle results-finder-show"
-          data-finder-panel-show
-          aria-controls="finder-panel"
-          aria-expanded="false"
-          onclick={showFinderPanel}>Show Finder</button
-        >
-      {/if}
-      <div class="panel-heading">
-        <div>
-          <p class="eyebrow">Catalogue results</p>
-          <h2 id="results-title">
-            {viewState.hasResultsIntent
-              ? economyHeading(economyAsked, anchor?.name ?? null)
-              : 'Systems'}
-          </h2>
-        </div>
-        {#if displayedResults}
-          <ResultsSummary
-            page={shownPage ?? displayedResults.page}
-            counting={countingMatches}
-          />
-        {/if}
-      </div>
-
-      <div class="search-scope">
-        <p id="results-scope">{economyScope}</p>
-        <button
-          type="button"
-          class="secondary-button pill-action"
-          data-explore-map-open
-          aria-controls="explore-map-window"
-          disabled={selectedMapSystem !== null && !chosenSystem}
-          onclick={(event) =>
-            showMap(event, selectedMapSystem ?? anchorAsSystem)}
-          >Show on map</button
-        >
-        {#if selectionCannotBeShown}
-          <span>Map coordinates unavailable for the selected system.</span>
-        {/if}
-        {#if economyAnswer && systems.length > 0}
+      {#if !viewState.hasResultsIntent}
+        <div class="state-card before-search">
+          <h2 id="results-title">Your results show here</h2>
+          <p>
+            Choose an economy, or search for a system to see what is near it.
+          </p>
           <button
             type="button"
-            class="secondary-button pill-action how-to-read"
-            data-economy-key
-            aria-haspopup="dialog"
-            onclick={() => (guideOpen = true)}
-            ><CircleHelp aria-hidden="true" size={15} /> How to read a result</button
+            class="secondary-button pill-action"
+            data-most-room
+            onclick={showMostRoom}>Show the systems with the most room</button
           >
-        {/if}
-      </div>
-      {#if guideOpen && economyAnswer}
-        <FindGuide
-          intro={keyWords(economyAnswer.economy)}
-          onclose={closeGuide}
-        />
-      {/if}
+        </div>
+      {:else}
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Catalogue results</p>
+            <h2 id="results-title">
+              {economyHeading(economyAsked, anchor?.name ?? null)}
+            </h2>
+          </div>
+          {#if displayedResults}
+            <ResultsSummary
+              page={shownPage ?? displayedResults.page}
+              counting={countingMatches}
+            />
+          {/if}
+        </div>
 
-      {#if viewState.hasResultsIntent}
+        <div class="search-scope">
+          <p id="results-scope">{economyScope}</p>
+          {#if systems.some((system) => chosenFromFind(system) !== null)}
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- mapHref resolves the Map route -->
+            <a
+              class="secondary-button pill-action how-to-read"
+              href={mapHref()}
+              data-results-map-open
+              onclick={(event) => void showOnMap(event, null)}
+              ><MapPin aria-hidden="true" size={15} /> Show all on map</a
+            >
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
+          {/if}
+          {#if economyAnswer && systems.length > 0}
+            <button
+              type="button"
+              class="secondary-button pill-action how-to-read"
+              data-economy-key
+              aria-haspopup="dialog"
+              onclick={() => (guideOpen = true)}
+              ><CircleHelp aria-hidden="true" size={15} /> How to read a result</button
+            >
+          {/if}
+        </div>
+        {#if guideOpen && economyAnswer}
+          <FindGuide
+            intro={keyWords(economyAnswer.economy)}
+            onclose={closeGuide}
+          />
+        {/if}
+
         <div role="status" aria-live="polite" class="ranking-status">
           {#if updatingResults}
             <p>
@@ -1172,11 +1025,7 @@
             {/if}
           </div>
         {/if}
-      {/if}
 
-      {#if !viewState.hasResultsIntent}
-        <!-- Hidden: before a search the map is in front. -->
-      {:else}
         <ul
           class="result-list"
           bind:this={resultList}
@@ -1249,15 +1098,26 @@
                   onclick={(event) => openResult(event, system)}
                   >Why here?</button
                 >
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
                 <a
                   class="inspect-link secondary-button"
                   href={inspectHref(system.id64, page.url)}
                   onclick={(event) => followInspect(event, system.id64)}
-                  aria-label={`Inspect ${system.name ?? system.id64}`}
+                  aria-label={`System ${system.name ?? system.id64}`}
                 >
-                  Inspect <ArrowRight aria-hidden="true" size={16} />
+                  System <ArrowRight aria-hidden="true" size={16} />
                 </a>
+                {#if chosenFromFind(system)}
+                  <a
+                    class="map-link secondary-button"
+                    href={mapHref(system.id64)}
+                    data-result-map-open
+                    onclick={(event) => void showOnMap(event, system)}
+                    aria-label={`Show on map: ${system.name ?? system.id64}`}
+                  >
+                    <MapPin aria-hidden="true" size={14} /> Show on map
+                  </a>
+                {/if}
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
               </div>
               {#if economyAnswer}
@@ -1305,22 +1165,21 @@
               <EconomyWhy {system} context={economyAnswer.economy} />
             {/if}
             <div class="result-detail-actions">
-              <button
-                type="button"
-                class="result-map-action secondary-button pill-action"
-                data-result-map-open
-                aria-controls="explore-map-window"
-                disabled={!chosenSystem}
-                onclick={(event) => showMapFromDetails(event, system)}
-                >Show on map</button
-              >
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- mapHref and inspectHref resolve their routes -->
+              {#if chosenFromFind(system)}
+                <a
+                  class="map-link secondary-button"
+                  href={mapHref(system.id64)}
+                  onclick={(event) => void showOnMap(event, system)}
+                  ><MapPin aria-hidden="true" size={14} /> Show on map</a
+                >
+              {/if}
               <a
                 class="inspect-link secondary-button"
                 href={inspectHref(system.id64, page.url)}
                 onclick={(event) => followInspect(event, system.id64)}
               >
-                Inspect <ArrowRight aria-hidden="true" size={16} />
+                System <ArrowRight aria-hidden="true" size={16} />
               </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </div>
@@ -1381,355 +1240,12 @@
         </nav>
       {/if}
     </section>
-
-    <ExploreMapWindow
-      bind:element={mapSection}
-      selectedSystemName={selectedMapName}
-      finderPanelOpen={viewState.finderPanelOpen}
-      onShowFinder={showFinderPanel}
-      inFront={mapInFront}
-      onShowResults={resultsBehindMap ? showResults : undefined}
-    >
-      {#snippet beforeCanvas()}
-        <div class="map-layer-toolbar">
-          <div class="map-camera-presets" role="group" aria-label="Map camera">
-            <button
-              type="button"
-              class="centre-system"
-              data-map-camera="chosen"
-              disabled={!showing || mapPhase !== 'ready'}
-              onclick={() => galaxyMap?.centre()}
-              >{showing
-                ? `Centre on ${showing.chosen.name}`
-                : 'Centre on the selected system'}</button
-            >
-            <button
-              type="button"
-              data-map-camera="galaxy"
-              disabled={mapPhase !== 'ready'}
-              onclick={() => galaxyMap?.wholeGalaxy()}>Whole galaxy</button
-            >
-          </div>
-          <button
-            type="button"
-            class="journeys-switch"
-            role="switch"
-            aria-checked={showTravelHeatmap}
-            aria-describedby="journeys-switch-about"
-            data-layer-switch="journeys"
-            onclick={toggleTravelHeatmap}>My journeys</button
-          >
-          <span id="journeys-switch-about" class="sr-only"
-            >Shows the systems you have visited, from your imported journals, on
-            the map. Only you see them.</span
-          >
-          <div class="map-window-status">
-            <span
-              role="status"
-              aria-label="My journeys"
-              data-commander-history-count={myJourneys.state === 'ready'
-                ? myJourneys.count
-                : 0}
-              data-commander-history-state={myJourneys.state}
-            >
-              {#if myJourneys.state === 'checking'}
-                Checking your sign-in…
-              {:else if myJourneys.state === 'auth-error'}
-                Account check unavailable · <button
-                  type="button"
-                  onclick={() => void auth.bootstrap()}>Retry</button
-                >
-              {:else if myJourneys.state === 'signed-out'}
-                <a href={resolve('/account')}
-                  >Sign in and import your journals</a
-                >
-              {:else if myJourneys.state === 'summary-error'}
-                Journal import status unavailable · <button
-                  type="button"
-                  onclick={() => myJourneys.retrySummary()}>Retry</button
-                >
-              {:else if myJourneys.state === 'off'}
-                My journeys hidden
-              {:else if myJourneys.state === 'no-journals'}
-                No imported journals yet
-              {:else if myJourneys.state === 'loading'}
-                Reading imported journal visits…
-              {:else if myJourneys.state === 'error'}
-                My journeys unavailable · <button
-                  type="button"
-                  onclick={() => myJourneys.retryVisits()}>Retry</button
-                >
-              {:else if myJourneys.state === 'empty'}
-                No travel in your imported journals yet
-              {:else}
-                {myJourneys.count.toLocaleString()} visited systems{myJourneys.truncated
-                  ? ' · your most recent'
-                  : ''}{myJourneys.haveLines
-                  ? ` · ${JOURNEY_LINES_IN_SHORT}`
-                  : ''}
-              {/if}
-            </span>
-          </div>
-          <p
-            class="selection-status"
-            role="status"
-            data-map-showing={showing?.chosen.id64 ?? ''}
-            data-map-stars={showing?.starsState ?? ''}
-          >
-            {#if mapPhase === 'failed'}
-              The galaxy map could not start on this device.
-            {:else if selectionCannotBeShown}
-              Map coordinates unavailable for the selected system.
-            {:else if selectionBeingLookedUp}
-              Looking up the selected system…
-            {:else}
-              {showingInWords(showing)}
-            {/if}
-            {#if mapPhase !== 'failed' && showing?.starsState === 'failed'}
-              · <button type="button" onclick={() => starsNearChosen.refetch()}
-                >Retry</button
-              >
-            {/if}
-          </p>
-        </div>
-      {/snippet}
-      <GalaxyMap
-        bind:this={galaxyMap}
-        bind:phase={mapPhase}
-        {showing}
-        journeys={myJourneys.journeys}
-        resume={untrack(
-          () =>
-            viewState.mapResume ??
-            mapLeftAtFor(selectedId ? String(selectedId) : null),
-        )}
-        onScreen={mapOnScreen}
-        onLeave={(resume) => {
-          viewState.mapResume = resume;
-          rememberMapLeftAt(resume);
-        }}
-        onShowOnMap={showFromMap}
-        onInspect={inspectFromMap}
-      />
-      {#snippet afterCanvas()}
-        {#if selectedMapSystem}
-          <article
-            class="map-system-card"
-            aria-labelledby="map-system-card-title"
-            data-selected-system-card={selectedMapSystem.id64}
-          >
-            <div class="map-system-card__identity">
-              <span
-                class="stellar-glyph"
-                data-stellar-glyph={selectedStarPresentation.glyph}
-                style:--stellar-core={`rgb(${selectedStarPresentation.coreRgb.map((channel) => Math.round(channel * 255)).join(', ')})`}
-                style:--stellar-halo={`rgb(${selectedStarPresentation.haloRgb.map((channel) => Math.round(channel * 255)).join(', ')})`}
-                aria-hidden="true"
-              ></span>
-              <div>
-                <h3 id="map-system-card-title">
-                  {selectedMapSystem.name ?? `System ${selectedMapSystem.id64}`}
-                </h3>
-              </div>
-            </div>
-            <MapToolPopout
-              kind="selection"
-              label="Details"
-              title="Selected system details"
-            >
-              <p>System ID <code>{selectedMapSystem.id64}</code></p>
-              <dl class="map-system-card__facts">
-                <div>
-                  <dt>Primary star</dt>
-                  <dd>
-                    {selectedMapSystem.main_star_type ??
-                      'Unknown'}{selectedMapSystem.main_star_subtype
-                      ? ` · ${selectedMapSystem.main_star_subtype}`
-                      : ''}
-                  </dd>
-                </div>
-                {#if selectedMapSystem.distance != null}<div>
-                    <dt>Distance</dt>
-                    <dd>{selectedMapSystem.distance.toFixed(1)} ly</dd>
-                  </div>{/if}
-                {#if selectedMapSystem.population != null}<div>
-                    <dt>Population</dt>
-                    <dd>{population(selectedMapSystem.population) ?? '0'}</dd>
-                  </div>{/if}
-                {#if selectedMapSystem.primaryEconomy}<div>
-                    <dt>Economy</dt>
-                    <dd>{selectedMapSystem.primaryEconomy}</dd>
-                  </div>{/if}
-                {#if selectedMapSystem.allegiance}<div>
-                    <dt>Allegiance</dt>
-                    <dd>{selectedMapSystem.allegiance}</dd>
-                  </div>{/if}
-                {#if selectedMapSystem.security}<div>
-                    <dt>Security</dt>
-                    <dd>{selectedMapSystem.security}</dd>
-                  </div>{/if}
-              </dl>
-            </MapToolPopout>
-          </article>
-          <nav
-            class="map-system-card__actions"
-            aria-label="Selected system actions"
-          >
-            <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
-            <a
-              class="inspect-map-action"
-              href={inspectHref(selectedMapSystem.id64, page.url)}
-              onclick={(event) => followInspect(event, selectedMapSystem!.id64)}
-              ><span>Inspect {selectedMapName}</span></a
-            >
-            <!-- eslint-enable svelte/no-navigation-without-resolve -->
-            <a href={resolve(`/plan?system=${selectedMapSystem.id64}`)}
-              >Plan here <ArrowRight aria-hidden="true" size={15} /></a
-            >
-          </nav>
-        {/if}
-      {/snippet}
-    </ExploreMapWindow>
   </div>
 </main>
 
 <style>
-  .map-layer-toolbar {
-    flex-shrink: 0;
-    gap: 0.4rem;
-    padding: 0 0 0.4rem;
-    background: transparent;
-  }
-  .map-camera-presets {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    min-width: 0;
-  }
-  .map-camera-presets button,
-  .journeys-switch {
-    min-height: 2rem;
-    padding: 0.3rem 0.6rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--panel);
-    background-image: var(--panel-gloss);
-    color: var(--text);
-    font-size: 0.75rem;
-    cursor: pointer;
-  }
-  .centre-system {
-    max-width: 16rem;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .journeys-switch[aria-checked='true'] {
-    border-color: var(--accent);
-    background-color: var(--accent);
-    color: var(--accent-text);
-  }
-  .map-camera-presets button:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-  .map-camera-presets button:focus-visible,
-  .journeys-switch:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-  .map-system-card {
-    display: flex;
-    gap: 0.35rem;
-    min-width: 0;
-    max-width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-  .map-system-card__identity {
-    gap: 0.3rem;
-    min-width: 0;
-  }
-  .map-system-card__identity > div {
-    min-width: 0;
-  }
-  .map-system-card__identity h3 {
-    margin: 0;
-    max-width: 12rem;
-    font-size: 0.8rem;
-  }
-  .map-system-card .stellar-glyph {
-    width: 1.25rem;
-    height: 1.25rem;
-    flex-basis: 1.25rem;
-  }
-  .map-system-card__facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .map-system-card__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-    margin-left: auto;
-    min-width: 0;
-    max-width: 100%;
-  }
-  .map-system-card__actions a {
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    border-radius: var(--radius-pill);
-  }
-  .map-system-card__actions .inspect-map-action {
-    max-width: min(16rem, 100%);
-    border-color: var(--accent);
-    background: var(--accent);
-    background-image: var(--panel-gloss);
-    color: var(--accent-text);
-    font-weight: 700;
-  }
-  .inspect-map-action span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* Sits at the right of the map heading, so nothing is stacked under the
-     map: the canvas keeps the whole window height. */
-  .map-window-status {
-    display: flex;
-    flex: 1 1 16rem;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    min-width: 0;
-    color: var(--text-muted);
-    font-size: 0.65rem;
-  }
-  .map-window-status > * {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .selection-status {
-    margin: 0;
-    min-height: 0;
-    padding: 0;
-    border: 0;
-    font: inherit;
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  /* Game-style workspace: the map fills the window below the site header,
-     with the Finder as a panel on the left that can be hidden. */
+  /* The search on the left and its results beside it, filling the window
+     below the site header. */
   .explore-page {
     width: calc(100% - 1rem);
     padding: 0.5rem 0 3rem;
@@ -1742,9 +1258,6 @@
     gap: 0.5rem;
     height: calc(100dvh - var(--explore-stage-top, 7rem) - 0.5rem);
     min-height: 30rem;
-  }
-  .explore-stage.is-finder-hidden {
-    grid-template-columns: minmax(0, 1fr);
   }
   .finder-panel {
     display: flex;
@@ -1759,9 +1272,6 @@
     border-radius: var(--radius-lg);
     background: var(--panel-gloss), var(--bg-deep);
   }
-  .finder-panel[hidden] {
-    display: none;
-  }
   .finder-panel > :global(*) {
     flex-shrink: 0;
   }
@@ -1775,21 +1285,6 @@
     margin-top: 0.2rem;
     font-size: clamp(1rem, 1.35vw, 1.35rem);
     line-height: 1.1;
-  }
-  .finder-panel-toggle {
-    padding: 0.35rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--panel-raised);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.8rem;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .finder-panel-toggle:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
   }
   .finder-panel .shortlist-nav {
     gap: 0.4rem 0.6rem;
@@ -1834,26 +1329,20 @@
   .search-distance .radius-hint {
     margin: 0;
   }
-  .finder-prompt {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-  /* Find's results and the map take turns beside the Finder panel. Both sit
-     in the same place, so behind the results the map keeps its size and does
-     not resize or fetch again when it comes back in front. */
-  .explore-stage > .results-panel,
-  .explore-stage > :global(.explore-map-window) {
+  .explore-stage > .results-panel {
     grid-column: 2;
     grid-row: 1;
     min-height: 0;
   }
-  .explore-stage.is-finder-hidden > .results-panel,
-  .explore-stage.is-finder-hidden > :global(.explore-map-window) {
-    grid-column: 1;
+  .before-search {
+    flex: 1;
+    min-height: 14rem;
   }
-  .explore-stage > :global(.explore-map-window[data-map-in-front='false']) {
-    visibility: hidden;
+  .before-search > * {
+    margin: 0;
+  }
+  .before-search h2 {
+    font-size: 1.3rem;
   }
   /* The results fill their place and scroll on their own, so their heading
      and the page buttons stay in view. */
@@ -1863,36 +1352,17 @@
     flex-direction: column;
     overflow: hidden;
   }
-  .explore-stage > .results-panel[hidden] {
-    display: none;
-  }
   .results-panel .result-list {
     flex: 1 1 0;
     min-height: 0;
     max-height: none;
-  }
-  .results-finder-show {
-    align-self: flex-start;
-    margin: 0.6rem 0.75rem 0;
-  }
-  .result-map-action {
-    margin: 0;
-  }
-  @media (max-width: 700px) {
-    .map-system-card__actions .inspect-map-action {
-      max-width: min(12rem, 100%);
-    }
-    .map-system-card__identity h3 {
-      max-width: 7rem;
-    }
   }
   @media (max-width: 900px) {
     .explore-page {
       width: calc(100% - 0.5rem);
       padding-top: 0.25rem;
     }
-    /* Phone: the Finder and the map take turns. The page scrolls (no nested
-       panel scroll); the map fills the screen once the header scrolls away. */
+    /* Phone: the page scrolls (no nested panel scroll). */
     .explore-stage {
       display: block;
       height: auto;
@@ -1909,20 +1379,6 @@
     .results-panel .result-list {
       flex: none;
       max-height: 70dvh;
-    }
-    .explore-stage > :global(.explore-map-window) {
-      height: calc(100dvh - 0.5rem);
-      min-height: 26rem;
-      scroll-margin-top: 0.25rem;
-    }
-    /* While the Finder is shown, keep the map laid out at the same size off
-       screen, so its canvas never resizes and refetches when it returns. */
-    .explore-stage:not(.is-finder-hidden) > :global(.explore-map-window) {
-      position: absolute;
-      top: 0;
-      left: -300vw;
-      width: 100%;
-      visibility: hidden;
     }
   }
   .result-paging {
@@ -1976,7 +1432,7 @@
     width: 100%;
   }
   .results-panel {
-    --result-actions-width: 21rem;
+    --result-actions-width: 29rem;
   }
   /* Room for the list: a compact heading and scope line above it. */
   .results-panel .panel-heading {
@@ -2039,6 +1495,7 @@
     padding: 0.35rem 0.75rem 0.35rem 0;
   }
   .result-list .inspect-link,
+  .result-list .map-link,
   .result-list .details-toggle,
   .result-list .why-here {
     min-width: 0;
@@ -2072,6 +1529,7 @@
   .result-popout :global(.ranking-facts) {
     margin: 0;
   }
+  .map-link,
   .result-popout .inspect-link {
     display: inline-flex;
     align-items: center;
@@ -2108,7 +1566,15 @@
     }
     .result-actions {
       justify-content: flex-start;
-      padding: 0 1rem 0.6rem;
+      padding: 0 0.6rem 0.6rem;
+    }
+    /* All four on one line of a phone. */
+    .result-list .result-actions > :global(*) {
+      padding: 0.3rem 0.45rem;
+      font-size: 0.75rem;
+    }
+    .result-actions .map-link :global(svg) {
+      display: none;
     }
   }
   .search-scope {
@@ -2141,13 +1607,13 @@
   }
   /* Unless the list is narrow, a result of Find by economy is one line:
      the system, its line in brief, and its buttons beside them. */
-  @container (min-width: 44rem) {
+  @container (min-width: 62rem) {
     .result-list li.economy-result {
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
     }
     .result-list li.economy-result .result-select {
-      grid-template-columns: minmax(12rem, 1fr) auto minmax(14rem, 2.2fr);
+      grid-template-columns: minmax(15rem, 1fr) auto minmax(12rem, 1.6fr);
     }
     .result-list li.economy-result .result-actions {
       flex-wrap: nowrap;

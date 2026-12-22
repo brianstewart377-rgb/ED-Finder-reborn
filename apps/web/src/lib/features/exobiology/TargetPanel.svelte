@@ -52,7 +52,7 @@
 >
   <p class="exo-links">
     <span>{stop.system.name}<CopyText text={stop.system.name} /></span>
-    <a href={resolve(`/inspect?system=${stop.system.id64}`)}
+    <a href={resolve(`/system?system=${stop.system.id64}`)}
       >Open the system's page</a
     >
   </p>

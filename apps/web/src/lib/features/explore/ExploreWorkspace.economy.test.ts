@@ -10,8 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '$lib/api/client';
 import { queryClient } from '$lib/api/query';
 import { applicationStores } from '$lib/persistence/stores';
-import { resetFakeMaps } from '$lib/galaxy-map/fake-almanac';
-import { forgetMapLeftAt } from '$lib/galaxy-map/left-at';
 import {
   answerTo,
   NOTHING_FOUND,
@@ -31,7 +29,7 @@ import { ExploreViewState } from './explore-view-state.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
@@ -54,14 +52,6 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     getWatchlist: vi.fn(),
   };
 });
-vi.mock(
-  '@elite-dangerous-almanac/galaxy-map',
-  () => import('$lib/galaxy-map/fake-almanac'),
-);
-vi.mock('@elite-dangerous-almanac/galaxy-map/nebulae', () => ({
-  nebulae: {},
-}));
-
 const SOL_ANCHOR: ExploreAnchor = { ...SOL, x: 0, y: 0, z: 0 };
 const NEAR_SOL = `near=${SOL.id64}`;
 const never = <T>() => new Promise<T>(() => undefined);
@@ -80,9 +70,7 @@ const recordedOrNever: typeof api.findByEconomy = async (request) => {
 
 /** The page at an address, with a history that `goto` moves through. */
 function open(query: string, state: App.PageState = {}) {
-  const entries = [
-    { url: new URL(`http://localhost/explore?${query}`), state },
-  ];
+  const entries = [{ url: new URL(`http://localhost/find?${query}`), state }];
   let index = 0;
   mockedGoto.mockImplementation(
     async (destination: string | URL, options = {}) => {
@@ -154,8 +142,6 @@ beforeEach(() => {
   // tests are of the page beneath it, so the guide counts as seen, except
   // in the one test of the guide itself.
   localStorage.setItem(GUIDE_SEEN, 'seen');
-  resetFakeMaps();
-  forgetMapLeftAt();
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -173,7 +159,7 @@ beforeEach(() => {
     url: {
       configurable: true,
       writable: true,
-      value: new URL('http://localhost/explore'),
+      value: new URL('http://localhost/find'),
     },
     state: { configurable: true, writable: true, value: {} },
   });
@@ -216,7 +202,7 @@ describe('Find by economy on the Explore page', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'Choose an economy, or search for a system above to see what is near it.',
+        'Choose an economy, or search for a system to see what is near it.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -364,7 +350,6 @@ describe('Find by economy on the Explore page', () => {
         RECORDED['refinery-near-sol'],
       ]),
     );
-    // Sol is selected, so the map goes to it.
     expect(address()).toBe(
       `?page_size=10&selected=${SOL.id64}&by=economy&economy=Refinery&${NEAR_SOL}`,
     );
@@ -440,15 +425,15 @@ describe('Find by economy on the Explore page', () => {
     const chosen = rows()[0].getAttribute('data-system-result');
     expect(address()).toContain(`selected=${chosen}`);
     expect(
-      within(dialog).getByRole('button', { name: 'Show on map' }),
-    ).toBeInTheDocument();
+      within(dialog).getByRole('link', { name: 'Show on map' }),
+    ).toHaveAttribute('href', `/map?system=${chosen}`);
     expect(
-      within(dialog).getByRole('link', { name: /Inspect/u }),
+      within(dialog).getByRole('link', { name: /System/u }),
     ).toHaveAttribute(
       'href',
       // Its page, with the way back to this search.
       expect.stringMatching(
-        new RegExp(`^/inspect\\?system=${chosen}&from=.*by%3Deconomy`, 'u'),
+        new RegExp(`^/system\\?system=${chosen}&from=.*by%3Deconomy`, 'u'),
       ),
     );
     await fireEvent.click(
@@ -573,7 +558,7 @@ describe('Find by economy on the Explore page', () => {
       expect(address()).toBe('?by=economy&economy=HighTech+Tourism'),
     );
     expect(mockedGoto).toHaveBeenCalledWith(
-      '/explore?by=economy&economy=HighTech+Tourism',
+      '/find?by=economy&economy=HighTech+Tourism',
       expect.objectContaining({ replaceState: true }),
     );
     await waitFor(() =>
@@ -846,7 +831,7 @@ describe('Find by economy on the Explore page', () => {
       within(panel).getByRole('button', { name: /^Pin /u }),
     ).toBeInTheDocument();
     expect(
-      within(first).getByRole('link', { name: /^Inspect / }),
+      within(first).getByRole('link', { name: /^System / }),
     ).toBeInTheDocument();
     // One result's details open; the next one's stay shut.
     expect(second.querySelector('[data-economy-card]')).toBeNull();

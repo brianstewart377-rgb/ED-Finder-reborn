@@ -23,7 +23,32 @@
   const { selectedSystem } = persistence;
   let persistenceReady = $state(false);
 
-  // The bar above every page names the selected system, with one small
+  const detailId = $derived.by((): Id64 | null => {
+    const raw = page.url.searchParams.get('system');
+    if (!raw) return null;
+    try {
+      return parseId64(raw);
+    } catch {
+      return null;
+    }
+  });
+
+  // The plan page shows the selected system's plan itself, so a bar offering
+  // "Open plan" has nothing to add there and only pushes the plan down. Haul's
+  // Plan | Haul switch leads to the same plan, and a bar appearing when a
+  // system is chosen there would move the page. The list of systems still gets
+  // it: asked for ("?choose"), or shown because the address names something
+  // that is not a system ("?system=junk").
+  const planShown = $derived(
+    page.url.pathname === '/build/haul' ||
+      (page.url.pathname === '/build/plan' &&
+        !page.url.searchParams.has('choose') &&
+        (page.url.searchParams.get('system') === null || detailId !== null)),
+  );
+  // The map has a card for the system picked on it, with the same links, and
+  // needs the whole window.
+  const barLeftOut = $derived(planShown || page.url.pathname === '/map');
+  // The bar above the other pages names the selected system, with one small
   // request (or from Inspect's look-up, if it already has the system); until
   // the name arrives, or if it cannot be had, the bar shows the id64.
   const selectedName = createQuery(() => {
@@ -35,7 +60,11 @@
       queryKey: queryKeys.systemSummary(id64),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         getSystemSummary(id64!, signal),
-      enabled: persistenceReady && $selectedSystem.hydrated && id64 !== null,
+      enabled:
+        persistenceReady &&
+        $selectedSystem.hydrated &&
+        id64 !== null &&
+        !barLeftOut,
       initialData: known?.name
         ? {
             name: known.name,
@@ -48,26 +77,7 @@
     };
   });
 
-  const detailId = $derived.by((): Id64 | null => {
-    const raw = page.url.searchParams.get('system');
-    if (!raw) return null;
-    try {
-      return parseId64(raw);
-    } catch {
-      return null;
-    }
-  });
-
-  const exploreSelection = $derived(page.url.pathname === '/explore');
-  // The plan page shows the selected system's plan itself, so a bar offering
-  // "Open plan" has nothing to add there and only pushes the plan down. The
-  // list of systems still gets it: asked for ("?choose"), or shown because the
-  // address names something that is not a system ("?system=junk").
-  const planShown = $derived(
-    page.url.pathname === '/plan' &&
-      !page.url.searchParams.has('choose') &&
-      (page.url.searchParams.get('system') === null || detailId !== null),
-  );
+  const exploreSelection = $derived(page.url.pathname === '/find');
   const urlSelection = $derived.by((): Id64 | null => {
     if (!exploreSelection) return detailId;
     const values = page.url.searchParams.getAll('selected');
@@ -79,12 +89,12 @@
     }
   });
 
-  // Inspect is the canonical detail route. The modal lifecycle is retained
-  // only as an Explore-context affordance, never as a competing route model.
-  let overlayId = $derived(page.url.pathname === '/explore' ? detailId : null);
+  // The System page is the canonical detail route. The modal lifecycle is retained
+  // only as a Find-context affordance, never as a competing route model.
+  let overlayId = $derived(page.url.pathname === '/find' ? detailId : null);
 
   function establishUrlSelection(): void {
-    // Explore owns even an absent selection. Other routes keep the
+    // Find owns even an absent selection. Other routes keep the
     // detail-driven selection without clearing on omission.
     if (!urlSelection && !exploreSelection) return;
     if (get(selectedSystem).value !== urlSelection)
@@ -128,21 +138,23 @@
 </script>
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
-{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value && !planShown}
+{#if persistenceReady && $selectedSystem.hydrated && $selectedSystem.value && !barLeftOut}
   <aside class="context-chip" data-testid="selected-system-context">
     Selected system <strong
       >{selectedName.data?.name ?? $selectedSystem.value}</strong
     >
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
     <a
       href={exploreSelection
         ? inspectHref($selectedSystem.value, page.url)
-        : resolve(`/inspect?system=${$selectedSystem.value}`)}
+        : resolve(`/system?system=${$selectedSystem.value}`)}
       onclick={(event) => followInspect(event, $selectedSystem.value!)}
-      >Inspect</a
+      >System</a
     >
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
-    <a href={resolve(`/plan?system=${$selectedSystem.value}`)}>Open plan</a>
+    <a href={resolve(`/build/plan?system=${$selectedSystem.value}`)}
+      >Open plan</a
+    >
   </aside>
 {/if}
 <div id="main-content" tabindex="-1">{@render children()}</div>

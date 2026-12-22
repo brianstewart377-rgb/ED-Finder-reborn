@@ -22,8 +22,7 @@
   }>();
   const reactivePage = $state(
     untrack(
-      () =>
-        initialPage ?? { url: new URL('http://localhost/explore'), state: {} },
+      () => initialPage ?? { url: new URL('http://localhost/find'), state: {} },
     ),
   );
   untrack(() => installPage?.(reactivePage));

@@ -19,7 +19,7 @@
     mounted?: boolean;
   }>();
   const reactivePage = $state<TestPage>({
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {},
   });
   untrack(() => installPage(reactivePage));

@@ -732,7 +732,7 @@ graphics card. `scripts/map-recorder` records a fixed tour of the map in a
 real browser on a real graphics card (the owner's gaming PC) and saves a
 video, pictures and frame timings. Its own README has the commands.
 
-The galaxy map on Explore is Almanac's Galaxy-Map, unchanged. Almanac refuses
+The galaxy map on the Map tab is Almanac's Galaxy-Map, unchanged. Almanac refuses
 a browser that draws on the processor, so tests use a stand-in that keeps
 what the page gives the map (`apps/web/src/lib/galaxy-map/fake-almanac.ts`).
 The trial page that came first (`scripts/almanac-trial`) was removed once the

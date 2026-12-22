@@ -1,0 +1,190 @@
+<script lang="ts">
+  // The small card about the system picked on the map: what it is, how far,
+  // and where to go from it. It lies over the map's corner.
+  import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
+  import { X } from '@lucide/svelte';
+  import CopyText from '$lib/components/CopyText.svelte';
+  import type { ExploreAnchor } from '$lib/features/explore/navigation';
+  import { starGroup, type MapSystem } from '$lib/galaxy-map/map-content';
+  import { parseId64 } from '$lib/domain/id64';
+  import { stellarPresentation } from '$lib/spatial/stellar-presentation';
+  import { findNearHref, leftToBrowser } from './map-href';
+
+  let {
+    system,
+    from,
+    facts,
+    search,
+    onaround,
+    onclose,
+  }: {
+    system: MapSystem;
+    /** The systems its distance is given from, Sol last. */
+    from: readonly Pick<MapSystem, 'id64' | 'name' | 'x' | 'y' | 'z'>[];
+    /** What the layers say of it, a sentence each. */
+    facts: readonly string[];
+    /** Find's last search, for "Find near here"; null for none. */
+    search: string | null;
+    /** Given when the stars around it are not the ones on the map. */
+    onaround?: () => void;
+    onclose: () => void;
+  } = $props();
+
+  const star = $derived(stellarPresentation({ type: system.star }));
+  const rgb = (channels: readonly number[]) =>
+    `rgb(${channels.map((one) => Math.round(one * 255)).join(', ')})`;
+  const distances = $derived(
+    from
+      .filter((one) => one.id64 !== system.id64)
+      .map(
+        (one) =>
+          `${Math.hypot(
+            system.x - one.x,
+            system.y - one.y,
+            system.z - one.z,
+          ).toLocaleString('en-GB', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} ly from ${one.name}`,
+      ),
+  );
+  const nearHref = $derived(findNearHref(system.id64, search));
+
+  /** The system's place goes with the visitor, so Find need not look it up. */
+  function findNear(event: MouseEvent): void {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    const { name, x, y, z } = system;
+    const anchor: ExploreAnchor = {
+      id64: parseId64(system.id64),
+      name,
+      x,
+      y,
+      z,
+    };
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- findNearHref resolves Find's address
+    void goto(nearHref, { state: { anchor } });
+  }
+</script>
+
+<section
+  class="map-card"
+  aria-labelledby="map-card-name"
+  data-map-card={system.id64}
+>
+  <header>
+    <span
+      class="stellar-glyph"
+      data-stellar-glyph={star.glyph}
+      style:--stellar-core={rgb(star.coreRgb)}
+      style:--stellar-halo={rgb(star.haloRgb)}
+      aria-hidden="true"
+    ></span>
+    <h2>
+      <span id="map-card-name">{system.name}</span><CopyText
+        text={system.name}
+      />
+    </h2>
+    <button
+      type="button"
+      class="map-card-close"
+      aria-label={`Close ${system.name}`}
+      onclick={onclose}><X aria-hidden="true" size={18} /></button
+    >
+  </header>
+  <ul>
+    {#if system.star}<li>{starGroup(system.star).name}</li>{/if}
+    {#each distances as line (line)}<li>{line}</li>{/each}
+    {#each facts as line (line)}<li>{line}</li>{/each}
+  </ul>
+  <nav aria-label={`Where to go from ${system.name}`}>
+    <a class="secondary-button" href={resolve(`/system?system=${system.id64}`)}
+      >System page</a
+    >
+    <a
+      class="secondary-button"
+      href={resolve(`/build/plan?system=${system.id64}`)}>Plan here</a
+    >
+    <!-- eslint-disable svelte/no-navigation-without-resolve -- findNearHref resolves Find's address -->
+    <a class="secondary-button" href={nearHref} onclick={findNear}
+      >Find near here</a
+    >
+    <!-- eslint-enable svelte/no-navigation-without-resolve -->
+    {#if onaround}
+      <button
+        type="button"
+        class="secondary-button"
+        data-map-around
+        onclick={onaround}>Show the stars around it</button
+      >
+    {/if}
+  </nav>
+</section>
+
+<style>
+  .map-card {
+    width: min(21rem, calc(100% - 1.5rem));
+    padding: 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+    box-shadow: var(--shadow-panel);
+    font-size: 0.85rem;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 1rem;
+    text-transform: none;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+  }
+  .stellar-glyph {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex-basis: 1.5rem;
+  }
+  .map-card-close {
+    display: grid;
+    place-items: center;
+    align-self: flex-start;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .map-card-close:hover,
+  .map-card-close:focus-visible {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  ul {
+    margin: 0.4rem 0 0.65rem;
+    padding: 0;
+    list-style: none;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  nav > * {
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.8rem;
+  }
+</style>

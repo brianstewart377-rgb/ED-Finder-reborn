@@ -2185,11 +2185,11 @@ describe('planner workspace evaluation and browser state', () => {
     expect(screen.queryByTestId('plan-cargo')).toBeNull();
     await advance(250);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Cargo to haul' }),
+      screen.getByRole('button', { name: 'Cargo for planned builds' }),
     );
     const pane = screen.getByTestId('plan-cargo');
     expect(
-      within(pane).getByRole('heading', { name: 'Cargo to haul' }),
+      within(pane).getByRole('heading', { name: 'Cargo for planned builds' }),
     ).toBeVisible();
     expect(within(pane).getByTestId('plan-cargo-first-port')).toHaveTextContent(
       `Primary port: ${(21_835).toLocaleString()} t.`,
@@ -2201,7 +2201,7 @@ describe('planner workspace evaluation and browser state', () => {
     render(PlanWorkspaceTestHost);
     await advance(250);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Cargo to haul' }),
+      screen.getByRole('button', { name: 'Cargo for planned builds' }),
     );
     expect(screen.getByTestId('plan-cargo-wait')).toBeVisible();
     expect(screen.queryByTestId('plan-cargo')).toBeNull();
@@ -2213,7 +2213,7 @@ describe('planner workspace evaluation and browser state', () => {
     render(PlanWorkspaceTestHost);
     await advance(250);
     await fireEvent.click(
-      screen.getByRole('button', { name: 'Cargo to haul' }),
+      screen.getByRole('button', { name: 'Cargo for planned builds' }),
     );
     const note = screen.getByTestId('plan-cargo-wait');
     expect(note).toHaveTextContent('Try again');

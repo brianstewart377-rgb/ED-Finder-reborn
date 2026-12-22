@@ -140,7 +140,7 @@
 >
   <div class="card-head">
     <h3 id={`${uid}-name`}>
-      <a href={resolve(`/plan?system=${system.id64}`)}>{label}</a>
+      <a href={resolve(`/build/plan?system=${system.id64}`)}>{label}</a>
     </h3>
     {#if system.name}<CopyText text={system.name} />{:else}<CopyText
         text={system.id64}
@@ -242,7 +242,7 @@
       </p>
       <a
         class="secondary-button card-open"
-        href={resolve(`/plan?system=${system.id64}`)}
+        href={resolve(`/build/plan?system=${system.id64}`)}
         aria-label={`Open ${label}`}>Open</a
       >
     </div>

@@ -1,19 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
-import { applyLegacyHash, legacyHashDestination } from './legacy-hash';
+import {
+  applyLegacyHash,
+  legacyHashDestination,
+  oldMapLinkDestination,
+} from './legacy-hash';
 
 describe('legacy hash compatibility', () => {
   it.each([
-    ['#finder', '/explore', ''],
-    ['#map', '/explore', ''],
-    ['#system/9007199254740993', '/inspect', '?system=9007199254740993'],
+    ['#finder', '/find', ''],
+    ['#map', '/map', ''],
+    ['#system/9007199254740993', '/system', '?system=9007199254740993'],
     [
       '#map/system/18446744073709551615',
-      '/inspect',
+      '/map',
       '?system=18446744073709551615',
     ],
     ['#my-work', '/review', '?legacy=my-work'],
     ['#compare', '/review', '?legacy=compare'],
-    ['#fc', '/plan', '?view=fleet-carrier'],
+    ['#fc', '/build/plan', '?view=fleet-carrier'],
   ])('maps %s into the canonical journey', (hash, pathname, search) => {
     expect(legacyHashDestination(hash)).toEqual({ pathname, search });
   });
@@ -25,7 +29,7 @@ describe('legacy hash compatibility', () => {
         '?from=share',
       ),
     ).toEqual({
-      pathname: '/plan',
+      pathname: '/build/plan',
       search:
         '?from=share&system=18446744073709551615&project=a+b&mode=export&detail=9007199254740993',
     });
@@ -39,9 +43,20 @@ describe('legacy hash compatibility', () => {
     '#system/18446744073709551616',
   ])('drops unsafe id64 in %s', (hash) => {
     expect(legacyHashDestination(hash)).toEqual({
-      pathname: '/inspect',
+      pathname: '/system',
       search: '',
     });
+  });
+
+  it('leaves "Skip to main content" on the page it is on', () => {
+    const replace = vi.fn();
+    expect(
+      applyLegacyHash(
+        { hash: '#main-content', search: '?system=42' } as Location,
+        replace,
+      ),
+    ).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('is inactive after replacement and otherwise replaces exactly once', () => {
@@ -60,7 +75,44 @@ describe('legacy hash compatibility', () => {
     ).toBe(true);
     expect(replace).toHaveBeenCalledOnce();
     expect(replace).toHaveBeenCalledWith(
-      '/inspect?source=legacy&system=18446744073709551615',
+      '/system?source=legacy&system=18446744073709551615',
     );
+  });
+
+  it('takes an old map link with a system selected to that system on the Map tab', () => {
+    expect(legacyHashDestination('#map', '?selected=42&page_size=10')).toEqual({
+      pathname: '/map',
+      search: '?system=42',
+    });
+  });
+});
+
+describe('Explore links from when the map was on Explore', () => {
+  it.each([
+    '?selected=9007199254740993',
+    '?by=economy&selected=9007199254740993',
+    '?selected=9007199254740993&by=economy&reach=500',
+  ])('%s, a system and no search, opens the Map tab on it', (search) => {
+    expect(oldMapLinkDestination(search)).toEqual({
+      pathname: '/map',
+      search: '?system=9007199254740993',
+    });
+  });
+
+  it.each([
+    '',
+    '?by=economy',
+    // A search, with a line of it selected, is Find's own.
+    '?selected=42&near=42',
+    '?selected=42&by=economy&economy=Refinery',
+    '?selected=42&page_size=10',
+    '?selected=42&bodies=elw_count:1-',
+    // The old detail over Explore keeps its own address.
+    '?selected=42&system=43',
+    // No system a number could name.
+    '?selected=bad',
+    '?selected=1&selected=2',
+  ])('"%s" is not one for the map', (search) => {
+    expect(oldMapLinkDestination(search)).toBeNull();
   });
 });

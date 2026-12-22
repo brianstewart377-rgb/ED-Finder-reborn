@@ -15,7 +15,7 @@ describe('home search URL', () => {
   it('opens Find by economy near the system, with it selected', () => {
     const destination = buildHomeSearchUrl(selected, '');
     expect(destination).toBe(
-      `/explore?by=economy&near=${selected.id64}&selected=${selected.id64}`,
+      `/find?by=economy&near=${selected.id64}&selected=${selected.id64}`,
     );
     const params = new URL(destination!, 'http://localhost').searchParams;
     expect(parseEconomySearchParams(params)).toEqual({
@@ -30,7 +30,7 @@ describe('home search URL', () => {
     expect(
       buildHomeSearchUrl({ id64: parseId64('18446744073709551615') }),
     ).toBe(
-      '/explore?by=economy&near=18446744073709551615&selected=18446744073709551615',
+      '/find?by=economy&near=18446744073709551615&selected=18446744073709551615',
     );
   });
 
@@ -39,7 +39,7 @@ describe('home search URL', () => {
     (economy) => {
       const destination = buildHomeSearchUrl(selected, economy);
       expect(destination).toBe(
-        `/explore?by=economy&economy=${economy}&near=${selected.id64}&selected=${selected.id64}`,
+        `/find?by=economy&economy=${economy}&near=${selected.id64}&selected=${selected.id64}`,
       );
       const params = new URL(destination!, 'http://localhost').searchParams;
       const parsed = parseEconomySearchParams(params);

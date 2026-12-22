@@ -46,7 +46,7 @@
   });
 </script>
 
-<svelte:head><title>Plan — ED-Finder V3</title></svelte:head>
+<svelte:head><title>Plan — ED-Finder</title></svelte:head>
 <WorkspaceHeader />
 {#if systemId}
   {#key systemId}<PlanWorkspace

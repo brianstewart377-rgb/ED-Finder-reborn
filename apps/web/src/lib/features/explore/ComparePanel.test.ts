@@ -22,7 +22,7 @@ import {
 import CompareTestHost from './CompareTestHost.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
-  mockedPage: { url: new URL('http://localhost/explore'), state: {} },
+  mockedPage: { url: new URL('http://localhost/find'), state: {} },
   mockedGoto: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('$app/state', () => ({ page: mockedPage }));
@@ -108,7 +108,7 @@ function captureCsv() {
 
 describe('comparison panel', () => {
   beforeEach(() => {
-    mockedPage.url = new URL('http://localhost/explore');
+    mockedPage.url = new URL('http://localhost/find');
     mockedPage.state = {};
     mockedGoto.mockClear();
     vi.mocked(getSystemEconomies).mockReset();
@@ -145,7 +145,7 @@ describe('comparison panel', () => {
     expect(screen.queryByText('Best value')).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'First candidate' }),
-    ).toHaveAttribute('href', '/inspect?system=42&from=');
+    ).toHaveAttribute('href', '/system?system=42&from=');
   });
 
   it('shows a separate capture time for an anchored distance retained during refresh', () => {
@@ -374,7 +374,7 @@ describe('comparison panel', () => {
 
   it('carries the originating Explore query and anchor state through the Inspect link', async () => {
     mockedPage.url = new URL(
-      'http://localhost/explore?archetype=mining&min-tier=A&page_size=1&offset=2&selected=99',
+      'http://localhost/find?archetype=mining&min-tier=A&page_size=1&offset=2&selected=99',
     );
     mockedPage.state = {
       anchor: { id64: '7', name: 'Reference', x: 10, y: 20, z: 30 },
@@ -383,7 +383,7 @@ describe('comparison panel', () => {
     render(CompareTestHost);
     const link = screen.getByRole('link', { name: 'Candidate' });
     const destination = new URL(link.getAttribute('href')!, 'http://localhost');
-    expect(destination.pathname).toBe('/inspect');
+    expect(destination.pathname).toBe('/system');
     expect(destination.searchParams.get('system')).toBe('42');
     expect(destination.searchParams.get('from')).toBe(
       mockedPage.url.searchParams.toString(),

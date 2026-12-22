@@ -200,7 +200,7 @@
       <p role="status">Loading pinned systems…</p>
     {:else if sortedPins.length === 0}
       <p class="empty-title">No pinned systems yet</p>
-      <p>Choose Pin on a Finder result to keep a shortlist here.</p>
+      <p>Choose Pin on a result in Find to keep a shortlist here.</p>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the wide table.) -->
       <div
@@ -223,12 +223,12 @@
           <tbody>
             {#each sortedPins as entry (entry.id64)}
               <tr>
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
                 <th scope="row"
                   ><a
                     href={inspectHref(entry.id64, page.url)}
                     onclick={(event) => followInspect(event, entry.id64)}
-                    aria-label={`Inspect ${entry.name}`}>{entry.name}</a
+                    aria-label={`Open ${entry.name}`}>{entry.name}</a
                   >{#if entry.is_colonised}<span class="detail-line"
                       >Colonised</span
                     >{/if}</th
@@ -358,7 +358,7 @@
     {:else if !watchlist.query.isError && watched.length === 0}
       <p class="empty-title">No systems watched yet</p>
       <p>
-        Choose Watch on a Finder result or a pinned system to follow it here.
+        Choose Watch on a result in Find or a pinned system to follow it here.
       </p>
     {/if}
     {#if watched.length > 0}
@@ -381,12 +381,12 @@
           <tbody>
             {#each sortedWatchlist as entry (entry.system_id64)}
               <tr>
-                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the Inspect route -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- inspectHref resolves the System page -->
                 <th scope="row"
                   ><a
                     href={inspectHref(entry.system_id64, page.url)}
                     onclick={(event) => followInspect(event, entry.system_id64)}
-                    aria-label={`Inspect ${entry.name}`}>{entry.name}</a
+                    aria-label={`Open ${entry.name}`}>{entry.name}</a
                   >{#if entry.is_colonised}<span class="detail-line"
                       >Colonised</span
                     >{/if}</th

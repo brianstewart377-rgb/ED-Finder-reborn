@@ -1,12 +1,15 @@
 /**
- * What the galaxy map is given to draw, kept apart from the map itself so it
- * can be tested without a graphics card.
+ * What each layer of the galaxy map draws, kept apart from the map itself so
+ * it can be tested without a graphics card. The list of layers is
+ * `./layers.ts`.
  *
- * What the map is for (owner, 13 Nov 2026): a system chosen in Find is shown
- * on the map. The map flies to it and shows every real star within 15 ly of
- * it, each in the colour of its star class, with the 15 ly range drawn. 15 ly
- * is the distance a colony can be claimed from. The map does not show Find's
- * results.
+ * What the map is for (owner, 13 Nov 2026): a chosen system is shown on the
+ * map. The map flies to it and shows every real star within 15 ly of it, each
+ * in the colour of its star class, with the 15 ly range drawn. 15 ly is the
+ * distance a colony can be claimed from.
+ *
+ * Since the map has a tab of its own (22 Dec 2026) it also shows the page of
+ * results Find had on screen.
  *
  * "My journeys" (owner, 14 Nov 2026) are the systems the signed-in player
  * has visited, from their imported journals, as one quiet group of markers.
@@ -27,6 +30,10 @@ export const OPENING_PITCH_DEG = 35;
 export const STARS_ASKED_FOR = 10_000;
 /** The most visited systems asked for at once: the API's own limit. */
 export const JOURNEYS_ASKED_FOR = 20_000;
+/** The group a system of Find's results belongs to on the map. */
+export const RESULTS_GROUP = "Find's results";
+/** Green: no star class has it. The markers are discs too, not glows. */
+export const RESULTS_COLOUR: Rgb = [92, 224, 138];
 /** The group a visited system belongs to on the map. */
 export const JOURNEYS_GROUP = 'My journeys';
 /** A quiet blue-grey: on the map, strong colour is for star classes. */
@@ -56,7 +63,7 @@ const STEP_IN_WORDS = `${JOURNEY_LINE_STEP_LY.toLocaleString('en-GB')} ly`;
  * drawn, so nobody takes the lines for the whole of their travel.
  */
 export const JOURNEY_LINES_GROUP = `My trips over ${STEP_IN_WORDS}`;
-/** What the map's panel says of the visited systems and of the lines. */
+/** What the page says of the visited systems and of the lines. */
 export const JOURNEYS_WORDS = `Systems you have visited, from your imported journals. Only you see these. Their markers show within ${JOURNEY_MARKERS_WITHIN_LY.toLocaleString('en-GB')} ly of where the map is centred.`;
 /** The same, short, for the page's line about the journeys. */
 export const JOURNEY_LINES_IN_SHORT = `lines are trips over ${STEP_IN_WORDS}`;
@@ -82,15 +89,9 @@ export type MapSystem = Readonly<{
 
 export type StarInRange = MapSystem & Readonly<{ distance: number }>;
 
-/** What Find said of the chosen system. Every part may be missing. */
-export type FindFacts = Readonly<{
-  claim?: string | null;
-}>;
-
 /** One "show on map": the chosen system and the real stars in range of it. */
 export type Showing = Readonly<{
   chosen: MapSystem;
-  facts: FindFacts | null;
   /** Nearest first. Empty until the site has answered. */
   stars: readonly StarInRange[];
   starsState: 'loading' | 'ready' | 'failed';
@@ -152,17 +153,16 @@ export type MapContent = Readonly<{
   lines: readonly MapLine[];
 }>;
 
-export type DetailValue = Readonly<{
-  label: string;
-  value: string;
-  copy?: string;
-}>;
-
-export type MapDetails = Readonly<{
-  /** What the system is to the player: decides which buttons it gets. */
-  kind: 'chosen' | 'star' | 'journey';
-  description: string;
-  values: readonly DetailValue[];
+/** What one layer puts on the map. */
+export type MapDrawing = Readonly<{
+  groups: readonly MapGroup[];
+  /** Its systems, each with the layer's groups it belongs to. */
+  systems: readonly Readonly<{
+    system: MapSystem;
+    groups: readonly string[];
+  }>[];
+  spheres?: readonly MapSphere[];
+  lines?: readonly MapLine[];
 }>;
 
 /**
@@ -402,68 +402,99 @@ export function journeyLines(journeys: readonly Journey[]): readonly MapLine[] {
   return lines;
 }
 
+/** The page of results Find had on screen, as one group of markers. */
+export function resultsDrawing(systems: readonly MapSystem[]): MapDrawing {
+  return {
+    groups: [
+      { name: RESULTS_GROUP, color: RESULTS_COLOUR, markerStyle: 'disc' },
+    ],
+    systems: systems.map((system) => ({ system, groups: [RESULTS_GROUP] })),
+  };
+}
+
+/** The chosen system by itself: it is on the map whatever is switched off. */
+export function chosenDrawing({ chosen }: Showing): MapDrawing {
+  const own = starGroup(chosen.star);
+  return { groups: [own], systems: [{ system: chosen, groups: [own.name] }] };
+}
+
 /**
- * Everything the map is handed: the chosen system first, then each real star
- * in range in its own star's group, then the systems the player has visited.
- * A visited system that is also a star in range is one marker, in its star's
- * colour, and counts in both groups.
- *
- * The groups come in an order that only ever grows at its end as a showing
- * fills in: the player's journeys and their lines (which stay as systems
- * are chosen), then the chosen system's own star class, then the other
- * classes, the commonest first. So when a system's stars arrive they can be
- * added to what is drawn (`whatToAdd`) with nothing taken off the map first.
+ * The chosen system, the real stars in range of it, each in its own star's
+ * group, and the range. The chosen system's own star class comes first, then
+ * the other classes, the commonest first.
  */
-export function mapContent(
-  showing: Showing | null,
-  journeys: readonly Journey[] | null,
-): MapContent {
-  const shown = showing ? [showing.chosen, ...showing.stars] : [];
-  const visited = new Set((journeys ?? []).map((journey) => journey.id64));
-  const groups: MapGroup[] = [];
-  if (journeys)
-    groups.push({
-      name: JOURNEYS_GROUP,
-      color: JOURNEYS_COLOUR,
-      description: JOURNEYS_WORDS,
-      markerStyle: 'disc',
-      maxDrawRange: JOURNEY_MARKERS_WITHIN_LY,
-    });
-  // The lines' own group, named for what they are. It holds no system.
-  if (journeys)
-    groups.push({
-      name: JOURNEY_LINES_GROUP,
-      color: JOURNEY_LINE_COLOUR,
-      description: JOURNEY_LINES_WORDS,
-    });
-  if (showing) {
-    const own = starGroup(showing.chosen.star);
-    groups.push(
+export function starsDrawing(showing: Showing): MapDrawing {
+  const shown = [showing.chosen, ...showing.stars];
+  const own = starGroup(showing.chosen.star);
+  return {
+    groups: [
       own,
       ...starGroups(shown).filter((group) => group.name !== own.name),
-    );
-  }
-  const records: MapRecord[] = shown.map((system) =>
-    record(
+    ],
+    systems: shown.map((system) => ({
       system,
-      visited.has(system.id64)
-        ? [starGroup(system.star).name, JOURNEYS_GROUP]
-        : [starGroup(system.star).name],
-    ),
-  );
-  if (journeys) {
-    const drawn = new Set(shown.map((system) => system.id64));
-    for (const journey of journeys) {
-      if (drawn.has(journey.id64)) continue;
-      drawn.add(journey.id64);
-      records.push(record({ ...journey, star: null }, [JOURNEYS_GROUP]));
+      groups: [starGroup(system.star).name],
+    })),
+    spheres: [rangeSphere(showing.chosen)],
+  };
+}
+
+/** The systems the player has visited, and the lines of their long trips. */
+export function journeysDrawing(journeys: readonly Journey[]): MapDrawing {
+  return {
+    groups: [
+      {
+        name: JOURNEYS_GROUP,
+        color: JOURNEYS_COLOUR,
+        description: JOURNEYS_WORDS,
+        markerStyle: 'disc',
+        maxDrawRange: JOURNEY_MARKERS_WITHIN_LY,
+      },
+      // The lines' own group, named for what they are. It holds no system.
+      {
+        name: JOURNEY_LINES_GROUP,
+        color: JOURNEY_LINE_COLOUR,
+        description: JOURNEY_LINES_WORDS,
+      },
+    ],
+    systems: journeys.map(({ id64, name, x, y, z }) => ({
+      system: { id64, name, x, y, z, star: null },
+      groups: [JOURNEYS_GROUP],
+    })),
+    lines: journeyLines(journeys),
+  };
+}
+
+/**
+ * Everything the map is handed, from the layers that are on. A system that
+ * more than one layer holds is one marker in all their groups. The map
+ * colours a marker by the first group it names, so the layer that comes first
+ * here gives it its colour.
+ */
+export function mapContent(drawings: readonly MapDrawing[]): MapContent {
+  const groups = new Map<string, MapGroup>();
+  const systems = new Map<string, { system: MapSystem; groups: string[] }>();
+  for (const drawing of drawings) {
+    for (const group of drawing.groups)
+      if (!groups.has(group.name)) groups.set(group.name, group);
+    for (const { system, groups: names } of drawing.systems) {
+      const held = systems.get(system.id64);
+      if (!held) {
+        systems.set(system.id64, { system, groups: [...names] });
+        continue;
+      }
+      // Another layer may know the star's class where the first did not.
+      if (!held.system.star && system.star)
+        held.system = { ...held.system, star: system.star };
+      for (const name of names)
+        if (!held.groups.includes(name)) held.groups.push(name);
     }
   }
   return {
-    groups,
-    records,
-    spheres: showing ? [rangeSphere(showing.chosen)] : [],
-    lines: journeys ? journeyLines(journeys) : [],
+    groups: [...groups.values()],
+    records: [...systems.values()].map((one) => record(one.system, one.groups)),
+    spheres: drawings.flatMap((drawing) => drawing.spheres ?? []),
+    lines: drawings.flatMap((drawing) => drawing.lines ?? []),
   };
 }
 
@@ -472,26 +503,27 @@ const same = (one: unknown, other: unknown) =>
 
 /**
  * What to add to the map to turn what is drawn into `next`, when nothing has
- * to come off it: the groups to add at the end, the systems that are new or
+ * to come off it: the groups that are new, the systems that are new or
  * changed (the map replaces a system it already holds), and whether the
- * shaded balls or the lines differ. Null when a system or a group has gone, or the groups
- * would come in another order: for those the map can only be emptied whole
+ * shaded balls or the lines differ. Null when a system or a group has gone or
+ * a group is drawn another way: for those the map can only be emptied whole
  * and filled again.
  */
 export function whatToAdd(
   drawn: MapContent,
   next: MapContent,
 ): { groups: MapGroup[]; records: MapRecord[]; shapes: boolean } | null {
-  if (drawn.groups.length > next.groups.length) return null;
-  if (drawn.groups.some((group, at) => !same(group, next.groups[at])))
+  const wanted = new Map(next.groups.map((group) => [group.name, group]));
+  if (drawn.groups.some((group) => !same(group, wanted.get(group.name))))
     return null;
+  const held = new Set(drawn.groups.map((group) => group.name));
   const before = new Map(
     drawn.records.map((record) => [record.id64, JSON.stringify(record)]),
   );
   const after = new Set(next.records.map((record) => record.id64));
   for (const id64 of before.keys()) if (!after.has(id64)) return null;
   return {
-    groups: next.groups.slice(drawn.groups.length),
+    groups: next.groups.filter((group) => !held.has(group.name)),
     records: next.records.filter(
       (record) => before.get(record.id64) !== JSON.stringify(record),
     ),
@@ -499,8 +531,6 @@ export function whatToAdd(
       !same(drawn.spheres, next.spheres) || !same(drawn.lines, next.lines),
   };
 }
-
-const words = (code: string) => code.replaceAll('_', ' ');
 
 function day(stamp: string | null): string | null {
   if (!stamp) return null;
@@ -515,86 +545,23 @@ function day(stamp: string | null): string | null {
       });
 }
 
-function visitValues(journey: Journey | undefined): DetailValue[] {
-  if (!journey) return [];
-  const values: DetailValue[] = [
-    { label: 'YOUR VISITS', value: journey.visits.toLocaleString('en-GB') },
-  ];
+/** "You have been here 3 times, first on 2 Jan 2026, last on 4 Mar 2026." */
+export function visitsInWords(journey: Journey): string {
+  const times =
+    journey.visits === 1
+      ? 'once'
+      : `${journey.visits.toLocaleString('en-GB')} times`;
   const first = day(journey.firstVisit);
   const last = day(journey.lastVisit);
-  if (first) values.push({ label: 'FIRST VISIT', value: first });
-  if (last && last !== first) values.push({ label: 'LAST VISIT', value: last });
-  return values;
-}
-
-function starsInRangeValue(showing: Showing): string {
-  if (showing.starsState === 'loading') return 'looking…';
-  if (showing.starsState === 'failed') return 'did not load';
-  const count = showing.stars.length.toLocaleString('en-GB');
-  return showing.starsCutShort ? `${count} or more` : count;
-}
-
-const id = (id64: string): DetailValue => ({
-  label: 'ID',
-  value: id64,
-  copy: id64,
-});
-
-/**
- * What the map's information panel says about a system, after the map's own
- * fields (position, distance from Sol, region, star). The chosen system gets
- * what Find said of it; a star gets how far it is from the chosen system; a
- * visited system gets the player's visits. Null for a system the map was not
- * given.
- */
-export function detailsFor(
-  showing: Showing | null,
-  journeys: readonly Journey[] | null,
-  id64: string,
-): MapDetails | null {
-  const journey = journeys?.find((one) => one.id64 === id64);
-  if (showing && id64 === showing.chosen.id64) {
-    const { facts } = showing;
-    const values: DetailValue[] = [];
-    if (facts?.claim)
-      values.push({ label: 'CLAIM', value: words(facts.claim) });
-    values.push({
-      label: 'STARS IN RANGE',
-      value: starsInRangeValue(showing),
-    });
-    values.push(...visitValues(journey), id(id64));
-    return {
-      kind: 'chosen',
-      description: `The system chosen in Find. The shaded ball is ${RANGE_LY} ly around it: how far a colony can be claimed from.`,
-      values,
-    };
-  }
-  const star = showing?.stars.find((one) => one.id64 === id64);
-  if (showing && star)
-    return {
-      kind: 'star',
-      description: `A real star within ${RANGE_LY} ly of ${showing.chosen.name}.`,
-      values: [
-        {
-          label: `FROM ${showing.chosen.name.toUpperCase()}`,
-          value: `${star.distance.toFixed(1)} ly`,
-        },
-        ...visitValues(journey),
-        id(id64),
-      ],
-    };
-  if (journey)
-    return {
-      kind: 'journey',
-      description: 'A system you have visited, from your imported journals.',
-      values: [...visitValues(journey), id(id64)],
-    };
-  return null;
+  if (first && last && first !== last)
+    return `You have been here ${times}, first on ${first}, last on ${last}.`;
+  const when = first ?? last;
+  return `You have been here ${times}${when ? `, on ${when}` : ''}.`;
 }
 
 /** What the page says in words about the showing, for every reader. */
 export function showingInWords(showing: Showing | null): string {
-  if (!showing) return 'Select a result to show it on the map.';
+  if (!showing) return 'Choose a system to see the real stars around it.';
   const { chosen, stars } = showing;
   if (showing.starsState === 'loading')
     return `Flying to ${chosen.name}. Looking for the real stars within ${RANGE_LY} ly of it…`;

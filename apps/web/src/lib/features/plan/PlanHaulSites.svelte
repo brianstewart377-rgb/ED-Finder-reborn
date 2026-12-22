@@ -209,8 +209,8 @@
       The game says where each site is and how far along, not what is being
       built, so a site is matched to the plan by its name, or by the step you
       say it is. The plan only moves forwards: planned, being built, finished.
-      <a href={resolve(`/haul?system=${systemId}`)}>Open Haul</a> for what each still
-      needs.
+      <a href={resolve(`/build/haul?system=${systemId}`)}>Open Haul</a> for what each
+      still needs.
     </p>
   </section>
 {/if}

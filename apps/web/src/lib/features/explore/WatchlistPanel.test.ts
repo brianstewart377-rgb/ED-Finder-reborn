@@ -29,11 +29,11 @@ import {
   type PinnedEntry,
 } from '$lib/persistence/storage';
 import WatchlistTestHost from './WatchlistTestHost.svelte';
-import InspectPageTestHost from '../../../routes/inspect/InspectPageTestHost.svelte';
+import InspectPageTestHost from '../../../routes/system/InspectPageTestHost.svelte';
 
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
-    url: new URL('http://localhost/explore'),
+    url: new URL('http://localhost/find'),
     state: {} as App.PageState,
   },
   mockedGoto: vi.fn(),
@@ -124,7 +124,7 @@ beforeEach(() => {
   queryClient.clear();
   localStorage.clear();
   session.set(signedOut);
-  mockedPage.url = new URL('http://localhost/explore');
+  mockedPage.url = new URL('http://localhost/find');
   mockedPage.state = {};
   mockedGoto.mockImplementation(async (destination, options) => {
     mockedPage.url = new URL(destination, mockedPage.url);
@@ -236,7 +236,7 @@ describe('saved systems panel', () => {
     async (tableName) => {
       const source =
         'archetype=flexible&min-tier=A&page_size=1&offset=2&selected=42&survey=outer';
-      mockedPage.url = new URL(`http://localhost/explore?${source}`);
+      mockedPage.url = new URL(`http://localhost/find?${source}`);
       const anchor = {
         id64: parseId64('128666762'),
         name: 'Achenar',
@@ -256,10 +256,10 @@ describe('saved systems panel', () => {
       const mounted = render(WatchlistTestHost);
       const table = await screen.findByRole('table', { name: tableName });
       const link = within(table).getByRole('link', {
-        name: 'Inspect Far Reach',
+        name: 'Open Far Reach',
       });
       const destination = new URL(link.getAttribute('href')!, mockedPage.url);
-      expect(destination.pathname).toBe('/inspect');
+      expect(destination.pathname).toBe('/system');
       expect(destination.searchParams.get('system')).toBe(id64);
       expect(destination.searchParams.get('from')).toBe(source);
       await fireEvent.click(link);
@@ -275,7 +275,7 @@ describe('saved systems panel', () => {
       await fireEvent.click(
         screen.getByRole('link', { name: 'Back to results' }),
       );
-      expect(mockedPage.url.pathname).toBe('/explore');
+      expect(mockedPage.url.pathname).toBe('/find');
       expect(Object.fromEntries(mockedPage.url.searchParams)).toEqual({
         archetype: 'flexible',
         'min-tier': 'A',
@@ -347,8 +347,8 @@ describe('saved systems panel', () => {
     ).toEqual(['Recently added', 'Name', 'Distance from Sol: nearest first']);
     expect(within(table).getByText('5.0 ly from Sol')).toBeInTheDocument();
     expect(
-      within(table).getByRole('link', { name: 'Inspect Far Reach' }),
-    ).toHaveAttribute('href', `/inspect?system=${id64}&from=`);
+      within(table).getByRole('link', { name: 'Open Far Reach' }),
+    ).toHaveAttribute('href', `/system?system=${id64}&from=`);
     await fireEvent.click(
       within(table).getByRole('button', { name: 'Compare Far Reach' }),
     );

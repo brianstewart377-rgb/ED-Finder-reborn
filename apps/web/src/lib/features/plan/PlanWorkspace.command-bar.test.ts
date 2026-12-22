@@ -247,7 +247,7 @@ describe('at a desk', () => {
         'Whole plan built',
         'Your sites (2)',
         'Port economies',
-        'Cargo to haul',
+        'Cargo for planned builds',
         'Propose builds',
         'Undo',
         'Redo',
@@ -502,7 +502,7 @@ describe('where the bar is short of room', () => {
         'Whole plan built',
         'Your sites (2)',
         'Port economies',
-        'Cargo to haul',
+        'Cargo for planned builds',
         'Propose builds',
         'Export plan (draft)',
         'Download for Raven Colonial',
@@ -541,7 +541,7 @@ describe('where the bar is short of room', () => {
         within(menu).queryByRole('button', { name: 'Review & export' }),
       ).toBeNull();
       expect(
-        within(menu).getByRole('button', { name: 'Cargo to haul' }),
+        within(menu).getByRole('button', { name: 'Cargo for planned builds' }),
       ).toBeVisible();
       expect(
         within(menu).getByRole('button', { name: 'Built so far' }),
@@ -722,12 +722,12 @@ describe('going to a step from Review & export and the side panels', () => {
   );
 
   it(
-    'opens a step’s card from Cargo to haul, and the panel makes way',
+    'opens a step’s card from Cargo for planned builds, and the panel makes way',
     async () => {
       windowWidth(1568);
       const ontabchange = await open();
       await fireEvent.click(
-        within(bar()).getByRole('button', { name: 'Cargo to haul' }),
+        within(bar()).getByRole('button', { name: 'Cargo for planned builds' }),
       );
       const panel = screen.getByTestId('plan-panel-cargo');
       const row = panel.querySelector<HTMLElement>(

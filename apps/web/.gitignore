@@ -1,6 +1,8 @@
 node_modules/
 .svelte-kit/
-build/
+# What a build writes; not the pages and parts of the Build tab.
+/build/
+!/src/**/build/
 cypress/artifacts/
 
 # The repository root ignores generic lib/ output; this generated client is source.

@@ -579,7 +579,11 @@ describe('the Haul page', () => {
     });
 
     it('opens by itself only when the member is back from Frontier, and only once', async () => {
-      window.history.replaceState(null, '', '/haul?system=1&carrier=kept');
+      window.history.replaceState(
+        null,
+        '',
+        '/build/haul?system=1&carrier=kept',
+      );
       vi.mocked(api.getHaul).mockResolvedValue(answerFor(257));
       vi.mocked(api.getCarrierLink).mockResolvedValue(links('ready'));
       render(HaulBoard);
@@ -1088,12 +1092,12 @@ describe('the Haul page', () => {
     await screen.findByTestId('haul-table');
     expect(screen.getByTestId('haul-open-plan')).toHaveAttribute(
       'href',
-      '/plan?system=10477373803',
+      '/build/plan?system=10477373803',
     );
     await showSystemOf(answer.builds[1]);
     expect(screen.getByTestId('haul-open-plan')).toHaveAttribute(
       'href',
-      '/plan?system=148100877195',
+      '/build/plan?system=148100877195',
     );
     cleanup();
     localStorage.clear();
@@ -1590,7 +1594,7 @@ describe('the Haul page', () => {
 
       // One carrier holds all of the first good; the other none.
       expect(labels(cellsOf(a.name))).toEqual([
-        'Still needed',
+        'Still to deliver',
         'Test Commander One',
         'ABC-012',
         'Still to buy',
@@ -1601,7 +1605,7 @@ describe('the Haul page', () => {
       // The total names its two figures too.
       expect(screen.getByTestId('haul-left-total')).toHaveAttribute(
         'data-label',
-        'Still needed',
+        'Still to deliver',
       );
       expect(screen.getByTestId('haul-buy-total')).toHaveAttribute(
         'data-label',

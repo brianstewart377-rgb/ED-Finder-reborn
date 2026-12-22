@@ -108,14 +108,14 @@
   }
 
   function inspectLink(id64: Id64): string {
-    return page.url.pathname === resolve('/explore')
+    return page.url.pathname === resolve('/find')
       ? inspectHref(id64, page.url)
-      : resolve(`/inspect?system=${id64}`);
+      : resolve(`/system?system=${id64}`);
   }
 
   function openInspect(event: MouseEvent, id64: Id64): void {
     if (
-      page.url.pathname !== resolve('/explore') ||
+      page.url.pathname !== resolve('/find') ||
       event.button !== 0 ||
       event.metaKey ||
       event.ctrlKey ||
@@ -173,7 +173,7 @@
     <div class="compare-empty">
       <h3>No systems added</h3>
       <p>
-        Choose Compare on at least two systems in Finder, Watchlist or Pinned to
+        Choose Compare on at least two systems in Find, Watchlist or Pinned to
         see their attributes side by side.
       </p>
     </div>

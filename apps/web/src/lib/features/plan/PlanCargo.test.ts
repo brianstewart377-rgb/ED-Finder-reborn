@@ -116,7 +116,7 @@ describe("what a plan's planned builds take to build", () => {
     show(checked(saved));
     const pane = screen.getByTestId('plan-cargo');
     expect(
-      within(pane).getByRole('heading', { name: 'Cargo to haul' }),
+      within(pane).getByRole('heading', { name: 'Cargo for planned builds' }),
     ).toBeInTheDocument();
     const rest = within(pane).getByTestId('plan-cargo-rest');
     expect(
@@ -149,7 +149,7 @@ describe("what a plan's planned builds take to build", () => {
     expect(source).toHaveTextContent('Sites being built are not counted here');
     expect(within(source).getByRole('link', { name: 'Haul' })).toHaveAttribute(
       'href',
-      '/haul',
+      '/build/haul',
     );
   });
 
