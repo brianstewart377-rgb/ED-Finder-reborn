@@ -2,7 +2,9 @@
 // plain words for a site's status, a facility's name that tells it apart from
 // another of the same name, and the market links read from the ports'
 // economies (the check sends no list of links of its own).
-import type { EconomyItemV1, PortEconomyV1 } from '$lib/api';
+import type { EconomyItemV1, PlanFacilityV1, PortEconomyV1 } from '$lib/api';
+import { facilityName } from './facility-names';
+import { withLayout } from './layouts';
 import type { PlannerSite } from './model';
 
 export const STATUS_LABELS: Readonly<Record<PlannerSite['status'], string>> = {
@@ -11,6 +13,22 @@ export const STATUS_LABELS: Readonly<Record<PlannerSite['status'], string>> = {
   complete: 'Finished',
   demolished: 'Demolished',
 };
+
+/** What a site's card is called: the site's name, or its facility with its
+ * layout. */
+export function siteCardTitle(
+  site: PlannerSite,
+  facilities: readonly PlanFacilityV1[],
+): string {
+  const facility = facilities.find((item) => item.id === site.facility_id);
+  return (
+    site.name ||
+    withLayout(
+      facility ? facilityName(facility, facilities) : site.facility_id,
+      site.layout,
+    )
+  );
+}
 
 /** The kinds of economy item that are a strong link from another site. */
 const STRONG_KINDS: ReadonlySet<EconomyItemV1['kind']> = new Set([

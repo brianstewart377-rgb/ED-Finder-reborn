@@ -360,13 +360,17 @@ describe('choosing a build or a body in Review & export', () => {
       await vi.waitFor(() => expect(scrolled).toContain(tile('site-26')));
       expect(reviewDialog()).toBeNull();
       expect(siteCard()).toHaveAttribute('data-plan-site-card', 'site-26');
-      expect(
-        within(siteCard()!).getByRole('heading', { level: 2 }),
-      ).toHaveFocus();
-      if (width <= 600)
+      const phone = width <= 600;
+      if (phone)
         expect(screen.getByTestId('plan-panel-site')).toContainElement(
           siteCard(),
         );
+      // On a phone the card's name is in the panel's own bar.
+      expect(
+        within(
+          phone ? screen.getByTestId('plan-panel-site') : siteCard()!,
+        ).getByRole('heading', { level: 2 }),
+      ).toHaveFocus();
     },
     HEAVY,
   );
@@ -722,20 +726,16 @@ describe('the card’s head and the side panel’s Close', () => {
         const panel = screen.getByTestId('plan-panel-site');
         expect(panel).toContainElement(siteCard());
         const close = screen.getByTestId('plan-panel-site-close');
-        const closeBar = close.parentElement!;
-        expect(closeBar).toHaveClass('plan-side-panel-bar');
-        expect(getComputedStyle(closeBar).position).toBe('sticky');
-        // At the panel's very top, over its padding: nothing shows above it.
-        expect(getComputedStyle(closeBar).top).toBe('-0.75rem');
-        // The card's own head scrolls with the card: two bars would leave
-        // little of a phone's screen.
+        // Close and the build's name are in the panel's bar, which is not
+        // in the part that scrolls; the card has no head of its own as well.
+        expect(close.closest('.side-panel-body')).toBeNull();
+        expect(siteCard()!.closest('.side-panel-body')).not.toBeNull();
         expect(
-          getComputedStyle(siteCard()!.querySelector('.site-card-head')!)
-            .position,
-        ).not.toBe('sticky');
-        expect(declared('.plan-side-panel')['scroll-padding-top']).toMatch(
-          /^calc\(44px \+ /u,
-        );
+          within(close.closest('header')!).getByRole('heading', {
+            name: 'Space Bar',
+          }),
+        ).toBeVisible();
+        expect(siteCard()!.querySelector('.site-card-head')).toBeNull();
       } finally {
         style.remove();
       }

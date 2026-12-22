@@ -357,7 +357,11 @@ describe('economy explanations', () => {
     ).not.toBeInTheDocument();
     await fireEvent.keyDown(window, { key: 'Escape' });
     await advance(0);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: /Extraction/ }),
+    ).not.toBeInTheDocument();
+    // The panel it was opened from stays.
+    expect(section).toBeVisible();
     expect(segment).toHaveFocus();
   });
 });
@@ -415,7 +419,7 @@ describe('Raven layout import', () => {
     expect(notes).toHaveTextContent('Test System Lost Moon');
 
     await openBuildOrder();
-    const order = screen.getByRole('complementary', { name: 'Build order' });
+    const order = screen.getByRole('dialog', { name: 'Build order' });
     expect(
       within(order)
         .getAllByRole('heading', { level: 3 })
@@ -574,8 +578,13 @@ describe('Raven layout import', () => {
     render(PlanWorkspaceTestHost);
     const start = screen.getByTestId('plan-start');
     expect(start).toHaveTextContent('No plan for this system yet');
-    expect(start).toHaveTextContent(
-      'press the pencil button (“Edit system data”), then Download',
+    // Where the file comes from is on the words that ask for it.
+    expect(start).not.toHaveTextContent('pencil');
+    await fireEvent.click(
+      within(start).getByRole('button', { name: 'Where is that file?' }),
+    );
+    expect(within(start).getByRole('tooltip')).toHaveTextContent(
+      'press the pencil (“Edit system data”), then Download',
     );
     const input = screen.getByLabelText('Import Raven Colonial layout file');
     const click = vi.spyOn(input, 'click').mockImplementation(() => {});
@@ -736,9 +745,7 @@ describe('Build order’s side panel', () => {
       expect(orderButton()).toBeEnabled();
       await openBuildOrder();
       expect(orderButton()).toHaveAttribute('aria-expanded', 'true');
-      expect(
-        screen.getByRole('complementary', { name: 'Build order' }),
-      ).toBeVisible();
+      expect(screen.getByRole('dialog', { name: 'Build order' })).toBeVisible();
     },
   );
 
@@ -872,7 +879,7 @@ describe('Build order’s side panel', () => {
       screen.queryByRole('region', { name: 'Selected site: Primary port' }),
     ).toBeNull();
     await openBuildOrder();
-    const order = screen.getByRole('complementary', { name: 'Build order' });
+    const order = screen.getByRole('dialog', { name: 'Build order' });
     const step = order.querySelector<HTMLElement>(
       '[data-plan-site="imported-port"]',
     )!;
@@ -887,7 +894,8 @@ describe('Build order’s side panel', () => {
     const card = screen.getByRole('region', {
       name: 'Selected site: Primary port',
     });
-    order.scrollTop = 173;
+    const scroller = order.querySelector<HTMLElement>('.side-panel-body')!;
+    scroller.scrollTop = 173;
     const stored = localStorage.getItem(PERSISTENCE_KEYS.colonyProjects);
     const before = get(colonyProjects).value.state.projects[record.id];
     const reads = [
@@ -899,7 +907,7 @@ describe('Build order’s side panel', () => {
 
     await closeBuildOrder();
     // A browser may forget how far a panel out of sight was scrolled.
-    order.scrollTop = 0;
+    scroller.scrollTop = 0;
     await openBuildOrder();
     await advance(1000);
     expect(document.getElementById('plan-system-layout')).toBe(layout);
@@ -912,7 +920,7 @@ describe('Build order’s side panel', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect(name).toHaveAttribute('aria-pressed', 'true');
     expect(card).toBeVisible();
-    expect(order.scrollTop).toBe(173);
+    expect(scroller.scrollTop).toBe(173);
     expect(get(colonyProjects).value.state.projects[record.id]).toEqual(before);
     expect(localStorage.getItem(PERSISTENCE_KEYS.colonyProjects)).toBe(stored);
     expect(
@@ -925,7 +933,7 @@ describe('Build order’s side panel', () => {
   it('moves focus out of the panel to its button when the address closes it', async () => {
     seedPrimary();
     const view = render(PlanWorkspaceTestHost, { activeTab: 'build-order' });
-    const order = screen.getByRole('complementary', { name: 'Build order' });
+    const order = screen.getByRole('dialog', { name: 'Build order' });
     within(order).getByRole('button', { name: 'Primary port' }).focus();
     await view.rerender({ activeTab: 'system-layout' });
     await tick();
@@ -940,7 +948,7 @@ describe('Build order’s side panel', () => {
     render(PlanWorkspaceTestHost);
     await advance(250);
     await openBuildOrder();
-    const order = screen.getByRole('complementary', { name: 'Build order' });
+    const order = screen.getByRole('dialog', { name: 'Build order' });
     // Why? is on the card, which the step's name opens.
     const name = within(order).getByRole('button', { name: 'Primary port' });
     await fireEvent.click(name);
@@ -950,9 +958,10 @@ describe('Build order’s side panel', () => {
     ).getByRole('button', { name: 'Why?' });
     why.focus();
     await fireEvent.click(why);
-    expect(screen.getByRole('dialog')).toHaveFocus();
+    const drawer = screen.getByRole('dialog', { name: /^Step 1/ });
+    expect(drawer).toHaveFocus();
     await fireEvent.keyDown(why, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(drawer).not.toBeInTheDocument();
     expect(order).toBeVisible();
     expect(why).toHaveFocus();
     // Escape again, in the card, closes it: the hand goes back to the
@@ -978,9 +987,10 @@ describe('Build order’s side panel', () => {
       await advance(250);
       // Why? is on the card, which stays in view without the panel.
       await fireEvent.click(
-        within(
-          screen.getByRole('complementary', { name: 'Build order' }),
-        ).getByRole('button', { name: 'Primary port' }),
+        within(screen.getByRole('dialog', { name: 'Build order' })).getByRole(
+          'button',
+          { name: 'Primary port' },
+        ),
       );
       await advance(0);
       const why = within(
@@ -1300,7 +1310,7 @@ describe('Review and DRAFT export', () => {
       expect(review).toHaveTextContent(
         'Prediction-only surface slots: Test System A 1',
       );
-      expect(review).toHaveTextContent('Missing body data: Test System A 2');
+      expect(review).toHaveTextContent('1 body has facts that are not known');
       // The Summary's "Needs attention" lines, the same ones.
       expect(review).toHaveTextContent(
         'Needs more Tier 2 points: Step 1: Primary port, needs 3 more',
@@ -1886,9 +1896,10 @@ describe('planner workspace evaluation and browser state', () => {
     // On its card, opened from its name in Build order.
     await openBuildOrder();
     await fireEvent.click(
-      within(
-        screen.getByRole('complementary', { name: 'Build order' }),
-      ).getByRole('button', { name: 'Second build' }),
+      within(screen.getByRole('dialog', { name: 'Build order' })).getByRole(
+        'button',
+        { name: 'Second build' },
+      ),
     );
     await advance(0);
     const facility = within(
@@ -2124,9 +2135,10 @@ describe('planner workspace evaluation and browser state', () => {
       screen.queryByRole('heading', { name: 'Have Plan propose builds' }),
     ).toBeNull();
     await fireEvent.click(proposeButton);
-    const pane = screen.getByTestId('plan-propose');
     expect(
-      within(pane).getByRole('heading', { name: 'Have Plan propose builds' }),
+      within(screen.getByTestId('plan-panel-propose')).getByRole('heading', {
+        name: 'Have Plan propose builds',
+      }),
     ).toBeVisible();
     expect(proposeButton).toHaveAttribute('aria-expanded', 'true');
     // Focus moves into the panel, and Escape closes it and gives focus back.
@@ -2146,6 +2158,39 @@ describe('planner workspace evaluation and browser state', () => {
     expect(screen.getByTestId('plan-panel-economies')).not.toBeVisible();
     // Nothing is asked of the route until the member presses the button.
     expect(proposeV3Plan).not.toHaveBeenCalled();
+  });
+
+  it('opens the key to the marks beside the plan, as one of the side panels', async () => {
+    seedPrimary();
+    render(PlanWorkspaceTestHost);
+    await advance(250);
+    const button = screen.getByRole('button', { name: 'What the marks mean' });
+    const key = screen.getByTestId('plan-panel-key');
+    expect(key).not.toBeVisible();
+    await fireEvent.click(button);
+    expect(key).toBeVisible();
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(key).toHaveTextContent('Orbital slots: used / total.');
+    // There is nothing to press in it, so the keyboard scrolls the panel.
+    expect(
+      within(key).getByRole('region', { name: 'What the marks mean' }),
+    ).toHaveAttribute('tabindex', '0');
+    // Nothing of it is in the plan itself, which it would push down.
+    expect(document.getElementById('plan-system-layout')).not.toContainElement(
+      key,
+    );
+    expect(screen.getByTestId('plan-panel-key-close')).toHaveFocus();
+    // One at a time, whichever way round.
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Port economies' }),
+    );
+    expect(key).not.toBeVisible();
+    expect(screen.getByTestId('plan-panel-economies')).toBeVisible();
+    await fireEvent.click(button);
+    expect(screen.getByTestId('plan-panel-economies')).not.toBeVisible();
+    await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(key).not.toBeVisible();
+    expect(button).toHaveFocus();
   });
 
   it('keeps what a panel holds when it is closed, so a worked-out proposal is not lost', async () => {
@@ -2188,9 +2233,7 @@ describe('planner workspace evaluation and browser state', () => {
       screen.getByRole('button', { name: 'Cargo for planned builds' }),
     );
     const pane = screen.getByTestId('plan-cargo');
-    expect(
-      within(pane).getByRole('heading', { name: 'Cargo for planned builds' }),
-    ).toBeVisible();
+    expect(pane).toBeVisible();
     expect(within(pane).getByTestId('plan-cargo-first-port')).toHaveTextContent(
       `Primary port: ${(21_835).toLocaleString()} t.`,
     );
@@ -2288,7 +2331,7 @@ describe('planner workspace evaluation and browser state', () => {
       expect(stored.state.projects[record.id]).toEqual(updated);
       expect(
         within(
-          screen.getByRole('complementary', { name: 'Build order' }),
+          screen.getByRole('dialog', { name: 'Build order' }),
         ).queryAllByRole('heading', { level: 3 }),
       ).toHaveLength(0);
       expect(screen.getByText('Plan abandoned.')).toHaveAttribute(
@@ -2416,7 +2459,9 @@ describe('planner workspace evaluation and browser state', () => {
           screen.getByRole('dialog', { name: 'Step 2: Second build' }),
         ).toHaveFocus();
         await fireEvent.keyDown(window, { key: 'Escape' });
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('dialog', { name: 'Step 2: Second build' }),
+        ).not.toBeInTheDocument();
         expect(why).toHaveFocus();
       }
       // A press of the step's handle gives Move up and Move down.
@@ -2431,7 +2476,7 @@ describe('planner workspace evaluation and browser state', () => {
           record.id
         ].build_plan_placements.map((site) => site.site_id),
       ).toEqual(['primary', 'third', 'second']);
-      const order = screen.getByRole('complementary', { name: 'Build order' });
+      const order = screen.getByRole('dialog', { name: 'Build order' });
       expect(
         within(order)
           .getAllByRole('heading', { level: 3 })
@@ -2626,9 +2671,10 @@ describe('planner workspace evaluation and browser state', () => {
     );
     await openBuildOrder();
     await fireEvent.click(
-      within(
-        screen.getByRole('complementary', { name: 'Build order' }),
-      ).getByRole('button', { name: 'Imported port' }),
+      within(screen.getByRole('dialog', { name: 'Build order' })).getByRole(
+        'button',
+        { name: 'Imported port' },
+      ),
     );
     await advance(0);
     const card = screen.getByRole('region', {

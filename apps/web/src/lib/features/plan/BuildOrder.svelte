@@ -8,6 +8,7 @@
     PlanStepV1,
   } from '$lib/api';
   import type { HaulSite } from '$lib/api/client';
+  import InspectPopout from '$lib/components/InspectPopout.svelte';
   import { asOf, percentDone } from '$lib/features/haul/haul';
   import {
     autoOrder,
@@ -423,6 +424,10 @@
       last: places.length - 1,
     };
   }
+  const WITHOUT_DRAGGING =
+    'To move one without dragging, press its handle for Move up and Move down, or use the up and down arrow keys, Home and End on it.';
+  let explaining = $state(false);
+  let howButton = $state<HTMLButtonElement>();
   // The step whose handle was pressed without being dragged: it shows Move
   // up and Move down, a way to move it with one press at a time (a finger
   // or a mouse that cannot drag, or a screen reader on a phone).
@@ -506,17 +511,15 @@
     }
   }
   /** Near the top or bottom of the side panel the list is in, the panel
-   * scrolls on while dragging: its top is under its Close bar, which stays
-   * there. */
+   * scrolls on while dragging. */
   function scrollWhileDragging(): void {
     scrollFrame = 0;
     if (!drag) return;
-    const panel = list?.closest<HTMLElement>('.plan-side-panel');
+    const panel = list?.closest<HTMLElement>('.side-panel-body');
     if (panel) {
       const edge = 48;
       const box = panel.getBoundingClientRect();
-      const bar = panel.querySelector('.plan-side-panel-bar');
-      const top = box.top + (bar?.getBoundingClientRect().height ?? 0) + edge;
+      const top = box.top + edge;
       const bottom = box.bottom - edge;
       const step =
         lastY < top
@@ -588,7 +591,6 @@
   data-plan-build-order
 >
   <div class="pane-heading">
-    <h2 id="plan-order-title" tabindex="-1">Build order</h2>
     <span
       >{model.sites.length}
       {model.sites.length === 1 ? 'build' : 'builds'}</span
@@ -639,14 +641,38 @@
   </div>
   {#if !model.sites.length}<p class="plan-empty">
       Start with a Primary Port. Use + beside a body to choose a build.
-    </p>{:else}<p id="plan-order-hint" class="order-hint plan-muted">
-      Finished builds and builds being built count first, wherever they are in
-      the list. Planned builds count next, from the top down. To change their
-      order, drag a planned build by its handle, or press the handle for Move up
-      and Move down; with the keyboard, select the handle and press the up or
-      down arrow, Home or End. A build's name opens its card, to see or change
-      it.
-    </p>{/if}
+    </p>{:else}<p class="order-hint plan-muted">
+      Drag a planned build by its handle to move it. Press a build's name to
+      change it.
+      <button
+        type="button"
+        class="order-how"
+        aria-haspopup="dialog"
+        aria-expanded={explaining}
+        aria-controls={explaining ? 'plan-order-how' : undefined}
+        bind:this={howButton}
+        onclick={() => (explaining = !explaining)}>How the order works</button
+      >
+    </p>
+    <!-- What a screen reader says on a handle. -->
+    <span id="plan-order-hint" hidden>{WITHOUT_DRAGGING}</span>
+    <InspectPopout
+      id="plan-order-how"
+      title="How the order works"
+      kind="guide"
+      open={explaining}
+      trigger={howButton}
+      onclose={() => (explaining = false)}
+    >
+      <ul class="order-how-list">
+        <li>
+          Finished builds and builds being built count first, wherever they are
+          in the list.
+        </li>
+        <li>Planned builds count next, from the top down.</li>
+        <li>{WITHOUT_DRAGGING}</li>
+      </ul>
+    </InspectPopout>{/if}
   {#if unplanned.length > 0}
     <p class="docked-notice" role="status" data-testid="plan-docked-notice">
       {unplanned.length === 1
@@ -947,6 +973,17 @@
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     background: var(--panel-raised);
+  }
+  .order-how {
+    min-height: 24px;
+    padding: 0.1rem 0.5rem;
+    font-size: inherit;
+  }
+  .order-how-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding-left: 1.1rem;
   }
   .order-hint {
     margin: 0 0 0.35rem;

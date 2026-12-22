@@ -642,6 +642,13 @@ it(
       within(card).getByRole('combobox', { name: 'Status' }),
     );
     expect(planKey(kept())).toBe(removed);
+    // A side panel is part of the page: the keys work in it.
+    await fireEvent.click(document.getElementById('plan-tool-order')!);
+    await press(
+      { key: 'z', ctrlKey: true },
+      screen.getByTestId('plan-panel-order-close'),
+    );
+    expect(planKey(kept())).toBe(original);
   },
   HEAVY,
 );

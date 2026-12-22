@@ -275,8 +275,9 @@ describe('at a desk', () => {
         within(more()).queryByRole('button', { name: 'Built so far' }),
       ).toBeNull();
       // Five side panels are in the bar; the sixth, the plan's named copies,
-      // is opened only from More.
-      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(6);
+      // is opened only from More, and the seventh, the key to the marks, from
+      // System layout.
+      expect(document.querySelectorAll('[id^="plan-tool-"]')).toHaveLength(7);
       expect(
         [...more().querySelectorAll('[id^="plan-tool-"]')].map(({ id }) => id),
       ).toEqual(['plan-tool-copies']);
@@ -392,9 +393,7 @@ describe('at a desk', () => {
       await fireEvent.click(button);
       expect(button).toHaveAttribute('aria-expanded', 'true');
       expect(ontabchange).toHaveBeenLastCalledWith('build-order');
-      expect(
-        screen.getByRole('complementary', { name: 'Build order' }),
-      ).toBeVisible();
+      expect(screen.getByRole('dialog', { name: 'Build order' })).toBeVisible();
       expect(layout).toBeVisible();
       await fireEvent.click(button);
       expect(ontabchange).toHaveBeenLastCalledWith('system-layout');

@@ -36,6 +36,7 @@ import {
 import { buildBodyTree, flattenBodyTree } from './locations';
 import type { PlannerModel, PlannerSite } from './model';
 import { STATUS_LABELS } from './site-card';
+import MarksKey from './MarksKey.svelte';
 import SystemPane from './SystemPane.svelte';
 
 vi.mock('./preview', () => ({
@@ -196,7 +197,7 @@ describe('the controls stay in view while the bodies scroll', () => {
     expect(declared).toMatch(/--plan-bar-height/);
     expect(declared).toMatch(/--plan-system-controls-height/);
 
-    render(SystemPane, props());
+    render(SystemPane, { ...props(), onkey: vi.fn() });
     const controls = document.querySelector('[data-system-controls]')!;
     expect(controls).toContainElement(
       screen.getByRole('heading', { level: 2, name: 'System' }),
@@ -209,7 +210,7 @@ describe('the controls stay in view while the bodies scroll', () => {
     );
     // The key and the bodies scroll with the page.
     expect(controls).not.toContainElement(
-      document.querySelector('.plan-key') as HTMLElement,
+      screen.getByRole('button', { name: 'What the marks mean' }),
     );
     expect(controls).not.toContainElement(
       document.querySelector('.plan-body-tree') as HTMLElement,
@@ -346,8 +347,8 @@ describe('a build’s name shows how far along it is', () => {
     'says in "What the marks mean" how a build’s name looks at each status, drawn the same way',
     async () => {
       render(SystemPane, props());
-      const key = document.querySelector<HTMLDetailsElement>('.plan-key')!;
-      await fireEvent.click(within(key).getByText('What the marks mean'));
+      render(MarksKey);
+      const key = document.querySelector<HTMLElement>('.plan-key')!;
       const words = [...key.querySelectorAll<HTMLElement>('.key-status')].map(
         (word) => [
           word.dataset.status,
@@ -500,8 +501,8 @@ describe('each body in the colour of its type', () => {
 
   /** The key's lists of colours, open, and each entry in them. */
   async function keyEntries(): Promise<HTMLElement[]> {
-    const key = document.querySelector<HTMLDetailsElement>('.plan-key')!;
-    await fireEvent.click(within(key).getByText('What the marks mean'));
+    render(MarksKey);
+    const key = document.querySelector<HTMLElement>('.plan-key')!;
     return SHADE_GROUPS.flatMap((group) => [
       ...within(key)
         .getByRole('list', { name: group.label })
@@ -633,17 +634,19 @@ describe('each body in the colour of its type', () => {
     'has no automated accessibility violations with the circles named, the key open and a filter on',
     async () => {
       const { container } = render(SystemPane, props());
-      await fireEvent.click(screen.getByText('What the marks mean'));
       await fireEvent.click(
         screen.getByRole('button', { name: 'Filter bodies' }),
       );
       await fireEvent.click(
         screen.getByRole('checkbox', { name: 'Hide empty bodies' }),
       );
-      const result = await axe.run(container, {
-        rules: { 'color-contrast': { enabled: false } },
-      });
-      expect(result.violations).toEqual([]);
+      const key = render(MarksKey);
+      for (const part of [container, key.container]) {
+        const result = await axe.run(part, {
+          rules: { 'color-contrast': { enabled: false } },
+        });
+        expect(result.violations).toEqual([]);
+      }
     },
     HEAVY,
   );

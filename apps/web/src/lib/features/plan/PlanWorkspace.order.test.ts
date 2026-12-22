@@ -127,6 +127,8 @@ async function open(activeTab: PlanTab = 'system-layout') {
 
 const button = () => document.getElementById('plan-tool-order')!;
 const panel = () => screen.getByTestId('plan-panel-order');
+/** The part of the panel that scrolls. */
+const scroller = () => panel().querySelector<HTMLElement>('.side-panel-body')!;
 const cardPanel = () => screen.getByTestId('plan-panel-site');
 const siteCard = () =>
   document.querySelector<HTMLElement>('[data-plan-site-card]');
@@ -177,7 +179,7 @@ describe('a step’s card on a wide screen', () => {
       windowWidth(width);
       const { ontabchange } = await open();
       await fireEvent.click(button());
-      panel().scrollTop = 640;
+      scroller().scrollTop = 640;
       ontabchange.mockClear();
       step('site-26').focus();
       await fireEvent.click(step('site-26'));
@@ -205,7 +207,7 @@ describe('a step’s card on a wide screen', () => {
       await waitFor(() => expect(step('site-28')).toHaveFocus());
       expect(siteCard()).toBeNull();
       expect(panel()).toBeVisible();
-      expect(panel().scrollTop).toBe(640);
+      expect(scroller().scrollTop).toBe(640);
       expect(ontabchange).not.toHaveBeenCalled();
     },
     HEAVY,
@@ -252,18 +254,18 @@ describe('a step’s card on a narrow screen', () => {
       const { ontabchange } = await open();
       await fireEvent.click(button());
       expect(ontabchange).toHaveBeenLastCalledWith('build-order');
-      panel().scrollTop = 640;
+      scroller().scrollTop = 640;
       await fireEvent.click(step('site-26'));
       await waitFor(() => expect(cardPanel()).toBeVisible());
       expect(panel()).not.toBeVisible();
       expect(ontabchange).toHaveBeenLastCalledWith('system-layout');
       // A browser may forget how far a panel out of sight was scrolled.
-      panel().scrollTop = 0;
+      scroller().scrollTop = 0;
       await fireEvent.click(screen.getByTestId('plan-panel-site-close'));
       await waitFor(() => expect(step('site-26')).toHaveFocus());
       expect(cardPanel()).not.toBeVisible();
       expect(panel()).toBeVisible();
-      expect(panel().scrollTop).toBe(640);
+      expect(scroller().scrollTop).toBe(640);
       expect(ontabchange).toHaveBeenLastCalledWith('build-order');
       // Not a trap: Escape shuts the order, and focus is on its button.
       await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
@@ -309,7 +311,7 @@ describe('a step’s card on a narrow screen', () => {
       );
       await waitFor(() => expect(panel()).toBeVisible());
       expect(document.getElementById('plan-step-site-49')).toBeNull();
-      expect(document.getElementById('plan-order-title')).toHaveFocus();
+      expect(document.getElementById('plan-panel-order-title')).toHaveFocus();
     },
     HEAVY,
   );

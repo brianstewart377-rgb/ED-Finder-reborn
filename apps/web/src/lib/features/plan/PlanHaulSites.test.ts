@@ -90,8 +90,8 @@ describe("a system's real construction sites, beside its plan", () => {
   it("lists only this system's sites, newest first, with the game's figures", async () => {
     show(TWO_SITE_SYSTEM, planFor(TWO_SITE_SYSTEM));
     const panel = await screen.findByTestId('plan-haul-sites');
-    expect(panel).toHaveTextContent(
-      'Your construction sites here, from Haul (2)',
+    expect(panel).toHaveAccessibleName(
+      'Your construction sites here, from Haul',
     );
     const rows = within(panel).getAllByRole('listitem');
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([

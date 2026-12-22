@@ -81,6 +81,7 @@
 .plan-start-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 /* Review & export stays the page's one orange action; this one is marked in
@@ -405,8 +406,8 @@
   position: absolute;
   top: calc(100% + 0.25rem);
   right: 0;
-  /* Above the pop-outs (layers 30 and up, such as Review & export, which is
-     not closed by a click elsewhere), below the side panels (60). */
+  /* Above the pop-outs and the side panels (layers 30 and up, such as Review
+     & export, which is not closed by a click elsewhere). */
   z-index: 50;
   display: grid;
   gap: 0.25rem;
@@ -760,69 +761,38 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--neon) 10%, var(--panel-raised));
 }
-.plan-side-panel {
-  position: fixed;
-  z-index: 60;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(34rem, 100%);
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  padding: 0.75rem;
-  border-left: 1px solid var(--line);
-  background: var(--panel);
-  background-image: var(--panel-gloss);
-  box-shadow: var(--shadow-panel), var(--line-glow);
-}
-/* The panel's Close stays at its top while what is in the panel scrolls
-   (a long card, say), and what is brought into view in the panel stops
-   below it. */
-.plan-side-panel {
-  scroll-padding-top: calc(44px + 1.25rem);
-}
-.plan-side-panel-bar {
-  position: sticky;
-  z-index: 3;
-  /* At the panel's very top, over its padding, so that nothing shows above
-     it as the panel scrolls. */
-  top: -0.75rem;
-  display: flex;
-  justify-content: flex-end;
-  margin: -0.75rem -0.75rem 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-}
-.plan-side-panel-actions {
-  display: flex;
-  gap: 0.35rem;
-  margin-right: auto;
-}
-.plan-side-panel-actions .plan-history-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  min-height: 44px;
-}
 /* Build order is wider, for its columns of points: from 1400 px a row is one
    line, and narrower two; on a phone the panel is the whole screen. */
 .plan-workspace {
   --plan-order-width: 36rem;
 }
-.plan-side-panel.wide {
-  width: min(var(--plan-order-width), 100%);
+#plan-panel-order {
+  --side-panel-width: var(--plan-order-width);
 }
-/* A facility is chosen beside the body it goes on, which may be under the
-   edge of the open Build order: the choices go over the panel. */
-.plan-workspace:has(#plan-panel-order:not([hidden])) .facility-picker-dialog {
-  z-index: 65;
-}
-.plan-side-panel-close {
-  min-height: 44px;
-}
-.plan-side-panel > .plan-pane {
+/* What a side panel holds is not a box in a box. */
+.side-panel-body > .plan-pane {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   box-shadow: none;
+}
+.side-panel-actions .plan-history-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+/* On a phone the panel's title needs the room: Undo and Redo are their
+   pictures, with their names still said. */
+@media (max-width: 600px) {
+  .side-panel-actions .plan-history-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .plan-task-tabs[role='tablist'] {
   display: flex;
@@ -881,20 +851,10 @@
 .pane-heading {
   justify-content: space-between;
 }
-/* The key to the marks in the System list, folded until asked for. */
+/* The key to the marks, in its side panel. */
 .plan-key {
-  margin: 0.25rem 0 0.75rem;
   color: var(--text-muted);
   font-size: 0.85rem;
-}
-.plan-key > summary {
-  width: fit-content;
-  color: var(--neon-hi);
-  cursor: pointer;
-}
-.plan-key > summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 .plan-key dl {
   display: grid;
@@ -1326,7 +1286,8 @@
 .plan-card-column.beside-order,
 .plan-aside.beside-order {
   position: fixed;
-  z-index: 60;
+  /* As the side panels, and under a pop-out opened over them. */
+  z-index: 30;
   top: 0;
   right: var(--plan-order-width);
   bottom: 0;

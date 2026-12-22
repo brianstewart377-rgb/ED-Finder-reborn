@@ -318,9 +318,8 @@
 <section
   class="plan-pane plan-propose"
   data-testid="plan-propose"
-  aria-labelledby={`${id}-title`}
+  aria-label="Have Plan propose builds"
 >
-  <h2 id={`${id}-title`}>Have Plan propose builds</h2>
   <p class="plan-muted">
     Say what each port should sell. Plan works out what to build for it, from
     the cheapest way to the strongest, and checks every step before it shows it.

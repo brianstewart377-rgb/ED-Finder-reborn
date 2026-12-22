@@ -104,7 +104,10 @@ describe('Bodies or Table', () => {
   it(
     'opens on Bodies with every body, and switches to a table of the builds, remembered in this browser',
     async () => {
-      render(SystemPane, props());
+      render(SystemPane, { ...props(), onkey: vi.fn() });
+      const marks = () =>
+        screen.queryByRole('button', { name: 'What the marks mean' });
+      expect(marks()).toBeVisible();
       expect(viewButton('Bodies')).toHaveAttribute('aria-pressed', 'true');
       expect(viewButton('Table')).toHaveAttribute('aria-pressed', 'false');
       expect(shownBodies()).toEqual(tree.map((location) => location.body_ref));
@@ -122,7 +125,7 @@ describe('Bodies or Table', () => {
       // the drawing of the system too: it would only push the table down.
       expect(drawn).toHaveLength(tree.filter((at) => at.depth <= 1).length);
       expect(shownBodies()).toEqual([]);
-      expect(document.querySelector('.plan-key')).not.toBeVisible();
+      expect(marks()).toBeNull();
       expect(screen.queryByRole('button', { name: /^Filter bodies/ })).toBe(
         null,
       );
