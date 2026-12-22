@@ -250,12 +250,16 @@ describe('Inspect tab URL state', () => {
     expect(addressBar!.searchParams.get('tab')).toBe('bodies');
     await fireEvent.click(screen.getByRole('tab', { name: 'Stations' }));
     expect(addressBar!.searchParams.getAll('tab')).toEqual(['stations']);
+    // The one a line of "Factions" opens straight on.
+    await fireEvent.click(screen.getByRole('tab', { name: 'Factions' }));
+    expect(addressBar!.searchParams.getAll('tab')).toEqual(['factions']);
+    await fireEvent.click(screen.getByRole('tab', { name: 'Stations' }));
     expect(addressBar!.searchParams.get('system')).toBe(inspectedId);
     expect(addressBar!.searchParams.get('from')).toBe(originalFrom);
     expect(addressBar!.searchParams.get('campaign')).toBe('inspect');
     expect(addressBar!.hash).toBe('#details');
     expect(mockedPage.state).toBe(originalState);
-    expect(mockedReplaceState).toHaveBeenCalledTimes(2);
+    expect(mockedReplaceState).toHaveBeenCalledTimes(4);
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(api.getSystem).toHaveBeenCalledTimes(1);
     expect(api.getSystemEconomies).toHaveBeenCalledTimes(1);

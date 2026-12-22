@@ -380,6 +380,19 @@
       "delete_withdraw_behavior": "An abandoned plan is written over with one that has no builds; a deleted copy keeps its id and no plan, so that a browser that was away does not put it back; the rows go with the account (ON DELETE CASCADE).",
       "retention_class": "PRIVATE_USER_CONTENT",
       "backup_deletion_ledger_behavior": "Only the latest version of a plan is kept, so a backup holds one of each; backups expire under the nightly retention."
+    },
+    {
+      "data_class": "Systems whose factions are kept",
+      "schema": "v3_private",
+      "relation": "faction_watch",
+      "relation_fq": "v3_private.faction_watch",
+      "logical_domain": "Which systems a member has claimed, planned, starred or bookmarked, and from when their factions' history is shown to them",
+      "personal_data_disposition": "PERSONAL_DATA",
+      "ownership_resolution": "Direct through owner_account_id.",
+      "export_behavior": "Include each system with the time its history starts. The readings themselves (v3_state.faction_reading) are public game data and name no member.",
+      "delete_withdraw_behavior": "Worked out again every night from the member's claims, plans and bookmarks: a system taken off those goes that night. The rows go with the account (ON DELETE CASCADE).",
+      "retention_class": "PRIVATE_USER_CONTENT",
+      "backup_deletion_ledger_behavior": "Only the present list is kept, so a backup holds one row for each system; backups expire under the nightly retention."
     }
   ]
 }

@@ -43,6 +43,12 @@ next read, so a change to that list reaches every station.
 
 Only the tables of migration 034 are touched. Where 034 is not applied the run
 says so and does nothing. All SQL is parameterised.
+
+Before the markets, the command keeps the night's reading of the factions of
+members' own systems (``faction_history``): this is the run that starts when the
+state refresh has just brought them in. It takes seconds, and if it goes wrong
+the markets are still kept; the command then ends as failed, so that it is
+heard of.
 """
 from __future__ import annotations
 
@@ -60,6 +66,7 @@ import psycopg
 
 from . import apply as galaxy
 from . import commodities
+from . import faction_history
 from .stream import SpanshStream
 
 BATCH_STATIONS = 2_000
@@ -365,6 +372,18 @@ def _remove_missing(connection: psycopg.Connection[Any], seen: set[int]) -> int:
                 "DELETE FROM v3_state.haul_market_station WHERE market_id = ANY(%s::bigint[])", (gone,)).rowcount
 
 
+def _keep_faction_history(connection: psycopg.Connection[Any]) -> bool:
+    """The other thing this run is for. False when it went wrong."""
+    try:
+        report = faction_history.keep(connection)
+    except psycopg.Error as error:
+        galaxy.say(f"Faction history: FAILED: {galaxy._reason(error)}")
+        return False
+    for line in report.lines():
+        galaxy.say(line)
+    return True
+
+
 def _when(text: str) -> datetime:
     value = datetime.fromisoformat(text)
     if value.tzinfo is None:
@@ -394,6 +413,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if connection is None:
         return galaxy.EXIT_NO_CONNECTION
     with connection:
+        history_kept = _keep_faction_history(connection)
         galaxy.say(f"Keeping Haul's markets from {args.file.name} (made {made:%Y-%m-%d %H:%M} UTC)")
         try:
             report = keep(connection, args.file, made, minutes=args.minutes)
@@ -404,6 +424,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         galaxy.say(line)
     if os.environ.get("EDFINDER_GALAXY_JSON") == "1":
         galaxy.say("JSON " + json.dumps(report.as_dict(), sort_keys=True))
+    if not history_kept:
+        galaxy.say("The markets are kept, but the faction history is not: see its line above.")
+        return 1
     galaxy.say("DONE")
     return 0
 

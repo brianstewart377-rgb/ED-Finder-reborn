@@ -62,8 +62,17 @@ export const queryKeys = {
   /** All of the account's own notes and bookmarks on systems. */
   systemNotes: (accountId: string) =>
     [...queryKeys.auth(), accountId, 'system-notes'] as const,
+  /** The account's own systems with their factions. */
+  myFactions: (accountId: string) =>
+    [...queryKeys.auth(), accountId, 'factions'] as const,
+  /** The last weeks of one of them. */
+  factionHistory: (accountId: string, id64: Id64) =>
+    [...queryKeys.auth(), accountId, 'factions', id64] as const,
   health: () => [...queryKeys.all, 'health'] as const,
   system: (id64: Id64) => [...queryKeys.all, 'system', id64] as const,
+  /** Who runs the system, and its other factions. */
+  systemFactions: (id64: Id64) =>
+    [...queryKeys.all, 'system', id64, 'factions'] as const,
   /**
    * The builder's list of one system's bodies (temperatures, predicted ground
    * slots), shared by the Colony Planner and Inspect's System Map.

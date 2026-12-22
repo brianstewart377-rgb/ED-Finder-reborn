@@ -4,6 +4,7 @@
   import {
     ApiError,
     getSystem,
+    getSystemFactions,
     getSystemFirsts,
     listV3PlanBodies,
     type SystemDetailBody,
@@ -17,6 +18,11 @@
     bodyTypeLabel,
     stellarClassification,
   } from '$lib/spatial/system-scene';
+  import {
+    percent as inPercent,
+    standing,
+  } from '$lib/features/factions/factions';
+  import SystemFactions from '$lib/features/factions/SystemFactions.svelte';
   import NotesPanel from '$lib/features/notes/NotesPanel.svelte';
   import SystemMap from '$lib/system-map/SystemMap.svelte';
   import SystemMapLegend from '$lib/system-map/SystemMapLegend.svelte';
@@ -75,6 +81,7 @@
   let overviewPanel = $state<HTMLDivElement>();
   let bodiesPanel = $state<HTMLDivElement>();
   let stationsPanel = $state<HTMLDivElement>();
+  let factionsPanel = $state<HTMLDivElement>();
 
   // The Bodies tab is at least as tall as the window below its tabs (the
   // styles below), and the map takes all of that which the map's buttons and
@@ -182,6 +189,7 @@
       overview: overviewPanel,
       bodies: bodiesPanel,
       stations: stationsPanel,
+      factions: factionsPanel,
     };
     for (const item of INSPECT_TABS) {
       if (item.value !== active && panels[item.value]?.contains(focused)) {
@@ -272,6 +280,15 @@
           date,
         );
   });
+  // Who runs it, for the Overview. The Factions tab asks; this only watches the
+  // same answer.
+  const factions = createQuery(() => ({
+    queryKey: queryKeys.systemFactions(id64),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      getSystemFactions(id64, signal),
+    enabled: false,
+  }));
+  const ruler = $derived(standing(factions.data?.factions ?? []).controlling);
   // The builder's list of the same bodies adds each one's temperature and
   // predicted ground slots. It is asked for once the Bodies tab is opened;
   // the map is drawn without it until it comes, and without it if it fails.
@@ -613,6 +630,19 @@
               <dt>Stations</dt>
               <dd>{integer(detail.data.stations.length)}</dd>
             </div>
+            {#if ruler}
+              <div data-run-by>
+                <dt>Run by</dt>
+                <dd>
+                  <button
+                    type="button"
+                    class="run-by"
+                    onclick={() => activateTab('factions')}
+                    >{ruler.name}, {inPercent(ruler.influence)}</button
+                  >
+                </dd>
+              </div>
+            {/if}
             <div>
               <dt>Updated</dt>
               <dd>
@@ -965,6 +995,17 @@
         </p>
       {/if}
     </div>
+    <div
+      bind:this={factionsPanel}
+      id={`${tabId}-panel-factions`}
+      role="tabpanel"
+      aria-labelledby={`${tabId}-tab-factions`}
+      tabindex="0"
+      hidden={tab !== 'factions'}
+      inert={tab !== 'factions'}
+    >
+      <SystemFactions {id64} active={tab === 'factions'} />
+    </div>
   {/if}
 </section>
 
@@ -1032,6 +1073,18 @@
     min-height: 2.1rem;
     padding: 0 0.95rem;
   }
+  /* Four of them fill the width of a phone. */
+  @media (max-width: 640px) {
+    [role='tablist'] {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    [role='tab'] {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0 0.3rem;
+    }
+  }
   [role='tabpanel']:focus-visible {
     outline: 2px solid var(--neon);
     outline-offset: 4px;
@@ -1084,6 +1137,22 @@
   .about-system dt {
     margin: 0;
     font-size: 0.85rem;
+  }
+  .run-by {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    text-align: right;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .run-by:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
   .about-system dd {
     font-size: 0.88rem;

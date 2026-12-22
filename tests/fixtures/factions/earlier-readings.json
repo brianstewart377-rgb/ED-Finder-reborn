@@ -1,0 +1,1275 @@
+{
+ "83516920538": [
+  {
+   "read_at": "2026-12-11T04:25:24Z",
+   "shares": {
+    "Adlivun Allied Ltd": 0.329305,
+    "The Razor Whips": 0.313192,
+    "Extreme Order of Light": 0.141994,
+    "Uniting Adlivun": 0.135952,
+    "The Brigade": 0.079557
+   }
+  },
+  {
+   "read_at": "2026-12-14T16:17:26Z",
+   "shares": {
+    "Adlivun Allied Ltd": 0.328643,
+    "The Razor Whips": 0.328643,
+    "Extreme Order of Light": 0.141994,
+    "Uniting Adlivun": 0.135952,
+    "The Brigade": 0.079557
+   }
+  },
+  {
+   "read_at": "2026-12-15T16:49:26Z",
+   "shares": {
+    "Adlivun Allied Ltd": 0.328643,
+    "The Razor Whips": 0.328643,
+    "Uniting Adlivun": 0.135952,
+    "Extreme Order of Light": 0.135678,
+    "The Brigade": 0.079557
+   }
+  }
+ ],
+ "182276082019": [
+  {
+   "read_at": "2026-10-30T03:50:14Z",
+   "shares": {
+    "The Armory Coalition": 0.599,
+    "The Fatherhood": 0.275,
+    "HIP 43296 Labour": 0.126
+   }
+  },
+  {
+   "read_at": "2026-11-01T19:38:53Z",
+   "shares": {
+    "The Armory Coalition": 0.604,
+    "The Fatherhood": 0.272,
+    "HIP 43296 Labour": 0.124
+   }
+  },
+  {
+   "read_at": "2026-11-05T22:19:17Z",
+   "shares": {
+    "The Armory Coalition": 0.608,
+    "The Fatherhood": 0.269,
+    "HIP 43296 Labour": 0.123
+   }
+  },
+  {
+   "read_at": "2026-11-06T05:13:55Z",
+   "shares": {
+    "The Armory Coalition": 0.647353,
+    "The Fatherhood": 0.241758,
+    "HIP 43296 Labour": 0.110889
+   }
+  },
+  {
+   "read_at": "2026-11-10T20:52:02Z",
+   "shares": {
+    "The Armory Coalition": 0.689621,
+    "The Fatherhood": 0.212575,
+    "HIP 43296 Labour": 0.097804
+   }
+  },
+  {
+   "read_at": "2026-11-15T20:47:34Z",
+   "shares": {
+    "The Armory Coalition": 0.695305,
+    "The Fatherhood": 0.212575,
+    "HIP 43296 Labour": 0.097804
+   }
+  },
+  {
+   "read_at": "2026-11-16T19:25:15Z",
+   "shares": {
+    "The Armory Coalition": 0.695305,
+    "The Fatherhood": 0.208791,
+    "HIP 43296 Labour": 0.095904
+   }
+  },
+  {
+   "read_at": "2026-11-20T19:51:24Z",
+   "shares": {
+    "The Armory Coalition": 0.652348,
+    "The Fatherhood": 0.25974,
+    "HIP 43296 Labour": 0.087912
+   }
+  },
+  {
+   "read_at": "2026-11-28T19:57:30Z",
+   "shares": {
+    "The Armory Coalition": 0.625375,
+    "The Fatherhood": 0.290709,
+    "HIP 43296 Labour": 0.087912
+   }
+  },
+  {
+   "read_at": "2026-12-01T09:42:30Z",
+   "shares": {
+    "The Armory Coalition": 0.614386,
+    "The Fatherhood": 0.303696,
+    "HIP 43296 Labour": 0.081918
+   }
+  },
+  {
+   "read_at": "2026-12-02T08:50:49Z",
+   "shares": {
+    "The Armory Coalition": 0.583417,
+    "The Fatherhood": 0.338661,
+    "HIP 43296 Labour": 0.077922
+   }
+  },
+  {
+   "read_at": "2026-12-08T15:40:20Z",
+   "shares": {
+    "The Armory Coalition": 0.559441,
+    "The Fatherhood": 0.365634,
+    "HIP 43296 Labour": 0.074925
+   }
+  },
+  {
+   "read_at": "2026-12-10T19:23:45Z",
+   "shares": {
+    "The Armory Coalition": 0.537463,
+    "The Fatherhood": 0.390609,
+    "HIP 43296 Labour": 0.071928
+   }
+  },
+  {
+   "read_at": "2026-12-11T20:07:36Z",
+   "shares": {
+    "The Armory Coalition": 0.560878,
+    "The Fatherhood": 0.374251,
+    "HIP 43296 Labour": 0.06487
+   }
+  },
+  {
+   "read_at": "2026-12-13T01:04:25Z",
+   "shares": {
+    "The Armory Coalition": 0.622378,
+    "The Fatherhood": 0.320679,
+    "HIP 43296 Labour": 0.056943
+   }
+  },
+  {
+   "read_at": "2026-12-14T13:02:09Z",
+   "shares": {
+    "The Armory Coalition": 0.627373,
+    "The Fatherhood": 0.312687,
+    "HIP 43296 Labour": 0.05994
+   }
+  },
+  {
+   "read_at": "2026-12-17T17:36:34Z",
+   "shares": {
+    "The Armory Coalition": 0.605395,
+    "The Fatherhood": 0.340659,
+    "HIP 43296 Labour": 0.053946
+   }
+  },
+  {
+   "read_at": "2026-12-18T23:12:30Z",
+   "shares": {
+    "The Armory Coalition": 0.525,
+    "The Fatherhood": 0.409,
+    "HIP 43296 Labour": 0.066
+   }
+  },
+  {
+   "read_at": "2026-12-20T20:21:47Z",
+   "shares": {
+    "The Armory Coalition": 0.512,
+    "The Fatherhood": 0.41,
+    "HIP 43296 Labour": 0.078
+   }
+  }
+ ],
+ "10510911867": [
+  {
+   "read_at": "2026-11-06T03:40:49Z",
+   "shares": {
+    "Mako Militia": 0.39703,
+    "Constitution Party of Daii": 0.39703,
+    "Noblemen of LHS 475": 0.205941
+   }
+  },
+  {
+   "read_at": "2026-11-24T16:49:57Z",
+   "shares": {
+    "Mako Militia": 0.418972,
+    "Constitution Party of Daii": 0.362648,
+    "Noblemen of LHS 475": 0.205941
+   }
+  },
+  {
+   "read_at": "2026-12-01T04:15:54Z",
+   "shares": {
+    "Mako Militia": 0.417984,
+    "Constitution Party of Daii": 0.363636,
+    "Noblemen of LHS 475": 0.218379
+   }
+  },
+  {
+   "read_at": "2026-12-02T23:21:29Z",
+   "shares": {
+    "Mako Militia": 0.423913,
+    "Constitution Party of Daii": 0.359684,
+    "Noblemen of LHS 475": 0.216403
+   }
+  },
+  {
+   "read_at": "2026-12-08T05:12:11Z",
+   "shares": {
+    "Mako Militia": 0.427443,
+    "Constitution Party of Daii": 0.357354,
+    "Noblemen of LHS 475": 0.215202
+   }
+  },
+  {
+   "read_at": "2026-12-10T17:22:08Z",
+   "shares": {
+    "Mako Militia": 0.404339,
+    "Constitution Party of Daii": 0.365878,
+    "Noblemen of LHS 475": 0.229783
+   }
+  },
+  {
+   "read_at": "2026-12-13T11:20:26Z",
+   "shares": {
+    "Mako Militia": 0.411243,
+    "Constitution Party of Daii": 0.361933,
+    "Noblemen of LHS 475": 0.226824
+   }
+  }
+ ],
+ "18490598588": [
+  {
+   "read_at": "2026-10-26T01:30:37Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.389055,
+    "Partnership of HIP 67086": 0.338308,
+    "HIP 67470 Ltd": 0.19403,
+    "Igbonii Jet Family": 0.078607
+   }
+  },
+  {
+   "read_at": "2026-10-26T04:00:08Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.418489,
+    "Partnership of HIP 67086": 0.337972,
+    "HIP 67470 Ltd": 0.207753,
+    "Igbonii Jet Family": 0.035785
+   }
+  },
+  {
+   "read_at": "2026-10-27T10:12:58Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.440358,
+    "Partnership of HIP 67086": 0.34493,
+    "HIP 67470 Ltd": 0.194831,
+    "Igbonii Jet Family": 0.019881
+   }
+  },
+  {
+   "read_at": "2026-10-31T17:59:38Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.503,
+    "Partnership of HIP 67086": 0.319,
+    "HIP 67470 Ltd": 0.161,
+    "Igbonii Jet Family": 0.017
+   }
+  },
+  {
+   "read_at": "2026-11-05T22:46:28Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.531,
+    "Partnership of HIP 67086": 0.281,
+    "HIP 67470 Ltd": 0.175175,
+    "Igbonii Jet Family": 0.01
+   }
+  },
+  {
+   "read_at": "2026-11-06T10:07:50Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.499499,
+    "Partnership of HIP 67086": 0.294294,
+    "HIP 67470 Ltd": 0.175175,
+    "Igbonii Jet Family": 0.031031
+   }
+  },
+  {
+   "read_at": "2026-11-08T21:04:08Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.613265,
+    "Partnership of HIP 67086": 0.223469,
+    "HIP 67470 Ltd": 0.153061,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-15T11:41:33Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.603206,
+    "Partnership of HIP 67086": 0.233467,
+    "HIP 67470 Ltd": 0.163327,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-19T03:14:44Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.592593,
+    "Partnership of HIP 67086": 0.265265,
+    "HIP 67470 Ltd": 0.142142,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-23T17:40:41Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.557673,
+    "Partnership of HIP 67086": 0.282849,
+    "HIP 67470 Ltd": 0.159478,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-24T19:44:58Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.557673,
+    "Partnership of HIP 67086": 0.272818,
+    "HIP 67470 Ltd": 0.159478,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-26T02:11:35Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.54664,
+    "Partnership of HIP 67086": 0.272818,
+    "HIP 67470 Ltd": 0.159478,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-26T20:17:29Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.54664,
+    "Partnership of HIP 67086": 0.282849,
+    "HIP 67470 Ltd": 0.170512,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-28T21:08:44Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.521042,
+    "Partnership of HIP 67086": 0.338677,
+    "HIP 67470 Ltd": 0.140281,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-29T18:49:03Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.51002,
+    "Partnership of HIP 67086": 0.354709,
+    "HIP 67470 Ltd": 0.135271,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-11-30T14:12:35Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.493988,
+    "Partnership of HIP 67086": 0.366733,
+    "HIP 67470 Ltd": 0.139279,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-01T21:24:57Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.482966,
+    "Partnership of HIP 67086": 0.370741,
+    "HIP 67470 Ltd": 0.146293,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-02T19:00:23Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.470411,
+    "Partnership of HIP 67086": 0.37011,
+    "HIP 67470 Ltd": 0.159478,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-04T22:36:13Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.438315,
+    "Partnership of HIP 67086": 0.381143,
+    "HIP 67470 Ltd": 0.180542,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-06T18:36:25Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.416249,
+    "Partnership of HIP 67086": 0.395186,
+    "HIP 67470 Ltd": 0.188566,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-07T09:31:01Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.408225,
+    "Partnership of HIP 67086": 0.397192,
+    "HIP 67470 Ltd": 0.194584,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-08T06:19:14Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.396586,
+    "Partnership of HIP 67086": 0.396586,
+    "HIP 67470 Ltd": 0.194584,
+    "Igbonii Jet Family": 0.010204
+   }
+  },
+  {
+   "read_at": "2026-12-10T13:37:49Z",
+   "shares": {
+    "Union of Igbonii Values Party": 0.396586,
+    "Partnership of HIP 67086": 0.396586,
+    "HIP 67470 Ltd": 0.206827,
+    "Igbonii Jet Family": 0.010204
+   }
+  }
+ ],
+ "164098653": [
+  {
+   "read_at": "2026-10-26T21:19:47Z",
+   "shares": {
+    "Achenar Empire League": 0.264677,
+    "Achenar Jet Organisation": 0.161194,
+    "Achenar Empire Party": 0.160199,
+    "Achenar Comms Co": 0.159204,
+    "Achenar Universal Incorporated": 0.153234,
+    "Free Marlinists of Carinae": 0.103483
+   }
+  },
+  {
+   "read_at": "2026-10-27T17:55:39Z",
+   "shares": {
+    "Achenar Empire League": 0.266201,
+    "Achenar Jet Organisation": 0.160518,
+    "Achenar Comms Co": 0.158524,
+    "Achenar Empire Party": 0.157527,
+    "Achenar Universal Incorporated": 0.153234,
+    "Free Marlinists of Carinae": 0.103689
+   }
+  },
+  {
+   "read_at": "2026-10-28T20:17:11Z",
+   "shares": {
+    "Achenar Empire League": 0.265204,
+    "Achenar Jet Organisation": 0.160518,
+    "Achenar Empire Party": 0.159521,
+    "Achenar Comms Co": 0.158524,
+    "Achenar Universal Incorporated": 0.153539,
+    "Free Marlinists of Carinae": 0.103689
+   }
+  },
+  {
+   "read_at": "2026-10-29T20:21:27Z",
+   "shares": {
+    "Achenar Empire League": 0.262213,
+    "Achenar Jet Organisation": 0.161515,
+    "Achenar Empire Party": 0.160518,
+    "Achenar Comms Co": 0.157527,
+    "Achenar Universal Incorporated": 0.154536,
+    "Free Marlinists of Carinae": 0.102794
+   }
+  },
+  {
+   "read_at": "2026-10-30T22:00:46Z",
+   "shares": {
+    "Achenar Empire League": 0.264471,
+    "Achenar Jet Organisation": 0.161677,
+    "Achenar Empire Party": 0.159681,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.153693,
+    "Free Marlinists of Carinae": 0.102897
+   }
+  },
+  {
+   "read_at": "2026-10-31T19:42:10Z",
+   "shares": {
+    "Achenar Empire League": 0.265734,
+    "Achenar Jet Organisation": 0.161677,
+    "Achenar Empire Party": 0.158683,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.152847,
+    "Free Marlinists of Carinae": 0.101796
+   }
+  },
+  {
+   "read_at": "2026-11-01T21:11:05Z",
+   "shares": {
+    "Achenar Empire League": 0.268463,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Empire Party": 0.158683,
+    "Achenar Comms Co": 0.157842,
+    "Achenar Universal Incorporated": 0.151697,
+    "Free Marlinists of Carinae": 0.101796
+   }
+  },
+  {
+   "read_at": "2026-11-02T22:30:33Z",
+   "shares": {
+    "Achenar Empire League": 0.264471,
+    "Achenar Jet Organisation": 0.162675,
+    "Achenar Empire Party": 0.158683,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.153693,
+    "Free Marlinists of Carinae": 0.102897
+   }
+  },
+  {
+   "read_at": "2026-11-03T21:17:10Z",
+   "shares": {
+    "Achenar Empire League": 0.262475,
+    "Achenar Jet Organisation": 0.164671,
+    "Achenar Empire Party": 0.159681,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.154691,
+    "Free Marlinists of Carinae": 0.0998
+   }
+  },
+  {
+   "read_at": "2026-11-04T20:13:13Z",
+   "shares": {
+    "Achenar Empire League": 0.263473,
+    "Achenar Jet Organisation": 0.164671,
+    "Achenar Empire Party": 0.159681,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.155689,
+    "Free Marlinists of Carinae": 0.0998
+   }
+  },
+  {
+   "read_at": "2026-11-05T21:04:24Z",
+   "shares": {
+    "Achenar Empire League": 0.263473,
+    "Achenar Jet Organisation": 0.163673,
+    "Achenar Empire Party": 0.159681,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.155689,
+    "Free Marlinists of Carinae": 0.0998
+   }
+  },
+  {
+   "read_at": "2026-11-06T20:51:59Z",
+   "shares": {
+    "Achenar Empire League": 0.261477,
+    "Achenar Jet Organisation": 0.162675,
+    "Achenar Empire Party": 0.160679,
+    "Achenar Comms Co": 0.159681,
+    "Achenar Universal Incorporated": 0.156687,
+    "Free Marlinists of Carinae": 0.097804
+   }
+  },
+  {
+   "read_at": "2026-11-07T19:13:20Z",
+   "shares": {
+    "Achenar Empire League": 0.268195,
+    "Achenar Jet Organisation": 0.162675,
+    "Achenar Empire Party": 0.159521,
+    "Achenar Comms Co": 0.158524,
+    "Achenar Universal Incorporated": 0.154536,
+    "Free Marlinists of Carinae": 0.097804
+   }
+  },
+  {
+   "read_at": "2026-11-08T20:59:54Z",
+   "shares": {
+    "Achenar Empire League": 0.268463,
+    "Achenar Jet Organisation": 0.161515,
+    "Achenar Empire Party": 0.159681,
+    "Achenar Comms Co": 0.156687,
+    "Achenar Universal Incorporated": 0.154691,
+    "Free Marlinists of Carinae": 0.097707
+   }
+  },
+  {
+   "read_at": "2026-11-10T03:10:13Z",
+   "shares": {
+    "Achenar Empire League": 0.271,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Empire Party": 0.15984,
+    "Achenar Comms Co": 0.154845,
+    "Achenar Universal Incorporated": 0.153846,
+    "Free Marlinists of Carinae": 0.095904
+   }
+  },
+  {
+   "read_at": "2026-11-10T16:47:02Z",
+   "shares": {
+    "Achenar Empire League": 0.271,
+    "Achenar Jet Organisation": 0.163,
+    "Achenar Empire Party": 0.15984,
+    "Achenar Comms Co": 0.156,
+    "Achenar Universal Incorporated": 0.155,
+    "Free Marlinists of Carinae": 0.096
+   }
+  },
+  {
+   "read_at": "2026-11-11T22:47:24Z",
+   "shares": {
+    "Achenar Empire League": 0.270459,
+    "Achenar Jet Organisation": 0.163836,
+    "Achenar Empire Party": 0.158683,
+    "Achenar Comms Co": 0.157842,
+    "Achenar Universal Incorporated": 0.156843,
+    "Free Marlinists of Carinae": 0.092907
+   }
+  },
+  {
+   "read_at": "2026-11-13T03:12:24Z",
+   "shares": {
+    "Achenar Empire League": 0.268195,
+    "Achenar Jet Organisation": 0.164671,
+    "Achenar Empire Party": 0.15984,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.156687,
+    "Free Marlinists of Carinae": 0.091816
+   }
+  },
+  {
+   "read_at": "2026-11-13T21:13:56Z",
+   "shares": {
+    "Achenar Empire League": 0.268195,
+    "Achenar Jet Organisation": 0.165503,
+    "Achenar Empire Party": 0.159521,
+    "Achenar Comms Co": 0.158524,
+    "Achenar Universal Incorporated": 0.157527,
+    "Free Marlinists of Carinae": 0.090728
+   }
+  },
+  {
+   "read_at": "2026-11-14T21:50:47Z",
+   "shares": {
+    "Achenar Empire League": 0.268195,
+    "Achenar Jet Organisation": 0.163673,
+    "Achenar Empire Party": 0.158683,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.157685,
+    "Free Marlinists of Carinae": 0.090818
+   }
+  },
+  {
+   "read_at": "2026-11-15T17:26:58Z",
+   "shares": {
+    "Achenar Empire League": 0.267732,
+    "Achenar Jet Organisation": 0.163673,
+    "Achenar Empire Party": 0.15984,
+    "Achenar Comms Co": 0.158841,
+    "Achenar Universal Incorporated": 0.157685,
+    "Free Marlinists of Carinae": 0.091908
+   }
+  },
+  {
+   "read_at": "2026-11-16T17:13:56Z",
+   "shares": {
+    "Achenar Empire League": 0.268731,
+    "Achenar Jet Organisation": 0.163673,
+    "Achenar Empire Party": 0.160839,
+    "Achenar Comms Co": 0.158841,
+    "Achenar Universal Incorporated": 0.158841,
+    "Free Marlinists of Carinae": 0.090909
+   }
+  },
+  {
+   "read_at": "2026-11-17T20:48:47Z",
+   "shares": {
+    "Achenar Empire League": 0.263736,
+    "Achenar Empire Party": 0.164835,
+    "Achenar Jet Organisation": 0.163673,
+    "Achenar Universal Incorporated": 0.15984,
+    "Achenar Comms Co": 0.158841,
+    "Free Marlinists of Carinae": 0.092907
+   }
+  },
+  {
+   "read_at": "2026-11-19T00:15:42Z",
+   "shares": {
+    "Achenar Empire League": 0.260739,
+    "Achenar Empire Party": 0.164835,
+    "Achenar Jet Organisation": 0.162837,
+    "Achenar Universal Incorporated": 0.160839,
+    "Achenar Comms Co": 0.159681,
+    "Free Marlinists of Carinae": 0.091908
+   }
+  },
+  {
+   "read_at": "2026-11-19T22:22:42Z",
+   "shares": {
+    "Achenar Empire League": 0.255489,
+    "Achenar Empire Party": 0.165669,
+    "Achenar Jet Organisation": 0.164671,
+    "Achenar Universal Incorporated": 0.161677,
+    "Achenar Comms Co": 0.15984,
+    "Free Marlinists of Carinae": 0.092814
+   }
+  },
+  {
+   "read_at": "2026-11-20T20:55:24Z",
+   "shares": {
+    "Achenar Empire League": 0.253746,
+    "Achenar Empire Party": 0.167832,
+    "Achenar Jet Organisation": 0.164671,
+    "Achenar Universal Incorporated": 0.15984,
+    "Achenar Comms Co": 0.159681,
+    "Free Marlinists of Carinae": 0.093906
+   }
+  },
+  {
+   "read_at": "2026-11-21T17:30:07Z",
+   "shares": {
+    "Achenar Empire League": 0.256487,
+    "Achenar Empire Party": 0.166667,
+    "Achenar Jet Organisation": 0.164835,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.158683,
+    "Free Marlinists of Carinae": 0.09481
+   }
+  },
+  {
+   "read_at": "2026-11-22T17:32:23Z",
+   "shares": {
+    "Achenar Empire League": 0.256743,
+    "Achenar Empire Party": 0.164835,
+    "Achenar Jet Organisation": 0.162837,
+    "Achenar Comms Co": 0.15984,
+    "Achenar Universal Incorporated": 0.157842,
+    "Free Marlinists of Carinae": 0.097902
+   }
+  },
+  {
+   "read_at": "2026-11-23T20:04:11Z",
+   "shares": {
+    "Achenar Empire League": 0.256256,
+    "Achenar Empire Party": 0.165,
+    "Achenar Jet Organisation": 0.162,
+    "Achenar Comms Co": 0.159,
+    "Achenar Universal Incorporated": 0.157,
+    "Free Marlinists of Carinae": 0.097
+   }
+  },
+  {
+   "read_at": "2026-11-24T18:00:25Z",
+   "shares": {
+    "Achenar Empire League": 0.256256,
+    "Achenar Empire Party": 0.165165,
+    "Achenar Jet Organisation": 0.163163,
+    "Achenar Comms Co": 0.159159,
+    "Achenar Universal Incorporated": 0.158158,
+    "Free Marlinists of Carinae": 0.098098
+   }
+  },
+  {
+   "read_at": "2026-11-25T20:02:47Z",
+   "shares": {
+    "Achenar Empire League": 0.256513,
+    "Achenar Empire Party": 0.165165,
+    "Achenar Jet Organisation": 0.163163,
+    "Achenar Comms Co": 0.159319,
+    "Achenar Universal Incorporated": 0.157315,
+    "Free Marlinists of Carinae": 0.1002
+   }
+  },
+  {
+   "read_at": "2026-11-26T17:42:18Z",
+   "shares": {
+    "Achenar Empire League": 0.254509,
+    "Achenar Empire Party": 0.165331,
+    "Achenar Jet Organisation": 0.163327,
+    "Achenar Comms Co": 0.160321,
+    "Achenar Universal Incorporated": 0.156313,
+    "Free Marlinists of Carinae": 0.1002
+   }
+  },
+  {
+   "read_at": "2026-11-27T17:43:05Z",
+   "shares": {
+    "Achenar Empire League": 0.252252,
+    "Achenar Jet Organisation": 0.166166,
+    "Achenar Empire Party": 0.164164,
+    "Achenar Comms Co": 0.161161,
+    "Achenar Universal Incorporated": 0.153153,
+    "Free Marlinists of Carinae": 0.103103
+   }
+  },
+  {
+   "read_at": "2026-11-28T18:25:33Z",
+   "shares": {
+    "Achenar Empire League": 0.25,
+    "Achenar Jet Organisation": 0.166,
+    "Achenar Empire Party": 0.164,
+    "Achenar Comms Co": 0.162,
+    "Achenar Universal Incorporated": 0.154,
+    "Free Marlinists of Carinae": 0.104
+   }
+  },
+  {
+   "read_at": "2026-11-29T18:05:21Z",
+   "shares": {
+    "Achenar Empire League": 0.247752,
+    "Achenar Jet Organisation": 0.166,
+    "Achenar Empire Party": 0.162837,
+    "Achenar Comms Co": 0.161838,
+    "Achenar Universal Incorporated": 0.152847,
+    "Free Marlinists of Carinae": 0.108
+   }
+  },
+  {
+   "read_at": "2026-11-30T18:28:58Z",
+   "shares": {
+    "Achenar Empire League": 0.247752,
+    "Achenar Jet Organisation": 0.163836,
+    "Achenar Comms Co": 0.161,
+    "Achenar Empire Party": 0.160839,
+    "Achenar Universal Incorporated": 0.153,
+    "Free Marlinists of Carinae": 0.108
+   }
+  },
+  {
+   "read_at": "2026-12-01T20:54:58Z",
+   "shares": {
+    "Achenar Empire League": 0.255744,
+    "Achenar Jet Organisation": 0.163836,
+    "Achenar Empire Party": 0.160839,
+    "Achenar Comms Co": 0.15984,
+    "Achenar Universal Incorporated": 0.151,
+    "Free Marlinists of Carinae": 0.106893
+   }
+  },
+  {
+   "read_at": "2026-12-02T20:52:12Z",
+   "shares": {
+    "Achenar Empire League": 0.255744,
+    "Achenar Jet Organisation": 0.163836,
+    "Achenar Empire Party": 0.159,
+    "Achenar Comms Co": 0.158,
+    "Achenar Universal Incorporated": 0.152,
+    "Free Marlinists of Carinae": 0.105
+   }
+  },
+  {
+   "read_at": "2026-12-03T20:42:31Z",
+   "shares": {
+    "Achenar Empire League": 0.265,
+    "Achenar Jet Organisation": 0.162,
+    "Achenar Empire Party": 0.16,
+    "Achenar Comms Co": 0.157,
+    "Achenar Universal Incorporated": 0.151,
+    "Free Marlinists of Carinae": 0.104
+   }
+  },
+  {
+   "read_at": "2026-12-05T18:13:48Z",
+   "shares": {
+    "Achenar Empire League": 0.267,
+    "Achenar Jet Organisation": 0.181998,
+    "Achenar Comms Co": 0.157,
+    "Achenar Universal Incorporated": 0.153,
+    "Achenar Empire Party": 0.129575,
+    "Free Marlinists of Carinae": 0.099
+   }
+  },
+  {
+   "read_at": "2026-12-06T18:30:19Z",
+   "shares": {
+    "Achenar Empire League": 0.266,
+    "Achenar Jet Organisation": 0.163,
+    "Achenar Empire Party": 0.161,
+    "Achenar Comms Co": 0.158,
+    "Achenar Universal Incorporated": 0.152,
+    "Free Marlinists of Carinae": 0.0999
+   }
+  },
+  {
+   "read_at": "2026-12-07T19:36:24Z",
+   "shares": {
+    "Achenar Empire League": 0.267732,
+    "Achenar Jet Organisation": 0.162837,
+    "Achenar Empire Party": 0.161,
+    "Achenar Comms Co": 0.156843,
+    "Achenar Universal Incorporated": 0.150849,
+    "Free Marlinists of Carinae": 0.0999
+   }
+  },
+  {
+   "read_at": "2026-12-08T19:46:50Z",
+   "shares": {
+    "Achenar Empire League": 0.265734,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Empire Party": 0.161,
+    "Achenar Comms Co": 0.156843,
+    "Achenar Universal Incorporated": 0.151848,
+    "Free Marlinists of Carinae": 0.100899
+   }
+  },
+  {
+   "read_at": "2026-12-10T02:23:17Z",
+   "shares": {
+    "Achenar Empire League": 0.263736,
+    "Achenar Empire Party": 0.161838,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Comms Co": 0.156843,
+    "Achenar Universal Incorporated": 0.154845,
+    "Free Marlinists of Carinae": 0.100899
+   }
+  },
+  {
+   "read_at": "2026-12-10T21:14:31Z",
+   "shares": {
+    "Achenar Empire League": 0.25974,
+    "Achenar Empire Party": 0.161838,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Comms Co": 0.156843,
+    "Achenar Universal Incorporated": 0.155844,
+    "Free Marlinists of Carinae": 0.102897
+   }
+  },
+  {
+   "read_at": "2026-12-11T22:28:03Z",
+   "shares": {
+    "Achenar Empire League": 0.25974,
+    "Achenar Empire Party": 0.163836,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Comms Co": 0.156843,
+    "Achenar Universal Incorporated": 0.156843,
+    "Free Marlinists of Carinae": 0.102897
+   }
+  },
+  {
+   "read_at": "2026-12-12T19:11:51Z",
+   "shares": {
+    "Achenar Empire League": 0.260739,
+    "Achenar Empire Party": 0.162837,
+    "Achenar Jet Organisation": 0.161838,
+    "Achenar Comms Co": 0.157842,
+    "Achenar Universal Incorporated": 0.156843,
+    "Free Marlinists of Carinae": 0.0999
+   }
+  },
+  {
+   "read_at": "2026-12-13T21:57:46Z",
+   "shares": {
+    "Achenar Empire League": 0.260739,
+    "Achenar Empire Party": 0.161677,
+    "Achenar Jet Organisation": 0.160839,
+    "Achenar Comms Co": 0.158841,
+    "Achenar Universal Incorporated": 0.155689,
+    "Free Marlinists of Carinae": 0.098802
+   }
+  },
+  {
+   "read_at": "2026-12-14T20:20:57Z",
+   "shares": {
+    "Achenar Empire League": 0.264471,
+    "Achenar Empire Party": 0.161677,
+    "Achenar Jet Organisation": 0.161677,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.157685,
+    "Free Marlinists of Carinae": 0.098802
+   }
+  },
+  {
+   "read_at": "2026-12-16T03:21:44Z",
+   "shares": {
+    "Achenar Empire League": 0.261477,
+    "Achenar Jet Organisation": 0.162675,
+    "Achenar Empire Party": 0.160679,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.155689,
+    "Free Marlinists of Carinae": 0.0999
+   }
+  },
+  {
+   "read_at": "2026-12-17T02:02:28Z",
+   "shares": {
+    "Achenar Empire League": 0.261477,
+    "Achenar Empire Party": 0.160679,
+    "Achenar Jet Organisation": 0.160679,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.155689,
+    "Free Marlinists of Carinae": 0.0999
+   }
+  },
+  {
+   "read_at": "2026-12-17T18:30:22Z",
+   "shares": {
+    "Achenar Empire League": 0.265469,
+    "Achenar Jet Organisation": 0.161677,
+    "Achenar Empire Party": 0.160679,
+    "Achenar Comms Co": 0.157685,
+    "Achenar Universal Incorporated": 0.155689,
+    "Free Marlinists of Carinae": 0.096806
+   }
+  },
+  {
+   "read_at": "2026-12-18T17:45:32Z",
+   "shares": {
+    "Achenar Empire League": 0.270459,
+    "Achenar Empire Party": 0.160679,
+    "Achenar Jet Organisation": 0.159681,
+    "Achenar Comms Co": 0.158683,
+    "Achenar Universal Incorporated": 0.156687,
+    "Free Marlinists of Carinae": 0.095808
+   }
+  },
+  {
+   "read_at": "2026-12-19T23:33:42Z",
+   "shares": {
+    "Achenar Empire League": 0.275202,
+    "Achenar Empire Party": 0.160679,
+    "Achenar Jet Organisation": 0.159274,
+    "Achenar Comms Co": 0.159274,
+    "Achenar Universal Incorporated": 0.154691,
+    "Free Marlinists of Carinae": 0.093812
+   }
+  },
+  {
+   "read_at": "2026-12-20T21:48:44Z",
+   "shares": {
+    "Achenar Empire League": 0.275202,
+    "Achenar Empire Party": 0.164315,
+    "Achenar Comms Co": 0.159715,
+    "Achenar Jet Organisation": 0.159274,
+    "Achenar Universal Incorporated": 0.145161,
+    "Free Marlinists of Carinae": 0.096774
+   }
+  },
+  {
+   "read_at": "2026-12-21T17:27:11Z",
+   "shares": {
+    "Achenar Empire League": 0.280773,
+    "Achenar Empire Party": 0.163784,
+    "Achenar Jet Organisation": 0.160732,
+    "Achenar Comms Co": 0.159715,
+    "Achenar Universal Incorporated": 0.136317,
+    "Free Marlinists of Carinae": 0.098678
+   }
+  }
+ ],
+ "10477373803": [],
+ "1310721212": [
+  {
+   "read_at": "2026-10-29T01:47:25Z",
+   "shares": {
+    "Movement for Lien Coalition": 0.277336,
+    "Workers of Wintii Confederacy": 0.197813,
+    "Democrats of HR 5128": 0.177932,
+    "HR 5128 Advanced Organisation": 0.130219,
+    "Nationals of HR 5128": 0.084493,
+    "HR 5128 Inc": 0.068588,
+    "HR 5128 Posse": 0.063618
+   }
+  },
+  {
+   "read_at": "2026-11-14T14:10:45Z",
+   "shares": {
+    "Movement for Lien Coalition": 0.273088,
+    "Workers of Wintii Confederacy": 0.195631,
+    "Democrats of HR 5128": 0.181728,
+    "HR 5128 Advanced Organisation": 0.128103,
+    "Nationals of HR 5128": 0.084409,
+    "HR 5128 Inc": 0.06852,
+    "HR 5128 Posse": 0.06852
+   }
+  },
+  {
+   "read_at": "2026-11-21T02:54:47Z",
+   "shares": {
+    "Movement for Lien Coalition": 0.272095,
+    "Workers of Wintii Confederacy": 0.191658,
+    "Democrats of HR 5128": 0.191658,
+    "HR 5128 Advanced Organisation": 0.126117,
+    "Nationals of HR 5128": 0.084409,
+    "HR 5128 Inc": 0.06852,
+    "HR 5128 Posse": 0.06852
+   }
+  },
+  {
+   "read_at": "2026-12-03T15:17:29Z",
+   "shares": {
+    "Movement for Lien Coalition": 0.270109,
+    "Workers of Wintii Confederacy": 0.191658,
+    "Democrats of HR 5128": 0.191658,
+    "HR 5128 Advanced Organisation": 0.126117,
+    "Nationals of HR 5128": 0.084409,
+    "HR 5128 Inc": 0.06852,
+    "HR 5128 Posse": 0.06852
+   }
+  }
+ ],
+ "5605680316": [
+  {
+   "read_at": "2026-10-31T21:32:12Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.627976,
+    "Pi Pavonis Transport Corp.": 0.14881,
+    "League of Pi Pavonis Party": 0.084325,
+    "Wolfberg Domain": 0.063492,
+    "Z Team": 0.059524,
+    "Pi Pavonis Gold Cartel": 0.018868
+   }
+  },
+  {
+   "read_at": "2026-11-07T21:25:55Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.625,
+    "Pi Pavonis Transport Corp.": 0.147817,
+    "League of Pi Pavonis Party": 0.083333,
+    "Z Team": 0.065476,
+    "Wolfberg Domain": 0.0625,
+    "Pi Pavonis Gold Cartel": 0.015873
+   }
+  },
+  {
+   "read_at": "2026-11-08T08:11:02Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.603774,
+    "Pi Pavonis Transport Corp.": 0.143992,
+    "Wolfberg Domain": 0.093347,
+    "League of Pi Pavonis Party": 0.093347,
+    "Z Team": 0.050645,
+    "Pi Pavonis Gold Cartel": 0.014896
+   }
+  },
+  {
+   "read_at": "2026-11-22T07:00:26Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.658052,
+    "Pi Pavonis Transport Corp.": 0.127237,
+    "Wolfberg Domain": 0.083499,
+    "League of Pi Pavonis Party": 0.057654,
+    "Z Team": 0.05666,
+    "Pi Pavonis Gold Cartel": 0.016899
+   }
+  },
+  {
+   "read_at": "2026-11-24T20:39:26Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.691162,
+    "Pi Pavonis Transport Corp.": 0.133069,
+    "Wolfberg Domain": 0.087388,
+    "League of Pi Pavonis Party": 0.060576,
+    "Pi Pavonis Gold Cartel": 0.017875,
+    "Z Team": 0.00993
+   }
+  },
+  {
+   "read_at": "2026-11-25T17:54:04Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.708748,
+    "Pi Pavonis Transport Corp.": 0.125249,
+    "Wolfberg Domain": 0.082505,
+    "League of Pi Pavonis Party": 0.060576,
+    "Pi Pavonis Gold Cartel": 0.017875,
+    "Z Team": 0.00993
+   }
+  },
+  {
+   "read_at": "2026-11-28T16:50:01Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.715706,
+    "Pi Pavonis Transport Corp.": 0.124254,
+    "Wolfberg Domain": 0.076541,
+    "League of Pi Pavonis Party": 0.05666,
+    "Pi Pavonis Gold Cartel": 0.017875,
+    "Z Team": 0.00993
+   }
+  },
+  {
+   "read_at": "2026-11-29T15:33:02Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.718688,
+    "Pi Pavonis Transport Corp.": 0.12326,
+    "Wolfberg Domain": 0.075547,
+    "League of Pi Pavonis Party": 0.055666,
+    "Pi Pavonis Gold Cartel": 0.016899,
+    "Z Team": 0.00994
+   }
+  },
+  {
+   "read_at": "2026-12-04T21:52:02Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.710605,
+    "Pi Pavonis Transport Corp.": 0.124876,
+    "Wolfberg Domain": 0.072349,
+    "League of Pi Pavonis Party": 0.065411,
+    "Pi Pavonis Gold Cartel": 0.016848,
+    "Z Team": 0.009911
+   }
+  },
+  {
+   "read_at": "2026-12-21T17:58:06Z",
+   "shares": {
+    "Pi Pavonis Citizen Party": 0.622869,
+    "Wolfberg Domain": 0.126379,
+    "Pi Pavonis Transport Corp.": 0.124876,
+    "League of Pi Pavonis Party": 0.065411,
+    "Pi Pavonis Gold Cartel": 0.052156,
+    "Z Team": 0.028084
+   }
+  }
+ ],
+ "18494768308": [
+  {
+   "read_at": "2026-11-01T12:43:43Z",
+   "shares": {
+    "HIP 10570 Constitution Party": 0.383768,
+    "Koenpeiadal Energy Exchange": 0.200401,
+    "HIP 10570 Interstellar": 0.164329,
+    "HIP 9921 Prison Colony": 0.11022,
+    "Conservatives of Ibisanyan": 0.072144,
+    "New HIP 10570 Green Party": 0.059118,
+    "HIP 10570 Clan": 0.01001
+   }
+  },
+  {
+   "read_at": "2026-11-16T03:54:43Z",
+   "shares": {
+    "HIP 10570 Constitution Party": 0.336673,
+    "Koenpeiadal Energy Exchange": 0.248497,
+    "HIP 10570 Interstellar": 0.169339,
+    "HIP 9921 Prison Colony": 0.129259,
+    "Conservatives of Ibisanyan": 0.058116,
+    "New HIP 10570 Green Party": 0.048096,
+    "HIP 10570 Clan": 0.01002
+   }
+  },
+  {
+   "read_at": "2026-12-14T17:30:34Z",
+   "shares": {
+    "HIP 10570 Constitution Party": 0.315315,
+    "Koenpeiadal Energy Exchange": 0.233233,
+    "HIP 10570 Interstellar": 0.168168,
+    "HIP 9921 Prison Colony": 0.137137,
+    "Conservatives of Ibisanyan": 0.082082,
+    "New HIP 10570 Green Party": 0.054054,
+    "HIP 10570 Clan": 0.01002
+   }
+  }
+ ],
+ "3921146461": []
+}

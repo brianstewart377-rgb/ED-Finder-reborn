@@ -1,0 +1,37 @@
+{
+  "system_id64": "10510911867",
+  "population": 703497115,
+  "read_at": "2026-12-21T16:16:33Z",
+  "factions": [
+    {
+      "name": "Constitution Party of Daii",
+      "allegiance": "Empire",
+      "government": "Dictatorship",
+      "influence": 0.399408,
+      "controlling": false,
+      "active": ["War"],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "Mako Militia",
+      "allegiance": "Independent",
+      "government": "Anarchy",
+      "influence": 0.399408,
+      "controlling": true,
+      "active": ["War"],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "Noblemen of LHS 475",
+      "allegiance": "Empire",
+      "government": "Feudal",
+      "influence": 0.201183,
+      "controlling": false,
+      "active": [],
+      "coming": [],
+      "ending": []
+    }
+  ]
+}

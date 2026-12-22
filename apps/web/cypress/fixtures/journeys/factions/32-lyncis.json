@@ -1,0 +1,37 @@
+{
+  "system_id64": "182276082019",
+  "population": 65975162,
+  "read_at": "2026-12-21T13:20:22Z",
+  "factions": [
+    {
+      "name": "The Armory Coalition",
+      "allegiance": "Independent",
+      "government": "Corporate",
+      "influence": 0.482482,
+      "controlling": true,
+      "active": [],
+      "coming": [],
+      "ending": []
+    },
+    {
+      "name": "The Fatherhood",
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "influence": 0.444444,
+      "controlling": false,
+      "active": [],
+      "coming": ["Expansion"],
+      "ending": []
+    },
+    {
+      "name": "HIP 43296 Labour",
+      "allegiance": "Federation",
+      "government": "Democracy",
+      "influence": 0.073073,
+      "controlling": false,
+      "active": [],
+      "coming": [],
+      "ending": []
+    }
+  ]
+}
