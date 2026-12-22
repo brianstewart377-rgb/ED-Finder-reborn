@@ -64,14 +64,14 @@ def read(galaxy: Galaxy, radius_ly: float = 60, account: uuid.UUID = MINE) -> ta
     return on_the_database(galaxy, work)
 
 
-@pytest.mark.parametrize("radius_ly", [25, 60])
-def test_what_is_read_is_what_the_records_hold(galaxy, radius_ly):
+@pytest.mark.parametrize("radius_ly, planets", [(25, 3), (60, 47)])
+def test_what_is_read_is_what_the_records_hold(galaxy, radius_ly, planets):
     stored, expected = read(galaxy, radius_ly), real.found_near(STRATUM, radius_ly=radius_ly)
     assert list(stored.systems) == list(expected.systems)
     assert [one.name for one in stored.systems.values()] == [one.name for one in expected.systems.values()]
     for id64, system in expected.systems.items():
         assert stored.systems[id64].distance_ly == pytest.approx(system.distance_ly)
-    assert len(expected.planets) > 3
+    assert len(expected.planets) == planets
     assert list(stored.planets) == list(expected.planets)
     assert stored.neighbours == expected.neighbours
     assert (stored.systems_looked_at, stored.searched_ly) == (len(expected.systems), radius_ly)
