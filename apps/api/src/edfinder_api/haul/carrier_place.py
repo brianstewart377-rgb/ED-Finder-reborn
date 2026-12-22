@@ -216,15 +216,21 @@ class CarrierRow:
     jump_system_id64: Optional[int] = None
     jump_system_name: Optional[str] = None
     jump_leaves_at: Optional[datetime] = None
+    jump_told_at: Optional[datetime] = None
 
 
 def with_jump_still_to_come(row: CarrierRow) -> CarrierRow:
     """The row without its jump, when a line has placed the carrier since the
-    jump was to leave, or in the system it was to go to: then it was made, or
-    never will be."""
+    jump was to leave, or in the system it was to go to since the jump was
+    asked for: then it was made, or never will be. A carrier last seen there
+    before the jump was asked for has been somewhere else in between, and is
+    on its way back."""
     if row.jump_leaves_at is None:
         return row
-    if row.seen_at is not None and (row.seen_at >= row.jump_leaves_at or row.system_id64 == row.jump_system_id64):
+    asked_at = row.jump_told_at
+    if row.seen_at is not None and (
+            row.seen_at >= row.jump_leaves_at
+            or row.system_id64 == row.jump_system_id64 and (asked_at is None or row.seen_at >= asked_at)):
         return CarrierRow(row.carrier_id, row.callsign, row.journal_fid, row.system_id64, row.system_name, row.seen_at)
     return row
 
@@ -252,7 +258,7 @@ async def load(conn: Any, account_id: uuid.UUID, mine: Collection[str]) -> list[
     rows = await conn.fetch(
         """
         SELECT carrier_id, callsign, journal_fid, system_id64, system_name, system_seen_at,
-               jump_system_id64, jump_system_name, jump_leaves_at
+               jump_system_id64, jump_system_name, jump_leaves_at, jump_told_at
           FROM v3_private.haul_carrier
          WHERE owner_account_id = $1 AND callsign IS NOT NULL
            AND (journal_fid IS NULL OR journal_fid = ANY($2::text[]))

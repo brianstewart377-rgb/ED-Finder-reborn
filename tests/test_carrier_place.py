@@ -95,7 +95,7 @@ def row(**fields) -> carrier_place.CarrierRow:
     return carrier_place.CarrierRow(**{
         "carrier_id": CARRIER, "callsign": "AAA-000", "journal_fid": MY_FID, "system_id64": 7, "system_name": "Here",
         "seen_at": NOON, "jump_system_id64": 8, "jump_system_name": "There",
-        "jump_leaves_at": NOON + timedelta(minutes=15), **fields})
+        "jump_leaves_at": NOON + timedelta(minutes=15), "jump_told_at": NOON + timedelta(minutes=1), **fields})
 
 
 def test_a_jump_is_told_until_a_line_places_the_carrier_after_it():
@@ -107,6 +107,10 @@ def test_a_jump_is_told_until_a_line_places_the_carrier_after_it():
     for seen_at, system in ((15, 8), (20, 7), (14, 8)):
         after = jump(row(seen_at=NOON + timedelta(minutes=seen_at), system_id64=system))
         assert (after.jump_system_id64, after.jump_leaves_at, after.system_id64) == (None, None, system)
+    # A jump back to where it was last seen, from somewhere no line told of:
+    # being seen there before the jump was asked for does not make it made.
+    back = jump(row(system_id64=8, system_name="There"))
+    assert (back.jump_system_id64, back.seen_at) == (8, NOON)
     # Never seen anywhere yet: only the jump is known.
     assert jump(row(system_id64=None, seen_at=None)).jump_system_id64 == 8
 
@@ -318,6 +322,21 @@ def test_a_jump_asked_for_is_told_as_that_and_goes_when_called_off_or_made(datab
         *[(to, "2026-12-20T10:31:00Z", None)] * 3]
     assert found[3][0]["jump"] == {"system_id64": str(ASKED["SystemAddress"]), "system_name": to,
                                    "leaves_at": "2026-12-20T10:30:00Z"}
+
+
+@pytest.mark.db
+def test_a_jump_back_to_where_it_was_last_seen_is_told(database):  # noqa: F811
+    there = changed(LOCATED, "2026-12-20T10:00:00Z", StarSystem=ASKED["SystemName"],
+                    SystemAddress=ASKED["SystemAddress"])
+    # It has jumped away since, and no line of that reached the site.
+    back = changed(ASKED, "2026-12-20T12:00:00Z", DepartureTime="2026-12-20T12:15:00Z")
+
+    async def scenario(client, key):
+        await send(client, key, [stats("2026-12-20T09:00:00Z"), there, back])
+        return await mine(client)
+
+    to = "Shinrarta Dezhra"
+    assert told_of(session(database, scenario)) == (to, "2026-12-20T10:00:00Z", to)
 
 
 @pytest.mark.db
