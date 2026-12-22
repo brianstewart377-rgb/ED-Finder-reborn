@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { JournalBodyFirsts } from '$lib/api/client';
-import { firstsInWords, firstsMark, firstsOf } from './journal-firsts';
+import {
+  doneInWords,
+  doneMark,
+  firstsInWords,
+  firstsMark,
+  firstsOf,
+} from './journal-firsts';
 
 // As the API answers for the real scan in tests/fixtures/eddn_bodies (the
 // answer is checked there: tests/test_journal_fields.py). That line is from
@@ -12,9 +18,36 @@ const real: JournalBodyFirsts = {
   discovered: { state: 'already', scanned_at },
   mapped: { state: 'nobody_yet', scanned_at },
   walked: null,
+  done: { scanned: true, mapped: false, landed: false, sampled: [] },
 };
 const first = { state: 'first', scanned_at } as const;
 const already = { state: 'already', scanned_at } as const;
+
+describe('what you did at a body, by your own journals', () => {
+  const all = {
+    scanned: true,
+    mapped: true,
+    landed: true,
+    // Two species real scans name (tests/fixtures/eddn_bodies).
+    sampled: ['Ostrinum Brain Tree', 'Frutexa Fera'],
+  };
+
+  it('marks what was done, and never says what was not', () => {
+    expect(doneMark(real.done)).toBe('You: scanned');
+    expect(doneMark(all)).toBe('You: scanned, mapped, landed on, sampled');
+    expect(
+      doneMark({ scanned: false, mapped: false, landed: false, sampled: [] }),
+    ).toBeNull();
+  });
+
+  it('names the species in full', () => {
+    expect(doneInWords(all)).toEqual([
+      'You scanned, mapped and landed on it.',
+      'Samples finished: Ostrinum Brain Tree and Frutexa Fera.',
+    ]);
+    expect(doneInWords({ ...all, sampled: [] })).toHaveLength(1);
+  });
+});
 
 describe('who was first, by your own journals', () => {
   it('finds the body by the game’s number, or by its full name without one', () => {

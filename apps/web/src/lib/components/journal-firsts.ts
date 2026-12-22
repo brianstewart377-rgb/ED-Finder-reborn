@@ -1,5 +1,10 @@
-// What the member's own journals say of who was at a body first, in words.
-import type { JournalBodyFact, JournalBodyFirsts } from '$lib/api/client';
+// What the member's own journals say of a body, in words: what they did there,
+// and who was there first.
+import type {
+  JournalBodyDone,
+  JournalBodyFact,
+  JournalBodyFirsts,
+} from '$lib/api/client';
 
 export const NOT_IN_JOURNALS = 'Not in the journals you have uploaded';
 
@@ -39,6 +44,18 @@ export function firstsMark(firsts: JournalBodyFirsts): string | null {
   return parts.length ? parts.join(' · ') : null;
 }
 
+/** What the member did there: `Scanned, mapped`. Null when the journals show
+ *  none of it, which is never written as a "no". */
+export function doneMark(done: JournalBodyDone): string | null {
+  const words = [
+    done.scanned && 'scanned',
+    done.mapped && 'mapped',
+    done.landed && 'landed on',
+    done.sampled.length > 0 && 'sampled',
+  ].filter((word) => word !== false);
+  return words.length ? `You: ${words.join(', ')}` : null;
+}
+
 const day = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -51,7 +68,22 @@ const inARow = (words: string[]): string =>
     ? words.join('')
     : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
-/** The same in full, for the chosen body, with the day of the scan that says
+/** What the member did there in full, for the chosen body. */
+export function doneInWords(done: JournalBodyDone): string[] {
+  const words = [
+    done.scanned && 'scanned',
+    done.mapped && 'mapped',
+    done.landed && 'landed on',
+  ].filter((word) => word !== false);
+  return [
+    ...(words.length ? [`You ${inARow(words)} it.`] : []),
+    ...(done.sampled.length
+      ? [`Samples finished: ${inARow(done.sampled)}.`]
+      : []),
+  ];
+}
+
+/** Who was first in full, for the chosen body, with the day of the scan that says
  *  so. What a scan does not say is never read as "no". */
 export function firstsInWords(
   firsts: JournalBodyFirsts,
