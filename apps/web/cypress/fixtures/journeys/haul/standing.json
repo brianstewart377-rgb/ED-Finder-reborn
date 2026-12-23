@@ -10,6 +10,7 @@
       "place": "orbital",
       "kind": null,
       "body": null,
+      "likely": [],
       "distance_ls": null,
       "first": true,
       "asked": {
@@ -45,6 +46,7 @@
       "place": "surface",
       "kind": null,
       "body": null,
+      "likely": [],
       "distance_ls": null,
       "first": false,
       "asked": {
@@ -81,6 +83,10 @@
       "place": "orbital",
       "kind": null,
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 4",
+        "Praea Euq WV-W b2-2"
+      ],
       "distance_ls": 35.158813,
       "first": false,
       "asked": {
@@ -114,7 +120,8 @@
       "finished": true,
       "place": "surface",
       "kind": null,
-      "body": null,
+      "body": "Praea Euq WV-W b2-2 4",
+      "likely": [],
       "distance_ls": null,
       "first": false,
       "asked": {
@@ -152,6 +159,15 @@
       "place": "orbital",
       "kind": null,
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 10 a",
+        "Praea Euq WV-W b2-2 10 b",
+        "Praea Euq WV-W b2-2 10 c",
+        "Praea Euq WV-W b2-2 10",
+        "Praea Euq WV-W b2-2 10 d",
+        "Praea Euq WV-W b2-2 10 f",
+        "Praea Euq WV-W b2-2 10 e"
+      ],
       "distance_ls": 824.347892,
       "first": false,
       "asked": {
@@ -185,6 +201,15 @@
       "place": "orbital",
       "kind": null,
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 14 d",
+        "Praea Euq WV-W b2-2 14 c a",
+        "Praea Euq WV-W b2-2 14 c",
+        "Praea Euq WV-W b2-2 14 e",
+        "Praea Euq WV-W b2-2 14 b",
+        "Praea Euq WV-W b2-2 14 a",
+        "Praea Euq WV-W b2-2 14"
+      ],
       "distance_ls": 2026.43913,
       "first": false,
       "asked": {
@@ -218,6 +243,10 @@
       "place": "orbital",
       "kind": "coriolis_starport",
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 8",
+        "Praea Euq WV-W b2-2 7"
+      ],
       "distance_ls": 110.745537,
       "first": false,
       "asked": {},
@@ -239,10 +268,13 @@
       "place": null,
       "kind": null,
       "body": "Praea Euq WV-W b2-2 10 a",
+      "likely": [],
       "distance_ls": null,
       "first": false,
       "asked": {},
-      "economies": ["Extraction"],
+      "economies": [
+        "Extraction"
+      ],
       "large_pads": null,
       "finished_at": null
     },
@@ -254,10 +286,19 @@
       "place": "orbital",
       "kind": "dodec_starport",
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 5",
+        "Praea Euq WV-W b2-2 6"
+      ],
       "distance_ls": 60.660948,
       "first": false,
       "asked": {},
-      "economies": ["Agriculture", "Tourism", "Extraction", "Military"],
+      "economies": [
+        "Agriculture",
+        "Tourism",
+        "Extraction",
+        "Military"
+      ],
       "large_pads": null,
       "finished_at": null
     },
@@ -269,10 +310,13 @@
       "place": "surface",
       "kind": "settlement",
       "body": "Praea Euq WV-W b2-2 3",
+      "likely": [],
       "distance_ls": 20.119233,
       "first": false,
       "asked": {},
-      "economies": ["Industrial"],
+      "economies": [
+        "Industrial"
+      ],
       "large_pads": null,
       "finished_at": null
     },
@@ -284,10 +328,13 @@
       "place": "surface",
       "kind": "planetary_construction_depot",
       "body": "Praea Euq WV-W b2-2 2",
+      "likely": [],
       "distance_ls": 10.922435,
       "first": false,
       "asked": {},
-      "economies": ["Industrial"],
+      "economies": [
+        "Industrial"
+      ],
       "large_pads": null,
       "finished_at": null
     },
@@ -299,10 +346,13 @@
       "place": "surface",
       "kind": "planetary_construction_depot",
       "body": "Praea Euq WV-W b2-2 2",
+      "likely": [],
       "distance_ls": 10.922434,
       "first": false,
       "asked": {},
-      "economies": ["Industrial"],
+      "economies": [
+        "Industrial"
+      ],
       "large_pads": null,
       "finished_at": null
     },
@@ -314,6 +364,15 @@
       "place": "orbital",
       "kind": null,
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 10 d",
+        "Praea Euq WV-W b2-2 10",
+        "Praea Euq WV-W b2-2 10 f",
+        "Praea Euq WV-W b2-2 10 c",
+        "Praea Euq WV-W b2-2 10 e",
+        "Praea Euq WV-W b2-2 10 b",
+        "Praea Euq WV-W b2-2 10 a"
+      ],
       "distance_ls": 822.0369919999999,
       "first": false,
       "asked": {
@@ -348,6 +407,10 @@
       "place": "orbital",
       "kind": null,
       "body": null,
+      "likely": [
+        "Praea Euq WV-W b2-2 3",
+        "Praea Euq WV-W b2-2"
+      ],
       "distance_ls": 20.518696,
       "first": false,
       "asked": {

@@ -190,7 +190,8 @@ def in_order(found: Sequence[Build]) -> list[Build]:
     return sorted([*dated, *building], key=lambda one: not one.first)
 
 
-async def load(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_schema: Optional[str]) -> Optional[list[Build]]:
+async def load(conn: Any, account_id: uuid.UUID, system_id64: int,
+               galaxy_schema: Optional[str]) -> Optional[list[Build]]:
     """What stands there, or None where the system is not the member's own."""
     readings = [row for row in await builds.newest_readings(conn, account_id, galaxy_schema)
                 if row["system_id64"] == system_id64 and not row["failed"]]
@@ -239,8 +240,15 @@ async def say_where(conn: Any, account_id: uuid.UUID, system_id64: int, galaxy_s
             which_body.journeys_of(conn, account_id, system_id64, ground), JOURNALS_SECONDS)
     except TimeoutError:
         journeys = which_body.Journeys()
+    find_each(found, spans, journeys, everywhere)
+
+
+def find_each(found: Sequence[Build], spans: Mapping[int, Sequence[tuple[float, float]]],
+              journeys: which_body.Journeys, everywhere: Sequence[which_body.Place]) -> None:
     names = Counter(plain(one.name) for one in found)
-    for one in open_ones:
+    for one in found:
+        if one.body is not None:
+            continue
         numbers = _numbers(one)
         seen = [span for number in numbers for span in
                 (*spans.get(number, ()), *([journeys.distances[number]] if number in journeys.distances else ()))]

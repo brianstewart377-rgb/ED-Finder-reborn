@@ -26,6 +26,7 @@ from fastapi import FastAPI
 import httpx
 import pytest
 
+from tests.helpers.system_bodies import rows_of
 from tests.test_haul_page import database, the_apis_own_pool  # noqa: F401
 from tests.test_haul_sellers import record_of
 from tests.test_plugin_events import MINE, SITE_SYSTEM, THEIRS, events_database  # noqa: F401
@@ -35,7 +36,7 @@ from edfinder_api import ports_seen  # noqa: E402
 from edfinder_api.auth import AuthenticatedUser  # noqa: E402
 from edfinder_api.config import limiter  # noqa: E402
 from edfinder_api.deps import get_pool  # noqa: E402
-from edfinder_api.haul import what_stands  # noqa: E402
+from edfinder_api.haul import what_stands, which_body  # noqa: E402
 from edfinder_api.haul.what_stands import together  # noqa: E402
 from edfinder_api.routers import haul_standing as route  # noqa: E402
 
@@ -92,7 +93,14 @@ def the_story() -> dict:
         at[one["id"]] = body
         if one.get("distanceToArrival") is not None:
             distances[one["id"]] = one["distanceToArrival"]
-    return route.standing_said(COLONY, together(sites, ports, at, distances)).model_dump(mode="json")
+    found = together(sites, ports, at, distances)
+    # One evening's journal goes to the planet of the research hub and to no other.
+    hub, evening = next(one["market_id"] for one in sites if one["site_name"].endswith("Site 10")), MINE
+    journeys = which_body.Journeys({hub: [which_body.Session(evening, "Journal.2026-04-01T190000.01.log", BEGAN)]},
+                                   planets={evening: frozenset({bodies[steps[10]["body_ref"]]["name"]})})
+    what_stands.find_each(found, {number: [(far, far)] for number, far in distances.items()}, journeys,
+                          which_body.places(rows_of(record)))
+    return route.standing_said(COLONY, found).model_dump(mode="json")
 
 
 def test_the_webs_story_is_what_the_site_answers():
