@@ -297,6 +297,8 @@ describe('What a member does on the Map page', () => {
       const id = '00000000-0000-4000-8000-000000000059';
       cy.fixture('journeys/exobiology-near-eta-carinae.json').then((found) => {
         const { places, start } = found;
+        // Where the station is, by the galaxy data.
+        places['2957217181161'] = { x: 6497.40625, y: -638.625, z: 5278.8125 };
         const systems = found.stops
           .slice(0, 8)
           .map(({ system }: { system: { id64: string; name: string } }) => ({
@@ -414,7 +416,8 @@ describe('What a member does on the Map page', () => {
       cy.get('[data-planned-stop]')
         .should('have.length', 9)
         .last()
-        .should('contain.text', 'Sell samples at The Pipework');
+        .should('contain.text', 'Sell samples at The Pipework')
+        .and('contain.text', 'jumps');
       cy.get('[data-planned-ends]').should('be.checked');
       cy.get('[data-planned-send]').click();
       cy.get('[data-planned-edmc]').should(

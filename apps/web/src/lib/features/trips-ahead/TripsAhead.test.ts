@@ -326,7 +326,7 @@ describe('one trip', () => {
     );
     const from = screen.getByLabelText('From');
     expect(from).toHaveValue('here');
-    expect(from).toHaveTextContent('Where you are: Eta Carinae');
+    expect(from).toHaveTextContent('Eta Carinae (where you are)');
     expect(rows()[0]).toHaveTextContent('2 jumps');
     // A longer range, kept with the one of the Exobiology page.
     const before = Number(/(\d+) jump/u.exec(whole())![1]);
@@ -405,7 +405,7 @@ describe('one trip', () => {
       ],
     } as unknown as Awaited<ReturnType<typeof api.autocompleteSystems>>);
     await theTrip();
-    const box = screen.getByLabelText('System name');
+    const box = screen.getByLabelText('Add a system');
     const choose = async () => {
       await fireEvent.input(box, { target: { value: 'NGC' } });
       await fireEvent.click(await suggested());
@@ -433,6 +433,11 @@ describe('one trip', () => {
     expect(said()).toContain(`It ends at ${SELL.name} in ${SELL.system.name}`);
     expect(rows()[6]).toHaveTextContent(`Sell samples at ${SELL.name}`);
     expect(screen.getByLabelText('The last one stays last')).toBeChecked();
+    // The site here does not know where that is, and it is not counted as Sol.
+    await waitFor(() => expect(rows()[6]).toHaveTextContent('No known place'));
+    expect(log().querySelector('[data-planned-lost]')).toHaveTextContent(
+      '1 system with no known place: not counted.',
+    );
   });
 
   it('says it when another device changed it, and shows that one', async () => {

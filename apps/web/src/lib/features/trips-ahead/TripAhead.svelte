@@ -122,7 +122,7 @@
       ? [
           {
             value: 'here',
-            text: `Where you are: ${seen.data.system.name}`,
+            text: `${seen.data.system.name} (where you are)`,
             at: seen.data.place,
           },
         ]
@@ -132,7 +132,7 @@
         ? [
             {
               value: one.carrier_id,
-              text: `Carrier ${one.callsign}: ${one.system_name ?? one.system_id64}`,
+              text: `${one.system_name ?? one.system_id64} (carrier ${one.callsign})`,
               at: one.place,
             },
           ]
@@ -166,7 +166,9 @@
       ]),
     ),
   );
-  const lost = $derived(stops.length - done - ahead.length);
+  const lost = $derived(
+    planned.keeping(trip.trip_id) ? 0 : stops.length - done - ahead.length,
+  );
 
   onMount(() => {
     if (!named) nameBox?.select();
@@ -329,7 +331,12 @@
   </Field>
 
   <div class="add">
-    <SystemSearchBox bind:query={typed} onchoose={add} onemptied={() => {}} />
+    <SystemSearchBox
+      bind:query={typed}
+      label="Add a system"
+      onchoose={add}
+      onemptied={() => {}}
+    />
   </div>
 
   {#if stops.length}
@@ -405,6 +412,34 @@
   {/if}
 
   {#if stops.length}
+    {#if route.ready}
+      <div class="edmc" data-planned-edmc>
+        {#if inEdmc}
+          <p>
+            {#if done === stops.length}In EDMC: all done.
+            {:else}In EDMC: stop {done + 1} of {stops.length} is next.{/if}
+          </p>
+          <RouteKeys {route} />
+        {:else}
+          <Key
+            kind="main"
+            disabled={route.busy}
+            onclick={() =>
+              void route.send(toRoute(stops), { kind: 'trip', done })}
+            data-planned-send
+            >{changedSince ? 'Send the changes to EDMC' : 'Send to EDMC'}</Key
+          >
+          <small
+            >{changedSince
+              ? 'You changed it since you sent it.'
+              : (placeOf(route.now) ??
+                'One system at a time, with a key to copy its name.')}</small
+          >
+          {#if route.problem}<p role="alert">{route.problem}</p>{/if}
+        {/if}
+      </div>
+    {/if}
+
     <ol bind:this={list} class="stops">
       {#each stops as stop, at (stop.system_id64)}
         {@const leg = legs.get(stop.system_id64)}
@@ -423,7 +458,10 @@
                   aria-current={stop.system_id64 === picked
                     ? 'true'
                     : undefined}
-                  onclick={() => onpick(stop.system_id64)}>{stop.system}</button
+                  onclick={() => onpick(stop.system_id64)}
+                  >{#each stop.system.split(' ') as part, i (i)}{i
+                      ? ' '
+                      : ''}<span>{part}</span>{/each}</button
                 >
               {:else}<span>{stop.system}</span>{/if}<CopyText
                 text={stop.system}
@@ -435,7 +473,9 @@
               {:else}
                 {#if at === done && (inEdmc || changedSince)}<Badge>Next</Badge
                   >{/if}
-                {#if !known}Nobody knows where it is
+                {#if !known}{planned.keeping(trip.trip_id)
+                    ? ''
+                    : 'No known place'}
                 {:else if leg}
                   {lightYears(leg.ly)}{range === null
                     ? ''
@@ -490,34 +530,6 @@
         >{looking ? 'Looking…' : 'End where I can sell samples'}</Key
       >
     </div>
-
-    {#if route.ready}
-      <div class="edmc" data-planned-edmc>
-        {#if inEdmc}
-          <p>
-            {#if done === stops.length}In EDMC: all done.
-            {:else}In EDMC: stop {done + 1} of {stops.length} is next.{/if}
-          </p>
-          <RouteKeys {route} />
-        {:else}
-          <Key
-            kind="main"
-            disabled={route.busy}
-            onclick={() =>
-              void route.send(toRoute(stops), { kind: 'trip', done })}
-            data-planned-send
-            >{changedSince ? 'Send the changes to EDMC' : 'Send to EDMC'}</Key
-          >
-          <small
-            >{changedSince
-              ? 'You changed it since you sent it.'
-              : (placeOf(route.now) ??
-                'One system at a time, in EDMC and over the game.')}</small
-          >
-          {#if route.problem}<p role="alert">{route.problem}</p>{/if}
-        {/if}
-      </div>
-    {/if}
   {/if}
 
   {#if logging}
@@ -678,6 +690,10 @@
     text-align: left;
     cursor: pointer;
   }
+  /* Each part of a long name stays whole when it breaks over two lines. */
+  .name > button span {
+    white-space: nowrap;
+  }
   .name > button:first-child:hover {
     color: var(--neon-hi);
   }
@@ -725,8 +741,9 @@
     display: grid;
     justify-items: start;
     gap: 0.5rem;
-    padding-top: 0.8rem;
-    border-top: 1px solid var(--line);
+    padding: 0.8rem 0;
+    border: solid var(--line);
+    border-width: 1px 0;
   }
   small {
     color: var(--text-muted);

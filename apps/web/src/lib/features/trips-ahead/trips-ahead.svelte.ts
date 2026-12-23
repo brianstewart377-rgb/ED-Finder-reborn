@@ -236,6 +236,9 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     get problem() {
       return problem;
     },
+    /** Whether a change to it is on its way: what the site adds to it (where a
+     *  system is) is not here yet. */
+    keeping: (id: string): boolean => waiting.includes(id),
     /** Whether trying again may help. */
     get unsaved() {
       return unsaved;
