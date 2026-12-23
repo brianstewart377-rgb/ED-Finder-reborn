@@ -493,7 +493,7 @@ of thing:
 | Command | What it does |
 |---|---|
 | `check` | Says what a backup would do and whether there is room. Changes nothing. |
-| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`), what the EDDN listener has gathered (`v3_observe`, in a file of its own) and the machine's settings files that hold no password or key. It began as a few megabytes and a minute, and grows with what the listener gathers. |
+| `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`), what the EDDN listener has gathered (`v3_observe`, in a file of its own), the history of the factions in members' systems (`v3_state.faction_reading`, in another) and the machine's settings files that hold no password or key. It began as a few megabytes and a minute, and grows with what the listener gathers. |
 | `full` | Backs up the whole database in one file. The galaxy could be built again from Spansh's files, but that takes days; this brings it back in hours. Tens of gigabytes and a few hours. |
 | `status` | Lists the backups that are there, and says if the newest is older than it should be. |
 | `again` | Starts the full backup if none has come to its end since Sunday, 07:00 UTC. A timer runs it on the other mornings. |

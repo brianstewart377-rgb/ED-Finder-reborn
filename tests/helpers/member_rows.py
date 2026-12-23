@@ -1,6 +1,6 @@
 """Rows of the real shape in every table the small backup takes: two members
-with a journal each, plans, notes, trips, carriers, claims and keys, and what
-the listener has gathered.
+with a journal each, plans, notes, trips, carriers, claims and keys, what the
+listener has gathered, and a history of factions.
 
 The members, their commanders and what they call things are made up; the systems
 and the plan are real ones. The journals go in through the site's own code, so
@@ -174,6 +174,9 @@ ROWS: list[tuple[str, str, tuple]] = [
       TWO, SOL, UUID(int=0xCA), WHEN)),
     ("v3_private.faction_watch",
      "INSERT INTO v3_private.faction_watch (owner_account_id, system_id64, since) VALUES (%s, %s, %s)", (TWO, ACHENAR, WHEN)),
+    ("v3_state.faction_reading",
+     "INSERT INTO v3_state.faction_reading (system_id64, read_at, faction_name, influence, is_controlling) "
+     "VALUES (%s, %s, 'Mother Gaia', 0.42, true), (%s, %s, 'Sol Workers'' Party', 0.17, false)", (SOL, WHEN, SOL, WHEN)),
     ("v3_observe.station_sighting",
      "INSERT INTO v3_observe.station_sighting (source, market_id, system_id64, station_name, economies, services, "
      "state_sha256, source_record_ts, observed_at) VALUES ('eddn', 128016640, %s, 'Abraham Lincoln', "
@@ -247,6 +250,8 @@ def a_few_days_later(conninfo: str) -> None:
                 ("DELETE FROM v3_private.system_note WHERE owner_account_id = %s", (TWO,)),
                 ("INSERT INTO v3_private.system_note (owner_account_id, system_id64, bookmarked, note, changed_at) "
                  "VALUES (%s, %s, true, '', %s)", (THREE, ACHENAR, LATER)),
+                ("INSERT INTO v3_state.faction_reading (system_id64, read_at, faction_name, influence, is_controlling) "
+                 "VALUES (%s, %s, 'Mother Gaia', 0.45, true)", (SOL, LATER)),
                 ("INSERT INTO v3_observe.body_flag_sighting (system_id64, body_id, mapped, source_record_ts, observed_at) "
                  "VALUES (%s, 3, true, %s, %s)", (SOL, LATER, LATER))):
             assert connection.execute(statement, values).rowcount == 1, statement

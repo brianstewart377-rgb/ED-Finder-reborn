@@ -345,10 +345,18 @@ def check_fingerprints(folder: Path) -> bool:
 
 
 def dumps_in(folder: Path) -> List[Path]:
-    found = [folder / name for name in ("users.dump", "sightings.dump") if (folder / name).is_file()]
+    found = [folder / name for name in ("users.dump", "sightings.dump", "history.dump") if (folder / name).is_file()]
     if folder / "users.dump" not in found:
         raise BackupError("%s holds no users.dump, so it is no small backup" % folder)
     return found
+
+
+def whole_parts(tables: Sequence[str]) -> List[str]:
+    """The parts of the database (schemas) a small backup holds all of. The one
+    or two tables in it from a part that is made again every night (the history of
+    factions, in v3_state) do not make that part one of them."""
+    parts = {table.split(".")[0].strip('"') for table in tables}
+    return sorted(part for part in parts if not MADE_AGAIN.match(part))
 
 
 def rows_in(server: Settings, folder: Path) -> Dict[str, int]:
@@ -375,7 +383,7 @@ def rows_there(server: Settings, tables: Sequence[str]) -> Dict[str, Optional[in
 def members_script(server: Settings, folder: Path, rows: Dict[str, int]) -> Iterator[bytes]:
     """Everything the database is told, from BEGIN to COMMIT."""
     tables = sorted(rows)
-    schemas = sorted({table.split(".")[0].strip('"') for table in tables})
+    schemas = whole_parts(tables)
     yield (b"BEGIN;\nSET LOCAL lock_timeout = '10s';\nSET LOCAL statement_timeout = 0;\n")
     records = folder / "records.gz"
     if records.is_file():
@@ -415,7 +423,7 @@ def bring_members(server: Settings, folder: Path, tell_him: Callable[[str], None
         raise BackupError("this database has no %s, which the backup has. Apply the newest migrations first. "
                           "Nothing was changed" % ", ".join(missing))
     said = tell(server, members_script(server, folder, rows))
-    schemas = sorted({table.split(".")[0].strip('"') for table in rows})
+    schemas = whole_parts(sorted(rows))
     since = [name for name in backup.query(
         server, "SELECT quote_ident(schemaname) || '.' || quote_ident(tablename) FROM pg_tables WHERE schemaname IN (%s) "
         "ORDER BY 1" % ", ".join("'%s'" % schema for schema in schemas)).splitlines()
