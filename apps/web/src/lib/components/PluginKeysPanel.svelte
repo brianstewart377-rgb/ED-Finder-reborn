@@ -3,6 +3,7 @@
   // shown once, straight after it is made; the site keeps only a scrambled
   // copy, so it can never show it again.
   import { onDestroy } from 'svelte';
+  import { asset } from '$app/paths';
   import { ApiError } from '@ed-finder/api-client/core';
   import {
     cancelPluginKey,
@@ -160,6 +161,21 @@
       as you play, and you need not upload them. All of these are off until you
       tick them.
     </p>
+    <figure class="plugin-tracker">
+      <img
+        src={asset('/assets/plugin-tracker.webp')}
+        alt="The tracker at a market: a build's name and how far along it is, what to buy here, and the goods still needed with what is in the ship and on the carrier."
+        width="383"
+        height="412"
+        loading="lazy"
+      />
+      <figcaption>
+        <strong>The tracker.</strong> A small window that stays on top of the game
+        while you haul: what your builds still need, what is in your ship and on your
+        carrier, and what to load now. Press Show tracker in EDMC's window. It needs
+        plugin 0.9.0 or newer, and the game in Borderless.
+      </figcaption>
+    </figure>
     <!-- eslint-disable svelte/no-navigation-without-resolve -- the API's download, not a page of the app -->
     <p>
       <a
@@ -294,6 +310,29 @@
     cursor: pointer;
   }
   /* The steps, in order, each with its number on a plate of its own. */
+  .plugin-tracker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem 1.2rem;
+    align-items: center;
+    margin: 0.9rem 0 1.1rem;
+  }
+  .plugin-tracker img {
+    width: min(18rem, 100%);
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .plugin-tracker figcaption {
+    flex: 1 1 16rem;
+    max-width: 34rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+  .plugin-tracker strong {
+    color: var(--text);
+  }
   .plugin-steps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));

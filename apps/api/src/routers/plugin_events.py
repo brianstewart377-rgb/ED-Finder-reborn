@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
-from edfinder_api.haul import frontier_link, keys, readings
+from edfinder_api.haul import frontier_link, keys, readings, tracker
 from edfinder_api.journal.commanders import FID_PATTERN, verified_commanders
 
 router = APIRouter(prefix="/api/v1/plugin", tags=["plugin"])
@@ -97,6 +97,8 @@ async def send_plugin_events(
             if not FID_PATTERN.fullmatch(batch.fid) or batch.fid not in linked:
                 raise HTTPException(403, NOT_LINKED)
             outcome = await readings.take(conn, account, batch.events, batch.docked, batch.fid)
+        if outcome.kept:
+            tracker.changed(account)
         await _carrier_activity(conn, account, batch)
     return PluginReceipt(
         received=outcome.received, kept=outcome.kept, repeated=outcome.repeated,

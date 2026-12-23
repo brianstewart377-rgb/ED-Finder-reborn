@@ -1672,7 +1672,12 @@ def test_the_download_holds_the_plugin_its_licence_and_its_guide():
     assert answer.media_type == "application/zip"
     assert answer.headers["content-disposition"] == 'attachment; filename="EDFinder-plugin-%s.zip"' % plugin.VERSION
     with zipfile.ZipFile(io.BytesIO(answer.body)) as archive:
-        assert archive.namelist() == ["EDFinder/load.py", "EDFinder/LICENSE", "EDFinder/README.md"]
+        assert archive.namelist() == [
+            "EDFinder/load.py", "EDFinder/tracker.py", "EDFinder/LICENSE", "EDFinder/README.md"]
+        # Every file of code there is, so that none is left behind on the site.
+        assert {name for name in archive.namelist() if name.endswith(".py")} == {
+            "EDFinder/%s" % file.name for file in PLUGIN.parent.glob("*.py")}
+        assert archive.read("EDFinder/tracker.py") == (PLUGIN.parent / "tracker.py").read_bytes()
         assert archive.read("EDFinder/load.py") == PLUGIN.read_bytes()
         assert archive.read("EDFinder/LICENSE").startswith(b"MIT License")
 
