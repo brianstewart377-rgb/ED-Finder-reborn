@@ -364,20 +364,31 @@ describe('What a member does on the Plan page', () => {
           { ...named('Test Port 1'), distance_ls: 910.2 },
           { ...named('Test Site 6'), body: 'LP 634-1 1 a' },
           { ...named('Test Site 13'), distance_ls: 1319.6 },
+          {
+            ...named('Test Site 9'),
+            distance_ls: 2445.1,
+            likely: ['LP 634-1 3'],
+          },
         ];
         aMemberOpensThePlan(() => [inThisSystem(build)], undefined, standing);
         cy.get('[data-testid=plan-standing]')
           .should('be.visible')
           .and('contain.text', 'Your colony already stands here')
-          .and('contain.text', '2 finished builds and 1 being built.');
+          .and('contain.text', '3 finished builds and 1 being built.');
         cy.injectAxe();
         cy.checkA11y();
         cy.get('[data-testid=plan-standing-open]').click();
         cy.get('[data-testid=plan-panel-standing]')
           .should('be.visible')
           .within(() => {
-            // The game has said everything about the refinery.
-            cy.contains('summary', 'One is known');
+            // The game has said everything about the refinery, and only one
+            // body ever is as far away as the finished security station.
+            cy.contains('summary', '2 are known').click();
+            cy.contains('li', 'Test Site 9')
+              .should('contain.text', 'Likely')
+              .find('select')
+              .find('option:selected')
+              .should('contain.text', '3, 2,446 ls');
             cy.contains('h3', '2 need a word from you');
             // How far it is from the star says which bodies are likely.
             cy.get('[aria-label="Test Port 1"]').within(() => {
@@ -386,14 +397,19 @@ describe('What a member does on the Plan page', () => {
                 .first()
                 .should('have.attr', 'label', 'About as far from the star')
                 .and('contain.text', '1, 911 ls');
-              cy.get('select').select(PLANET_1);
+              cy.get('[data-standing-tick]').check();
             });
+            // Both are ticked, and their body is said once.
+            cy.get('[aria-label="Test Site 13"] [data-standing-tick]').check();
+            cy.contains('2 ticked: they are on');
+            cy.get('[data-testid=plan-standing-together]').select(PLANET_1);
+            cy.contains('2 are on body 1 now.');
             cy.get('[aria-label="Test Site 13"]')
               .contains('Leave it out for now')
               .click();
             cy.get('[data-testid=plan-standing-put]').should(
               'contain.text',
-              'Put 2 builds in the plan',
+              'Put 3 builds in the plan',
             );
           });
         cy.checkA11y();
@@ -403,9 +419,9 @@ describe('What a member does on the Plan page', () => {
         cy.get('[data-testid=plan-panel-standing]').should('not.be.visible');
         cy.get('[data-testid=plan-standing-done]').should(
           'contain.text',
-          '2 builds from the game are in the plan.',
+          '3 builds from the game are in the plan.',
         );
-        cy.get('[data-plan-tile]').should('have.length', 2);
+        cy.get('[data-plan-tile]').should('have.length', 3);
         cy.get(`[data-plan-body="${PLANET_1}"] [data-plan-tile]`).should(
           'contain.text',
           'Test Port 1',
