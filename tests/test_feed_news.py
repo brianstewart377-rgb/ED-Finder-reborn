@@ -24,6 +24,7 @@ import pytest
 
 from edfinder_api import can_claim, feed_news
 from edfinder_api.can_claim import ClaimState
+from edfinder_api.haul import builds
 from tests.helpers.finder_seed import _prepared, plan_nodes
 from tests.test_can_claim import ask, asked_for, IN_REACH, real_database, WREGOE  # noqa: F401
 from tests.test_haul_page import (  # noqa: F401
@@ -145,8 +146,7 @@ def test_a_mission_ships_number_says_nothing_and_a_missing_table_costs_nothing(r
 @pytest.mark.db
 def test_a_build_somebody_else_docked_at_finished_says_so_until_the_members_own_game_does(database):  # noqa: F811
     site, (depot, _) = the_site(), depot_lists()
-    number, name = site["MarketID"], site["StationName"].partition(": ")[2] or site["StationName"]
-    system = site["SystemAddress"]
+    number, system, name = site["id"], site["system_id64"], builds.shown_site(site["name"], None)[0]
     looked = datetime(2025, 4, 11, 10, 0, tzinfo=timezone.utc)
 
     async def scenario(client, key):
@@ -154,7 +154,7 @@ def test_a_build_somebody_else_docked_at_finished_says_so_until_the_members_own_
                                  on_the_site(depot, site, "2025-04-11T10:00:00Z")])
         answers = [(await all_sites(client)).json()]
         # The site again, a port of another name, and the port before the member looked: no news.
-        seen(database, number, system, site["StationName"], "SpaceConstructionDepot", looked + HOUR)
+        seen(database, number, system, site["name"], "SpaceConstructionDepot", looked + HOUR)
         seen(database, 4400000007, system, "Test Elsewhere", "Outpost", looked + HOUR)
         seen(database, number, system, name, "Outpost", looked - HOUR)
         answers.append((await all_sites(client)).json())
@@ -205,4 +205,5 @@ def test_a_busy_system_costs_a_few_rows_and_both_go_by_the_index(database):  # n
                 on_it = [one for one in found if one.get("Relation Name") == "station_sighting"]
                 assert {one.get("Index Name") for one in on_it} == {"station_sighting_system_idx"}, on_it
                 read = sum((one["Actual Rows"] + one.get("Rows Removed by Filter", 0)) * one["Actual Loops"] for one in on_it)
-                assert read <= most, (mode, read)
+                # PostgreSQL gives the rows of each round as a rounded average.
+                assert read <= most + 2, (mode, read)
