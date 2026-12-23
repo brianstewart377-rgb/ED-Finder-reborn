@@ -27,7 +27,7 @@ import type { EconomySystemResponse } from '$lib/api/generated/types.gen';
 const ANSWERS = resolve(process.cwd(), 'cypress/fixtures/journeys');
 
 export const SOL: DistanceAnchor = { id64: SOL_ID64, name: 'Sol' };
-// Colonia, 22,000 LY from Sol: the systems around it are less explored, so
+// Colonia, 22,000 ly from Sol: the systems around it are less explored, so
 // an answer there has a system only some of whose bodies are known.
 export const COLONIA: DistanceAnchor = {
   id64: parseId64('3238296097059'),

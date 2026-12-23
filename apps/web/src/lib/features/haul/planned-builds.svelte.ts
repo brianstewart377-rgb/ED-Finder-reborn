@@ -292,11 +292,20 @@ export function createPlannedBuilds(page: {
     get askedName(): string | null {
       return known ?? identity.data?.name ?? null;
     },
-    /** Whether the member has finished sites in a system. */
-    finishedIn: (system: string): boolean =>
-      sitesIn(sites.data?.sites ?? [], system).some(
-        (site) => site.state === 'complete',
-      ),
+    /** Whether the member has finished builds in a system, by the game or by
+     * their plan: an old colony's sites were read by nobody. */
+    finishedIn(system: string): boolean {
+      const project = findPlannerProject(plans, system);
+      return (
+        sitesIn(sites.data?.sites ?? [], system).some(
+          (site) => site.state === 'complete',
+        ) ||
+        (!!project &&
+          recordToPlanner(project).sites.some(
+            (step) => step.status === 'complete',
+          ))
+      );
+    },
   };
 }
 

@@ -261,7 +261,7 @@ export function leaders(
     lead(
       `Nearest to ${near}`,
       (system) => system.distance ?? null,
-      (value) => `${value.toFixed(1)} LY`,
+      (value) => `${value.toFixed(1)} ly`,
       'least',
     );
   lead(

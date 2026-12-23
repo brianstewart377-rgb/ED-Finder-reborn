@@ -5,6 +5,7 @@
   // chosen. A name is typed, never picked from a list: the site gives nobody a
   // list of its members.
   import { Users } from '@lucide/svelte';
+  import { tick } from 'svelte';
   import {
     shareHaulBuild,
     stopSharingHaulBuild,
@@ -28,10 +29,12 @@
     onchanged: () => void | Promise<void>;
   } = $props();
 
+  // An arrow key chooses the next one at once, so the way to naming members
+  // does not lead past all of them.
   const CHOICES = [
     ['nobody', 'Nobody else'],
-    ['all', 'All members'],
     ['named', 'Members I name'],
+    ['all', 'All members'],
   ] as const;
 
   let open = $state(false);
@@ -75,7 +78,7 @@
   };
 
   async function choose(next: 'nobody' | 'all' | 'named'): Promise<void> {
-    if (next === who) return;
+    if (busy || next === who) return;
     if (next === 'all') {
       if (
         await change(
@@ -92,6 +95,15 @@
     naming = next === 'named';
   }
 
+  let nameBox = $state<HTMLInputElement>();
+  /** The button that was pressed is gone or switched off: the focus goes to
+   * the name's box, unless the member has gone on to something else. */
+  function toTheName(): void {
+    const at = document.activeElement;
+    if (at === null || at === document.body || at.matches(':disabled'))
+      nameBox?.focus();
+  }
+
   async function add(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const name = typed.trim();
@@ -103,6 +115,7 @@
       if (typed.trim() === name) typed = '';
       return next;
     }, `${name} can see it now.`);
+    toTheName();
   }
 
   async function remove(name: string): Promise<void> {
@@ -111,8 +124,10 @@
         () => shareHaulBuild(marketId, { remove: name }),
         `${name} cannot see it any more.`,
       )
-    )
+    ) {
       naming = true;
+      void tick().then(toTheName);
+    }
   }
 </script>
 
@@ -139,7 +154,10 @@
       docked there.
     </p>
     <p>Not your carrier, your ship, your other builds or where you are.</p>
-    <fieldset disabled={busy}>
+    <!-- Not switched off while the site answers: that would drop the focus,
+         and the next Tab would leave the panel. A second press meanwhile does
+         nothing. -->
+    <fieldset aria-busy={busy}>
       <legend>Who can see it</legend>
       {#each CHOICES as [value, words] (value)}
         <!-- Set again after a press that did not go through, so that the dot
@@ -190,6 +208,7 @@
             maxlength="128"
             autocomplete="off"
             bind:value={typed}
+            bind:this={nameBox}
             data-testid="haul-share-name"
           />
         </label>

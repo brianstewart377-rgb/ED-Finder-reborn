@@ -217,11 +217,11 @@ describe("Compare with Find by economy: each system's economies side by side", (
       modern('2', { distance: 2.5 }),
     ];
     expect(metric(entries, 'Distance from Sol')?.cells).toEqual([
-      { display: '0.00 LY', csvValue: 0, best: true },
-      { display: '2.50 LY', csvValue: 2.5, best: false },
+      { display: '0.00 ly', csvValue: 0, best: true },
+      { display: '2.50 ly', csvValue: 2.5, best: false },
     ]);
     expect(compareCsv(entries, {})).toContain(
-      '"Distance from Sol LY","0","2.5"',
+      '"Distance from Sol ly","0","2.5"',
     );
     const legacyZero = [...entries, entry('3', { distance: 0 })];
     expect(metric(legacyZero, 'Distance from Sol')).toBeUndefined();
@@ -285,7 +285,7 @@ describe("Compare with Find by economy: each system's economies side by side", (
     ];
     expect(
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.display),
-    ).toEqual(['Unknown', 'Unknown', '-1.00 LY', '0.00 LY']);
+    ).toEqual(['Unknown', 'Unknown', '-1.00 ly', '0.00 ly']);
     expect(
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.best),
     ).toEqual([false, false, true, false]);

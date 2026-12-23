@@ -163,8 +163,16 @@ describe('sharing a build of your own', () => {
     expect(screen.getByTestId('haul-share-nobody')).toBeChecked();
     expect(api.shareHaulBuild).not.toHaveBeenCalled();
 
+    // The names come before everyone: an arrow key chooses the next at once.
+    expect(
+      within(panel)
+        .getAllByRole('radio')
+        .map((one) => (one as HTMLInputElement).value),
+    ).toEqual(['nobody', 'named', 'all']);
     const sharing: HaulSharing = { everyone: true, names: [] };
     vi.mocked(api.shareHaulBuild).mockImplementation(async () => {
+      // Not switched off meanwhile, which would drop the keyboard's focus.
+      expect(screen.getByTestId('haul-share-all')).toBeEnabled();
       vi.mocked(api.getHaul).mockResolvedValue(
         answerOf([{ ...mine, sharing }], []),
       );
@@ -237,8 +245,13 @@ describe('sharing a build of your own', () => {
     });
     // Not until the page has asked again.
     await waitFor(() => expect(remove).toBeEnabled());
+    remove.focus();
     await fireEvent.click(remove);
     await screen.findByTestId('haul-share-none-named');
+    // Its button is gone, and the focus is still in the panel.
+    await waitFor(() =>
+      expect(screen.getByTestId('haul-share-name')).toHaveFocus(),
+    );
     expect(api.shareHaulBuild).toHaveBeenLastCalledWith(mine.market_id, {
       remove: FRIEND,
     });

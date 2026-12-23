@@ -300,12 +300,12 @@ describe('comparison panel', () => {
     const exportCsv = captureCsv();
     render(CompareTestHost);
     const distanceRow = metricRow(/Distance from Sol/);
-    expect(within(distanceRow).getByText('0.00 LY')).toBeInTheDocument();
+    expect(within(distanceRow).getByText('0.00 ly')).toBeInTheDocument();
     expect(within(distanceRow).getAllByRole('cell')[0]).toHaveTextContent(
-      '0.00 LY Best value',
+      '0.00 ly Best value',
     );
     expect(within(distanceRow).getAllByText('Best value')).toHaveLength(1);
-    expect(await exportCsv()).toContain('"Distance from Sol LY","0","20"');
+    expect(await exportCsv()).toContain('"Distance from Sol ly","0","20"');
   });
 
   it.each([

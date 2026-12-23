@@ -52,7 +52,7 @@ function boundedNear(value: unknown): Id64 | null {
 }
 
 /**
- * The API caps an anchored search that carries body filters at 500 LY
+ * The API caps an anchored search that carries body filters at 500 ly
  * (`LOCAL_SEARCH_FILTERED_ANCHORED_RADIUS_CAP_LY`); only the unfiltered
  * nearest-first path may use the wider radii. The URL keeps the chosen radius
  * so it resumes when the filters are cleared.
@@ -61,7 +61,7 @@ export const FILTERED_SEARCH_RADIUS_CAP_LY: SearchRadius = 500;
 
 /**
  * A picked colony type narrows the nearest-first search the same way body
- * filters do, so the API gives it the same 500 LY cap.
+ * filters do, so the API gives it the same 500 ly cap.
  */
 export function effectiveSearchRadius(
   radius: SearchRadius,

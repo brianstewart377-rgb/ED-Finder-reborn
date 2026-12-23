@@ -711,6 +711,10 @@
     chosen = startOn(groups.find((group) => group.key === key));
   }
 
+  /** What a system with nothing being built says of itself. */
+  const noneIn = (key: string): string =>
+    planned.finishedIn(key) ? 'Nothing being built now' : 'No builds yet';
+
   /** What a system opens on: the builds being counted, or where there is none
    * yet, the next one planned there. */
   function startOn(group: HaulGroup | undefined | null): number | 'all' {
@@ -1056,7 +1060,7 @@
                 {/if}
               </p>
             {/if}
-            {#if chosenBuild && !chosenShared && answer.sharing_ready}
+            {#if chosenBuild && !chosenShared && !isPlanned(chosenBuild) && answer.sharing_ready}
               {#key chosenBuild.market_id}
                 <div class="haul-sharing">
                   <ShareBuild
@@ -1128,7 +1132,7 @@
                      has to open each one to find a tick. -->
                 <option value={group.key} selected={group.key === active?.key}
                   >{group.name}{group.builds.length === 0
-                    ? ', no builds yet'
+                    ? `, ${noneIn(group.key).toLowerCase()}`
                     : ''}{on > 0 ? ` (${on} counted)` : ''}</option
                 >
               {/each}
@@ -1190,7 +1194,7 @@
                   <span
                     ><strong>{group.name}</strong><CopyText
                       text={group.name}
-                    /><small>No builds yet</small></span
+                    /><small>{noneIn(group.key)}</small></span
                   >
                 </p>
               {:else}
@@ -1220,9 +1224,10 @@
                     data-testid={`haul-count-system-${group.key}`}
                   />
                   <span class="sr-only"
-                    >Count all {group.builds.length === 1
-                      ? '1 build'
-                      : `${group.builds.length} builds`} in {group.name} in the total</span
+                    >Count {group.builds.length === 1
+                      ? 'the 1 build'
+                      : `all ${group.builds.length} builds`} in {group.name} in the
+                    total</span
                   >
                 </label>
               {/if}

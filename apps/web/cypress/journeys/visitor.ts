@@ -157,7 +157,7 @@ describe('What a visitor does', () => {
         'Tourism',
       ]);
     });
-    cy.contains('a', 'Or open Find without a reference system').click();
+    cy.contains('a', 'Or open Find without a system').click();
     cy.location('pathname').should('eq', '/find');
     cy.location('search').should('eq', '?by=economy');
     cy.contains('h1', 'Find a system to build in').should('be.visible');
@@ -505,7 +505,7 @@ describe('What a visitor does', () => {
     // The list is 20,000 systems deep, and the page says so: these are not
     // "the best in the galaxy".
     cy.contains(
-      'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
     );
     cy.contains('Showing 1 to 10 of 1,000+, the first 1,000 listed');
     cy.get('[data-system-result]').should('have.length', 10);
@@ -637,12 +637,12 @@ describe('What a visitor does', () => {
     cy.wait('@economy');
 
     cy.contains('h1', 'Refinery near Sol').should('be.visible');
-    cy.contains('Within 250 LY of Sol · strongest Refinery body first');
+    cy.contains('Within 250 ly of Sol · strongest Refinery body first');
     cy.get('[data-system-result]').should('have.length', 10);
     cy.get('[data-system-result]')
       .eq(0)
       .should('contain.text', 'Col 285 Sector GD-F b26-1')
-      .and('contain.text', '222.38 LY');
+      .and('contain.text', '222.38 ly');
     cy.get('[data-system-result]')
       .eq(2)
       .should('contain.text', 'Col 285 Sector OC-V d2-86');
@@ -656,7 +656,7 @@ describe('What a visitor does', () => {
     cy.contains('button', 'Purest').click();
     cy.wait('@economy');
     cy.contains(
-      'Within 250 LY of Sol · Refinery ports with the fewest third economies first',
+      'Within 250 ly of Sol · Refinery ports with the fewest third economies first',
     );
     cy.location('search').should('include', 'order=purest');
     cy.contains('button', 'Purest').should('have.attr', 'aria-pressed', 'true');
@@ -791,7 +791,7 @@ describe('What a visitor does', () => {
 
     cy.contains('h1', 'Industrial + Refinery near Sol').should('be.visible');
     cy.contains(
-      'Within 250 LY of Sol · best body for Industrial + Refinery first',
+      'Within 250 ly of Sol · best body for Industrial + Refinery first',
     );
     cy.location('search').should('include', 'economy=Industrial+Refinery');
     // A pair has one order of its own.

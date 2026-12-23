@@ -44,7 +44,7 @@ function renderCombobox(
   props: { invalid?: boolean; describedBy?: string } = {},
 ) {
   render(ReferenceSystemComboboxTestHost, { client, ...props });
-  return screen.getByRole('combobox', { name: 'Reference system' });
+  return screen.getByRole('combobox', { name: 'System name' });
 }
 
 async function showSuggestions(input: HTMLElement) {

@@ -11,7 +11,7 @@
   let {
     selected = $bindable<AutocompleteSystem | null>(null),
     inputId = 'home-reference-system',
-    label = 'Reference system',
+    label = 'System name',
     invalid = false,
     describedBy,
   }: {

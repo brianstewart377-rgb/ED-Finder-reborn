@@ -1181,15 +1181,15 @@ describe('Explore shareable body search', () => {
     renderEnabled(`near=${anchor.id64}`, { anchor });
     await screen.findByRole('heading', { name: FIRST });
 
-    // Find looks no further than 250 LY from a system, nearest first.
-    const scope = 'Within 250 LY of Achenar · nearest first';
+    // Find looks no further than 250 ly from a system, nearest first.
+    const scope = 'Within 250 ly of Achenar · nearest first';
     expect(document.getElementById('results-scope')).toHaveTextContent(scope);
     const list = screen.getByRole('list', { name: 'System results' });
     expect(list).toHaveAttribute('aria-describedby', 'results-scope');
     expect(list).toHaveAccessibleDescription(scope);
     // Each line gives its distance; the scope above says how far was searched.
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-      '12.50 LY',
+      '12.50 ly',
     );
     expect(list).not.toHaveTextContent('within');
     const radius = screen.getByRole('combobox', { name: 'Within' });
@@ -1203,11 +1203,11 @@ describe('Explore shareable body search', () => {
           label: option.textContent,
         })),
     ).toEqual([
-      { value: '100', label: '100 LY' },
-      { value: '250', label: '250 LY' },
-      { value: '500', label: '500 LY' },
-      { value: '1000', label: '1,000 LY' },
-      { value: '2000', label: '2,000 LY' },
+      { value: '100', label: '100 ly' },
+      { value: '250', label: '250 ly' },
+      { value: '500', label: '500 ly' },
+      { value: '1000', label: '1,000 ly' },
+      { value: '2000', label: '2,000 ly' },
     ]);
     expect(
       within(radius)
@@ -1218,14 +1218,14 @@ describe('Explore shareable body search', () => {
     expect(screen.queryByText(/How far to look/u)).toBeNull();
     await fireEvent.mouseEnter(screen.getByRole('button', { name: 'Within' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'How far to look from the system you chose: up to 250 LY. With none chosen, Find looks everywhere in reach.',
+      'How far to look from the system you chose: up to 250 ly. With none chosen, Find looks everywhere in reach.',
     );
   });
 
   it('describes the scope across the band and disables radius without an anchor', async () => {
     renderEnabled('page_size=1');
     await screen.findByRole('heading', { name: FIRST });
-    const scope = `Up to 250 LY from inhabited space · the ${RECORDED_BAND.economy.lists!.depth.toLocaleString('en-US')} systems with the most ground slots`;
+    const scope = `Up to 250 ly from inhabited space · the ${RECORDED_BAND.economy.lists!.depth.toLocaleString('en-US')} systems with the most ground slots`;
     expect(document.getElementById('results-scope')).toHaveTextContent(scope);
     expect(
       screen.getByRole('list', { name: 'System results' }),
@@ -1266,7 +1266,7 @@ describe('Explore shareable body search', () => {
       from: 0,
     });
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 100 LY of Anchor A · nearest first',
+      'Within 100 ly of Anchor A · nearest first',
     );
 
     const reloadQuery = mockedPage.url.search.slice(1);
@@ -1280,7 +1280,7 @@ describe('Explore shareable body search', () => {
     expect(mockedGoto).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('100');
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 100 LY of Anchor A · nearest first',
+      'Within 100 ly of Anchor A · nearest first',
     );
     expect(vi.mocked(api.findByEconomy).mock.lastCall?.[0].radius_ly).toBe(100);
   });
@@ -1335,7 +1335,7 @@ describe('Explore shareable body search', () => {
   });
 
   it('keeps the lines of the shown answer while the next radius is loading', async () => {
-    // Each recorded system is given a distance of 12.5 LY here (across the
+    // Each recorded system is given a distance of 12.5 ly here (across the
     // band the live site gave none), to see how a line writes a distance.
     const response = {
       ...finderPage(0, 50),
@@ -1358,7 +1358,7 @@ describe('Explore shareable body search', () => {
     // A line gives the system's distance only: no line claims a radius,
     // so none can claim the next one before its answer arrives.
     expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent(
-      '12.50 LY',
+      '12.50 ly',
     );
     expect(list).not.toHaveTextContent('within');
 
@@ -1367,11 +1367,11 @@ describe('Explore shareable body search', () => {
     });
     await waitFor(() => expect(api.findByEconomy).toHaveBeenCalledTimes(2));
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 100 LY of Anchor A · nearest first',
+      'Within 100 ly of Anchor A · nearest first',
     );
     const retained = screen.getByRole('list', { name: 'System results' });
     expect(within(retained).getAllByRole('listitem')[0]).toHaveTextContent(
-      '12.50 LY',
+      '12.50 ly',
     );
     expect(retained).not.toHaveTextContent('within');
 
@@ -1381,7 +1381,7 @@ describe('Explore shareable body search', () => {
       within(
         await screen.findByRole('list', { name: 'System results' }),
       ).getAllByRole('listitem')[0],
-    ).toHaveTextContent('12.50 LY');
+    ).toHaveTextContent('12.50 ly');
   });
 
   it('clears an invalid radius with the existing notice and searches at the default radius once', async () => {
@@ -1393,10 +1393,10 @@ describe('Explore shareable body search', () => {
     expect(mockedPage.url.searchParams.has('radius')).toBe(false);
     expect(mockedPage.url.searchParams.get('near')).toBe(anchorA.id64);
     expect(mockedPage.url.searchParams.get('bodies')).toBe('elw_count:1-');
-    // The default radius, 500 LY, is more than Find looks from a system.
+    // The default radius, 500 ly, is more than Find looks from a system.
     expect(screen.getByRole('combobox', { name: 'Within' })).toHaveValue('250');
     expect(document.getElementById('results-scope')).toHaveTextContent(
-      'Within 250 LY of Anchor A · nearest first',
+      'Within 250 ly of Anchor A · nearest first',
     );
     expect(mockedGoto).toHaveBeenCalledTimes(1);
     expect(mockedGoto.mock.calls[0][1].replaceState).toBe(true);
