@@ -9,10 +9,9 @@ in routers/ and helpers/.
 
 Endpoint surface (see individual router docstrings for detail):
 
-  routers/meta.py       health, status, local/status, metrics
+  routers/meta.py       health and metrics
   routers/auth.py       Frontier sign-in and sessions; a new account needs an invite
   routers/members.py    the owner's page: invites, and who the members are
-  routers/profile.py    settings kept in step between one person's browsers
   routers/watchlist.py  each browser's watchlist, kept under its own key
   routers/search.py     the system-name search (autocomplete)
   routers/find_economy.py  Find by economy
@@ -25,17 +24,16 @@ Endpoint surface (see individual router docstrings for detail):
 """
 import asyncio
 import os
-import pathlib as _pl
 import time
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
 import asyncpg
 import sentry_sdk
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse as _FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from slowapi.errors import RateLimitExceeded
 
 # Shared config, state, deps
@@ -62,7 +60,6 @@ from edfinder_api.routers.auth import (
 from edfinder_api.routers.map import router as map_router
 from edfinder_api.routers.members import router as members_router
 from edfinder_api.routers.meta import router as meta_router
-from edfinder_api.routers.profile import router as profile_router
 from edfinder_api.routers.search import router as search_router
 from edfinder_api.routers.find_economy import router as find_economy_router
 from edfinder_api.routers.watchlist import router as watchlist_router
@@ -101,11 +98,8 @@ _carrier_reader_task: Optional[asyncio.Task] = None
 async def init_connection(conn: asyncpg.Connection) -> None:
     """Per-connection initialiser.
 
-    Audit fix (2026-05-08, AUDIT_REPORT.md §Phase 6): without this
-    codec, asyncpg returns JSONB columns as strings, which made
-    /api/profile/sync round-trip a stringified JSON instead of the
-    original dict. Registering the codec at pool-init time fixes
-    every JSONB read across the app.
+    Without this codec asyncpg gives a JSONB column back as text. Set here,
+    it holds for every JSONB column the app reads or writes.
 
     What PostgreSQL itself is told is in connection_settings, below.
     """
@@ -266,7 +260,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(',') if o.strip()],
     allow_methods=['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allow_headers=['Content-Type', 'X-Admin-Token', 'Authorization'],
+    allow_headers=['Content-Type', 'Authorization'],
     allow_credentials=True,
 )
 # Answers are not packed here: the web server in front does it (apps/web/nginx),
@@ -300,8 +294,10 @@ async def metrics_middleware(request: Request, call_next: Any) -> Response:
 # ---------------------------------------------------------------------------
 # Exception handlers (RFC 7807 Problem Details)
 # ---------------------------------------------------------------------------
-@app.exception_handler(HTTPException)
-async def problem_details_handler(request: Request, exc: HTTPException):
+# Starlette's own error, so that an address or a method that no router has
+# is answered in the same shape. FastAPI's HTTPException is one of these.
+@app.exception_handler(StarletteHTTPException)
+async def problem_details_handler(request: Request, exc: StarletteHTTPException):
     # The browser itself is at a sign-in's addresses: it gets a page, not this.
     if is_sign_in_address(request):
         return sign_in_page(request, why_of(exc))
@@ -345,9 +341,8 @@ async def generic_error_handler(request: Request, exc: Exception):
 # ---------------------------------------------------------------------------
 # Router mounts
 #
-# Order matters only for the SPA fallback at the bottom: API routes must
-# match before `/{full_path:path}` swallows them. The /s/<id64> share
-# router is mounted first so its ~^/s/[0-9]+$ pattern beats the SPA.
+# The pages themselves are nginx's (apps/web): an address that no router
+# below answers gets a plain 404 in JSON.
 # ---------------------------------------------------------------------------
 app.include_router(share_router)
 app.include_router(auth_router)
@@ -355,7 +350,6 @@ app.include_router(frontier_callback_compat_router)
 app.include_router(members_router)
 app.include_router(meta_router)
 app.include_router(watchlist_router)
-app.include_router(profile_router)
 app.include_router(search_router)
 app.include_router(find_economy_router)
 app.include_router(map_router)
@@ -382,79 +376,6 @@ app.include_router(system_notes_router)
 app.include_router(colony_plans_router)
 app.include_router(factions_router)
 app.include_router(can_claim_router)
-
-
-# ---------------------------------------------------------------------------
-# SPA fallback + static files
-#
-# In Docker the production bundle is baked at /app/frontend/ (next to
-# apps/api/src/), which is what `__file__.parent.parent / 'frontend'`
-# resolves to. In a local dev clone the equivalent location is
-# `frontend/dist/` (post-`yarn build`). Try both, in that order, so
-# `python -m uvicorn main:app` works directly from the repo root without
-# rebuilding the image.
-# ---------------------------------------------------------------------------
-def _resolve_frontend_dir() -> _pl.Path:
-    here       = _pl.Path(__file__).resolve().parent.parent
-    candidates = [
-        here.parent / 'frontend',                    # Docker baked layout
-        here.parent.parent.parent / 'frontend' / 'dist',  # local dev
-    ]
-    for c in candidates:
-        if c.is_dir():
-            return c
-    # No bundle on disk yet — fall back to the Docker location so the
-    # 404 path still works; static-mount block below skips when missing.
-    return candidates[0]
-
-
-_FRONTEND_DIR = _resolve_frontend_dir()
-
-# Mount static assets directory before registering the catch-all so that
-# /static/<file> is served by StaticFiles (which includes its own safe path
-# resolution).
-if _FRONTEND_DIR.is_dir():
-    app.mount('/static', StaticFiles(directory=str(_FRONTEND_DIR)), name='static')
-
-
-_FRONTEND_REAL = _FRONTEND_DIR.resolve()
-
-
-def _safe_frontend_path(raw: str) -> Optional[_pl.Path]:
-    """Resolve a user-supplied path relative to the frontend dir, rejecting
-    anything that escapes via '..' or symlinks."""
-    if not raw:
-        return None
-    try:
-        candidate = (_FRONTEND_DIR / raw).resolve()
-    except (OSError, RuntimeError):
-        return None
-    # Must be inside the frontend directory (or equal to it).
-    if candidate != _FRONTEND_REAL and _FRONTEND_REAL not in candidate.parents:
-        return None
-    return candidate
-
-
-@app.get('/{full_path:path}', include_in_schema=False)
-async def spa_fallback(full_path: str):
-    # API paths should have been matched already; if someone requests
-    # /api/<unknown> return 404 JSON instead of serving index.html.
-    if full_path.startswith('api/'):
-        raise HTTPException(404, f'API endpoint {full_path} not found')
-
-    # No frontend bundle present (e.g. local dev before `yarn build`):
-    # short-circuit with a 404 instead of FileResponse'ing a missing file.
-    if not _FRONTEND_DIR.is_dir():
-        raise HTTPException(
-            404,
-            'Frontend bundle not built. Run `cd frontend && yarn build`.',
-        )
-
-    candidate = _safe_frontend_path(full_path)
-    if candidate and candidate.is_file():
-        return _FileResponse(str(candidate))
-    # Fall back to index.html for SPA routing
-    return _FileResponse(str(_FRONTEND_DIR / 'index.html'))
 
 
 if __name__ == '__main__':

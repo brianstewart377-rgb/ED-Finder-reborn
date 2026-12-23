@@ -1,12 +1,6 @@
-"""Watchlist endpoints — scoped by user-chosen sync_key.
+"""Each browser's watchlist, kept under a key that only that browser has.
 
-Audit fix (2026-05-08, AUDIT_REPORT.md §H1 / Phase 3):
-    The old /api/watchlist surface was a single global namespace —
-    every visitor shared the same watchlist. This file now requires
-    a sync_key path parameter (16-128 chars, [A-Za-z0-9_-]). The old
-    un-scoped endpoints return HTTP 410 Gone with a migration hint.
-
-The sync_key IS the credential. Same trust model as /api/profile/sync.
+The key IS the credential: 16 to 128 letters, digits, "_" or "-".
 """
 import re
 
@@ -16,7 +10,6 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.helpers import safe_coords_from_row
-from edfinder_api.models import WatchlistAlert
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(tags=['watchlist'])
@@ -113,40 +106,3 @@ async def remove_watchlist(
             sync_key, id64,
         )
     return {'ok': True}
-
-
-# ---------------------------------------------------------------------------
-# Legacy un-scoped endpoints — HTTP 410 Gone
-# ---------------------------------------------------------------------------
-_GONE_BODY = {
-    'type':   'https://ed-finder.app/problem/sync-key-required',
-    'title':  'Endpoint moved: sync_key required',
-    'status': 410,
-    'detail':
-        'The unscoped watchlist surface was retired in v3.5 (audit §H1). '
-        'Use /api/v2/watchlist/{sync_key}[/...] instead. Pick a 16-128 char '
-        'string of [A-Za-z0-9_-]; share it across your devices to sync.',
-}
-
-
-def _gone() -> dict:
-    raise HTTPException(status_code=410, detail=_GONE_BODY)
-
-
-@router.get('/api/watchlist')
-async def legacy_get():     _gone()
-
-@router.post('/api/watchlist/{id64}')
-async def legacy_post(id64: int):  _gone()
-
-@router.delete('/api/watchlist/{id64}')
-async def legacy_delete(id64: int): _gone()
-
-@router.patch('/api/watchlist/{id64}/alert')
-async def legacy_patch(id64: int, alert: WatchlistAlert): _gone()
-
-@router.get('/api/watchlist/changes')
-async def legacy_changes():   _gone()
-
-@router.get('/api/watchlist/changelog')
-async def legacy_changelog(): _gone()

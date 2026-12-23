@@ -173,8 +173,8 @@ describe('auth store', () => {
     );
     expect(localStorage.getItem(ADMIN_TOKEN_SESSION_KEY)).toBeNull();
     expect(
-      new Headers(fetchMock.mock.calls[0][1]?.headers).get('X-Admin-Token'),
-    ).toBe('bridge-token');
+      new Headers(fetchMock.mock.calls[0][1]?.headers).has('X-Admin-Token'),
+    ).toBe(false);
   });
 
   it('reports when a successful claim cannot persist the credential', async () => {

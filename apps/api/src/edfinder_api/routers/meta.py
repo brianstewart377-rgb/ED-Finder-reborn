@@ -1,4 +1,4 @@
-"""Meta endpoints — health, status, metrics.
+"""Meta endpoints: health and metrics.
 
 Anything diagnostic / non-business-logic lives here. The minimal deployment
 health probe stays public; detailed status and metrics remain operator-only at
@@ -8,39 +8,20 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
 import time
-from typing import Optional
 
 import asyncpg
-import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import PlainTextResponse
 
 from edfinder_api.config import settings
-from edfinder_api.deps import get_pool, get_redis, cache_get, cache_set, require_admin
-from edfinder_api.helpers import (
-    STATUS_REASON_CODES,
-    STATUS_REASON_CONNECTION,
-    STATUS_REASON_SCHEMA,
-    STATUS_REASON_TIMEOUT,
-    STATUS_REASON_UNKNOWN,
-)
-from edfinder_api.models import HealthResponse, StatusResponse
-from edfinder_api.monitoring import data_invariants_receipt_metrics
+from edfinder_api.deps import get_pool
+from edfinder_api.models import HealthResponse
 from edfinder_api.state import metrics
 
 log = logging.getLogger('ed_finder')
 
 router = APIRouter(tags=['meta'])
-
-# The status reader may be unavailable in minimal deployments (CI, local dev).
-try:
-    import edfinder_api.find_status as _find_status
-    _STATUS_AVAILABLE = True
-except ImportError:
-    _find_status = None
-    _STATUS_AVAILABLE = False
 
 
 @router.get('/api/health', response_model=HealthResponse)
@@ -86,137 +67,9 @@ async def health(pool: asyncpg.Pool = Depends(get_pool)):
         raise HTTPException(503, detail='the database could not be reached') from e
 
 
-@router.get(
-    '/api/status',
-    response_model=StatusResponse,
-    dependencies=[Depends(require_admin)],
-)
-async def status(
-    pool:  asyncpg.Pool              = Depends(get_pool),
-    redis: Optional[aioredis.Redis]  = Depends(get_redis),
-):
-    cache_key = 'status:main'
-    cached = await cache_get(cache_key, redis)
-    if cached:
-        return cached
-
-    async with pool.acquire() as conn:
-        # pg_class.reltuples is PG's ANALYZE-derived row estimate (~1ms)
-        # vs 30+ seconds for COUNT(*) FROM bodies on a 1B+ row table.
-        # Estimates auto-refresh on every autovac/analyze cycle - plenty
-        # accurate for a status display. cluster_summary stays as COUNT(*)
-        # because the table is small and has a WHERE filter.
-        counts = await conn.fetchrow("""
-            SELECT
-              COALESCE((SELECT reltuples::bigint FROM pg_class WHERE relname='systems'), 0) AS sys_count,
-              COALESCE((SELECT reltuples::bigint FROM pg_class WHERE relname='bodies'),  0) AS body_count,
-              COALESCE((SELECT reltuples::bigint FROM pg_class WHERE relname='ratings'), 0) AS rated_count
-        """)
-        sys_count  = int(counts['sys_count'])
-        body_count = int(counts['body_count'])
-        rated      = int(counts['rated_count'])
-        clustered  = await conn.fetchval(
-            'SELECT COUNT(*) FROM cluster_summary WHERE coverage_score IS NOT NULL'
-        )
-        meta_rows  = await conn.fetch('SELECT key, value FROM app_meta')
-        meta = {r['key']: r['value'] for r in meta_rows}
-
-    result = {
-        'available':            True,
-        'systems_count':        sys_count,
-        'body_count':           body_count,
-        'rated_count':          rated,
-        'clustered_count':      clustered,
-        'import_complete':      meta.get('import_complete') == 'true',
-        'ratings_built':        meta.get('ratings_built')   == 'true',
-        'grid_built':           meta.get('grid_built')      == 'true',
-        'clusters_built':       meta.get('clusters_built')  == 'true',
-        'eddn_enabled':         meta.get('eddn_enabled')    == 'true',
-        'last_nightly_update':  meta.get('last_nightly_update', 'never'),
-        'schema_version':       meta.get('schema_version', '1.0'),
-        'max_search_radius_ly': 500,
-        'has_body_data':        body_count > 0,
-        'version':              settings.app_version,
-    }
-    await cache_set(cache_key, result, settings.ttl_status, redis)
-    return result
-
-
-@router.get(
-    '/api/local/status',
-    response_model=StatusResponse,
-    dependencies=[Depends(require_admin)],
-)
-async def local_status(
-    pool:  asyncpg.Pool              = Depends(get_pool),
-    redis: Optional[aioredis.Redis]  = Depends(get_redis),
-):
-    # Cache mirrors /api/status — without it, V2 Admin polls this every 30s
-    # and triggered 8 sequential COUNT(*) queries (including COUNT(*) FROM
-    # bodies on a ~1B row table) on every poll, starving build_grid.py of
-    # disk I/O during the grid backfill.
-    cache_key = 'status:local'
-    cached = await cache_get(cache_key, redis)
-    if cached:
-        return cached
-    if _STATUS_AVAILABLE:
-        try:
-            result = await _find_status.local_db_status(pool)
-        except Exception as exc:
-            log.warning('local_db_status error: %s', exc)
-        else:
-            if result.get('available') is True:
-                await cache_set(cache_key, result, settings.ttl_status, redis)
-                return result
-            # Failure branch: local_db_status swallowed a DB error and
-            # returned {available: False, reason: <STATUS_REASON_* code>}
-            # (it logged the raw exception itself). Never cache that (a 60 s
-            # cache turns a one-off blip into a minute of "unavailable" and
-            # hides recovery) and re-map the reason so that even a producer
-            # that regressed to raw text cannot leak DSN fragments, host
-            # names or SQL to the caller.
-            log.warning('local_db_status unavailable: %s', result.get('reason'))
-            return {
-                **{k: v for k, v in result.items() if k != 'reason'},
-                'available': False,
-                'reason': status_failure_reason_code(result.get('reason')),
-            }
-    return await status(pool, redis)
-
-
-def status_failure_reason_code(raw_reason: object) -> str:
-    """Map a local_db_status failure reason to a fixed reason code.
-
-    ``local_db_status`` already classifies the exception by type and hands us
-    one of STATUS_REASON_CODES (defined in ``edfinder_api.helpers``); that is
-    passed through unchanged. Anything else is treated as raw text and
-    classified best-effort as defence in depth, so a producer that regresses
-    to ``str(exc)`` still cannot leak it: the output is always one of
-    STATUS_REASON_CODES, never the input.
-    """
-    if isinstance(raw_reason, str) and raw_reason in STATUS_REASON_CODES:
-        return raw_reason
-    text = str(raw_reason or '').lower()
-    if 'timeout' in text or 'canceling statement' in text or 'cancelled' in text or 'canceled' in text:
-        return STATUS_REASON_TIMEOUT
-    if 'does not exist' in text or 'undefined' in text:
-        return STATUS_REASON_SCHEMA
-    if ('connect' in text or 'pool' in text or 'too many' in text
-            or 'closed' in text or 'refused' in text):
-        return STATUS_REASON_CONNECTION
-    return STATUS_REASON_UNKNOWN
-
-
 @router.get('/api/metrics', response_class=PlainTextResponse, include_in_schema=False)
 async def metrics_endpoint():
     uptime = time.time() - metrics['startup_time']
-    invariant_paths = [
-        path.strip()
-        for path in settings.data_invariants_receipt_paths.split(',')
-        if path.strip()
-    ]
-    invariant_status, invariant_age = data_invariants_receipt_metrics(invariant_paths)
-    invariant_age_text = 'NaN' if math.isnan(invariant_age) else f'{invariant_age:g}'
     lines = [
         '# HELP ed_finder_requests_total Total HTTP requests excluding metrics scrapes',
         '# TYPE ed_finder_requests_total counter',
@@ -251,12 +104,6 @@ async def metrics_endpoint():
         'ed_finder_http_request_duration_seconds_sum '
         f'{metrics["request_duration_seconds_sum"]:.9f}',
         f'ed_finder_http_request_duration_seconds_count {duration_count}',
-        '# HELP ed_finder_data_invariants_success Latest data-invariants receipt status (-1 unknown, 0 failed, 1 passed)',
-        '# TYPE ed_finder_data_invariants_success gauge',
-        f'ed_finder_data_invariants_success {invariant_status}',
-        '# HELP ed_finder_data_invariants_age_seconds Age of the latest valid data-invariants receipt',
-        '# TYPE ed_finder_data_invariants_age_seconds gauge',
-        f'ed_finder_data_invariants_age_seconds {invariant_age_text}',
         '# HELP ed_finder_uptime_seconds Seconds since startup',
         '# TYPE ed_finder_uptime_seconds gauge',
         f'ed_finder_uptime_seconds {uptime:.0f}',

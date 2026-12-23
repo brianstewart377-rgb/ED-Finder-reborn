@@ -57,7 +57,6 @@ FOR_EVERYBODY = {
     "POST /api/v1/plan/evaluate": "works out the plan it is sent and keeps nothing",
     "POST /api/v1/plan/sell": "works out the plan it is sent and keeps nothing",
     "GET /api/v1/plugin/download": "the plugin itself",
-    "GET /{full_path:path}": "the pages",
     # Signing in and out.
     "GET /api/v1/auth/frontier/login": "the way in",
     "POST /api/v1/auth/frontier/invite": "the way in for an invited player, by the secret of their link",
@@ -69,14 +68,6 @@ FOR_EVERYBODY = {
     "GET /api/v2/watchlist/{sync_key}": "a browser's own list",
     "POST /api/v2/watchlist/{sync_key}/{id64}": "the same",
     "DELETE /api/v2/watchlist/{sync_key}/{id64}": "the same",
-    "GET /api/profile/sync/{sync_key}": "a browser's own settings",
-    "PUT /api/profile/sync/{sync_key}": "the same",
-    "GET /api/watchlist": "says where the list is now",
-    "POST /api/watchlist/{id64}": "the same",
-    "DELETE /api/watchlist/{id64}": "the same",
-    "PATCH /api/watchlist/{id64}/alert": "the same",
-    "GET /api/watchlist/changes": "the same",
-    "GET /api/watchlist/changelog": "the same",
 }
 
 
@@ -150,7 +141,7 @@ async def run_with(code, request: Request) -> object:
 
 def test_the_whole_api_is_walked():
     assert len(ADDRESSES) > 80
-    assert {"GET /api/v1/haul", "PUT /api/v1/my-plans/{system_id64}/plan", "GET /api/status"} <= set(ADDRESSES)
+    assert {"GET /api/v1/haul", "PUT /api/v1/my-plans/{system_id64}/plan", "GET /api/health"} <= set(ADDRESSES)
     gone = sorted(set(FOR_EVERYBODY) - set(ADDRESSES))
     assert not gone, "take these off the list of addresses for everybody: they are not there any more"
 

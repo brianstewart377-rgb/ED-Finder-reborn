@@ -24,8 +24,7 @@ Strictness policy (2026-05-09 follow-up to the search-503 RCA):
 * **Row models** (`AutocompleteHit`, `BodyCountFilter`, `BodyFilters`) → `extra='allow'`. SQL projections
   legitimately drift; silently dropping an existing field would be a
   worse bug than passing through an unknown one.
-* **Response envelopes** (`AutocompleteResponse`, `StatusResponse`,
-  `HealthResponse`) → `extra='forbid'`. The
+* **Response envelopes** (`AutocompleteResponse`, `HealthResponse`) → `extra='forbid'`. The
   top-level envelope shape changes rarely and intentionally;
   forgetting to update the model when adding a key should be a loud
   failure (Pydantic ValidationError → 500), not silently shipped
@@ -45,9 +44,9 @@ frontend useful types out of the box.
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 
 
@@ -123,55 +122,6 @@ class AutocompleteResponse(BaseModel):
 
     results: list[AutocompleteHit]
     source:  Optional[str] = None
-
-
-class StatusResponse(BaseModel):
-    """`/api/status` and `/api/local/status`."""
-    model_config = ConfigDict(extra='forbid')
-
-    available:            bool
-    systems_count:        int = 0
-    body_count:           int = 0
-    rated_count:          int = 0
-    clustered_count:      int = 0
-    import_complete:      bool = False
-    ratings_built:        bool = False
-    grid_built:           bool = False
-    clusters_built:       bool = False
-    eddn_enabled:         bool = False
-    last_nightly_update:  str = 'never'
-    schema_version:       str = '1.0'
-    max_search_radius_ly: int = 500
-    has_body_data:        bool = False
-    version:              str = ''
-    # Optional fields surfaced by /api/local/status (real DB-backed
-    # variant of /api/status). Listed here so the envelope can be
-    # `forbid` without breaking that endpoint.
-    backend:              Optional[str]   = None
-    pg_version:           Optional[str]   = None
-    station_count:        Optional[int]   = None
-    cluster_count:        Optional[int]   = None
-    grid_cells:           Optional[int]   = None
-    macro_grid_cells:     Optional[int]   = None
-    galaxy_regions:       Optional[int]   = None
-    db_size_mb:           Optional[float] = None
-    import_status:        Optional[Any]   = None
-    cluster_radius_ly:    Optional[int]   = None
-    has_cluster_summary:  Optional[bool]  = None
-    has_bodies:           Optional[bool]  = None
-    reason:               Optional[str]   = None  # populated when available=False
-
-
-class WatchlistAlert(BaseModel):
-    min_development_score: Optional[int] = Field(
-        default=None,
-        ge=0, le=100,
-        validation_alias=AliasChoices('min_development_score', 'min_score'),
-        serialization_alias='min_development_score',
-    )
-    economy: Optional[str] = Field(default=None, max_length=64)
-
-    model_config = {'populate_by_name': True}
 
 
 # ─────────────────────────────────────────────────────────────────────────────

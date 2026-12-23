@@ -188,7 +188,7 @@ def test_only_a_key_of_the_right_shape_is_taken(database, key, status):
     assert through_the_routes(database, scenario) == status
 
 
-def test_the_old_addresses_without_a_key_say_where_to_go(database):
+def test_the_old_addresses_without_a_key_are_gone(database):
     """Before keys, every visitor shared one watchlist. Those addresses must
     never answer with anybody's list again."""
     async def scenario(client):
@@ -197,11 +197,9 @@ def test_the_old_addresses_without_a_key_say_where_to_go(database):
                    await client.delete("/api/watchlist/10477373803"),
                    await client.get("/api/watchlist/changes"),
                    await client.get("/api/watchlist/changelog")]
-        return [(answer.status_code, answer.json()["detail"]["detail"]) for answer in answers]
+        return [answer.status_code for answer in answers]
 
-    for status, said in through_the_routes(database, scenario):
-        assert status == 410
-        assert "/api/v2/watchlist/{sync_key}" in said
+    assert through_the_routes(database, scenario) == [404] * 5
 
 
 def test_a_browser_that_asks_too_fast_is_slowed_down(database):

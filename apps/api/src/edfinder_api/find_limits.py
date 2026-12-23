@@ -7,7 +7,6 @@ routes were deleted (ratings rebuild, step 8).
 """
 from __future__ import annotations
 
-import os
 from typing import Final
 
 from fastapi import HTTPException
@@ -54,10 +53,6 @@ LOCAL_SEARCH_RESULT_CAP: Final[int] = FIND_COUNT_LIMIT
 RANKING_OFFSET_PLUS_LIMIT_MAX: Final[int] = FIND_COUNT_LIMIT
 RANKING_PAGE_LIMIT_MIN: Final[int] = 1
 RANKING_PAGE_LIMIT_MAX: Final[int] = 500
-
-# What `/api/local/status` reports as the search limits.
-MAX_SEARCH_RADIUS = float(os.getenv("MAX_SEARCH_RADIUS_LY", "10000"))
-CLUSTER_RADIUS_LY = float(os.getenv("CLUSTER_RADIUS_LY", "500"))
 
 # Every body-filter key a request may carry that resolves to a projected count
 # column: the canonical/short names (`BODY_FILTER_COLS`) plus the camelCase
