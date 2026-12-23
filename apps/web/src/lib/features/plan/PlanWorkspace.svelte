@@ -34,6 +34,7 @@
     Undo2,
   } from '@lucide/svelte';
   import { locationLabel, midPlace, resolvePlanLocations } from './locations';
+  import { lateParts } from './late-parts';
   import { createPlanFiles, RAVEN_IMPORTED } from './plan-files.svelte';
   import {
     emptyPlan,
@@ -58,15 +59,14 @@
   } from './model';
   import PageHeader from '$lib/components/kit/PageHeader.svelte';
   import BuildSwitch from '$lib/features/build/BuildSwitch.svelte';
-  import PlanCargo from './PlanCargo.svelte';
-  import PlanCopies from './PlanCopies.svelte';
   import PlanAccountNotice from './account/PlanAccountNotice.svelte';
   import PlanKept from './account/PlanKept.svelte';
   import { planAccount } from './account/plan-account.svelte';
   import { keepOpened, openedNow, type PlanCopy } from './copies';
+  import LateNotice from '$lib/components/LateNotice.svelte';
+  import { inAdvance, late } from '$lib/components/late-part.svelte';
   import SidePanel from '$lib/components/SidePanel.svelte';
   import Term from '$lib/features/explore/Term.svelte';
-  import PlanPropose from './PlanPropose.svelte';
   import {
     predictedSurfaceRefs,
     PROPOSE_NAME,
@@ -86,21 +86,14 @@
   } from './haul-sites';
   import PlanMoved from './PlanMoved.svelte';
   import PlanNewSite from './PlanNewSite.svelte';
-  import WhatStands from './WhatStands.svelte';
   import type { Put } from './what-stands';
   import { createSiteLinks, type SiteLinks } from './site-links.svelte';
   import { createSnapshots } from './snapshots';
   import SystemPane from './SystemPane.svelte';
-  import MarksKey from './MarksKey.svelte';
   import BuildOrder from './BuildOrder.svelte';
   import SummaryPane from './SummaryPane.svelte';
-  import ReviewExport from './ReviewExport.svelte';
-  import WhyDrawer from './WhyDrawer.svelte';
-  import SiteCard from './SiteCard.svelte';
   import { siteCardTitle } from './site-card';
-  import BodyCard from './BodyCard.svelte';
   import { bodyCardHeading } from './body-card';
-  import EconomyBars from './EconomyBars.svelte';
   import { goodsTable } from './goods';
   import FromFind from './FromFind.svelte';
   import { askOf, type FindAdvice } from './find-advice';
@@ -149,6 +142,8 @@
     advice?: FindAdvice | null;
     onadviceaway?: () => void;
   } = $props();
+  // What a press opens, once its code is here (late-parts.ts).
+  const parts = $derived(lateParts.here);
   const catalogue = createQuery(() => ({
     queryKey: ['ed-finder', 'plan-catalogue'],
     queryFn: ({ signal }) => getV3PlanCatalogue(signal),
@@ -185,6 +180,15 @@
     $auth.authenticated && haulSites.data
       ? sitesIn(haulSites.data.sites, systemId)
       : null,
+  );
+  /** The member claimed this system or builds here: what stands in it is then
+   * offered to the plan. */
+  const ownColony = $derived(
+    $auth.authenticated &&
+      [
+        ...(haulSites.data?.claims ?? []),
+        ...(haulSites.data?.sites ?? []),
+      ].some((one) => one.system_id64 === systemId),
   );
   // "Look again" on a step's card, as against the page asking by itself.
   let lookingForSites = $state(false);
@@ -472,6 +476,14 @@
       icon: Lightbulb,
     },
   ];
+  /** The panels with nothing in them until the late parts are here. */
+  const LATE_PANELS: PanelName[] = [
+    'economies',
+    'cargo',
+    'propose',
+    'copies',
+    'key',
+  ];
   let panel = $state<PanelName | null>(null);
   /** Build order was opened by the address, not by a press: it leaves the
    * focus where it is. */
@@ -487,18 +499,31 @@
     improve: (stat: StatName) => void;
     market: (ask: Ask) => void;
   }>();
+  /** Before something is done to a part that may not be there yet. False when
+   * it cannot be fetched: the page has then said so. */
+  async function partsAreHere(): Promise<boolean> {
+    if (lateParts.here) return true;
+    if (!(await lateParts.wanted())) return false;
+    await tick();
+    return active;
+  }
+  async function openPropose(): Promise<boolean> {
+    await openPanel('propose');
+    return partsAreHere();
+  }
   /** "Improve this" beside a stat in the Summary. */
   async function improveStat(stat: StatName): Promise<void> {
-    await openPanel('propose');
-    proposePane?.improve(stat);
+    if (await openPropose()) proposePane?.improve(stat);
   }
   /** What Find advised, as a request to work out. */
   async function solveFromFind(from: FindAdvice): Promise<void> {
-    await openPanel('propose');
-    proposePane?.market(askOf(from));
+    if (await openPropose()) proposePane?.market(askOf(from));
   }
   /** The named copies: their panel, and the box that asks for a name. */
   let copies = $state<{ saveCopy: () => void }>();
+  async function saveCopy(): Promise<void> {
+    if (parts || (await partsAreHere())) copies?.saveCopy();
+  }
   /** How far down the order the member was, for when its panel is back. */
   let orderScroll = 0;
   /** The part of Build order's panel that scrolls. */
@@ -803,6 +828,7 @@
   }
 
   async function showCard(id: string, from = cardFrom): Promise<void> {
+    if (!parts && !(await partsAreHere())) return;
     cardChoice = { kind: 'site', id };
     cardFrom = from;
     selectedSite = id;
@@ -823,6 +849,7 @@
   }
 
   async function showBodyCard(ref: string): Promise<void> {
+    if (!parts && !(await partsAreHere())) return;
     cardChoice = { kind: 'body', ref };
     cardFrom = 'page';
     selectedBody = ref;
@@ -947,6 +974,26 @@
   let active = true;
   onDestroy(() => {
     active = false;
+  });
+
+  // What is open and has no code yet is asked for; without a press, it is
+  // fetched once the plan stands there. (A card asks before it opens:
+  // showCard.)
+  const wanted = $derived(
+    reviewOpen
+      ? 'review'
+      : whySite || whyEconomy
+        ? 'why'
+        : panel !== null && LATE_PANELS.includes(panel)
+          ? panel
+          : null,
+  );
+  $effect(() => {
+    if (!wanted) late.missing = false;
+    else if (!lateParts.here) void lateParts.wanted();
+  });
+  $effect(() => {
+    if (plannerDataAvailable) return inAdvance(lateParts);
   });
   const request = $derived(
     bodies.data ? toPlanRequest(model, bodies.data) : null,
@@ -1683,9 +1730,9 @@
 <svelte:window onclick={moreOutside} onkeydown={historyKeydown} />
 
 {#snippet bodyCard(data: PlanBodiesV1, closeButton: boolean)}
-  {#if cardBody}
+  {#if cardBody && parts}
     {#key cardBody.body_ref}
-      <BodyCard
+      <parts.BodyCard
         location={cardBody}
         {model}
         {facilities}
@@ -1705,9 +1752,9 @@
 {/snippet}
 
 {#snippet siteCard(data: PlanBodiesV1, closeButton: boolean)}
-  {#if card}
+  {#if card && parts}
     {#key card.site_id}
-      <SiteCard
+      <parts.SiteCard
         site={card}
         {model}
         {facilities}
@@ -2099,7 +2146,7 @@
               title="Keep the plan as it is now under a name"
               onclick={() => {
                 closeMore();
-                copies?.saveCopy();
+                void saveCopy();
               }}>Save a copy…</button
             >
             <button
@@ -2226,19 +2273,21 @@
       {files.note}
     </p>{/if}
   {#key systemId}
-    <PlanCopies
-      bind:this={copies}
-      {systemId}
-      {model}
-      open={panel === 'copies'}
-      trigger={() => toolButton('copies')}
-      onclose={() => closePanel('copies')}
-      onopen={openCopy}
-      onsay={async (text) => {
-        await tick();
-        if (active) announcement = text;
-      }}
-    />
+    {#if parts}
+      <parts.PlanCopies
+        bind:this={copies}
+        {systemId}
+        {model}
+        open={panel === 'copies'}
+        trigger={() => toolButton('copies')}
+        onclose={() => closePanel('copies')}
+        onopen={openCopy}
+        onsay={async (text) => {
+          await tick();
+          if (active) announcement = text;
+        }}
+      />
+    {/if}
   {/key}
   {#if $colonyProjects.diagnostic}<p class="plan-error" role="alert">
       Browser storage: {$colonyProjects.diagnostic.detail}. Export your plan to
@@ -2271,8 +2320,8 @@
         onclose={() => onadviceaway?.()}
       />
     {/if}
-    {#if $auth.authenticated}
-      <WhatStands
+    {#if ownColony && parts}
+      <parts.WhatStands
         {systemId}
         {systemName}
         {model}
@@ -2487,7 +2536,7 @@
       trigger={() => toolButton('key')}
       onclose={() => closePanel('key')}
     >
-      <MarksKey />
+      {#if parts}<parts.MarksKey />{/if}
     </SidePanel>
     <SidePanel
       id="plan-panel-economies"
@@ -2496,17 +2545,19 @@
       trigger={() => toolButton('economies')}
       onclose={() => closePanel('economies')}
     >
-      <EconomyBars
-        {model}
-        {facilities}
-        bodies={bodies.data}
-        {evaluation}
-        {stale}
-        {view}
-        {goods}
-        {systemName}
-        onwhy={showEconomyWhy}
-      />
+      {#if parts}
+        <parts.EconomyBars
+          {model}
+          {facilities}
+          bodies={bodies.data}
+          {evaluation}
+          {stale}
+          {view}
+          {goods}
+          {systemName}
+          onwhy={showEconomyWhy}
+        />
+      {/if}
     </SidePanel>
     <SidePanel
       id="plan-panel-propose"
@@ -2516,28 +2567,30 @@
       trigger={() => toolButton('propose')}
       onclose={() => closePanel('propose')}
     >
-      <PlanPropose
-        bind:this={proposePane}
-        {model}
-        bodies={bodies.data}
-        {facilities}
-        {locations}
-        {systemName}
-        {request}
-        stats={stale
-          ? null
-          : ((weightedStats ? evaluation?.stats_weighted : evaluation?.stats)
-              ?.after_plan ?? null)}
-        weighted={weightedStats}
-        builtSoFar={stale ? null : (evaluation?.now ?? null)}
-        {goods}
-        ontake={(setAside, stop) =>
-          change(
-            (current) => takeProposal(current, setAside, stop),
-            `${stop.new_sites.length} worked-out build${stop.new_sites.length === 1 ? '' : 's'} added${stop.taken_down?.length ? `, ${stop.taken_down.length} demolished` : ''}`,
-          )}
-        onfirst={add}
-      />
+      {#if parts}
+        <parts.PlanPropose
+          bind:this={proposePane}
+          {model}
+          bodies={bodies.data}
+          {facilities}
+          {locations}
+          {systemName}
+          {request}
+          stats={stale
+            ? null
+            : ((weightedStats ? evaluation?.stats_weighted : evaluation?.stats)
+                ?.after_plan ?? null)}
+          weighted={weightedStats}
+          builtSoFar={stale ? null : (evaluation?.now ?? null)}
+          {goods}
+          ontake={(setAside, stop) =>
+            change(
+              (current) => takeProposal(current, setAside, stop),
+              `${stop.new_sites.length} worked-out build${stop.new_sites.length === 1 ? '' : 's'} added${stop.taken_down?.length ? `, ${stop.taken_down.length} demolished` : ''}`,
+            )}
+          onfirst={add}
+        />
+      {/if}
     </SidePanel>
     <SidePanel
       id="plan-panel-cargo"
@@ -2546,39 +2599,49 @@
       trigger={() => toolButton('cargo')}
       onclose={() => closePanel('cargo')}
     >
-      <PlanCargo {model} {facilities} {evaluation} {stale} onstep={goToStep} />
-      {#if !evaluation?.cargo}
-        <p class="plan-pane plan-muted" data-testid="plan-cargo-wait">
-          {#if model.sites.length > 0}
-            The cargo is counted once Plan has checked the plan. If the check
-            failed, the Summary says so and has a Try again button.
-          {:else}
-            The cargo for this plan is counted when the plan has been checked.
-            Add a facility to a body, and it appears here.
-          {/if}
-        </p>
+      {#if parts}
+        <parts.PlanCargo
+          {model}
+          {facilities}
+          {evaluation}
+          {stale}
+          onstep={goToStep}
+        />
+        {#if !evaluation?.cargo}
+          <p class="plan-pane plan-muted" data-testid="plan-cargo-wait">
+            {#if model.sites.length > 0}
+              The cargo is counted once Plan has checked the plan. If the check
+              failed, the Summary says so and has a Try again button.
+            {:else}
+              The cargo for this plan is counted when the plan has been checked.
+              Add a facility to a body, and it appears here.
+            {/if}
+          </p>
+        {/if}
       {/if}
     </SidePanel>
   {/if}
-  <ReviewExport
-    open={reviewOpen}
-    trigger={phone ? moreButton : reviewTrigger}
-    {model}
-    bodies={bodies.data}
-    {facilities}
-    {locations}
-    {systemName}
-    {evaluation}
-    {pending}
-    {stale}
-    error={evaluationError}
-    issues={evaluationIssues}
-    canNavigate={plannerDataAvailable}
-    onclose={() => (reviewOpen = false)}
-    onexport={files.download}
-    onstep={(id) => fromReview(() => goToSite(id))}
-    onbody={(ref, kind) => fromReview(() => selectBody(ref, kind))}
-  />
+  {#if parts}
+    <parts.ReviewExport
+      open={reviewOpen}
+      trigger={phone ? moreButton : reviewTrigger}
+      {model}
+      bodies={bodies.data}
+      {facilities}
+      {locations}
+      {systemName}
+      {evaluation}
+      {pending}
+      {stale}
+      error={evaluationError}
+      issues={evaluationIssues}
+      canNavigate={plannerDataAvailable}
+      onclose={() => (reviewOpen = false)}
+      onexport={files.download}
+      onstep={(id) => fromReview(() => goToSite(id))}
+      onbody={(ref, kind) => fromReview(() => selectBody(ref, kind))}
+    />
+  {/if}
   {#if older.length}<details class="plan-pane older-items">
       <summary>Older plan items (read-only) · {older.length}</summary>
       <ul>
@@ -2588,16 +2651,16 @@
           </li>{/each}
       </ul>
     </details>{/if}
-  {#if whyEconomy && whyBuild && evaluation}
-    <WhyDrawer
+  {#if parts && whyEconomy && whyBuild && evaluation}
+    <parts.WhyDrawer
       name={changeWords.site(whyBuild)}
       economy={{ name: whyEconomy.economyName, ruleIds: economyRules }}
       {evaluation}
       {stale}
       onclose={closeWhy}
     />
-  {:else if whyStep && whyBuild && evaluation}
-    <WhyDrawer
+  {:else if parts && whyStep && whyBuild && evaluation}
+    <parts.WhyDrawer
       step={whyStep}
       index={model.sites.indexOf(whyBuild)}
       name={changeWords.site(whyBuild)}
@@ -2611,4 +2674,7 @@
         model.sites.indexOf(whyBuild) > 0}
     />
   {/if}
+  {#if late.missing}<LateNotice
+      words="This part of Plan could not be opened. Your plan is kept."
+    />{/if}
 </main>

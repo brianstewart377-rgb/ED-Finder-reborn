@@ -1,0 +1,4 @@
+/* The page's own styles once more, after those of the parts in late-code.ts.
+   Where a rule of a part and one of plan.css weigh the same, the last one
+   counts, and that was plan.css when the parts came with the page. */
+@import './plan.css';
