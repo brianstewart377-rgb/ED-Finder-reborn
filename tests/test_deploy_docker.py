@@ -10,6 +10,7 @@ Skipped when Docker is not available, unless REQUIRE_DOCKER_TESTS=1 is set
 from __future__ import annotations
 
 import fcntl
+import gzip
 import json
 import os
 import re
@@ -35,6 +36,7 @@ SHA_A = "a" * 40
 SHA_B = "b" * 40
 SHA_BAD = "c" * 40
 SHA_FIND = "e" * 40
+NEBULA = b"\xabKTX 20\xbb\r\n\x1a\n" + bytes(range(256)) * 16
 
 
 def _docker_reason() -> str:
@@ -103,6 +105,8 @@ def images(tmp_path_factory) -> Images:
         # One file as the real build names them: by its contents, under /_app/immutable/.
         (html / "_app" / "immutable").mkdir(parents=True)
         (html / "_app" / "immutable" / ("app.%s.js" % sha[:8])).write_text("export const filler = '%s';" % ("x" * 4000))
+        # And one of the map's nebula pictures, as far as the web server can tell.
+        (html / "_app" / "immutable" / "crab-density.ktx2").write_bytes(NEBULA)
         (html / "favicon.png").write_bytes(b"stand-in")
         reference = "%s:%s" % (names.api if kind == "api" else names.web, tag)
         extra = ["--build-arg", "FIND_ANSWER=" + find_answer] if find_answer else []
@@ -407,6 +411,14 @@ def test_the_web_server_says_what_a_browser_may_keep_and_packs_text(site):
     status, headers = ask(file_path)
     assert status == 200 and headers["cache-control"] == "max-age=31536000"
     assert headers["content-encoding"] == "gzip", "text is packed, also for a request that came through Cloudflare"
+    # The map's nebula pictures too, and they come out as they went in.
+    nebula = "/_app/immutable/crab-density.ktx2"
+    status, headers = ask(nebula)
+    assert (status, headers["content-encoding"], headers["cache-control"]) == (200, "gzip", "max-age=31536000")
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(urllib.request.Request(
+            "http://127.0.0.1:%d%s" % (site.live_port, nebula), headers={"Accept-Encoding": "gzip"}), timeout=5) as sent:
+        packed = sent.read()
+    assert gzip.decompress(packed) == NEBULA and len(packed) < len(NEBULA) / 2
     # The page, by its own address and by any address of the app: asked for afresh.
     for path in ("/", "/find", "/plan/123"):
         status, headers = ask(path)
@@ -425,7 +437,8 @@ def test_the_web_server_says_what_a_browser_may_keep_and_packs_text(site):
         _, headers = ask(path)
         assert headers["x-frame-options"] == "SAMEORIGIN", path
         assert headers["x-content-type-options"] == "nosniff", path
-        assert headers["content-security-policy"] == "frame-ancestors 'self'", path
+        assert headers["content-security-policy"] == (
+            "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"), path
 
 
 def test_the_web_servers_log_keeps_no_sign_in_code_and_no_watchlist_key(site):

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Look at the EDDN listener, and start it afresh if it has stopped working.
+Look at the site and the machine too, and say what is wrong.
 
-    python3 eddn_check.py          what the timer runs: look, and restart it if unwell
+    python3 eddn_check.py          what the timer runs: look, and restart the
+                                   listener if it is unwell
     python3 eddn_check.py --look   only look and say; change nothing
 
 The listener (deploy/pi/eddn.yml) keeps station sightings from the live feed.
@@ -47,14 +49,39 @@ nothing is restarted from here, since restarting some timers starts a long
 job at once. A timer that was switched off on purpose (disabled) is not
 "failed" and is left alone.
 
+And it looks at four things that nothing else tells the owner about:
+
+    the site     its first page does not come, on this machine or from outside
+                 (through Cloudflare), in three tries over a minute
+    the API      its health address does not say "ok", in the same three tries
+    the drives   one has under a tenth of its room free; well again at 12%
+    the heat     80 C or more, where a Pi 5 slows itself down, in each of three
+                 looks; well again under 75 C
+
+Each fails the run. healthchecks.io sends an email when a check goes from well
+to failed and one when it is well again, and nothing in between. So a trouble
+that lasts is told once, and once more when it is over. One that begins or ends
+while there is another would go untold: what was wrong at the last look is
+therefore kept (in /var/lib/edfinder/eddn-check.json), and when that has changed
+the check is first said to be well, so that this run's failure is an email of
+its own, which names all there is.
+
 Standard library only; needs Python 3.8 or newer and to run as root (Docker).
 """
 from __future__ import annotations
 
 import argparse
+import http.client
+import json
+import os
+import shutil
 import subprocess
 import sys
-from typing import Callable, List, Optional, Sequence, Tuple
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 CONTAINER = "edfinder-eddn"
 # How long Docker waits for the listener to write what it holds before
@@ -76,8 +103,37 @@ PLANETS = "planets: "
 # ED-Finder's own timers, as systemd is asked for them.
 TIMERS = "edfinder-*.timer"
 
+# The site: the web server's address on this machine (the deploy tool's live
+# address), and the one the world uses.
+SITE_HERE = "http://127.0.0.1:58080"
+SITE_OUTSIDE = "https://ed-finder.app"
+# What every page of the site has in it (apps/web/Dockerfile).
+PAGE_MARK = b"edfinder-build-sha"
+# A new build going live, or a moment's trouble, is not worth an email.
+SITE_TRIES = 3
+SITE_PAUSE_SECONDS = 25.0
+SITE_TIMEOUT_SECONDS = 10.0
+
+# The folders whose drives matter: the system's, the database's, the backups'.
+DRIVES = (("the system's drive", "/"), ("the database's drive", "/srv/data"),
+          ("the backups' drive", "/var/backups/edfinder"))
+ROOM_LOW, ROOM_WELL = 0.10, 0.12
+
+HEAT_FILE = Path("/sys/class/thermal/thermal_zone0/temp")
+HEAT_HIGH, HEAT_WELL = 80.0, 75.0
+HEAT_LOOKS = 3
+HEAT_PAUSE_SECONDS = 5.0
+
+ALL_WELL = "The site and the API answer, the drives have room and the Pi is cool enough."
+
+# What was wrong at the last look, and this job's name on healthchecks.io.
+KNOWN_FILE = Path("/var/lib/edfinder/eddn-check.json")
+JOB = "eddn-check"
+
 Docker = Callable[[Sequence[str]], Tuple[int, str]]
 Systemctl = Callable[[Sequence[str]], Tuple[int, str]]
+# What is wrong, by a short name for each thing, and a line that says it.
+Wrong = Dict[str, str]
 
 
 def docker(arguments: Sequence[str]) -> Tuple[int, str]:
@@ -210,19 +266,179 @@ def check(ask: Docker, restart: bool) -> Tuple[bool, List[str]]:
     return False, lines
 
 
+def fetch(address: str) -> Tuple[int, bytes]:
+    """An address's answer: its code and the start of what it says. Code 0 and
+    the reason where there was no answer."""
+    request = urllib.request.Request(address, headers={"User-Agent": "edfinder-check", "Cache-Control": "no-cache"})
+    try:
+        with urllib.request.urlopen(request, timeout=SITE_TIMEOUT_SECONDS) as answer:
+            return answer.status, answer.read(100_000)
+    except urllib.error.HTTPError as error:
+        with error:
+            return error.code, b""
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
+        return 0, str(getattr(error, "reason", "") or error).encode("utf-8", "replace")
+
+
+def no_answer(code: int, said: bytes) -> str:
+    return "it answered with code %d" % code if code else "no answer: %s" % said.decode("utf-8", "replace")[:120]
+
+
+def look_at_the_api(get: Callable[[str], Tuple[int, bytes]]) -> str:
+    code, said = get(SITE_HERE + "/api/health")
+    if code == 200:
+        try:
+            if json.loads(said).get("status") == "ok":
+                return ""
+        except (ValueError, AttributeError):
+            pass
+        return "it answered, but not that it is well"
+    if code == 503:
+        return "it is running but cannot reach the database, or every connection is taken"
+    return no_answer(code, said)
+
+
+def look_at_the_page_here(get: Callable[[str], Tuple[int, bytes]]) -> str:
+    code, said = get(SITE_HERE + "/")
+    if code == 200:
+        return "" if PAGE_MARK in said else "what came is not a page of the site"
+    return no_answer(code, said)
+
+
+def look_from_outside(get: Callable[[str], Tuple[int, bytes]]) -> str:
+    code, said = get(SITE_OUTSIDE + "/")
+    # 500 and up is Cloudflare without an answer from this machine. Any other
+    # code came from a door that is open, though it may not like this visitor.
+    return no_answer(code, said) if code == 0 or code >= 500 else ""
+
+
+SITE_LOOKS = (
+    ("site", "The site does not answer, on this machine itself: %s.",
+     "To see why: sudo docker logs --tail 30 edfinder-web", look_at_the_page_here),
+    ("outside", "The site does not answer from outside (%s): " % SITE_OUTSIDE + "%s.",
+     "If the site answers on this machine, it is the tunnel, Cloudflare or the internet line. "
+     "To see the tunnel: sudo docker logs --tail 30 edfinder-tunnel", look_from_outside),
+    ("api", "The API does not answer: %s.",
+     "To see why: sudo docker logs --tail 30 edfinder-api", look_at_the_api),
+)
+
+
+def site_and_api(get: Callable[[str], Tuple[int, bytes]] = fetch,
+                 pause: Callable[[float], None] = time.sleep) -> Wrong:
+    """What of the site did not answer in any of the tries."""
+    left = list(SITE_LOOKS)
+    why: Dict[str, str] = {}
+    for attempt in range(SITE_TRIES):
+        if attempt:
+            pause(SITE_PAUSE_SECONDS)
+        why = {name: found for name, _, _, ask in left for found in [ask(get)] if found}
+        left = [one for one in left if one[0] in why]
+        if not left:
+            return {}
+    return {name: "%s %s" % (words % why[name], then) for name, words, then, _ in left}
+
+
+def drives(known: Set[str], room: Callable[[str], Tuple[int, int, int]] = shutil.disk_usage) -> Wrong:
+    """The drives that are nearly full; one that was is well again a little later."""
+    wrong: Wrong = {}
+    for what, folder in DRIVES:
+        try:
+            total, _, free = room(folder)
+        except OSError:
+            continue  # not on this machine
+        name = "drive " + folder
+        if total and free / total < (ROOM_WELL if name in known else ROOM_LOW):
+            wrong[name] = "%s is nearly full: %d GB free of %d GB (%s)." % (
+                what[0].upper() + what[1:], free // 10**9, total // 10**9, folder)
+    return wrong
+
+
+def heat(known: Set[str], read: Callable[[], str] = HEAT_FILE.read_text,
+         pause: Callable[[float], None] = time.sleep) -> Wrong:
+    """Whether the processor is too hot, in every one of a few looks."""
+    coolest = None
+    for attempt in range(HEAT_LOOKS):
+        if attempt:
+            pause(HEAT_PAUSE_SECONDS)
+        try:
+            degrees = int(read().strip()) / 1000
+        except (OSError, ValueError):
+            return {}  # it cannot be read on this machine
+        coolest = degrees if coolest is None else min(coolest, degrees)
+        if coolest < (HEAT_WELL if "heat" in known else HEAT_HIGH):
+            return {}
+    return {"heat": "The Pi is too hot: %.0f C. From 80 C it slows itself down. Is its fan turning, and has it air?"
+                    % coolest}
+
+
+def site_and_machine(known: Set[str]) -> Wrong:
+    return {**site_and_api(), **drives(known), **heat(known)}
+
+
+def what_was_wrong(path: Path) -> Set[str]:
+    """What was wrong at the last look; nothing where that is not known."""
+    try:
+        names = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {str(name) for name in names} if isinstance(names, list) else set()
+
+
+def keep_what_is_wrong(path: Path, names: Set[str]) -> str:
+    """Keep it for the next look, whole or not at all. Why not, if it cannot be."""
+    fresh = path.with_name(path.name + ".new")
+    try:
+        path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        fresh.write_text(json.dumps(sorted(names)) + "\n", encoding="utf-8")
+        os.replace(fresh, path)
+    except OSError as error:
+        return "What is wrong could not be kept for the next look (%s)." % (error.strerror or error)
+    return ""
+
+
+def say_it_is_well() -> str:
+    """Tell healthchecks.io that this check is well, so that the failure that
+    follows is an email of its own. What went wrong with that, if anything."""
+    try:
+        import report_in  # beside this script
+        sent, why = report_in.send_in_time(
+            report_in.read_address(JOB),
+            "%s: NOT all well. Something has changed since the last email; the next one, in a moment, says what." % JOB)
+    except Exception as error:  # noqa: BLE001  (telling is never worth stopping for)
+        return "Could not have healthchecks.io send a new email (%s)." % type(error).__name__
+    return "" if sent else "Could not have healthchecks.io send a new email: %s." % why
+
+
 def main(argv: Optional[Sequence[str]] = None, ask: Docker = docker,
-         timers: Systemctl = systemctl) -> int:
+         timers: Systemctl = systemctl, others: Optional[Callable[[Set[str]], Wrong]] = None,
+         known_file: Optional[Path] = None, new_email: Optional[Callable[[], str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Look at the EDDN listener, and start it afresh if it has stopped working. "
-                    "Also say whether any of ED-Finder's timers has stopped.")
+                    "Also say whether any of ED-Finder's timers has stopped, whether the site and "
+                    "the API answer, and whether a drive is nearly full or the Pi too hot.")
     parser.add_argument("--look", action="store_true",
                         help="only look and say; change nothing")
     arguments = parser.parse_args(argv)
+    known_file = known_file or KNOWN_FILE
+    known = what_was_wrong(known_file)
     well, lines = check(ask, restart=not arguments.look)
     going, more = stopped_timers(timers)
-    for line in lines + more:
-        print(line, flush=True)
-    return 0 if well and going else 1
+    lines += more
+    wrong = (others or site_and_machine)(known)
+    lines += wrong.values() if wrong else [ALL_WELL]
+    now = set(wrong) | ({"listener"} if not well else set()) | ({"timers"} if not going else set())
+    if not arguments.look:
+        over = sorted(known - now)
+        if over:
+            lines.append("Over since the last look: %s." % ", ".join(over))
+        # While anything stays wrong healthchecks.io says nothing new by itself.
+        if known and now and now != known:
+            lines.append((new_email or say_it_is_well)())
+        lines.append(keep_what_is_wrong(known_file, now))
+    for line in lines:
+        if line:
+            print(line, flush=True)
+    return 1 if now else 0
 
 
 if __name__ == "__main__":

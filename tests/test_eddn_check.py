@@ -14,10 +14,15 @@ CI sets REQUIRE_DOCKER_TESTS=1, so that test cannot be skipped there.
 The same run asks systemd whether any of ED-Finder's timers has stopped
 (marked failed), and fails if one has: a stopped timer's job never runs, so
 nothing else would say.
+
+It also looks at the site, the API, the drives and the heat, and each trouble
+is told once and once more when it is over (the last part of this file). In
+the tests before those, all of that is well.
 """
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import time
 import uuid
@@ -36,6 +41,16 @@ from edfinder_observe.metrics import Metrics  # noqa: E402
 _spec = importlib.util.spec_from_file_location("eddn_check", ROOT / "deploy" / "eddn_check.py")
 tool = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tool)
+REST_WELL = tool.ALL_WELL + "\n"
+
+
+@pytest.fixture(autouse=True)
+def the_rest_is_well(monkeypatch, tmp_path):
+    """The site and the machine are well, and the last look is kept in a folder
+    of the test's own."""
+    monkeypatch.setattr(tool, "site_and_machine", lambda known: {})
+    monkeypatch.setattr(tool, "KNOWN_FILE", tmp_path / "lib" / "eddn-check.json")
+    monkeypatch.setattr(tool, "say_it_is_well", lambda: pytest.fail("nothing is sent in these tests"))
 
 
 class PlayedBack:
@@ -78,7 +93,7 @@ def run(docker: PlayedBack, *argv: str, capsys, timers: Timers | None = None) ->
 def test_a_healthy_listener_is_left_alone(capsys):
     docker = PlayedBack((0, "running healthy 0"))
     code, said = run(docker, capsys=capsys)
-    assert code == 0 and said == "The listener is running and healthy.\n"
+    assert code == 0 and said == "The listener is running and healthy.\n" + REST_WELL
     assert docker.restarts == []
     # Two questions, about the listener's container and nothing else.
     assert docker.asked == [["inspect", "--type", "container", "--format", wanted, "edfinder-eddn"]
@@ -205,7 +220,8 @@ def test_a_timer_that_has_stopped_fails_the_run_and_is_named(capsys):
         "given up on the timer. The job will not run again until the timer is restarted.",
         "To see why: systemctl status edfinder-backup-full.timer --no-pager",
         "To restart it (a job whose time was missed then starts at once): "
-        "sudo systemctl restart edfinder-backup-full.timer"]
+        "sudo systemctl restart edfinder-backup-full.timer",
+        tool.ALL_WELL]
     # systemd is asked one thing, which changes nothing: no timer is restarted
     # from here, and nor is the healthy listener.
     assert timers.asked == [["list-units", "--type=timer", "--state=failed", "--all", "--plain",
@@ -228,7 +244,7 @@ def test_every_stopped_timer_is_named_once_however_systemd_lists_it(capsys):
 def test_with_no_timer_stopped_nothing_more_is_said(capsys):
     timers = Timers((0, ""))
     code, said = run(PlayedBack(HEALTHY), capsys=capsys, timers=timers)
-    assert (code, said) == (0, "The listener is running and healthy.\n")
+    assert (code, said) == (0, "The listener is running and healthy.\n" + REST_WELL)
     assert len(timers.asked) == 1
 
 
@@ -249,7 +265,8 @@ def test_when_systemd_cannot_say_the_run_fails_with_the_reason(answer, reason, c
     code, said = run(PlayedBack(HEALTHY), capsys=capsys, timers=Timers(answer))
     assert code == 1
     assert said.splitlines() == ["The listener is running and healthy.",
-                                 "Could not ask systemd about ED-Finder's timers: " + reason]
+                                 "Could not ask systemd about ED-Finder's timers: " + reason,
+                                 tool.ALL_WELL]
 
 
 def test_the_real_systemctl_answers_or_says_why_not():
@@ -313,7 +330,7 @@ def test_the_real_docker_is_read_rightly_about_a_real_unwell_container(monkeypat
         wait_for("healthy")
         started = real_docker("inspect", "--format", "{{.State.StartedAt}}", name)
         assert tool.main([], ask=tool.docker, timers=Timers()) == 0
-        assert capsys.readouterr().out == "The listener is running and healthy.\n"
+        assert capsys.readouterr().out == "The listener is running and healthy.\n" + REST_WELL
         assert real_docker("inspect", "--format", "{{.State.StartedAt}}", name) == started
 
         # Stopped by hand: said, and not started.
@@ -323,3 +340,231 @@ def test_the_real_docker_is_read_rightly_about_a_real_unwell_container(monkeypat
         assert tool.look(tool.docker)[0] == "exited"
     finally:
         real_docker("rm", "-f", name, check=False)
+
+
+# -- the site, the API, the drives and the heat ---------------------------------------
+
+PAGE = (200, b'<meta name="edfinder-build-sha" content="x">')
+API_WELL = (200, b'{"status":"ok","database":"connected"}')
+
+
+class Web:
+    """The three addresses, each with its answers in turn; the last one stays."""
+
+    def __init__(self, here=(PAGE,), outside=(PAGE,), api=(API_WELL,)) -> None:
+        self.answers = {tool.SITE_HERE + "/": list(here), tool.SITE_OUTSIDE + "/": list(outside),
+                        tool.SITE_HERE + "/api/health": list(api)}
+        self.asked: list[str] = []
+        self.pauses: list[float] = []
+
+    def __call__(self, address):
+        self.asked.append(address)
+        answers = self.answers[address]
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    def look(self) -> dict:
+        return tool.site_and_api(self, self.pauses.append)
+
+
+GONE = (0, b"[Errno 111] Connection refused")
+
+
+def test_a_site_that_answers_is_asked_once():
+    web = Web()
+    assert web.look() == {} and web.pauses == []
+    assert sorted(web.asked) == sorted(web.answers)
+
+
+@pytest.mark.parametrize("web, names, said", [
+    (Web(here=[GONE]), ["site"], "on this machine itself: no answer: [Errno 111] Connection refused."),
+    (Web(here=[(200, b"Welcome to nginx!")]), ["site"], "what came is not a page of the site"),
+    # Cloudflare's own code for a tunnel with nobody at the other end.
+    (Web(outside=[(530, b"")]), ["outside"], "from outside (https://ed-finder.app): it answered with code 530."),
+    (Web(api=[(503, b"")]), ["api"], "cannot reach the database, or every connection is taken"),
+    (Web(api=[(502, b"")]), ["api"], "The API does not answer: it answered with code 502."),
+    (Web(api=[(200, b"<html>")]), ["api"], "not that it is well"),
+    (Web(here=[GONE], outside=[(502, b"")], api=[GONE]), ["api", "outside", "site"], "on this machine itself"),
+])
+def test_what_does_not_answer_in_three_tries_is_named(web, names, said):
+    wrong = web.look()
+    assert sorted(wrong) == names and said in " ".join(wrong.values())
+    assert web.pauses == [tool.SITE_PAUSE_SECONDS] * 2
+    # What answered at the first try is not asked again.
+    assert len(web.asked) == 3 + 2 * len(names)
+
+
+def test_a_new_build_going_live_is_not_a_trouble():
+    web = Web(here=[GONE, PAGE], outside=[(502, b""), (502, b""), PAGE], api=[(502, b""), API_WELL])
+    assert web.look() == {}
+
+
+def test_a_door_that_does_not_like_this_visitor_is_still_open():
+    """Cloudflare may turn a program away (403) or slow it down (429)."""
+    assert Web(outside=[(403, b"")]).look() == {} and Web(outside=[(429, b"")]).look() == {}
+
+
+def test_a_real_web_server_is_read_rightly(monkeypatch):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+
+    class Answers(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            code, said = {"/": PAGE, "/api/health": API_WELL}.get(self.path, (503, b"busy"))
+            self.send_response(code)
+            self.end_headers()
+            self.wfile.write(said)
+
+        def log_message(self, *_):
+            pass
+
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    with HTTPServer(("127.0.0.1", 0), Answers) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        here = "http://127.0.0.1:%d" % server.server_port
+        assert (tool.fetch(here + "/"), tool.fetch(here + "/api/health")) == (PAGE, API_WELL)
+        assert tool.fetch(here + "/other") == (503, b"")
+        server.shutdown()
+    code, why = tool.fetch(here + "/")
+    assert code == 0 and b"refused" in why
+
+
+def test_a_drive_is_nearly_full_under_a_tenth_and_well_again_a_little_later():
+    def with_free(percent):
+        return lambda folder: (2000 * 10**9, 0, percent * 20 * 10**9 if folder == "/srv/data" else 10**12)
+
+    assert tool.drives(set(), with_free(10)) == {}
+    wrong = tool.drives(set(), with_free(9))
+    assert wrong == {"drive /srv/data": "The database's drive is nearly full: 180 GB free of 2000 GB (/srv/data)."}
+    # Once told, it is not over at the first gigabyte: that would be an email each half hour.
+    assert set(tool.drives(set(wrong), with_free(11))) == set(wrong)
+    assert tool.drives(set(wrong), with_free(12)) == {}
+
+
+def test_a_drive_that_is_not_there_is_left_out():
+    def room(folder):
+        if folder != "/":
+            raise FileNotFoundError(folder)
+        return 100 * 10**9, 0, 1 * 10**9
+
+    assert list(tool.drives(set(), room)) == ["drive /"]
+
+
+@pytest.mark.parametrize("known, read, hot", [
+    (set(), ["80000", "82500", "81000"], "80 C."),
+    (set(), ["85000", "79900"], None),
+    (set(), ["60000"], None),
+    # Told already: over only when it is well cooler.
+    ({"heat"}, ["78000", "77000", "76000"], "76 C."),
+    ({"heat"}, ["78000", "74000"], None),
+    (set(), ["not a number"], None),
+])
+def test_the_heat_counts_when_it_lasts(known, read, hot):
+    left, pauses = [one + "\n" for one in read], []
+    wrong = tool.heat(known, lambda: left.pop(0), pauses.append)
+    assert left == []
+    assert (hot in wrong["heat"]) if hot else wrong == {}
+
+
+# -- each trouble told once, and once more when it is over ------------------------------
+
+
+class Owner:
+    """What healthchecks.io makes of run after run: an email when the check goes
+    from well to failed or back, and at nothing else."""
+
+    def __init__(self, tmp_path, capsys) -> None:
+        self.known, self.capsys = tmp_path / "kept.json", capsys
+        self.failed, self.emails = False, []
+
+    def hears(self, failed: bool, said: str) -> None:
+        if failed != self.failed:
+            self.emails.append("failed: " + said if failed else "well")
+        self.failed = failed
+
+    def new_email(self) -> str:
+        self.hears(False, "")
+        return ""
+
+    def run(self, *wrong: str, argv=(), docker=(0, "running healthy 0")) -> list[str]:
+        """One half-hourly run; the emails it caused."""
+        before = len(self.emails)
+        code = tool.main(list(argv), ask=PlayedBack(docker), timers=Timers(), known_file=self.known,
+                         others=lambda known: {name: name + " is wrong" for name in wrong}, new_email=self.new_email)
+        said = self.capsys.readouterr().out
+        assert code == (1 if wrong or docker[1] != "running healthy 0" else 0)
+        if "--look" not in argv:
+            self.hears(code != 0, said)
+        return self.emails[before:]
+
+
+def test_a_trouble_is_told_once_and_once_more_when_it_is_over(tmp_path, capsys):
+    owner = Owner(tmp_path, capsys)
+    assert owner.run() == []
+    told = owner.run("heat")
+    assert len(told) == 1 and "heat is wrong" in told[0]
+    assert owner.run("heat") == [] and owner.run("heat") == []
+    assert owner.run() == ["well"]
+    assert owner.run() == []
+
+
+def test_one_that_begins_or_ends_during_another_is_told_too(tmp_path, capsys):
+    owner = Owner(tmp_path, capsys)
+    owner.run("drive /")
+    told = owner.run("drive /", "api")
+    assert told[0] == "well" and "api is wrong" in told[1] and "drive / is wrong" in told[1]
+    assert owner.run("drive /", "api") == []
+    told = owner.run("drive /")
+    assert len(told) == 2 and "Over since the last look: api." in told[1] and "drive / is wrong" in told[1]
+    # The listener's own trouble counts among them.
+    told = owner.run("drive /", docker=(0, "exited none 0"))
+    assert len(told) == 2 and "The listener is not running" in told[1]
+    assert owner.run() == ["well"]
+
+
+def test_looking_by_hand_sends_and_keeps_nothing(tmp_path, capsys):
+    owner = Owner(tmp_path, capsys)
+    owner.run("api")
+    kept = owner.known.read_text()
+    assert owner.run("heat", argv=["--look"]) == [] and owner.known.read_text() == kept == '["api"]\n'
+
+
+def test_what_is_kept_can_be_missing_broken_or_impossible_to_write(tmp_path, capsys):
+    for text in ("", "{", '{"a": 1}', "3"):
+        (tmp_path / "kept.json").write_text(text)
+        assert tool.what_was_wrong(tmp_path / "kept.json") == set()
+    assert tool.what_was_wrong(tmp_path / "nowhere.json") == set()
+    (tmp_path / "a-file").write_text("")
+    why = tool.keep_what_is_wrong(tmp_path / "a-file" / "kept.json", {"api"})
+    assert "could not be kept for the next look" in why
+    assert tool.keep_what_is_wrong(tmp_path / "new" / "kept.json", {"heat", "api"}) == ""
+    assert json.loads((tmp_path / "new" / "kept.json").read_text()) == ["api", "heat"]
+
+
+def test_the_word_before_a_new_email_goes_to_this_jobs_own_check(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "deploy"))
+    import report_in
+
+    monkeypatch.undo()
+    sent = []
+    monkeypatch.setitem(sys.modules, "report_in", report_in)
+    monkeypatch.setattr(report_in, "read_address", lambda job: "https://check.invalid/" + job)
+    monkeypatch.setattr(report_in, "send_in_time", lambda address, body: sent.append((address, body)) or (True, ""))
+    assert tool.say_it_is_well() == ""
+    (address, body), = sent
+    # "Well" is the bare address: /fail on the end would be no news.
+    assert address == "https://check.invalid/eddn-check" and "NOT all well" in body
+    service = (ROOT / "deploy" / "edfinder-eddn-check.service").read_text()
+    assert "report_in.py %s\n" % tool.JOB in service
+
+    def not_set_up(job):
+        raise report_in.NotSetUp("/etc/edfinder/report/eddn-check.url does not exist")
+    monkeypatch.setattr(report_in, "read_address", not_set_up)
+    assert tool.say_it_is_well() == "Could not have healthchecks.io send a new email (NotSetUp)."
+
+
+def test_the_names_and_addresses_are_the_ones_the_site_runs_under():
+    deploy = (ROOT / "deploy" / "edfinder_deploy.py").read_text()
+    assert '"EDFINDER_LIVE_BIND": "%s"' % tool.SITE_HERE.removeprefix("http://") in deploy
+    assert '"EDFINDER_PROJECT": "edfinder"' in deploy and "container_name: edfinder-tunnel" in (
+        ROOT / "deploy" / "pi" / "tunnel.yml").read_text()
+    assert tool.PAGE_MARK.decode() in (ROOT / "apps" / "web" / "Dockerfile").read_text()

@@ -68,11 +68,14 @@ server {
     # Keep it so: use "expires" for caching, as the two locations at the end do.
     # frame-ancestors/X-Frame-Options stop other sites framing ED-Finder
     # (including the signed-in account page). HSTS belongs to the TLS
-    # terminator, not this plain-http hop. A full CSP comes later, report-only
-    # first: the SvelteKit bootstrap, Babylon and the journal worker need it,
-    # and the System Map's pictures are blob: images (img-src blob:).
+    # terminator, not this plain-http hop. The other two parts of the policy
+    # stop old kinds of plug-in content and a page being told that its files are
+    # somewhere else; the site has no use for either. Which scripts may run is
+    # not in it yet: SvelteKit's start script changes with every build, and the
+    # map's workers, the System Map's pictures (blob:) and whatever Cloudflare
+    # adds to a page have to be tried first.
     add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header Content-Security-Policy "frame-ancestors 'self'" always;
+    add_header Content-Security-Policy "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
@@ -80,12 +83,15 @@ server {
     # Text is sent packed, at about a quarter of its size. Pictures and fonts
     # are packed already and are left as they are. (text/html is always in
     # the list.) "any": pack it for a request that came through Cloudflare too.
+    # application/octet-stream is every file nginx has no name for: here, the
+    # map's 38 nebula pictures (.ktx2), 2.7 MB as they are and 1.2 MB packed.
+    # The browser unpacks them to the same bytes.
     gzip on;
     gzip_comp_level 5;
     gzip_min_length 1024;
     gzip_proxied any;
     gzip_vary on;
-    gzip_types text/css text/plain application/javascript application/json image/svg+xml application/wasm;
+    gzip_types text/css text/plain application/javascript application/json image/svg+xml application/wasm application/octet-stream;
 
     location = /api {
         proxy_pass http://${EDFINDER_API_UPSTREAM};
