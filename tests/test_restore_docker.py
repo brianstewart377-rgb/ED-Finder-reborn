@@ -339,8 +339,8 @@ def test_a_restore_that_cannot_be_finished_changes_nothing(pi, lost, old):
 
 
 def test_a_full_restore_does_not_start_while_the_nightly_work_can(pi, lost):
-    """It takes a day. A job of the night in between would write into the half filled database, which stops the
-    restore, and a small backup made of it would be the newest one there is."""
+    """It takes a day. A small backup made in the night between would be of a half filled database, and the newest
+    one there is: the one the README says to go on with."""
     pi.empty()
     command = "sudo python3 /opt/edfinder/restore.py full " + lost.full
     done = pi.run(command, lost.directory)

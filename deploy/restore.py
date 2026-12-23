@@ -84,9 +84,9 @@ ROLES = ("v3_derived_purge_executor", "v3_station_observer")
 MADE_AGAIN = re.compile(r"^(v3_gen_.*|v3_derived|v3_spatial|v3_state|v3_retired|v3_purge_staging)$")
 
 # The nightly work. While a full backup is brought back, which takes a day, none of
-# it may start: it would write into tables that are still to be filled, which stops
-# the restore near its end, or make a small backup of a half filled database, which
-# would then be the newest one there is.
+# it may start. A backup made meanwhile would be of a half filled database and the
+# newest one there is, and a full one would hold the restore up for hours. The other
+# jobs would find a database that is not whole.
 NIGHTLY = ("edfinder-galaxy-update", "edfinder-state-refresh", "edfinder-backup-small", "edfinder-backup-full",
            "edfinder-backup-again")
 STOP_NIGHTLY = "sudo systemctl stop " + " ".join(name + ".timer" for name in NIGHTLY)
@@ -519,8 +519,8 @@ def full(settings: Settings, name: str) -> int:
         raise BackupError("this database is not empty. A full backup goes into an empty one only. Nothing was changed")
     awake = [unit for name_ in NIGHTLY for unit in (name_ + ".timer", name_ + ".service") if running(unit)]
     if awake:
-        raise BackupError("the nightly work would write into the database while it is being filled, or keep a backup of it "
-                          "half full (%s). Nothing was changed. Run this first, and this command again when no job of it "
+        raise BackupError("the nightly work would meet a half filled database, and a backup made of that would be the "
+                          "newest one (%s). Nothing was changed. Run this first, and this command again when no job of it "
                           "runs any more:\n%s\nAfter the small backup is back too, the README says how to start it again"
                           % (", ".join(awake), STOP_NIGHTLY))
     smalls = backup.backups(settings.small_directory, backup.SMALL_NAME)

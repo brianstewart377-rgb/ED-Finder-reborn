@@ -669,9 +669,9 @@ one; for any other number, stop here:
 docker exec edfinder-v3-phase4c-full-20260827_r5-postgres psql -X -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 -At -c "SELECT count(*) FROM pg_tables WHERE schemaname LIKE 'v3_%'"
 ```
 
-Stop the nightly work until members' data is back. It would write into the half
-filled database, or make a small backup of it that is then the newest one. This
-prints nothing, and `restore.py full` refuses to start without it:
+Stop the nightly work until members' data is back. It would meet a half filled
+database, and a backup made of that would be the newest one. This prints nothing,
+and `restore.py full` refuses to start without it:
 
 ```bash
 sudo systemctl stop edfinder-galaxy-update.timer edfinder-state-refresh.timer edfinder-backup-small.timer edfinder-backup-full.timer edfinder-backup-again.timer
