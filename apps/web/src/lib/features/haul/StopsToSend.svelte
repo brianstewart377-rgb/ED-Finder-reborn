@@ -39,12 +39,12 @@
   // are for or who is picked, or else of whom they were sent to last.
   const sent = $derived.by(() => {
     const fid = whom ?? route.chosen?.journal_fid;
-    const theirs = route.routes.filter((one) => sameStops(one, toSend));
-    return (
-      theirs.find((one) => one.commander === fid) ??
-      (whom ? undefined : theirs[0]) ??
-      null
+    const same = route.routes.filter(
+      (one) =>
+        sameStops(one, toSend) &&
+        (!whom || !one.commander || one.commander === whom),
     );
+    return same.find((one) => one.commander === fid) ?? same[0] ?? null;
   });
 </script>
 
@@ -53,7 +53,7 @@
     <ToEdmc
       {route}
       stops={toSend}
-      only={whom}
+      only={stale ? (sent?.commander ?? whom) : whom}
       note="One stop at a time, in EDMC and at the top of this page."
     />
   </div>

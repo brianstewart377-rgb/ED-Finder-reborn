@@ -23,6 +23,7 @@
     placeOf,
     worthOf,
   } from './my-samples';
+  import { carriedBy } from './selling';
   import SellingPlaces from './SellingPlaces.svelte';
 
   let { carried }: { carried: Carried } = $props();
@@ -151,7 +152,11 @@
           </div>
         </dl>
         {#if carried.places}
-          <SellingPlaces {holding} where={carried.places} />
+          <SellingPlaces
+            {holding}
+            commander={carriedBy(answer, holding)}
+            where={carried.places}
+          />
         {:else if carried.nowhere}
           <p class="words" data-testid="exo-sell-problem">
             The nearest place to sell could not be read right now.

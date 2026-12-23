@@ -42,7 +42,9 @@
 {#if route.ready}
   {#if isNextStop(now, stop)}
     <span class="is-next" role="status" data-next-in-edmc="yes"
-      ><Check aria-hidden="true" size={15} />Next in EDMC{name ? ` for ${name}` : ''}</span
+      ><Check aria-hidden="true" size={15} />Next in EDMC{name
+        ? ` for ${name}`
+        : ''}</span
     >
   {:else}
     <Key

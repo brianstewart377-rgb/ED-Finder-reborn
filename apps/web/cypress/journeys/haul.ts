@@ -906,17 +906,10 @@ describe('What a member does on the Haul page', () => {
           );
           if (found) request.reply(found.answer);
         }).as('search');
-        cy.intercept('PUT', '/api/v1/route', (request) =>
-          request.reply({
-            ready: true,
-            route: {
-              ...request.body,
-              route_id: '00000000-0000-4000-8000-000000000056',
-              done: 0,
-              sent_at: new Date(AN_HOUR_AFTER).toISOString(),
-            },
-          }),
-        ).as('send');
+        const kept = aMembersStops([
+          { journal_fid: 'F1000061', commander_name: 'Test Commander One' },
+          { journal_fid: 'F1000062', commander_name: 'Test Commander Two' },
+        ]);
         cy.visit(`/build/haul?system=${LP_634_1}&step=primary-port`, {
           onBeforeLoad: (page) => {
             withoutGraphics(page);
@@ -953,6 +946,30 @@ describe('What a member does on the Haul page', () => {
           .should('contain.text', '24,778 t')
           .and('contain.text', 'Titanium')
           .and('not.contain.text', 'Steel');
+        // Each load's stops go to the commander whose carrier it is, with no
+        // question asked, and one leaves the other's alone.
+        for (const [carrier, name] of [
+          ['3700000011', 'Test Commander One'],
+          ['3700000012', 'Test Commander Two'],
+        ]) {
+          cy.get(`[data-testid=haul-load-${carrier}]`).within(() => {
+            cy.get('[data-testid=edmc-send]').click();
+            cy.get('[data-testid=edmc-sent]').should(
+              'contain.text',
+              `${name}: stop 1 of 1 is next`,
+            );
+          });
+        }
+        cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-sent]').should(
+          'have.length',
+          2,
+        );
+        cy.then(() =>
+          expect(kept.map((one) => one.commander)).to.deep.equal([
+            'F1000062',
+            'F1000061',
+          ]),
+        );
         cy.injectAxe();
         cy.checkA11y('#haul-fit-panel');
 
@@ -968,18 +985,17 @@ describe('What a member does on the Haul page', () => {
           ),
         );
         nothingScrollsSideways();
-        cy.get('[data-testid=haul-fit-panel] [data-testid=haul-send]').click();
+        // More goods than it was sent for, so it can be sent again.
+        cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-send]').click();
         const [stop] = told.loads.one.answer.stops;
-        cy.wait('@send')
-          .its('request.body.stops')
-          .should((stops) => {
+        cy.get('[data-testid=haul-fit-panel] [data-testid=edmc-sent]')
+          .should('contain.text', 'Test Commander One: stop 1 of 1 is next')
+          .then(() => {
+            const [{ commander, stops }] = kept;
+            expect(commander).to.equal('F1000061');
             expect(stops).to.have.length(1);
-            expect(stops[0].market_id).to.equal(stop.station.market_id);
+            expect(stops[0]).to.include({ market_id: stop.station.market_id });
           });
-        cy.get('[data-testid=haul-fit-panel] [data-testid=haul-sent]').should(
-          'contain.text',
-          'Stop 1 of 1 is next',
-        );
 
         // Where to buy opens on what the load has found already.
         cy.get('@search.all').then((before) => {

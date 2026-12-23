@@ -155,10 +155,11 @@ export function createMyRoute() {
      *  Of something that is of all of them it is the one who is picked, or who
      *  flew last: nobody is asked for one stop. */
     theirs: (commander?: string | null): string | null =>
-      commander ??
-      chosen?.journal_fid ??
-      commanders[0]?.journal_fid ??
-      null,
+      (
+        commanders.find((one) => one.journal_fid === commander) ??
+        chosen ??
+        commanders[0]
+      )?.journal_fid ?? null,
     /** What stops for a commander would take the place of: a list of theirs, or
      *  one of which it is not said whose it is. */
     before: (commander: string | null): MyRoute | null =>

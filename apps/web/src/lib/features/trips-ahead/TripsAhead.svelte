@@ -105,7 +105,7 @@
                 <strong>{one.name}</strong>
                 <span>{count(stops.length)}</span>
               </span>
-              {#if stops.length && route.routes.some((sent) => isTrip(sent, stops))}<Badge
+              {#if stops.length && route.routes.some( (sent) => isTrip(sent, stops) )}<Badge
                   tone="good">In EDMC</Badge
                 >{/if}
               <ChevronRight aria-hidden="true" size={18} />

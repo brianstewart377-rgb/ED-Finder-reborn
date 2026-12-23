@@ -120,7 +120,8 @@
         <Key
           kind="main"
           disabled={route.busy}
-          onclick={() => void send(one.commander ?? undefined, behind(part(one)))}
+          onclick={() =>
+            void send(one.commander ?? undefined, behind(part(one)))}
           data-testid="edmc-send">Send the changes to EDMC</Key
         >
         <small
@@ -145,8 +146,7 @@
           kind="main"
           disabled={route.busy}
           aria-expanded={two && !chosen ? asking : undefined}
-          onclick={() =>
-            void (two && !chosen ? ask() : send(chosen))}
+          onclick={() => void (two && !chosen ? ask() : send(chosen))}
           data-testid="edmc-send"
         >
           {#snippet icon()}<RouteIcon size={18} aria-hidden="true" />{/snippet}
@@ -160,8 +160,7 @@
               >{/if}
             {two && !chosen
               ? note
-              : (placeOf(route.before(chosen ?? null)) ??
-                note)}</small
+              : (placeOf(route.before(chosen ?? null)) ?? note)}</small
           >
         {/if}
       </div>

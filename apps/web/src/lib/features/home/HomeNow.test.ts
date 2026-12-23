@@ -22,6 +22,7 @@ import {
   nextTargets,
 } from '$lib/features/exobiology/next-targets';
 import { saveChoices } from '$lib/features/haul/haul';
+import { theRoutes } from '$lib/features/route/__fixtures__/the-routes';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { exobiology } from '$lib/persistence/stores';
 import HomeNow from './HomeNowTestHost.svelte';
@@ -40,8 +41,7 @@ vi.mock('$lib/api/client', async (original) => ({
   getExobiologyMySamples: vi.fn(),
   getExobiologyTargets: vi.fn(),
   getExobiologyWhereToSell: vi.fn(),
-  getMyRoute: vi.fn(),
-  sendMyRoute: vi.fn(),
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   autocompleteSystems: vi.fn(),
   ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
 }));
@@ -112,7 +112,7 @@ describe('the front page of a member', () => {
     vi.mocked(api.getExobiologyWhereToSell).mockResolvedValue(
       WHERE as api.ExobiologyWhereToSell,
     );
-    vi.mocked(api.getMyRoute).mockResolvedValue(null);
+    theRoutes.clear();
     setAuth({
       loading: false,
       authenticated: true,
@@ -174,10 +174,6 @@ describe('the front page of a member', () => {
   });
 
   it('says where to sell it: the nearest place and their own port, one press from EDMC', async () => {
-    vi.mocked(api.sendMyRoute).mockImplementation(
-      async (_, route) =>
-        ({ done: 0, sent_at: NOW.toISOString(), ...route }) as api.MyRoute,
-    );
     render(HomeNow);
     const sell = await screen.findByTestId('now-sell');
     const [nearest, own] = [...sell.querySelectorAll('p')].map((one) =>
@@ -195,7 +191,7 @@ describe('the front page of a member', () => {
       }),
     );
     expect(await within(sell).findByText('Next in EDMC')).toBeVisible();
-    expect(vi.mocked(api.sendMyRoute).mock.lastCall![1].stops).toEqual([
+    expect(theRoutes.routes[0].stops).toEqual([
       expect.objectContaining({
         system: 'CPD-65 2513',
         words: 'Sell samples and scans at Zhuravleva Landing',
@@ -207,6 +203,37 @@ describe('the front page of a member', () => {
     render(HomeNow);
     await screen.findByTestId('now-unsold');
     expect(screen.queryByTestId('now-sell')).toBeNull();
+  });
+
+  it('sends the place to sell to the commander who carries the samples', async () => {
+    const [together, first, second] = SAMPLES.holdings;
+    // The other one flew last, and has a trip.
+    theRoutes.commanders = [second, first].map((one) => ({
+      commander_name: one.commander!,
+      journal_fid: one.journal_fid!,
+    }));
+    theRoutes.has({
+      kind: 'trip',
+      stops: [{ system_id64: '1', system: 'Sol' }],
+      commander: second.journal_fid,
+    });
+    vi.mocked(api.getExobiologyMySamples).mockResolvedValue({
+      ...SAMPLES,
+      holdings: [together, first, { ...second, total_cr: 0 }],
+    });
+    render(HomeNow);
+    await fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Next stop in EDMC for ${first.commander}: CPD-65 2513`,
+      }),
+    );
+    await screen.findByText(`Next in EDMC for ${first.commander}`);
+    expect(
+      theRoutes.routes.map(({ commander, stops }) => [commander, stops.length]),
+    ).toEqual([
+      [first.journal_fid, 1],
+      [second.journal_fid, 1],
+    ]);
   });
 
   it('leaves out a build that was unticked in Haul, and one not read for a fortnight', async () => {

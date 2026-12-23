@@ -15,6 +15,11 @@ import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
 import type { HaulAnswer, HaulCarrier, HaulTable } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import {
+  ONE as FIRST,
+  theRoutes,
+  TWO as SECOND,
+} from '$lib/features/route/__fixtures__/the-routes';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import {
   colonyProjects,
@@ -42,8 +47,7 @@ vi.mock('$lib/api/client', async () => ({
   getHaulSellers: vi.fn(),
   getHaulSellersOfGoods: vi.fn(),
   getHaulSellersTogether: vi.fn(),
-  getMyRoute: vi.fn(),
-  sendMyRoute: vi.fn(),
+  ...(await import('$lib/features/route/__fixtures__/the-routes')).routesApi,
   getPlanCargoFigures: vi.fn(),
   getPlanSystem: vi.fn(),
   getV3PlanCatalogue: vi.fn(),
@@ -137,7 +141,7 @@ beforeEach(async () => {
   });
   vi.mocked(api.getPlanCargoFigures).mockResolvedValue(cargoFigures());
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
-  vi.mocked(api.getMyRoute).mockResolvedValue(null);
+  theRoutes.clear();
   vi.mocked(api.getCarrierLink).mockResolvedValue({
     available: false,
     links: [],
@@ -182,11 +186,13 @@ describe('a site bigger than a carrier', () => {
   });
 
   it('sends its own stops to EDMC, and opens Where to buy on them', async () => {
-    vi.mocked(api.sendMyRoute).mockResolvedValue(null as never);
     await openOne();
     await waitFor(() => expect(sum(ONE)).toHaveTextContent('1 stop'));
-    await fireEvent.click(await within(load(ONE)).findByTestId('haul-send'));
-    const [, sent] = vi.mocked(api.sendMyRoute).mock.calls[0];
+    await fireEvent.click(await within(load(ONE)).findByTestId('edmc-send'));
+    expect(await within(load(ONE)).findByTestId('edmc-sent')).toHaveTextContent(
+      'In EDMC: stop 1 of 1 is next.',
+    );
+    const [sent] = theRoutes.routes;
     expect(sent.stops.map((stop) => stop.market_id)).toEqual(
       told.loads.one.answer.stops.map((stop) => stop.station.market_id),
     );
@@ -252,6 +258,33 @@ describe('two carriers', () => {
     // The other's goods stay taken off; this one fills itself.
     await waitFor(() => expect(sum(ONE)).toHaveTextContent('24,660 t to buy'));
     expect(screen.queryByTestId(`haul-load-${TWO.carrier_id}`)).toBeNull();
+  });
+
+  it('each send their stops to the commander whose carrier it is, and ask nothing', async () => {
+    theRoutes.commanders = [FIRST, SECOND];
+    await openLoads(ONE, TWO);
+    for (const [carrier, commander] of [
+      [ONE, FIRST],
+      [TWO, SECOND],
+    ] as const) {
+      await waitFor(() => expect(sum(carrier)).toHaveTextContent('1 stop'));
+      const send = await within(load(carrier)).findByTestId('edmc-send');
+      // Nothing of theirs goes, and whose it is stands above.
+      expect(load(carrier)).not.toHaveTextContent('In the place of');
+      expect(load(carrier)).not.toHaveTextContent('For another commander');
+      await fireEvent.click(send);
+      expect(
+        await within(load(carrier)).findByTestId('edmc-sent'),
+      ).toHaveTextContent(`${commander.commander_name}: stop 1 of 1 is next.`);
+      expect(within(load(carrier)).queryByTestId('edmc-for')).toBeNull();
+      expect(within(load(carrier)).queryByTestId('edmc-too')).toBeNull();
+    }
+    expect(theRoutes.routes.map((one) => one.commander)).toEqual([
+      SECOND.journal_fid,
+      FIRST.journal_fid,
+    ]);
+    // The first load's is still there.
+    expect(within(load(ONE)).getByTestId('edmc-sent')).toBeVisible();
   });
 
   it('share nothing out while it is not known how much one can hold', async () => {
