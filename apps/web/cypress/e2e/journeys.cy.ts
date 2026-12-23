@@ -3292,6 +3292,8 @@ describe('What a member is told about claiming a system', () => {
         systems: [],
         bodies_on_record: {},
       });
+      // What the name box asks when it is pressed empty, beside the notes.
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
       theSystemsPageAnswers();
       findByEconomyAnswers();
       suggestionsForSol();
