@@ -20,6 +20,9 @@ import asyncio
 import json
 import logging
 import os
+from pathlib import Path
+import subprocess
+import sys
 
 import httpx
 import pytest
@@ -226,6 +229,18 @@ def test_an_error_report_hides_the_watchlist_key_and_keeps_the_rest():
     assert sent["request"]["url"] == "https://ed-finder.app/api/v2/watchlist/(hidden)"
     assert sent["request"]["env"]["REQUEST_URI"] == "/api/v2/watchlist/(hidden)?since=5"
     assert sent["request"]["query_string"] == "since=5", "only the key is taken out"
+
+
+def test_an_error_report_never_holds_what_was_sent():
+    """A body can be a note, a plan, or the secret of an invite link. Asked of
+    the settings the API really starts its error reports with."""
+    code = ("import sentry_sdk, edfinder_api.config; options = sentry_sdk.get_client().options; "
+            "print(options['max_request_body_size'], options['include_local_variables'], options['send_default_pii'])")
+    said = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=60,
+        env={**os.environ, "SENTRY_DSN": "https://key@errors.invalid/1", "CORS_ORIGINS": "https://quiet.invalid",
+             "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "apps/api/src")})
+    assert said.stdout.split() == ["never", "False", "False"]
 
 
 class _PoolThatCannotConnect:

@@ -1,17 +1,21 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import { ApiError } from '@ed-finder/api-client/core';
   import {
     getAuthIdentities,
+    signOutEverywhere,
     startFrontierLink,
     unlinkAuthIdentity,
     type AuthIdentity,
   } from '$lib/api/client';
   import { auth } from '$lib/auth/auth';
+  import { planAccount } from '$lib/features/plan/account/plan-account.svelte';
 
   let identities = $state<readonly AuthIdentity[]>([]);
   let loading = $state(false);
   let actionId = $state<string | null>(null);
   let error = $state<string | null>(null);
+  let needsSignIn = $state(false);
   let wasAuthenticated = false;
   let refreshGeneration = 0;
 
@@ -28,6 +32,16 @@
     }).format(date)}`;
   }
 
+  /** Why linking or unlinking did not go through, in words. */
+  function explain(cause: unknown): void {
+    needsSignIn = cause instanceof ApiError && cause.status === 403;
+    error = needsSignIn
+      ? 'For safety, this needs a sign-in from the last 15 minutes.'
+      : cause instanceof ApiError && cause.status === 429
+        ? 'Too many tries. Wait a minute, then try again.'
+        : 'That did not work just now. Try again in a minute.';
+  }
+
   async function refresh(): Promise<void> {
     const generation = ++refreshGeneration;
     loading = true;
@@ -35,9 +49,9 @@
     try {
       const next = await getAuthIdentities();
       if (generation === refreshGeneration) identities = next;
-    } catch (cause) {
+    } catch {
       if (generation === refreshGeneration)
-        error = cause instanceof Error ? cause.message : String(cause);
+        error = 'Your linked accounts could not be loaded just now.';
     } finally {
       if (generation === refreshGeneration) loading = false;
     }
@@ -46,12 +60,13 @@
   async function linkIdentity(): Promise<void> {
     actionId = 'link';
     error = null;
+    needsSignIn = false;
     try {
       const returnTo = `${location.pathname}${location.search}${location.hash}`;
       const authorizationUrl = await startFrontierLink(returnTo);
       location.assign(authorizationUrl);
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      explain(cause);
       actionId = null;
     }
   }
@@ -65,12 +80,37 @@
       return;
     actionId = identity.external_identity_id;
     error = null;
+    needsSignIn = false;
     try {
       await unlinkAuthIdentity(identity.external_identity_id);
       await auth.bootstrap();
       await refresh();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      explain(cause);
+    } finally {
+      actionId = null;
+    }
+  }
+
+  async function everywhere(): Promise<void> {
+    if (
+      !window.confirm(
+        'Sign out in every browser, this one too? Your plugin goes on working.',
+      )
+    )
+      return;
+    actionId = 'everywhere';
+    error = null;
+    needsSignIn = false;
+    try {
+      // As the Sign out button does: what is not saved goes first, and the
+      // plans leave this browser.
+      await planAccount.beforeSignOut();
+      await signOutEverywhere();
+      await auth.signOut();
+      planAccount.putAway();
+    } catch (cause) {
+      explain(cause);
     } finally {
       actionId = null;
     }
@@ -117,6 +157,13 @@
       <p aria-live="polite">Loading your linked accounts…</p>
     {:else if error}
       <p role="alert">{error}</p>
+      {#if needsSignIn}
+        <button
+          type="button"
+          class="secondary-button"
+          onclick={() => auth.signIn()}>Sign in again</button
+        >
+      {/if}
     {:else}
       <ul class="identity-list">
         {#each identities as identity (identity.external_identity_id)}
@@ -147,6 +194,18 @@
         {/if}
       </p>
     {/if}
+    <div class="everywhere">
+      <p>A lost laptop, or a browser left open somewhere?</p>
+      <button
+        type="button"
+        class="secondary-button"
+        disabled={actionId !== null}
+        onclick={() => void everywhere()}
+        >{actionId === 'everywhere'
+          ? 'Signing out…'
+          : 'Sign out everywhere'}</button
+      >
+    </div>
   </section>
 {/if}
 
@@ -161,6 +220,16 @@
   }
   .identity-list {
     margin: 0.9rem 0;
+  }
+  .everywhere {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 1rem;
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
   }
   .identity-list strong {
     overflow-wrap: anywhere;

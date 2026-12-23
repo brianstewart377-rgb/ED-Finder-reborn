@@ -12,6 +12,7 @@ import {
   frontierLinkApiV1AuthFrontierLinkPost,
   healthApiHealthGet,
   listIdentitiesApiV1AuthIdentitiesGet,
+  signOutEverywhere as signOutEverywhereCall,
   unlinkIdentityApiV1AuthIdentitiesExternalIdentityIdDelete,
 } from './generated/sdk.gen';
 
@@ -54,6 +55,11 @@ export const unlinkAuthIdentity = async (
 export const authLogout = async <T = AuthSessionResponse>(): Promise<T> =>
   (await authLogoutApiV1AuthLogoutPost({ throwOnError: true }))
     .data as unknown as T;
+
+/** Ends every session of the account, in every browser. */
+export const signOutEverywhere = async (): Promise<void> => {
+  await signOutEverywhereCall({ throwOnError: true });
+};
 
 export const claimOwner = async <T = AuthSessionResponse>(
   adminToken: string,

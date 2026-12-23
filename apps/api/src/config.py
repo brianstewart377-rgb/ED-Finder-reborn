@@ -204,6 +204,9 @@ if settings.sentry_dsn:
         # Provider access/refresh tokens are transient locals during the
         # exchange. Never serialize frame locals into Sentry/GlitchTip events.
         include_local_variables=False,
+        # Nor what was sent: a body can be a note, a plan, a journal, or the
+        # secret of an invite link.
+        max_request_body_size='never',
         traces_sample_rate=0,
         before_send=redact_frontier_oauth_sentry_event,
     )
