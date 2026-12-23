@@ -37,7 +37,7 @@
 <div class="station-seen" data-station-seen={port.market_id}>
   {#if port.planet && !placed}<p data-planet>On {port.planet}</p>{/if}
   {#if port.damaged}<p>
-      <Badge tone="bad">Damaged {seenWords(port.docked_at)}</Badge>
+      <Badge tone="bad">Damaged, seen {seenWords(port.docked_at)}</Badge>
     </p>{/if}
   {#if port.building}
     <p>Being built</p>
