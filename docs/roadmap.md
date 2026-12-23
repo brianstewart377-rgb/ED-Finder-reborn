@@ -15,7 +15,8 @@ underneath, Exobiology alongside, and BGS to come.
   ([`pi-move.md`](pi-move.md)). The Pi looks after itself: the galaxy twice a
   day, who lives where and what stations sell each night, small backups each
   night and a full one on Sundays, and an email when a job fails or says nothing.
-  All migrations to `055` are in (`051` was not needed). A new build goes in with
+  Migrations to `055` are in (`051` was not needed); `056` to `059` come with the next
+  build. A new build goes in with
   one command, `deploy/update.py`, which first says what is new and changes nothing.
 - **The plan's order has changed.** The move, the map and Find came first, then
   Haul (moved up on 25 November), then Plan, which was brought up to Raven
@@ -24,7 +25,7 @@ underneath, Exobiology alongside, and BGS to come.
   ([record](history/ratings.md)). Find gives no made-up scores.
 - **The layout solver runs on the Pi**, in 0.3 to 2.1 seconds a request. Where it
   runs for good is not settled: a gaming PC or a small server was the idea.
-- **Written so far:** plugin 0.9.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
+- **Written so far:** plugin 0.10.0; rulebook `cre-knowledge-v0.5.0+edfinder.3`.
 
 ## What each page does today
 
@@ -32,14 +33,14 @@ underneath, Exobiology alongside, and BGS to come.
 |---|---|---|
 | Home | For a member: what to do now, each claim's clock and pace, and a search. For a visitor: what the site does | [site](history/site.md) |
 | Find | The best systems for one economy or a pair, near a system or across everything within 250 or 500 ly of where people live. "Why here?" gives the rules behind each number. Whether a system can be claimed now, and from which station; a switch for only what can be claimed now. Compare, bookmarks | [ratings](history/ratings.md) |
-| Map | The real stars within 15 ly of a system. Layers: my colonies, my carriers, where I've been, bookmarks, Find's results, where to buy. The flight log, with named trips | [site](history/site.md), [journals](history/exobiology-and-journals.md) |
+| Map | The real stars within 15 ly of a system. Layers: my colonies, my carriers, where I've been, bookmarks, Find's results, where to buy. The flight log, with named trips, and trips planned ahead: a list of systems in a good order, sent to EDMC one at a time | [site](history/site.md), [journals](history/exobiology-and-journals.md) |
 | System | Any system by name: its map, bodies, stations, seven economies, what each port sells, who runs it, your notes, your history there, who was there first | [site](history/site.md) |
 | Build | A card for each system you colonise, for all commanders or one | [plan](history/plan.md) |
 | Build: Plan | The planner, which can start from what already stands in a colony: bodies, slots, points, build order, economies, stats, cargo, what needs attention. "Work it out for me" proposes layouts for a good, an economy or a stat, and "What could this body have?" the best for one body; it may take down a build that you name and tick. How many people the system will have when full. It says what a port will sell, and beside a finished one what it really became. It follows the game, goes to and from Raven Colonial, and is kept on the account | [plan](history/plan.md) |
-| Build: Haul | What each build still needs, from the game's own list; what your carriers hold; where to buy it in the fewest stops, long flights counted in; what one carrier load can finish; shopping for a build that is only planned, and what comes next. A build can be shared with a friend. A finished build and a claim given up leave by themselves | [haul](history/haul.md) |
-| Exobiology | High-value targets near you, best first, and whether anyone has walked there, also on the map. Life you flew past and never sampled. The nearest place to sell. My samples: what you would lose by dying, and income by month | [journals](history/exobiology-and-journals.md) |
+| Build: Haul | What each build still needs, from the game's own list; what your carriers hold; where to buy it in the fewest stops, long flights counted in, and those stops sent to EDMC one at a time; how far a carrier's fuel goes and who sells more; what one carrier load can finish; shopping for a build that is only planned, and what comes next. A build can be shared with a friend. A finished build and a claim given up leave by themselves | [haul](history/haul.md) |
+| Exobiology | High-value targets near you, best first, and whether anyone has walked there, also on the map. Life you flew past and never sampled. Done and Skip are the same on every device and in EDMC. The nearest place to sell. My samples: what you would lose by dying, and income by month | [journals](history/exobiology-and-journals.md) |
 | Account | Frontier sign-in, journals, plugin keys and the plugin itself. For the owner: members and invites | [haul](history/haul.md) |
-| EDMC plugin | Sends builds and carriers. Each of these only if its box is ticked: exploration, where you are, where your carrier is, your next target. A small window beside the game, or lines drawn over it, show what is still needed | [haul](history/haul.md), [journals](history/exobiology-and-journals.md) |
+| EDMC plugin | Sends builds and carriers. Each of these only if its box is ticked: exploration, where you are, where your carrier is, your next target. A small window beside the game, or lines drawn over it, show what is still needed, and the next stop with a key to copy its name | [haul](history/haul.md), [journals](history/exobiology-and-journals.md) |
 
 Both looks, Steel and HUD, are described in [`look.md`](look.md).
 
@@ -50,15 +51,18 @@ are Plan's ([plan.md](history/plan.md)); Haul's are 1 to 12
 
 ## Being built now
 
-Nothing is half done: everything built so far is on `main`. Plan's page and Haul's
-have each had a first cut into smaller files.
+Nothing is half done: everything built so far is on `main`. On the afternoon of 23
+December all that was merged since the day before was read and walked again by two
+reviewers who had not built it, and the site was walked in Firefox for the first time.
 
 ## Next, in this order
 
-1. **First use of the update command on the Pi**, and a look at the new pages there:
-   what can be claimed now, life flown past, what your port became.
+1. **The build of 23 December, evening, on the Pi** (`056` to `059`), then in the game:
+   the stops and a trip in EDMC, the carrier's fuel, Skip. None of these could be tried
+   outside the game.
 2. **From the live feed:** jumps and markets, when its counters have run for a day.
-3. **Small things** seen between phone and desktop widths in Plan's table.
+3. **Plan's page, a second cut:** the parts that are only opened now and then are
+   fetched only then.
 
 ## Waits for the owner
 
@@ -67,6 +71,8 @@ have each had a first cut into smaller files.
 - **May Find, Map, System and Plan stay open to people who are not signed in?**
   Advice: yes; what is a member's own is behind the sign-in.
 - **Where an encrypted copy of the small backup may live outside the house.**
+- **May the text a member agrees to for the carrier link name the fuel too?** Then the
+  tank shows without the plugin. Advice: yes.
 - **Does the solver stay on the Pi?** Advice: yes, until it is too slow there.
 - **More of BGS** (the daily tick, what each member did, a report to Discord)?
   Advice: not until the first part has been used for some weeks.
