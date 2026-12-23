@@ -33,17 +33,13 @@ export function markClaim(
   // Another tab may have said something since.
   const kept = claimMarks.latest();
   const { due, gone } = { ...markOf(kept, claim), ...change };
-  const { [claim.system_id64]: _, ...others } = kept;
-  claimMarks.set(
-    due || gone
-      ? {
-          ...others,
-          [claim.system_id64]: {
-            claimed_at: claim.claimed_at,
-            ...(due ? { due } : {}),
-            ...(gone ? { gone } : {}),
-          },
-        }
-      : others,
-  );
+  const next = { ...kept };
+  delete next[claim.system_id64];
+  if (due || gone)
+    next[claim.system_id64] = {
+      claimed_at: claim.claimed_at,
+      ...(due ? { due } : {}),
+      ...(gone ? { gone } : {}),
+    };
+  claimMarks.set(next);
 }
