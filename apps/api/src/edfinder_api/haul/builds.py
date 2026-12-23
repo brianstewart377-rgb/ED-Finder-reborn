@@ -147,6 +147,15 @@ class Site:
 
 
 @dataclass(frozen=True)
+class KnownSite:
+    """One of the member's construction sites, finished or not: enough to say
+    which step of a plan it is (haul/planned.py)."""
+    market_id: int
+    system_id64: Optional[int]
+    site_name: Optional[str]
+
+
+@dataclass(frozen=True)
 class CommanderHold:
     """One commander's own hold size, from their newest Loadout of a ship with
     a cargo hold (migration 040)."""
@@ -193,6 +202,8 @@ class Haul:
     # members share with this one.
     sharing_ready: bool = False
     shared: list[Build] = field(default_factory=list)
+    # Every site of the member's own, the finished ones too.
+    known_sites: list[KnownSite] = field(default_factory=list)
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
@@ -499,7 +510,9 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
                 first_ports=[one for one in await first_port.load(conn, account_id, readings)
                              if one.due_at is not None],
                 finished=[one for one in builds if one.standing_at is not None],
-                sharing_ready=await sharing.ready(conn), shared=shared)
+                sharing_ready=await sharing.ready(conn), shared=shared,
+                known_sites=[KnownSite(row["market_id"], row["system_id64"],
+                                       shown_site(row["site_name"], row["site_type"])[0]) for row in readings])
 
 
 async def _commander_holds(conn: Any, account_id: uuid.UUID) -> list[CommanderHold]:

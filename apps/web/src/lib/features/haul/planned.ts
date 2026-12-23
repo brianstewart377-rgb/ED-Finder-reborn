@@ -4,6 +4,10 @@
 // site asks a little more or less. As soon as the member has docked at the
 // site and said which step it is (or the two have one name), the step is gone
 // from here and the game's own list stands in its place.
+//
+// EDMC's tracker counts the ones that are ticked too. The site works them out
+// for it (apps/api/src/edfinder_api/haul/planned.py), and one file of cases
+// (__fixtures__/planned-steps.json) holds the two to the same steps and sums.
 import type {
   HaulBuild,
   HaulCarrier,

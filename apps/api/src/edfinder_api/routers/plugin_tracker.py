@@ -1,7 +1,8 @@
 """The tracker window of the EDMC plugin (``POST /api/v1/plugin/tracker``):
 what the builds a member chose still need. Haul, step 10.
 
-The figures are the Haul page's own (``edfinder_api.haul.builds``), cut down to
+The figures are the Haul page's own (``edfinder_api.haul.builds``, and for the
+planned builds ticked there ``edfinder_api.haul.planned``), cut down to
 what a small window shows. What is in the ship is not here: the site does not
 keep it, and the plugin has it from EDMC on the member's own PC, where it stays.
 
@@ -13,6 +14,7 @@ signs in with the member's key (routers/plugin_events.py). Nothing asked is kept
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import Annotated, Literal, Optional, Union
 
 import asyncpg
@@ -21,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.haul import builds, keys, tracker
+from edfinder_api.haul import builds, keys, planned, tracker
 from edfinder_api.routers.plugin_events import key_from
 from edfinder_api.v3_schema import current_generation_schema
 
@@ -42,7 +44,8 @@ class PluginTrackerAsked(BaseModel):
     # The commander who is flying, for the trips in their own ship.
     fid: Optional[str] = Field(default=None, max_length=24)
     # Which builds to add up: the one whose list the game wrote last, all of
-    # them, the ones ticked on the Haul page, or these, by their market numbers.
+    # them, the ones ticked on the Haul page (planned ones among them), or
+    # these, by their market numbers.
     builds: Union[Literal["last", "all", "ticked"],
                   Annotated[list[MarketNumber], Field(min_length=1, max_length=ASKED_MAX)]] = tracker.LAST
 
@@ -52,6 +55,8 @@ class PluginTrackerBuild(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # Below nothing for one that is only planned: it has none, and cannot be
+    # asked for by it.
     market_id: int
     name: Optional[str] = None
     system: Optional[str] = None
@@ -59,6 +64,8 @@ class PluginTrackerBuild(BaseModel):
     progress: float
     # Whether it is in the figures below.
     counted: bool
+    # Only a step of a plan: what it takes is an estimate.
+    planned: bool = False
 
 
 class PluginTrackerGood(BaseModel):
@@ -93,14 +100,19 @@ class PluginTracker(BaseModel):
     carriers: list[str]
 
 
-def shown(found: builds.Haul, asked: tracker.Asked, fid: Optional[str]) -> PluginTracker:
-    picked = tracker.chosen(found, asked, fid)
+def shown(found: builds.Haul, asked: tracker.Asked, fid: Optional[str],
+          steps: Sequence[planned.Step] = ()) -> PluginTracker:
+    picked = tracker.chosen(found, asked, fid, steps)
     every = [*tracker.listed_in(found), *tracker.back_in(found, asked)]
     listed = [one for place, one in enumerate(every) if place < LISTED_MAX or one.market_id in picked.counted]
     return PluginTracker(
         builds=[PluginTrackerBuild(market_id=one.market_id, name=one.site_name, system=one.system_name,
                                    progress=one.progress, counted=one.market_id in picked.counted)
-                for one in listed[:LISTED_MAX + ASKED_MAX]],
+                for one in listed[:LISTED_MAX + ASKED_MAX]] + [
+                    # The words are for a plugin from before 0.12.0, which knows only names.
+                    PluginTrackerBuild(market_id=-place, name=f"{one.name} (planned)", system=one.system_name,
+                                       progress=0.0, counted=True, planned=True)
+                    for place, one in enumerate(picked.planned, start=1)],
         goods=[PluginTrackerGood(
             symbol=good.symbol, name=good.name, left=good.left, carrier=good.carrier, to_buy=good.to_buy,
             by_carrier={str(number): tonnes for number, tonnes in good.by_carrier.items() if tonnes})
@@ -136,7 +148,9 @@ async def ask_plugin_tracker(
     async with pool.acquire() as conn:
         which: tracker.Asked = await tracker.ticks_of(conn, account) if asked == tracker.TICKED else asked
         found = await builds.load(conn, account, galaxy, None if isinstance(which, str) else which)
-    answer = shown(found, which, body.fid)
+        steps = await planned.ticked(conn, account, which.planned, found.known_sites) if isinstance(
+            which, tracker.Ticks) else []
+    answer = shown(found, which, body.fid, steps)
     tracker.kept.put(mine, question, answer)
     log_slow("plugin_tracker", (time.monotonic() - started) * 1000)
     return answer
