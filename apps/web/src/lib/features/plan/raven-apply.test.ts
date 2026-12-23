@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanBodiesV1, PlanFacilityV1, PlanSystemBodyV1 } from '$lib/api';
 import {
+  changeFirstPort,
   exportPlan,
   importPlan,
   isPlannerSite,
@@ -798,6 +799,25 @@ describe('a plan made here and Raven’s record of the same builds', () => {
       detail:
         'Your finished Primary Port stays first and finished. Raven Colonial has it as build 2, being built.',
     });
+  });
+
+  it('follows a first port the member put right', () => {
+    // The plan has the first two the wrong way round, both finished.
+    const [first, second, ...rest] = here.sites;
+    const wrong = {
+      ...here,
+      sites: [{ ...second, status: 'complete' as const }, first, ...rest],
+    };
+    const isPort = (id: string) =>
+      realFacilities.some((one) => one.id === id && one.is_port);
+    const record = structuredClone(ravenReal);
+    const right = changeFirstPort(wrong, first.site_id, isPort);
+    const { model, warnings } = over(right, record);
+    expect(() => replacePlan(right, model)).not.toThrow();
+    expect(model.sites[0].site_id).toBe(first.site_id);
+    expect(warnings.map(({ code }) => code)).not.toContain('primary_port_kept');
+    // Until then, the port that was wrong stays first.
+    expect(over(wrong, record).model.sites[0].site_id).toBe(second.site_id);
   });
 
   it('keeps the slots the member leaves empty, which Raven knows nothing of', () => {

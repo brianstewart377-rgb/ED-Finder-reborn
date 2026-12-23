@@ -24,7 +24,7 @@ export const PRIMARY_PORT_PROTECTION =
   "The Primary Port can't be removed, and once it is being built its type and body can't change.";
 /** A plan to put in the place of this one, whose first port is another. */
 export const OTHER_PRIMARY_PORT =
-  'Nothing was changed. The Primary Port of this plan is finished, and that plan starts with another one. Both must start with the same port, on the same body, and finished.';
+  'Nothing was changed. The Primary Port of this plan is finished, and that plan starts with another one. Both must start with the same port, on the same body, and finished. If this plan has the wrong one, open its card and press “This was not the first port”.';
 
 export interface PlannerSite extends PlanSiteV1 {
   schema: 'cpe_site_v1';
@@ -606,11 +606,47 @@ export function primaryPortLocks(site: PlannerSite): {
   };
 }
 
+/** The builds that may have been the first port, for a member whose plan starts
+ * with the wrong one: the finished ones, those being built, then the planned,
+ * each in build order. Empty while there is nothing to put right: nothing is
+ * built yet, so the first step is only a plan. */
+export function otherFirstPorts(
+  model: PlannerModel,
+  isPort: (facilityId: string) => boolean,
+): PlannerSite[] {
+  const built = model.sites.some(
+    (site) => site.status === 'building' || site.status === 'complete',
+  );
+  if (!built) return [];
+  const ports = model.sites.slice(1).filter((site) => isPort(site.facility_id));
+  return (['complete', 'building', 'planned'] as const).flatMap((status) =>
+    ports.filter((site) => site.status === status),
+  );
+}
+
+/**
+ * Another build was the first port: it and the one that has that place change
+ * places. This is the one way past the Primary Port's protection, and only
+ * the order changes: each keeps its id, so its link to a building site too.
+ */
+export function changeFirstPort(
+  model: PlannerModel,
+  siteId: string,
+  isPort: (facilityId: string) => boolean,
+): PlannerModel {
+  const at = siteIndex(model, siteId);
+  if (!otherFirstPorts(model, isPort).includes(model.sites[at]))
+    throw new Error('Only another port of this plan can be the first port.');
+  const sites = [...model.sites];
+  [sites[0], sites[at]] = [sites[at], sites[0]];
+  return { ...model, sites };
+}
+
 export function removeSite(model: PlannerModel, siteId: string): PlannerModel {
   const index = siteIndex(model, siteId);
   if (index === 0 && primaryPortLocks(model.sites[index]).remove)
     throw new Error(
-      "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan, in the More menu at the top, to start this system again.",
+      "The Primary Port can't be removed. In the game it can only be cancelled together with the whole claim; use Abandon plan, in the More menu at the top, to start this system again. If it was not the first port, say so on its card.",
     );
   return {
     ...model,

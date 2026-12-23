@@ -26,7 +26,7 @@
     economyWords,
     type EconomyWhySelection,
   } from './economy-presentation';
-  import { facilityShortName } from './facility-names';
+  import { facilityShortName, stepOnBody } from './facility-names';
   import {
     progressText,
     siteOfStep,
@@ -44,6 +44,7 @@
   } from './locations';
   import {
     facilitySlotKind,
+    otherFirstPorts,
     primaryPortLocks,
     PRIMARY_PORT_PROTECTION,
     type PlannerModel,
@@ -100,6 +101,7 @@
     portThen,
     type Snapshots,
   } from './snapshots';
+  import NotFirstPort from './NotFirstPort.svelte';
   import TakeOffHaul from './TakeOffHaul.svelte';
 
   type Patch = Partial<
@@ -122,6 +124,7 @@
     onclose,
     onupdate,
     onremove,
+    onfirstport,
     onselectsite,
     onwhy,
     oneconomywhy,
@@ -153,6 +156,9 @@
     onclose: () => void;
     onupdate: (id: string, patch: Patch) => void;
     onremove: (id: string) => void;
+    /** Another build was the first port: the two change places. False when
+     * the plan could not be changed. */
+    onfirstport?: (id: string) => boolean;
     /** Shows another site's card: a site this one is linked with. */
     onselectsite: (id: string) => void;
     onwhy: (id: string) => void;
@@ -210,6 +216,20 @@
   const title = $derived(siteCardTitle(site, facilities));
   const layouts = $derived(facilityLayouts(site.facility_id));
   const locks = $derived(index === 0 ? primaryPortLocks(site) : null);
+  const otherPorts = $derived(
+    otherFirstPorts(
+      model,
+      (facilityId) => facilityById.get(facilityId)?.is_port ?? false,
+    ),
+  );
+  /** A build with where it stands: "Orbis at body 2". */
+  const whereItStands = (other: PlannerSite) =>
+    stepOnBody(
+      other,
+      facilityById.get(other.facility_id),
+      facilities,
+      bodyWords(other.body_ref, locations, systemName),
+    );
   const step = $derived(
     evaluation?.steps.find((item) => item.site_id === site.site_id),
   );
@@ -799,6 +819,18 @@
     {#if locks}<p id={`${id}-protection`} class="plan-muted">
         {PRIMARY_PORT_PROTECTION}
       </p>{/if}
+    {#if onfirstport && model.sites[0]}
+      <NotFirstPort
+        first={index === 0 &&
+          (site.status !== 'planned' || !!otherPorts.length)}
+        others={otherPorts}
+        step={(other) => model.sites.indexOf(other) + 1}
+        describe={whereItStands}
+        status={(other) => STATUS_LABELS[other.status]}
+        now={{ name: whereItStands(model.sites[0]), step: index + 1 }}
+        onchoose={onfirstport}
+      />
+    {/if}
   </div>
 
   {#if gameSystem && facility?.is_port && site.status === 'complete'}

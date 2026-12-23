@@ -263,7 +263,7 @@ export function planToOpen(
     return replacePlan(current, plan);
   } catch {
     throw new Error(
-      `“${copy.name}” cannot be opened: this system's Primary Port is finished, and the copy has a different one.`,
+      `“${copy.name}” cannot be opened: this system's Primary Port is finished, and the copy has a different one. If the plan has the wrong one, open its card and press “This was not the first port”.`,
     );
   }
 }

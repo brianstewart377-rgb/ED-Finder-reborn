@@ -584,9 +584,12 @@
         </tbody>
       </table>
     </div>
-    <p id={`${id}-protection`} class="plan-muted sites-note">
-      <span aria-hidden="true">★</span>
-      {PRIMARY_PORT_PROTECTION}
+    <p class="plan-muted sites-note">
+      <span id={`${id}-protection`}
+        ><span aria-hidden="true">★</span> {PRIMARY_PORT_PROTECTION}</span
+      >
+      {#if model.sites[0].status !== 'planned'}If this was not the first port,
+        say so on its card.{/if}
     </p>
   {/if}
 </div>

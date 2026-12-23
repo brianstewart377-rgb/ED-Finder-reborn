@@ -8,6 +8,7 @@ import {
   attentionCount,
   attentionItems,
   attentionLine,
+  waitingWords,
   type AttentionItem,
 } from './attention';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
@@ -173,22 +174,13 @@ describe('what needs attention', () => {
       ['More than five sites are under construction.', []],
       ['Not placed on a body:', ['44 Commercial outpost']],
       [
-        "Its body's slot count is not known:",
-        [
-          '37 Space farm',
-          '38 Space farm',
-          '40 Large bio research settlement',
-          '43 Large bio research settlement',
-        ],
-      ],
-      [
         'Not known whether its body can be landed on:',
         ['40 Large bio research settlement'],
       ],
       // Step 40 is on the main star's surface, but a star has no surface
       // slots to be unknown: only world 12 is listed (the check says what is
       // wrong with step 40).
-      ['1 body has builds with unknown slot counts:', ['12']],
+      ['1 body still needs a slot count:', ['12']],
     ]);
     // The plan's own check keeps its rules.
     expect(
@@ -196,14 +188,49 @@ describe('what needs attention', () => {
     ).toMatchObject({ rule_ids: ['RB-0007'] });
   });
 
+  it('lists a missing slot count once, by its body, with the steps that wait for it', () => {
+    const evaluation = check(changedPlans.broken.evaluation);
+    const waiting = (list: AttentionItem[]) =>
+      list
+        .filter((item) => /slot count/u.test(item.message))
+        .map((item) =>
+          item.pills.map((pill) =>
+            pill.kind === 'body' ? [pill.name, waitingWords(pill)] : pill.name,
+          ),
+        );
+    const model = changedModel('broken');
+    expect(waiting(items(model, evaluation))).toEqual([
+      [['12', 'waiting: 37 Space farm, 38 Space farm']],
+    ]);
+    // The check has no count for steps 40 and 43 either, but theirs is not one
+    // to give: the lines about where they stand name them.
+    const named = (key: string) =>
+      items(model, evaluation)
+        .find((item) => item.key === key)
+        ?.pills.map((pill) => pill.kind === 'site' && pill.step);
+    expect(named('info-LANDABLE_UNKNOWN')).toContain(40);
+    expect(named('blocked-NOT_LANDABLE')).toContain(43);
+    expect(named('info-SLOTS_UNKNOWN')).toBeUndefined();
+    // Before the check is in, the gap shows already; nobody waits yet.
+    expect(waiting(items(model, null))).toEqual([[['12', '']]]);
+    // A build moved off it since the check waits for it no longer.
+    const moved = structuredClone(model);
+    moved.sites[36].body_ref = moved.sites[0].body_ref;
+    expect(waiting(items(moved, evaluation))).toEqual([
+      [['12', 'waiting: 38 Space farm']],
+    ]);
+  });
+
   it('says how many once, in the one line a card has for it', () => {
     const lines = items(
       changedModel('broken'),
       check(changedPlans.broken.evaluation),
     ).map(attentionLine);
-    expect(lines).toContain("Its body's slot count is not known: 4 builds");
+    expect(lines).toContain(
+      'Not known whether its body can be landed on: 1 build',
+    );
     // The sentence starts with the number: it is not given again at its end.
-    expect(lines).toContain('1 body has builds with unknown slot counts');
+    expect(lines).toContain('1 body still needs a slot count');
   });
 
   it('gives each step and body the id that opens it', () => {
@@ -276,7 +303,7 @@ describe('what needs attention', () => {
     expect(lines(items(changedModel('broken'), null))).toEqual([
       ['1 body has more orbital builds than orbital slots:', ['14 b']],
       ['1 body has more surface builds than surface slots:', ['10 a']],
-      ['1 body has builds with unknown slot counts:', ['12']],
+      ['1 body still needs a slot count:', ['12']],
     ]);
   });
 
@@ -429,8 +456,9 @@ describe('how much needs attention', () => {
   it('counts each step, each body and each line about the whole plan', () => {
     const evaluation = check(changedPlans.broken.evaluation);
     const list = items(changedModel('broken'), evaluation);
-    // 13 blocked steps and 4 waiting for information; three bodies (14 b
-    // and 10 a overfull, 12 with unknown slots); and two lines about the
+    // 13 blocked steps and 4 waiting for information, two of them (37 and 38)
+    // named by the body whose slot count they wait for; three bodies (14 b
+    // and 10 a overfull, 12 with no slot count); and two lines about the
     // whole plan (3 Tier 3 points short, more than five being built).
     expect(evaluation.summary.BLOCKED + evaluation.summary.NEEDS_INFO).toBe(17);
     expect(
@@ -440,7 +468,7 @@ describe('how much needs attention', () => {
         .map((pill) => pill.name),
     ).toEqual(['14 b', '10 a', '12']);
     expect(list.filter((item) => !item.pills.length)).toHaveLength(2);
-    expect(attentionCount(list)).toBe(17 + 3 + 2);
+    expect(attentionCount(list)).toBe(17 - 2 + 3 + 2);
   });
 
   it('adds the builds the check could not read, once each', () => {

@@ -202,7 +202,7 @@ function unknownSlotsBody(name: string): HTMLElement {
   const line = document.querySelector<HTMLElement>(
     '[data-plan-summary] [data-attention="unknown-slots"]',
   )!;
-  expect(line).toHaveTextContent('1 body has builds with unknown slot counts:');
+  expect(line).toHaveTextContent('1 body still needs a slot count:');
   return within(line).getByRole('button', { name });
 }
 

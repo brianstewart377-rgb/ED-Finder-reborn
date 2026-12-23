@@ -729,19 +729,27 @@ describe('Review & export on a real plan', () => {
       line.firstElementChild!.textContent,
     ]);
     expect(inReview).toEqual(inSummary);
-    expect(inReview).toHaveLength(16);
-    // Counted as the Summary counts them: 16 lines about 17 steps (13
-    // blocked, 4 waiting for information), three bodies and two lines about
-    // the whole plan. The banner says the same number.
+    expect(inReview).toHaveLength(15);
+    // Counted as the Summary counts them: 15 lines about 15 steps (13
+    // blocked, 2 waiting for information), three bodies, one of them with the
+    // two steps that wait for its slot count, and two lines about the whole
+    // plan. The banner says the same number.
     expect(changedCheck().summary).toMatchObject({
       BLOCKED: 13,
       NEEDS_INFO: 4,
     });
     expect(
-      screen.getByRole('heading', { name: 'Needs attention (22)' }),
+      screen.getByRole('heading', { name: 'Needs attention (20)' }),
     ).toBeVisible();
     expect(container.querySelector('[data-review-banner]')).toHaveTextContent(
-      /^22 items need attention and \d+ notes? about the data/u,
+      /^20 items need attention and \d+ notes? about the data/u,
+    );
+    // A body whose slot count is missing stands with the steps that wait.
+    const body = container.querySelector(
+      '[data-review-attention="unknown-slots"] [data-review-kind="body"]',
+    )!;
+    expect(body.parentElement).toHaveTextContent(
+      /^12 waiting: 37 Space farm, 38 Space farm$/u,
     );
     // A step short of points says how many more it needs, as Build order does.
     const points = container.querySelector<HTMLElement>(
