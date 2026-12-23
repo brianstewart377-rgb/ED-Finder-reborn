@@ -358,6 +358,37 @@ on 22 December 2026 (`docs/development/what-ports-sell.md`). Only the counts are
 kept, and `tests/fixtures/ports_and_goods/ports.json` has the figures of fifty of
 those ports, with no name of any.
 
+## Elite Dangerous region map
+
+Which of the galaxy's 42 regions a system is in
+(`apps/api/src/exobiology/regions.json`, read by `regions.py` beside it) is the
+table of
+[klightspeed/EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap)
+at commit `6c1191a58e1e593966f44f16235ab39d1ad24d84` (`RegionMapData.json`),
+unchanged but for its layout.
+
+MIT License
+
+Copyright (c) 2020 Ben Peddell
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## Yokeshi's colony sourcing
 
 The fewest-stops plan on the Haul page (`fewest_stops` in

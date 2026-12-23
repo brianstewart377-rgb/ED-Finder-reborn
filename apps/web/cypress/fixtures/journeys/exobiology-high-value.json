@@ -58,6 +58,12 @@
         "value_with_bonus_cr": 81014000
       },
       {
+        "id": "stratum-cucumisis",
+        "name": "Stratum Cucumisis",
+        "value_cr": 16202800,
+        "value_with_bonus_cr": 81014000
+      },
+      {
         "id": "tussock-stigmasis",
         "name": "Tussock Stigmasis",
         "value_cr": 19010800,

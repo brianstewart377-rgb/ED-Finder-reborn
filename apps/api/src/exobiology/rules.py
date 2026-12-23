@@ -8,7 +8,8 @@ Stratum Tectonicas is the one species whose chances have been measured
 (``likely``). For the others it is only known on which planets they can grow
 (``can_grow``), so they never get a chance: a sighting or a surface map that
 lists the genus says it is there, life signals that have been counted say it
-is possible, and a count of none says no.
+is possible, and a count of none says no. For Stratum Cucumisis it has been
+measured how often a Stratum on a map is this one, and that is its chance then.
 
 The order for Stratum Tectonicas, on one planet:
 
@@ -105,6 +106,8 @@ class Planet:
     # How many geological signals the galaxy's record has: 0 where it lists
     # others and none of these, None where nobody has counted any.
     geological_signals: int | None = None
+    # Which of the galaxy's regions its system is in (regions.py).
+    region: str | None = None
 
 
 @dataclass(frozen=True)
@@ -334,17 +337,17 @@ def can_grow(species: Mapping[str, Any], planet: Planet) -> Likely | None:
     landing, cell = _landing(planet), cells.home(species, planet)
     if landing is None or cell is None:
         return None
-    signals = _life_signals(planet)
+    signals, chance = _life_signals(planet), None
     genus_seen, seen_at = logged(species, planet.seen)
     if seen_at is not None:
         basis = BASIS_SEEN
     elif genus_seen or signals == 0 or (planet.genera and species["genus"] not in planet.genera):
         return None
     elif planet.genera:
-        basis = BASIS_GENUS
+        basis, chance = BASIS_GENUS, cells.share_of_genus(cell)
     else:
         basis = BASIS_NOT_COUNTED if signals is None else BASIS_SIGNALS
-    return Likely(None, basis, signals, None, landing, cell["sightings"], seen_at)
+    return Likely(chance, basis, signals, None, landing, cell["sightings"], seen_at)
 
 
 def judge(species: Mapping[str, Any], planet: Planet, bodies: Mapping[int, Neighbour]) -> Likely | None:
