@@ -12,7 +12,7 @@ def canonical_database(*, prepare=None, connection_class=None):
     import psycopg
     from psycopg import sql
     from psycopg.conninfo import conninfo_to_dict, make_conninfo
-    from domain.ratings_v4_canonical import load_source_fixture
+    from tests.helpers.real_systems import load_source_fixture
 
     dsn = os.environ.get('RATINGS_V4_VALIDATION_DATABASE_URL')
     if not dsn:

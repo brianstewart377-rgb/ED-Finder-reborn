@@ -31,7 +31,7 @@ from spansh_delta import (  # noqa: E402
 )
 from v3_spansh.adapter import SpanshAdapter  # noqa: E402
 from v3_spansh.contracts import COPY_COLUMNS  # noqa: E402
-from domain.ratings_v4_canonical import load_source_fixture  # noqa: E402
+from tests.helpers.real_systems import load_source_fixture  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "ratings_v4_sources"
 HD_38179, ALIOTH, SOL, MAIA = 158872029, 1109989017963, 10477373803, 8216113749

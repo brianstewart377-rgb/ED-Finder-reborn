@@ -35,7 +35,8 @@ from spansh_delta import apply as galaxy_update  # noqa: E402
 from spansh_delta import find_rows  # noqa: E402
 from spansh_delta import reach  # noqa: E402
 from tests.helpers import finder_seed  # noqa: E402
-from tests.test_galaxy_scores import ANNOUNCE, template  # noqa: E402,F401
+from tests.helpers.the_galaxy import ANNOUNCE  # noqa: E402
+from tests.test_galaxy_scores import template  # noqa: E402,F401
 from tests.test_galaxy_update import (  # noqa: E402
     HD_38179, SOL, THAILE, Galaxy, _environment, as_new_system, queue, run,
 )

@@ -37,7 +37,7 @@ from psycopg.conninfo import conninfo_to_dict
 
 os.environ.setdefault("CORS_ORIGINS", "https://atmosphere-test.invalid")
 
-from edfinder_api.domain.ratings_v4_canonical import load_source_fixture  # noqa: E402
+from tests.helpers.real_systems import load_source_fixture  # noqa: E402
 from edfinder_api.routers.plan_slot_predictions import (  # noqa: E402
     ATMOSPHERE_NAMED_FROM_PASCALS,
     NO_ATMOSPHERE,
