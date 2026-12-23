@@ -41,8 +41,9 @@ export interface StandingRow {
 export interface Answer {
   facility: string | null;
   body: string | null;
-  /** It is this step of the plan, not a new one. */
-  step: string | null;
+  /** It is this step of the plan; null: a new one. Undefined: it may be one
+   * of its steps, and nobody has said yet. */
+  step: string | null | undefined;
   /** Left out for now. */
   out: boolean;
 }
@@ -302,7 +303,7 @@ export function startOf(row: StandingRow): Answer {
   return {
     facility: row.facility.known,
     body: row.body.known,
-    step: row.step,
+    step: row.step ?? (row.steps.length > 0 ? undefined : null),
     out: false,
   };
 }
@@ -319,7 +320,8 @@ export function isAsked(row: StandingRow): boolean {
 }
 
 export function goesIn(answer: Answer): boolean {
-  return !answer.out && (answer.step !== null || answer.facility !== null);
+  if (answer.out || answer.step === undefined) return false;
+  return answer.step !== null || answer.facility !== null;
 }
 
 /**
@@ -337,6 +339,7 @@ export function firstPorts(
     const answer = answers[row.id] ?? startOf(row);
     return (
       goesIn(answer) &&
+      answer.step === null &&
       facilities.find((one) => one.id === answer.facility)?.is_port
     );
   });
@@ -378,7 +381,7 @@ export function putIn(
     const status = build.finished ? 'complete' : 'building';
     const name = (build.name ?? '').trim().slice(0, 64);
     let id = row.id;
-    if (answer.step !== null) {
+    if (typeof answer.step === 'string') {
       id = answer.step;
       matched += 1;
       sites = sites.map((step) =>

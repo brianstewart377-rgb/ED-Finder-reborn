@@ -290,6 +290,46 @@ describe('an own colony with no plan yet', () => {
 });
 
 describe('a plan that lacks some of them', () => {
+  it(
+    'asks whether one is a step already, and adds no second one',
+    async () => {
+      keep(real.sites.slice(0, 6) as PlannerSite[]);
+      vi.mocked(getHaulStanding).mockResolvedValue({
+        ...standing,
+        builds: standing.builds.filter(({ name }) => name === 'Test Site 6'),
+      } as StandingHere);
+      render(PlanWorkspaceTestHost, { systemId: SYSTEM });
+      const panel = await openTheList();
+      const put = within(panel).getByTestId('plan-standing-put');
+      expect(put).toBeDisabled();
+      expect(panel).toHaveTextContent('One you have not said is left out.');
+      const refinery = row(panel, 'Test Site 6');
+      const which = within(refinery).getByRole('combobox', {
+        name: 'Is it in your plan already?',
+      }) as HTMLSelectElement;
+      expect([...which.options].map((one) => one.text)).toEqual([
+        'Choose',
+        'Step 6, Refinery · T2 on body 14 b',
+        'Not in it yet',
+      ]);
+      // Only a new one is asked where it is.
+      expect(within(refinery).getAllByRole('combobox')).toHaveLength(1);
+      await fireEvent.change(which, { target: { value: 'not there' } });
+      expect(within(refinery).getAllByRole('combobox')).toHaveLength(2);
+      await fireEvent.change(which, {
+        target: { value: which.options[1].value },
+      });
+      await fireEvent.click(put);
+      await waitFor(() =>
+        expect(links()).toEqual({ '4344000006': real.sites[5].site_id }),
+      );
+      expect(saved()).toHaveLength(6);
+      expect(saved()[5].name).toBe('Test Site 6');
+      expect(screen.queryByTestId('plan-standing')).toBeNull();
+    },
+    HEAVY,
+  );
+
   const some = ['Test Port 1', 'Test Port 3', 'Test Site 9'];
   const few = {
     ...standing,

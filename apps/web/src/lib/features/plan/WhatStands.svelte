@@ -117,10 +117,10 @@
   const missing = $derived(countWords(offered.map(({ build }) => build)));
 
   function put(answers: Record<string, Answer>, first: string | null): void {
-    const next = putIn(model, rows, answers, facilities, first);
+    const next = putIn(model, offered, answers, facilities, first);
     const count = next.added + next.matched;
     const words = `${count} ${count === 1 ? 'build' : 'builds'} from the game`;
-    const ids = rows
+    const ids = offered
       .filter((row) => goesIn(answers[row.id]))
       .map((row) => row.id);
     if (!onput(next, `${words} put in the plan`)) return;
@@ -184,9 +184,9 @@
   trigger={() => offer?.querySelector('button')}
   onclose={() => (open = false)}
 >
-  {#if rows.length > 0}
+  {#if offered.length > 0}
     <StandingList
-      {rows}
+      rows={offered}
       {model}
       {facilities}
       {locations}

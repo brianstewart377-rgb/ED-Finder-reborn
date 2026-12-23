@@ -158,6 +158,7 @@ function answered(rows: readonly StandingRow[]): Record<string, Answer> {
           row.facility.likely[0] ??
           row.facility.others[0],
         body: row.body.known ?? row.body.likely[0] ?? null,
+        step: row.step,
       },
     ]),
   );
@@ -248,6 +249,9 @@ describe('a plan that has some of them', () => {
     expect(open.step).toBeNull();
     expect(open.steps).toContain(STEPS[5].site_id);
     expect(isAsked(open)).toBe(true);
+    // Until the member says, it is neither that step nor a new one.
+    expect(goesIn(startOf(open))).toBe(false);
+    expect(putIn(real, [open], {}, FACILITIES).model.sites).toEqual(STEPS);
     const placed = {
       ...refinery,
       body: locations.find((one) => one.body_ref === body('14 b'))!.name,

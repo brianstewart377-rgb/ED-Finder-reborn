@@ -45,10 +45,13 @@
   const id = $props.id();
   /** What the member has said, by row. */
   const said = new SvelteMap<string, Partial<Answer>>();
-  const answerOf = (row: StandingRow): Answer => ({
-    ...startOf(row),
-    ...said.get(row.id),
-  });
+  function answerOf(row: StandingRow): Answer {
+    const answer = { ...startOf(row), ...said.get(row.id) };
+    // Where the others are all its possible steps, it is a new one.
+    return answer.step === undefined && stepsOf(row).length === 0
+      ? { ...answer, step: null }
+      : answer;
+  }
   function say(row: StandingRow, more: Partial<Answer>): void {
     said.set(row.id, { ...said.get(row.id), ...more });
   }
@@ -63,11 +66,16 @@
       at.others.includes(body);
     say(row, fits ? { facility } : { facility, body: null });
   }
+  /** The select's own word for "a new step"; no step has it for an id. */
+  const NOT_THERE = 'not there';
+  function sayStep(row: StandingRow, value: string): void {
+    say(row, { step: value === NOT_THERE ? null : value || undefined });
+  }
   /** The steps it may be, without those said to be another build. */
   function stepsOf(row: StandingRow): string[] {
     const others = rows
-      .filter((one) => one !== row && goesIn(answerOf(one)))
-      .map((one) => answerOf(one).step);
+      .filter((one) => one !== row && !said.get(one.id)?.out)
+      .map((one) => said.get(one.id)?.step ?? one.step);
     return row.steps.filter((step) => !others.includes(step));
   }
   const asked = $derived(rows.filter(isAsked));
@@ -144,7 +152,8 @@
   function stepWords(stepId: string): string {
     const at = model.sites.findIndex((one) => one.site_id === stepId);
     const step = model.sites[at];
-    return `Step ${at + 1}, ${step.name || facilityWords(step.facility_id)}`;
+    const body = step.body_ref ? ` on ${placeWords(step.body_ref)}` : '';
+    return `Step ${at + 1}, ${step.name || facilityWords(step.facility_id)}${body}`;
   }
   /** "Finished 3 December, in orbit, 1,240 ls from the star. Refinery." */
   function factsOf({ build }: StandingRow): string {
@@ -220,17 +229,20 @@
           {#if !answer.out}
             <div class="asks">
               {#if steps.length > 0}
-                <label>
-                  <span>In your plan</span>
+                <label class="whole">
+                  <span>Is it in your plan already?</span>
                   <select
-                    value={answer.step ?? ''}
+                    value={answer.step === null
+                      ? NOT_THERE
+                      : (answer.step ?? '')}
                     onchange={(event) =>
-                      say(row, { step: event.currentTarget.value || null })}
+                      sayStep(row, event.currentTarget.value)}
                   >
-                    <option value="">Not in it yet</option>
+                    <option value="">Choose</option>
                     {#each steps as step (step)}<option value={step}
                         >{stepWords(step)}</option
                       >{/each}
+                    <option value={NOT_THERE}>Not in it yet</option>
                   </select>
                 </label>
               {/if}
@@ -392,6 +404,9 @@
     align-self: end;
     padding-block: 0.35rem;
     font-size: 0.92rem;
+  }
+  .whole {
+    grid-column: 1 / -1;
   }
   .head {
     display: flex;
