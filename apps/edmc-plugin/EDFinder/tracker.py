@@ -218,6 +218,11 @@ class Build:
         self.name = str(told.get("name") or self.system or "Site %d" % self.market)
         self.progress = float(told["progress"])
         self.counted = bool(told["counted"])
+        # Only a step of a plan, ticked on the Haul page: what it takes is an estimate.
+        self.planned = told.get("planned") is True
+        if self.planned:
+            # Said beside it here; the words are for a plugin that does not know.
+            self.name = self.name.removesuffix(" (planned)")
 
 
 class Answer:
@@ -296,6 +301,8 @@ class View:
         self.progress: Optional[float] = None
         # "10,201 t left · 14 trips"
         self.summary = ""
+        # "Planned, an estimate: Step 2: Refinery hub"
+        self.planned = ""
         # "Next load: Steel 784 t"
         self.load = ""
         self.rows: "list[Row]" = []
@@ -312,6 +319,18 @@ class View:
         self.other = False
         # route.py's words for the stop that is next, when the member has sent some.
         self.stop: Any = None
+
+
+def planned_line(counted: "list[Build]") -> str:
+    """Which of the builds shown are only planned, and that their figures are an estimate."""
+    names = [build.name for build in counted if build.planned]
+    if not names:
+        return ""
+    if len(counted) == 1:
+        # Its name is the title.
+        return "Planned, an estimate"
+    more = len(names) - NAMES_MAX
+    return "Planned, an estimate: %s%s" % (", ".join(names[:NAMES_MAX]), " and %d more" % more if more > 0 else "")
 
 
 def fill(wanted: "list[tuple[str, int]]", room: Optional[int]) -> "list[tuple[str, int]]":
@@ -726,7 +745,8 @@ class Tracker:
             counted = [build for build in told.builds if build.counted]
             if not counted:
                 view = View("No builds", self.problem or "Dock at your construction site once with EDMC running, "
-                                                         "and it is here.")
+                                                         "and it is here."
+                            + (" Or tick a planned build in Haul." if self.choices.builds() == TICKED else ""))
                 view.time = self.answered_at
                 return view
             here, at_site = self._here(), any(one.market == self.dock for one in told.builds)
@@ -738,6 +758,7 @@ class Tracker:
             view.summary = "%s left" % tonnes(told.left) if told.left else "Everything is delivered"
             if told.trips:
                 view.summary += " · {:,} trip{}".format(told.trips, "" if told.trips == 1 else "s")
+            view.planned = planned_line(counted)
             view.load = load_line(told, self.aboard, self.capacity or told.hold, here, at_site)
             view.has_carrier = any(good.carrier is not None for good in told.goods)
             view.mark = MARKS[here.kind] if here is not None else ""
@@ -904,11 +925,13 @@ class Window:
         self.done = 0.0
         self.summary = tk.Label(body, anchor=tk.W, justify=tk.LEFT, font=self.plain)
         self.summary.grid(row=2, column=0, columnspan=2, sticky=tk.EW)
+        self.planned = tk.Label(body, anchor=tk.W, justify=tk.LEFT, font=self.small)
+        self.planned.grid(row=3, column=0, columnspan=2, sticky=tk.EW)
         self.load = tk.Label(body, anchor=tk.W, justify=tk.LEFT, font=self.bold)
-        self.load.grid(row=3, column=0, columnspan=2, sticky=tk.EW, pady=(4, 4))
+        self.load.grid(row=4, column=0, columnspan=2, sticky=tk.EW, pady=(4, 4))
         # The stop that is next, from the Haul page: its words, and its keys.
         self.stop = tk.Frame(body)
-        self.stop.grid(row=4, column=0, columnspan=2, sticky=tk.EW, pady=(0, 6))
+        self.stop.grid(row=5, column=0, columnspan=2, sticky=tk.EW, pady=(0, 6))
         self.stop_name = tk.Label(self.stop, anchor=tk.W, justify=tk.LEFT, font=self.bold)
         self.stop_name.grid(row=0, column=0, sticky=tk.EW)
         self.stop_text = tk.Label(self.stop, anchor=tk.W, justify=tk.LEFT, font=self.plain)
@@ -918,15 +941,15 @@ class Window:
         self.keys = self.tracker.route.keys_in(tk, self.stop_keys, font=self.small, relief=tk.GROOVE, borderwidth=1,
                                                padx=8, pady=1) if self.tracker.route is not None else None
         self.table = tk.Frame(body)
-        self.table.grid(row=5, column=0, columnspan=2, sticky=tk.EW)
+        self.table.grid(row=6, column=0, columnspan=2, sticky=tk.EW)
         self.table.columnconfigure(0, weight=1)
         self.lines: "list[list[Any]]" = []
         self.more = tk.Label(body, anchor=tk.W, font=self.small)
-        self.more.grid(row=6, column=0, columnspan=2, sticky=tk.EW)
+        self.more.grid(row=7, column=0, columnspan=2, sticky=tk.EW)
         self.note = tk.Label(body, anchor=tk.W, justify=tk.LEFT, font=self.small)
-        self.note.grid(row=7, column=0, columnspan=2, sticky=tk.EW, pady=(4, 0))
+        self.note.grid(row=8, column=0, columnspan=2, sticky=tk.EW, pady=(4, 0))
         foot = self.foot = tk.Frame(body)
-        foot.grid(row=8, column=0, columnspan=2, sticky=tk.EW, pady=(6, 0))
+        foot.grid(row=9, column=0, columnspan=2, sticky=tk.EW, pady=(6, 0))
         foot.columnconfigure(2, weight=1)
         self.menus = []
         for place, (name, filled) in enumerate((("Builds", self._builds_menu), ("Options", self._options_menu))):
@@ -961,7 +984,7 @@ class Window:
             one.configure(size=points + more)
         # As wide as the longest rows are at that size; longer lines go on below.
         width = self.plain.measure("0") * 40
-        for label in (self.load, self.note, self.summary, self.stop_name, self.stop_text):
+        for label in (self.load, self.note, self.summary, self.planned, self.stop_name, self.stop_text):
             label["wraplength"] = width
         self.title["wraplength"] = int(width * 0.8)
         self.body.columnconfigure(0, minsize=int(width * 0.8))
@@ -979,11 +1002,11 @@ class Window:
         self.trough = mixed(top, fore, back, 0.2)
         for widget in (top, self.body, self.table, self.foot, self.stop, self.stop_keys):
             widget["background"] = back
-        for label in (self.title, self.percent, self.summary, self.more, self.note, self.time, self.stop_name,
-                      self.stop_text):
+        for label in (self.title, self.percent, self.summary, self.planned, self.more, self.note, self.time,
+                      self.stop_name, self.stop_text):
             label.configure(background=back, foreground=fore)
         self.load.configure(background=back, foreground=self.marked)
-        for label in (self.more, self.time):
+        for label in (self.more, self.time, self.planned):
             label["foreground"] = self.quiet
         self.bar["background"] = self.trough
         for opener, menu in self.menus:
@@ -1030,7 +1053,7 @@ class Window:
         self.done = view.progress or 0.0
         self._draw_bar()
         for label, text in ((self.bar, view.progress is not None), (self.summary, view.summary),
-                            (self.load, view.load), (self.more, view.more), (self.note, view.note)):
+                            (self.planned, view.planned), (self.load, view.load), (self.more, view.more), (self.note, view.note)):
             if label is not self.bar:
                 label["text"] = text
             # No empty line while there is nothing to say.
@@ -1083,7 +1106,8 @@ class Window:
                             ("All of them", ALL)):
             menu.add_radiobutton(label=name, value=value, variable=self.held[0],
                                  command=quietly(functools.partial(tracker.choose, value)))
-        builds = tracker.builds()
+        # A planned one is ticked on the Haul page, and not here.
+        builds = [build for build in tracker.builds() if not build.planned]
         if builds:
             menu.add_separator()
         for build in builds:

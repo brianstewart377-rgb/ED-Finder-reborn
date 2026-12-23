@@ -54,9 +54,14 @@ The game must not be in full screen, or it covers the window. In Elite's
 - **Builds** in the window chooses what is counted. It starts with **The ones I
   ticked in Haul**: tick or untick a build on the Haul page, and the window follows
   within a minute. A build you never ticked or unticked counts there when it will
-  be a port, or when you docked at it in the last two weeks. The steps of a plan are
-  not in it. Or choose **The site I docked at last**, **All of them**, or tick builds
-  in the window.
+  be a port, or when you docked at it in the last two weeks. Or choose **The site I
+  docked at last**, **All of them**, or tick builds in the window.
+- **Planned builds** count too, once you tick them in Haul: so the window works while
+  you fill your carrier before the claim. It says which are planned, and that their
+  figures are an estimate, from the plan on your ED-Finder account. When you have
+  docked at the real site and said in Haul or Plan which step it is, or it has the
+  step's name, the game's own list takes its place. Only **The ones I ticked in Haul**
+  has them.
 - **Options** has **Only what this market sells**, **Text size** and
   **See-through**.
 - Drag it where you like: it comes back there. Close it and it stays closed until
@@ -71,7 +76,8 @@ chose and your commander's Frontier ID. What is in your ship is not sent: EDMC k
 ### The same, drawn over the game
 
 If you have the plugin **EDMCModernOverlay** (or the older **EDMCOverlay**), a few
-of these lines can be drawn over the game itself: the build, what to load now, and
+of these lines can be drawn over the game itself: the build (and which of them are
+only planned), what to load now, and
 the five goods most needed that are still to be fetched. This is off until you
 switch it on:
 

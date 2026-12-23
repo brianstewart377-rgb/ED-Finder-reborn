@@ -37,7 +37,10 @@ from edfinder_api.haul.builds import KnownSite  # noqa: E402
 from edfinder_api.routers import plugin_tracker as route  # noqa: E402
 from tests.test_plugin_events import (  # noqa: E402,F401
     MINE, MY_FID, THEIRS, depot_lists, events_database, the_apis_own_pool)
-from tests.test_plugin_tracker import NOW, WOMACK, the_haul  # noqa: E402
+from tests.test_plugin_tracker import (  # noqa: E402,F401
+    MEMBER, NOW, WOMACK, hauler, plugin, screen, site, the_haul, tracker)
+
+over_game = plugin.over_game
 
 CASES = Path(__file__).resolve().parents[1] / "apps/web/src/lib/features/haul/__fixtures__/planned-steps.json"
 HOLD = 784
@@ -182,6 +185,84 @@ def test_beside_real_ones_they_are_added_and_with_none_ticked_nothing_changes():
     only = route.shown(the_haul(unticked), unticked, None, counted((), {}, ["step-2"]))
     assert only.left_t == refinery and [one.counted for one in only.builds] == [False, False, True]
     assert WOMACK not in {one.market_id for one in only.builds if one.counted}
+
+
+# -- in the window, and over the game --------------------------------------------------------
+
+
+@pytest.fixture
+def ticked(site, hauler):  # noqa: F811
+    """The window with "The ones I ticked in Haul" chosen. ``ticked(steps, real)``: these planned
+    steps are ticked and, unless told, none of the two real builds."""
+    async def the_steps(_conn, account, _ticks, _sites):
+        assert account == MEMBER
+        return ticked.steps
+
+    def ticked(steps, real=(), listed=2):
+        ticked.steps = counted((), {}, steps)
+        site.ticks = {str(one.market_id): "on" if one.market_id in real else "off" for one in the_haul().builds}
+        site.haul = {"listed": depot_lists()[:listed]}
+        sums.changed(MEMBER)
+        hauler.tracker.choose(tracker.TICKED)
+        hauler.later()
+        return hauler.shows()
+    site.patch.setattr(planned, "ticked", the_steps)
+    return ticked
+
+
+def test_before_a_claim_the_window_has_the_planned_one_and_says_so(ticked, hauler):  # noqa: F811
+    refinery = cargo.facility_cargo("refinery").cargo
+    view = ticked(["step-2"], listed=0)
+    assert (view.title, view.planned, view.progress, view.note) == ("Step 2: Refinery hub", "Planned, an estimate", 0.0, "")
+    assert view.summary == "{:,} t left · {} trips".format(refinery.tonnes, -(-refinery.tonnes // HOLD))
+    assert {row.name: row.left for row in view.rows}["Steel"] == refinery.goods["steel"]
+    # At a market what it sells is marked, as for any other build.
+    hauler.dock()
+    hauler.open_market()
+    assert "Steel" in hauler.marked()
+    # None at all: where they come from.
+    assert ticked([], listed=0).note.endswith("Or tick a planned build in Haul.")
+
+
+def test_beside_real_ones_it_says_which_are_planned(ticked):
+    view = ticked(["step-2", "step-5"], real=[WOMACK])
+    assert (view.title, view.planned) == (
+        "3 builds", "Planned, an estimate: Step 2: Refinery hub, Step 5: Civilian outpost, on the ground")
+    assert ticked(ALL).planned == ("Planned, an estimate: Step 1: Coriolis, Step 2: Refinery hub, Step 4: Ore Camp "
+                                   "and 2 more")
+    assert ticked([], real=[WOMACK]).planned == ""
+
+
+def test_the_window_draws_it_and_offers_no_tick_for_it(ticked, screen):  # noqa: F811
+    window, menu = screen.window, screen.window.menus[0][1]
+    ticked(["step-2"], real=[WOMACK])
+    window.draw()
+    assert window.planned.shown and window.planned["text"] == "Planned, an estimate: Step 2: Refinery hub"
+    menu["postcommand"]()
+    assert [one["label"] for one in menu.entries if "label" in one and "LP 634-1" in one["label"]] == [
+        "Womack Landing, LP 634-1 · 24%", "Alcock Reach, LP 634-1 · 90%"]
+    ticked([], real=[WOMACK])
+    window.draw()
+    assert not window.planned.shown
+
+
+def test_it_is_there_over_the_game_too(ticked, hauler):  # noqa: F811
+    def words(view):
+        return [one[0] for one in over_game.lines_of(view, over_game.Place(), dark=True).values()]
+    lines = words(ticked(["step-2"], listed=0))
+    assert lines[:2] == ["Step 2: Refinery hub 0%", "Planned, an estimate"] and lines[2].startswith("Next load: ")
+    both = over_game.lines_of(ticked(["step-2", "step-5"], real=[WOMACK]), over_game.Place(), dark=True)
+    assert all(len(text) <= over_game.LETTERS for text, *_ in both.values())
+    # Each line on a line of its own.
+    heights = [y for name, (_, _, x, y) in both.items() if x == over_game.EDGE]
+    assert len(set(heights)) == len(heights)
+
+
+def test_a_plugin_from_before_this_shows_them_by_name():
+    """0.11.0 reads a build's number, name and share, and leaves the rest."""
+    told = route.shown(a_haul(None, None), ticks(), MY_FID, counted((), {}, ["step-2"])).model_dump(mode="json")
+    one, = told["builds"]
+    assert isinstance(one["market_id"], int) and one["name"] == "Step 2: Refinery hub (planned)" and one["counted"]
 
 
 # -- with the database -----------------------------------------------------------------------
