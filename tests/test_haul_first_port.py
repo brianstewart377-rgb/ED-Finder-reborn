@@ -78,6 +78,16 @@ def test_what_was_read_before_the_newest_claim_says_nothing_of_it():
     assert one_port(reading(timedelta(days=1), failed=True), reading(timedelta(days=2))).standing == "building"
 
 
+@pytest.mark.parametrize("name, kind, over", [
+    (SHIP_NAME, "SurfaceStation", True), ("System Colonisation Ship", "SurfaceStation", True),
+    # Any other site has no time to be finished in.
+    ("Orbital Construction Site: Somewhere", "SpaceConstructionDepot", False), (None, None, False)])
+def test_a_first_port_not_read_for_four_weeks_is_finished_or_lost(name, kind, over):
+    shown = first_port.builds.shown_site(name, kind)
+    assert first_port.claim_over(*shown, DAY, DAY + timedelta(days=29)) is over
+    assert not first_port.claim_over(*shown, DAY, DAY + timedelta(days=28))
+
+
 def rises(*steps: tuple[float, float]) -> list[tuple[int, float]]:
     """What was delivered, in whole minutes after the start and in points."""
     found = pace.deliveries((DAY + timedelta(minutes=minutes), share) for minutes, share in steps)
@@ -146,6 +156,30 @@ def test_the_clock_goes_when_the_ship_s_list_says_it_is_complete(claimed):  # no
     first, then = session(claimed, scenario)
     assert [(one["first_port"], one["due_at"]) for one in first] == [("building", "2026-12-12T01:51:22Z")]
     assert then == []
+
+
+def test_a_first_port_goes_on_counting_only_as_long_as_its_claim_can_last(claimed):  # noqa: F811
+    """A commander who claimed a system, hauled to its first port and has not played since."""
+    ship = {"id": SHIP["MarketID"]}
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def then(days: int) -> str:
+        return (now - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+
+    async def scenario(client, key):
+        found = []
+        for days, share in ((29, 0.1), (27, 0.2)):
+            await send(client, key, [claim_at(then(days)), {**SHIP, "timestamp": then(days)},
+                                     on_the_site({**depot_lists()[1], "ConstructionProgress": share}, ship,
+                                                 then(days))])
+            (build,) = (await haul(client)).json()["builds"]
+            (site,) = (await client.get("/api/v1/haul/sites", headers=AS_ME)).json()["sites"]
+            found.append([(one["becomes_port"], one["still_on"], one["claim_over"]) for one in (build, site)])
+        return found
+
+    lost, on = session(claimed, scenario)
+    assert lost == [(True, False, True)] * 2
+    assert on == [(True, True, False)] * 2
 
 
 def test_the_pace_is_the_member_s_own_readings_of_one_build(claimed):  # noqa: F811

@@ -181,7 +181,7 @@
 
 <PageHeader title="Now" facts={heard} />
 {#each lists as of (of.route_id)}<NextStop {route} {of} />{/each}
-{#if left}<LeftOff {left} more={build !== null} />{/if}
+{#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 {#if stands && account !== ''}
   {#await sinceLast() then late}
     {#if late}<late.default {account} answer={haul} />{/if}

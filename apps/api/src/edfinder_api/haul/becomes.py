@@ -53,9 +53,10 @@ def becomes_port(needs: Iterable[Mapping[str, Any]]) -> Optional[bool]:
     return near[1] if near is not None and near[0] <= ALIKE else None
 
 
-def still_on(port: Optional[bool], read_at: datetime, last_read_at: datetime) -> bool:
+def still_on(port: Optional[bool], read_at: datetime, last_read_at: datetime, claim_over: bool = False) -> bool:
     """Whether a build goes on counting however old its list is: a port the
     member was at in the fortnight before they last hauled anything anywhere. One
     left alone while they built elsewhere is not: a member's list keeps ports
-    they gave up months ago, whose systems nobody has docked in since."""
-    return port is True and last_read_at - read_at <= COUNTS_FOR
+    they gave up months ago, whose systems nobody has docked in since. Nor is a
+    system's first port once its claim must have run out (``first_port.claim_over``)."""
+    return port is True and not claim_over and last_read_at - read_at <= COUNTS_FOR

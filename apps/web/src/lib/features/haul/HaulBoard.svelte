@@ -1329,8 +1329,9 @@
                         {/if}
                         {#if isForgotten(build, now)}
                           <small class="haul-stale" data-testid="haul-stale"
-                            >Not read for over {STALE_AFTER_DAYS} days: it may be
-                            finished.</small
+                            >{build.claim_over
+                              ? 'Not read for over four weeks: the port is finished, or its claim has run out.'
+                              : `Not read for over ${STALE_AFTER_DAYS} days: it may be finished.`}</small
                           >
                         {/if}
                       </span>

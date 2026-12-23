@@ -2938,6 +2938,10 @@ export type HaulBuild = {
      * Still On
      */
     still_on?: boolean;
+    /**
+     * Claim Over
+     */
+    claim_over?: boolean;
 };
 
 /**
@@ -3304,6 +3308,10 @@ export type HaulFinishedBuild = {
      */
     still_on?: boolean;
     /**
+     * Claim Over
+     */
+    claim_over?: boolean;
+    /**
      * Standing At
      */
     standing_at: string;
@@ -3644,6 +3652,10 @@ export type HaulSharedBuild = {
      */
     still_on?: boolean;
     /**
+     * Claim Over
+     */
+    claim_over?: boolean;
+    /**
      * Owner Name
      */
     owner_name: string;
@@ -3746,6 +3758,10 @@ export type HaulSite = {
      * Still On
      */
     still_on?: boolean;
+    /**
+     * Claim Over
+     */
+    claim_over?: boolean;
 };
 
 /**

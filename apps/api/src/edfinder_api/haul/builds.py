@@ -115,6 +115,8 @@ class Build:
     becomes_port: Optional[bool] = None
     # Whether it counts however old its list is (``becomes.still_on``).
     still_on: bool = False
+    # Whether it is a first port whose claim must have run out since (``first_port.claim_over``).
+    claim_over: bool = False
 
 
 @dataclass
@@ -140,6 +142,8 @@ class Site:
     becomes_port: Optional[bool] = None
     # Whether it counts however old its list is (``becomes.still_on``).
     still_on: bool = False
+    # Whether it is a first port whose claim must have run out since (``first_port.claim_over``).
+    claim_over: bool = False
 
 
 @dataclass(frozen=True)
@@ -357,25 +361,28 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
     too, each at its newest reading, newest first. A site the member removed
     from their list (haul/removed.py) is left out here too. ``readings`` are
     the newest ones, for a caller who has them already."""
-    from . import claims  # claims.py takes its helpers from readings.py
+    from . import claims, first_port  # these take their helpers from readings.py, or from here
 
     if readings is None:
         readings = await newest_readings(conn, account_id, galaxy_schema)
     claimed = await claims.claimed(conn, account_id)
     system_names = await _system_names(conn, galaxy_schema, readings)
-    last_read_at = max((row["read_at"] for row in readings), default=datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    last_read_at = max((row["read_at"] for row in readings), default=now)
     found = []
     for row in readings:
         left = 0 if row["standing_at"] else sum(
             max(0, int(need["required"]) - int(need["provided"])) for need in _json(row["needs"]))
         state = state_of(row["complete"], row["failed"])
         port = becomes_port(_json(row["needs"]))
+        shown = shown_site(row["site_name"], row["site_type"])
+        over = state == "building" and first_port.claim_over(*shown, row["read_at"], now)
         found.append(Site(row["market_id"], row["read_at"], row["system_id64"],
-                          system_names.get(row["system_id64"]), *shown_site(row["site_name"], row["site_type"]),
+                          system_names.get(row["system_id64"]), *shown,
                           1.0 if row["standing_at"] else float(row["progress"]), state, left,
                           claims.whose(claimed, row["system_id64"], row["journal_fid"]),
                           (row["standing_at"] or row["read_at"]) if state == "complete" else None,
-                          port, still_on(port, row["read_at"], last_read_at)))
+                          port, still_on(port, row["read_at"], last_read_at, over), over))
     found.sort(key=lambda site: site.read_at, reverse=True)
     return found
 
@@ -466,15 +473,19 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         conn, account_id, [*(sharing.Shared(account_id, claims.whose(claimed, row["system_id64"], None), row)
                              for row in open_ones), *others], datetime.now(timezone.utc))
 
-    last_read_at = max((row["read_at"] for row in readings), default=datetime.now(timezone.utc))
+    moment = datetime.now(timezone.utc)
+    last_read_at = max((row["read_at"] for row in readings), default=moment)
 
     def build_of(row: Mapping[str, Any], whose: Optional[str], mine: bool = True) -> Build:
         market = row["market_id"]
         port = becomes_port(needs_of[market])
+        shown = shown_site(row["site_name"], row["site_type"])
+        over = mine and row["standing_at"] is None and first_port.claim_over(*shown, row["read_at"], moment)
         return Build(market, row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
-                     *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
+                     *shown, float(row["progress"]),
                      table(needs_of[market], names, carrier, hold_size_t, per_carrier), whose, row["standing_at"],
-                     told.get(market), port, mine and still_on(port, row["read_at"], last_read_at))
+                     told.get(market), port, mine and still_on(port, row["read_at"], last_read_at, over),
+                     over)
 
     builds = [build_of(row, claims.whose(claimed, row["system_id64"], row["journal_fid"])) for row in open_ones]
     # The Frontier number of another member's commander stays here.

@@ -589,7 +589,7 @@ describe('the front page of a member', () => {
       render(HomeNow);
       const left = await screen.findByTestId('now-left-off');
       expect(left).toHaveTextContent(
-        /^Where you left off 2 builds, last read 1[34] December, [\d,]+ t to go\./u,
+        /^Where you left off 2 builds, last read 1[34] December 2026, [\d,]+ t to go\./u,
       );
       expect(left).toHaveTextContent(total.toLocaleString('en-GB'));
       expect(left).toHaveTextContent(SITE.site_name!);
@@ -609,6 +609,20 @@ describe('the front page of a member', () => {
           [SHIP.market_id]: 'on',
         }),
       );
+    });
+
+    it('leaves out a first port whose claim has run out, and says which year', async () => {
+      vi.setSystemTime(new Date('2027-12-20T00:20:40Z'));
+      vi.mocked(api.getHaul).mockResolvedValue({
+        ...HAUL,
+        builds: [SITE, { ...SHIP, claim_over: true }],
+      });
+      render(HomeNow);
+      const left = await screen.findByTestId('now-left-off');
+      expect(left).toHaveTextContent(
+        /^Where you left off 1 build, last read 1[34] December 2026, /u,
+      );
+      expect(left).not.toHaveTextContent(SHIP.site_name!);
     });
 
     it('goes when they leave them, for good', async () => {
