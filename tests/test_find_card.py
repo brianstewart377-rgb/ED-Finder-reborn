@@ -181,21 +181,24 @@ def test_a_rule_is_explained_with_every_page_its_sources_name():
 
 def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
     """The facts table on the Pi is filled over a week by the code as it
-    stands in release ``edfinder.2`` (9 December 2026; before it, ``edfinder.1``
-    filled it as of 2 December). This is the fingerprint of what that code
+    stands in release ``edfinder.3`` (before it, ``edfinder.2`` of 9 December
+    2026, and ``edfinder.1``, which filled it as of 2 December). This is the fingerprint of what that code
     stores for the real fixture systems. If it changes, the planner's code
     gives other numbers than the rows on the Pi hold, and every card would
     be out of step with its place in the list.
 
     ``edfinder.2`` changed two of the eight systems' numbers, and only
     Agriculture's (the terraformable boost, RB-0018).
+    ``edfinder.3`` changes systems with no reserve level on record, those
+    with an Earth-like world or a water giant, and icy bodies with life that
+    are locked to their star (docs/development/rulebook-real-colonies.md).
 
     So: do not put a new fingerprint here on its own. A change to what
     ``cpe/body_facts.py`` gives needs a new layout name
     (``find_numbers.LAYOUT``) or a new rulebook release, which starts a new
     fill; the fingerprint is changed in that same pull request.
     """
-    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.2/facts-2"
+    assert find_numbers.VERSION == "cre-knowledge-v0.5.0+edfinder.3/facts-2"
     stored = near.all("SELECT system_id64, bodies_known, ground_slots, strongest, purest, pairs "
                       "FROM v3_state.economy_facts ORDER BY 1")
     assert len(stored) == 8
@@ -204,7 +207,7 @@ def test_the_stored_numbers_are_the_ones_the_fill_on_the_pi_wrote(near):
           [int(n) for n in by_pair]] for system, known, ground, by_strength, by_purity, by_pair in stored],
         separators=(",", ":"))
     assert hashlib.sha256(written.encode()).hexdigest() == \
-        "49e19e7746b4312e770037d99fbe27a5aeb1c5c83000fe44d05fcd3da7ef2d81"
+        "5df55c5cb8ac9028abf26bdfd888cf1860d32588331a0e687cf8122d8a796a51"
 
 
 # -- what a card says, worked out by hand ---------------------------------------------------------
@@ -279,11 +282,12 @@ def test_farms_at_sol_carry_the_icy_penalty_and_the_guides_bug(near):
     assert [way["value"] for way in pick["numbers"][0]["ways"]] == [0.4, 0.8]
 
 
-def test_earth_shows_its_population_and_three_economies_level_for_second(near):
+def test_earths_farms_push_its_other_economies_down(near):
     """An Earth-like world gives a port Agriculture, High Tech, Military and
-    Tourism; the first, second and last are raised to 1.4 (guide p. 71).
-    With Military asked for, those three stand level: one will sit second,
-    the others lower, and which is not known."""
+    Tourism; the second and last are raised to 1.4 (guide p. 71), and the
+    first to 1.8, as an Earth-like world counts as terraformable too
+    (RB-0018). With Military asked for, Agriculture sits second and the
+    other two lower."""
     inputs = inputs_of(near, SOL)
     # Sol has two: Earth, and Mars as the game has it.
     (earth,) = [body for body in facts_for(inputs) if inputs.rows[body.body_ref]["name"] == "Earth"]
@@ -291,30 +295,29 @@ def test_earth_shows_its_population_and_three_economies_level_for_second(near):
     pick = find_card._pick(("Military",), inputs, earth)
     assert pick["body"]["name"] == "Earth" and pick["body"]["is_landable"] is False
     assert [(other["economy"], other["value"], other["place"]) for other in pick["also_at_that_port"]] == [
-        ("Agriculture", 1.4, "second_or_lower"), ("HighTech", 1.4, "second_or_lower"),
-        ("Tourism", 1.4, "second_or_lower")]
-    # Each is marked for the case that it is not the one to sit second.
+        ("Agriculture", 1.8, "second"), ("HighTech", 1.4, "third_or_lower"),
+        ("Tourism", 1.4, "third_or_lower")]
+    # The two lower ones are marked against both economies above them.
     assert [other["marks"] for other in pick["also_at_that_port"]] == [
-        [{"against": "Military", "colour": "red"}], [{"against": "Military", "colour": "red"}],
-        [{"against": "Military", "colour": "orange"}]]
+        [], [{"against": "Military", "colour": "red"}, {"against": "Agriculture", "colour": "red"}],
+        [{"against": "Military", "colour": "orange"}, {"against": "Agriculture", "colour": "red"}]]
     assert pick["third_economies"] == 2
-    assert pick["population"] == [{"port": "Tier 3 orbital", "people": 3_100_000_000},
-                                  {"port": "Tier 2 orbital", "people": 100_000_000}]
-    assert find_card._population("water_world") == [{"port": "Tier 3 orbital", "people": 1_825_000_000}]
-    assert find_card._population("icy_body") == []
+    # Its people are the page's own figures now, so none are sent; why more
+    # people matter is still a rule the answer explains.
+    assert pick["population"] == [] and "RB-0023" in find_card.rule_ids_of({"picks": [pick]})
 
 
 def test_reserves_that_are_not_known_are_given_as_a_range(near):
-    """Achenar's reserves are not recorded. Its best body for Refinery is a
-    rocky body with one ground slot: the port starts with 1.0 and a hub adds
-    0.8, so "up to" 1.8. Low or depleted reserves would take 0.4 off each
-    (0.6 + 0.4 = 1.0); major or pristine would add it (1.4 + 1.2 = 2.6)."""
+    """Achenar's reserves are not recorded, so they count as pristine
+    (RB-0018). Its best body for Refinery is a rocky body with one ground
+    slot: the port starts with 1.4 and a hub adds 1.2, so "up to" 2.6. Low or
+    depleted reserves would have it at 0.6 + 0.4 = 1.0."""
     (row,) = [found for found in ask(near, request(("Refinery",)))["results"] if found["id64"] == ACHENAR]
     (pick,) = row["card"]["picks"]
     (refinery,) = pick["numbers"]
     assert inputs_of(near, ACHENAR).system.reserve is None
     assert (pick["body"]["kind"], refinery["ground_slots_used"], pick["unknowns"]) == ("rocky_body", 1, ["reserve"])
-    assert (refinery["each_facility_adds"], refinery["port_starts_with"], refinery["ground_part"]) == (0.8, 1.0, 1.8)
+    assert (refinery["each_facility_adds"], refinery["port_starts_with"], refinery["ground_part"]) == (1.2, 1.4, 2.6)
     assert refinery["if_reserve"] == {
         "low": {"each_facility_adds": 0.4, "port_starts_with": 0.6, "ground_part": 1.0},
         "high": {"each_facility_adds": 1.2, "port_starts_with": 1.4, "ground_part": 2.6},
@@ -348,7 +351,12 @@ def test_a_pairs_range_keeps_the_ground_slots_as_the_card_shares_them():
     Refinery. A farm adds 0.8 and a hub 0.8, so both slots go to Refinery:
     1.0 and 1.6. The range is of that 1.6: two hubs at 0.4 or at 1.2. (With
     the slots shared out afresh for the best reserves, "high" came out
-    below the number shown.)"""
+    below the number shown.)
+
+    Since a system with no reserve level on record counts as pristine
+    (RB-0018), a hub adds 1.2 and the slots go one each, 1.8 and 1.2: the
+    range is of that 1.2, one hub at 0.4 or at 1.2, and its top is the number
+    shown."""
     star = EconomyBody("star", kind="other_star")
     icy = EconomyBody("icy", parent_ref="star", kind="icy_body", tidally_locked=False, volcanism=False,
                       geological_signals=0, biological_signals=2)
@@ -357,13 +365,13 @@ def test_a_pairs_range_keeps_the_ground_slots_as_the_card_shares_them():
     pick = find_card._pick(("Agriculture", "Refinery"), inputs, body)
     farms, refinery = pick["numbers"]
     assert (farms["port_starts_with"], farms["ground_adds"], farms["ground_slots_used"], farms["ground_part"]) == (
-        1.0, 0.8, 0, 1.0)
+        1.0, 0.8, 1, 1.8)
     assert (refinery["port_starts_with"], refinery["ground_adds"], refinery["ground_slots_used"],
-            refinery["ground_part"]) == (0.0, 0.8, 2, 1.6)
+            refinery["ground_part"]) == (0.0, 1.2, 1, 1.2)
     assert farms["if_reserve"] is None
     assert refinery["if_reserve"] == {
-        "low": {"each_facility_adds": 0.4, "port_starts_with": 0.0, "ground_part": 0.8},
-        "high": {"each_facility_adds": 1.2, "port_starts_with": 0.0, "ground_part": 2.4},
+        "low": {"each_facility_adds": 0.4, "port_starts_with": 0.0, "ground_part": 0.4},
+        "high": {"each_facility_adds": 1.2, "port_starts_with": 0.0, "ground_part": 1.2},
     }
     assert pick["unknowns"] == ["reserve"]
 
@@ -625,8 +633,8 @@ def test_every_rule_a_card_cites_is_explained_with_the_answer(near, economies, o
             cited.update(rule_id for other in pick["also_at_that_port"] for rule_id in other["rule_ids"])
             if pick["also_at_that_port"]:
                 cited.add("RB-0021")
-            if pick["population"]:
-                cited.update(("RB-0023", "RB-0024"))
+            if pick["body"]["kind"] in ("earth_like_world", "water_world"):
+                cited.add("RB-0023")
     assert cited and set(response["rules"]) == cited
     for rule_id, told in response["rules"].items():
         assert told["id"] == rule_id and told["title"] == rule(rule_id).title
@@ -940,7 +948,7 @@ def test_the_page_has_words_for_everything_a_card_can_name():
                   for condition in economy.get(direction, ())}
     facilities = {facility_id for places in best_facilities().values()
                   for ids in places.values() for facility_id in ids}
-    assert len(kinds) == 14 and len(conditions) >= 15 and len(facilities) >= 20
+    assert len(kinds) == 15 and len(conditions) >= 15 and len(facilities) >= 20
     without_words = [name for name in (*kinds, *sorted(conditions), *sorted(facilities))
                      if f"\n  {name}:" not in words]
     assert without_words == []
