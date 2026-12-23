@@ -91,11 +91,11 @@ export function createCanClaim(
       }),
     ),
   );
-  const colonies = createMyColoniesAnswer(() => mine);
+  const colonies = mine ? createMyColoniesAnswer() : null;
   const own = $derived(
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- made anew from the answer, never changed
     new Set(
-      mine && colonies.data?.claims_known
+      colonies?.data?.claims_known
         ? colonies.data.colonies.map((one) => one.system_id64)
         : [],
     ),
@@ -110,7 +110,7 @@ export function createCanClaim(
     line(id64: string, freeOn: string | null = null): ClaimLine | null {
       if (own.has(id64)) return claimLine(null, now(), { mine: true });
       const state = states.get(id64);
-      return state === undefined || colonies.pending
+      return state === undefined || colonies?.pending
         ? null
         : claimLine(state, now(), { freeOn });
     },

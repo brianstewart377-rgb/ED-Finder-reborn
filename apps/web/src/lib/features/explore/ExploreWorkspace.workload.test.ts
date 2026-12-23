@@ -28,6 +28,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
   findByEconomy: vi.fn(),
+  getCanClaim: vi.fn(async () => []),
   getSystem: vi.fn(),
   getSystemSummary: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
@@ -136,6 +137,7 @@ describe('Explore load and interaction work budget', () => {
         .filter((query) => query.getObserversCount() > 0).length,
       api: {
         finder: vi.mocked(api.findByEconomy).mock.calls.length,
+        claims: vi.mocked(api.getCanClaim).mock.calls.length,
         stars: vi.mocked(api.getCatalogueViewportSystems).mock.calls.length,
         selected: vi.mocked(api.getSystem).mock.calls.length,
         summary: vi.mocked(api.getSystemSummary).mock.calls.length,
@@ -233,22 +235,23 @@ describe('Explore load and interaction work budget', () => {
       // needs it. Two of them are the member's own history and notes, never
       // asked for a visitor.
       activeQueries: 6,
-      api: { ...quiet, finder: 0, autocomplete: 0 },
+      api: { ...quiet, finder: 0, claims: 0, autocomplete: 0 },
     });
-    // Choosing a star to search near: one search.
+    // Choosing a star to search near: one search, and one question for all of
+    // its results together, whether they can be claimed.
     expect(anchored).toEqual({
-      activeQueries: 6,
-      api: { ...quiet, finder: 1, autocomplete: 1 },
+      activeQueries: 7,
+      api: { ...quiet, finder: 1, claims: 1, autocomplete: 1 },
     });
     // Selecting a result: no new search. Its panel opens, whose
     // Watch button watches the watchlist.
     expect(selected).toEqual({
-      activeQueries: 7,
-      api: { ...quiet, finder: 1, autocomplete: 1 },
+      activeQueries: 8,
+      api: { ...quiet, finder: 1, claims: 1, autocomplete: 1 },
     });
     expect(refreshed).toEqual({
       ...selected,
-      api: { ...quiet, finder: 2, autocomplete: 2 },
+      api: { ...quiet, finder: 2, claims: 2, autocomplete: 2 },
     });
 
     await fireEvent.change(
@@ -274,14 +277,15 @@ describe('Explore load and interaction work budget', () => {
       target: { value: '' },
     });
     await settle();
-    // Five more searches (three pages, the failed economy, back to none),
-    // and nothing else asked for. The result's details shut when its line
+    // Five more searches (three pages, the failed economy, back to none), one
+    // question about each of the two systems now alone on a page, and nothing
+    // else asked for. The result's details shut when its line
     // left the page, and with them its Watch button.
     const left = work();
     expect(left).toEqual({
       ...refreshed,
       activeQueries: refreshed.activeQueries - 1,
-      api: { ...refreshed.api, finder: 7 },
+      api: { ...refreshed.api, finder: 7, claims: 4 },
     });
     mounted.unmount();
     await settle();
