@@ -91,6 +91,7 @@ export type {
   PlanSummaryV1,
   PlanSystemBeltV1,
   PlanSystemBodyV1,
+  PlanStatsV1,
   PlanTotalsV1,
   PortEconomyV1,
 } from './generated';

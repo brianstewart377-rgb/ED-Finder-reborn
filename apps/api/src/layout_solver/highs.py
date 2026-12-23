@@ -23,8 +23,9 @@ def version() -> str:
 
 
 def run(lp: Lp, gain: Mapping[int, float], time_limit: float,
-        threads: int | None = None) -> tuple[str, list[int]]:
-    """Solve, and say how it ended: ``BEST`` (proven the best there is),
+        threads: int | None = None, within: float = BEST_WITHIN) -> tuple[str, list[int]]:
+    """Solve, and say how it ended: ``BEST`` (proven the best there is, to
+    ``within``),
     ``TIME_LIMIT`` (the best found when the time ran out), ``NOTHING_FOUND``
     (the time ran out first) or ``IMPOSSIBLE`` (no answer keeps every row).
     The values are those of the whole-number columns; the others read 0."""
@@ -39,7 +40,7 @@ def run(lp: Lp, gain: Mapping[int, float], time_limit: float,
     # a fifth of a hundredth. (Not a share of the gain: that can be large
     # for reasons no answer changes, such as a lead that cannot be reached.)
     highs.setOptionValue("mip_rel_gap", 0.0)
-    highs.setOptionValue("mip_abs_gap", BEST_WITHIN)
+    highs.setOptionValue("mip_abs_gap", within)
     highs.setOptionValue("random_seed", 0)
     if threads is not None:
         highs.setOptionValue("threads", int(threads))

@@ -1,7 +1,8 @@
-"""Plan proposes what to build: the layout solver behind a route (roadmap S5).
+"""Plan proposes what to build: the layout solver behind a route (roadmap S4
+and S5).
 
-The Plan page sends the plan it has, the market wanted at each port and a
-few switches. The answer is the range of layouts from the cheapest to the
+The Plan page sends the plan it has, the market wanted at each port, what the
+system's stats should come to, and a few switches. The answer is the range of layouts from the cheapest to the
 strongest (``layout_solver/stops.py``), each one confirmed by Plan's engine.
 
 This is the one thing the site works out when it is asked (CLAUDE.md, "The
@@ -27,12 +28,12 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
-from edfinder_api.routers.plan import PlanModel, PlanRequestV1, PlanTotalsV1
+from edfinder_api.routers.plan import PlanModel, PlanRequestV1, PlanStatsV1, PlanTotalsV1
 
 router = APIRouter(prefix="/api/v1/plan", tags=["v3-plan"])
 
@@ -63,8 +64,24 @@ class PlanTargetV1(BaseModel):
     lead: float | None = Field(default=None, ge=0, le=100)
 
 
+PlanStatName = Literal["security", "tech_level", "wealth", "standard_of_living", "development_level"]
+
+
+class PlanFloorV1(BaseModel):
+    """What one of the system's stats must come to, at least, with the whole
+    plan built."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    stat: PlanStatName
+    at_least: float = Field(ge=-10_000, le=10_000, allow_inf_nan=False)
+
+
 class PlanProposeRequestV1(BaseModel):
-    """``plan`` is what the page sends to be checked. ``fill``: every layout
+    """``plan`` is what the page sends to be checked. At least one market
+    (``targets``) or one stat (``floors``) is asked for. ``weighted_stats``:
+    the stats are counted with the weighting of the first port and of later
+    builds, as the Summary does while that is on. ``fill``: every layout
     uses every free slot that can be used. ``keep_planned``: the member's
     planned sites are kept and built around; otherwise only what is built
     or being built is kept. ``use_predicted_slots``: ground slots whose
@@ -75,10 +92,18 @@ class PlanProposeRequestV1(BaseModel):
 
     plan: PlanRequestV1
     predicted_surface_slots: list[str] = Field(default_factory=list, max_length=1000)
-    targets: list[PlanTargetV1] = Field(min_length=1, max_length=16)
+    targets: list[PlanTargetV1] = Field(default_factory=list, max_length=16)
+    floors: list[PlanFloorV1] = Field(default_factory=list, max_length=5)
+    weighted_stats: bool = Field(default=False, strict=True)
     fill: bool = Field(default=False, strict=True)
     keep_planned: bool = Field(default=False, strict=True)
     use_predicted_slots: bool = Field(default=True, strict=True)
+
+    @model_validator(mode="after")
+    def something_is_asked_for(self) -> PlanProposeRequestV1:
+        if not self.targets and not self.floors:
+            raise ValueError("Name at least one market or one stat.")
+        return self
 
 
 class PlanProposedAddsV1(PlanModel):
@@ -91,7 +116,8 @@ class PlanProposedAddsV1(PlanModel):
 class PlanProposedSiteV1(PlanModel):
     """One proposed step, in the order to build. ``t2``, ``t3``: the points
     it earns, less what it spends. ``adds``: what it does for the ports
-    asked about."""
+    asked about. ``stats``: what it adds to the system's stats, counted as
+    the request says."""
 
     site_id: str
     facility_id: str
@@ -103,6 +129,9 @@ class PlanProposedSiteV1(PlanModel):
     t3: int
     tonnes: int
     adds: list[PlanProposedAddsV1]
+    # Always sent. Not required, so that a page talking to an older release
+    # for a moment (a deploy, a rollback) still reads the rest.
+    stats: PlanStatsV1 | None = None
 
 
 class PlanProposedEconomyV1(PlanModel):
@@ -132,6 +161,16 @@ class PlanProposedTargetV1(PlanModel):
     short_by: list[PlanProposedShortV1]
 
 
+class PlanProposedFloorV1(PlanModel):
+    """A stat asked for: what it comes to with the whole plan built, and by
+    how much that is short of what was asked (0: reached)."""
+
+    stat: PlanStatName
+    at_least: float
+    reached: float
+    short_by: float
+
+
 class PlanProposedNoteV1(PlanModel):
     code: str
     site_id: str | None
@@ -154,7 +193,8 @@ class PlanProposedLinksV1(PlanModel):
 class PlanProposalV1(PlanModel):
     """One layout of the range. ``proven``: no better layout exists for its
     place in the range; false when the time ran out on it. ``links``: how
-    its new builds reach the ports asked about."""
+    its new builds reach the ports asked about. ``stats``: the system's five
+    stats with the whole plan built, counted as the request says."""
 
     cheapest: bool
     strongest: bool
@@ -165,11 +205,15 @@ class PlanProposalV1(PlanModel):
     links: PlanProposedLinksV1
     targets: list[PlanProposedTargetV1]
     notes: list[PlanProposedNoteV1]
+    # Always sent, and not required, for the same reason.
+    floors: list[PlanProposedFloorV1] = Field(default_factory=list)
+    stats: PlanStatsV1 | None = None
 
 
 class PlanProposalsV1(PlanModel):
     """The range, least cargo first. ``missed``: how far the markets asked
     for are missed in all, by every layout alike (0: each is reached).
+    ``missed_floors``: the same for the stats asked for, in points.
     ``complete``: false when the time ran out before the whole range was
     worked out. ``left_out``: how many cheaper layouts are not here because
     each saved under a hundredth of the cargo of the next stronger one.
@@ -184,6 +228,8 @@ class PlanProposalsV1(PlanModel):
     set_aside: list[str]
     blocked_kept: list[str]
     stops: list[PlanProposalV1]
+    # Always sent, and not required, for the same reason.
+    missed_floors: float = 0.0
 
 
 class PlanCannotProposeV1(PlanModel):
@@ -222,13 +268,16 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
     first = found["stops"][0]
     return PlanProposalsV1(
         complete=found["complete"], seconds=found["seconds"], missed=found["missed"],
+        missed_floors=found["missed_floors"],
         left_out=found["left_out"],
         points_before=PlanTotalsV1(**first["points_before"]),
         set_aside=first["set_aside"], blocked_kept=first["blocked_kept"],
         stops=[PlanProposalV1(
             cheapest=stop["cheapest"], strongest=stop["strongest"], proven=stop["proven"],
             tonnes=stop["tonnes"], points_after=PlanTotalsV1(**stop["points_after"]),
-            new_sites=[PlanProposedSiteV1(**site) for site in stop["new_sites"]],
+            new_sites=[PlanProposedSiteV1(**{
+                **site, "stats": PlanStatsV1(**{name: site["stats"].get(name, 0.0) for name in stop["stats_after"]}),
+            }) for site in stop["new_sites"]],
             links=_links(stop),
             targets=[PlanProposedTargetV1(
                 site_id=target["site_id"], body_ref=target["body_ref"],
@@ -237,6 +286,8 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
                            for name, strength in target["economies"].items()],
                 short_by=[PlanProposedShortV1(lead=lead, by=by) for lead, by in target["short_by"].items()],
             ) for target in stop["targets"]],
+            floors=[PlanProposedFloorV1(**floor) for floor in stop["floors"]],
+            stats=PlanStatsV1(**stop["stats_after"]),
             notes=[PlanProposedNoteV1(**note) for note in stop["notes"]],
         ) for stop in found["stops"]],
     )
@@ -265,7 +316,8 @@ async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposals
     asked = {"plan": body.plan.model_dump(mode="json"),
              "predicted_surface_slots": body.predicted_surface_slots}
     options = {"targets": [target.model_dump(exclude_defaults=True) for target in body.targets],
-               "fill": body.fill, "keep_planned": body.keep_planned,
+               "floors": [floor.model_dump() for floor in body.floors],
+               "weighted_stats": body.weighted_stats, "fill": body.fill, "keep_planned": body.keep_planned,
                "use_predicted_slots": body.use_predicted_slots}
     # A task of its own, so that it is still "running" for the next asker
     # if this member's page goes away before the thread has finished.

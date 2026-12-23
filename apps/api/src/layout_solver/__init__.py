@@ -1,5 +1,6 @@
-"""Plan's layout solver: you say what market each port should have, and it
-proposes which facilities to build on which body (roadmap steps S1 and S2).
+"""Plan's layout solver: you say what market each port should have, or what the
+system's stats should come to, and it proposes which facilities to build on
+which body (roadmap steps S1, S2 and S4).
 
 It works from Plan's own engine (``edfinder_api.cpe``) and HiGHS, and needs
 nothing else: no database and no web server. A plan goes in and a plan comes
@@ -18,12 +19,13 @@ cheapest to the strongest: the stops of the Plan page's slider (stops.py).
 
 Every solution has been confirmed by Plan's engine before it is returned
 (solving.py): its steps pass Plan's check in the order given, and its markets
-are Plan's figures.
+and stats are Plan's figures.
 """
 
 from .problem import (
     BadRequest,
     Disagreement,
+    Floor,
     NoPlan,
     Options,
     Problem,
@@ -31,11 +33,11 @@ from .problem import (
     options_from_json,
     problem_from_json,
 )
-from .solving import Adds, NewSite, Solution, TargetResult, solution_to_json, solve
+from .solving import Adds, FloorResult, NewSite, Solution, TargetResult, solution_to_json, solve
 from .stops import Stop, Stops, solve_stops, stops_to_json
 
 __all__ = [
-    "Adds", "BadRequest", "Disagreement", "NewSite", "NoPlan", "Options", "Problem", "Solution",
+    "Adds", "BadRequest", "Disagreement", "Floor", "FloorResult", "NewSite", "NoPlan", "Options", "Problem", "Solution",
     "Stop", "Stops", "Target", "TargetResult", "options_from_json", "problem_from_json",
     "solution_to_json", "solve", "solve_stops", "stops_to_json",
 ]
