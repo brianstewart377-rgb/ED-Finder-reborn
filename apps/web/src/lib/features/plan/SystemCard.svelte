@@ -234,8 +234,7 @@
     <div class="card-name">
       <h3 id={`${uid}-name`}>
         <a href={resolve(`/build/plan?system=${system.id64}`)}>{label}</a>
-      </h3>
-      {#if system.name}<CopyText text={system.name} />{:else}<CopyText
+      </h3>{#if system.name}<CopyText text={system.name} />{:else}<CopyText
           text={system.id64}
           what="ID64"
         />{/if}
@@ -401,7 +400,7 @@
   .card-head h3 {
     display: inline;
     margin: 0;
-    padding-right: 1.9rem;
+    padding-right: 1.75rem;
     font-size: inherit;
     line-height: inherit;
   }
@@ -430,7 +429,7 @@
     z-index: 1;
   }
   .card-name > :global(.copy-text) {
-    margin: -0.3rem 0 -0.3rem -1.65rem;
+    margin: -0.3rem 0 -0.3rem -1.5rem;
   }
   .card-star {
     display: inline-grid;

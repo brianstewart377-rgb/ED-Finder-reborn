@@ -71,7 +71,7 @@
 }
 /* The page's top: its name, and under it the plan in one line. */
 .plan-header .kit-page-header {
-  padding: 0.7rem 0.35rem 0.6rem;
+  padding: 0.9rem 0.35rem 0.6rem;
 }
 .plan-facts {
   display: flex;

@@ -527,8 +527,7 @@
         <div class="system-name">
           <h1 id={headingId} tabindex="-1" bind:this={heading}>
             {detail.data.name}
-          </h1>
-          <CopyText text={detail.data.name} />
+          </h1><CopyText text={detail.data.name} />
         </div>
         <p class="system-identity">
           <span>ID64 <code>{detail.data.id64}</code></span>
@@ -1047,10 +1046,10 @@
   }
   .system-name h1 {
     display: inline;
-    padding-right: 1.9rem;
+    padding-right: 1.75rem;
   }
   .system-name > :global(.copy-text) {
-    margin: -0.3rem 0 -0.3rem -1.65rem;
+    margin: -0.3rem 0 -0.3rem -1.5rem;
   }
   .system-title h1 {
     min-width: 0;

@@ -18,8 +18,7 @@
   <svelte:element this={`h${level}`}>
     {#each name.split(' ') as part, at (at)}{at ? ' ' : ''}<span>{part}</span
       >{/each}
-  </svelte:element>
-  <CopyText text={name} />
+  </svelte:element><CopyText text={name} />
 </div>
 
 <style>
@@ -42,7 +41,7 @@
     margin: 0;
     /* The room the button takes: it goes with the last word to the next line,
        so that the button is never alone on one. */
-    padding-right: 1.9rem;
+    padding-right: 1.75rem;
     color: var(--name);
     font-family: var(--font-hud);
     font-size: inherit;
@@ -56,6 +55,6 @@
     white-space: nowrap;
   }
   .kit-system-name > :global(.copy-text) {
-    margin: -0.3rem 0 -0.3rem -1.65rem;
+    margin: -0.3rem 0 -0.3rem -1.5rem;
   }
 </style>

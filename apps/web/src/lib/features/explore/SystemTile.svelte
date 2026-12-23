@@ -146,7 +146,7 @@
 
   /* On a narrow card the name has the whole width beside the star, and the
      gauge stands under it at the right. */
-  @container found-tile (max-width: 23rem) {
+  @container found-tile (max-width: 21.5rem) {
     .kit-tile {
       grid-template-rows: auto auto minmax(0, 1fr) auto;
     }
@@ -165,6 +165,7 @@
       grid-column: 2;
     }
     .kit-tile .dial {
+      --gauge-size: 5.2rem;
       grid-row: 2;
       grid-column: 3;
       margin-top: 0.2rem;
