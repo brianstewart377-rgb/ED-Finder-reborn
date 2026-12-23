@@ -7,6 +7,7 @@ import {
   ATTENTION_REASONS,
   attentionCount,
   attentionItems,
+  attentionLine,
   type AttentionItem,
 } from './attention';
 import { toPlanRequest, type PlannerModel, type PlannerSite } from './model';
@@ -187,6 +188,16 @@ describe('what needs attention', () => {
     expect(
       list.find((item) => item.key === 'check-MORE_THAN_FIVE_BUILDING'),
     ).toMatchObject({ rule_ids: ['RB-0007'] });
+  });
+
+  it('says how many once, in the one line a card has for it', () => {
+    const lines = items(
+      changedModel('broken'),
+      check(changedPlans.broken.evaluation),
+    ).map(attentionLine);
+    expect(lines).toContain("Its body's slot count is not known: 4 builds");
+    // The sentence starts with the number: it is not given again at its end.
+    expect(lines).toContain('1 body has builds with unknown slot counts');
   });
 
   it('gives each step and body the id that opens it', () => {

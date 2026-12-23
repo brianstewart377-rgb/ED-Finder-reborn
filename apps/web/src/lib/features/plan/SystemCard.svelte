@@ -20,7 +20,7 @@
   import Term from '$lib/features/explore/Term.svelte';
   import { dayWords } from '$lib/features/ports/ports';
   import { planStatsWeighting } from '$lib/persistence/stores';
-  import { attentionCount, attentionItems } from './attention';
+  import { attentionCount, attentionItems, attentionLine } from './attention';
   import { signedPoints } from './header';
   import { planKey } from './history';
   import { toPlanRequest } from './model';
@@ -308,11 +308,7 @@
             >
             <ul>
               {#each attention.slice(0, NAMED) as item (item.key)}
-                <li>
-                  {item.pills.length
-                    ? `${item.message.replace(/:$/, '')}: ${item.pills.length}`
-                    : item.message}
-                </li>
+                <li>{attentionLine(item)}</li>
               {/each}
               {#if attention.length > NAMED}<li>
                   and {attention.length - NAMED} more in the plan

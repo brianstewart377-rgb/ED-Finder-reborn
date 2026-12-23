@@ -12,6 +12,7 @@ import {
   likelyStep,
   sitesLeftOut,
   stepsItCouldBe,
+  takeBackIn,
 } from './new-site';
 
 const figures = cargoFigures();
@@ -102,6 +103,9 @@ describe('a site that is not in the plan', () => {
     leaveOut(localStorage, 8);
     leaveOut(localStorage, 7);
     expect(sitesLeftOut(localStorage)).toEqual([7, 8]);
+    // Until the member thinks again.
+    expect(takeBackIn(localStorage, [7])).toEqual([8]);
+    expect(sitesLeftOut(localStorage)).toEqual([8]);
     localStorage.setItem('edfinder.plan.not-in-plan', 'nonsense');
     expect(sitesLeftOut(localStorage)).toEqual([]);
   });

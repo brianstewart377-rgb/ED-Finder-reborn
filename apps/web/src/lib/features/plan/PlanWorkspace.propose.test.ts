@@ -154,10 +154,23 @@ it(
     expect(kept().sites).toHaveLength(50);
 
     // The slider opens at the strongest layout: 79 new builds.
+    const people = () =>
+      screen
+        .getByTestId('plan-propose-people')
+        .querySelector('.people-line')
+        ?.textContent?.replace(/\s+/g, ' ');
+    const before = people();
+    expect(before).toMatch(/^People when full About .* Your plan now: /u);
     await fireEvent.click(screen.getByTestId('plan-propose-take'));
     expect(screen.getByTestId('plan-propose-taken')).toHaveTextContent(
       'Done. The 79 builds are in your plan, at the end of the build order.',
     );
+    // The button is gone: the focus is on what is said in its place. The
+    // builds are not counted a second time on top of the plan that has them.
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('plan-propose-taken')).toHaveFocus(),
+    );
+    expect(people()).toBe(before);
     // The plan the page keeps now has them: the 24 planned sites that were
     // set aside are gone, and the 79 follow what is built or being built.
     const after = kept();
@@ -288,8 +301,11 @@ it(
         site.status,
       ]),
     ).toEqual([['coriolis_station', star.body_id, 'planned']]);
-    // And on to what should get better.
+    // And on to what should get better, with the focus.
     expect(screen.getByText('What should get better?')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toHaveAttribute('data-propose-top'),
+    );
   },
   HEAVY,
 );

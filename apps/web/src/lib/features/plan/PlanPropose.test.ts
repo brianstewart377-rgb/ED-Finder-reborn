@@ -261,7 +261,11 @@ describe('asking', () => {
     await fireEvent.click(fill);
     await proposed();
     expect(api.proposeV3Plan).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.proposeV3Plan).mock.calls[0][0]).toEqual(sent);
+    // Its stats stand beside the Summary's, which are weighted: so are they.
+    expect(vi.mocked(api.proposeV3Plan).mock.calls[0][0]).toEqual({
+      ...sent,
+      weighted_stats: true,
+    });
     // And what was asked is kept for next time.
     expect(remembered(model.system_id64)).toEqual({
       asks,
@@ -303,6 +307,7 @@ describe('asking', () => {
     expect(vi.mocked(api.proposeV3Plan).mock.calls[0][0]).toEqual({
       ...sent,
       keep_planned: true,
+      weighted_stats: true,
     });
   });
 
@@ -747,6 +752,7 @@ describe('the layouts', () => {
     expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0]).toEqual({
       ...request,
       plan: sent.plan,
+      weighted_stats: true,
     });
     const port = screen.getByRole('list', {
       name: 'The ports you asked about',
@@ -885,6 +891,7 @@ describe('taking a layout', () => {
     await proposed();
     expect(vi.mocked(api.proposeV3Plan).mock.calls[1][0]).toEqual({
       ...sent,
+      weighted_stats: true,
       fill: true,
     });
     expect(screen.getByTestId('plan-propose-take')).toBeEnabled();
@@ -990,6 +997,7 @@ describe('slots left empty, and the port on the ground', () => {
     await fireEvent.click(go());
     expect(vi.mocked(api.proposeV3Plan).mock.lastCall![0]).toEqual({
       ...sent,
+      weighted_stats: true,
       fill: false,
       keep_free: [{ body_ref: at('11 c'), orbital: 64, surface: 64 }],
     });

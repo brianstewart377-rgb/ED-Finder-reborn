@@ -117,6 +117,17 @@ describe('the slot totals', () => {
     expect(slotTotalText('surface', sums.surface)).toBe('Surface 15 / 42');
   });
 
+  it('gives a "?" for the total, not a 0, before any orbital slot is counted', () => {
+    const none = { ...model, sites: [], slots: {} };
+    const sums = slotTotals(none, bodies, locations);
+    expect(slotTotalText('orbital', sums.orbital)).toBe('Orbital 0 / ?');
+    expect(slotTotalTitle('orbital', sums.orbital)).toBe(
+      'Orbital slots: not counted yet. Type them in on each body.',
+    );
+    // Ground slots are predicted, so they have a total of their own.
+    expect(slotTotalText('surface', sums.surface)).toMatch(/ \/ \d+$/u);
+  });
+
   it('gives no "?" for a body with no count and no builds there', () => {
     // The star has no surface count, and nothing is built on it.
     const star = bodies.system_id64;

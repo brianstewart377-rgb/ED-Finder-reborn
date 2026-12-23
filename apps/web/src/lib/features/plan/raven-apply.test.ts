@@ -5,6 +5,7 @@ import {
   importPlan,
   isPlannerSite,
   MAX_SITES,
+  OTHER_PRIMARY_PORT,
   rejectInvalidLocations,
   replacePlan,
   type PlannerModel,
@@ -818,12 +819,12 @@ describe('a plan made here and Raven’s record of the same builds', () => {
     const record = structuredClone(ravenReal);
     record.sites[0].bodyNum = record.sites[1].bodyNum;
     const { model } = over(here, record);
-    expect(() => replacePlan(here, model)).toThrow('RB-0008');
+    expect(() => replacePlan(here, model)).toThrow(OTHER_PRIMARY_PORT);
     // Nor is a demolished one the port that stands.
     const demolished = structuredClone(ravenReal);
     demolished.sites[0].status = 'demolish';
     expect(() => replacePlan(here, over(here, demolished).model)).toThrow(
-      'RB-0008',
+      OTHER_PRIMARY_PORT,
     );
   });
 });

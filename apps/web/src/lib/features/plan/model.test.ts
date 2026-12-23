@@ -8,6 +8,7 @@ import ravenReal from './__fixtures__/raven-system-real.json';
 import { ravenLayout } from './layouts';
 import {
   MAX_IMPORT_BYTES,
+  OTHER_PRIMARY_PORT,
   PRIMARY_PORT_PROTECTION,
   abandonPlan,
   addSite,
@@ -978,14 +979,16 @@ describe('planner actions', () => {
       { status: 'planned' as const },
       { slot_kind: 'surface' as const },
     ])
-      expect(() => updateSite(initial, 'primary', patch)).toThrow('RB-0008');
+      expect(() => updateSite(initial, 'primary', patch)).toThrow(
+        PRIMARY_PORT_PROTECTION,
+      );
     expect(updateSite(initial, 'primary', { name: 'Home' }).sites[0].name).toBe(
       'Home',
     );
-    expect(() => replacePlan(initial, plan())).toThrow('RB-0008');
+    expect(() => replacePlan(initial, plan())).toThrow(OTHER_PRIMARY_PORT);
     expect(() =>
       replacePlan(initial, plan(site('new', { status: 'complete' }))),
-    ).toThrow('RB-0008');
+    ).toThrow(OTHER_PRIMARY_PORT);
     expect(
       replacePlan(initial, updateSite(initial, 'primary', { name: 'Home' }))
         .sites[0].name,
@@ -1050,8 +1053,8 @@ describe('planner actions', () => {
     expect(replacePlan(initial, replacement)).toBe(replacement);
     expect(replacePlan(initial, plan()).sites).toEqual([]);
     const placed = updateSite(initial, 'primary', { body_ref: '1' });
-    expect(() => replacePlan(placed, replacement)).toThrow('RB-0008');
-    expect(() => replacePlan(placed, initial)).toThrow('RB-0008');
+    expect(() => replacePlan(placed, replacement)).toThrow(OTHER_PRIMARY_PORT);
+    expect(() => replacePlan(placed, initial)).toThrow(OTHER_PRIMARY_PORT);
   });
 
   it('blocks adding or inserting above the 300-site API limit', () => {
@@ -1158,7 +1161,7 @@ describe('Primary Port locks', () => {
         if (nextStatus === 'demolished')
           expect(() =>
             updateSite(initial, 'primary', { status: nextStatus }),
-          ).toThrow("The Primary Port can't be demolished (RB-0008).");
+          ).toThrow("The Primary Port can't be demolished.");
         else if (lockedStatus && nextStatus !== status)
           expect(() =>
             updateSite(initial, 'primary', { status: nextStatus }),
@@ -1217,7 +1220,7 @@ describe('Primary Port locks', () => {
     );
     expect(() =>
       updateSite(initial, 'primary', { status: 'demolished' }),
-    ).toThrow("The Primary Port can't be demolished (RB-0008).");
+    ).toThrow("The Primary Port can't be demolished.");
     for (const status of ['planned', 'building', 'complete'] as const)
       expect(updateSite(initial, 'primary', { status }).sites[0].status).toBe(
         status,
@@ -1322,7 +1325,9 @@ describe('plan JSON exchange', () => {
       { body_ref: '4' },
       { status: 'planned' as const },
     ])
-      expect(() => updateSite(placed, 'primary', patch)).toThrow('RB-0008');
+      expect(() => updateSite(placed, 'primary', patch)).toThrow(
+        PRIMARY_PORT_PROTECTION,
+      );
     expect(original.sites[0].body_ref).toBe('foreign-body');
     expect(current.sites[0].body_ref).toBeNull();
   });

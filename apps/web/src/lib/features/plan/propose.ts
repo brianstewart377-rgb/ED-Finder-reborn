@@ -272,7 +272,10 @@ export function toProposeRequest(
     keep_planned: switches.keepPlanned,
     use_predicted_slots: switches.usePredicted,
     ...(switches.mayDemolish ? { may_demolish: true } : {}),
-    ...(floors.length ? { floors, weighted_stats: weighted } : {}),
+    ...(floors.length ? { floors } : {}),
+    // The answer's stats stand beside the Summary's, whatever was asked for:
+    // both are counted the same way.
+    ...(floors.length || weighted ? { weighted_stats: weighted } : {}),
     ...(keepFree.length ? { keep_free: [...keepFree] } : {}),
   };
 }

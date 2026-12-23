@@ -374,6 +374,15 @@ describe('a plan that lacks some of them', () => {
         }),
       );
       expect(screen.queryByTestId('plan-standing')).toBeNull();
+      // Pressed by mistake: one press has them offered again.
+      const gone = screen.getByTestId('plan-standing-left');
+      expect(gone).toHaveTextContent('2 finished builds left out of the plan.');
+      await fireEvent.click(within(gone).getByRole('button', { name: 'Undo' }));
+      await fireEvent.click(
+        within(screen.getByTestId('plan-standing')).getByRole('button', {
+          name: 'Leave out',
+        }),
+      );
       cleanup();
       render(PlanWorkspaceTestHost, { systemId: SYSTEM });
       await screen.findByRole('button', { name: 'Work it out for me' });

@@ -17,7 +17,7 @@
   import { HAUL_SITES_KEY, type JoinedSites } from './haul-sites';
   import type { PlannerLocation } from './locations';
   import type { PlannerModel } from './model';
-  import { leaveOut, sitesLeftOut } from './new-site';
+  import { leaveOut, sitesLeftOut, takeBackIn } from './new-site';
   import StandingList from './StandingList.svelte';
   import {
     countWords,
@@ -130,9 +130,18 @@
     };
     open = false;
   }
+  /** What was just left out, until the member has read it or undone it. */
+  let leftNow = $state.raw<{ words: string; markets: number[] } | null>(null);
   function notThese(): void {
-    for (const { build } of offered)
-      left = leaveOut(storage, build.site_id ?? build.port_id ?? 0);
+    const markets = offered.map(
+      ({ build }) => build.site_id ?? build.port_id ?? 0,
+    );
+    leftNow = { words: `${missing} left out of the plan.`, markets };
+    for (const market of markets) left = leaveOut(storage, market);
+  }
+  function askAgain(): void {
+    left = takeBackIn(storage, leftNow?.markets ?? []);
+    leftNow = null;
   }
 </script>
 
@@ -141,6 +150,12 @@
     <p class="kit-panel done" role="status" data-testid="plan-standing-done">
       <span>{said}</span>
       <Key onclick={() => (done = null)}>Got it</Key>
+    </p>
+  {:else if leftNow && offered.length === 0 && !empty}
+    <p class="kit-panel done" role="status" data-testid="plan-standing-left">
+      <span>{leftNow.words}</span>
+      <Key onclick={askAgain}>Undo</Key>
+      <Key onclick={() => (leftNow = null)}>Got it</Key>
     </p>
   {:else if offered.length > 0}
     <section
