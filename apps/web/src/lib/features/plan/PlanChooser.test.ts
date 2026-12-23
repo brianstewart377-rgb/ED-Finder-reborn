@@ -112,8 +112,8 @@ describe('choosing the system to plan', () => {
         site.market_id === first.market_id
           ? {
               ...site,
-              state: 'building',
-              finished_seen_at: '2026-12-19T10:00:00Z',
+              state: 'complete',
+              finished_at: '2026-12-19T10:00:00Z',
             }
           : site,
       ),
@@ -121,7 +121,7 @@ describe('choosing the system to plan', () => {
     render(PlanChooser);
     const card = await cardOf(TWO_SITE_SYSTEM);
     const finished = within(card).getByRole('list', {
-      name: 'Finished, by the live feed',
+      name: 'Finished since you were there',
     });
     expect(within(finished).getAllByRole('listitem')).toHaveLength(1);
     expect(finished).toHaveTextContent('Finished: seen 19 December');

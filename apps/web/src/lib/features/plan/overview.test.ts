@@ -51,19 +51,29 @@ beforeEach(() => {
 const ship = () => sites.filter((site) => site.system_id64 === SHIP_SYSTEM);
 
 describe('one entry for each system', () => {
-  it('says when a player docked at a build that is finished', () => {
+  it('says since when a build the member has not been back to is finished', () => {
     const [first] = ship();
-    first.state = 'building';
-    first.finished_seen_at = '2026-12-19T10:00:00Z';
+    const own = { ...first, market_id: first.market_id + 1 };
+    sites.push(own);
+    first.state = own.state = 'complete';
+    first.finished_at = '2026-12-19T10:00:00Z';
+    // Read so by the member's own game: no news.
+    own.finished_at = own.read_at;
     const found = systemOverviews({}, sites).find(
       (one) => one.id64 === SHIP_SYSTEM,
     )!;
-    const said = found.building.find(
-      (one) => one.market_id === first.market_id,
+    expect(found.finished).toEqual([
+      {
+        market_id: first.market_id,
+        name: first.site_name,
+        at: '2026-12-19T10:00:00Z',
+      },
+    ]);
+    // Both count, and neither is among those being built.
+    expect(found.counts.complete).toBe(2);
+    expect(found.building.map((one) => one.market_id)).not.toContain(
+      first.market_id,
     );
-    expect(said?.finishedAt).toBe('2026-12-19T10:00:00Z');
-    // The member's own game has not said so: the plan's counts are not moved.
-    expect(found.counts.building).toBeGreaterThan(0);
   });
 
   it('joins the sites and the plan of one system by its number', () => {

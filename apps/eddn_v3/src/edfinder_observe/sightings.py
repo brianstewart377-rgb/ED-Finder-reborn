@@ -102,6 +102,11 @@ class StationSighting:
     game_build: str | None = None
     # Which of SPARE_FIELDS the docking did not say; empty or None here.
     unsaid: frozenset[str] = frozenset()
+    # Not part of the state and in no row of station_sighting: what
+    # station_seen keeps the last word of.
+    planet: str | None = None
+    faction: str | None = None
+    station_state: str | None = None
 
     @property
     def state_sha256(self) -> bytes:

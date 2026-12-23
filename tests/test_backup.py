@@ -259,8 +259,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     backup = kit.directory / "full" / dumps[0]
     assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
-    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 129
-    assert "DONE:" in said and "129 tables" in said
+    assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 130
+    assert "DONE:" in said and "130 tables" in said
     # It was read back from the drive to its end, and its fingerprint kept.
     assert "Reading the file back from the drive, to its end ..." in said and "to read it back." in said
     assert about["sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest() and about["read_back_seconds"] >= 0
@@ -281,8 +281,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # until 046 added named trips, 124 until 047 added members' colony plans, 125
     # until 048 added the readings of factions and whose systems they are kept for,
     # 127 until 049 added the owner's invites, 128 until 054 added the systems
-    # that sell claims.
-    assert len(live) == 129
+    # that sell claims, 129 until 055 added when each station was last seen.
+    assert len(live) == 130
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -391,8 +391,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     assert "41 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
     # three about planets. The fifth table there is filled by migration 030.
-    assert about["sightings_tables"] == 4 and about["sightings_schemas"] == ["v3_observe"]
-    assert "4 of sightings" in said
+    assert about["sightings_tables"] == 5 and about["sightings_schemas"] == ["v3_observe"]
+    assert "5 of sightings" in said
     # And the history of factions, which Spansh's files do not have.
     assert about["single_tables"] == ["v3_state.faction_reading"] and "1 of history" in said
 
@@ -452,7 +452,7 @@ def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
         live.execute("INSERT INTO v3_observe.body_signal_sighting (system_id64, body_id, origin, biological_count, "
                      "genera, source_record_ts, observed_at) VALUES (11, 1, 'surface_map', 1, '{Stratum}', now(), now())")
     before = {name: rows for name, rows in row_counts(conninfo).items() if name.startswith("v3_observe.")}
-    assert before["v3_observe.body_flag_sighting"] >= 2 and len(before) == 5
+    assert before["v3_observe.body_flag_sighting"] >= 2 and len(before) == 6
     code, said = kit.run("small", capsys)
     assert code == 0, said
     (name,) = kit.names("small")
@@ -464,7 +464,7 @@ def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
         try:
             target = make_conninfo(DSN, dbname=fresh)
             with psycopg.connect(target, autocommit=True) as empty:
-                for number in ("001", "030", "042"):
+                for number in ("001", "030", "042", "055"):
                     (path,) = migrations.glob(number + "_*.sql")
                     empty.execute(path.read_text(encoding="utf-8"))
             with open(kit.directory / "small" / name / "sightings.dump", "rb") as handle:
@@ -874,7 +874,7 @@ def test_check_and_status_change_nothing_and_say_what_is_there(kit, capsys):
     code, said = kit.run("check", capsys)
     assert code == 0, said
     assert "The small backup: 41 tables (v3_identity, v3_private)." in said and "READY." in said
-    assert "And in it, what the listener has gathered: 4 tables (v3_observe)." in said
+    assert "And in it, what the listener has gathered: 5 tables (v3_observe)." in said
     assert "Not checked: whether that is the database's own drive" in said
     code, said = kit.run("status", capsys)
     assert code == 0 and said.count("none yet") == 2

@@ -74,6 +74,14 @@ class SeenPort(BaseModel):
     pads: Optional[SeenPads] = None
     # The largest, where only that is known.
     largest_pad: Optional[Literal["S", "M", "L"]] = None
+    # When a player last docked at it: its economies stood so then. Empty
+    # until migration 055, and for a port nobody has docked at since.
+    docked_at: Optional[datetime] = None
+    # The planet of a port on the ground, by its whole name, where a docking said.
+    planet: Optional[str] = None
+    run_by: Optional[str] = None
+    # The game called it damaged at the last docking.
+    damaged: bool = False
     # When a player first docked at it finished. Only where the live feed knew
     # it as a building site before.
     finished_at: Optional[datetime] = None
@@ -109,7 +117,8 @@ def ports_said(system_id64: int, found: ports_seen.SystemPorts) -> SystemPorts:
             economies_at=port.economies_at, economies_from=port.economies_from,
             services=None if port.services is None else list(port.services),
             pads=None if port.pads is None else SeenPads(small=port.pads[0], medium=port.pads[1], large=port.pads[2]),
-            largest_pad=port.largest_pad, finished_at=port.finished_at, last_seen_at=port.last_seen_at,
+            largest_pad=port.largest_pad, docked_at=port.docked_at, planet=port.planet,
+            run_by=port.run_by, damaged=port.damaged, finished_at=port.finished_at, last_seen_at=port.last_seen_at,
             goods=[SeenGood(symbol=good.symbol, name=good.name, stock_t=good.stock_t) for good in port.goods],
             market_at=port.market_at) for port in found.ports])
 

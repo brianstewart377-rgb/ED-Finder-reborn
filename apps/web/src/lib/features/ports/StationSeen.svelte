@@ -2,6 +2,7 @@
   // One station on the System page, as players last saw it: its economies with
   // the day, the services that matter to a builder, its stock and its pads.
   import type { SeenPort } from '$lib/api/client';
+  import Badge from '$lib/components/kit/Badge.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import {
     economyColour,
@@ -10,19 +11,34 @@
   import InStock from './InStock.svelte';
   import {
     dayWords,
+    figuresSeen,
     padWords,
     seenHelp,
+    seenWords,
     serviceWords,
     shareWords,
   } from './ports';
 
-  let { port, of }: { port: SeenPort; of: number } = $props();
+  let {
+    port,
+    of,
+    placed = false,
+  }: {
+    port: SeenPort;
+    of: number;
+    /** The page says which planet it is on already. */
+    placed?: boolean;
+  } = $props();
 
   const services = $derived(serviceWords(port));
   const pads = $derived(padWords(port));
 </script>
 
 <div class="station-seen" data-station-seen={port.market_id}>
+  {#if port.planet && !placed}<p data-planet>On {port.planet}</p>{/if}
+  {#if port.damaged}<p>
+      <Badge tone="bad">Damaged, seen {seenWords(port.docked_at)}</Badge>
+    </p>{/if}
   {#if port.building}
     <p>Being built</p>
   {:else}
@@ -48,7 +64,7 @@
       </ul>
       {#if port.economies_at}<p class="quiet">
           <Term
-            label={`Seen ${dayWords(port.economies_at)}`}
+            label={`Seen ${seenWords(figuresSeen(port))}`}
             help={seenHelp(port)}
           />
         </p>{/if}
@@ -58,6 +74,7 @@
     {#if services}<p>{services}</p>{/if}
     <InStock {port} {of} />
     {#if pads}<p class="quiet">{pads}</p>{/if}
+    {#if port.run_by}<p class="quiet">Run by {port.run_by}</p>{/if}
   {/if}
 </div>
 

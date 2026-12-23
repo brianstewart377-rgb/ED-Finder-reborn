@@ -350,7 +350,7 @@ def test_the_address_answers_the_story_to_anybody(colony):
 @pytest.mark.db
 def test_the_tables_that_are_not_there_are_left_out(colony, monkeypatch):
     limiter.reset()
-    monkeypatch.setattr(ports_seen, "READY_SQL", "SELECT false AS feed, false AS markets, false AS state")
+    monkeypatch.setattr(ports_seen, "READY_SQL", "SELECT false AS feed, false AS markets, false AS state, false AS docked")
     (answer,) = ask(colony, SITE_SYSTEM)
     found = answer.json()
     assert found["population"] is None and found["building_goods"] == 0
@@ -370,6 +370,7 @@ def test_each_question_finds_one_system_by_its_index_and_has_a_limit(colony):
              ("station_service_current_pk",)),
             (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM, keys], ("station_sighting_system_idx",)),
             (ports_seen.SIGHTINGS_SQL, [SITE_SYSTEM, keys], ("station_sighting_current_idx",)),
+            (ports_seen.LAST_DOCKED_SQL, [SITE_SYSTEM], ("station_seen_system_idx",)),
             (ports_seen.MARKETS_SQL, [SITE_SYSTEM], ("haul_market_station_system_idx",)),
             (ports_seen.STATE_SQL, [SITE_SYSTEM], ("system_state_pkey", "system_state_inhabited"))):
         with colony.transaction(force_rollback=True):
@@ -458,3 +459,22 @@ def test_the_day_a_port_was_first_docked_at_finished_is_said_where_the_feed_knew
     day = lambda days: (start + days * DAY).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
     assert found == {"Test Port 21": (day(5), False), "Test Port 22": (day(7), False),
                      "Test Port 23": (None, False), "Test Port 24": (None, True)}
+
+
+@pytest.mark.db
+def test_the_last_docking_says_when_the_figures_still_stood_and_where_the_port_is(colony):
+    limiter.reset()
+    (before,) = ask(colony, SITE_SYSTEM)
+    colony.execute(
+        "INSERT INTO v3_observe.station_seen (market_id, system_id64, last_seen_at, planet, faction, station_state) VALUES "
+        "(%s, %s, %s, 'LP 634-1 3 a', 'Test Faction', 'DamagedHuman'), (4400000009, %s, %s, NULL, NULL, NULL)",
+        (GROUND_PORT, SITE_SYSTEM, NOON + 2 * DAY, SITE_SYSTEM, NOON))
+    (after,) = ask(colony, SITE_SYSTEM)
+    was, now = port(before.json(), GROUND_PORT), port(after.json(), GROUND_PORT)
+    assert (was["docked_at"], was["planet"], was["run_by"], was["damaged"]) == (None, None, None, False)
+    assert (now["docked_at"], now["planet"], now["run_by"], now["damaged"]) == (
+        "2026-12-22T12:00:00Z", "LP 634-1 3 a", "Test Faction", True)
+    # The day the figures were first so stays beside it.
+    assert now["economies_at"] == was["economies_at"] and now["last_seen_at"] == now["docked_at"]
+    # A station only this table names has nothing to show, and is not listed.
+    assert len(after.json()["ports"]) == len(before.json()["ports"])
