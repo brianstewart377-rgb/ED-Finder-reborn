@@ -100,7 +100,8 @@ class Options:
     together, in tonnes (Plan's own figure for each facility: cpe/cargo.py).
     ``cost_weight``: how many hundredths of strength a tonne of cargo has to
     win to be worth hauling (None: 0.005, which is 200 tonnes a hundredth).
-    ``forbid``: facilities not to build. ``max_big_ports``: the most new big
+    ``forbid``: facilities not to build. ``only_body``: build on this body and
+    no other (bodies.py; a request cannot ask for it). ``max_big_ports``: the most new big
     ports. ``time_limit``: seconds; a run that reaches it gives the best
     plan found so far. ``threads``: processor threads for HiGHS (None: its
     own choice).
@@ -120,6 +121,7 @@ class Options:
     budget: float | None = None
     cost_weight: float | None = None
     forbid: frozenset[str] = frozenset()
+    only_body: str | None = None
     max_big_ports: int = 6
     time_limit: float = 60.0
     threads: int | None = None

@@ -4,14 +4,16 @@ and S5).
 The Plan page sends the plan it has, the market wanted at each port, what the
 system's stats should come to, and a few switches. The answer is the range of layouts from the cheapest to the
 strongest (``layout_solver/stops.py``), each one confirmed by Plan's engine.
+"What could this body have?", on a body's card, asks it about that one body
+(``layout_solver/bodies.py``), with the rest of the plan kept as it is.
 
 This is the one thing the site works out when it is asked (CLAUDE.md, "The
 scale"), so it is fenced in:
 
 - only a signed-in member may ask;
-- one range is worked out at a time, and a second asker is told to try
+- one question is worked out at a time, and a second asker is told to try
   again in a moment;
-- the whole range has ``PLAN_SOLVER_SECONDS`` (20 unless set), on one
+- the whole of it has ``PLAN_SOLVER_SECONDS`` (20 unless set), on one
   processor thread, and gives the stops it has when the time is up;
 - it runs off the web server's own loop, which goes on answering meanwhile;
 - ``PLAN_SOLVER_SECONDS=0`` turns the route off on a machine that should
@@ -23,6 +25,7 @@ scale"), so it is fenced in:
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any, Literal
 
@@ -236,6 +239,64 @@ class PlanProposalsV1(PlanModel):
     missed_floors: float = 0.0
 
 
+class PlanBodyRequestV1(BaseModel):
+    """``plan`` and ``predicted_surface_slots``: as for a range of layouts.
+    ``body_ref``: the body asked about."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    plan: PlanRequestV1
+    predicted_surface_slots: list[str] = Field(default_factory=list, max_length=1000)
+    body_ref: str = Field(min_length=1, max_length=64, strict=True)
+
+
+class PlanBodyBuildV1(PlanModel):
+    facility_id: str
+    body_ref: str
+    slot_kind: Literal["orbital", "surface"]
+    on_predicted_slots: bool
+
+
+class PlanBodyLostV1(PlanModel):
+    site_id: str
+    goods: list[str]
+
+
+class PlanBodyChoiceV1(PlanModel):
+    """One thing the body could have. ``best_for``: the economies it is the
+    best for. ``second_to``: the economy the first of them stays second to
+    there. ``builds``: in the order to build. ``t2``, ``t3``: the points they
+    earn, less what they spend. ``founds``: whether they found the body's
+    port. ``sells``: the goods that port is then sure to sell; ``more``: those
+    it does not sell now. ``market``: false where it has no market to sell
+    them at. ``lost``: by port, this one too, the goods it sells now and would
+    no longer be sure of."""
+
+    best_for: list[str]
+    second_to: str | None
+    builds: list[PlanBodyBuildV1]
+    tonnes: int
+    t2: int
+    t3: int
+    founds: bool
+    market: bool
+    sells: list[str]
+    more: list[str]
+    lost: list[PlanBodyLostV1]
+
+
+class PlanBodyChoicesV1(PlanModel):
+    """Most new goods first. ``why``: why there is none (``no_room``: no free
+    slot; ``not_counted``: nobody has entered its slots; ``nothing_better``:
+    no build there gives its port another economy to sell by). ``complete``:
+    false when the time ran out before every economy was tried."""
+
+    choices: list[PlanBodyChoiceV1]
+    why: Literal["no_room", "not_counted", "nothing_better"] | None
+    complete: bool
+    seconds: float
+
+
 class PlanCannotProposeV1(PlanModel):
     """``bad_request``: the request cannot be solved as it is given.
     ``no_layout``: no layout meets everything asked for."""
@@ -253,6 +314,13 @@ def _work(asked: dict[str, Any], options: dict[str, Any], seconds: float) -> dic
     problem = problem_from_json(asked)
     found = solve_stops(problem, replace(options_from_json(options), time_limit=seconds, threads=1))
     return stops_to_json(found)
+
+
+def _work_on_body(asked: dict[str, Any], body_ref: str, seconds: float) -> dict[str, Any]:
+    """The same for one body."""
+    from edfinder_api.layout_solver import Options, body_choices, choices_to_json, problem_from_json
+
+    return choices_to_json(body_choices(problem_from_json(asked), body_ref, Options(time_limit=seconds, threads=1)))
 
 
 def _links(stop: dict[str, Any]) -> PlanProposedLinksV1:
@@ -308,6 +376,45 @@ def _answer(found: dict[str, Any]) -> PlanProposalsV1:
 )
 @limiter.limit("20/minute")
 async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposalsV1 | JSONResponse:
+    options = {"targets": [target.model_dump(exclude_defaults=True) for target in body.targets],
+               "floors": [floor.model_dump() for floor in body.floors],
+               "weighted_stats": body.weighted_stats, "fill": body.fill, "keep_planned": body.keep_planned,
+               "use_predicted_slots": body.use_predicted_slots}
+    found = await _worked_out(request, _work, body, options)
+    return found if isinstance(found, JSONResponse) else _answer(found)
+
+
+@router.post(
+    "/body",
+    response_model=PlanBodyChoicesV1,
+    operation_id="chooseV3PlanBody",
+    # The same answers as above, and the same fence.
+    responses={400: {"model": PlanCannotProposeV1}},
+)
+@limiter.limit("60/minute")
+async def choose_for_body(request: Request, body: PlanBodyRequestV1) -> PlanBodyChoicesV1 | JSONResponse:
+    found = await _worked_out(request, _work_on_body, body, body.body_ref)
+    if isinstance(found, JSONResponse):
+        return found
+    ports = {site.site_id for site in body.plan.sites}
+    return PlanBodyChoicesV1(
+        why=found["why"], complete=found["complete"], seconds=found["seconds"],
+        choices=[PlanBodyChoiceV1(
+            best_for=choice["best_for"], second_to=choice["targets"][0]["second_to"],
+            builds=[PlanBodyBuildV1(**{name: site[name] for name in PlanBodyBuildV1.model_fields})
+                    for site in choice["new_sites"]],
+            tonnes=choice["tonnes"], t2=sum(site["t2"] for site in choice["new_sites"]),
+            t3=sum(site["t3"] for site in choice["new_sites"]),
+            founds=choice["targets"][0]["site_id"] not in ports,
+            market=choice["market"], sells=choice["sells"], more=choice["more"],
+            lost=[PlanBodyLostV1(**lost) for lost in choice["lost"]],
+        ) for choice in found["choices"]],
+    )
+
+
+async def _worked_out(request: Request, work: Callable[..., dict[str, Any]],
+                      body: PlanProposeRequestV1 | PlanBodyRequestV1, wanted: Any) -> dict[str, Any] | JSONResponse:
+    """What the solver finds, for a signed-in member, one at a time."""
     global _running
     if await get_request_user(request) is None:
         raise HTTPException(401, "Sign-in required")
@@ -319,16 +426,12 @@ async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposals
 
     asked = {"plan": body.plan.model_dump(mode="json"),
              "predicted_surface_slots": body.predicted_surface_slots}
-    options = {"targets": [target.model_dump(exclude_defaults=True) for target in body.targets],
-               "floors": [floor.model_dump() for floor in body.floors],
-               "weighted_stats": body.weighted_stats, "fill": body.fill, "keep_planned": body.keep_planned,
-               "use_predicted_slots": body.use_predicted_slots}
     # A task of its own, so that it is still "running" for the next asker
     # if this member's page goes away before the thread has finished.
-    task = _running = asyncio.create_task(run_cpu_bound(_work, asked, options, seconds))
+    task = _running = asyncio.create_task(run_cpu_bound(work, asked, wanted, seconds))
     task.add_done_callback(lambda done: done.cancelled() or done.exception())
     try:
-        found = await asyncio.shield(task)
+        return await asyncio.shield(task)
     except CpuWorkBusy as error:
         raise HTTPException(503, "Server busy, try again shortly", headers={"Retry-After": "2"}) from error
     except Exception as error:
@@ -336,7 +439,6 @@ async def propose(request: Request, body: PlanProposeRequestV1) -> PlanProposals
         if refused is None:
             raise
         return refused
-    return _answer(found)
 
 
 def _refusal(error: Exception) -> JSONResponse | None:

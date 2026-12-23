@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
   import BodyCard from './BodyCard.svelte';
+  import type { CouldHave } from './body-could-have';
   import type { PlannerLocation } from './locations';
   import { setSlotCount, type PlannerModel } from './model';
 
@@ -18,6 +19,7 @@
     onclose = () => {},
     onaddbuild = () => {},
     onselectsite = () => {},
+    could = null,
   }: {
     model: PlannerModel;
     location: PlannerLocation;
@@ -29,6 +31,7 @@
     onclose?: () => void;
     onaddbuild?: (ref: string) => void;
     onselectsite?: (id: string) => void;
+    could?: CouldHave | null;
   } = $props();
   let model = $state(untrack(() => start));
 </script>
@@ -48,6 +51,7 @@
     }}
     {onaddbuild}
     {onselectsite}
+    {could}
   />
   <button type="button">Outside the card</button>
 </main>

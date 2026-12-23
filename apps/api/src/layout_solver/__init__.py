@@ -22,6 +22,7 @@ Every solution has been confirmed by Plan's engine before it is returned
 and stats are Plan's figures.
 """
 
+from .bodies import Choice, Choices, body_choices, choices_to_json
 from .problem import (
     BadRequest,
     Disagreement,
@@ -37,7 +38,7 @@ from .solving import Adds, FloorResult, NewSite, Solution, TargetResult, solutio
 from .stops import Stop, Stops, solve_stops, stops_to_json
 
 __all__ = [
-    "Adds", "BadRequest", "Disagreement", "Floor", "FloorResult", "NewSite", "NoPlan", "Options", "Problem", "Solution",
-    "Stop", "Stops", "Target", "TargetResult", "options_from_json", "problem_from_json",
-    "solution_to_json", "solve", "solve_stops", "stops_to_json",
+    "Adds", "BadRequest", "Choice", "Choices", "Disagreement", "Floor", "FloorResult", "NewSite", "NoPlan",
+    "Options", "Problem", "Solution", "Stop", "Stops", "Target", "TargetResult", "options_from_json", "problem_from_json",
+    "body_choices", "choices_to_json", "solution_to_json", "solve", "solve_stops", "stops_to_json",
 ]

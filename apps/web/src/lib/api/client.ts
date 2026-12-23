@@ -59,6 +59,8 @@ export type {
   JournalSystemFirsts,
   JournalSystemsHistory,
   PlanBodiesV1,
+  PlanBodyChoicesV1,
+  PlanBodyChoiceV1,
   PlanBodyV1,
   PlanCargoFirstPortV1,
   PlanCargoFiguresV1,
