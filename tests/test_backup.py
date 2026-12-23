@@ -16,7 +16,10 @@ REQUIRE_DOCKER_TESTS=1 is set (CI sets it).
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import fcntl
+import gzip
+import hashlib
 import importlib.util
 import json
 import os
@@ -122,8 +125,16 @@ os.execv(os.path.join(os.environ["FAKE_PG_PROGRAMS"], program),
 FAKE_SYSTEMCTL = r'''#!%(python)s
 """systemctl is-active: the units named in FAKE_SYSTEMCTL_RUNNING are running.
 With FAKE_SYSTEMCTL_CHECKS_LEFT naming a file that holds a number, they run
-for that many more questions only, then have finished."""
+for that many more questions only, then have finished. systemctl start: noted
+in FAKE_DOCKER_LOG, and refused with FAKE_SYSTEMCTL_REFUSES."""
 import os, sys
+if sys.argv[1:2] == ["start"]:
+    if os.environ.get("FAKE_SYSTEMCTL_REFUSES"):
+        sys.stderr.write("Failed to start it: Transaction order is cyclic.\n")
+        sys.exit(1)
+    with open(os.environ["FAKE_DOCKER_LOG"], "a") as log:
+        log.write("systemctl " + " ".join(sys.argv[1:]) + "\n")
+    sys.exit(0)
 running = set((os.environ.get("FAKE_SYSTEMCTL_RUNNING") or "").split())
 left = os.environ.get("FAKE_SYSTEMCTL_CHECKS_LEFT")
 if left:
@@ -250,6 +261,13 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     about = json.loads((kit.directory / "full" / (dumps[0] + ".json")).read_text())
     assert about["kind"] == "full" and about["bytes"] == backup.stat().st_size and about["tables"] == 127
     assert "DONE:" in said and "127 tables" in said
+    # It was read back from the drive to its end, and its fingerprint kept.
+    assert "Reading the file back from the drive, to its end ..." in said and "to read it back." in said
+    assert about["sha256"] == hashlib.sha256(backup.read_bytes()).hexdigest() and about["read_back_seconds"] >= 0
+    for name in names:
+        assert stat.S_IMODE((kit.directory / "full" / name).stat().st_mode) == 0o600
+    code, looked = kit.run("status", capsys)
+    assert "Read back from the drive to its last byte when it was made, in" in looked
 
     # Bring it back into an empty database, and count.
     live = row_counts(kit.galaxy.conninfo)
@@ -358,7 +376,7 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     assert tool.SMALL_NAME.match(name)
     folder = kit.directory / "small" / name
     assert sorted(item.name for item in folder.iterdir()) == [
-        "about.json", "settings.tar.gz", "sightings.dump", "users.dump"]
+        "about.json", "records.gz", "settings.tar.gz", "sightings.dump", "users.dump"]
     about = json.loads((folder / "about.json").read_text())
     # The tables of the two schemas: 26 until migration 034 added the plugin
     # keys and Haul's four private tables, 037 added the claimed systems,
@@ -374,8 +392,14 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     assert "4 of sightings" in said
 
     # The settings come back byte for byte, in a file only its owner can read.
-    assert stat.S_IMODE((folder / "settings.tar.gz").stat().st_mode) == 0o600
-    assert stat.S_IMODE((folder / "users.dump").stat().st_mode) == 0o600
+    for item in folder.iterdir():
+        assert stat.S_IMODE(item.stat().st_mode) == 0o600, item.name
+        assert item.name == "about.json" or about["sha256"][item.name] == hashlib.sha256(item.read_bytes()).hexdigest()
+    # How many rows each table has in it, and the records of journals: none yet.
+    held = {name: rows for name, rows in row_counts(kit.galaxy.conninfo).items()
+            if name.startswith(("v3_identity.", "v3_private.", "v3_observe.")) and name not in tool.FILLED_BY_MIGRATIONS}
+    assert about["rows"] == held and about["rows"]["v3_identity.role"] == 4
+    assert about["records"] == 0 and gzip.decompress((folder / "records.gz").read_bytes()) == b""
     with tarfile.open(folder / "settings.tar.gz") as archive:
         held = {member.name: archive.extractfile(member).read() for member in archive.getmembers() if member.isfile()}
     wanted = {}
@@ -409,8 +433,8 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
 
 def test_what_the_listener_gathered_comes_back_from_a_small_backup(kit, capsys):
     """It can only be gathered as it happens, so it is in the nightly backup.
-    It is brought back into a database that has every table, as the README
-    says, the rows of migration 030's own table among them."""
+    It goes into a database that has every table, the rows of migration 030's
+    own table among them, with nothing but pg_restore."""
     conninfo = kit.galaxy.conninfo
     body = ("INSERT INTO v3_observe.body_flag_sighting (system_id64, body_id, walked, source_record_ts, observed_at) "
             "VALUES (%s, 1, true, now(), now())")
@@ -526,6 +550,108 @@ def test_a_small_backup_fails_when_a_settings_file_or_a_schema_is_missing(kit, c
     code, said = kit.run("small", capsys)
     assert code == 1 and "pg_dump stopped with an error" in said and "v3_gone" in said
     assert kit.names("small") == []
+
+
+# -- read back to the last byte ----------------------------------------------------
+
+
+def damaged(how: str, data: bytes) -> bytes:
+    if how == "cut short":
+        return data[:-1000]
+    if how == "more at its end":  # which pg_restore never looks at
+        return data + bytes(1000)
+    changed = bytearray(data)
+    changed[-1000] ^= 0xFF
+    return bytes(changed)
+
+
+@pytest.mark.parametrize("kind", ["full", "small"])
+@pytest.mark.parametrize("how", ["cut short", "one byte changed", "more at its end"])
+def test_a_backup_that_is_not_what_was_written_is_no_backup(kit, capsys, monkeypatch, kind, how):
+    """The drive has something else than what it was given. The list of contents,
+    which was all that was read until December 2026, is at the front of the file
+    and does not notice."""
+    really, noticed = tool.dump, []
+
+    def dump_to_a_bad_drive(settings, target, *more):
+        whole = really(settings, target, *more)
+        listed = tool.tables_in_file(settings, target)
+        target.write_bytes(damaged(how, target.read_bytes()))
+        noticed.append(tool.tables_in_file(settings, target) != listed)
+        return whole
+
+    monkeypatch.setattr(tool, "dump", dump_to_a_bad_drive)
+    code, said = kit.run(kind, capsys)
+    assert code == 1 and "FAILED: the backup does not read back" in said, said
+    assert noticed and not any(noticed)
+    assert kit.names(kind) == []
+
+
+@pytest.mark.parametrize("kind", ["full", "small"])
+def test_a_dump_that_ends_early_without_an_error_is_no_backup(kit, capsys, monkeypatch, kind):
+    """The connection to the container ends early and nobody says so: what is on
+    the drive is what was sent, and still not a whole backup."""
+    really = tool.dump
+
+    def cut_on_the_way(settings, target, *more):
+        really(settings, target, *more)
+        target.write_bytes(damaged("cut short", target.read_bytes()))
+        return tool.fingerprint(target)
+
+    monkeypatch.setattr(tool, "dump", cut_on_the_way)
+    code, said = kit.run(kind, capsys)
+    assert code == 1 and "FAILED: the backup does not read back" in said, said
+    assert kit.names(kind) == []
+
+
+def test_a_full_drive_is_said_in_words_and_leaves_nothing(kit, capsys, monkeypatch):
+    def full_drive(handle):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(tool, "settle", full_drive)
+    for kind in ("small", "full"):
+        code, said = kit.run(kind, capsys)
+        assert code == 1 and "No space left on device" in said and "FAILED" in said
+        assert kit.names(kind) == []
+
+
+# -- a full backup that was cut off ------------------------------------------------
+
+
+def test_a_full_backup_that_was_cut_off_is_started_again(kit, capsys, monkeypatch):
+    # Cut off by a power cut: only its unfinished file is there.
+    folder = kit.directory / "full"
+    folder.mkdir(parents=True)
+    now = datetime.now(timezone.utc)
+    (folder / ("edfinder-full-%s.dump.partial" % now.strftime(tool.STAMP))).write_text("half")
+    code, said = kit.run("again", capsys)
+    assert code == 0 and "No full backup has come to its end since it was last due" in said
+    assert kit.log.read_text().splitlines() == ["systemctl start --no-block edfinder-backup-full.service"]
+    # A whole one from the week before does not count, one since then does.
+    due = tool.last_due(now)
+    (folder / ("edfinder-full-%s.dump" % (due - timedelta(seconds=1)).strftime(tool.STAMP))).write_text("whole")
+    assert kit.run("again", capsys)[0] == 0
+    assert len(kit.log.read_text().splitlines()) == 2
+    (folder / ("edfinder-full-%s.dump" % due.strftime(tool.STAMP))).write_text("whole")
+    code, said = kit.run("again", capsys)
+    assert code == 0 and "Nothing to do" in said and len(kit.log.read_text().splitlines()) == 2
+    # systemd refusing is said, and the run fails.
+    (folder / ("edfinder-full-%s.dump" % due.strftime(tool.STAMP))).unlink()
+    monkeypatch.setenv("FAKE_SYSTEMCTL_REFUSES", "1")
+    code, said = kit.run("again", capsys)
+    assert code == 1 and "systemd would not start it: Failed to start it" in said
+
+
+@pytest.mark.parametrize("now, due", [
+    ("2026-12-20 06:59", "2026-12-13"),  # a Sunday, just before
+    ("2026-12-20 07:00", "2026-12-20"),
+    ("2026-12-21 07:00", "2026-12-20"),  # Monday, when it is first looked at
+    ("2026-12-26 23:59", "2026-12-20"),  # Saturday
+    ("2027-01-02 07:00", "2026-12-27"),
+])
+def test_a_full_backup_is_due_on_sundays(now, due):
+    found = tool.last_due(datetime.strptime(now, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc))
+    assert found == datetime.strptime(due, "%Y-%m-%d").replace(hour=7, tzinfo=timezone.utc)
 
 
 # -- what is kept, and what is left alone ------------------------------------------
@@ -804,6 +930,13 @@ def test_the_timers_run_each_backup_at_a_time_no_nightly_job_starts():
     assert unit("edfinder-backup-full.service")["ExecStart"] == ["/usr/bin/python3 /opt/edfinder/backup.py full"]
     assert unit("edfinder-backup-small.timer")["OnCalendar"] == ["*-*-* 02:30:00 UTC"]
     assert unit("edfinder-backup-full.timer")["OnCalendar"] == ["Sun *-*-* 07:00:00 UTC"]
+    assert (tool.FULL_DUE_WEEKDAY, tool.FULL_DUE_HOUR) == (6, 7), "as the timer has it"
+    # On every other day at that time, one that was cut off is started again,
+    # through its own service.
+    assert unit("edfinder-backup-again.timer")["OnCalendar"] == ["Mon..Sat *-*-* 07:00:00 UTC"]
+    assert unit("edfinder-backup-again.service")["ExecStart"] == ["/usr/bin/python3 /opt/edfinder/backup.py again"]
+    assert "ExecStopPost" not in unit("edfinder-backup-again.service")
+    assert tool.FULL_SERVICE == "edfinder-backup-full.service"
     # The nightly jobs start at 03:30, and at 04:30 and 16:30: the full backup
     # has from 07:00 to 16:30 to itself.
     assert unit("edfinder-state-refresh.timer")["OnCalendar"] == ["*-*-* 03:30:00 UTC"]

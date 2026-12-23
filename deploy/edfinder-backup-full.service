@@ -8,6 +8,9 @@
 # for this one (After= this unit in theirs), and backup.py waits for a
 # nightly job that is running, for 8 hours at most.
 #
+# If one is cut off, edfinder-backup-again.timer starts it again the next
+# morning.
+#
 # To start one by hand, do it through systemd, so the nightly jobs wait
 # their turn:   sudo systemctl start edfinder-backup-full.service
 [Unit]
@@ -30,7 +33,8 @@ IOSchedulingPriority=7
 # Up to 8 hours waiting for a nightly job (backup.py), then up to 12 for the
 # backup itself: systemd counts the wait as part of the start. The first full
 # backup took 3 hours 25 minutes. Until 22 November 2026 this was 12 hours in
-# all, wait included.
+# all, wait included. Reading the file back to its end, since December 2026,
+# adds between half an hour and an hour and a half (worked out, not measured).
 TimeoutStartSec=20h
 # When the run ends, well or badly, tell healthchecks.io (see the small
 # backup's unit).
