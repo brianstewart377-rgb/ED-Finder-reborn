@@ -280,7 +280,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # system each commander is in, 122 until 045 added members' own notes, 123
     # until 046 added named trips, 124 until 047 added members' colony plans, 125
     # until 048 added the readings of factions and whose systems they are kept for,
-    # 127 until 049 added the owner's invites.
+    # 127 until 049 added the owner's invites, 128 until 054 added the systems
+    # that sell claims.
     assert len(live) == 129
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
