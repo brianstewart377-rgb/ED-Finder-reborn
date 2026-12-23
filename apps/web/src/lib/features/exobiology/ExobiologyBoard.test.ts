@@ -15,6 +15,7 @@ import * as api from '$lib/api/client';
 import type { ExobiologyTarget, ExobiologyTargets } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
 import { parseId64 } from '$lib/domain/id64';
+import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { PERSISTENCE_KEYS } from '$lib/persistence/storage';
 import recordedAll from '../../../../cypress/fixtures/journeys/exobiology-high-value.json';
@@ -49,6 +50,8 @@ vi.mock('$lib/api/client', async () => ({
   getExobiologyLastSeen: vi.fn(),
   autocompleteSystems: vi.fn(),
   getSystemNotes: vi.fn(),
+  ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
+    .tripsApi,
 }));
 vi.mock('$lib/auth/auth', async () => {
   const { writable } = await import('svelte/store');
@@ -1173,6 +1176,65 @@ describe('the jump range, filled in', () => {
     await open();
     expect(box()).toHaveValue('');
     expect(screen.queryByText(/longest jump/u)).toBeNull();
+  });
+});
+
+describe('into a planned trip', () => {
+  const member = () =>
+    session.set({
+      loading: false,
+      authenticated: true,
+      user: { account_id: 'me', commander_name: null, is_owner: false },
+    });
+  beforeEach(() => {
+    theTrips.clear();
+    member();
+  });
+
+  it('goes one target, with the planets still to land on as its words', async () => {
+    await openAndSearch();
+    const row = rowsShown()[0];
+    await fireEvent.click(
+      within(row).getByRole('button', {
+        name: `Add to trip: ${FIRST.system.name}`,
+      }),
+    );
+    await waitFor(() => expect(row).toHaveTextContent('Added to My trip.'));
+    const [stop] = theTrips.kept[0].stops;
+    expect(stop).toMatchObject({
+      system_id64: FIRST.system.id64,
+      system: FIRST.system.name,
+    });
+    for (const planet of FIRST.targets)
+      expect(stop.words).toContain(shortBody(planet, FIRST.system.name));
+    expect(stop.words).toMatch(/^Planets .+ about \d+ M$/u);
+  });
+
+  it('go all that are on the screen, or the ten of the good order in it', async () => {
+    await openAndSearch();
+    await fireEvent.click(
+      screen.getByRole('button', { name: `Add these ${FIRST_ROWS} to trip` }),
+    );
+    await waitFor(() =>
+      expect(theTrips.systems).toEqual(
+        real.stops.slice(0, FIRST_ROWS).map((stop) => stop.system.name),
+      ),
+    );
+    await fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(theTrips.kept).toEqual([]));
+    await fireEvent.click(screen.getByTestId('exo-order'));
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Add these 10 to trip' }),
+    );
+    const order = inGoodOrder(
+      real,
+      real.stops.map((stop) => stop.system.id64),
+    )!;
+    await waitFor(() =>
+      expect(theTrips.kept[0]?.stops.map((stop) => stop.system_id64)).toEqual(
+        order.systems,
+      ),
+    );
   });
 });
 

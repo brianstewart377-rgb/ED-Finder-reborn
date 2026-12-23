@@ -25,6 +25,7 @@ import { CLAIM_STATES, claimAnswer } from '$lib/features/claims/fixtures';
 import { broughtOver } from '$lib/persistence/brought-over';
 import { savedFree } from '$lib/persistence/saved-free';
 import { compare, pins, syncKey } from '$lib/persistence/stores';
+import { theTrips } from '$lib/features/trips-ahead/__fixtures__/the-trips';
 
 const session = vi.hoisted(() => ({
   set: (() => {}) as (state: Partial<AuthState>) => void,
@@ -46,6 +47,8 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   addSystemBookmarks: vi.fn(),
   getCanClaim: vi.fn(),
   getHaulColonies: vi.fn(),
+  ...(await import('$lib/features/trips-ahead/__fixtures__/the-trips'))
+    .tripsApi,
 }));
 
 const real = (one: {
@@ -140,6 +143,28 @@ async function press(name: string): Promise<void> {
   await fireEvent.click(button);
 }
 const ready = () => waitFor(() => expect(names().length).toBeGreaterThan(0));
+
+it('goes from the list, and from a result of Find, into a planned trip', async () => {
+  theTrips.clear();
+  kept = [row(LP), row(SOL)];
+  render(WatchlistTestHost);
+  await ready();
+  await press(`Add to trip: ${LP.name}`);
+  await waitFor(() =>
+    expect(list()).toHaveTextContent('Added to My trip. Open the trip Undo'),
+  );
+  expect(theTrips.kept[0].stops).toEqual([
+    { system_id64: LP.id64, system: LP.name },
+  ]);
+  cleanup();
+  render(SystemActionsTestHost, {
+    system: { id64: HD.id64, name: HD.name, elw_count: 0 },
+  });
+  await fireEvent.click(
+    await screen.findByRole('button', { name: 'Add to trip' }),
+  );
+  await waitFor(() => expect(theTrips.systems).toEqual([LP.name, HD.name]));
+});
 
 describe('the member’s own list', () => {
   it('has their bookmarks and notes, searched by every word of name or note', async () => {
@@ -396,7 +421,7 @@ describe('beside a result in Find', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     expect(
       screen.getAllByRole('button').map((one) => one.textContent?.trim()),
-    ).toEqual(['Bookmarked', 'Compare']);
+    ).toEqual(['Bookmarked', 'Compare', 'Add to trip']);
   });
 
   it('has Pin and Watch until the site has a place for bookmarks', async () => {

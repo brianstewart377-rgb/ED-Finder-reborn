@@ -1,7 +1,9 @@
 import {
   aMembersMarks,
   aMembersNotes,
+  aMembersTrips,
   aSignedOutVisitor,
+  noStopsSent,
   nothingScrollsSideways,
   plansStayInTheBrowser,
   unanswered,
@@ -192,6 +194,57 @@ describe('What a member does on the Exobiology page', () => {
       cy.get('@targets.all').should('have.length', 1);
     });
   }
+
+  for (const [width, height] of [
+    [1568, 1000],
+    [390, 844],
+  ] as const)
+    it(`puts targets in a planned trip and opens it, ${width} wide`, () => {
+      cy.viewport(width, height);
+      aMemberFindsTargets();
+      const trips = aMembersTrips();
+      cy.get('[data-testid=exo-row] [data-add-to-trip]').first().click();
+      cy.get('[data-testid=exo-row] [data-added-to-trip]')
+        .should('contain.text', 'Added to My trip.')
+        .and('contain.text', 'Undo');
+      cy.contains('button', 'First 10 in a good order').click();
+      // The one that is in already is counted out.
+      cy.contains('button', 'Add these 10 to trip').click();
+      cy.contains('[data-added-to-trip]', '9 added to My trip.');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y();
+      cy.then(() => {
+        expect(trips).to.have.length(1);
+        expect(trips[0].stops[0].words).to.match(/^Planets? .+ about/u);
+      });
+
+      noStopsSent();
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        claims_known: true,
+        planned: [],
+        colonies: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/carriers*', {
+        ready: true,
+        carriers: [],
+      });
+      cy.intercept('GET', '/api/v1/journal/flight-log/days?*', {
+        commanders: [],
+        time_zone: 'Europe/London',
+      });
+      cy.contains('[data-added-to-trip]', '9 added')
+        .contains('a', 'Open the trip')
+        .click();
+      if (width < 901) cy.get('[data-map-log-show]').click();
+      cy.get('[data-planned-stop]')
+        .should('have.length', 10)
+        .first()
+        .should('contain.text', 'Planet');
+      nothingScrollsSideways();
+      cy.injectAxe();
+      cy.checkA11y('#map-tools');
+    });
 
   it('sees what they would lose, where to sell it and what they earned, at a desk and on a phone', () => {
     cy.viewport(1568, 900);

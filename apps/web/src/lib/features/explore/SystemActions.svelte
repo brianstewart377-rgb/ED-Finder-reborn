@@ -2,6 +2,7 @@
   import type { ExploreSystem } from '$lib/api/client';
   import BookmarkKey from '$lib/features/notes/BookmarkKey.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
+  import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
   import { usePersistenceContext } from '$lib/persistence/context';
   import {
     snapshotFromExplore,
@@ -73,6 +74,7 @@
     >
       {watched ? 'Watching' : 'Watch'}
     </button>{/if}
+  <AddToTrip stops={[{ system_id64: system.id64, system: snapshot.name }]} />
   {#if notes.state === 'error'}
     <button
       type="button"
@@ -95,7 +97,7 @@
     gap: 0.4rem;
     align-items: center;
   }
-  button {
+  .quiet-button {
     padding: 0.35rem 0.65rem;
     font-size: 0.8rem;
   }

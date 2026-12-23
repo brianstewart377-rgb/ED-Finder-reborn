@@ -25,6 +25,8 @@
   import SearchStage from '$lib/features/explore/SearchStage.svelte';
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
@@ -89,6 +91,8 @@
   } = $props();
 
   const myNotes = createMyNotes();
+  // For a key on each row; nothing is asked before one is pressed.
+  const trips = createTripsAhead(() => false);
 
   // The search, as the member has it.
   let start = $state<AutocompleteSystem | null>(null);
@@ -171,6 +175,19 @@
   );
   const listed = $derived(showMarked ? stops : waiting);
   const rows = $derived(everyRow ? listed : listed.slice(0, FIRST_ROWS));
+  /** A target as a stop of a planned trip: the planets to land on are its words. */
+  const asStop = ({ stop, open }: (typeof stops)[number]) => ({
+    system_id64: stop.system.id64,
+    system: stop.system.name,
+    words: whatIsThere(stop, open),
+  });
+  /** Those of the good order, or else those on the screen. */
+  const these = $derived(
+    (order ? waiting : rows).filter(
+      ({ stop, open }) =>
+        open.length > 0 && (!order || order.systems.includes(stop.system.id64)),
+    ),
+  );
   const oneSpecies = $derived(answer?.looking_for.species.length === 1);
   const pays = $derived(answer ? payRange(answer) : null);
   const lead = $derived(leadingStops(waiting));
@@ -610,6 +627,13 @@
                 data-testid="exo-on-map">Show on map</Key
               >
             {/if}
+            {#if these.length > 1}
+              <AddToTrip
+                stops={these.map(asStop)}
+                words={`Add these ${these.length} to trip`}
+                {trips}
+              />
+            {/if}
             <span role="status" data-testid="exo-order-said"
               >{#if order}{order.systems.length} stops, {order.after} jumps{order.after <
                 order.before
@@ -703,6 +727,11 @@
                       title={skipMeans}
                       onclick={() => markPlanets(open, 'skip')}>Skip</Key
                     >
+                    <AddToTrip
+                      stops={[asStop({ stop, open })]}
+                      about={stop.system.name}
+                      {trips}
+                    />
                   {/if}
                 {/snippet}
               </SystemTile>

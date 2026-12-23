@@ -20,6 +20,8 @@
   import { COMPARE_MAX } from '$lib/features/explore/compare-metrics';
   import { toggleComparison } from '$lib/features/explore/shortlist';
   import { leftToBrowser, mapHref } from '$lib/features/map/map-href';
+  import AddToTrip from '$lib/features/trips-ahead/AddToTrip.svelte';
+  import { createTripsAhead } from '$lib/features/trips-ahead/trips-ahead.svelte';
   import { broughtOver } from '$lib/persistence/brought-over';
   import { usePersistenceContext } from '$lib/persistence/context';
   import BookmarkKey from './BookmarkKey.svelte';
@@ -43,6 +45,8 @@
   type Order = 'recent' | 'name' | 'distance';
 
   const { compare } = usePersistenceContext();
+  // For a key on each row; nothing is asked before one is pressed.
+  const trips = createTripsAhead(() => false);
   broughtOver.hydrate();
   let asked = $state('');
   let order = $state<Order>('recent');
@@ -221,6 +225,11 @@
               onclick={() => compareWith(one)}
               >{compared.has(one.system_id64) ? 'Comparing' : 'Compare'}</Key
             >
+            <AddToTrip
+              stops={[{ system_id64: one.system_id64, system: name }]}
+              about={name}
+              {trips}
+            />
           </div>
         </li>
       {/each}
