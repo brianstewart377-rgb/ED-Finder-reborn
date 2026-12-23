@@ -1,5 +1,5 @@
 // For tests: the site's side of plans on an account, by the same rules as
-// apps/api/src/colony_plans.py, and a network that can be cut at any moment.
+// apps/api/src/edfinder_api/colony_plans.py, and a network that can be cut at any moment.
 import { ApiError } from '@ed-finder/api-client/core';
 import type {
   PlanContent,

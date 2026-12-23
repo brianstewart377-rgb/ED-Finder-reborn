@@ -509,7 +509,7 @@ def an_answer(build: dict, wanted: list[tuple[str, str, int]], reach: int, arriv
     """What the site's own code answers for these goods of the build (symbol, name, tonnes to buy), looked
     for around Sol (the "Search near" box): the real stations and places."""
     os.environ.setdefault("CORS_ORIGINS", "https://haul-sellers-test.invalid")
-    from routers.haul import sellers_said
+    from edfinder_api.routers.haul import sellers_said
     to_buy = {symbol: tonnes for symbol, _, tonnes in wanted}
     names = {symbol: name for symbol, name, _ in wanted}
     sol, site = record_of(SOL), record_of(int(build["system_id64"]))

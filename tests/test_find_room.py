@@ -1,4 +1,4 @@
-"""The orbital-slot range on Find's card (apps/api/src/find_room.py).
+"""The orbital-slot range on Find's card (apps/api/src/edfinder_api/find_room.py).
 
 Checked against the owner's sheet of counts read in the game's System
 Architect view, with ED-Finder's own body count for each system beside the

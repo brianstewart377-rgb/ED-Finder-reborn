@@ -32,7 +32,7 @@ whose systems they are.
   reserve): Spansh's record of each system, fetched on 7 December 2026, put
   through this repository's own galaxy update into PostgreSQL 18 with every
   migration applied, and read back by the Plan page's own route
-  (`bodies` in `apps/api/src/routers/plan.py`), at commit `94df02c`.
+  (`bodies` in `apps/api/src/edfinder_api/routers/plan.py`), at commit `94df02c`.
 - **Slot counts and sites**: as Raven Colonial's public record of each system
   listed them on 7 December 2026, turned into the page's facilities and
   statuses by the page's own Import from Raven table

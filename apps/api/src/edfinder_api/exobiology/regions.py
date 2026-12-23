@@ -17,7 +17,7 @@ import math
 from pathlib import Path
 from typing import Any, Final
 
-_MAP: Final[dict[str, Any]] = json.loads(Path(__file__).with_name("regions.json").read_text(encoding="utf-8"))
+_MAP: dict[str, Any] = json.loads(Path(__file__).with_name("regions.json").read_text(encoding="utf-8"))
 NAMES: Final[tuple[str | None, ...]] = tuple(_MAP["names"])
 _WEST, _SOUTH = _MAP["west_ly"], _MAP["south_ly"]
 _PER_LY: Final = _MAP["square_ly"][1] / _MAP["square_ly"][0]

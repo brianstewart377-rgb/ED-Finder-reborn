@@ -1,8 +1,8 @@
 # What a port sells: the evidence
 
 Plan says which of the 55 goods that construction sites ask for a port sells.
-The rule is in `apps/api/src/cpe/goods.py` and its table in
-`apps/api/src/cpe/data/goods.json`. This note says where both come from. The
+The rule is in `apps/api/src/edfinder_api/cpe/goods.py` and its table in
+`apps/api/src/edfinder_api/cpe/data/goods.json`. This note says where both come from. The
 table is remade with `scripts/dev/measure_what_ports_sell.py`.
 
 It is not part of the rulebook: the rulebook's release tag is part of the

@@ -1,5 +1,5 @@
 // The Exobiology page's words and small sums. The chances, the pay and the
-// time come from the site (apps/api/src/exobiology); nothing is worked out
+// time come from the site (apps/api/src/edfinder_api/exobiology); nothing is worked out
 // again here.
 import type {
   ExobiologyFind,
@@ -10,7 +10,7 @@ import type {
 } from '$lib/api/client';
 import type { ExobiologyMark } from '$lib/persistence/storage';
 
-/** What can be looked for (CHOICES in apps/api/src/exobiology/rules.py). */
+/** What can be looked for (CHOICES in apps/api/src/edfinder_api/exobiology/rules.py). */
 export const SPECIES = [
   { id: 'stratum-tectonicas', name: 'Stratum Tectonicas' },
   { id: 'high-value', name: 'All high-value species' },

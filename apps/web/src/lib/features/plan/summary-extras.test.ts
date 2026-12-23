@@ -50,7 +50,7 @@ function withStatus(
 describe('the sites each view counts', () => {
   it("are the ones Plan's check adds the system stats up over, in both views", () => {
     // Each counted site's stats from the catalogue, added up, are the
-    // check's own totals: the same rule as apps/api/src/cpe/stats.py.
+    // check's own totals: the same rule as apps/api/src/edfinder_api/cpe/stats.py.
     const byId = new Map(facilities.map((item) => [item.id, item]));
     for (const view of ['now', 'after_plan'] as const) {
       const totals = Object.fromEntries(

@@ -474,7 +474,7 @@ describe('What a visitor does', () => {
   it('is told when Find cannot answer, and is not shown an empty list as if it were the answer', () => {
     suggestionsForSol();
     // The API's own answer when its database is too busy to be asked
-    // (apps/api/src/find_economy.py).
+    // (apps/api/src/edfinder_api/find_economy.py).
     cy.intercept('POST', '/api/find/economy', {
       statusCode: 503,
       headers: { 'retry-after': '2' },

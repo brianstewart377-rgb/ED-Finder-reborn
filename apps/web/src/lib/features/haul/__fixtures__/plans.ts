@@ -28,7 +28,7 @@ export const BODIES = real.bodies;
 export function cargoFigures(): PlanCargoFiguresV1 {
   const file = JSON.parse(
     readFileSync(
-      resolve(process.cwd(), '../api/src/cpe/data/cargo.json'),
+      resolve(process.cwd(), '../api/src/edfinder_api/cpe/data/cargo.json'),
       'utf8',
     ),
   ) as {

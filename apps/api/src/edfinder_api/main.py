@@ -395,7 +395,7 @@ app.include_router(can_claim_router)
 # rebuilding the image.
 # ---------------------------------------------------------------------------
 def _resolve_frontend_dir() -> _pl.Path:
-    here       = _pl.Path(__file__).resolve().parent
+    here       = _pl.Path(__file__).resolve().parent.parent
     candidates = [
         here.parent / 'frontend',                    # Docker baked layout
         here.parent.parent.parent / 'frontend' / 'dist',  # local dev

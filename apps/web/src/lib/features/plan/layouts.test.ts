@@ -2,7 +2,7 @@
 // Colonial's public data (raven-build-types-seen.json: counts only, nothing
 // named) and the importer's own table, and the words a layout is shown in.
 import { describe, expect, it } from 'vitest';
-import catalogue from '../../../../../api/src/domain/facility_catalogue_v1.json';
+import catalogue from '../../../../../api/src/edfinder_api/domain/facility_catalogue_v1.json';
 import seen from './__fixtures__/raven-build-types-seen.json';
 import {
   FACILITY_LAYOUTS,

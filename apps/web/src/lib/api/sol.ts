@@ -4,7 +4,7 @@ import { parseId64 } from '@ed-finder/api-client/id64';
 import type { Id64 } from '@ed-finder/api-client/id64';
 
 /**
- * Sol's lossless id64 (`apps/api/src/helpers.py` `SOL_ID64`), mirrored so an
+ * Sol's lossless id64 (`apps/api/src/edfinder_api/helpers.py` `SOL_ID64`), mirrored so an
  * Any search anchored at Sol normalizes to the same `sol` distance reference
  * the selected-archetype ranking measures from.
  */

@@ -10,7 +10,7 @@ import type { PlannerSite } from './model';
 
 /**
  * The sites a view counts, by the rule Plan's check counts the system stats
- * by (`counted_sites` in apps/api/src/cpe/stats.py, the port economies'
+ * by (`counted_sites` in apps/api/src/edfinder_api/cpe/stats.py, the port economies'
  * own): "now" is the finished sites; "after_plan" is the finished, building
  * and planned ones. A demolished site is never counted, and a planned site
  * whose step is blocked still is.

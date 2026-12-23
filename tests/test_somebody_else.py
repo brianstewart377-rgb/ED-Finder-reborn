@@ -1,5 +1,5 @@
 """Two members in one browser: a page shown for one is not answered as the
-other (apps/api/src/auth.py, ``get_request_user``).
+other (apps/api/src/edfinder_api/auth.py, ``get_request_user``).
 
 The sign-in is a cookie, which every tab of a browser shares. A tab left open
 as one member while another signs in would otherwise save the first one's

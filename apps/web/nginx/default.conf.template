@@ -38,7 +38,7 @@ map $sent_http_content_type $edfinder_keep_for {
 #     address, so the query is left off those two addresses;
 #   - a watchlist address, and a settings-sync address, carries the
 #     browser's own key, so the key is replaced.
-# The API hides the same two in its own log (apps/api/src/request_logging.py).
+# The API hides the same two in its own log (apps/api/src/edfinder_api/request_logging.py).
 # The error log cannot be shaped this way: a line there about a failed
 # request still names the address in full.
 map $request_uri $edfinder_logged_address {

@@ -1,4 +1,4 @@
-"""Plan's layout solver (apps/api/src/layout_solver), on two real systems.
+"""Plan's layout solver (apps/api/src/edfinder_api/layout_solver), on two real systems.
 
 The systems are real, colonised ones in the shape of the Plan page's own
 request (tests/fixtures/layout_solver/README.md says where every fact comes

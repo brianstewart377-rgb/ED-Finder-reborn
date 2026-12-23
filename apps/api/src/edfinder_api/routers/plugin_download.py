@@ -24,10 +24,10 @@ FOLDER = "EDFinder"
 FILES = ("load.py", "tracker.py", "over_game.py", "LICENSE", "README.md")
 _HERE = Path(__file__).resolve()
 # In the API image the plugin is beside the API's code (/app/edmc_plugin); in
-# the repository it is in apps/edmc-plugin, four folders up from this file.
+# the repository it is in apps/edmc-plugin, five folders up from this file.
 PLACES = tuple(
-    [_HERE.parents[1] / "edmc_plugin" / FOLDER]
-    + ([_HERE.parents[4] / "apps" / "edmc-plugin" / FOLDER] if len(_HERE.parents) > 4 else []))
+    [_HERE.parents[2] / "edmc_plugin" / FOLDER]
+    + ([_HERE.parents[5] / "apps" / "edmc-plugin" / FOLDER] if len(_HERE.parents) > 5 else []))
 _VERSION = re.compile(r'^VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$', re.MULTILINE)
 
 
