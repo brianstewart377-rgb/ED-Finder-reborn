@@ -136,9 +136,8 @@ export function foundInWords(
   return `${counted(planets, 'planet')} in ${counted(found.length, 'system')} ${where}`;
 }
 
-/** Where players have been to few systems, the list says little of what is
- *  there. Even far out the galaxy has several systems for each of these light
- *  years. */
+/** Where players have reported few systems, fewer than one for each light year
+ *  of the way, the list says little of what is there. */
 export function littleIsKnown(
   parts: readonly ExobiologyOnTheWay[],
 ): string | null {

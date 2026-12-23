@@ -53,7 +53,7 @@ router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 NOT_READY = "The galaxy is not ready on this site yet."
 NOT_READ = "Your journals could not be read right now. Please try again."
 TOO_SLOW = "That search took too long. Try a smaller distance, or try again in a minute."
-WAY_TOO_SLOW = "That took too long. Try again: it is quicker the second time."
+WAY_TOO_SLOW = "That took too long. Try again: a second time is often quicker."
 NO_WAY = "ED-Finder does not know where two of these systems are, so there is no way to look along."
 PAST_THE_END = "The way ends before that."
 
