@@ -37,7 +37,8 @@ class Choice:
     """``economies``: what it is the best for. ``sells``: the goods the
     body's port is then sure to sell, and ``more``: those of them it does not
     sell now. ``market``: whether that port has a market at all. ``lost``:
-    by port, the goods another port of the plan would no longer be sure of."""
+    by port, the goods a port of the plan, this one too, sells now and would
+    no longer be sure of."""
 
     economies: tuple[str, ...]
     solution: Solution
@@ -49,7 +50,7 @@ class Choice:
 
 @dataclass(frozen=True)
 class Choices:
-    """Most goods first. ``why``: why there is none. ``complete``: False when
+    """Most new goods first, then least cargo. ``why``: why there is none. ``complete``: False when
     the time ran out before every economy was tried."""
 
     choices: tuple[Choice, ...]
@@ -60,11 +61,12 @@ class Choices:
 
 def _sold(problem: Problem, sites: Sequence[Site]) -> tuple[dict[str, frozenset[str]], frozenset[str]]:
     """What each port of a plan is sure to sell, and the ports with no
-    market."""
+    market, which sell nothing."""
     ports = evaluate_economies(sites, problem.economy_bodies, problem.system, "after_plan").ports
     kinds = {site.site_id: site.slot_kind for site in sites}
     closed = closed_markets([site for site in sites if site.status != "demolished"], ports)
-    return ({port.site_id: frozenset(goods_of(port, kinds[port.site_id]).having("sells")) for port in ports}, closed)
+    return ({port.site_id: frozenset() if port.site_id in closed
+             else frozenset(goods_of(port, kinds[port.site_id]).having("sells")) for port in ports}, closed)
 
 
 def _room(problem: Problem, body_ref: str, options: Options) -> Why | None:
@@ -138,8 +140,8 @@ def body_choices(problem: Problem, body_ref: str, options: Options) -> Choices:
             tuple(economies), solution, port not in closed, tuple(sorted(sold[port])),
             tuple(sorted(sold[port] - now.get(port, frozenset()))),
             {site_id: tuple(sorted(goods - sold[site_id])) for site_id, goods in now.items()
-             if site_id != port and goods - sold[site_id]}))
-    choices.sort(key=lambda choice: (-len(choice.sells) if choice.market else 0, choice.solution.tonnes))
+             if goods - sold[site_id]}))
+    choices.sort(key=lambda choice: (not choice.market, -len(choice.more), choice.solution.tonnes))
     return Choices(tuple(choices), None if choices else "nothing_better", complete,
                    round(time.perf_counter() - started, 3))
 
