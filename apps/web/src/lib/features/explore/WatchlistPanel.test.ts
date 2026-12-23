@@ -7,7 +7,6 @@ import {
   within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { writable } from 'svelte/store';
 import {
   addWatchlist,
   getWatchlist,
@@ -31,6 +30,17 @@ import {
 import WatchlistTestHost from './WatchlistTestHost.svelte';
 import InspectPageTestHost from '../../../routes/system/InspectPageTestHost.svelte';
 
+// Made first: some modules ask who is signed in as soon as they are read.
+const session = await vi.hoisted(async () => {
+  const { writable } = await import('svelte/store');
+  return writable<AuthState>({
+    loading: true,
+    authenticated: false,
+    user: null,
+    ownerClaimAvailable: false,
+    error: null,
+  });
+});
 const { mockedPage, mockedGoto } = vi.hoisted(() => ({
   mockedPage: {
     url: new URL('http://localhost/find'),
@@ -70,7 +80,7 @@ const signedOut: AuthState = {
   ownerClaimAvailable: false,
   error: null,
 };
-const session = writable<AuthState>(signedOut);
+session.set(signedOut);
 const id64 = parseId64('18446744073709551615');
 const entry: WatchlistEntry = {
   system_id64: id64,

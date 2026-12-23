@@ -10,6 +10,7 @@
     type AutocompleteSystem,
   } from '$lib/api/client';
   import { queryKeys } from '$lib/api/query';
+  import MySystems from '$lib/features/my-systems/MySystems.svelte';
 
   let {
     query = $bindable(''),
@@ -39,7 +40,16 @@
     enabled: normalizedQuery.length >= 2,
     staleTime: 60_000,
   }));
-  const suggestionRows = $derived(suggestions.data?.results ?? []);
+  // Pressed while it is empty, it offers the member's own systems.
+  const empty = $derived(query === '');
+  let mine = $state.raw<readonly AutocompleteSystem[]>([]);
+  const suggestionRows = $derived(
+    empty ? mine : (suggestions.data?.results ?? []),
+  );
+  const expanded = $derived(
+    autocompleteOpen &&
+      (empty ? suggestionRows.length > 0 : normalizedQuery.length >= 2),
+  );
 
   /** Puts the cursor in the box. */
   export function focus(options?: FocusOptions): void {
@@ -71,7 +81,7 @@
       return;
     }
     if (!autocompleteOpen || !suggestionRows.length) {
-      if (event.key === 'ArrowDown' && suggestionRows.length) {
+      if (event.key === 'ArrowDown' && (empty || suggestionRows.length)) {
         autocompleteOpen = true;
         event.preventDefault();
       }
@@ -94,7 +104,11 @@
       activeSuggestion = suggestionRows.length - 1;
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      const hit = suggestionRows[Math.max(0, activeSuggestion)];
+      // Of the member's own systems none is taken before it is marked.
+      const hit =
+        suggestionRows[
+          empty ? activeSuggestion : Math.max(0, activeSuggestion)
+        ];
       if (hit) chooseSuggestion(hit);
     }
   }
@@ -111,7 +125,7 @@
       autocomplete="off"
       role="combobox"
       aria-autocomplete="list"
-      aria-expanded={autocompleteOpen && normalizedQuery.length >= 2}
+      aria-expanded={expanded}
       aria-controls="system-suggestions"
       aria-activedescendant={autocompleteOpen &&
       suggestionRows[activeSuggestion]
@@ -121,6 +135,14 @@
       bind:value={query}
       oninput={handleQueryInput}
       onfocus={() => (autocompleteOpen = normalizedQuery.length >= 2)}
+      onclick={() => {
+        if (!empty || autocompleteOpen) return;
+        autocompleteOpen = true;
+        activeSuggestion = -1;
+      }}
+      onblur={() => {
+        if (empty) autocompleteOpen = false;
+      }}
       onkeydown={handleQueryKeydown}
     />
     {#if clearLabel && onclear}
@@ -133,7 +155,15 @@
       >
     {/if}
   </div>
-  {#if autocompleteOpen && normalizedQuery.length >= 2}
+  {#if autocompleteOpen && empty}
+    <MySystems
+      id="system-suggestions"
+      optionId={(index) => `suggestion-${index}`}
+      active={activeSuggestion}
+      onlist={(systems) => (mine = systems)}
+      onchoose={chooseSuggestion}
+    />
+  {:else if expanded}
     <div
       id="system-suggestions"
       class="suggestions"

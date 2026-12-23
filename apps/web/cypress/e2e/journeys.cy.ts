@@ -3017,10 +3017,28 @@ describe('What a member notes about systems', () => {
 
       // Find marks it on its results and has it in Saved systems.
       suggestionsForSol();
+      // What the name box asks when it is pressed empty, beside the notes.
+      cy.intercept('GET', '/api/v1/exobiology/last-seen', { system: null });
+      cy.intercept('GET', '/api/v1/haul/carriers*', {
+        ready: true,
+        carriers: [],
+      });
+      cy.intercept('GET', '/api/v1/haul/colonies', {
+        colonies: [],
+        claims_known: true,
+        planned: [],
+      });
       visit('/find?page_size=10&by=economy');
       // On a phone the search is one line above the results.
       if (width < 900)
         cy.contains('[data-testid=searched-for] button', 'Change').click();
+      // The box offers the bookmark before anything is typed.
+      cy.get('#system-search').click();
+      cy.contains('[data-my-systems] [role=group]', 'Your bookmarks')
+        .contains('[role=option]', 'LP 634-1')
+        .should('be.visible');
+      cy.injectAxe();
+      cy.checkA11y('.search-column');
       searchNearSol();
       cy.get(`[data-note-mark="${LP_634_1}"]`)
         .contains('button', 'Your note')
