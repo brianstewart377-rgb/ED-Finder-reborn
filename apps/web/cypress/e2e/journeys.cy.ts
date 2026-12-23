@@ -2381,8 +2381,7 @@ describe('What a member does on the Exobiology page', () => {
           cy.location().should((now) =>
             expect(now.pathname + now.search).to.eq('/map?buy=targets'),
           );
-          if (width < 900)
-            cy.contains('button', 'Search and layers').click();
+          if (width < 900) cy.contains('button', 'Search and layers').click();
           cy.get('[data-map-list=targets] li')
             .first()
             .should('contain.text', first)
