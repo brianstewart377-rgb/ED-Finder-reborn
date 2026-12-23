@@ -45,7 +45,8 @@
   );
   /** Said before it is sent. */
   const replaces = $derived(
-    route.ready && first ? asNextStop(route.now, first).replaces : false,
+    route.ready && first ? asNextStop(route.before(route.theirs(holding.journal_fid)), first)
+          .replaces : false,
   );
 </script>
 
@@ -64,7 +65,11 @@
 
 {#snippet keys(one: ExobiologySellingStation, what: string)}
   <span class="keys">
-    <NextInEdmc {route} stop={sellingStop(one, what)} />
+    <NextInEdmc
+      {route}
+      stop={sellingStop(one, what)}
+      commander={holding.journal_fid}
+    />
     <Key
       href={mapHref(one.system.id64)}
       aria-label={`Show ${one.system.name} on the map`}>Show on map</Key

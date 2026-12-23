@@ -6,13 +6,10 @@
   import { auth } from '$lib/auth/auth';
   import Badge from '$lib/components/kit/Badge.svelte';
   import Key from '$lib/components/kit/Key.svelte';
-  import {
-    createMyRoute,
-    sameStops,
-  } from '$lib/features/route/my-route.svelte';
+  import { createMyRoute } from '$lib/features/route/my-route.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
   import { PLANNED, plannedHref } from '$lib/galaxy-map/trip-ahead';
-  import { doneOf, toRoute } from './trip-ahead';
+  import { isTrip } from './trip-ahead';
   import TripAhead from './TripAhead.svelte';
   import {
     FIRST_NAME,
@@ -108,7 +105,7 @@
                 <strong>{one.name}</strong>
                 <span>{count(stops.length)}</span>
               </span>
-              {#if stops.length && (doneOf(route.now, stops) || sameStops(route.now, toRoute(stops)))}<Badge
+              {#if stops.length && route.routes.some((sent) => isTrip(sent, stops))}<Badge
                   tone="good">In EDMC</Badge
                 >{/if}
               <ChevronRight aria-hidden="true" size={18} />

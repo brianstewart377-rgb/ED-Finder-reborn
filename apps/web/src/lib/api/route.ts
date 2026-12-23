@@ -1,6 +1,12 @@
-// The stops the signed-in member has sent to EDMC. Offered to the app through
-// ./client, like everything in this folder.
-import type { MyRoute, RouteStop } from './generated/types.gen';
+// The stops the signed-in member has sent to EDMC, a list for each of their
+// commanders. Offered to the app through ./client, like everything in this
+// folder.
+import type {
+  HaulCommander,
+  MyRoute,
+  RouteAnswer,
+  RouteStop,
+} from './generated/types.gen';
 import {
   getMyRoute as getCall,
   moveMyRoute as moveCall,
@@ -11,13 +17,25 @@ import { SHOWN_FOR } from './shown-for';
 
 export type { MyRoute, RouteStop };
 
-/** What is there: null for nothing sent, undefined when the site has no place
- *  for it yet. */
+export interface MyRoutes {
+  /** One at most for each commander, the one sent last first. */
+  routes: readonly MyRoute[];
+  /** Whom stops can be sent to, the one who flew last first. Empty while the
+   *  site keeps one list for all of them. */
+  commanders: readonly HaulCommander[];
+}
+
+const answered = ({ routes, commanders }: RouteAnswer): MyRoutes => ({
+  routes: routes ?? [],
+  commanders: commanders ?? [],
+});
+
+/** What is there: undefined when the site has no place for it yet. */
 export const getMyRoute = async (
   signal?: AbortSignal,
-): Promise<MyRoute | null | undefined> => {
+): Promise<MyRoutes | undefined> => {
   const { data } = await getCall({ throwOnError: true, signal });
-  return data.ready ? (data.route ?? null) : undefined;
+  return data.ready ? answered(data) : undefined;
 };
 
 export interface RouteToSend {
@@ -25,37 +43,47 @@ export interface RouteToSend {
   stops: RouteStop[];
   /** How many are behind the member already. */
   done?: number;
+  /** Which of their commanders flies them: needed when there are two. */
+  commander?: string;
 }
 
-/** Send these stops, in the place of any sent before, for the member they were
- *  worked out for. */
+/** Send these stops, in the place of any sent before to that commander, for the
+ *  member they were worked out for. What is there then, as with the others. */
 export const sendMyRoute = async (
   account: string,
   route: RouteToSend,
-): Promise<MyRoute | null> => {
+): Promise<MyRoutes> => {
   const { data } = await sendCall({
     body: route,
     headers: { [SHOWN_FOR]: account },
     throwOnError: true,
   });
-  return data.route ?? null;
+  return answered(data);
 };
 
-/** On to the next stop, or back, from where the page shows it. What is there
- *  now: EDMC may have moved it meanwhile, and then this moved nothing. */
+/** On to the next stop, or back, from where the page shows it. EDMC may have
+ *  moved it meanwhile, and then this moves nothing. */
 export const moveMyRoute = async (
   account: string,
   route: MyRoute,
   done: number,
-): Promise<MyRoute | null> => {
+): Promise<MyRoutes> => {
   const { data } = await moveCall({
     body: { route_id: route.route_id, was: route.done, done },
     headers: { [SHOWN_FOR]: account },
     throwOnError: true,
   });
-  return data.route ?? null;
+  return answered(data);
 };
 
-export const takeOffMyRoute = async (account: string): Promise<void> => {
-  await takeOffCall({ headers: { [SHOWN_FOR]: account }, throwOnError: true });
+export const takeOffMyRoute = async (
+  account: string,
+  route: MyRoute,
+): Promise<MyRoutes> => {
+  const { data } = await takeOffCall({
+    path: { route_id: route.route_id },
+    headers: { [SHOWN_FOR]: account },
+    throwOnError: true,
+  });
+  return answered(data);
 };

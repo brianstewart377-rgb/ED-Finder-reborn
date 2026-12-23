@@ -8,12 +8,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@ed-finder/api-client/core';
 import * as api from '$lib/api/client';
-import type { HaulSellersAnswer, MyRoute } from '$lib/api/client';
+import type { HaulSellersAnswer, MyRoute, MyRoutes } from '$lib/api/client';
 import { sameStops, stopsOf } from './my-route.svelte';
+import { ONE, TWO } from './__fixtures__/the-routes';
 import RouteTestHost from './RouteTestHost.svelte';
 
 vi.mock('$lib/api/client', () => ({
@@ -33,32 +35,35 @@ const answer = (
   ) as { within_150: HaulSellersAnswer }
 ).within_150;
 const stops = stopsOf(answer);
-const at = (done: number): MyRoute => ({
+const at = (done: number, more: Partial<MyRoute> = {}): MyRoute => ({
   route_id: '00000000-0000-4000-8000-000000000056',
   kind: 'buying',
   stops,
   done,
   sent_at: '2026-12-23T14:00:00Z',
+  ...more,
 });
+const only = (...routes: MyRoute[]): MyRoutes => ({ routes, commanders: [] });
 
 describe('the stops sent to EDMC', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(api.moveMyRoute).mockImplementation(async (_, __, done) =>
-      at(done),
+      only(at(done)),
     );
+    vi.mocked(api.takeOffMyRoute).mockResolvedValue(only());
   });
   afterEach(() => cleanup());
 
   it('shows nothing until some have been sent', async () => {
-    vi.mocked(api.getMyRoute).mockResolvedValue(null);
+    vi.mocked(api.getMyRoute).mockResolvedValue(only());
     render(RouteTestHost);
     await waitFor(() => expect(api.getMyRoute).toHaveBeenCalled());
     expect(screen.queryByTestId('route-box')).toBeNull();
   });
 
   it('shows the one that is next, with what to buy, and moves on and back', async () => {
-    vi.mocked(api.getMyRoute).mockResolvedValue(at(0));
+    vi.mocked(api.getMyRoute).mockResolvedValue(only(at(0)));
     render(RouteTestHost);
     const box = await screen.findByTestId('route-box');
     expect(box).toHaveTextContent(stops[0].station!);
@@ -78,8 +83,41 @@ describe('the stops sent to EDMC', () => {
     );
   });
 
+  it('shows each commander’s, by name, where there are two', async () => {
+    const [one, two] = [
+      at(1, { commander: ONE.journal_fid }),
+      at(0, {
+        commander: TWO.journal_fid,
+        route_id: '00000000-0000-4000-8000-000000000060',
+        stops: stops.slice(2),
+      }),
+    ];
+    // A trip is shown where trips are.
+    const trip = at(0, { commander: null, kind: 'trip', route_id: 'a-trip' });
+    vi.mocked(api.getMyRoute).mockResolvedValue({
+      routes: [two, trip, one],
+      commanders: [ONE, TWO],
+    });
+    render(RouteTestHost);
+    const boxes = await screen.findAllByTestId('route-box');
+    expect(
+      boxes.map((box) => within(box).getByRole('heading').textContent!.trim()),
+    ).toEqual([
+      'Your stops: Test Commander Two',
+      'Your stops: Test Commander One',
+    ]);
+    expect(boxes[0]).toHaveTextContent('Stop 1 of 2');
+    expect(boxes[1]).toHaveTextContent('Stop 2 of 4');
+    // One key of the page is the main one.
+    expect(document.querySelectorAll('.kit-key.main')).toHaveLength(1);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Next stop: Test Commander One' }),
+    );
+    expect(api.moveMyRoute).toHaveBeenCalledWith('account-a', one, 2);
+  });
+
   it('says when it is done, and is gone when it is taken off', async () => {
-    vi.mocked(api.getMyRoute).mockResolvedValue(at(4));
+    vi.mocked(api.getMyRoute).mockResolvedValue(only(at(4)));
     render(RouteTestHost);
     expect(await screen.findByTestId('route-place')).toHaveTextContent(
       'All 4 done',
@@ -87,11 +125,11 @@ describe('the stops sent to EDMC', () => {
     expect(screen.queryByTestId('route-next')).toBeNull();
     await fireEvent.click(screen.getByTestId('route-off'));
     await waitFor(() => expect(screen.queryByTestId('route-box')).toBeNull());
-    expect(api.takeOffMyRoute).toHaveBeenCalledWith('account-a');
+    expect(api.takeOffMyRoute).toHaveBeenCalledWith('account-a', at(4));
   });
 
   it('stays where it is, and says so, when the site does not answer', async () => {
-    vi.mocked(api.getMyRoute).mockResolvedValue(at(1));
+    vi.mocked(api.getMyRoute).mockResolvedValue(only(at(1)));
     vi.mocked(api.moveMyRoute).mockRejectedValue(
       new ApiError(503, '/api/v1/route/move', null),
     );

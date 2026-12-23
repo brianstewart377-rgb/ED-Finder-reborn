@@ -1,13 +1,25 @@
 <script lang="ts">
   // Next, Back and Take it off, for the stops sent to EDMC.
   import Key from '$lib/components/kit/Key.svelte';
+  import type { MyRoute } from '$lib/api/client';
   import type { MyRouteState } from './my-route.svelte';
 
-  let { route, main = false }: { route: MyRouteState; main?: boolean } =
-    $props();
+  let {
+    route,
+    of,
+    main = false,
+  }: {
+    route: MyRouteState;
+    /** Which list they are for. */
+    of: MyRoute;
+    main?: boolean;
+  } = $props();
 
-  const done = $derived(route.now?.done ?? 0);
-  const left = $derived((route.now?.stops.length ?? 0) - done);
+  const done = $derived(of.done);
+  const left = $derived(of.stops.length - done);
+  /** Whose, for a screen reader, where there are two lists. */
+  const whose = $derived(route.whose(of));
+  const label = (words: string) => (whose ? `${words}: ${whose}` : undefined);
 </script>
 
 <div class="route-keys">
@@ -15,20 +27,23 @@
     <Key
       kind={main ? 'main' : 'quiet'}
       disabled={route.busy}
-      onclick={() => void route.moveTo(done + 1)}
+      aria-label={label(left === 1 ? 'Done' : 'Next stop')}
+      onclick={() => void route.moveTo(of, done + 1)}
       data-testid="route-next">{left === 1 ? 'Done' : 'Next stop'}</Key
     >
   {/if}
   {#if done > 0}
     <Key
       disabled={route.busy}
-      onclick={() => void route.moveTo(done - 1)}
+      aria-label={label('Back')}
+      onclick={() => void route.moveTo(of, done - 1)}
       data-testid="route-back">Back</Key
     >
   {/if}
   <Key
     disabled={route.busy}
-    onclick={() => void route.takeOff()}
+    aria-label={label('Take it off')}
+    onclick={() => void route.takeOff(of)}
     data-testid="route-off">Take it off</Key
   >
 </div>

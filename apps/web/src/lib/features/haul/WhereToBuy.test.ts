@@ -279,21 +279,26 @@ describe('where to buy', () => {
   afterEach(() => cleanup());
 
   it('sends the stops to EDMC only when that is pressed, and marks the one that is next', async () => {
-    vi.mocked(api.getMyRoute).mockResolvedValue(null);
+    vi.mocked(api.getMyRoute).mockResolvedValue({ routes: [], commanders: [] });
     vi.mocked(api.sendMyRoute).mockImplementation(async (_, sent) => ({
-      route_id: '00000000-0000-4000-8000-000000000056',
-      kind: sent.kind,
-      stops: sent.stops,
-      done: 0,
-      sent_at: '2026-12-23T14:00:00Z',
+      routes: [
+        {
+          route_id: '00000000-0000-4000-8000-000000000056',
+          kind: sent.kind,
+          stops: sent.stops,
+          done: 0,
+          sent_at: '2026-12-23T14:00:00Z',
+        },
+      ],
+      commanders: [],
     }));
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();
-    const send = await screen.findByTestId('haul-send');
+    const send = await screen.findByTestId('edmc-send');
     expect(api.sendMyRoute).not.toHaveBeenCalled();
     await fireEvent.click(send);
-    expect(await screen.findByTestId('haul-sent')).toHaveTextContent(
-      `Stop 1 of ${answer.stops.length} is next`,
+    expect(await screen.findByTestId('edmc-sent')).toHaveTextContent(
+      `stop 1 of ${answer.stops.length} is next`,
     );
     const [account, { kind, stops }] = vi.mocked(api.sendMyRoute).mock.calls[0];
     expect(kind).toBe('buying');
@@ -307,7 +312,7 @@ describe('where to buy', () => {
         goods.length,
       ]),
     );
-    expect(screen.queryByTestId('haul-send')).toBeNull();
+    expect(screen.queryByTestId('edmc-send')).toBeNull();
     expect(
       screen.getByTestId('haul-stops').querySelector('li'),
     ).toHaveTextContent('Next');
@@ -316,7 +321,7 @@ describe('where to buy', () => {
   it('offers no sending to a site that has no place for the stops yet', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();
-    expect(screen.queryByTestId('haul-send')).toBeNull();
+    expect(screen.queryByTestId('edmc-send')).toBeNull();
   });
 
   it('asks nothing until Find stations, then large pads within 50 ly of the build', async () => {

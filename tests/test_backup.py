@@ -590,7 +590,9 @@ def damaged(how: str, data: bytes) -> bytes:
     if how == "more at its end":  # which pg_restore never looks at
         return data + bytes(1000)
     changed = bytearray(data)
-    changed[-1000] ^= 0xFF
+    # Well inside the rows of the last tables: the list of contents ends about 1,000 bytes
+    # from the end of a small backup of this kit.
+    changed[-100] ^= 0xFF
     return bytes(changed)
 
 

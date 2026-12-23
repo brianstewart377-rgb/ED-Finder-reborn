@@ -42,7 +42,10 @@
   const own = $derived(part ? ownElsewhere(part.places) : null);
   const replaces = $derived(
     part && (nearest ?? own)
-      ? asNextStop(route.now, sellingStop((nearest ?? own)!, part.what))
+      ? asNextStop(
+          route.before(route.theirs(holding.journal_fid)),
+          sellingStop((nearest ?? own)!, part.what),
+        )
           .replaces
       : false,
   );
@@ -55,7 +58,11 @@
       : lightYears(one.distance_ly)}. Services seen on {onDay(one.seen_at)}.
   </span>
   <RunByYours station={one} scans={part!.service.includes('Cartographics')} />
-  <NextInEdmc {route} stop={sellingStop(one, what)} />
+  <NextInEdmc
+    {route}
+    stop={sellingStop(one, what)}
+    commander={holding.journal_fid}
+  />
 {/snippet}
 
 {#if part && (nearest || own)}

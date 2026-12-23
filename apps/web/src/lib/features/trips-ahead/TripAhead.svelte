@@ -43,18 +43,15 @@
   import { lightYears } from '$lib/features/haul/haul';
   import TripForm from '$lib/features/map/TripForm.svelte';
   import type { Trips } from '$lib/features/map/trips.svelte';
-  import {
-    placeOf,
-    sameStops,
-    type MyRouteState,
-  } from '$lib/features/route/my-route.svelte';
-  import RouteKeys from '$lib/features/route/RouteKeys.svelte';
+  import type { MyRouteState } from '$lib/features/route/my-route.svelte';
+  import ToEdmc from '$lib/features/route/ToEdmc.svelte';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
   import { exobiology } from '$lib/persistence/stores';
   import { figure } from '$lib/words/figures';
   import {
     doneOf,
     inGoodOrder,
+    isTrip,
     moved,
     orderInWords,
     toRoute,
@@ -127,10 +124,17 @@
 
   const stops = $derived(trip.stops);
   const places = $derived(planned.places);
-  const sent = $derived(tripPart(route.now, stops));
-  const done = $derived(doneOf(sent, stops));
-  const inEdmc = $derived(sameStops(sent, toRoute(stops)));
-  const changedSince = $derived(!inEdmc && done > 0);
+  /** The list it is in EDMC as. With two commanders both can have it: then the
+   *  one who is picked counts, or whom it was sent to last. */
+  const running = $derived.by(() => {
+    const theirs = route.routes.filter((one) => isTrip(one, stops));
+    return (
+      theirs.find((one) => one.commander === route.chosen?.journal_fid) ??
+      theirs[0] ??
+      null
+    );
+  });
+  const done = $derived(doneOf(tripPart(running, stops), stops));
 
   type Start = { value: string; text: string; at: Point };
   const starts = $derived.by((): Start[] => [
@@ -435,29 +439,14 @@
   {#if stops.length}
     {#if route.ready}
       <div class="edmc" data-planned-edmc>
-        {#if inEdmc}
-          <p>
-            {#if done === stops.length}In EDMC: all done.
-            {:else}In EDMC: stop {done + 1} of {stops.length} is next.{/if}
-          </p>
-          <RouteKeys {route} />
-        {:else}
-          <Key
-            kind="main"
-            disabled={route.busy}
-            onclick={() =>
-              void route.send(toRoute(stops), { kind: 'trip', done })}
-            data-planned-send
-            >{changedSince ? 'Send the changes to EDMC' : 'Send to EDMC'}</Key
-          >
-          <small
-            >{changedSince
-              ? 'You changed it since you sent it.'
-              : (placeOf(route.now) ??
-                'One system at a time, with a key to copy its name.')}</small
-          >
-          {#if route.problem}<p role="alert">{route.problem}</p>{/if}
-        {/if}
+        <ToEdmc
+          {route}
+          stops={toRoute(stops)}
+          kind="trip"
+          part={(one) => tripPart(one, stops)}
+          behind={(one) => doneOf(one, stops)}
+          note="One system at a time, with a key to copy its name."
+        />
       </div>
     {/if}
 
@@ -492,8 +481,7 @@
             <p>
               {#if at < done}<Badge tone="good">Done</Badge>
               {:else}
-                {#if at === done && (inEdmc || changedSince)}<Badge>Next</Badge
-                  >{/if}
+                {#if at === done && running}<Badge>Next</Badge>{/if}
                 {#if !known}{planned.keeping(trip.trip_id)
                     ? ''
                     : 'No known place'}
@@ -804,8 +792,6 @@
   }
   .edmc {
     display: grid;
-    justify-items: start;
-    gap: 0.5rem;
     padding: 0.8rem 0;
     border: solid var(--line);
     border-width: 1px 0;

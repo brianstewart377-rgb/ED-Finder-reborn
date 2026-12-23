@@ -1,5 +1,5 @@
-// The stops the signed-in member has sent to EDMC, for every place that shows
-// them: one answer from the site, kept in step here. While there are stops left
+// The stops the signed-in member has sent to EDMC, a list for each of their
+// commanders, for every place that shows them: one answer from the site, kept in step here. While there are stops left
 // it is asked again now and then, since EDMC moves on by itself; with none
 // sent it is asked once.
 //
@@ -15,15 +15,16 @@ import {
   takeOffMyRoute,
   type HaulSellersAnswer,
   type MyRoute,
+  type MyRoutes,
   type RouteStop,
   type RouteToSend,
 } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import { auth } from '$lib/auth/auth';
+import { pickedCommander } from '$lib/features/build/commanders';
+import { commanderShown } from '$lib/persistence/stores';
 
 export const AGAIN_EVERY_MS = 30_000;
-
-type Found = MyRoute | null | undefined;
 
 /** The stops of a Where to buy answer, as they are sent. */
 export function stopsOf(answer: Pick<HaulSellersAnswer, 'stops'>): RouteStop[] {
@@ -62,8 +63,10 @@ export function sameStops(
 }
 
 export function createMyRoute() {
+  commanderShown.hydrate();
   const client = useQueryClient();
   const session = fromStore(auth);
+  const choice = fromStore(commanderShown);
   const accountId = $derived(
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
@@ -71,7 +74,7 @@ export function createMyRoute() {
     queryKey: queryKeys.myRoute(accountId ?? ''),
     // Nothing that a query answers may be undefined.
     queryFn: async ({ signal }: { signal: AbortSignal }) => ({
-      route: await getMyRoute(signal),
+      there: await getMyRoute(signal),
     }),
     enabled: accountId !== null,
     staleTime: AGAIN_EVERY_MS / 2,
@@ -80,24 +83,31 @@ export function createMyRoute() {
     refetchInterval: ({
       state,
     }: {
-      state: { data?: { route: Found } | undefined };
-    }) => {
-      const route = state.data?.route;
-      return route && route.done < route.stops.length ? AGAIN_EVERY_MS : false;
-    },
+      state: { data?: { there: MyRoutes | undefined } | undefined };
+    }) =>
+      state.data?.there?.routes.some((one) => one.done < one.stops.length)
+        ? AGAIN_EVERY_MS
+        : false,
   }));
   const signedOutSince = $derived(
     answer.error instanceof ApiError && answer.error.status === 401,
   );
-  const route = $derived(
-    accountId === null || signedOutSince ? undefined : answer.data?.route,
+  const there = $derived(
+    accountId === null || signedOutSince ? undefined : answer.data?.there,
+  );
+  const commanders = $derived(there?.commanders ?? []);
+  /** The one stops are for: whoever is picked for the whole site, or the only
+   *  one. Null: that has to be asked. */
+  const chosen = $derived(
+    pickedCommander(choice.current.value, commanders) ??
+      (commanders.length === 1 ? commanders[0] : null),
   );
   let busy = $state(false);
   let problem = $state<string | null>(null);
 
   /** One thing at a time, and what is there after it. */
   async function change(
-    work: (account: string) => Promise<MyRoute | null>,
+    work: (account: string) => Promise<MyRoutes>,
   ): Promise<void> {
     if (busy || accountId === null) return;
     const account = accountId;
@@ -108,7 +118,7 @@ export function createMyRoute() {
       const now = await work(account);
       // An answer already on its way was asked for before this change.
       await client.cancelQueries({ queryKey });
-      client.setQueryData(queryKey, { route: now });
+      client.setQueryData(queryKey, { there: now });
     } catch (cause) {
       problem =
         cause instanceof ApiError && cause.status === 401
@@ -122,11 +132,39 @@ export function createMyRoute() {
   return {
     /** Whether stops can be sent here: signed in, and the site has a place for them. */
     get ready() {
-      return route !== undefined;
+      return there !== undefined;
     },
-    get now(): MyRoute | null {
-      return route ?? null;
+    /** One at most for each commander, the one sent last first. */
+    get routes(): readonly MyRoute[] {
+      return there?.routes ?? [];
     },
+    /** Whom stops can be sent to, the one who flew last first. */
+    get commanders() {
+      return commanders;
+    },
+    get chosen() {
+      return chosen;
+    },
+    /** Whose a list is, where that does not go without saying. */
+    whose: (route: MyRoute): string | null =>
+      commanders.length > 1
+        ? (commanders.find((one) => one.journal_fid === route.commander)
+            ?.commander_name ?? null)
+        : null,
+    /** Whose list something for this commander goes into, by their Frontier ID.
+     *  Of something that is of all of them it is the one who is picked, or who
+     *  flew last: nobody is asked for one stop. */
+    theirs: (commander?: string | null): string | null =>
+      commander ??
+      chosen?.journal_fid ??
+      commanders[0]?.journal_fid ??
+      null,
+    /** What stops for a commander would take the place of: a list of theirs, or
+     *  one of which it is not said whose it is. */
+    before: (commander: string | null): MyRoute | null =>
+      there?.routes.find((one) => one.commander === commander) ??
+      there?.routes.find((one) => !one.commander) ??
+      null,
     get busy() {
       return busy;
     },
@@ -138,15 +176,10 @@ export function createMyRoute() {
         sendMyRoute(account, { kind: 'buying', stops, ...more }),
       ),
     /** To this many stops behind them. */
-    moveTo: (done: number) =>
-      change(async (account) =>
-        route ? moveMyRoute(account, route, done) : null,
-      ),
-    takeOff: () =>
-      change(async (account) => {
-        await takeOffMyRoute(account);
-        return null;
-      }),
+    moveTo: (route: MyRoute, done: number) =>
+      change((account) => moveMyRoute(account, route, done)),
+    takeOff: (route: MyRoute) =>
+      change((account) => takeOffMyRoute(account, route)),
   };
 }
 

@@ -2,6 +2,7 @@
 // places, put in a good order, and what is sent to EDMC. No page here.
 import type { MyRoute, RouteStop, TripAheadStop } from '$lib/api/client';
 import type { Point } from '$lib/features/exobiology/good-order';
+import { sameStops } from '$lib/features/route/my-route.svelte';
 import type { Places } from '$lib/galaxy-map/numbered-stops';
 import { figure } from '$lib/words/figures';
 import { tripOrder, wholeWay, type Way } from './trip-order';
@@ -96,6 +97,15 @@ export function moved<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
   return next;
 }
 
+/** Whether a list in EDMC is this trip, also when it was changed since. */
+export function isTrip(
+  route: MyRoute,
+  stops: readonly TripAheadStop[],
+): boolean {
+  const part = tripPart(route, stops);
+  return sameStops(part, toRoute(stops)) || doneOf(part, stops) > 0;
+}
+
 /** The trip's stops as they are sent to EDMC. */
 export const toRoute = (stops: readonly TripAheadStop[]): RouteStop[] =>
   stops.map(({ system_id64, system, words }) => ({
@@ -107,10 +117,10 @@ export const toRoute = (stops: readonly TripAheadStop[]): RouteStop[] =>
 /** What EDMC has, as far as it is this trip: without a place to sell that was
  *  put before the next stop from another page. That is still in EDMC, and it
  *  neither changes the trip nor counts as one of its stops. */
-export function tripPart(
-  route: MyRoute | null,
+export function tripPart<Route extends MyRoute | null>(
+  route: Route,
   stops: readonly TripAheadStop[],
-): MyRoute | null {
+): Route {
   if (route?.kind !== 'trip') return route;
   const own = (one: RouteStop) =>
     !one.words?.startsWith('Sell ') ||
