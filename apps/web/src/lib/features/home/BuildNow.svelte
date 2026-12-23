@@ -178,7 +178,7 @@
   }
   h2 {
     margin: 0;
-    color: var(--title);
+    color: var(--name);
     font-size: clamp(1.9rem, 3.4vw, 3.3rem);
     line-height: 1;
     overflow-wrap: anywhere;

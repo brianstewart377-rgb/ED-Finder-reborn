@@ -22,7 +22,7 @@
   }
   strong {
     min-width: 0;
-    color: var(--title);
+    color: var(--name);
     font-family: var(--font-hud);
     font-size: 1.3rem;
     font-weight: 700;
