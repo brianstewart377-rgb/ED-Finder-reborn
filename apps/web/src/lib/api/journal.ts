@@ -78,25 +78,22 @@ export const getSystemFirsts = async (id64: string, signal?: AbortSignal) =>
     })
   ).data;
 
-/** The days one of the account's commanders has something on, newest first.
- *  With no commander, the one with the newest day. */
-export const getFlightDays = async (
-  timeZone: string,
-  commanderId: string | null,
-  signal?: AbortSignal,
-) =>
+/** The account's commanders, each with the days they have something on, newest
+ *  first. */
+export const getFlightDays = async (timeZone: string, signal?: AbortSignal) =>
   (
     await getJournalFlightDays({
-      query: { time_zone: timeZone, commander_id: commanderId },
+      query: { time_zone: timeZone },
       throwOnError: true,
       signal,
     })
   ).data;
 
-/** Where a commander went on one day ("2026-12-20"), and what they did. */
+/** Where a commander went on one day ("2026-12-20"), and what they did; with
+ *  null, all of the member's commanders. */
 export const getFlightDay = async (
   day: string,
-  commanderId: string,
+  commanderId: string | null,
   timeZone: string,
   signal?: AbortSignal,
 ) =>
@@ -109,9 +106,12 @@ export const getFlightDay = async (
     })
   ).data;
 
-/** The trips a member has named for one of their commanders, the newest
- *  first. */
-export const getTrips = async (commanderId: string, signal?: AbortSignal) =>
+/** The trips a member has named, for one of their commanders or with null for
+ *  all of them, the newest first. */
+export const getTrips = async (
+  commanderId: string | null,
+  signal?: AbortSignal,
+) =>
   (
     await getJournalTrips({
       query: { commander_id: commanderId },

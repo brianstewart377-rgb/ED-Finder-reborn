@@ -1,6 +1,7 @@
 /**
  * One day of the member's flight log: what it draws on the galaxy map, and
- * what is said of it. Kept apart from the map itself, as `./map-content.ts`
+ * what is said of it. The day can be of all their commanders together: the
+ * stops are then in the order of the clock, and each one's route is their own. Kept apart from the map itself, as `./map-content.ts`
  * is. The days and their sums come from the site
  * (apps/api/src/edfinder_api/journal/flight_log.py).
  *
@@ -35,7 +36,7 @@ type RouteStop = Pick<
   JournalFlightStop,
   'system_id64' | 'system_name' | 'position' | 'joined'
 > &
-  Partial<Pick<JournalFlightStop, 'star_class'>>;
+  Partial<Pick<JournalFlightStop, 'star_class' | 'commander_id'>>;
 
 /** A stop's system, or null when nobody knows where it is. */
 export function placeOfStop(stop: RouteStop): MapSystem | null {
@@ -62,20 +63,24 @@ export function systemsOfStops(stops: readonly RouteStop[]): MapSystem[] {
 export const systemsOfDay = (day: JournalFlightDay): MapSystem[] =>
   systemsOfStops(day.stops);
 
-/** The route: one line for each run of stops with no gap in it. */
+/** The route: one line for each run of stops with no gap in it, and never from
+ *  one commander's stop to another's. */
 export function routeLines(
   stops: readonly RouteStop[],
   group: string,
 ): MapLine[] {
   const runs: MapSystem[][] = [];
-  let before: MapSystem | null = null;
-  for (const stop of stops) {
-    const system = placeOfStop(stop);
-    if (system && before && stop.joined) {
-      if (runs.at(-1)?.at(-1) !== before) runs.push([before]);
-      runs.at(-1)!.push(system);
+  for (const whose of new Set(stops.map((stop) => stop.commander_id))) {
+    let before: MapSystem | null = null;
+    for (const stop of stops) {
+      if (stop.commander_id !== whose) continue;
+      const system = placeOfStop(stop);
+      if (system && before && stop.joined) {
+        if (runs.at(-1)?.at(-1) !== before) runs.push([before]);
+        runs.at(-1)!.push(system);
+      }
+      before = system;
     }
-    before = system;
   }
   return runs.map((run) => ({
     name: `Your route from ${run[0].name} to ${run.at(-1)!.name}`,
@@ -228,29 +233,43 @@ export function deathNote(death: JournalFlightDeath, timeZone: string): string {
     : died;
 }
 
+/** The same commander's stop before this one. */
+const stopBefore = (
+  { stops }: JournalFlightDay,
+  place: number,
+): JournalFlightStop | undefined =>
+  stops
+    .slice(0, place)
+    .findLast((stop) => stop.commander_id === stops[place].commander_id);
+
 /** What stands before a stop the route does not lead to: after a death the
  *  member came back wherever that was; else the journals have a gap. */
 export const gapNote = (day: JournalFlightDay, place: number): string =>
-  day.stops[place - 1].deaths.length
+  stopBefore(day, place)?.deaths.length
     ? 'You set off again from somewhere else'
     : 'Some of the way is not in your journals';
 
 /** Whether some of the way to a stop is not in the journals. */
 export const gapBefore = (day: JournalFlightDay, place: number): boolean =>
-  place > 0 && !day.stops[place].joined;
+  !day.stops[place].joined && stopBefore(day, place) !== undefined;
 
-/** What a system's card says of the day, or null. */
+/** What a system's card says of the day, or null. `whose` names a commander
+ *  where the day is more than one's. */
 export function flightOnCard(
   day: JournalFlightDay,
   id64: string,
+  whose: (commander: string) => string | null = () => null,
 ): string | null {
   const visits = day.stops.filter((stop) => stop.system_id64 === id64);
   if (!visits.length) return null;
   const said = visits.map((stop) =>
     [
       stop.at === null ? 'where the day began' : clock(stop.at, day.time_zone),
+      whose(stop.commander_id),
       ...stopMarks(stop).map((mark) => mark.text),
-    ].join(', '),
+    ]
+      .filter((part) => part)
+      .join(', '),
   );
   return `${dayInWords(day.day)}: ${said.join('; ')}`;
 }

@@ -16,6 +16,7 @@
   import { auth } from '$lib/auth/auth';
   import CopyText from '$lib/components/CopyText.svelte';
   import Badge from '$lib/components/kit/Badge.svelte';
+  import CommanderSwitch from '$lib/features/build/CommanderSwitch.svelte';
   import BigNumber from '$lib/components/kit/BigNumber.svelte';
   import Key from '$lib/components/kit/Key.svelte';
   import Select from '$lib/components/kit/Select.svelte';
@@ -109,14 +110,26 @@
     dateButton?.focus({ preventScroll: true });
   }
 
-  function chooseCommander(event: Event): void {
+  function commanderPicked(): void {
     turnedTo = startingOn = null;
-    // The trip that is open is the other commander's.
+    // The trip that is open can be the other commander's.
     if (trip) ongo('trips');
-    log.choose((event.currentTarget as HTMLSelectElement).value);
   }
 
-  const tripsHere = $derived(log.open ? trips.on(log.open) : []);
+  // A trip is on a day its own commander flew.
+  const tripsHere = $derived(
+    trips
+      .on(log.open ?? '')
+      .filter((one) => log.daysOf(one.commander_id).includes(log.open ?? '')),
+  );
+  /** Whose trip a new one can be: whoever flew that day. */
+  const flyers = $derived(
+    log.commanders.filter(
+      (one) =>
+        (log.commander === null || log.commander === one.commander_id) &&
+        one.days.includes(log.open ?? ''),
+    ),
+  );
 
   async function stopNaming(): Promise<void> {
     startingOn = null;
@@ -175,20 +188,11 @@
   {:else if log.state === 'loading'}
     <p role="status">Reading your flight log…</p>
   {:else}
-    {#if log.commanders.length > 1}
-      <label class="commander">
-        Commander
-        <select
-          value={log.commander}
-          onchange={chooseCommander}
-          data-flight-commander
-        >
-          {#each log.commanders as one (one.commander_id)}
-            <option value={one.commander_id}>{one.name}</option>
-          {/each}
-        </select>
-      </label>
-    {/if}
+    <CommanderSwitch
+      commanders={log.commanders}
+      label="Whose flights to show"
+      onpick={commanderPicked}
+    />
     {#if log.state === 'empty' || !log.open}
       <p data-flight-empty>
         No flights yet. In the EDMC plugin’s settings, tick “Send my exploration
@@ -207,7 +211,7 @@
       />
     {/if}
     {#if log.open && view === 'trips'}
-      <TripsLog {trips} open={trip} days={log.days} {ongo} {onwhole} />
+      <TripsLog {trips} {log} open={trip} {ongo} {onwhole} />
     {:else if log.open}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="which-day" onkeydown={keydown}>
@@ -286,8 +290,9 @@
         <TripForm
           trip={{ first_day: log.open }}
           action="Start trip"
-          onsave={async (next) => {
-            const made = await trips.add(next);
+          whose={flyers}
+          onsave={async (next, whose) => {
+            const made = await trips.add(whose, next);
             startingOn = null;
             ongo(made.trip_id);
           }}
@@ -420,7 +425,13 @@
         {:else}<span>{nameOfStop(stop)}</span>{/if}
         {#if stop.system_name}<CopyText text={stop.system_name} />{/if}
       </div>
-      {#if stopNote(stop)}<p>{stopNote(stop)}</p>{/if}
+      {#if log.whose(stop.commander_id) || stopNote(stop)}
+        <p>
+          {#if log.whose(stop.commander_id)}<strong data-flight-whose
+              >{log.whose(stop.commander_id)}</strong
+            >{stopNote(stop) ? ' · ' : ''}{/if}{stopNote(stop)}
+        </p>
+      {/if}
       {#if marks.length}
         <ul>
           {#each marks as mark (mark.text)}
@@ -458,20 +469,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  .commander {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    color: var(--text-muted);
-    font-size: 0.82rem;
-  }
-  .commander select {
-    flex: 1;
-    min-width: 0;
-    min-height: 2.3rem;
-    padding: 0 0.6rem;
-    font-size: 0.9rem;
   }
   .which-day {
     display: grid;
