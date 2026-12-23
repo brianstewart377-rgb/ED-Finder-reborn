@@ -30,13 +30,14 @@ import pytest
 
 os.environ.setdefault("CORS_ORIGINS", "https://exobiology-test.invalid")
 
-from edfinder_api.exobiology import flown_past, jump_range, ranking, rules, sightings, targets, to_sell  # noqa: E402
+from edfinder_api.exobiology import along, flown_past, jump_range, ranking, rules, sightings, targets, to_sell  # noqa: E402
 from tests.helpers import exobiology_systems as real  # noqa: E402
 from tests.helpers import my_flights as flights  # noqa: E402
 from tests.helpers import my_journal as j  # noqa: E402
 from edfinder_api.journal.event_contract import strip_payload  # noqa: E402
 from edfinder_api.journal.identity import event_identity  # noqa: E402
 from tests import test_flown_past as flown  # noqa: E402
+from tests import test_on_the_way as trip  # noqa: E402
 from tests.helpers.finder_seed import _prepared, plan_nodes  # noqa: E402
 from tests.test_galaxy_update import Galaxy, migrated_galaxy, run  # noqa: E402
 from tests.test_map_star_queries import on_the_database  # noqa: E402
@@ -465,6 +466,74 @@ def test_only_so_many_of_their_lines_and_planets_are_read_and_it_says_so(no_line
     assert read_now().complete is False
 
 
+# -- along a trip ----------------------------------------------------------------------
+
+
+def read_along(galaxy: Galaxy, asked: along.Piece, account: uuid.UUID = MINE) -> along.Along:
+    async def work(connection):
+        await as_the_sites_own(connection)
+        return await along.read(connection, galaxy.schema, EVERYTHING, asked, account)
+    return on_the_database(galaxy, work)
+
+
+@pytest.mark.parametrize("from_ly, systems", [(0, 14), (90, 7), (500, 0)])
+def test_what_is_read_along_a_way_is_what_the_records_hold(no_lines, from_ly, systems):
+    """In the order they are passed."""
+    asked = along.piece(trip.WAY, from_ly)
+    stored = read_along(no_lines, asked)
+    expected, _ = real.found_along(EVERYTHING, asked)
+    assert list(stored.found.systems) == list(expected.systems) and len(expected.systems) == systems
+    for id64, system in expected.systems.items():
+        assert stored.found.systems[id64].distance_ly == pytest.approx(system.distance_ly, abs=1e-6)
+    assert list(stored.found.planets) == list(expected.planets)
+    assert stored.found.neighbours == expected.neighbours
+    assert (stored.to_ly, stored.complete, stored.passed_at) == (asked.to_ly, True, {})
+
+
+def test_a_piece_that_is_cut_short_goes_on_in_the_next(no_lines, monkeypatch):
+    """Whichever limit is reached, the pieces together have everything."""
+    whole = read_along(no_lines, along.piece(trip.WAY, 0)).found
+    for limit, most, pieces in (("SYSTEMS_MAX", 6, 3), ("PLANETS_MAX", 9, 4)):
+        with monkeypatch.context() as patch:
+            patch.setattr(targets, limit, most)
+            read_, from_ly = [], 0.0
+            while from_ly < 500:
+                read_.append(read_along(no_lines, along.piece(trip.WAY, from_ly)))
+                from_ly = read_[-1].to_ly
+            assert all(one.complete for one in read_) and len(read_) == pieces, limit
+            assert {one.body_pk for part in read_ for one in part.found.planets} == {
+                one.body_pk for one in whole.planets}
+            assert {id64 for part in read_ for id64 in part.found.systems} == set(whole.systems)
+
+
+def test_where_too_much_is_in_one_place_it_goes_on_and_says_so(no_lines, monkeypatch):
+    monkeypatch.setattr(targets, "SYSTEMS_MAX", 1)
+    first = read_along(no_lines, along.piece(trip.WAY, 0))
+    assert (len(first.found.systems), first.to_ly, first.complete) == (1, along.STEP_MIN_LY, False)
+
+
+def test_along_a_way_too_the_members_own_are_theirs_alone(no_lines):
+    """What they flew past, what they sampled, and what they claimed."""
+    asked = along.piece(trip.WAY, 0)
+    for line in flown.STORY:
+        uploaded(no_lines, line, MINE, j.FIRST)
+    mine, expected = read_along(no_lines, asked), trip.read()
+    assert mine.passed_at == expected.passed_at and len(mine.passed_at) == 2
+    assert list(mine.found.planets) == list(expected.found.planets)
+    assert mine.found.sampled == expected.found.sampled
+    theirs = read_along(no_lines, asked, THEIRS)
+    assert (theirs.passed_at, theirs.found.sampled) == ({}, {})
+    assert list(theirs.found.planets) == list(trip.read(lines=[]).found.planets)
+    no_lines.connection.execute(
+        "INSERT INTO v3_private.haul_system_claim (owner_account_id, system_id64, system_name, claimed_at) "
+        "VALUES (%s, %s, 'Claimed', now())", (MINE, trip.CORNER))
+    try:
+        assert set(theirs.found.systems) - set(read_along(no_lines, asked).found.systems) == {trip.CORNER}
+        assert trip.CORNER in read_along(no_lines, asked, THEIRS).found.systems
+    finally:
+        no_lines.connection.execute("DELETE FROM v3_private.haul_system_claim")
+
+
 # -- where to sell ---------------------------------------------------------------------
 
 
@@ -677,6 +746,8 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
     systems = list(range(1, targets.SYSTEMS_MAX + 1))
     planets = [number * 10 + 1 for number in range(1, targets.PLANETS_MAX + 1)]
     homes = systems[:targets.PLANETS_MAX]
+    # The longest piece of a way, slantwise and of as many lines as there can be.
+    piece = along.piece([(14.0 * n, 14.0 * n, 15.0 * n) for n in range(30)], 0)
     kinds = {number: name for name, number in (("Thin Ammonia", 2), ("Thin Sulphur dioxide", 3), ("Thin Water", 4))}
 
     def planets_of(species) -> list:
@@ -686,6 +757,7 @@ def statements() -> list[tuple[str, tuple[str, ...], str, list]]:
     return [
         (targets.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", [
             targets.grid_keys_within(centre, reach), *centre, reach ** 2, MINE, targets.SYSTEMS_MAX + 1]),
+        (along.SYSTEMS_SQL, (f"{SIZED}.systems",), "macro_grid_key", along.values(piece, MINE)),
         (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(STRATUM)),
         (targets.PLANETS_SQL, (f"{SIZED}.bodies",), "system_id64", planets_of(EVERYTHING)),
         (targets.PLANETS_BY_NUMBER_SQL, (f"{SIZED}.bodies",), "system_id64", [*planets_of(EVERYTHING), [1] * len(systems)]),

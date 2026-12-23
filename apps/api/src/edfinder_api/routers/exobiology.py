@@ -5,6 +5,10 @@ wherever the pilot is.
 species or for all the high-value ones, one entry for each system. Worked out when it is asked, within the limits in
 ``edfinder_api.exobiology.targets``.
 
+``GET /api/v1/exobiology/on-the-way``: the same for the systems near the line
+of a planned trip, best paid first, one piece of the way at a time
+(``edfinder_api.exobiology.along``).
+
 ``GET /api/v1/exobiology/last-seen``: the newest system the member's own
 journals or plugin put them in, to start the search from, and how far they
 jumped lately (``edfinder_api.exobiology.jump_range``).
@@ -20,7 +24,7 @@ and scans, from where the member was last seen
 ``GET /api/v1/exobiology/flown-past``: planets in the member's own journals
 with life they never sampled (``edfinder_api.exobiology.flown_past``).
 
-Signed-in members only. All but the second are limited as Find's searches are.
+Signed-in members only. All but ``last-seen`` are limited as Find's searches are.
 """
 from __future__ import annotations
 
@@ -37,9 +41,11 @@ from edfinder_api.auth import get_request_user
 from edfinder_api.config import limiter, log, settings
 from edfinder_api.cpu_work import CpuWorkBusy, run_cpu_bound
 from edfinder_api.deps import get_pool, log_slow
-from edfinder_api.exobiology import flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
+from edfinder_api.exobiology import along, flown_past, jump_range, my_samples, ranking, rules, targets, to_sell
 from edfinder_api.haul import claims
 from edfinder_api.journal.flight_log import SOL_ID64
+from edfinder_api.my_route import SystemNumber
+from edfinder_api.trips_ahead import STOPS_MAX
 from edfinder_api.v3_schema import current_generation_schema
 
 router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
@@ -47,6 +53,9 @@ router = APIRouter(prefix="/api/v1/exobiology", tags=["exobiology"])
 NOT_READY = "The galaxy is not ready on this site yet."
 NOT_READ = "Your journals could not be read right now. Please try again."
 TOO_SLOW = "That search took too long. Try a smaller distance, or try again in a minute."
+WAY_TOO_SLOW = "That took too long. Try again: it is quicker the second time."
+NO_WAY = "ED-Finder does not know where two of these systems are, so there is no way to look along."
+PAST_THE_END = "The way ends before that."
 
 
 class _Model(BaseModel):
@@ -206,6 +215,33 @@ class ExobiologyTargets(_Model):
     # Where the start and each stop is, by the system's number: for the map,
     # and for the order to fly them in.
     places: dict[str, ExobiologyCoords]
+
+
+class ExobiologyOnTheWay(_Model):
+    """What is worth a stop on one piece of a trip."""
+
+    # The whole way in a straight line from stop to stop, and the piece of it
+    # that was looked at.
+    way_ly: float
+    from_ly: float
+    to_ly: float
+    # False where there is so much in one place that some was left out.
+    complete: bool
+    systems_looked_at: int
+    # Whether the site keeps a record of who has walked where.
+    walks_recorded: bool
+    # How many planets and systems there are, less what the member has sampled;
+    # the list holds the best paid.
+    total: int
+    total_stops: int
+    # The distance of each is that from the line. It has no jumps, and its
+    # minutes are those spent there.
+    stops: list[ExobiologyStop]
+    # Where each stop is, by the system's number.
+    places: dict[str, ExobiologyCoords]
+    # The planets the member flew past and never sampled, by their number, and
+    # when their own journals last show each.
+    passed_at: dict[str, datetime]
 
 
 class ExobiologyLongestJump(_Model):
@@ -472,6 +508,21 @@ def answer(choice: rules.Choice, start: ExobiologyPlace, radius_ly: int, jump_ra
             (start.id64, found.centre), *((str(one.system.id64), one.system.at) for one in kept))})
 
 
+def on_the_way_answer(read: along.Along, now: datetime) -> ExobiologyOnTheWay:
+    """The answer, from what was read."""
+    stops = targets.best_paid(flown_past.SPECIES, read.found, now)
+    kept = targets.listed(stops)
+    planets = {target.planet.body_pk for one in kept for target in one.targets}
+    return ExobiologyOnTheWay(
+        way_ly=read.piece.way_ly, from_ly=read.piece.from_ly, to_ly=read.to_ly, complete=read.complete,
+        systems_looked_at=read.found.systems_looked_at, walks_recorded=read.found.walks_recorded,
+        total=sum(target.sampled_at is None for one in stops for target in one.targets), total_stops=len(stops),
+        stops=[_stop(place, one) for place, one in enumerate(kept, start=1)],
+        places={str(one.system.id64): ExobiologyCoords(x=one.system.at[0], y=one.system.at[1], z=one.system.at[2])
+                for one in kept},
+        passed_at={str(body): when for body, when in read.passed_at.items() if body in planets})
+
+
 def _stop(rank: int, one: targets.Stop) -> ExobiologyStop:
     return ExobiologyStop(
         rank=rank, system=ExobiologyPlace(id64=str(one.system.id64), name=one.system.name),
@@ -555,10 +606,49 @@ async def exobiology_targets(
     return result
 
 
-async def _place(connection: asyncpg.Connection, schema: str, id64: int) -> tuple[float, float, float] | None:
-    """Where a system is. A place that is not known is kept as Sol's."""
-    where = (await targets.places(connection, schema, [id64])).get(id64)
-    return where if where and (any(where) or id64 == SOL_ID64) else None
+async def _places(connection: asyncpg.Connection, schema: str, systems: list[int]) -> dict[int, along.Place]:
+    """Where these systems are. A place that is not known is kept as Sol's."""
+    return {id64: where for id64, where in (await targets.places(connection, schema, systems)).items()
+            if any(where) or id64 == SOL_ID64}
+
+
+async def _place(connection: asyncpg.Connection, schema: str, id64: int) -> along.Place | None:
+    return (await _places(connection, schema, [id64])).get(id64)
+
+
+@router.get("/on-the-way", response_model=ExobiologyOnTheWay, operation_id="getExobiologyOnTheWay")
+@limiter.limit(settings.rate_limit_search)
+async def exobiology_on_the_way(
+    request: Request, response: Response,
+    way: list[SystemNumber] = Query(min_length=2, max_length=STOPS_MAX + 1,
+                                    description="The systems of the trip, in order, by their id64s."),
+    from_ly: float = Query(0, ge=0, allow_inf_nan=False,
+                           description="How far along the way to begin: where the last answer ended."),
+    pool: asyncpg.Pool = Depends(get_pool),
+) -> ExobiologyOnTheWay:
+    """What is worth a stop near the next piece of a trip."""
+    user = await _member(request)
+    private = {"Cache-Control": "private, no-store"}
+    response.headers.update(private)
+    systems = [int(one) for one in way if int(one) <= targets.BIGGEST_ID]
+    schema = await _galaxy(pool)
+    started = time.monotonic()
+    try:
+        async with pool.acquire() as connection:
+            where = await _places(connection, schema, systems)
+            places = [where[one] for one in systems if one in where]
+            if len(set(places)) < 2:
+                raise HTTPException(422, NO_WAY)
+            asked = along.piece(places, from_ly)
+            if not asked.legs:
+                raise HTTPException(422, PAST_THE_END)
+            read = await along.read(connection, schema, flown_past.SPECIES, asked, user.account_id)
+    except asyncpg.exceptions.QueryCanceledError as error:
+        log.warning("exobiology: a search along a trip was ended after %s ms", targets.STATEMENT_TIMEOUT_MS)
+        raise HTTPException(503, WAY_TOO_SLOW, headers={**private, "Retry-After": "30"}) from error
+    result = on_the_way_answer(read, datetime.now(timezone.utc))
+    log_slow("exobiology_on_the_way", (time.monotonic() - started) * 1000)
+    return result
 
 
 @router.get("/last-seen", response_model=ExobiologyLastSeenThere, operation_id="getExobiologyLastSeen")
