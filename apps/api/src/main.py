@@ -283,7 +283,10 @@ async def metrics_middleware(request: Request, call_next: Any) -> Response:
         observe_request_duration(duration_seconds)
         duration_ms = duration_seconds * 1000
         if duration_ms > 2000:
-            log.warning('Slow request %s %s: %.0fms', request.method, request.url.path, duration_ms)
+            # The path alone, never what was asked after the "?", and with a
+            # browser's own key taken out of it.
+            log.warning('Slow request %s %s: %.0fms', request.method,
+                        redact_request_target(request.url.path), duration_ms)
     return response
 
 
