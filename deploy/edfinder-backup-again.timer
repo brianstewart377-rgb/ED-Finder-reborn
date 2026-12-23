@@ -1,0 +1,12 @@
+# Monday to Saturday at 07:00 UTC, the time the full backup has on Sundays: the
+# night's jobs are over by then, and none starts for nine and a half hours.
+[Unit]
+Description=ED-Finder: start the full backup again if it was cut off
+
+[Timer]
+OnCalendar=Mon..Sat *-*-* 07:00:00 UTC
+# If the machine was off at the time, run once it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

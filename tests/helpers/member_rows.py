@@ -20,8 +20,8 @@ from uuid import UUID
 
 import psycopg
 
-ONE, TWO = UUID(int=0xA1), UUID(int=0xA2)
-FIDS = {ONE: "F1000001", TWO: "F1000002"}
+ONE, TWO, THREE = UUID(int=0xA1), UUID(int=0xA2), UUID(int=0xA3)
+FIDS = {ONE: "F1000001", TWO: "F1000002", THREE: "F1000003"}
 SCHEMAS = ("v3_identity", "v3_private", "v3_observe")
 SOL, ACHENAR = 10477373803, 164098653
 WHEN = datetime(2026, 12, 20, 19, 30, tzinfo=timezone.utc)
@@ -162,6 +162,8 @@ ROWS: list[tuple[str, str, tuple]] = [
      "(%s, %s, %s, NULL, false, 1766260000002, NULL, %s)",
      (ONE, SOL, UUID(int=0), _plan(), UUID(int=0xC8), WHEN, ONE, SOL, UUID(int=0xC9), _plan("From another device"), WHEN,
       TWO, SOL, UUID(int=0xCA), WHEN)),
+    ("v3_private.faction_watch",
+     "INSERT INTO v3_private.faction_watch (owner_account_id, system_id64, since) VALUES (%s, %s, %s)", (TWO, ACHENAR, WHEN)),
     ("v3_observe.station_sighting",
      "INSERT INTO v3_observe.station_sighting (source, market_id, system_id64, station_name, economies, services, "
      "state_sha256, source_record_ts, observed_at) VALUES ('eddn', 128016640, %s, 'Abraham Lincoln', "
@@ -178,8 +180,8 @@ ROWS: list[tuple[str, str, tuple]] = [
 ]
 
 
-async def _send_the_journals(connection) -> None:
-    """A journal for each member, taken in as the site takes one."""
+async def _send_the_journals(connection, *members: UUID) -> None:
+    """A journal for each of these members, taken in as the site takes one."""
     from edfinder_api.journal import store
     from edfinder_api.journal.commanders import ISSUER, associate_verified_commander
     from edfinder_api.journal.event_contract import JOURNAL_READER
@@ -187,7 +189,7 @@ async def _send_the_journals(connection) -> None:
 
     pool = await the_apis_own_pool(connection)
     try:
-        for account, fid in FIDS.items():
+        for account, fid in ((member, FIDS[member]) for member in members):
             async with pool.acquire() as conn, conn.transaction():
                 commander = await associate_verified_commander(
                     conn, account_id=account, issuer=ISSUER, fid=fid, verified_at=datetime.now(timezone.utc))
@@ -213,11 +215,28 @@ def empty_tables(connection) -> list[str]:
 def fill(conninfo: str) -> None:
     """Put a row in every table the small backup takes."""
     with psycopg.connect(conninfo, autocommit=True) as connection:
-        for account in FIDS:
+        for account in (ONE, TWO):
             connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (account,))
-        asyncio.run(_send_the_journals(connection))
+        asyncio.run(_send_the_journals(connection, ONE, TWO))
         for table, statement, values in ROWS:
             assert connection.execute(statement, values).rowcount > 0, table
         forgotten = empty_tables(connection)
     assert not forgotten, ("the backup's tests have no row for %s. Add one to ROWS in tests/helpers/member_rows.py, so that "
                            "the tests bring that table back too" % ", ".join(forgotten))
+
+
+def a_few_days_later(conninfo: str) -> None:
+    """What members did after the full backup and before the small one: a new
+    member with a journal, a note changed, one removed, and more sightings."""
+    with psycopg.connect(conninfo, autocommit=True) as connection:
+        connection.execute("INSERT INTO v3_identity.account (account_id) VALUES (%s)", (THREE,))
+        asyncio.run(_send_the_journals(connection, THREE))
+        for statement, values in (
+                ("UPDATE v3_private.system_note SET note = 'changed since Sunday', changed_at = %s WHERE owner_account_id = %s",
+                 (LATER, ONE)),
+                ("DELETE FROM v3_private.system_note WHERE owner_account_id = %s", (TWO,)),
+                ("INSERT INTO v3_private.system_note (owner_account_id, system_id64, bookmarked, note, changed_at) "
+                 "VALUES (%s, %s, true, '', %s)", (THREE, ACHENAR, LATER)),
+                ("INSERT INTO v3_observe.body_flag_sighting (system_id64, body_id, mapped, source_record_ts, observed_at) "
+                 "VALUES (%s, 3, true, %s, %s)", (SOL, LATER, LATER))):
+            assert connection.execute(statement, values).rowcount == 1, statement

@@ -488,6 +488,7 @@ of thing:
 | `small` | Backs up what cannot be made again: everything users have written (`v3_identity`, `v3_private`), what the EDDN listener has gathered (`v3_observe`, in a file of its own) and the machine's settings files that hold no password or key. It began as a few megabytes and a minute, and grows with what the listener gathers. |
 | `full` | Backs up the whole database in one file. The galaxy could be built again from Spansh's files, but that takes days; this brings it back in hours. Tens of gigabytes and a few hours. |
 | `status` | Lists the backups that are there, and says if the newest is older than it should be. |
+| `again` | Starts the full backup if none has come to its end since Sunday, 07:00 UTC. A timer runs it on the other mornings. |
 
 - **Where.** `EDFINDER_BACKUP_DIR` (default `/var/backups/edfinder`), which
   must be on a different drive from the database: a backup on the database's
@@ -502,7 +503,9 @@ of thing:
   backups quietly go to it: that happened on the Pi from 14 to 24 November
   2026, after the drive's power button was pressed by accident.
 - **When.** `edfinder-backup-small.timer` every night at 02:30 UTC;
-  `edfinder-backup-full.timer` on Sundays at 07:00 UTC.
+  `edfinder-backup-full.timer` on Sundays at 07:00 UTC. A full backup that is
+  cut off (a power cut, say) is started again the next morning at 07:00 UTC by
+  `edfinder-backup-again.timer`, and every morning until one has come to its end.
 - **How many.** The newest 14 small ones and the newest 2 full ones unless
   set otherwise (`EDFINDER_BACKUP_KEEP_SMALL`, `EDFINDER_BACKUP_KEEP_FULL`);
   the Pi, with its 12 TB drive, keeps 90 small and 8 full. An older
@@ -510,7 +513,18 @@ of thing:
   for a new full backup the oldest full ones go first, but never the last one.
   Only files the tool made, by their names, are ever removed.
 - **A backup that is there is a whole one.** Each is written under a name
-  ending in `.partial`, read back, and only then given its real name.
+  ending in `.partial`, read back, and only then given its real name. Read back
+  means every byte: it is pushed out to the drive, read from the drive again,
+  must have the fingerprint (SHA-256) it was written with, and PostgreSQL's
+  `pg_restore` must be able to read it to its end. The fingerprint is noted beside
+  the backup. For the weekly full backup of about 137 GB this should take between
+  half an hour and an hour and a half (worked out from the drive's speed, not
+  measured): `status` says how long it took. The database is let go before it
+  starts, so no job waits for it.
+- **The small backup comes back on its own.** Members' journals point at records
+  of where they came from, in `v3_source`. The ones pointed at are in the backup
+  too (`records.gz`), and `about.json` notes the number of rows of every table, so
+  that bringing it back can be checked against them.
 - **Settings files are copied unread, but passwords and keys are not copied at
   all.** The backup drive is not locked, so anyone who held it would hold
   whatever is on it. `EDFINDER_BACKUP_SETTINGS` (default
@@ -543,38 +557,119 @@ systemd, never with `python3 backup.py full`, so that they queue:
 sudo systemctl start edfinder-backup-full.service
 ```
 
-Both backups report in like the other nightly jobs (next section), as
-`backup-small` and `backup-full`.
+Both backups report in like the other nightly jobs ("Hearing when a nightly job
+fails"), as `backup-small` and `backup-full`.
 
-To bring the whole database back, into a new, empty database (the paths are
-the tool's default folder; on the Pi the backups are under
-`/mnt/backup/edfinder`):
+### Bringing a backup back
 
-```bash
-docker exec edfinder-v3-phase4c-full-20260827_r5-postgres createdb -U edfinder_v3 edfinder_restored
-docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfinder_v3 -d edfinder_restored --no-owner --exit-on-error < /var/backups/edfinder/full/edfinder-full-<date>.dump
-```
-
-To bring back only what users have written, into a database whose tables are
-there and empty (after the galaxy has been rebuilt, say):
+`deploy/restore.py` (beside `backup.py`, in `/opt/edfinder`) does it. The names of
+the backups there are, for the `<date>` in the commands below:
 
 ```bash
-docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 --data-only --exit-on-error < /var/backups/edfinder/small/edfinder-small-<date>/users.dump
+sudo python3 /opt/edfinder/backup.py status
 ```
 
-And to bring back what the listener has gathered (the station sightings and
-what was said about planets), into a database whose tables are there and
-empty, with migration `052` among those applied (without it the first port
-with an economy over 100% stops the command):
+#### After losing the database: the full backup, then the newest small one
+
+The database's container must be running with the empty database its first start
+makes (`docs/pi-move.md`, section 4). Look first. This prints `0` for an empty
+one; for any other number, stop here:
 
 ```bash
-docker exec -i edfinder-v3-phase4c-full-20260827_r5-postgres pg_restore -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 --data-only --exit-on-error < /var/backups/edfinder/small/edfinder-small-<date>/sightings.dump
+docker exec edfinder-v3-phase4c-full-20260827_r5-postgres psql -X -U edfinder_v3 -d edfinder_v3_phase4c_full_20260827_r5 -At -c "SELECT count(*) FROM pg_tables WHERE schemaname LIKE 'v3_%'"
 ```
 
-The tests restore both kinds and count the rows. A restore of the real
-database at its full size has not been tried on the Pi yet: building the
-indexes of 600 million rows there is a day's work, and it needs as much room
-again as the database.
+Bring the newest full backup back. It runs in the background, for about a day at
+the full size. It makes the two roles the database's rules name
+(`v3_derived_purge_executor` and `v3_station_observer`; neither can sign in, so
+neither has a password), which belong to the server and are in no backup:
+
+```bash
+sudo systemd-run --unit=edfinder-restore-full /usr/bin/env python3 /opt/edfinder/restore.py full edfinder-full-<date>.dump
+```
+
+See how far it is. The last line says `DONE` when it is finished:
+
+```bash
+sudo journalctl -u edfinder-restore-full.service -n 5 --no-pager
+```
+
+Then bring the newest small backup back over it: everything members wrote since
+that Sunday, and what the listener gathered. A few minutes. The site must not run
+meanwhile; it says so if it does. (One history is in the full backup only, the
+nightly readings of factions in `v3_state.faction_reading`: a loss takes at most a
+week of it.)
+
+```bash
+sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
+```
+
+#### Only what members have written
+
+Into a database that has every table: a galaxy built again from all the migrations
+and Spansh's files, say. (Without `052` the first port with an economy over 100% is
+refused, and nothing is changed.) Look first. This prints every table with its rows in the
+backup and in the database, and changes nothing:
+
+```bash
+sudo python3 /opt/edfinder/restore.py look edfinder-small-<date>
+```
+
+Stop the site and the listener, bring the backup back, and start them again. What
+the members' tables hold is replaced by what is in the backup, in one step: if
+anything is wrong with it, nothing changes, and it says what:
+
+```bash
+docker stop edfinder-api edfinder-eddn
+```
+
+```bash
+sudo python3 /opt/edfinder/restore.py members edfinder-small-<date> --replace
+```
+
+```bash
+docker start edfinder-api edfinder-eddn
+```
+
+#### Backups made before 23 December 2026
+
+They can all be brought back, with the same commands.
+
+- **Full ones** are complete. All they ever lacked are the two roles, which
+  `restore.py full` makes.
+- **Small ones** lack the records that members' journals point at. Where the
+  database already has them, from a full backup made after the journal was sent,
+  those are used: so bring the newest full backup back first, as above. For any
+  that are in neither, a stand-in is made that says so. No journal, plan or note is
+  lost by it; the site may ask the member to send that journal once more.
+- Of both kinds only the list of contents was read when they were made.
+  `restore.py test` reads the newest full one to its end.
+
+#### Trying it without a loss
+
+This reads the newest full backup from its first byte to its last, then brings
+members' data back, from it and from the newest small one, in a database of its
+own: another container, with no network, its own folder on the backup drive, and
+little memory. It never touches the site's database, and removes its own at the
+end. It returns at once and goes on in the background, for one to three hours
+(worked out, not measured), and starts only between 07:00 and 21:00 UTC, not on a
+Sunday:
+
+```bash
+sudo python3 /opt/edfinder/restore.py test
+```
+
+How it went, or how far it is. The last line begins with `PASSED` or `FAILED`:
+
+```bash
+sudo python3 /opt/edfinder/restore.py result
+```
+
+CI runs the commands for bringing a backup back word for word, against a new
+database server with nothing on it, and compares the contents of every one of
+members' tables; the owner's test runs there too. Bringing the real galaxy back
+at its full size has not been tried on the Pi: it needs as much room again as the
+database.
 
 Not built yet: an encrypted copy off-site, and a restore test that runs by
 itself. So the backups cover the loss of the database's drive, and not the
