@@ -17,6 +17,8 @@
     isOnTrip,
     thinnedInWords,
   } from '$lib/galaxy-map/trip';
+  import { cameOfInWords, isGoing } from '$lib/features/trips-ahead/flown';
+  import { plannedHref } from '$lib/galaxy-map/trip-ahead';
   import type { FlightLog } from './flight-log.svelte';
   import TripForm from './TripForm.svelte';
   import type { Trips } from './trips.svelte';
@@ -53,6 +55,10 @@
     trip
       ? log.daysOf(trip.commander_id).filter((day) => isOnTrip(day, trip))
       : [],
+  );
+  /** What came of one that has ended. */
+  const came = $derived(
+    flown && trip && !isGoing(trip) ? cameOfInWords(flown) : null,
   );
   const rounded = (one: number) => figure(one, 0);
   const inFull = (day: string) =>
@@ -158,6 +164,13 @@
           {#if trip.last_day === null}<Badge tone="good">Still going</Badge
             >{/if}
         </p>
+        {#if came}<p class="came" data-trip-came>{came}</p>{/if}
+        {#if trip.planned}
+          {@const plan = plannedHref(trip.planned)}
+          <button type="button" class="plan" onclick={() => ongo(plan)}
+            >The stops you planned</button
+          >
+        {/if}
       </div>
       {#if trips.problem === 'too-long'}
         <p role="alert">
@@ -365,6 +378,24 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--text-muted);
+  }
+  .head .came {
+    color: var(--text);
+    font-family: var(--font-hud);
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+  .plan {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--neon-hi);
+    font: inherit;
+    font-size: 0.88rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2rem;
+    cursor: pointer;
   }
   h2 {
     margin: 0;

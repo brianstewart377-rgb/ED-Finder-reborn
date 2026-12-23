@@ -12,10 +12,22 @@
   import { onDay } from '$lib/features/exobiology/exobiology';
   import type { MyRouteState } from '$lib/features/route/my-route.svelte';
   import RouteKeys from '$lib/features/route/RouteKeys.svelte';
+  import type { Trips } from '$lib/features/map/trips.svelte';
+  import EndTrip from '$lib/features/trips-ahead/EndTrip.svelte';
   import { PLANNED } from '$lib/galaxy-map/trip-ahead';
 
-  let { route, of, now }: { route: MyRouteState; of: MyRoute; now: Date } =
-    $props();
+  let {
+    route,
+    of,
+    trips,
+    now,
+  }: {
+    route: MyRouteState;
+    of: MyRoute;
+    /** The trips of the flight log, once every stop is done. */
+    trips: Trips;
+    now: Date;
+  } = $props();
 
   const total = $derived(of.stops.length);
   const done = $derived(of.done);
@@ -68,6 +80,9 @@
       {/if}
       {#if stop.words}<p class="about">{stop.words}</p>{/if}
     {/if}
+    {#if !stop && trip}
+      <div class="end"><EndTrip {of} {trips} told /></div>
+    {/if}
   </div>
   {#if stop?.goods?.length}
     <div class="goods">
@@ -93,6 +108,9 @@
   .where {
     flex: 1 1 16rem;
     min-width: 0;
+  }
+  .end {
+    margin-top: 0.5rem;
   }
   .goods {
     flex: 1 1 16rem;

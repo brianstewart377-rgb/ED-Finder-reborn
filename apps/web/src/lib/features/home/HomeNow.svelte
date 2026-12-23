@@ -32,7 +32,11 @@
   import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
   import { countedIds, isStale } from '$lib/features/haul/haul';
   import { createMyRoute } from '$lib/features/route/my-route.svelte';
+  import { timeZone } from '$lib/features/map/flight-log.svelte';
+  import { createTrips } from '$lib/features/map/trips.svelte';
+  import { lastStop, tripToEnd } from '$lib/features/trips-ahead/flown';
   import { lookWhileOpen } from '$lib/marks/account-marks';
+  import { newsPutAway } from '$lib/marks/news-marks';
   import BuildNow from './BuildNow.svelte';
   import CarriersNow from './CarriersNow.svelte';
   import ClaimsNow from './ClaimsNow.svelte';
@@ -94,9 +98,19 @@
   const withStops = $derived(
     route.routes.filter((one) => one.done < one.stops.length),
   );
+  // A trip whose stops are all done is there to be asked about, once: "End the
+  // trip here?" Only then are the trips of the flight log read.
+  const trips = createTrips(() => ({
+    open: route.routes.some((one) => lastStop(one) !== null),
+    commander: null,
+    timeZone: timeZone(),
+    trip: null,
+  }));
   const hadStops = new SvelteSet<string>();
   $effect(() => {
     for (const { route_id } of withStops) hadStops.add(route_id);
+    for (const one of route.routes)
+      if (tripToEnd(one, trips.list, $newsPutAway)) hadStops.add(one.route_id);
   });
   /** With two commanders each has a list of their own. */
   const lists = $derived(
@@ -180,7 +194,7 @@
 </script>
 
 <PageHeader title="Now" facts={heard} />
-{#each lists as of (of.route_id)}<NextStop {route} {of} {now} />{/each}
+{#each lists as of (of.route_id)}<NextStop {route} {of} {trips} {now} />{/each}
 {#if left}<LeftOff {left} more={build !== null} {now} />{/if}
 {#if stands && account !== ''}
   {#await sinceLast() then late}

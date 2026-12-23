@@ -60,6 +60,9 @@
     WORDS_MAX,
     wordsForAStop,
   } from './trip-ahead';
+  import EndTrip from './EndTrip.svelte';
+  import { dayToday, isGoing } from './flown';
+  import InTheLog from './InTheLog.svelte';
   import { legsFrom, wholeWay } from './trip-order';
   import type { TripsAheadState } from './trips-ahead.svelte';
   import WorthAStop from './WorthAStop.svelte';
@@ -142,6 +145,31 @@
     );
   });
   const done = $derived(doneOf(tripPart(running, stops), stops));
+
+  /** Sending it starts it in the flight log, unless they say no. */
+  let starting = $state(true);
+  /** This one in the flight log: each of those who are flying it, or as it was
+   *  flown last. */
+  const mine = $derived(
+    flown.list.filter((one) => one.planned === trip.trip_id),
+  );
+  const inTheLog = $derived(
+    mine.some((one) => isGoing(one))
+      ? mine.filter((one) => isGoing(one))
+      : mine.slice(0, 1),
+  );
+  /** The trip that whoever it would be sent to is on. With two to choose from
+   *  it is not known yet, and the site looks. */
+  const onOne = $derived(
+    flown.list.find(
+      (one) => isGoing(one) && one.journal_fid === route.chosen?.journal_fid,
+    ),
+  );
+  const nameOf = (id: string): string | null =>
+    commanders.length > 1
+      ? (commanders.find((one) => one.commander_id === id)?.commander_name ??
+        null)
+      : null;
 
   type Start = { value: string; text: string; at: Point; id64: string };
   const starts = $derived.by((): Start[] => [
@@ -384,12 +412,6 @@
     // The safe answer is the one under the member's hand.
     keep?.querySelector('button')?.focus();
   }
-
-  const today = () => {
-    const now = new Date();
-    const two = (one: number) => String(one).padStart(2, '0');
-    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  };
 </script>
 
 <div class="trip-ahead" data-planned-open={trip.trip_id}>
@@ -511,9 +533,48 @@
           part={(one) => tripPart(one, stops)}
           behind={(one) => doneOf(one, stops)}
           note="One system at a time, with a key to copy its name."
-        />
+          more={() =>
+            starting && flown.state === 'ready'
+              ? {
+                  starts: { planned: trip.trip_id, first_day: dayToday() },
+                }
+              : {}}
+          onsent={() => void flown.look()}
+        >
+          {#snippet also()}
+            {#if flown.state === 'ready'}
+              {#if !onOne}
+                <label class="tick">
+                  <input
+                    type="checkbox"
+                    bind:checked={starting}
+                    data-planned-start
+                  />
+                  <span>Start it in the flight log too</span>
+                </label>
+              {:else if onOne.planned !== trip.trip_id}
+                <p data-planned-other>
+                  “{onOne.name}” is still going in the flight log, so this one
+                  is not started there.
+                </p>
+              {/if}
+            {/if}
+          {/snippet}
+        </ToEdmc>
+        {#each route.routes.filter( (one) => isTrip(one, stops) ) as one (one.route_id)}
+          <EndTrip of={one} trips={flown} />
+        {/each}
       </div>
     {/if}
+    {#each inTheLog as one (one.trip_id)}
+      <InTheLog
+        trip={one}
+        whose={nameOf(one.commander_id)}
+        {account}
+        timeZone={flown.timeZone}
+        onopen={() => ongo(one.trip_id)}
+      />
+    {/each}
 
     <ol bind:this={list} class="stops">
       {#each stops as stop, at (stop.system_id64)}
@@ -653,11 +714,11 @@
 
   {#if logging}
     <TripForm
-      trip={{ name: trip.name, first_day: today() }}
+      trip={{ name: trip.name, first_day: dayToday() }}
       action="Start trip"
       whose={commanders}
       onsave={async (next, whose) => {
-        const made = await flown.add(whose, next);
+        const made = await flown.add(whose, next, trip.trip_id);
         ongo(made.trip_id);
       }}
       oncancel={() => (logging = false)}
@@ -678,7 +739,7 @@
     </div>
   {:else}
     <div class="keys">
-      {#if stops.length && commanders.length && flown.state === 'ready'}
+      {#if (running || !route.ready) && done < stops.length && flown.state === 'ready' && !mine.some( (one) => isGoing(one) )}
         <Key onclick={() => (logging = true)} data-planned-log>
           {#snippet icon()}<Flag aria-hidden="true" size={15} />{/snippet}
           Start it in the flight log
@@ -921,6 +982,7 @@
   }
   .edmc {
     display: grid;
+    gap: 0.6rem;
     padding: 0.8rem 0;
     border: solid var(--line);
     border-width: 1px 0;

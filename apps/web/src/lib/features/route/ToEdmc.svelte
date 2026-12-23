@@ -3,9 +3,10 @@
   // not been sent, and the place in the list once they have. With two
   // commanders each has a list of their own: they go to the one who is picked
   // for the whole site, and with All it is asked for whom.
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { Route as RouteIcon } from '@lucide/svelte';
   import type { MyRoute, RouteStop } from '$lib/api/client';
+  import type { RouteToSend } from '$lib/api/route';
   import Key from '$lib/components/kit/Key.svelte';
   import { placeOf, sameStops, type MyRouteState } from './my-route.svelte';
   import RouteKeys from './RouteKeys.svelte';
@@ -18,6 +19,9 @@
     only,
     part = (one) => one,
     behind = () => 0,
+    also,
+    more,
+    onsent,
   }: {
     route: MyRouteState;
     /** As they are now. */
@@ -34,6 +38,11 @@
     /** How many of these are behind a commander, by such a part of a list that
      *  was sent before these were changed. */
     behind?: (route: MyRoute) => number;
+    /** Under the key, while there is somebody who does not have them. */
+    also?: Snippet;
+    /** What goes with them the first time, and not with a change to them. */
+    more?: () => Partial<RouteToSend>;
+    onsent?: () => void;
   } = $props();
 
   let asking = $state(false);
@@ -74,9 +83,16 @@
     return list.length === 1 ? 'the stop is done.' : 'all done.';
   }
 
-  async function send(commander?: string, done = 0): Promise<void> {
+  /** `done`: they have been sent before, and this many are behind them. */
+  async function send(commander?: string, done?: number): Promise<void> {
     asking = false;
-    await route.send(stops, { kind, done, commander });
+    await route.send(stops, {
+      kind,
+      done: done ?? 0,
+      commander,
+      ...(done === undefined ? more?.() : {}),
+    });
+    onsent?.();
   }
 
   async function ask(): Promise<void> {
@@ -147,6 +163,7 @@
           <small>{placeOf(route.before(one.journal_fid)) ?? ''}</small>
         </div>
       {/each}
+      {#if others.length}{@render also?.()}{/if}
     {:else}
       <div class="line">
         <Key
@@ -171,6 +188,7 @@
           >
         {/if}
       </div>
+      {@render also?.()}
       {#if asking}{@render choose()}{/if}
     {/if}
     {#if route.problem && !sent.length}<p role="alert">{route.problem}</p>{/if}

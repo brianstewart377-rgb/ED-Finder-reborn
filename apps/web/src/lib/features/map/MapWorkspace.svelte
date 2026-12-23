@@ -201,7 +201,8 @@
   const trips = createTrips(() => ({
     // Until the log says whose commanders there are, "all" may not be meant.
     open: logOpen && flightLog.commanders.length > 0,
-    commander: flightLog.commander,
+    // A planned trip can be flown by any of them.
+    commander: logView === 'planned' ? null : flightLog.commander,
     timeZone: flightLog.timeZone,
     // Its days are counted in the log's own zone, which comes with the log.
     trip: flightLog.state === 'ready' ? tripOpen : null,

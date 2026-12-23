@@ -10,6 +10,7 @@ import {
   addTrip,
   ApiError,
   changeTrip,
+  endTrip,
   getTrip,
   getTrips,
   removeTrip,
@@ -113,14 +114,35 @@ export function createTrips(
       return status === 404 ? 'gone' : status === 422 ? 'too-long' : 'failed';
     },
     retry: () => (answer.isError ? answer.refetch() : list.refetch()),
-    async add(commander: string, trip: JournalTripDays): Promise<JournalTrip> {
-      const made = await addTrip({ ...trip, commander_id: commander });
+    /** The zone its days are counted in. */
+    get timeZone() {
+      return shown().timeZone;
+    },
+    /** One was started or ended from another page's key. */
+    look: (): Promise<void> => changed(),
+    async add(
+      commander: string,
+      trip: JournalTripDays,
+      /** The planned trip it is the flying of. */
+      planned?: string,
+    ): Promise<JournalTrip> {
+      const made = await addTrip({
+        ...trip,
+        commander_id: commander,
+        ...(planned ? { planned } : {}),
+      });
       await changed();
       return made;
     },
     async change(id: string, trip: JournalTripDays): Promise<void> {
       await changeTrip(id, trip);
       await changed(id);
+    },
+    /** End it in the system of its last stop. */
+    async end(id: string, system: string): Promise<JournalTrip> {
+      const trip = await endTrip(id, system, shown().timeZone);
+      await changed(id);
+      return trip;
     },
     async remove(id: string): Promise<void> {
       await removeTrip(id);
