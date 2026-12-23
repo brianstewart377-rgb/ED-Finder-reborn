@@ -128,8 +128,7 @@ def together(sites: Iterable[Mapping[str, Any]], ports: Sequence[ports_seen.Port
 
 def _no_build(port: ports_seen.Port) -> bool:
     """A megaship, or the colonisation ship itself: nobody built it here."""
-    folded = (port.kind or "").replace(" ", "").replace("_", "").casefold()
-    return "megaship" in folded or plain(port.name) in ("system colonisation ship", "")
+    return ports_seen.is_megaship(port.kind) or plain(port.name) in (plain(builds.OLD_SHIP_NAME), "")
 
 
 def _own(site: Mapping[str, Any], port: Optional[ports_seen.Port], bodies: Mapping[int, Optional[str]],

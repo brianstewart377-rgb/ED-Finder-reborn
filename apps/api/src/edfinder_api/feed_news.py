@@ -41,6 +41,7 @@ def building_sql(row: str) -> str:
     with: as ``ports_seen.is_site`` has it."""
     return (f"(coalesce({row}.station_type, '') ILIKE '%ConstructionDepot%' "
             f"OR starts_with({row}.station_name, '$EXT_PANEL_ColonisationShip') "
+            f"OR lower({row}.station_name) = 'system colonisation ship' "
             f"OR {row}.station_name ~ '^\\w+ Construction Site: ')")
 
 

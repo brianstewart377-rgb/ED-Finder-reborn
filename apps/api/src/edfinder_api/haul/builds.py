@@ -179,6 +179,9 @@ class Haul:
 
 
 COLONISATION_SHIP = "$EXT_PANEL_ColonisationShip"
+# What the game called every colonisation ship before it gave them names. The
+# nightly file still has many of them so.
+OLD_SHIP_NAME = "System Colonisation Ship"
 CONSTRUCTION_SITE = re.compile(r"^\w+ Construction Site: +")
 # The kind the page gives a system's colonisation ship, whatever StationType
 # the journal reports for it (it reports a wrong one, such as SurfaceStation).

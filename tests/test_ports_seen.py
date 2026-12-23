@@ -24,6 +24,7 @@ import csv
 import json
 import os
 import sys
+import zipfile
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -239,7 +240,8 @@ def test_a_docking_whose_economies_were_not_kept_leaves_the_files():
 @pytest.mark.parametrize(("name", "kind"), [
     ("Orbital Construction Site: Test Port", "SpaceConstructionDepot"),
     ("Planetary Construction Site: Test Port", "PlanetaryConstructionDepot"),
-    ("$EXT_PANEL_ColonisationShip; Test Port", "SurfaceStation"), ("Test Port", "space_construction_depot")])
+    ("$EXT_PANEL_ColonisationShip; Test Port", "SurfaceStation"), ("System Colonisation Ship", "planetary_outpost"),
+    ("Test Port", "space_construction_depot")])
 def test_nothing_said_of_the_building_site_is_said_of_the_port(name, kind):
     site = replace(reading(0, ("Colony", 1.0), services=("shipyard",), pads=(1, 2, 3)), name=name, kind=kind)
     # On a surface the port keeps the site's number: the file has the port, the feed's last row is the site's.
@@ -252,6 +254,20 @@ def test_nothing_said_of_the_building_site_is_said_of_the_port(name, kind):
     there = [ports_seen.port_of(1, site, None), ports_seen.port_of(2, reading(1, *STRONG), None)]
     assert [one.market_id for one in ports_seen.still_there(there)] == [2]
     assert [one.market_id for one in ports_seen.still_there(there[:1])] == [1]
+
+
+def test_the_ship_a_real_colony_began_with_goes_from_the_list_once_a_port_stands():
+    """Spansh keeps the ship's record for good, as a "Planetary Outpost" with an economy and services. One from
+    before the game gave the ships names shares none with its port."""
+    with zipfile.ZipFile(ROOT / "tests/fixtures/can_claim/spansh-system-dumps.zip") as held:
+        record = json.loads(held.read("13869925672329.json"))["system"]
+    ship, outpost = sorted((ports_seen.port_of(one["id"], None, from_the_file(one)) for body in (
+        record, *record["bodies"]) for one in body.get("stations") or []), key=lambda one: one.market_id)
+    assert (ship.name, ship.building, outpost.building) == ("System Colonisation Ship", True, False)
+    assert ports_seen.still_there([ship, outpost]) == [outpost]
+    # Until then it is there, whatever else passes by.
+    passing = replace(outpost, name="Test Vessel", kind="megaship")
+    assert ports_seen.still_there([ship]) == [ship] and ship in ports_seen.still_there([ship, passing])
 
 
 def test_real_dockings_are_read_as_the_game_gave_them():

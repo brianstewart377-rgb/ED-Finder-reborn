@@ -99,6 +99,11 @@ def test_the_ship_a_first_port_is_built_from_is_never_that_port():
     """The game once called every one of them this and nothing else, with a kind like a station's."""
     ship = {**SITES[0], "name": "System Colonisation Ship", "station_type": "SurfaceStation"}
     assert found(ship, ship, {**ship, "market_id": 7}) == {}
+    # Spansh still has some so, where the member's own line has the ship's key and its port's name.
+    named = {**ship, "name": "$EXT_PANEL_ColonisationShip; Test Port"}
+    assert found(named, {**ship, "station_type": "planetary_outpost"}) == {}
+    port = finished({**named, "name": "Orbital Construction Site: Test Port"})
+    assert found(named, ship, port) == {named["market_id"]: SEEN}
 
 
 # -- through the address ---------------------------------------------------------------------

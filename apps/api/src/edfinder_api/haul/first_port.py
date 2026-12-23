@@ -33,8 +33,6 @@ from . import builds, claims
 # Players' count, not Frontier's. Find's claim rule goes by it as well
 # (claim_rule.py).
 FIRST_PORT_DAYS = 28
-# What the game called every colonisation ship before it gave them names.
-OLD_SHIP_NAME = "System Colonisation Ship"
 
 Standing = Literal["waiting", "building", "finished", "failed"]
 
@@ -65,7 +63,7 @@ def standing(claimed_at: datetime, readings: Iterable[Mapping[str, Any]]) -> Sta
         if row["read_at"] < claimed_at:
             continue
         name, kind = builds.shown_site(row["site_name"], row["site_type"])
-        if row["complete"] or (kind != builds.COLONISATION_SHIP_TYPE and name != OLD_SHIP_NAME):
+        if row["complete"] or (kind != builds.COLONISATION_SHIP_TYPE and name != builds.OLD_SHIP_NAME):
             return "finished"
         if ship is None or row["read_at"] > ship["read_at"]:
             ship = row
