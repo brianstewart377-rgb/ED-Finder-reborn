@@ -216,9 +216,10 @@ def test_far_fewer_that_stay_are_taken_as_true_on_the_third_night(tonight, tmp_p
     for day in (24, 24, 25):
         report = claim_sellers.update(tonight.connection, tonight.schema, date(2026, 12, day))
         assert "something is wrong" in report.failed and kept(tonight) == selling()
+        assert (tmp_path / claim_sellers.NOTE).exists()
     report = claim_sellers.update(tonight.connection, tonight.schema, date(2026, 12, 26))
     assert (report.failed, report.sellers, report.down_from) == (None, 2, len(selling())) and kept(tonight) == left
-    assert "taken as true" in "\n".join(report.lines()) and list(tmp_path.iterdir()) == []
+    assert "taken as true" in "\n".join(report.lines()) and not (tmp_path / claim_sellers.NOTE).exists()
 
 
 # -- the search ---------------------------------------------------------------------------------
