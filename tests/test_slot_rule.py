@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from edfinder_api.domain.ratings_v4_canonical import load_source_fixture
+from tests.helpers.real_systems import load_source_fixture
 from edfinder_api.ingest.slot_prediction import PREDICTION_VERSION, predict_body_slots
 
 ROOT = Path(__file__).resolve().parents[1]
