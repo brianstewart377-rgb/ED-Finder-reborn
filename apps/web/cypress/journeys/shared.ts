@@ -25,6 +25,12 @@ export function visit(path: string): void {
   cy.visit(path, { onBeforeLoad: withoutGraphics });
 }
 
+/** Brings something in a card or a side panel to the middle of it, clear of
+ * the heading that stays at its top. */
+export function toTheMiddle($thing: JQuery<HTMLElement>): void {
+  $thing[0].scrollIntoView({ block: 'center' });
+}
+
 /** The answers every journey needs: nobody is signed in, and nothing is watched. */
 export function aSignedOutVisitor(): void {
   // Defined first, so it is asked last: Cypress tries the newest rule first.
@@ -166,7 +172,7 @@ export interface KeptNote {
 export function aMembersNotes(kept: KeptNote[] = []): KeptNote[] {
   const change = (id: string, to: Partial<KeptNote>) => {
     const at = kept.findIndex((one) => one.system_id64 === id);
-    const [before] = at < 0 ? [] : kept.splice(at, 1);
+    const before = at < 0 ? undefined : kept.splice(at, 1)[0];
     const now: KeptNote = {
       system_id64: id,
       system_name: id === LP_634_1 ? 'LP 634-1' : null,

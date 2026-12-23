@@ -12,18 +12,13 @@ import {
   searchNearSol,
   suggestionsForSol,
   theSystemsPageAnswers,
+  toTheMiddle,
   unanswered,
   visit,
   withoutGraphics,
 } from './shared';
 
 const SOL = '10477373803';
-
-/** Brings something in a card or a side panel to the middle of it, clear of
- * the heading that stays at its top. */
-function toTheMiddle($thing: JQuery<HTMLElement>): void {
-  $thing[0].scrollIntoView({ block: 'center' });
-}
 
 /** Plan with a big plan in it, on a wide screen. */
 function openRealPlan(width = 1568, height = 1000, look = 'steel'): void {

@@ -810,7 +810,7 @@ describe('What a member does on the Haul page', () => {
       const [build] = answer.builds;
       cy.get('[data-testid=haul-system-select]').select(build.system_id64);
       cy.window().then((page) => {
-        cy.stub(page.navigator.clipboard, 'writeText').resolves().as('copied');
+        cy.stub(page.navigator.clipboard, 'writeText').as('copied').resolves();
       });
       const box = `[data-testid=haul-count-system-${build.system_id64}]`;
       cy.get(box).should('be.checked');
