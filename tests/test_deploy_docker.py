@@ -62,10 +62,12 @@ def docker(*args: str, check: bool = True) -> str:
     return result.stdout.strip()
 
 
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+def two_free_ports() -> tuple[int, int]:
+    """Both are held at once while they are chosen, so they are never the same."""
+    with socket.socket() as one, socket.socket() as other:
+        for probe in (one, other):
+            probe.bind(("127.0.0.1", 0))
+        return one.getsockname()[1], other.getsockname()[1]
 
 
 def base_image() -> str:
@@ -139,7 +141,7 @@ class Site:
         self.suffix = uuid.uuid4().hex[:8]
         self.project = "edft%s" % self.suffix
         self.network = "edft-net-%s" % self.suffix
-        self.live_port, self.trial_port = free_port(), free_port()
+        self.live_port, self.trial_port = two_free_ports()
         self.state_dir = tmp_path / "state"
         self.env_file = tmp_path / "api.env"
         self.env_file.write_text("STUB_SETTING=1\n")
