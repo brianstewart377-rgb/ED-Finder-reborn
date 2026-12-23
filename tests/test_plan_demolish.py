@@ -182,12 +182,12 @@ def test_a_body_with_slots_left_empty_is_left_alone():
 
 
 def test_it_is_not_done_for_next_to_nothing():
-    """World 9's Refinery with the plan kept misses its lead by 1.05 at best.
-    Four builds fewer would make that 1.0: not worth one of them."""
+    """World 7's Refinery misses its lead by 1.2 at best. Three builds fewer
+    would make that 1.1: that is not worth them."""
     asking, ref = real(PRAEA)
-    options = Options(targets=(Target("Refinery", body_ref=ref["9"]),), keep_planned=True)
+    options = Options(targets=(Target("Refinery", body_ref=ref["7"]),))
     problem = problem_from_json(asking)
-    assert solve_stops(problem, options).missed == solve_stops(problem, replace(options, may_demolish=True)).missed == 1.05
+    assert solve_stops(problem, options).missed == solve_stops(problem, replace(options, may_demolish=True)).missed == 1.2
 
 
 def test_the_other_real_system_takes_nothing_down_it_does_not_need_to():
