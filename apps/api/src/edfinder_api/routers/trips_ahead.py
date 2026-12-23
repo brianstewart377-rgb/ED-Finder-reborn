@@ -82,9 +82,9 @@ async def _member(request: Request) -> AuthenticatedUser:
 
 async def _places(conn: Any, galaxy: Optional[str], trips: Iterable[TripAhead]) -> dict[str, TripPlace]:
     # A place that is not known is kept as Sol's.
-    return {str(one.id64): TripPlace(x=one.x, y=one.y, z=one.z)
-            for one in (await places(conn, galaxy, trips_ahead.systems_of(trips))).values()
-            if one.x or one.y or one.z or one.id64 == SOL_ID64}
+    found = await places(conn, galaxy, trips_ahead.systems_of(trips))
+    return {str(id64): TripPlace(x=one.x, y=one.y, z=one.z) for id64, one in found.items()
+            if one.x or one.y or one.z or id64 == SOL_ID64}
 
 
 @router.get("", response_model=TripsAhead, operation_id="getTripsAhead")
