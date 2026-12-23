@@ -842,7 +842,7 @@ describe('What a visitor does', () => {
       // Not one to claim today, and the line says so.
       cy.get('[data-can-claim]').should(
         'have.text',
-        'Not yet: 132 ly from the nearest place that sells claims, at least 9 claims in a row',
+        'Not yet: at least 9 claims in a row, nearest seller 132 ly away',
       );
       // Nothing else to press but that, the name's copy, the card, and two
       // ways on.
@@ -3141,7 +3141,7 @@ describe('What a member is told about claiming a system', () => {
       cy.get('#explore-result')
         .contains('button', /^Compare$/u)
         .click();
-      cy.get('#explore-result-close').click();
+      cy.get('[data-testid=explore-result-close]').click();
       cy.contains('button', 'Compare (1)').click();
       cy.get('.compare-panel tbody tr')
         .first()

@@ -226,7 +226,7 @@ describe('comparison panel', () => {
     // Only the links to other sites are under it.
     expect(labels.slice(-2)).toEqual(['Saved on', 'Links']);
     expect((await readCsv()).split('\r\n')[1]).toBe(
-      '"Can I claim it?","Somebody lives here","Not yet: 114 ly from the nearest place that sells claims, at least 8 claims in a row"',
+      '"Can I claim it?","Somebody lives here","Not yet: at least 8 claims in a row, nearest seller 114 ly away"',
     );
   });
 

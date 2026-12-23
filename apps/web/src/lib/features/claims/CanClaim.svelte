@@ -143,8 +143,10 @@
 </span>
 
 <style>
+  /* A box of its own, so that it is as tall waiting as it is answered. */
   .can-claim {
-    display: inline-flex;
+    display: flex;
+    width: fit-content;
     max-width: 100%;
   }
   .pill {

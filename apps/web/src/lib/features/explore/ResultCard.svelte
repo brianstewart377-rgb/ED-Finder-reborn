@@ -108,7 +108,6 @@
         {/if}
         <NoteMark {note} />
       </span>
-      <span class="claim"><CanClaim line={claim} {name} whole={best} /></span>
     {/snippet}
     {#snippet dial()}
       {#each dials as one (one.label)}
@@ -123,13 +122,17 @@
       {/each}
     {/snippet}
     {#if best}
+      <div><CanClaim line={claim} {name} whole /></div>
       <EconomySummary {system} {context} />
       {#if only}<StrengthBar numbers={only} />{/if}
       <FigureRow {figures} />
     {:else}
-      <div class="screen">
-        <EconomySummary {system} {context} />
-        {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
+      <div class="stack">
+        <div><CanClaim line={claim} {name} /></div>
+        <div class="screen">
+          <EconomySummary {system} {context} />
+          {#each bars as bar (bar.label)}<StatBar {...bar} />{/each}
+        </div>
       </div>
     {/if}
     {#snippet actions()}
@@ -176,9 +179,12 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
-  .claim {
-    display: flex;
-    margin-top: 0.35rem;
+  .stack {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0.5rem;
+    min-width: 0;
+    height: 100%;
   }
   .pair {
     --gauge-size: 4.4rem;
@@ -201,7 +207,6 @@
     display: grid;
     align-content: start;
     gap: 0.35rem;
-    height: 100%;
     padding: 0.55rem 0.7rem 0.65rem;
     border: 1px solid var(--line);
     border-radius: var(--radius);

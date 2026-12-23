@@ -92,7 +92,7 @@ function open(state: SystemClaimState): ClaimLine {
     return {
       tone: 'not-yet',
       words: `Not yet: ${several(claims)}`,
-      whole: `Not yet: ${lightYearsAway(seller?.distance_ly ?? inhabited ?? 0)} from the nearest place that sells claims, ${several(claims)}`,
+      whole: `Not yet: ${several(claims)}, ${seller ? 'nearest seller' : 'nearest people'} ${lightYearsAway(seller?.distance_ly ?? inhabited ?? 0)} away`,
       behind: [
         `A claim reaches ${reach} ly, so it takes ${several(claims)}, each with its first port finished. More, if there is no free system in the right place.`,
         ...(seller

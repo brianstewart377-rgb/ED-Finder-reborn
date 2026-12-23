@@ -31,8 +31,7 @@ describe('whether a system can be claimed, in words', () => {
     expect(line).toMatchObject({
       tone: 'not-yet',
       words: 'Not yet: at least 8 claims in a row',
-      whole:
-        'Not yet: 114 ly from the nearest place that sells claims, at least 8 claims in a row',
+      whole: 'Not yet: at least 8 claims in a row, nearest seller 114 ly away',
     });
     expect(line.seller?.system_name).toBe('Deriv-Dar');
   });
@@ -99,7 +98,7 @@ describe('whether a system can be claimed, in words', () => {
   it('counts from the nearest people where nobody is known to sell', () => {
     const line = said({ ...FAR, seller: null, claims: 3 });
     expect(line.whole).toBe(
-      'Not yet: 37.9 ly from the nearest place that sells claims, at least 3 claims in a row',
+      'Not yet: at least 3 claims in a row, nearest people 37.9 ly away',
     );
     expect(line.behind[1]).toBe(
       'Nobody near it is known to sell claims. The nearest inhabited system is 37.9 ly away.',
