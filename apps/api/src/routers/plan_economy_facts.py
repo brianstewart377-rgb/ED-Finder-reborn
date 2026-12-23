@@ -45,6 +45,8 @@ def economy_kind(body_class: str | None, spectral_class: str | None = None) -> B
     kind = _normalise(body_class)
     if kind in _BODY_KINDS:
         return _BODY_KINDS[kind]
+    if 'water giant' in kind:
+        return 'water_giant'
     if 'gas giant' in kind:
         return 'gas_giant'
     if 'white dwarf' in kind:

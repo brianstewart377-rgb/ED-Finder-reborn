@@ -448,10 +448,10 @@ def test_a_small_port_beside_another_only_when_allowed():
     assert beside and all(ports[step.site.site_id].role == "converted" for step in beside)
     assert ("orbital_outpost_industrial", ref["9"]) in {(step.site.facility_id, step.site.body_ref) for step in beside}
     assert nested.targets[0].economies["Industrial"] > plain.targets[0].economies["Industrial"]
-    # The engine marks what such a port sends as not measured in the game;
-    # the solution passes those notes on.
-    assert {"converted_port_links_not_measured", "converted_port_weak_links_inferred"} <= {
-        note["code"] for note in nested.notes}
+    # What a second port in orbit sends has been measured in the game (EV-0009);
+    # the solution passes on a note against those on the ground only.
+    noted = {note["site_id"] for note in nested.notes if note["code"] == "converted_port_links_not_measured"}
+    assert not noted & {step.site.site_id for step in beside if step.site.slot_kind == "orbital"}
     assert not any(step.role == "nested_port" for step in plain.new_sites)
 
 

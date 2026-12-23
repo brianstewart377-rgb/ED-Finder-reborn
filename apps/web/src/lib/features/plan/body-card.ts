@@ -45,6 +45,7 @@ export const KIND_WORDS: Readonly<
   water_world: 'Water world',
   ammonia_world: 'Ammonia world',
   gas_giant: 'Gas giant',
+  water_giant: 'Water giant',
   high_metal_content_world: 'High metal content world',
   metal_rich_body: 'Metal-rich body',
   rocky_ice_body: 'Rocky ice body',
@@ -510,7 +511,7 @@ const NOTE_WORDS: Readonly<Record<string, string>> = {
   unknown_volcanism: 'Volcanism: nothing is added or taken away for it.',
   unknown_tidal_lock: 'Tidal lock: counted as not locked.',
   unknown_reserve:
-    "The system's reserves: nothing is added or taken away for them.",
+    "The system's reserves: counted as pristine, as at every real colony like it.",
 };
 
 function noteWords(note: EconomyNoteV1): string {

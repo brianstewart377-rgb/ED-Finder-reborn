@@ -18,18 +18,13 @@ from .rules import rule
 
 BodyKind = Literal[
     'black_hole', 'neutron_star', 'white_dwarf', 'brown_dwarf', 'other_star',
-    'earth_like_world', 'water_world', 'ammonia_world', 'gas_giant',
+    'earth_like_world', 'water_world', 'ammonia_world', 'gas_giant', 'water_giant',
     'high_metal_content_world', 'metal_rich_body', 'rocky_ice_body', 'rocky_body', 'icy_body',
 ]
 PortRole = Literal['main', 'remaining_planetary', 'converted', 'unplaced']
 ItemKind = Literal['own', 'strong_link', 'passed_on_link', 'planetary_port_link', 'weak_links']
 View = Literal['now', 'after_plan']
 _STARS = frozenset({'black_hole', 'neutron_star', 'white_dwarf', 'brown_dwarf', 'other_star'})
-# The one specialised port whose baseline nobody has read in the game
-# (RB-0009): its Contraband is not in the market data. The others are
-# measured: the orbital Industrial, Scientific and Military outposts and the
-# Asteroid Base at 1.0, the planetary Industrial and Scientific outposts at 0.5.
-_UNMEASURED_SPECIALISED_PORTS = frozenset({'orbital_outpost_criminal'})
 
 
 @dataclass(frozen=True)
@@ -148,6 +143,12 @@ class _Evaluation:
         self.conditions = _value('RB-0018')['economies']
         self.sizes = _value('RB-0019')
         self.floor = _hundredths(self.sizes['minimum_strong_link'])
+        # What a port's own economy does not go below (RB-0028); the floor of
+        # a strong link stands in for an economy it does not name.
+        self.own_floors = {name: _hundredths(value) for name, value in _value('RB-0028')['own_minimum'].items()}
+        # A system with no reserve level on record counts as this one (RB-0018).
+        self.reserve = system.reserve or _value('RB-0018')['unknown_reserve_counts_as']
+        self.as_terraformable = frozenset(_value('RB-0018')['counts_as_terraformable'])
         self.tiers = _value('RB-0015')['strong_by_tier']
         self.weak = _hundredths(_value('RB-0016')['weak'])
         self.notes: dict[EconomyNote, None] = {}
@@ -169,7 +170,7 @@ class _Evaluation:
 
     def observe_unknowns(self) -> None:
         if self.system.reserve is None:
-            self.note('unknown_reserve', 'System reserve is unknown; no resource modifier applied.')
+            self.note('unknown_reserve', f'System reserve is not on record; counted as {self.reserve} (RB-0018).')
         seen: set[str] = set()
         for site in self.sites:
             if site.body_ref is None:
@@ -253,9 +254,9 @@ class _Evaluation:
             'on_or_orbiting_planet_tidally_locked_to_star': locked_to_star,
             'orbiting_moon_tidally_locked_to_planet_tidally_locked_to_star': locked_moon and site.slot_kind == 'orbital',
             'on_moon_tidally_locked_to_planet_tidally_locked_to_star': locked_moon and site.slot_kind == 'surface',
-            'on_or_orbiting_terraformable_body': body.terraformable is True,
-            'system_major_or_pristine_resources': self.system.reserve in ('major', 'pristine'),
-            'system_low_or_depleted_resources': self.system.reserve in ('low', 'depleted'),
+            'on_or_orbiting_terraformable_body': body.terraformable is True or body.kind in self.as_terraformable,
+            'system_major_or_pristine_resources': self.reserve in ('major', 'pristine'),
+            'system_low_or_depleted_resources': self.reserve in ('low', 'depleted'),
             'on_or_orbiting_body_with_volcanism': body.volcanism is True,
             'system_with_black_hole': self.system.has_black_hole,
             'system_with_white_dwarf': self.system.has_white_dwarf,
@@ -293,12 +294,17 @@ class _Evaluation:
                 if 'tidally_locked' in condition_id and self.body(site).in_binary_pair:
                     rules.append('RB-0028')
         total = base + sum(delta for _, delta in modifiers)
-        floored = total < self.floor
-        if floored:
+        own_floor = self.own_floors.get(economy) if kind == 'own' else None
+        floor = self.floor if own_floor is None else own_floor
+        floored = total < floor
+        if floored and own_floor is not None:
+            self.note('floor_applied', f"{economy}: a port's own does not go below {own_floor / 100:.1f} (RB-0028).",
+                      site.body_ref, site.site_id)
+        elif floored:
             qualification = ' Own-economy floor is assumed from RB-0019, not measured.' if kind == 'own' else ''
             self.note('floor_applied', f'{economy}: RB-0019 minimum applied.{qualification}',
                       site.body_ref, site.site_id)
-        return _Item(kind, base, tuple(modifiers), floored, max(self.floor, total),
+        return _Item(kind, base, tuple(modifiers), floored, max(floor, total),
                      (site.site_id,), None, tuple(dict.fromkeys(rules)))
 
     def own_economies(self, site: Site) -> dict[str, _Item]:
@@ -310,10 +316,6 @@ class _Evaluation:
                 'surface_planetary_port_outpost_scientific',
             )
             baseline = baselines['ground_industrial_or_scientific_port' if ground else 'orbital_versions']
-            if site.facility_id in _UNMEASURED_SPECIALISED_PORTS:
-                self.note('specialised_baseline_not_measured',
-                          'The baseline of this type of specialised port is not measured (RB-0009).',
-                          site.body_ref, site.site_id)
             if not template.economy:
                 return {}
             # A specialised port starts from its own type, not from its body's
@@ -350,13 +352,12 @@ class _Evaluation:
             self.own[site.site_id] = self.own_economies(site)
             for name, item in self.own[site.site_id].items():
                 self.add(site, name, item)
-            if self.roles[site.site_id] == 'converted':
+            # A second port in orbit is measured, and so are weak links; a
+            # second one on the ground is not (RB-0016, RB-0020).
+            if self.roles[site.site_id] == 'converted' and site.slot_kind == 'surface':
                 self.note('converted_port_links_not_measured',
-                          'Converted-port strong links use its tier and own economies; not measured (RB-0020).',
-                          site.body_ref, site.site_id)
-                self.note('converted_port_weak_links_inferred',
-                          'One weak link per own economy of a converted port: the guide does not state it; '
-                          'real markets fit it (RB-0016).',
+                          "A second ground port's strong links use its tier and own economies; "
+                          'not measured (RB-0020).',
                           site.body_ref, site.site_id)
 
     def sender_economies(self, site: Site) -> tuple[str, ...]:

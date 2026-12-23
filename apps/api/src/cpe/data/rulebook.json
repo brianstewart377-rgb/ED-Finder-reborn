@@ -1,14 +1,14 @@
 {
   "schema": "cre-rulebook/v1",
-  "knowledge_version": "0.5.0+edfinder.2",
-  "release_tag": "cre-knowledge-v0.5.0+edfinder.2",
+  "knowledge_version": "0.5.0+edfinder.3",
+  "release_tag": "cre-knowledge-v0.5.0+edfinder.3",
   "title": "Colonisation Research Engine rulebook",
   "purpose": "A pinned, machine-readable list of Elite Dangerous colonisation rules with stable IDs, exact values and sources. Tools such as ed-finder read a tagged release of this file; a rule enters or changes here only after owner review.",
   "game_basis": {
     "community_guide": "Elite Dangerous Colonization Mega Guide 2.3.0 (31 October 2025, game version 4.2.1.2)",
     "first_party": "Frontier: Trailblazers Update 3 (30 April 2025), update 4.1.2.101, Vanguards Patch 1 (22 August 2025), the Dodec Update notes (FD-0004) and Frontier's staff post that revised the system-statistics weighting (FD-0005)",
     "not_incorporated": "The 4.2.2.0 patch-note change (a nerf announced at -70%, later revised to -25%) is not reflected in the guide; its figures for the system statistics are recorded as RB-0030, which Plan offers as an experimental option.",
-    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026)."
+    "in_game": "Colony port economy strengths measured from game journals (game 4.4.1.1 to 4.4.2.1, October 2026) and Spansh station data (EV-0006, EV-0007). Specialised ports, terraformable ports and port costs checked against 1,446 Spansh market figures from 270 ports in 42 systems (EV-0008, December 2026). Checked again against 2,664 figures from 494 ports in 88 systems, and the ports of 423 systems, read up to 23 December 2026 (EV-0009)."
   },
   "status_vocabulary": {
     "Confirmed": "A Frontier first-party source states it, or evidence in this repository verified it in game.",
@@ -77,6 +77,12 @@
       "title": "Specialised ports, terraformable ports and port costs against 1,446 market figures (Spansh, December 2026)",
       "tier": "Tier 1 - in-game measurement",
       "citation_file": "docs/development/p2-rulebook-evidence.md"
+    },
+    {
+      "id": "EV-0009",
+      "title": "The rules against real colonies: 2,664 market figures from 494 ports in 88 systems, and the ports of 423 systems (Spansh and Raven Colonial, December 2026)",
+      "tier": "Tier 1 - in-game measurement",
+      "citation_file": "docs/development/rulebook-real-colonies.md"
     },
     {
       "id": "PL-0001",
@@ -431,8 +437,8 @@
       "id": "RB-0009",
       "topic": "economy",
       "title": "Colony-type and specialised ports",
-      "status": "Likely",
-      "statement": "Colony-type ports take their economy from the local body (RB-0010) and its modifiers (RB-0011). Specialised ports instead start their own economy at a fixed baseline strength: 0.5 for the planetary Industrial and Scientific outposts, 1.0 for the orbital Industrial, Scientific and Military outposts and the Asteroid Base. They ignore the local body's own economies, but that economy takes the boosts and decreases of its body and its system like any other port's own economy (RB-0018, RB-0028), and they are affected by strong and weak links as usual.",
+      "status": "Confirmed",
+      "statement": "Colony-type ports take their economy from the local body (RB-0010) and its modifiers (RB-0011). Specialised ports instead start their own economy at a fixed baseline strength: 0.5 for the planetary Industrial and Scientific outposts, 1.0 for the orbital Industrial, Criminal, Scientific and Military outposts and the Asteroid Base. They ignore the local body's own economies, but that economy takes the boosts and decreases of its body and its system like any other port's own economy (RB-0018, RB-0028), and they are affected by strong and weak links as usual.",
       "value": {
         "kind": "port_families",
         "colony_type": {
@@ -462,10 +468,7 @@
         "specialised_baseline_strength": {
           "ground_industrial_or_scientific_port": 0.5,
           "orbital_versions": 1.0
-        },
-        "baseline_not_measured": [
-          "Orbital Criminal Outpost"
-        ]
+        }
       },
       "sources": [
         {
@@ -491,6 +494,10 @@
         {
           "source_id": "EV-0008",
           "note": "Spansh markets of 99 specialised ports fit these baselines with the body and system boosts applied: orbital Industrial 14 of 14, Asteroid Base 8 of 8, orbital Military 32 of 33, planetary Industrial 17 of 18, planetary Scientific 10 of 14, orbital Scientific 14 of 18 (the misses are in markets read in 2025 and January 2026, or in a system with unplaced builds)."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Seven of eight criminal outposts read exactly 1.0 once their links are taken off; the eighth was read in April 2025 and shows no economy."
         }
       ],
       "related": [
@@ -500,7 +507,7 @@
       "contradictions": [],
       "caveats": [
         "The extraction reads '1.012': that is 1.0 followed by footnote 12, which says 1.0 means 100% and strengths routinely go above 1.",
-        "The guide says 1.0 applies to 'several orbital versions' without naming them. The Spansh markets in EV-0008 name them: the orbital Industrial, Scientific and Military outposts and the Asteroid Base. The Criminal outpost's Contraband is not in the market data, so its baseline is not measured.",
+        "The guide says 1.0 applies to 'several orbital versions' without naming them. The Spansh markets in EV-0008 name them: the orbital Industrial, Scientific and Military outposts and the Asteroid Base. The Criminal outpost's Contraband is in the market data after all, under the name Service: it reads 1.0 there (EV-0009).",
         "The guide says specialised ports are not affected by their body. EV-0008 shows their own economy does take the body's and the system's boosts and decreases (the reserve level, volcanism, organics, geologicals, orbiting an Earth-like world and so on). It is the body's own economies that they do not inherit."
       ]
     },
@@ -509,7 +516,7 @@
       "topic": "economy",
       "title": "Base inheritable economies by local body",
       "status": "Confirmed",
-      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
+      "statement": "A colony-type port inherits the base economies of the body it is on or orbits: black holes, neutron stars and white dwarfs give HighTech and Tourism; brown dwarfs and all other stars give Military; Earth-like worlds give Agriculture, HighTech, Military and Tourism; water worlds give Agriculture and Tourism; ammonia worlds give HighTech and Tourism; gas giants and water giants give HighTech and Industrial; high metal content and metal-rich worlds give Extraction; rocky ice gives Industrial and Refinery; rocky gives Refinery; icy gives Industrial.",
       "value": {
         "kind": "body_base_economies",
         "economies": {
@@ -546,6 +553,10 @@
             "Tourism"
           ],
           "gas_giant": [
+            "HighTech",
+            "Industrial"
+          ],
+          "water_giant": [
             "HighTech",
             "Industrial"
           ],
@@ -593,6 +604,10 @@
           "source_id": "MG-0001",
           "page": 49,
           "quote": "Rocky ice Industrial, Refinery"
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Water giants: 16 of 16 big ports with nothing else near read HighTech at 1.0 or more and Industrial at 1.4 or more; six read exactly HighTech 1.0 and Industrial 1.4."
         }
       ],
       "related": [
@@ -601,7 +616,8 @@
       ],
       "contradictions": [],
       "caveats": [
-        "Each inherited economy has strength 1.0 before other modifiers and links (RB-0012). The strong-link modifier list then applies to it (RB-0028), and volcanism adds 0.4 to Extraction (RB-0013)."
+        "Each inherited economy has strength 1.0 before other modifiers and links (RB-0012). The strong-link modifier list then applies to it (RB-0028), and volcanism adds 0.4 to Extraction (RB-0013).",
+        "Frontier's list and the guide do not name water giants. The figures are the game's own (EV-0009)."
       ]
     },
     {
@@ -821,6 +837,10 @@
         {
           "source_id": "EV-0008",
           "note": "A converted port sending one weak link per own economy fits the Spansh markets best; four other rules (none, only its strongest economy, one per body, none from bodies without a port) each broke 113 to 269 figures that now match."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Measured again on other systems: with no weak links from converted ports, 240 figures that match break and 19 are mended."
         }
       ],
       "related": [
@@ -888,7 +908,7 @@
       "topic": "links",
       "title": "Strong link modifiers by economy",
       "status": "Likely",
-      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it.",
+      "statement": "Strong links are boosted or decreased by characteristics of the host body or system, per economy. Each condition below lists which sources name it. An Earth-like world counts as terraformable. A system with no reserve level on record counts as pristine.",
       "value": {
         "kind": "strong_link_modifiers",
         "economies": {
@@ -1162,7 +1182,11 @@
             "boosts": [],
             "decreases": []
           }
-        }
+        },
+        "counts_as_terraformable": [
+          "earth_like_world"
+        ],
+        "unknown_reserve_counts_as": "pristine"
       },
       "sources": [
         {
@@ -1209,6 +1233,10 @@
         {
           "source_id": "PL-0001",
           "note": "EDCPS read a matched pair on 18 August 2026: Agriculture 0.9 on a terraformable body against 0.5 on a non-terraformable one."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Earth-like worlds: 21 of 21 ports read since 23 July 2026 have the terraformable boost beside the Earth-like one, on their own Agriculture and on farms. No reserve level on record: 117 of 117 ports whose body economy could be read had the boost of major or pristine reserves."
         }
       ],
       "related": [
@@ -1232,7 +1260,10 @@
         "Frontier lists the terraformable Agriculture boost and the guide, in October 2025, reported it 'PRESENTLY BUGGED - NOT WORKING' (MG-0001 page 55). Markets read from August 2026 show it working, so it applies (C-0013, settled by EV-0008 and PL-0001).",
         "One older observation (Spansh, 2025-05-16) shows Agriculture 1.00 on a terraformable water world (EV-0006). It was made before the fix and does not count against the boost now.",
         "A specialised port's own economy takes these modifiers too (RB-0009, RB-0028; EV-0008).",
-        "The moon tidal-lock decrease stays as the guide and Frontier state it. One EDCPS test on 4 August 2026 found no decrease on three gas-giant moons; our own readings are for planets only (PL-0001, EV-0008)."
+        "The moon tidal-lock decrease stays as the guide and Frontier state it. One EDCPS test on 4 August 2026 found no decrease on three gas-giant moons; our own readings are for planets only (PL-0001, EV-0008).",
+        "An Earth-like world takes both Agriculture boosts, 0.8 in all (EV-0009). Two ports read in May 2026 did not have the second one yet; the game changed between then and July 2026.",
+        "A reserve level is only on record where a ring or belt has been seen. Every colony without one behaves as if its reserves were major or pristine, and all 187 with one are pristine (EV-0009). Systems nobody has colonised cannot be read. Major cannot be told from pristine.",
+        "Seen once, and not acted on (EV-0009): a tidally locked planet that goes around a pair of stars takes the Agriculture decrease; and a moon locked to a locked planet does not take it, as in EDCPS's three."
       ]
     },
     {
@@ -1279,7 +1310,7 @@
       "id": "RB-0020",
       "topic": "links",
       "title": "Several ports on one body: which port receives the links",
-      "status": "Extracted",
+      "status": "Likely",
       "statement": "With several ports on or around one body, strong links go to the highest-tier port, or the earliest built if tiers are equal. If only planetary or only orbital ports exist, every port except the earliest-built highest-tier one becomes a supporting facility. If both exist, all planetary ports but one become supporting facilities whatever their tier, and the orbital ports follow the rule above; the remaining planetary port (the oldest top-tier one) forms strong links with the orbital port and passes its links on, but sends no weak links. The guide advises against more than one port per body.",
       "value": {
         "kind": "port_priority",
@@ -1321,6 +1352,10 @@
           "source_id": "MG-0001",
           "page": 59,
           "quote": "confusing, potentially bugged, and rather clunky"
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Second ports on a body: 23 of 27 of their own figures match, and 30 of 39 of the figures their strong links in orbit bear on."
         }
       ],
       "related": [
@@ -1332,7 +1367,7 @@
         "The guide quotes this as Frontier's official documentation, but CRE does not hold the first-party text, so it is not Confirmed here.",
         "The guide calls these mechanics 'confusing, potentially bugged, and rather clunky' (MG-0001 page 59).",
         "How links flow on a body with both port kinds was measured in game (EV-0007) and is RB-0029: surface facilities link to the planetary port, which passes them on to the orbital port with its own strong link per economy; orbital facilities link to the orbital port only. The guide suspects that a planetary port passing its planet's economy on to the orbital port is a bug (MG-0001 page 59); in game it happens, as a strong link per economy (RB-0029).",
-        "The priority among several ports of the same kind (highest tier, then earliest built) and the conversion of extra ports are not measured; this rule stays Extracted."
+        "Measured in EV-0009: a second port keeps only its own economy (23 of 27 figures, 15 systems), and one in orbit gives the first port a strong link of its tier in each of its own economies (30 of 39 figures). A second port on the ground is not measured well enough to say (6 figures)."
       ]
     },
     {
@@ -1763,14 +1798,15 @@
       "topic": "economy",
       "title": "Bodies that cannot carry geological or biological overrides",
       "status": "Extracted",
-      "statement": "Earth-like worlds, water worlds, ammonia worlds and gas giants cannot have geological or biological overrides; rings can still add Extraction to them.",
+      "statement": "Earth-like worlds, water worlds, ammonia worlds, gas giants and water giants cannot have geological or biological overrides; rings can still add Extraction to them.",
       "value": {
         "kind": "override_exclusions",
         "bodies_without_geological_or_biological_overrides": [
           "earth_like_world",
           "water_world",
           "ammonia_world",
-          "gas_giant"
+          "gas_giant",
+          "water_giant"
         ]
       },
       "sources": [
@@ -1800,7 +1836,8 @@
       ],
       "contradictions": [],
       "caveats": [
-        "Frontier's override list (FD-0001) does not say this; it is the guide's statement only."
+        "Frontier's override list (FD-0001) does not say this; it is the guide's statement only.",
+        "Water giants are added with gas giants: none of those seen has a signal (EV-0009)."
       ]
     },
     {
@@ -1808,14 +1845,17 @@
       "topic": "economy",
       "title": "Modifiers also apply to a port's own economies",
       "status": "Confirmed",
-      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases.",
+      "statement": "Each economy a colony-type port inherits from its local body (RB-0010) or from local body modifiers (RB-0011) starts at 1.0, even when more than one source gives it (RB-0012), and then gains 0.4 for each boost and loses 0.4 for each decrease in the strong-link modifier list (RB-0018) that applies to that economy on the port's local body or in its system. Only the conditions listed for that economy count: volcanism raises Extraction and nothing else (RB-0013). A tidally locked planet in a binary pair that orbits the star counts as tidally locked to its star. A specialised port's own economy starts at its baseline (RB-0009) and takes the same boosts and decreases. A port's own Agriculture does not go below 1.0, whatever takes from it; links have the lower floor of RB-0019.",
       "value": {
         "kind": "own_economy_modifiers",
         "starting_strength": 1.0,
         "boost": 0.4,
         "decrease": -0.4,
         "conditions_from": "RB-0018",
-        "binary_pair_tidal_lock_counts_as_locked_to_star": true
+        "binary_pair_tidal_lock_counts_as_locked_to_star": true,
+        "own_minimum": {
+          "Agriculture": 1.0
+        }
       },
       "sources": [
         {
@@ -1834,6 +1874,10 @@
         {
           "source_id": "EV-0008",
           "note": "Specialised ports' own economies fit the Spansh markets only with the body's and the system's boosts applied."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Icy or rocky ice bodies with life, locked to their star: 23 of 34 ports read since 1 July 2026 had Agriculture at 1.0 to 1.3 and none between 0.6 and 0.95; the others have farms, or no Agriculture."
         }
       ],
       "related": [
@@ -1843,7 +1887,7 @@
       "contradictions": [],
       "caveats": [
         "Measured on colony-type ports first (EV-0006), then on specialised ports (EV-0008). The terraformable Agriculture boost applies (RB-0018).",
-        "No port's own economy was observed below 1.0, so whether the 0.1 floor for strong links (RB-0019) also applies here is not known.",
+        "A port's own Agriculture at an icy or rocky ice body that has life and is locked to its star reads 1.0, not 0.6 (EV-0009); its links there still take both decreases. Whether other economies stop at 1.0 too is not known: no colony with low reserves was found. For them the 0.1 of RB-0019 is assumed.",
         "The current-version cases are the journal observations of October 2026; the Spansh cases date from 2025-05 to 2026-10 (EV-0006)."
       ]
     },
@@ -1875,6 +1919,10 @@
         {
           "source_id": "EV-0007",
           "quote": "The difference between the Dodec and the planetary port matched the rule exactly in all six economies."
+        },
+        {
+          "source_id": "EV-0009",
+          "note": "Tier 1 planetary ports: 52 of 62 figures that rest on their link match, in more than 20 systems."
         }
       ],
       "related": [
@@ -1885,7 +1933,7 @@
         "C-0014"
       ],
       "caveats": [
-        "Measured on one body with a Tier 3 orbital port and a Tier 3 planetary port (Wregoe ZN-X c28-28 A 5, EV-0007). Lower-tier and specialised planetary ports are expected to behave the same but are not measured.",
+        "Measured on one body with a Tier 3 orbital port and a Tier 3 planetary port (Wregoe ZN-X c28-28 A 5, EV-0007). Lower-tier and specialised planetary ports behave the same (EV-0009: 52 of 62 figures that rest on such a link match, and 16 of 18 for a Tier 3 planetary port).",
         "The guide's footnote 20 (MG-0001 page 55) says links form with both ports; the measurement shows orbital facilities link to the orbital port only (C-0014)."
       ]
     },

@@ -35,7 +35,8 @@ pytestmark = pytest.mark.unit
     ('Helium-rich gas giant', 'gas_giant'),
     ('Gas giant with water-based life', 'gas_giant'),
     ('Gas giant with ammonia-based life', 'gas_giant'),
-    ('Water giant', None),
+    ('Water giant', 'water_giant'),
+    ('Water giant with life', 'water_giant'),
     ('High metal content world', 'high_metal_content_world'),
     ('High metal content body', 'high_metal_content_world'),
     ('Metal-rich body', 'metal_rich_body'),
@@ -122,7 +123,7 @@ def test_broad_star_spectral_mapping(spectral, expected) -> None:
     assert economy_kind('sTaR', spectral) == expected
 
 
-@pytest.mark.parametrize('body_class', ['Planet', 'Unknown', 'Barycentre', 'Water giant', None])
+@pytest.mark.parametrize('body_class', ['Planet', 'Unknown', 'Barycentre', None])
 def test_spectral_class_does_not_supply_a_non_star_kind(body_class) -> None:
     assert economy_kind(body_class, 'H0') is None
 

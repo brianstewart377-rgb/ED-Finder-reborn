@@ -354,7 +354,12 @@ def test_equal_tier_converted_port_sends_strong_and_weak_links_but_receives_none
     assert strengths(earlier) == {'Extraction': 2.65}
     weak = economy(other, 'Extraction').items[0]
     assert weak.source_site_ids == ('later', 'weak-Extraction-0') and weak.value == 0.1
-    assert {'converted_port_links_not_measured', 'converted_port_weak_links_inferred'} <= note_codes(result)
+    # Both kinds of link are measured for a second port in orbit (EV-0009),
+    # so nothing is said against them; a second one on the ground is not.
+    assert 'converted_port_links_not_measured' not in note_codes(result)
+    ground = [site(name, 'surface_planetary_port_outpost_civilian') for name in ('first', 'second')]
+    noted = evaluate_economies(ground, (body(),), EconomySystem('pristine'), 'now').notes
+    assert [note.site_id for note in noted if note.code == 'converted_port_links_not_measured'] == ['second']
 
 
 def test_later_higher_tier_port_becomes_main() -> None:
@@ -478,10 +483,8 @@ def test_specialised_ports_start_at_their_baseline_and_ignore_their_bodys_econom
     assert strengths(result.ports[0]) == {name: baseline}
     item = result.ports[0].economies[0].items[0]
     assert item.base == baseline and 'RB-0009' in item.rule_ids
-    notes = [note for note in result.notes if note.code == 'specialised_baseline_not_measured']
-    # Only the Criminal outpost's baseline is unmeasured: Contraband is not in
-    # the market data (EV-0008).
-    assert [note.site_id for note in notes] == (['port'] if facility_id == 'orbital_outpost_criminal' else [])
+    # Every baseline is measured, the Criminal outpost's since EV-0009.
+    assert result.notes == ()
 
 
 @pytest.mark.parametrize(('facility_id', 'host_facts', 'reserve', 'expected'), [
@@ -526,7 +529,7 @@ def test_rb0027_excludes_signal_inheritance_and_modifiers_but_preserves_rings(ki
 
 
 @pytest.mark.parametrize(('reserve', 'strength'), [('pristine', 0.8), ('major', 0.8), ('common', 0.4),
-                                                 ('low', 0.1), ('depleted', 0.1), (None, 0.4)])
+                                                 ('low', 0.1), ('depleted', 0.1), (None, 0.8)])
 def test_reserve_modifiers_and_strong_link_floor(reserve, strength) -> None:
     result = evaluate_economies(
         (site('port'), site('mine', 'orbital_installation_mining_outpost')),
@@ -629,10 +632,11 @@ def test_all_explanation_rule_ids_resolve_in_the_pinned_rulebook() -> None:
     ('white_dwarf', {'HighTech': 1.0, 'Tourism': 1.0}),
     ('brown_dwarf', {'Military': 1.0}),
     ('other_star', {'Military': 1.0}),
-    ('earth_like_world', {'Agriculture': 1.4, 'HighTech': 1.4, 'Military': 1.0, 'Tourism': 1.4}),
+    ('earth_like_world', {'Agriculture': 1.8, 'HighTech': 1.4, 'Military': 1.0, 'Tourism': 1.4}),
     ('water_world', {'Agriculture': 1.4, 'Tourism': 1.4}),
     ('ammonia_world', {'HighTech': 1.4, 'Tourism': 1.4}),
     ('gas_giant', {'HighTech': 1.0, 'Industrial': 1.0}),
+    ('water_giant', {'HighTech': 1.0, 'Industrial': 1.0}),
     ('high_metal_content_world', {'Extraction': 1.0}),
     ('metal_rich_body', {'Extraction': 1.0}),
     ('rocky_ice_body', {'Industrial': 1.0, 'Refinery': 1.0}),

@@ -519,7 +519,9 @@ describe('what is not known, and what to take care with', () => {
         if (unknown === 'volcanism') expect(words[index]).toBe('volcanism');
         if (unknown === 'tidal_lock') expect(words[index]).toBe('tidal lock');
         if (unknown === 'reserve')
-          expect(words[index]).toMatch(/^reserves( \(.*with the worst.*\))?$/u);
+          expect(words[index]).toMatch(
+            /^reserves( \(counted as pristine; with the worst, .*\))?$/u,
+          );
       });
       expect(signalsWords(pick) !== null).toBe(
         pick.unknowns.includes('signals'),
@@ -528,7 +530,7 @@ describe('what is not known, and what to take care with', () => {
     expect(seen).toBeGreaterThan(0);
     // By hand: a rocky ice body whose system's reserves are not on record.
     expect(unknownWords(pickAt('Col 285 Sector UB-I b24-1 A 3'))).toEqual([
-      'reserves (up to 3.0 with the worst, 8.6 with the best)',
+      'reserves (counted as pristine; with the worst, up to 3.0)',
     ]);
     // No recorded pick has a tidal lock that is not known: a recorded pick,
     // given that one. And a thing this page has no name for yet is shown as
@@ -1099,7 +1101,7 @@ describe('"Why here?" in short', () => {
       'Industrial 1.0 comes too: unless it sits second, its own goods are not sure.',
     );
     expect(lines('Col 285 Sector UB-I b24-1 A 3')[1]).toContain(
-      'Reserves are not known: up to 3.0 at worst, 8.6 at best.',
+      'Reserves are not on record, so they count as pristine, as at every real colony like it. With the worst: up to 3.0.',
     );
     for (const pick of picks) {
       const good = goodToKnow(pick);

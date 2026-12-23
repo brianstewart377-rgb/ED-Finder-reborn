@@ -80,6 +80,7 @@ export const BODY_KIND_WORDS: Readonly<
   water_world: 'water world',
   ammonia_world: 'ammonia world',
   gas_giant: 'gas giant',
+  water_giant: 'water giant',
   high_metal_content_world: 'high metal content world',
   metal_rich_body: 'metal-rich body',
   rocky_ice_body: 'rocky ice body',
@@ -94,6 +95,10 @@ const STAR_KINDS: ReadonlySet<string> = new Set([
   'brown_dwarf',
   'other_star',
 ]);
+
+/** A giant has no ground: nothing about landing is unknown there. */
+export const isGiant = (body: Pick<EconomyCardBody, 'kind'>): boolean =>
+  body.kind === 'gas_giant' || body.kind === 'water_giant';
 
 export const isStar = (body: Pick<EconomyCardBody, 'kind'>): boolean =>
   STAR_KINDS.has(body.kind);
@@ -120,7 +125,7 @@ export function groundSlotsWords(
 ): string {
   const { name } = body;
   if (body.is_landable !== true) {
-    if (isStar(body) || body.kind === 'gas_giant' || body.is_landable === false)
+    if (isStar(body) || isGiant(body) || body.is_landable === false)
       return `${name} has nothing to land on`;
     return `not known whether ${name} can be landed on`;
   }
@@ -192,7 +197,8 @@ export function itemSum(item: EconomyCardItem, base: string): string {
   ];
   const sum = parts.join(', ');
   return item.floored
-    ? `${sum}; raised to ${amount(item.value)}, the least a link can be`
+    ? // A link stops at 0.1, a port's own Agriculture at 1.0 (RB-0019, RB-0028).
+      `${sum}; raised to ${amount(item.value)}, the least ${item.value < 1 ? 'a link can be' : 'a port starts with'}`
     : sum;
 }
 
@@ -282,8 +288,9 @@ export function sharesWords(
 }
 
 /**
- * Reserves not known: the numbers with the worst and with the best. Nothing
- * where reserves are known, or do not bear on the economy.
+ * Reserves not on record: the numbers count them as the best, and this gives
+ * them with the worst beside that. Nothing where reserves are known, or do not
+ * bear on the economy.
  */
 export function reserveRangeWords(numbers: EconomyCardNumbers): string | null {
   const range = numbers.if_reserve;
@@ -413,12 +420,14 @@ export function unknownWords(
         .map((numbers) => {
           const range = numbers.if_reserve;
           return range
-            ? `${pick.numbers.length > 1 ? `${economyLabel(numbers.economy)} ` : ''}up to ${amount(range.low.ground_part)} with the worst, ${amount(range.high.ground_part)} with the best`
+            ? `${pick.numbers.length > 1 ? `${economyLabel(numbers.economy)} ` : ''}up to ${amount(range.low.ground_part)}`
             : null;
         })
         .filter((range) => range !== null);
       words.push(
-        ranges.length ? `reserves (${ranges.join('; ')})` : 'reserves',
+        ranges.length
+          ? `reserves (counted as pristine; with the worst, ${ranges.join('; ')})`
+          : 'reserves',
       );
     } else words.push(unknownName(unknown));
   }
@@ -1128,7 +1137,7 @@ export function watchOut(pick: EconomyCardPick): WhyPoint[] {
       words: 'Its ground slots could not be predicted: none is counted.',
       ofBody: true,
     });
-  if (body.is_landable == null && !isStar(body) && body.kind !== 'gas_giant')
+  if (body.is_landable == null && !isStar(body) && !isGiant(body))
     points.push({
       key: 'landable',
       words: 'It is not known whether it can be landed on.',
@@ -1141,11 +1150,11 @@ export function watchOut(pick: EconomyCardPick): WhyPoint[] {
         if (!range) return [];
         const name =
           pick.numbers.length > 1 ? `${economyLabel(numbers.economy)} ` : '';
-        return `${name}up to ${amount(range.low.ground_part)} at worst, ${amount(range.high.ground_part)} at best`;
+        return `${name}up to ${amount(range.low.ground_part)}`;
       });
       points.push({
         key: unknown,
-        words: `Reserves are not known${ranges.length ? `: ${ranges.join('; ')}` : ''}.`,
+        words: `Reserves are not on record, so they count as pristine, as at every real colony like it${ranges.length ? `. With the worst: ${ranges.join('; ')}` : ''}.`,
         ofBody: false,
       });
     } else

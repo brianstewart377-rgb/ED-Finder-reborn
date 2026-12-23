@@ -15,7 +15,10 @@ applied, and the rules cited, so that the page can say why.
 
 Nothing here guesses. What is not known (reserves, signals, volcanism, tidal
 lock, bodies not found yet) counts as absent in the numbers, as it does in
-the order, and is named on the card as not known.
+the order, and is named on the card as not known. Reserves are the one
+exception: with no level on record they count as pristine, as every real
+colony without one has shown (RB-0018), and the card gives the numbers with
+the worst reserves beside that.
 
 With no economy asked for, a card shows the system's two strongest
 economies. That is defined here (the design left it open, second review,
@@ -170,7 +173,8 @@ def compatibility(first: str, second: str) -> str | None:
 
 # What has to be known about a body or its system to settle each bonus or
 # penalty of the rulebook (RB-0018). Where it is not known, the bonus or
-# penalty is left out of the numbers, and the card says so.
+# penalty is left out of the numbers (reserves count as pristine), and the
+# card says so.
 _NEEDS: Final[Mapping[str, str]] = {
     "system_major_or_pristine_resources": "reserve",
     "system_low_or_depleted_resources": "reserve",
@@ -190,7 +194,7 @@ _POPULATION_KINDS: Final = frozenset({"earth_like_world", "water_world"})
 # The kinds of body that are stars (as cpe/economy.py has them), and the kinds
 # with no ground for volcanism: nothing is "not known" about it there.
 STAR_KINDS: Final = frozenset({"black_hole", "neutron_star", "white_dwarf", "brown_dwarf", "other_star"})
-_NO_VOLCANISM_KINDS: Final = STAR_KINDS | {"gas_giant"}
+_NO_VOLCANISM_KINDS: Final = STAR_KINDS | {"gas_giant", "water_giant"}
 
 
 @cache

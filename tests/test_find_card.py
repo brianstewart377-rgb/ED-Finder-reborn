@@ -305,16 +305,16 @@ def test_earth_shows_its_population_and_three_economies_level_for_second(near):
 
 
 def test_reserves_that_are_not_known_are_given_as_a_range(near):
-    """Achenar's reserves are not recorded. Its best body for Refinery is a
-    rocky body with one ground slot: the port starts with 1.0 and a hub adds
-    0.8, so "up to" 1.8. Low or depleted reserves would take 0.4 off each
-    (0.6 + 0.4 = 1.0); major or pristine would add it (1.4 + 1.2 = 2.6)."""
+    """Achenar's reserves are not recorded, so they count as pristine
+    (RB-0018). Its best body for Refinery is a rocky body with one ground
+    slot: the port starts with 1.4 and a hub adds 1.2, so "up to" 2.6. Low or
+    depleted reserves would have it at 0.6 + 0.4 = 1.0."""
     (row,) = [found for found in ask(near, request(("Refinery",)))["results"] if found["id64"] == ACHENAR]
     (pick,) = row["card"]["picks"]
     (refinery,) = pick["numbers"]
     assert inputs_of(near, ACHENAR).system.reserve is None
     assert (pick["body"]["kind"], refinery["ground_slots_used"], pick["unknowns"]) == ("rocky_body", 1, ["reserve"])
-    assert (refinery["each_facility_adds"], refinery["port_starts_with"], refinery["ground_part"]) == (0.8, 1.0, 1.8)
+    assert (refinery["each_facility_adds"], refinery["port_starts_with"], refinery["ground_part"]) == (1.2, 1.4, 2.6)
     assert refinery["if_reserve"] == {
         "low": {"each_facility_adds": 0.4, "port_starts_with": 0.6, "ground_part": 1.0},
         "high": {"each_facility_adds": 1.2, "port_starts_with": 1.4, "ground_part": 2.6},
@@ -348,7 +348,12 @@ def test_a_pairs_range_keeps_the_ground_slots_as_the_card_shares_them():
     Refinery. A farm adds 0.8 and a hub 0.8, so both slots go to Refinery:
     1.0 and 1.6. The range is of that 1.6: two hubs at 0.4 or at 1.2. (With
     the slots shared out afresh for the best reserves, "high" came out
-    below the number shown.)"""
+    below the number shown.)
+
+    Since a system with no reserve level on record counts as pristine
+    (RB-0018), a hub adds 1.2 and the slots go one each, 1.8 and 1.2: the
+    range is of that 1.2, one hub at 0.4 or at 1.2, and its top is the number
+    shown."""
     star = EconomyBody("star", kind="other_star")
     icy = EconomyBody("icy", parent_ref="star", kind="icy_body", tidally_locked=False, volcanism=False,
                       geological_signals=0, biological_signals=2)
@@ -357,13 +362,13 @@ def test_a_pairs_range_keeps_the_ground_slots_as_the_card_shares_them():
     pick = find_card._pick(("Agriculture", "Refinery"), inputs, body)
     farms, refinery = pick["numbers"]
     assert (farms["port_starts_with"], farms["ground_adds"], farms["ground_slots_used"], farms["ground_part"]) == (
-        1.0, 0.8, 0, 1.0)
+        1.0, 0.8, 1, 1.8)
     assert (refinery["port_starts_with"], refinery["ground_adds"], refinery["ground_slots_used"],
-            refinery["ground_part"]) == (0.0, 0.8, 2, 1.6)
+            refinery["ground_part"]) == (0.0, 1.2, 1, 1.2)
     assert farms["if_reserve"] is None
     assert refinery["if_reserve"] == {
-        "low": {"each_facility_adds": 0.4, "port_starts_with": 0.0, "ground_part": 0.8},
-        "high": {"each_facility_adds": 1.2, "port_starts_with": 0.0, "ground_part": 2.4},
+        "low": {"each_facility_adds": 0.4, "port_starts_with": 0.0, "ground_part": 0.4},
+        "high": {"each_facility_adds": 1.2, "port_starts_with": 0.0, "ground_part": 1.2},
     }
     assert pick["unknowns"] == ["reserve"]
 
@@ -940,7 +945,7 @@ def test_the_page_has_words_for_everything_a_card_can_name():
                   for condition in economy.get(direction, ())}
     facilities = {facility_id for places in best_facilities().values()
                   for ids in places.values() for facility_id in ids}
-    assert len(kinds) == 14 and len(conditions) >= 15 and len(facilities) >= 20
+    assert len(kinds) == 15 and len(conditions) >= 15 and len(facilities) >= 20
     without_words = [name for name in (*kinds, *sorted(conditions), *sorted(facilities))
                      if f"\n  {name}:" not in words]
     assert without_words == []
