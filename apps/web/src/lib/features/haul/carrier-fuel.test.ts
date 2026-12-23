@@ -61,6 +61,17 @@ describe('the line about a carrier’s fuel', () => {
     );
   });
 
+  it('says to the minute what a seller had, where a player looked since', () => {
+    const near = {
+      ...NEAR,
+      live: true,
+      market_updated_at: new Date(NOW - 20 * 60_000).toISOString(),
+    };
+    expect(said({ tritium_near: near })!.help).toContain(
+      'It had 9,400 t 20 minutes ago.',
+    );
+  });
+
   it('counts the fuel in the hold, and names no seller when there is enough', () => {
     const line = said({ tritium_t: 500, tritium_near: NEAR });
     expect(line).toMatchObject({

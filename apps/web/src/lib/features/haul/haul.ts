@@ -2,6 +2,7 @@
 // themselves come from the site: the game's own lists, never sums of
 // deliveries.
 import { figure, LANGUAGE } from '$lib/words/figures';
+import { thisMinute } from '$lib/words/this-minute';
 import type {
   CarrierFigure,
   HaulBuild,
@@ -11,6 +12,7 @@ import type {
   HaulSellersAnswer,
   HaulTable,
 } from '$lib/api/client';
+import { ago } from './carrier-link';
 
 const SITE_TYPES: Readonly<Record<string, string>> = {
   SpaceConstructionDepot: 'Orbital site',
@@ -577,6 +579,16 @@ export function ageText(
   if (days === 0) return 'today';
   return days === 1 ? '1 day old' : `${figure(days)} days old`;
 }
+
+/** When a market was last seen: "seen 12 minutes ago" by a player since the
+ * night's markets came in, and otherwise by the day, as those have it. */
+export const marketText = (
+  market: { market_updated_at: string; live?: boolean },
+  now: Date = thisMinute(),
+): string =>
+  market.live
+    ? `seen ${ago(market.market_updated_at, now.valueOf())}`
+    : ageText(market.market_updated_at, now);
 
 /** How the stations are listed: the ones with the most of the goods first
  * (the order the site sends them in), or the nearest first. */

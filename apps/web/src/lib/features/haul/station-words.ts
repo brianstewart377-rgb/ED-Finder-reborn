@@ -13,6 +13,9 @@ export function stationPlace(station: HaulOffer): string {
     .join(' · ');
 }
 
-/** "Market reported today" */
-export const stationAge = ({ market_updated_at, old }: HaulOffer): string =>
-  marketAge({ updatedAt: market_updated_at, old });
+/** "Seen 12 minutes ago", or "Market reported today" */
+export const stationAge = ({
+  market_updated_at,
+  old,
+  live,
+}: HaulOffer): string => marketAge({ updatedAt: market_updated_at, old, live });

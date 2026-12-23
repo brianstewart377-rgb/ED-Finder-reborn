@@ -138,6 +138,10 @@ export function createMyRoute() {
     get routes(): readonly MyRoute[] {
       return there?.routes ?? [];
     },
+    /** What has sold out since, at the stops still ahead. */
+    get soldOut() {
+      return there?.soldOut ?? [];
+    },
     /** Whom stops can be sent to, the one who flew last first. */
     get commanders() {
       return commanders;

@@ -1,8 +1,10 @@
 <script lang="ts">
   // The goods construction sites ask for that a port had in stock: how many,
-  // and one press away each with its tonnes, and the day.
+  // and one press away each with its tonnes, and when that was seen.
   import type { SeenPort } from '$lib/api/client';
+  import { ago } from '$lib/features/haul/carrier-link';
   import { tonnes } from '$lib/features/haul/haul';
+  import { thisMinute } from '$lib/words/this-minute';
   import { dayWords } from './ports';
 
   let {
@@ -26,7 +28,11 @@
         <li><span>{good.name}</span> <b>{tonnes(good.stock_t)}</b></li>
       {/each}
     </ul>
-    <p>In stock on {dayWords(port.market_at)}</p>
+    <p>
+      {port.market_live && port.market_at
+        ? `Seen in stock ${ago(port.market_at, thisMinute().valueOf())}`
+        : `In stock on ${dayWords(port.market_at)}`}
+    </p>
   </details>
 {:else if of}
   <p>None of the {of} building goods seen in stock</p>

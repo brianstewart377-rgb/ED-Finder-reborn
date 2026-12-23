@@ -7,6 +7,7 @@ import type {
 } from '$lib/api/client';
 import {
   ageText,
+  marketText,
   asOf,
   buildNames,
   carrierColumns,
@@ -183,6 +184,19 @@ describe('the Haul page’s words and numbers', () => {
     expect(ageText('2025-04-10T09:00:00Z', now)).toBe('1 day old');
     expect(ageText('2025-02-01T09:00:00Z', now)).toBe('69 days old');
     expect(ageText('not a time', now)).toBe('');
+  });
+
+  it('says to the minute when a player looked since the night’s markets, and else the day', () => {
+    const at = (minutes: number) =>
+      new Date(now.valueOf() - minutes * 60_000).toISOString();
+    const seen = (minutes: number, live?: boolean) =>
+      marketText({ market_updated_at: at(minutes), live }, now);
+    expect(seen(12, true)).toBe('seen 12 minutes ago');
+    expect(seen(300, true)).toBe('seen 5 hours ago');
+    // An answer this browser kept from before the site said which it was.
+    expect(seen(12)).toBe('today');
+    expect(seen(12, false)).toBe('today');
+    expect(seen(3 * 1440)).toBe('3 days old');
   });
 
   it('remembers the search options on this browser, the defaults until picked', () => {

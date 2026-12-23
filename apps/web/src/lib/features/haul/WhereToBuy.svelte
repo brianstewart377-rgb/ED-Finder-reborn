@@ -37,13 +37,13 @@
   import StopsToSend from './StopsToSend.svelte';
   import {
     ARRIVAL_CHOICES,
-    ageText,
     arrivalText,
     asOf,
     coverText,
     credits,
     lightSeconds,
     lightYears,
+    marketText,
     matchesText,
     needsChanged,
     orderedStations,
@@ -129,6 +129,14 @@
       : [],
   );
 
+  // Whether a player has looked at any of them since the night's markets came in.
+  const live = $derived(
+    [
+      ...(answer?.stops ?? []),
+      ...(answer?.stations ?? []),
+      ...(answer?.goods ?? []).flatMap((good) => good.sellers),
+    ].some(({ station }) => station.live),
+  );
   const everyOpen = $derived(
     stations.every((row) => open[row.station.market_id] !== false),
   );
@@ -446,11 +454,9 @@
         >Markets from
         <a href="https://spansh.co.uk" target="_blank" rel="noopener noreferrer"
           >Spansh</a
-        >{#if answer.markets_as_of}, read {when(
-            answer.markets_as_of,
-          )}{/if}.{searchedAt
-          ? ` You searched ${when(searchedAt)}.`
-          : ''}</small
+        >{#if answer.markets_as_of}, read {when(answer.markets_as_of)}{/if}{live
+          ? ', and from players since'
+          : ''}.{searchedAt ? ` You searched ${when(searchedAt)}.` : ''}</small
       >
     </p>
     {#if stale}
@@ -670,8 +676,7 @@
                     <LongFlight ls={row.station.distance_to_arrival_ls} /></td
                   >
                   <td data-head="Market"
-                    ><span class="age"
-                      >{ageText(row.station.market_updated_at)}</span
+                    ><span class="age">{marketText(row.station)}</span
                     >{#if row.station.old}<small class="careful"
                         >may be out of date</small
                       >{/if}</td
@@ -760,8 +765,7 @@
                           : ' (not enough)'}</td
                       >
                       <td data-head="Market"
-                        ><span class="age"
-                          >{ageText(seller.station.market_updated_at)}</span
+                        ><span class="age">{marketText(seller.station)}</span
                         >{#if seller.station.old}<small class="careful"
                             >may be out of date</small
                           >{/if}</td

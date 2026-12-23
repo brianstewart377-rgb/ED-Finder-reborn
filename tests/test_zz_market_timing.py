@@ -16,6 +16,9 @@ OLD_FUEL = '\nSELECT near.system_id64, near.distance, station.*\n  FROM (SELECT 
 @pytest.mark.db
 def test_time_it(markets):  # noqa: F811
     db = markets
+    import time, psycopg
+    began = time.monotonic()
+    db.execute("SET session_replication_role = replica")
     db.execute("INSERT INTO v3_state.reach_anchor (system_id64, position) SELECT 5000000000000 + n, cube(array["
                "300 * r * sin(b) * cos(a), 120 * r * cos(b), 300 * r * sin(b) * sin(a)]::float8[]) FROM (SELECT n, power(random(), 0.45) r, "
                "6.2832 * random() a, 3.1416 * random() b FROM generate_series(1, 100000) n) made")
@@ -26,7 +29,8 @@ def test_time_it(markets):  # noqa: F811
     db.execute("INSERT INTO v3_state.haul_market (market_id, commodity_id, buy_price, supply) SELECT 6000000000000 + n, c.commodity_id, 100, "
                "1 + (random() * 9000)::int FROM generate_series(1, 250000) n CROSS JOIN (SELECT commodity_id, row_number() OVER () k "
                "FROM v3_vocab.commodity WHERE construction OR symbol = 'tritium') c WHERE (n * 7 + c.k * 13) % 10 < 2")
-    lines = []
+    lines = ["filled in %d s" % (time.monotonic() - began)]
+    db.execute("SET statement_timeout = '20s'")
     def look(count):
         db.execute("TRUNCATE v3_observe.market_seen")
         db.execute("INSERT INTO v3_observe.market_seen SELECT 6000000000000 + n * 7, 5000000000000 + 1 + (n * 7 %% 100000), now(), 'Made up', "
@@ -41,8 +45,12 @@ def test_time_it(markets):  # noqa: F811
                 ["%planetary%", "%settlement%"], [], [], [], []]
     def timed(label, sql, params):
         ms = []
-        for _ in range(4):
-            found = _prepared(db, sql, params, "EXPLAIN (ANALYZE, FORMAT JSON) ")[0][0]
+        for _ in range(3):
+            try:
+                found = _prepared(db, sql, params, "EXPLAIN (ANALYZE, FORMAT JSON) ")[0][0]
+            except psycopg.errors.QueryCanceled:
+                lines.append("%-44s over 20 s" % label)
+                return None
             ms.append(round(found[0]["Execution Time"] + found[0]["Planning Time"], 1))
         lines.append("%-44s %s ms, rows %s" % (label, ms, found[0]["Plan"]["Actual Rows"]))
         return found

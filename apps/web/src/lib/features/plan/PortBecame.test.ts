@@ -5,6 +5,7 @@ import axe from 'axe-core';
 import { afterEach, expect, it } from 'vitest';
 import type { EconomyV1, SystemPorts } from '$lib/api/client';
 import told from '../../../../cypress/fixtures/journeys/ports/system-ports.json';
+import InStock from '$lib/features/ports/InStock.svelte';
 import PortBecame from './PortBecame.svelte';
 
 const system = told as SystemPorts;
@@ -80,6 +81,23 @@ it('has the stock and its day one press away, and the services', async () => {
   expect(card).toHaveTextContent(
     'Shipyard, Outfitting, Vista Genomics, Universal Cartographics, System Colonisation',
   );
+});
+
+it('says to the minute when the stock was seen, where a player looked since the night', () => {
+  const port = system.ports.find(({ name }) => name === 'Test Port 3')!;
+  const said = (more: object) => {
+    cleanup();
+    const { container } = render(InStock, {
+      port: { ...port, ...more },
+      of: 55,
+    });
+    return container.querySelector('p')!.textContent!.trim();
+  };
+  const seen = new Date(Date.now() - 20.5 * 60_000).toISOString();
+  expect(said({ market_live: true, market_at: seen })).toBe(
+    'Seen in stock 20 minutes ago',
+  );
+  expect(said({})).toMatch(/^In stock on \d+ \w+/u);
 });
 
 it('makes up no percentages for a port only the nightly file has', () => {

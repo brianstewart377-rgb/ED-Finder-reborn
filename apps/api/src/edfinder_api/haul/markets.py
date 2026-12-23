@@ -50,27 +50,24 @@ _FILE = """
 _FILE_ALONE = """, market AS (""" + _FILE + """
 )"""
 
-# ``seen`` is small (the stations looked at since the file) and is read once, by
-# the systems in reach; the file's own part goes on as it does without it.
-_BOTH = """, seen AS (
-    SELECT f.market_id, f.system_id64, coalesce(s.station_name, f.station_name) AS station_name,
-           coalesce(s.station_type, f.station_type) AS station_type,
-           coalesce(s.largest_pad, f.largest_pad) AS largest_pad,
-           coalesce(s.distance_to_arrival_ls, f.distance_to_arrival_ls) AS distance_to_arrival_ls,
-           f.market_at, f.goods, f.buy_prices, f.stock
+# Both parts go from the systems in reach by an index on the system, and each
+# asks for the other's reading of a station by its number. No common table stands
+# between them: PostgreSQL guesses far too few systems in reach, and compared
+# every station with every row of one.
+_BOTH = """, market AS (""" + _FILE + """
+     WHERE NOT EXISTS (SELECT 1 FROM v3_observe.market_seen f
+                        WHERE f.market_id = s.market_id AND f.market_at > s.market_updated_at)
+    UNION ALL
+    SELECT f.market_id, f.system_id64, coalesce(s.station_name, f.station_name),
+           coalesce(s.station_type, f.station_type), coalesce(s.largest_pad, f.largest_pad),
+           coalesce(s.distance_to_arrival_ls, f.distance_to_arrival_ls),
+           f.market_at, shelf.buy_price, shelf.supply, true{more}
       FROM near
       JOIN v3_observe.market_seen f ON f.system_id64 = near.system_id64
       LEFT JOIN v3_state.haul_market_station s ON s.market_id = f.market_id
-     WHERE """ + _NEWER + """
-), market AS (""" + _FILE + """
-     WHERE NOT EXISTS (SELECT 1 FROM seen WHERE seen.market_id = s.market_id)
-    UNION ALL
-    SELECT seen.market_id, seen.system_id64, seen.station_name, seen.station_type, seen.largest_pad,
-           seen.distance_to_arrival_ls, seen.market_at, shelf.buy_price, shelf.supply, true{more}
-      FROM seen
-      JOIN near ON near.system_id64 = seen.system_id64
-     CROSS JOIN LATERAL unnest(seen.goods, seen.buy_prices, seen.stock) AS shelf(commodity_id, buy_price, supply)
+     CROSS JOIN LATERAL unnest(f.goods, f.buy_prices, f.stock) AS shelf(commodity_id, buy_price, supply)
       JOIN wanted ON wanted.commodity_id = shelf.commodity_id
+     WHERE """ + _NEWER + """
 )"""
 
 

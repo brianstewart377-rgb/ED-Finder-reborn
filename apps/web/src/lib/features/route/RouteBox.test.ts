@@ -17,6 +17,7 @@ import type { HaulSellersAnswer, MyRoute, MyRoutes } from '$lib/api/client';
 import { sameStops, stopsOf } from './my-route.svelte';
 import { ONE, TWO } from './__fixtures__/the-routes';
 import RouteTestHost from './RouteTestHost.svelte';
+import { soldOutText } from './sold-out';
 
 vi.mock('$lib/api/client', () => ({
   getMyRoute: vi.fn(),
@@ -114,6 +115,67 @@ describe('the stops sent to EDMC', () => {
       screen.getByRole('button', { name: 'Next stop: Test Commander One' }),
     );
     expect(api.moveMyRoute).toHaveBeenCalledWith('account-a', one, 2);
+  });
+
+  it('says beside a stop still ahead what has sold out since, and goes on counting', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+      now: new Date('2026-12-23T21:00:00Z'),
+    });
+    try {
+      const [behind, next, later] = stops;
+      const gone = (stop: typeof next, first: number, last: number) =>
+        stop.goods!.slice(first, last).map((good) => ({
+          market_id: stop.market_id!,
+          symbol: good.symbol,
+          seen_at: '2026-12-23T20:40:00Z',
+        }));
+      vi.mocked(api.getMyRoute).mockResolvedValue({
+        ...only(at(1)),
+        soldOut: [...gone(next, 0, 1), ...gone(later, 0, 1)],
+      });
+      render(RouteTestHost);
+      const said = await screen.findAllByTestId('route-sold-out');
+      expect(said.map((one) => one.textContent)).toEqual([
+        `${next.goods![0].name} sold out 20 minutes ago`,
+        `${later.goods![0].name} sold out 20 minutes ago`,
+      ]);
+      expect(said[1].closest('li')).toHaveTextContent(later.station!);
+      expect(behind.goods!.length).toBeGreaterThan(0);
+      // The page is left open.
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      expect(screen.getAllByTestId('route-sold-out')[0]).toHaveTextContent(
+        'sold out 25 minutes ago',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('names a few goods that sold out, and counts the rest', () => {
+    const goods = ['Steel', 'Titanium', 'Copper', 'Polymers'].map((name) => ({
+      symbol: name.toLowerCase(),
+      name,
+      tonnes: 5,
+    }));
+    const now = new Date('2026-12-23T21:00:00Z');
+    const said = (count: number, market_id = 7) =>
+      soldOutText(
+        { market_id: 7, goods },
+        goods.slice(0, count).map(({ symbol }) => ({
+          market_id,
+          symbol,
+          seen_at: '2026-12-23T19:00:00Z',
+        })),
+        now,
+      );
+    expect([1, 2, 3, 4].map((count) => said(count))).toEqual([
+      'Steel sold out 2 hours ago',
+      'Steel and Titanium sold out 2 hours ago',
+      'Steel, Titanium and Copper sold out 2 hours ago',
+      'Steel, Titanium and 2 more sold out 2 hours ago',
+    ]);
+    expect([said(0), said(4, 8)]).toEqual([null, null]);
   });
 
   it('says when it is done, and is gone when it is taken off', async () => {

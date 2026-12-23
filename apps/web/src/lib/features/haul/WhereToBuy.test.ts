@@ -529,6 +529,43 @@ describe('where to buy', () => {
     ).toBeTruthy();
   });
 
+  it('says which markets a player looked at since, to the minute, and that they are not Spansh’s', async () => {
+    const [seen, other] = answer.stations.map((row) => row.station);
+    const live = {
+      ...seen,
+      live: true,
+      old: false,
+      market_updated_at: new Date(Date.now() - 12.5 * 60_000).toISOString(),
+    };
+    const newer = structuredClone(answer);
+    for (const row of [...newer.stations, ...newer.stops])
+      if (row.station.market_id === seen.market_id) row.station = live;
+    vi.mocked(api.getHaulSellers).mockResolvedValue(newer);
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    expect(
+      screen.getByTestId(`haul-station-${seen.market_id}`),
+    ).toHaveTextContent('seen 12 minutes ago');
+    expect(
+      screen.getByTestId(`haul-station-${other.market_id}`),
+    ).not.toHaveTextContent('ago');
+    expect(screen.getByTestId('haul-where-summary')).toHaveTextContent(
+      ', and from players since.',
+    );
+    if (newer.stops.some((stop) => stop.station === live))
+      expect(screen.getByTestId('haul-stops')).toHaveTextContent(
+        'Seen 12 minutes ago',
+      );
+  });
+
+  it('names Spansh alone while every market is as its file had it', async () => {
+    render(WhereToBuy, { marketId: SITE, needs });
+    await findStations();
+    expect(screen.getByTestId('haul-where-summary')).not.toHaveTextContent(
+      'players',
+    );
+  });
+
   it('collapses and expands every station’s goods at once', async () => {
     render(WhereToBuy, { marketId: SITE, needs });
     await findStations();
