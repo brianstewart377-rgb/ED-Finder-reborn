@@ -284,8 +284,8 @@ def test_a_full_backup_brings_every_row_back(kit, capsys):
     # that sell claims, 129 until 055 added when each station was last seen, 130
     # until 050 added who a Haul build is shared with and who helps with it, 132
     # until 056 added the stops a member has sent to EDMC, 133 until 057 added
-    # what a member marks.
-    assert len(live) == 134
+    # what a member marks, 134 until 059 added the trips a member is planning.
+    assert len(live) == 135
     # Among them every body of the twelve real systems.
     bodies = sum(len(record["bodies"]) for record in kit.galaxy.records.values())
     assert live[kit.galaxy.schema + ".bodies"] == bodies == 389
@@ -389,10 +389,11 @@ def test_a_small_backup_holds_what_users_have_written_and_the_plain_settings(kit
     # removed from their list, 043 the system each commander is in, 045
     # members' own notes and bookmarks, 046 the trips they have named, 047 their
     # colony plans, 048 the systems whose factions are kept for them, 049 the
-    # owner's invites, 050 the two of builds shared with other members and 056 the
-    # stops a member has sent to EDMC.
-    assert about["tables"] == 45 and about["schemas"] == ["v3_identity", "v3_private"]
-    assert "45 tables" in said
+    # owner's invites, 050 the two of builds shared with other members, 056 the
+    # stops a member has sent to EDMC, 057 what a member marks and 059 the trips
+    # they are planning.
+    assert about["tables"] == 46 and about["schemas"] == ["v3_identity", "v3_private"]
+    assert "46 tables" in said
     # What the listener has gathered: the station sightings and, since 042, the
     # three about planets. The fifth table there is filled by migration 030.
     assert about["sightings_tables"] == 5 and about["sightings_schemas"] == ["v3_observe"]

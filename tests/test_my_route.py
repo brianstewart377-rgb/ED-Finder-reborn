@@ -63,6 +63,11 @@ def real_stops(count: int = 3) -> list[dict]:
 STOPS = real_stops()
 
 
+def said(there: dict) -> list[dict]:
+    """The stops, without what is empty."""
+    return [{name: value for name, value in stop.items() if value not in (None, [])} for stop in there["stops"]]
+
+
 def an_app(pool) -> FastAPI:
     app = FastAPI()
     app.state.limiter = limiter
@@ -149,8 +154,15 @@ def test_only_stops_of_the_right_shape_are_taken(asking, stops):
     assert without_a_database(lambda client: Member(client).send(stops)).status_code == 422
 
 
-def test_another_kind_is_not_taken_yet(asking):
-    assert without_a_database(lambda client: Member(client).send(kind="exobiology")).status_code == 422
+TRIP = [{"system_id64": "164098653", "system": "Achenar", "words": "Planet 3, worth about 19 M"},
+        {"system_id64": "10477373803", "system": "Sol"}]
+
+
+@pytest.mark.parametrize("sent", [
+    {"kind": "exobiology"}, {"kind": "trip"}, {"stops": TRIP}, {"kind": "trip", "stops": [{**TRIP[0], "market_id": 5}]},
+    {"stops": [{**STOPS[0], "words": "Hello"}]}, {"kind": "trip", "stops": TRIP, "done": 3}, {"done": -1}], ids=str)
+def test_a_stop_is_of_the_kind_that_is_sent(asking, sent):
+    assert without_a_database(lambda client: Member(client).send(**{"stops": STOPS, **sent})).status_code == 422
 
 
 def test_the_migration_makes_one_empty_table_that_goes_with_the_account():
@@ -216,7 +228,7 @@ def test_the_page_sends_them_and_the_page_and_the_plugin_see_the_same(database):
     before, sent, page, plugin, theirs, their_plugin = through(database, scenario)
     assert before == {"ready": True, "route": None}
     assert sent == {"ready": True, "route": page} and page["done"] == 0 and page["kind"] == "buying"
-    assert page["stops"] == STOPS and plugin == {"moved": False, "route": page}
+    assert said(page) == STOPS and plugin == {"moved": False, "route": page}
     assert theirs is None and their_plugin == {"moved": False, "route": None}
 
 
@@ -252,7 +264,17 @@ def test_new_stops_take_the_place_of_the_old_and_the_old_cannot_move_them(databa
     assert new["route_id"] != old["route_id"] and (new["done"], len(new["stops"])) == (0, 2)
     assert late == {"moved": False, "route": new}
     assert off == {"ready": True, "route": None} and gone == {"moved": False, "route": None}
-    assert theirs["stops"] == STOPS
+    assert said(theirs) == STOPS
+
+
+def test_a_trip_takes_the_place_of_the_stops_to_buy_at_and_can_be_sent_part_way(database):
+    async def scenario(me, _):
+        await me.send()
+        await me.send(TRIP, kind="trip", done=1)
+        return await me.there(), (await me.plugin()).json()["route"]
+
+    page, plugin = through(database, scenario)
+    assert (page["kind"], page["done"], said(page)) == ("trip", 1, TRIP) and plugin == page
 
 
 def test_only_with_a_live_key(database):
@@ -280,7 +302,7 @@ def test_the_table_holds_only_a_place_that_is_in_the_list(database):
 
 
 def test_a_kind_that_a_later_site_made_is_nothing_to_this_one(database):
-    database.execute("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops) VALUES (%s, %s, 'trip', '[1]')",
+    database.execute("INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops) VALUES (%s, %s, 'scouting', '[1]')",
                      (MINE, uuid.uuid4()))
     assert through(database, lambda me, _: me.there()) is None
 

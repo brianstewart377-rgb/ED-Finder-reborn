@@ -365,7 +365,7 @@ def test_once_a_minute_with_the_game_and_every_five_without(pilot):
 
 @pytest.mark.parametrize("answer, wait", [
     (OSError("no way"), 60), (503, 60), ((503, 3600), 3600), ((503, 10 ** 8), 3600), (429, 60), (404, 3600), (422, 3600),
-    (200, 60), ((200, {"route": {"kind": "trip"}}), 60)], ids=str)
+    (200, 60), ((200, {"route": {"kind": "scouting"}}), 60)], ids=str)
 def test_a_site_that_is_old_slow_or_away_is_left_alone_and_the_stop_stays(pilot, answer, wait):
     pilot.site.answers = [answer]
     assert pilot.later() == wait and pilot.lines()[0].startswith("Next stop 1")
@@ -415,6 +415,70 @@ def test_it_runs_and_stops_with_edmc(pilot):
     pilot.route.stop()
     pilot.route.thread.join(5)
     assert not pilot.route.thread.is_alive()
+
+
+# -- a trip -------------------------------------------------------------------------------------
+
+SOL, ACHENAR, FAR = 10477373803, 164098653, 5
+TRIP = [{"system_id64": str(ACHENAR), "system": "Achenar", "words": "Planet 3, worth about 19 M"},
+        {"system_id64": str(SOL), "system": "Sol"}]
+
+
+@pytest.fixture
+def tripper():
+    one = Pilot()
+    one.site.send(TRIP)
+    one.site.now["kind"] = "trip"
+    one.later(0)
+    return one
+
+
+def test_a_trip_says_the_system_and_what_to_do_in_it(tripper):
+    assert tripper.lines() == ["Next stop 1 of 2: Achenar", "Planet 3, worth about 19 M"]
+    assert tripper.route.said().system == "Achenar"
+    tripper.route.next()
+    assert tripper.lines() == ["Next stop 2 of 2: Sol"]
+
+
+@pytest.mark.parametrize("jump", ["FSDJump", "CarrierJump"])
+def test_a_trip_moves_on_when_they_have_been_in_the_system_and_left(tripper, jump):
+    tripper.line(jump, SystemAddress=FAR)
+    assert tripper.place() == 0
+    tripper.line(jump, SystemAddress=ACHENAR)
+    assert tripper.lines()[0] == "At stop 1 of 2: Achenar" and tripper.place() == 0
+    # Docking, buying and leaving a station there is not leaving the system.
+    tripper.dock(FIRST)
+    tripper.line("MarketBuy", MarketID=FIRST, Type="steel", Count=5)
+    tripper.line("Undocked")
+    tripper.line("Died")
+    tripper.line("Location", SystemAddress=ACHENAR)
+    assert tripper.place() == 0
+    tripper.line(jump, SystemAddress=FAR)
+    assert tripper.lines() == ["Next stop 2 of 2: Sol"]
+    tripper.later(0)
+    assert tripper.site.now["done"] == 1
+    tripper.line(jump, SystemAddress=SOL)
+    tripper.line(jump, SystemAddress=FAR)
+    assert tripper.lines() == ["All 2 stops done"]
+    tripper.line(jump, SystemAddress=6)
+    assert tripper.lines() == []
+
+
+def test_from_one_stop_straight_to_the_next(tripper):
+    tripper.line("FSDJump", SystemAddress=ACHENAR)
+    tripper.line("FSDJump", SystemAddress=SOL)
+    assert tripper.lines()[0] == "At stop 2 of 2: Sol" and tripper.place() == 1
+
+
+def test_edmc_started_in_the_system_of_a_trip():
+    one = Pilot()
+    one.line("StartUp", {"SystemAddress": ACHENAR, "IsDocked": True, "MarketID": 5})
+    one.site.send(TRIP)
+    one.site.now["kind"] = "trip"
+    one.later(0)
+    assert one.lines()[0] == "At stop 1 of 2: Achenar"
+    one.line("FSDJump", SystemAddress=None)
+    assert one.place() == 1
 
 
 # -- where it is shown ------------------------------------------------------------------------
