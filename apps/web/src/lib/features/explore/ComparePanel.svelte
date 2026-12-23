@@ -6,7 +6,9 @@
   import { queryClient, queryKeys } from '$lib/api/query';
   import type { Id64 } from '$lib/domain/id64';
   import { usePersistenceContext } from '$lib/persistence/context';
+  import { countedSlots } from '$lib/features/plan/counted-slots';
   import type { CompareEntry } from '$lib/persistence/storage';
+  import { colonyProjects } from '$lib/persistence/stores';
   import {
     buildCompareNotes,
     buildCompareRows,
@@ -59,7 +61,15 @@
       }),
     ),
   );
-  const rows = $derived(buildCompareRows(entries, { economies }));
+  const counted = $derived(
+    Object.fromEntries(
+      entries.map((entry) => [
+        entry.id64,
+        countedSlots($colonyProjects.value.state.projects, entry.id64),
+      ]),
+    ),
+  );
+  const rows = $derived(buildCompareRows(entries, { economies, counted }));
   const notes = $derived(buildCompareNotes(entries));
   const componentId = $props.id();
   const headingId = `${componentId}-compare-title`;
@@ -94,7 +104,7 @@
   }
 
   function exportCsv(): void {
-    const blob = new Blob([compareCsv(entries, { economies })], {
+    const blob = new Blob([compareCsv(entries, { economies, counted })], {
       type: 'text/csv;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);

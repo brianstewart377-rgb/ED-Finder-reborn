@@ -8,7 +8,17 @@
     EconomyRule,
     EconomySystem,
   } from '$lib/api/client';
+  import {
+    allCounted,
+    bodyRoomWords,
+    countChangesWords,
+    countedHereWords,
+    countedSlots,
+    countedSystemWords,
+  } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
+  import YouCounted from '$lib/features/plan/YouCounted.svelte';
+  import { colonyProjects } from '$lib/persistence/stores';
   import {
     alternativesWords,
     amount,
@@ -22,7 +32,6 @@
     economyLabel,
     facilityWords,
     goodToKnow,
-    groundSlotsWords,
     groundSum,
     groundTotalWords,
     itemSum,
@@ -67,6 +76,11 @@
   } = $props();
 
   const card = $derived(system.card);
+  // The slots the member counted in the game stand before the site's guess.
+  const counted = $derived(
+    countedSlots($colonyProjects.value.state.projects, system.id64),
+  );
+  const countedAll = $derived(allCounted(counted, card?.room ?? null));
   // What a body gives a port.
   const fromTheBody = BASE_WORDS.port;
 
@@ -252,7 +266,14 @@
     {buildWords(pick)}
     {reasonWords(pick)}
   </p>
-  <p class="why-room-here">{sentence(groundSlotsWords(pick.body))}</p>
+  {#if countedHereWords(counted?.at(pick.body.id), pick.body.name)}
+    <YouCounted
+      words={sentence(bodyRoomWords(pick.body, counted)).slice(0, -1)}
+      changes={countChangesWords(pick, counted)}
+    />
+  {:else}
+    <p class="why-room-here">{sentence(bodyRoomWords(pick.body, null))}</p>
+  {/if}
   {#each pick.numbers as numbers (numbers.economy)}
     {@render sum(numbers, most)}
   {/each}
@@ -427,14 +448,19 @@
     {:else}
       <details data-why-fold="room" data-why-room>
         <summary
-          >Room in the whole system{card.room.landable_bodies
-            ? `: ${groundTotalWords(card.room)}, all bodies together`
-            : ''}</summary
+          >Room in the whole system{countedAll.ground && counted
+            ? `: ${counted.ground.slots} ground slots, you counted`
+            : card.room.landable_bodies
+              ? `: ${groundTotalWords(card.room)}, all bodies together`
+              : ''}</summary
         >
         <div class="fold">
+          {#if counted}
+            <YouCounted words={countedSystemWords(counted) ?? ''} />
+          {/if}
           {#each bodies as body (body.id)}
             <p data-why-room-body>
-              {sentence(groundSlotsWords(body))}
+              {sentence(bodyRoomWords(body, counted))}
             </p>
           {/each}
           <p>

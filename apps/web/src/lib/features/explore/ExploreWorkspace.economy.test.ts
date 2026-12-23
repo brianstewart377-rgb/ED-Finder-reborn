@@ -520,7 +520,13 @@ describe('Find by economy on the Explore page', () => {
     ).toHaveAttribute('href', `/map?system=${chosen}`);
     expect(within(go).getByRole('link', { name: 'Plan here' })).toHaveAttribute(
       'href',
-      `/build/plan?system=${chosen}`,
+      // With what is said here: the body, and the Refinery hubs on it.
+      expect.stringMatching(
+        new RegExp(
+          `^/build/plan\\?system=${chosen}&find=\\d+\\.Refinery\\*refinery\\*\\d$`,
+          'u',
+        ),
+      ),
     );
     expect(
       within(go).getByRole('link', { name: 'System page' }),

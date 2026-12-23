@@ -4,6 +4,10 @@ import {
   type CompareEntry,
 } from '$lib/persistence/storage';
 import { securityInGame } from '$lib/domain/game-words';
+import {
+  allCounted,
+  type CountedSlots,
+} from '$lib/features/plan/counted-slots';
 import { ECONOMY_NAMES } from './economy-state';
 import { amount, economyLabel } from './economy-words';
 
@@ -36,6 +40,8 @@ export type CompareEconomies =
 export interface CompareMetricOptions {
   /** With Find by economy: each system's economies, by its id64. */
   economies?: Readonly<Record<string, CompareEconomies>>;
+  /** The slots the member counted in each system, where they did. */
+  counted?: Readonly<Record<string, CountedSlots | null>>;
 }
 
 function finite(value: unknown): number | null {
@@ -156,7 +162,13 @@ export function buildCompareRows(
       })),
     };
   };
-  return economyRows(entries, options?.economies ?? {}, plain, numeric);
+  return economyRows(
+    entries,
+    options?.economies ?? {},
+    options?.counted ?? {},
+    plain,
+    numeric,
+  );
 }
 
 type PlainRow = (
@@ -210,6 +222,7 @@ function factRows(
 function economyRows(
   entries: readonly CompareEntry[],
   economies: Readonly<Record<string, CompareEconomies>>,
+  counted: Readonly<Record<string, CountedSlots | null>>,
   plain: PlainRow,
   numeric: NumericRow,
 ): CompareMetricRow[] {
@@ -231,6 +244,28 @@ function economyRows(
     answer(entry)?.card.picks.find((pick) => pick.economies[0] === economy) ??
     null;
   const room = (entry: CompareEntry) => answer(entry)?.card.room ?? null;
+  /** The member's own count, once every body is counted; else beside what is
+   * predicted, with how many bodies it is of. */
+  const mine = (entry: CompareEntry, kind: 'ground' | 'orbital') => {
+    const sum = counted[entry.id64]?.[kind];
+    return sum && sum.bodies > 0
+      ? {
+          ...sum,
+          all: allCounted(counted[entry.id64], room(entry))[kind],
+        }
+      : null;
+  };
+  const withMine = (
+    entry: CompareEntry,
+    kind: 'ground' | 'orbital',
+    predicted: string,
+  ): string => {
+    const own = mine(entry, kind);
+    if (!own) return predicted;
+    return own.all
+      ? `${own.slots}, you counted`
+      : `${predicted}. You counted ${own.slots} at ${own.bodies} ${own.bodies === 1 ? 'body' : 'bodies'}`;
+  };
   const rows = [
     plain('Captured at', (entry) =>
       formatCaptureTime(snapshotCapturedAt(entry)),
@@ -256,15 +291,28 @@ function economyRows(
     }),
     numeric(
       'Ground slots, whole system',
-      (entry) => room(entry)?.ground_slots,
-      (value, entry) => (value === null ? missing(entry) : String(value)),
+      (entry) => {
+        const own = mine(entry, 'ground');
+        return own?.all ? own.slots : room(entry)?.ground_slots;
+      },
+      (value, entry) =>
+        withMine(
+          entry,
+          'ground',
+          value === null ? missing(entry) : String(value),
+        ),
     ),
     plain('Orbital slots, whole system', (entry) => {
       const known = room(entry);
-      if (!known) return missing(entry);
-      return known.orbital_slots
-        ? `${known.orbital_slots.low} to ${known.orbital_slots.high}`
-        : 'Very uncertain';
+      return withMine(
+        entry,
+        'orbital',
+        !known
+          ? missing(entry)
+          : known.orbital_slots
+            ? `${known.orbital_slots.low} to ${known.orbital_slots.high}`
+            : 'Very uncertain',
+      );
     }),
     ...(comparableDistance(entries)
       ? [

@@ -5,7 +5,13 @@
     EconomyFindContext,
     EconomySystem,
   } from '$lib/api/client';
+  import {
+    bodyRoomWords,
+    countedSlots,
+    countedSystemWords,
+  } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
+  import { colonyProjects } from '$lib/persistence/stores';
   import Term from './Term.svelte';
   import {
     HELP,
@@ -15,7 +21,6 @@
     bodyKindWords,
     economiesLabel,
     economyLabel,
-    groundSlotsWords,
     inWords,
     LEVEL_WORDS,
     noGroundWords,
@@ -47,6 +52,10 @@
   // Each table is named by the line above it that says where to build.
   const uid = $props.id();
   const card = $derived(system.card);
+  const counted = $derived(
+    countedSlots($colonyProjects.value.state.projects, system.id64),
+  );
+  const mine = $derived(countedSystemWords(counted));
   const asked = $derived(context.economies.length > 0);
 
   // With no economy asked for, a card is the system's two strongest
@@ -93,7 +102,7 @@
     >Build at <strong>{body.name}</strong>, {bodyKindWords(body)}</span
   >
   <span class="body-facts"
-    >{groundSlotsWords(body)}{body.has_rings
+    >{bodyRoomWords(body, counted)}{body.has_rings
       ? ' · rings or a belt'
       : ''}{arrival ? ` · ${arrival}` : ''}</span
   >
@@ -265,7 +274,9 @@
   {/if}
   {#if card && card.room.bodies_known > 0}
     <p class="room" data-card-room>
-      <Term label="Room" help={HELP.room} />: {roomWords(card.room)}
+      <Term label="Room" help={HELP.room} />: {roomWords(card.room)}{mine
+        ? ` ${mine}.`
+        : ''}
     </p>
   {/if}
 </div>

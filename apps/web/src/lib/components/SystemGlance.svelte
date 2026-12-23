@@ -14,7 +14,14 @@
     HELP,
   } from '$lib/features/explore/economy-words';
   import Term from '$lib/features/explore/Term.svelte';
+  import {
+    allCounted,
+    countedSlots,
+    countedSystemWords,
+  } from '$lib/features/plan/counted-slots';
   import { economyColour } from '$lib/features/plan/economy-presentation';
+  import YouCounted from '$lib/features/plan/YouCounted.svelte';
+  import { colonyProjects } from '$lib/persistence/stores';
   import { stellarClassification } from '$lib/spatial/system-scene';
   import { lookOf, rgb1, spokenOf } from '$lib/system-map/draw';
   import { drawnRadius } from '$lib/system-map/layout';
@@ -54,6 +61,19 @@
     detail.bodies.filter((body) => body.isLandable === true).length,
   );
   const room = $derived(card && card.room.bodies_known > 0 ? card.room : null);
+
+  // What the member counted in the game: beside the prediction, and in its
+  // place once every body is counted.
+  const counted = $derived(
+    countedSlots($colonyProjects.value.state.projects, detail.id64),
+  );
+  const mine = $derived(allCounted(counted, room));
+  const countedWords = $derived(
+    countedSystemWords(
+      counted,
+      (['ground', 'orbital'] as const).filter((kind) => !mine[kind]),
+    ),
+  );
 
   /** The bodies that stand by themselves: a pair's two, not the pair. */
   function standing(nodes: readonly MapNode[]): MapNode[] {
@@ -138,7 +158,11 @@
         {detail.bodies.length === 1 ? 'body' : 'bodies'}
       </li>
       <li><strong>{landable}</strong> landable</li>
-      {#if room}
+      {#if counted && mine.ground}
+        <li data-counted="ground">
+          <strong>{counted.ground.slots}</strong> ground slots, you counted
+        </li>
+      {:else if room}
         <li>
           <strong
             >{room.ground_slots}{room.ground_slots_at_limit ? '+' : ''}</strong
@@ -146,13 +170,20 @@
           <Term label="ground slots" help={HELP.room} />
         </li>
       {/if}
-      {#if room?.orbital_slots}
+      {#if counted && mine.orbital}
+        <li data-counted="orbital">
+          <strong>{counted.orbital.slots}</strong> orbital slots, you counted
+        </li>
+      {:else if room?.orbital_slots}
         <li>
           <strong>{room.orbital_slots.low} to {room.orbital_slots.high}</strong>
           <span title="Probably: check each body in the game"
             >orbital slots</span
           >
         </li>
+      {/if}
+      {#if countedWords}
+        <li class="counted"><YouCounted words={countedWords} /></li>
       {/if}
     </ul>
     {#if best && upTo !== null}
@@ -248,6 +279,10 @@
     list-style: none;
     color: var(--text-muted);
     font-size: 0.8rem;
+  }
+  .figures .counted {
+    flex-basis: 100%;
+    font-size: 0.88rem;
   }
   .figures strong {
     display: block;

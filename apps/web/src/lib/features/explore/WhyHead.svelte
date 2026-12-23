@@ -3,6 +3,8 @@
   // What to build, and why, stands under it in words.
   import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
   import Gauge from '$lib/components/kit/Gauge.svelte';
+  import { allCounted, countedSlots } from '$lib/features/plan/counted-slots';
+  import { colonyProjects } from '$lib/persistence/stores';
   import FigureRow from './FigureRow.svelte';
   import { barsOf, dialsOf, pageFigures } from './result-figures';
   import StarBall from './StarBall.svelte';
@@ -13,16 +15,44 @@
   }: { system: EconomySystem; context: EconomyFindContext } = $props();
 
   const alone = $derived(pageFigures([system], context));
-  const dials = $derived(dialsOf(system, context, alone, true));
+  // The member's own count of every landable body stands for the predicted sum.
+  const counted = $derived(
+    countedSlots($colonyProjects.value.state.projects, system.id64),
+  );
+  const mine = $derived(
+    allCounted(counted, system.card?.room ?? null).ground && counted
+      ? counted.ground.slots
+      : null,
+  );
+  function own<One extends { label: string; text: string; value: number }>(
+    one: One,
+  ): One {
+    return mine !== null && /^ground slots$/iu.test(one.label)
+      ? {
+          ...one,
+          value: mine,
+          text: String(mine),
+          label: `${one.label}, you counted`,
+        }
+      : one;
+  }
+  const dials = $derived(dialsOf(system, context, alone, true).map(own));
 </script>
 
 <div class="why-head">
   <StarBall star={system.main_star_type} />
   <FigureRow
-    figures={barsOf(system, alone, false).filter((bar) => !bar.cool)}
+    figures={barsOf(system, alone, false)
+      .filter((bar) => !bar.cool)
+      .map(own)}
   />
   {#each dials as one (one.label)}
-    <Gauge value={one.value} max={one.max} text={one.text} label={one.label} />
+    <Gauge
+      value={one.value}
+      max={Math.max(one.max, one.value)}
+      text={one.text}
+      label={one.label}
+    />
   {/each}
 </div>
 

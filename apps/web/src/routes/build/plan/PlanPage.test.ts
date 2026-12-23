@@ -117,6 +117,21 @@ describe("a member's own plans", () => {
   });
 });
 
+describe('what Find advised, in the address', () => {
+  it('stands on the plan until the member takes it away, and the rest stays', async () => {
+    renderPage('?system=42&find=2.Refinery*refinery*7&tab=build-order');
+    expect(
+      await screen.findByRole('region', { name: 'From Find' }),
+    ).toHaveTextContent('a port and 7 Refinery hubs');
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Take away what Find said' }),
+    );
+    expect(mockedPage.url.search).toBe('?system=42&tab=build-order');
+    expect(screen.queryByRole('region', { name: 'From Find' })).toBeNull();
+    expect(goto.mock.lastCall![1]).toMatchObject({ replaceState: true });
+  });
+});
+
 describe('Plan task URL integration', () => {
   const panel = () => screen.getByTestId('plan-panel-order');
 

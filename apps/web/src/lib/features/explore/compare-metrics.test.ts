@@ -12,6 +12,7 @@ import {
   type CompareEconomies,
   type CompareMetricOptions,
 } from './compare-metrics';
+import type { CountedSlots } from '$lib/features/plan/counted-slots';
 import { recordedSystemEconomies } from './economy-fixtures';
 
 const entry = (
@@ -285,5 +286,43 @@ describe("Compare with Find by economy: each system's economies side by side", (
       metric(entries, 'Distance from Sol')?.cells.map((cell) => cell.best),
     ).toEqual([false, false, true, false]);
     expect(buildCompareNotes([])).toEqual([]);
+  });
+});
+
+describe('the slots the member counted in the game', () => {
+  const answer = recordedSystemEconomies('sol-economies.json');
+  const { room } = answer.card;
+  const [a, b] = [entry('10477373803'), entry('2')];
+  const rows = (ground: number, orbital: number) => {
+    const counted: CountedSlots = {
+      ground: { slots: 12, bodies: ground },
+      orbital: { slots: 28, bodies: orbital },
+      at: () => ({ ground: null, orbital: null }),
+    };
+    const all = buildCompareRows([a, b], {
+      economies: {
+        [a.id64]: { state: 'available', answer },
+        [b.id64]: { state: 'unknown' },
+      },
+      counted: { [a.id64]: counted },
+    });
+    return ['Ground', 'Orbital'].map((kind) =>
+      all
+        .find((row) => row.label === `${kind} slots, whole system`)!
+        .cells.map((cell) => cell.display),
+    );
+  };
+
+  it('stand beside the prediction, and in its place once all are counted', () => {
+    const [ground, orbital] = rows(1, 2);
+    expect(ground).toEqual([
+      `${room.ground_slots}. You counted 12 at 1 body`,
+      'No facts kept',
+    ]);
+    expect(orbital[0]).toMatch(/^\d+ to \d+\. You counted 28 at 2 bodies$/u);
+    expect(rows(room.landable_bodies, room.bodies_known)).toEqual([
+      ['12, you counted', 'No facts kept'],
+      ['28, you counted', 'No facts kept'],
+    ]);
   });
 });

@@ -2,6 +2,8 @@ import { cleanup, render } from '@testing-library/svelte';
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EconomyFindContext, EconomySystem } from '$lib/api/client';
+import { plannerToRecord } from '$lib/features/plan/model';
+import { colonyProjects } from '$lib/persistence/stores';
 import EconomyWhy from './EconomyWhy.svelte';
 import {
   RECORDED_NAMES,
@@ -556,5 +558,40 @@ describe('"Why here?" checked by hand', () => {
     expect(said(why)).toContain(
       'The galaxy data for this system changed after it was last scored. Its place in this list is from before the change; the next scoring run puts it right.',
     );
+  });
+});
+
+describe('the slots the member counted in the game', () => {
+  afterEach(() => localStorage.clear());
+
+  it('stand where the predicted ones would, with what they change in one line', () => {
+    const { results, economy } = recorded('refinery-near-sol');
+    const [system, next] = results;
+    const { body } = system.card!.picks[0];
+    const record = plannerToRecord({
+      system_id64: system.id64,
+      sites: [],
+      slots: { [body.id]: { orbital_slots: 3, surface_slots: 4 } },
+    });
+    colonyProjects.set({
+      version: 3,
+      state: { projects: { [record.id]: record } },
+    });
+    const { why } = show(system, economy);
+    const mine = why.querySelector('[data-you-counted]');
+    // 1.4 from the port and 1.2 for each: the site's own numbers.
+    expect(said(mine)).toBe(
+      `You counted 4 ground slots and 3 orbital slots at ${body.name}. With your 4 ground slots, not the 7 Find reckoned with, Refinery goes up to 6.2, not 9.8.`,
+    );
+    expect(why.querySelectorAll('[data-count-changes]')).toHaveLength(1);
+    expect(said(why)).not.toContain(`${body.name} has room for`);
+    expect(said(why.querySelector('[data-why-fold="room"]'))).toContain(
+      'You counted 4 ground slots at 1 body and 3 orbital slots at 1.',
+    );
+    cleanup();
+    // Another system, which the member counted nothing in, is as it was.
+    expect(
+      show(next, economy).why.querySelector('[data-you-counted]'),
+    ).toBeNull();
   });
 });
