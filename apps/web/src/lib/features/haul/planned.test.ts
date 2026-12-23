@@ -11,6 +11,8 @@ import {
 } from './__fixtures__/plans';
 import { togetherTable } from './haul';
 import {
+  aboardCountsTwice,
+  allAboard,
   firstGroup,
   loadTicks,
   saveTicks,
@@ -147,6 +149,38 @@ describe('the steps of a plan as builds', () => {
       to_buy: steel.left - 350,
     });
     expect(planned[0].needs.to_buy_t).toBe(planned[0].needs.left_t - 350);
+  });
+
+  it('say when everything is aboard, and when it would be counted twice', () => {
+    const [{ planned: none }] = plansOf();
+    expect(none.some(allAboard)).toBe(false);
+    expect(aboardCountsTwice(none)).toBe(false);
+
+    const needs = amounts(none[0].needs);
+    const [{ planned }] = plansOf({
+      aboard: [{ carrier_id: '1', goods: needs }],
+    });
+    expect(allAboard(planned[0])).toBe(true);
+    // One step by itself uses it once; the next one wants the same steel.
+    expect(aboardCountsTwice([planned[0]])).toBe(false);
+    expect(aboardCountsTwice(planned)).toBe(true);
+    // With enough of everything for all of them there is nothing to say.
+    const [{ planned: plenty }] = plansOf({
+      aboard: [{ carrier_id: '1', goods: amounts(togetherTable(none)) }],
+    });
+    expect(plenty.every(allAboard)).toBe(true);
+    expect(aboardCountsTwice(plenty)).toBe(false);
+    // The last tonne of it gone, and it does not go round.
+    const [good, tonnes] = Object.entries(amounts(togetherTable(none)))[0];
+    const [{ planned: nearly }] = plansOf({
+      aboard: [
+        {
+          carrier_id: '1',
+          goods: { ...amounts(togetherTable(none)), [good]: tonnes - 1 },
+        },
+      ],
+    });
+    expect(aboardCountsTwice(nearly)).toBe(true);
   });
 });
 

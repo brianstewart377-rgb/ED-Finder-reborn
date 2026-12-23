@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { HaulSite } from '$lib/api/client';
+import { FACILITIES, cargoFigures, planRecord } from './__fixtures__/plans';
 import {
   finishedLately,
   finishedText,
   loadPutAway,
+  nextText,
   savePutAway,
 } from './finished';
+import { systemPlans } from './planned';
 
 const NOW = new Date('2026-12-15T12:00:00Z');
 const site = (
@@ -78,6 +81,43 @@ describe('sites finished lately', () => {
     expect(finishedText({ names: ['A', 'B'] })).toBe('A and B are finished.');
     expect(finishedText({ names: ['A', 'B', 'C'] })).toBe(
       'A and 2 more are finished.',
+    );
+  });
+});
+
+describe('the next step of the plan', () => {
+  const record = planRecord();
+  /** The first step planned, with this on a carrier. */
+  const next = (goods: Record<string, number> | null) =>
+    systemPlans(
+      { [record.id]: record },
+      [],
+      {},
+      FACILITIES,
+      cargoFigures(),
+      goods && [{ carrier_id: '1', goods }],
+    )[0].planned[0];
+  const nothing = { goods: [], left_t: 0, to_buy_t: 0 };
+  const start = `Next in your plan: step ${next(null).planned.number}, ${next(null).planned.label}, about 8,500 t`;
+
+  it('says what is left to buy, or that everything is aboard', () => {
+    expect(nextText(next(null), nothing)).toBe(`${start}.`);
+    expect(nextText(next({}), nothing)).toBe(`${start}.`);
+    // 40 t of 8,538 t: not worth a word.
+    expect(nextText(next({ steel: 40 }), nothing)).toBe(`${start}.`);
+    expect(nextText(next({ steel: 2_121 }), nothing)).toBe(
+      `${start}, 6,400 t of it to buy.`,
+    );
+    const all = Object.fromEntries(
+      next(null).needs.goods.map((good) => [good.symbol, good.left]),
+    );
+    expect(nextText(next(all), nothing)).toBe(
+      `${start}. Everything for it is aboard.`,
+    );
+    // The builds being counted want the same goods: said, and nothing taken
+    // off for them.
+    expect(nextText(next(all), next(all).needs)).toBe(
+      `${start}. Everything for it is aboard. The builds you are counting need some of what is aboard too.`,
     );
   });
 });

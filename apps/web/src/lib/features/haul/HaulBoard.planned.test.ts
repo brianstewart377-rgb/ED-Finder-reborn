@@ -151,6 +151,47 @@ describe('planned builds on the Haul page', () => {
     expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds ·');
   });
 
+  it('say what is left to buy, and which has everything aboard, by itself', async () => {
+    const figures = cargoFigures();
+    // Enough on one carrier for the tenth step planned, and nothing more.
+    const later = cargo[9];
+    const all = figures.facilities[later.facility_id].goods;
+    const [one, ...others] = answer.carriers!;
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      together: { ...answer.together, goods: [], left_t: 0, to_buy_t: 0 },
+      carriers: [{ ...one, goods: all }, ...others],
+    });
+    render(HaulBoard, { system: BUILT_IN });
+    const first = await step(NEXT.site_id);
+    const aboard = Object.entries(
+      figures.facilities[NEXT.facility_id].goods,
+    ).reduce(
+      (sum, [good, amount]) => sum + Math.min(amount, all[good] ?? 0),
+      0,
+    );
+    expect(first).toHaveTextContent(`${tonnes(NEXT.tonnes - aboard)} to buy`);
+    // It is folded away, so it is said on top; one press opens it.
+    expect(screen.queryByTestId(`haul-plan-${later.site_id}`)).toBeNull();
+    const ready = screen.getByTestId('haul-planned-ready');
+    expect(ready).toHaveTextContent(/^Everything is aboard for step \d+: /u);
+    // The steps before it want the same goods.
+    expect(screen.getByTestId('haul-planned-by-itself')).toBeVisible();
+    await fireEvent.click(ready);
+    expect(await step(later.site_id)).toHaveAttribute('aria-pressed', 'true');
+    expect(await step(later.site_id)).toHaveTextContent('Everything is aboard');
+    expect(screen.queryByTestId('haul-planned-ready')).toBeNull();
+    // The goods beside it say the same.
+    expect(screen.getByTestId('haul-buy-total')).toHaveTextContent(tonnes(0));
+  });
+
+  it('say nothing of buying while nothing is aboard', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({ ...answer, carriers: [] });
+    render(HaulBoard, { system: BUILT_IN });
+    expect(await step(NEXT.site_id)).not.toHaveTextContent('to buy');
+    expect(screen.queryByTestId('haul-planned-by-itself')).toBeNull();
+  });
+
   it('is not offered to be shared: only a site of the game can be', async () => {
     vi.mocked(api.getHaul).mockResolvedValue({
       ...answer,

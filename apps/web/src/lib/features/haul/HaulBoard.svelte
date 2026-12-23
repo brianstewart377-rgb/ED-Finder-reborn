@@ -1321,6 +1321,7 @@
                   builds={group.planned}
                   systemName={group.name}
                   counted={planned.counted}
+                  counting={answer.together}
                   {chosen}
                   placeOf={(build) => planned.placeOf(build)}
                   onchoose={(which) => (chosen = which)}

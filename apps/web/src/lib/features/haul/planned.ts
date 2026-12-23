@@ -257,6 +257,27 @@ export function withPlanned(
   };
 }
 
+/** Whether what is aboard has been taken off more than once: each of these has
+ * it taken off by itself, and together they want more of a good than the
+ * carriers hold. */
+export function aboardCountsTwice(
+  tables: readonly Pick<HaulBuild, 'needs'>[],
+): boolean {
+  const used = new Map<string, number>();
+  return tables.some(({ needs }) =>
+    needs.goods.some((good) => {
+      const taken = (used.get(good.symbol) ?? 0) + good.left - good.to_buy;
+      used.set(good.symbol, taken);
+      return taken > (good.carrier ?? 0);
+    }),
+  );
+}
+
+/** Whether all a step takes is on the member's carriers. */
+export function allAboard({ needs }: Pick<HaulBuild, 'needs'>): boolean {
+  return needs.left_t > 0 && needs.to_buy_t === 0;
+}
+
 export function isPlanned(build: HaulBuild): build is PlannedBuild {
   return 'planned' in build;
 }

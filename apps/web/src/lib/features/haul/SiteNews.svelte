@@ -113,7 +113,7 @@
     <p role="status">
       <strong>{finishedText(one)}</strong>
       {next
-        ? nextText(next)
+        ? nextText(next, answer.together)
         : planned.stepsOf(one.system).length > 0
           ? 'Nothing is left to start in its plan.'
           : ''}
