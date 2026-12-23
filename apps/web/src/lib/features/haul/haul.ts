@@ -399,13 +399,15 @@ export function isStale(
 }
 
 /** Whether a build has been left so long that it no longer counts by itself. A
- * port never is: once it stands and anybody has docked there, it leaves the
- * list. Nobody docks at an installation, so one not read for a fortnight may
- * well be finished. */
+ * port they were at shortly before they last hauled anything is not
+ * (`still_on`, which the site works out: haul/becomes.py): it waits for a
+ * member who is away, and once it stands and anybody has docked there it leaves
+ * the list. Nobody docks at an installation, so one not read for a fortnight
+ * may well be finished. */
 export const isForgotten = (
-  build: Pick<HaulBuild, 'read_at' | 'becomes_port'>,
+  build: Pick<HaulBuild, 'read_at' | 'still_on'>,
   now: Date = new Date(),
-): boolean => build.becomes_port !== true && isStale(build.read_at, now);
+): boolean => !build.still_on && isStale(build.read_at, now);
 
 /** What the member has ticked or unticked, by market id. A build with no entry
  * counts unless it is forgotten. */

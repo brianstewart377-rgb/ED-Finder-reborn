@@ -523,11 +523,11 @@ describe('the front page of a member', () => {
       expect(screen.queryByTestId('now-build')).toBeNull();
     });
 
-    it('stays in hand by itself when it will be a port', async () => {
+    it('stays in hand by itself when it is a port they were at last', async () => {
       vi.setSystemTime(LATER);
       vi.mocked(api.getHaul).mockResolvedValue({
         ...HAUL,
-        builds: [{ ...SITE, becomes_port: true }, SHIP],
+        builds: [{ ...SITE, becomes_port: true, still_on: true }, SHIP],
       });
       render(HomeNow);
       expect(await screen.findByTestId('now-build')).toHaveTextContent(

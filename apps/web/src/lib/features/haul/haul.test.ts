@@ -270,12 +270,12 @@ describe('which builds count', () => {
     expect(countedIds([], { '2': true }, today)).toEqual([]);
   });
 
-  it('goes on counting a port after a fortnight: it leaves by itself once it stands', () => {
+  it('goes on counting the port they were at when they last hauled, and no other', () => {
     const old = '2026-11-01T09:00:00Z';
     const builds = [
-      { ...build(1, old), becomes_port: true },
-      { ...build(2, old), becomes_port: false },
-      { ...build(3, old), becomes_port: null },
+      { ...build(1, old), becomes_port: true, still_on: true },
+      { ...build(2, old), becomes_port: true, still_on: false },
+      { ...build(3, old), becomes_port: false },
     ];
     expect(countedIds(builds, {}, today)).toEqual([1]);
     expect(countedIds(builds, { '1': false }, today)).toEqual([]);
@@ -285,9 +285,9 @@ describe('which builds count', () => {
   // the same file.
   it.each(CASES)(
     'counts as the tracker does: $build',
-    ({ days, becomes_port, tick, counts }) => {
+    ({ days, still_on, tick, counts }) => {
       const read = new Date(today.valueOf() - days * 24 * 60 * 60 * 1000);
-      const one = { ...build(7, read.toISOString()), becomes_port };
+      const one = { ...build(7, read.toISOString()), still_on };
       expect(
         countedIds([one], tick ? { '7': tick === 'on' } : {}, today),
       ).toEqual(counts ? [7] : []);

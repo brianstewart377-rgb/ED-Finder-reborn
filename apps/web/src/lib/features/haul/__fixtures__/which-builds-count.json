@@ -2,63 +2,56 @@
   {
     "build": "read yesterday",
     "days": 1,
-    "becomes_port": null,
+    "still_on": false,
     "tick": null,
     "counts": true
   },
   {
     "build": "read yesterday, and unticked",
     "days": 1,
-    "becomes_port": null,
+    "still_on": false,
     "tick": "off",
     "counts": false
   },
   {
-    "build": "not a port, read a fortnight ago to the minute",
+    "build": "read a fortnight ago to the minute",
     "days": 14,
-    "becomes_port": false,
+    "still_on": false,
     "tick": null,
     "counts": true
   },
   {
-    "build": "not a port, and longer ago",
+    "build": "longer ago",
     "days": 15,
-    "becomes_port": false,
+    "still_on": false,
     "tick": null,
     "counts": false
   },
   {
-    "build": "not a port, longer ago, and ticked",
+    "build": "longer ago, and ticked",
     "days": 15,
-    "becomes_port": false,
+    "still_on": false,
     "tick": "on",
     "counts": true
   },
   {
-    "build": "its goods do not say what it will be",
+    "build": "a port they were at when they last hauled, longer ago",
     "days": 15,
-    "becomes_port": null,
-    "tick": null,
-    "counts": false
-  },
-  {
-    "build": "a port, longer ago",
-    "days": 15,
-    "becomes_port": true,
+    "still_on": true,
     "tick": null,
     "counts": true
   },
   {
-    "build": "a port, a year ago",
+    "build": "a port they were at when they last hauled, a year ago",
     "days": 365,
-    "becomes_port": true,
+    "still_on": true,
     "tick": null,
     "counts": true
   },
   {
-    "build": "a port, longer ago, and unticked",
+    "build": "a port they were at when they last hauled, and unticked",
     "days": 15,
-    "becomes_port": true,
+    "still_on": true,
     "tick": "off",
     "counts": false
   }

@@ -163,6 +163,9 @@ class HaulBuild(BaseModel):
     # Whether it will be a port, by the goods it asks for: a port leaves the list by itself
     # once it stands, an installation does not. Empty when its goods do not say.
     becomes_port: Optional[bool] = None
+    # It counts however old its list is: a port the member was at in the fortnight before
+    # they last hauled anything.
+    still_on: bool = False
 
 
 class HaulSharedBuild(HaulBuild):
@@ -314,7 +317,7 @@ def _said(build: builds.Build) -> dict:
         "read_by": told.read_by if told else None,
         "bringing": [HaulBringing(symbol=one.symbol, who=one.who, tonnes=one.tonnes, until=one.until)
                      for one in told.bringing] if told else [],
-        "becomes_port": build.becomes_port}
+        "becomes_port": build.becomes_port, "still_on": build.still_on}
 
 
 @router.get("", response_model=HaulAnswer, operation_id="getHaul")
@@ -394,6 +397,8 @@ class HaulSite(BaseModel):
     journal_fid: Optional[str] = None
     # Whether it is or will be a port, by its goods. Empty when they do not say.
     becomes_port: Optional[bool] = None
+    # As for a build in Haul: it counts however old its list is.
+    still_on: bool = False
 
 
 class HaulSitesAnswer(BaseModel):
@@ -427,7 +432,7 @@ async def get_haul_sites(request: Request, pool: asyncpg.Pool = Depends(get_pool
                  system_id64=None if site.system_id64 is None else str(site.system_id64),
                  system_name=site.system_name, site_name=site.site_name, site_type=site.site_type,
                  progress=site.progress, state=site.state, left_t=site.left_t, journal_fid=site.journal_fid,
-                 finished_at=site.finished_at, becomes_port=site.becomes_port)
+                 finished_at=site.finished_at, becomes_port=site.becomes_port, still_on=site.still_on)
         for site in found],
         claims=[_claim(one) for one in claimed],
         my_commanders=my_commanders)

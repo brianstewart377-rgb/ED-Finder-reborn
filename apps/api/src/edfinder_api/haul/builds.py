@@ -44,7 +44,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Collection, Mapping, Optional, Sequence, Union
 
 from edfinder_api.haul import keys
-from edfinder_api.haul.becomes import becomes_port
+from edfinder_api.haul.becomes import becomes_port, still_on
 
 
 @dataclass(frozen=True)
@@ -113,6 +113,8 @@ class Build:
     told: Optional[Any] = None
     # Whether it will be a port, by its goods (haul/becomes.py); None when they do not say.
     becomes_port: Optional[bool] = None
+    # Whether it counts however old its list is (``becomes.still_on``).
+    still_on: bool = False
 
 
 @dataclass
@@ -136,6 +138,8 @@ class Site:
     finished_at: Optional[datetime] = None
     # Whether it is or will be a port, by its goods (haul/becomes.py).
     becomes_port: Optional[bool] = None
+    # Whether it counts however old its list is (``becomes.still_on``).
+    still_on: bool = False
 
 
 @dataclass(frozen=True)
@@ -359,17 +363,19 @@ async def sites(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         readings = await newest_readings(conn, account_id, galaxy_schema)
     claimed = await claims.claimed(conn, account_id)
     system_names = await _system_names(conn, galaxy_schema, readings)
+    last_read_at = max((row["read_at"] for row in readings), default=datetime.now(timezone.utc))
     found = []
     for row in readings:
         left = 0 if row["standing_at"] else sum(
             max(0, int(need["required"]) - int(need["provided"])) for need in _json(row["needs"]))
         state = state_of(row["complete"], row["failed"])
+        port = becomes_port(_json(row["needs"]))
         found.append(Site(row["market_id"], row["read_at"], row["system_id64"],
                           system_names.get(row["system_id64"]), *shown_site(row["site_name"], row["site_type"]),
                           1.0 if row["standing_at"] else float(row["progress"]), state, left,
                           claims.whose(claimed, row["system_id64"], row["journal_fid"]),
                           (row["standing_at"] or row["read_at"]) if state == "complete" else None,
-                          becomes_port(_json(row["needs"]))))
+                          port, still_on(port, row["read_at"], last_read_at)))
     found.sort(key=lambda site: site.read_at, reverse=True)
     return found
 
@@ -460,16 +466,19 @@ async def load(conn: Any, account_id: uuid.UUID, galaxy_schema: Optional[str],
         conn, account_id, [*(sharing.Shared(account_id, claims.whose(claimed, row["system_id64"], None), row)
                              for row in open_ones), *others], datetime.now(timezone.utc))
 
-    def build_of(row: Mapping[str, Any], whose: Optional[str]) -> Build:
+    last_read_at = max((row["read_at"] for row in readings), default=datetime.now(timezone.utc))
+
+    def build_of(row: Mapping[str, Any], whose: Optional[str], mine: bool = True) -> Build:
         market = row["market_id"]
+        port = becomes_port(needs_of[market])
         return Build(market, row["read_at"], row["system_id64"], system_names.get(row["system_id64"]),
                      *shown_site(row["site_name"], row["site_type"]), float(row["progress"]),
                      table(needs_of[market], names, carrier, hold_size_t, per_carrier), whose, row["standing_at"],
-                     told.get(market), becomes_port(needs_of[market]))
+                     told.get(market), port, mine and still_on(port, row["read_at"], last_read_at))
 
     builds = [build_of(row, claims.whose(claimed, row["system_id64"], row["journal_fid"])) for row in open_ones]
     # The Frontier number of another member's commander stays here.
-    shared = [build_of(one.row, None) for one in others]
+    shared = [build_of(one.row, None, mine=False) for one in others]
     together = table(added_up([needs_of[build.market_id] for build in (*builds, *shared)
                                if is_counted(build, counted)]), names, carrier, hold_size_t, per_carrier)
     return Haul(hold_size_t, ship["hold_size_at"] if ship else None,
