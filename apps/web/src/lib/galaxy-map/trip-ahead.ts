@@ -22,8 +22,6 @@ export type TripOnMap = Readonly<{
     words?: string | null;
   }>[];
   places: Places;
-  /** Where it sets out from, when that is known. */
-  start: Readonly<{ x: number; y: number; z: number }> | null;
 }>;
 
 export const systemsOfPlan = ({ places, stops }: TripOnMap): MapSystem[] =>
@@ -34,9 +32,7 @@ export const systemsOfPlan = ({ places, stops }: TripOnMap): MapSystem[] =>
 
 export function planDrawing(trip: TripOnMap): MapDrawing {
   const systems = systemsOfPlan(trip);
-  const points = [...(trip.start ? [trip.start] : []), ...systems].map(
-    ({ x, y, z }) => [x, y, z] as const,
-  );
+  const points = systems.map(({ x, y, z }) => [x, y, z] as const);
   const number = (id64: string) =>
     trip.stops.findIndex((one) => one.system_id64 === id64) + 1;
   return {
@@ -81,8 +77,11 @@ export function planOnCard(trip: TripOnMap, id64: string): string | null {
   return `${trip.name}: stop ${at + 1} of ${trip.stops.length}${words ? ` · ${words}` : ''}`;
 }
 
-/** What the address calls it: "planned" for the list, "planned:" and its
+/** What the address calls them: "planned" for the list, "planned-" and its
  *  number for one. */
 export const PLANNED = 'planned';
+export const plannedHref = (id: string): string => `${PLANNED}-${id}`;
+export const isPlanned = (log: string | null): boolean =>
+  log === PLANNED || !!log?.startsWith(`${PLANNED}-`);
 export const plannedInAddress = (log: string | null): string | null =>
-  log?.startsWith(`${PLANNED}:`) ? log.slice(PLANNED.length + 1) : null;
+  log?.startsWith(`${PLANNED}-`) ? log.slice(PLANNED.length + 1) : null;

@@ -42,7 +42,10 @@
             <LongFlight ls={stop.arrival_ls} /></span
           >
           <GoodsToBuy
-            goods={(stop.goods ?? []).map((good) => ({ ...good, short: false }))}
+            goods={(stop.goods ?? []).map((good) => ({
+              ...good,
+              short: false,
+            }))}
             label={`Buy at ${stop.station ?? stop.system}`}
             first={8}
           />

@@ -1,8 +1,9 @@
 <script lang="ts">
   // "Flight log", in the Map page's panel: one day of the member's own
   // travels, its sums at the top and its stops in the order they were flown;
-  // or their named trips (./TripsLog.svelte). The route is on the map while this
-  // is open; pressing a stop looks at it there.
+  // or their named trips (./TripsLog.svelte); or the trips they are planning
+  // ($lib/features/trips-ahead). The route is on the map while this is open;
+  // pressing a stop looks at it there.
   import { figure } from '$lib/words/figures';
   import { tick } from 'svelte';
   import { resolve } from '$app/paths';
@@ -23,6 +24,8 @@
   import Select from '$lib/components/kit/Select.svelte';
   import Switch from '$lib/components/kit/Switch.svelte';
   import Term from '$lib/features/explore/Term.svelte';
+  import type { TripsAheadState } from '$lib/features/trips-ahead/trips-ahead.svelte';
+  import TripsAhead from '$lib/features/trips-ahead/TripsAhead.svelte';
   import { credits } from '$lib/features/exobiology/my-samples';
   import {
     clock,
@@ -37,6 +40,7 @@
     stopMarks,
     stopNote,
   } from '$lib/galaxy-map/flight-log';
+  import { PLANNED } from '$lib/galaxy-map/trip-ahead';
   import { stellarPresentation } from '$lib/spatial/stellar-presentation';
   import type { FlightLog } from './flight-log.svelte';
   import TripForm from './TripForm.svelte';
@@ -49,8 +53,10 @@
   let {
     log,
     trips,
+    planned,
     view,
     trip,
+    plan,
     picked,
     ongo,
     onpick,
@@ -58,13 +64,16 @@
   }: {
     log: FlightLog;
     trips: Trips;
-    view: 'days' | 'trips';
+    planned: TripsAheadState;
+    view: 'days' | 'trips' | 'planned';
     /** The number of the trip that is open. */
     trip: string | null;
+    /** The number of the planned trip that is open. */
+    plan: string | null;
     /** The system whose card is open. */
     picked: string | null;
-    /** Go to a day, a trip, "trips" for the list or "latest" for the newest
-     *  day. */
+    /** Go to a day, a trip, "trips" or "planned" for a list, or "latest" for
+     *  the newest day. */
     ongo: (log: string) => void;
     onpick: (id64: string) => void;
     /** Show all of the day's route again; not given when there is no map. */
@@ -160,6 +169,20 @@
   }
 </script>
 
+{#snippet views()}
+  <Switch
+    label="Days or trips"
+    options={[
+      { value: 'days', text: 'Days' },
+      { value: 'trips', text: 'Trips' },
+      { value: 'planned', text: 'Planned' },
+    ]}
+    value={view}
+    onchange={(next) =>
+      ongo(next === 'days' ? 'latest' : next === 'trips' ? 'trips' : PLANNED)}
+  />
+{/snippet}
+
 {#snippet retry(again: () => unknown)}
   <Key onclick={() => void again()}>Try again</Key>
 {/snippet}
@@ -170,7 +193,20 @@
   data-flight-log={log.state}
   data-flight-day={log.open}
 >
-  {#if log.state === 'signed-out'}
+  {#if view === 'planned' && log.state !== 'auth-error'}
+    <!-- Whatever the journals say: a trip can be planned without any. -->
+    {#if !['signed-out', 'checking'].includes(log.state)}{@render views()}{/if}
+    <TripsAhead
+      {planned}
+      open={plan}
+      {picked}
+      commanders={log.commanders}
+      flown={trips}
+      {ongo}
+      {onpick}
+      {onwhole}
+    />
+  {:else if log.state === 'signed-out'}
     <p>
       <a href={resolve('/account')}>Sign in</a> to see your flights, a day at a time.
     </p>
@@ -194,22 +230,13 @@
       label="Whose flights to show"
       onpick={commanderPicked}
     />
+    {@render views()}
     {#if log.state === 'empty' || !log.open}
       <p data-flight-empty>
         No flights yet. In the EDMC plugin’s settings, tick “Send my exploration
         to ED-Finder”, or upload your journals on the
         <a href={resolve('/account')}>Account page</a>.
       </p>
-    {:else}
-      <Switch
-        label="Days or trips"
-        options={[
-          { value: 'days', text: 'Days' },
-          { value: 'trips', text: 'Trips' },
-        ]}
-        value={view}
-        onchange={(next) => ongo(next === 'trips' ? 'trips' : 'latest')}
-      />
     {/if}
     {#if log.open && view === 'trips'}
       <TripsLog {trips} {log} open={trip} {ongo} {onwhole} />

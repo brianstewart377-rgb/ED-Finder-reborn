@@ -128,7 +128,7 @@ function longOrder(
 
   const nearest: number[] = [];
   const left = new Set(points.keys());
-  for (let at = many; left.size; ) {
+  for (let at = many; left.size;) {
     const from = at;
     at = [...left].reduce((a, b) => (way[from][b] < way[from][a] ? b : a));
     nearest.push(at);

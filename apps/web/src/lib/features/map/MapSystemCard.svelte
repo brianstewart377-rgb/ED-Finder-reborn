@@ -2,6 +2,7 @@
   // The small card about the system picked on the map: what it is, how far,
   // and where to go from it. It lies over the map's corner.
   import { figureTo } from '$lib/words/figures';
+  import type { Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { X } from '@lucide/svelte';
@@ -31,6 +32,7 @@
     note,
     onaround,
     onclose,
+    more,
   }: {
     system: MapSystem;
     /** The systems its distance is given from, Sol last. */
@@ -50,6 +52,8 @@
     /** Given when the stars around it are not the ones on the map. */
     onaround?: () => void;
     onclose: () => void;
+    /** Another key or two, after the ones that go somewhere. */
+    more?: Snippet;
   } = $props();
 
   const star = $derived(stellarPresentation({ type: system.star }));
@@ -168,6 +172,7 @@
         onclick={onaround}>Show the stars around it</button
       >
     {/if}
+    {@render more?.()}
   </nav>
 </section>
 
@@ -274,7 +279,7 @@
     flex-wrap: wrap;
     gap: 0.4rem;
   }
-  nav > * {
+  nav > :global(.secondary-button) {
     min-height: 2.25rem;
     margin: 0;
     padding: 0.3rem 0.7rem;

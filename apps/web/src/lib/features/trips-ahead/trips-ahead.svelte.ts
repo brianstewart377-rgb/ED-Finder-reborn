@@ -26,6 +26,8 @@ import { auth } from '$lib/auth/auth';
 /** What the first one is called, when a system is added and there is none. */
 export const FIRST_NAME = 'My trip';
 
+export const NOT_READY = 'Planned trips are not ready on this site yet.';
+
 export type Added = Readonly<{
   /** The trip it is in now, or null when it could not be added. */
   trip: TripAhead | null;
@@ -34,6 +36,31 @@ export type Added = Readonly<{
   /** Why not all, in words. */
   why: string | null;
 }>;
+
+const missingFrom = (
+  trip: TripAhead,
+  stops: readonly TripAheadStop[],
+): TripAheadStop[] => {
+  return stops.filter(
+    ({ system_id64 }) =>
+      !trip.stops.some((one) => one.system_id64 === system_id64),
+  );
+};
+
+/** With those that were not in it, as far as there is room. One that ends
+ *  somewhere goes on ending there. */
+function withMore(
+  trip: TripAhead,
+  stops: readonly TripAheadStop[],
+): TripAheadStop[] {
+  const before = trip.stops;
+  const room = missingFrom(trip, stops).slice(
+    0,
+    TRIP_STOPS_MAX - before.length,
+  );
+  const at = trip.ends_there ? before.length - 1 : before.length;
+  return [...before.slice(0, at), ...room, ...before.slice(at)];
+}
 
 function words(cause: unknown): string {
   if (cause instanceof ApiError) {
@@ -55,8 +82,10 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     session.current.loading ? null : (session.current.user?.account_id ?? null),
   );
   /** The trips with a change that the site has not taken yet. */
-  let waiting = $state.raw<ReadonlySet<string>>(new Set());
+  let waiting = $state.raw<readonly string[]>([]);
   let problem = $state<string | null>(null);
+  /** The screen has a change that the site could not be told. */
+  let unsaved = $state(false);
   const answer = createQuery(() => ({
     queryKey: queryKeys.tripsAhead(accountId ?? ''),
     queryFn: ({ signal }: { signal: AbortSignal }) => getTripsAhead(signal),
@@ -64,7 +93,7 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     staleTime: 30_000,
     retry: 0,
     // Not over a change that is still to be kept.
-    refetchOnWindowFocus: waiting.size === 0,
+    refetchOnWindowFocus: waiting.length === 0 && !unsaved,
   }));
   const signedOutSince = $derived(
     answer.error instanceof ApiError && answer.error.status === 401,
@@ -99,11 +128,29 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     }));
   }
 
-  /** Keep a trip as it is on the screen, and again while it goes on changing. */
-  async function save(account: string, id: string): Promise<void> {
-    if (waiting.has(id)) return;
-    waiting = new Set([...waiting, id]);
+  const place = (
+    account: string,
+    id: string,
+    plan: (now: TripAhead) => Partial<TripAheadPlan>,
+  ): void =>
+    put(account, (all) => ({
+      ...all,
+      trips: all.trips.map((one) =>
+        one.trip_id === id ? { ...one, ...plan(one) } : one,
+      ),
+    }));
+
+  /** Keep a trip as it is on the screen, and again while it goes on changing.
+   *  `redo` is a change that can be made to it as another device left it. */
+  async function save(
+    account: string,
+    id: string,
+    redo?: (now: TripAhead) => Partial<TripAheadPlan>,
+  ): Promise<void> {
+    if (waiting.includes(id)) return;
+    waiting = [...waiting, id];
     problem = null;
+    unsaved = false;
     try {
       // An answer already on its way is from before this change.
       await client.cancelQueries({ queryKey: queryKeys.tripsAhead(account) });
@@ -114,6 +161,11 @@ export function createTripsAhead(shown: () => boolean = () => true) {
         const now = held(account, id);
         if (!said.saved) {
           heard(account, id, said);
+          if (said.now && redo) {
+            place(account, id, redo);
+            redo = undefined;
+            continue;
+          }
           problem = said.now
             ? 'It was changed on another device meanwhile. This is how it is there.'
             : 'It was deleted on another device.';
@@ -135,8 +187,9 @@ export function createTripsAhead(shown: () => boolean = () => true) {
       }
     } catch (cause) {
       problem = words(cause);
+      unsaved = true;
     } finally {
-      waiting = new Set([...waiting].filter((one) => one !== id));
+      waiting = waiting.filter((one) => one !== id);
     }
   }
 
@@ -154,7 +207,7 @@ export function createTripsAhead(shown: () => boolean = () => true) {
         ends_there: false,
       });
       heard(account, said.now?.trip_id ?? '', said);
-      return said.now ?? null;
+      return said.now;
     } catch (cause) {
       problem = words(cause);
       return null;
@@ -183,19 +236,17 @@ export function createTripsAhead(shown: () => boolean = () => true) {
     get problem() {
       return problem;
     },
+    /** Whether trying again may help. */
+    get unsaved() {
+      return unsaved;
+    },
     retry: () => answer.refetch(),
     add,
     /** Change a trip: shown at once, kept a moment later. */
     change(id: string, plan: Partial<TripAheadPlan>): void {
       if (accountId === null) return;
-      const account = accountId;
-      put(account, (all) => ({
-        ...all,
-        trips: all.trips.map((one) =>
-          one.trip_id === id ? { ...one, ...plan } : one,
-        ),
-      }));
-      void save(account, id);
+      place(accountId, id, () => plan);
+      void save(accountId, id);
     },
     /** Try to keep it once more. */
     again(id: string): void {
@@ -217,35 +268,50 @@ export function createTripsAhead(shown: () => boolean = () => true) {
         return false;
       }
     },
-    /** Systems for the trip changed last, or for a first one. */
-    async addSystems(stops: readonly TripAheadStop[]): Promise<Added> {
-      const trip = data?.trips[0];
+    /** Systems for a trip: the one named, else the one changed last, else a
+     *  first one. */
+    async addSystems(
+      stops: readonly TripAheadStop[],
+      into: string | null = null,
+    ): Promise<Added> {
+      const none = (why: string): Added => ({ trip: null, added: 0, why });
+      if (accountId === null) return none('You are no longer signed in.');
+      const account = accountId;
+      const queryKey = queryKeys.tripsAhead(account);
+      let all: TripsAhead;
+      try {
+        all = await client.fetchQuery({
+          queryKey,
+          queryFn: ({ signal }) => getTripsAhead(signal),
+          // What is being changed here is newer than what the site has.
+          staleTime: waiting.length || unsaved ? Infinity : 30_000,
+        });
+      } catch (cause) {
+        return none(words(cause));
+      }
+      if (!all.ready) return none(NOT_READY);
+      const trip =
+        all.trips.find((one) => one.trip_id === into) ?? all.trips[0];
       if (!trip) {
         const made = await add(FIRST_NAME, stops.slice(0, TRIP_STOPS_MAX));
-        return {
-          trip: made,
-          added: made?.stops?.length ?? 0,
-          why: problem,
-        };
+        return { trip: made, added: made?.stops.length ?? 0, why: problem };
       }
-      const before = trip.stops ?? [];
-      const has = new Set(before.map((one) => one.system_id64));
-      const fresh = stops.filter((one) => !has.has(one.system_id64));
-      const room = fresh.slice(0, TRIP_STOPS_MAX - before.length);
-      if (room.length) {
-        // One that ends somewhere goes on ending there.
-        const at = trip.ends_there ? before.length - 1 : before.length;
-        this.change(trip.trip_id, {
-          stops: [...before.slice(0, at), ...room, ...before.slice(at)],
-        });
+      const id = trip.trip_id;
+      const added = withMore(trip, stops).length - trip.stops.length;
+      const wanted = missingFrom(trip, stops).length;
+      if (added) {
+        const more = (now: TripAhead) => ({ stops: withMore(now, stops) });
+        place(account, id, more);
+        await save(account, id, more);
       }
       return {
-        trip,
-        added: room.length,
+        trip: held(account, id) ?? null,
+        added,
         why:
-          room.length < fresh.length
+          problem ??
+          (added < wanted
             ? `A trip has at most ${TRIP_STOPS_MAX} systems.`
-            : null,
+            : null),
       };
     },
   };
