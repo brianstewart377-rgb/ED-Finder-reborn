@@ -171,10 +171,10 @@ def test_a_build_somebody_else_docked_at_finished_says_so_until_the_members_own_
         answers = session(database, scenario)
     finally:
         forget(database)
-    said = [answer["sites"][0]["finished_seen_at"] for answer in answers]
-    assert said == [None, None, "2025-04-11T15:00:00Z", None]
-    # The list stays the game's own: what is left is what the member last saw.
-    assert [answer["sites"][0]["state"] for answer in answers] == ["building"] * 3 + ["complete"]
+    # Haul counts it as finished from then on, with that day (haul/standing.py).
+    said = [(answer["sites"][0]["state"], answer["sites"][0]["finished_at"]) for answer in answers]
+    assert said == [("building", None), ("building", None), ("complete", "2025-04-11T15:00:00Z"),
+                    ("complete", "2025-04-12T10:00:00Z")]
 
 
 # -- how PostgreSQL goes about it ---------------------------------------------------------------
