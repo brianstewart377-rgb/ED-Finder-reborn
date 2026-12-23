@@ -9,16 +9,16 @@ import { conflicts } from '$lib/features/factions/factions';
 export const SECURITY_NOTE =
   'Under a criminal faction this figure may be turned round; it waits for a check in the game.';
 
-/** Whether a criminal faction runs the system, or may: it fights for control
- * now, or nobody lives there yet and who will run it is not known. */
+/** Whether a criminal faction runs the system, or may soon: it fights for
+ * control now. Where nobody lives yet nothing is said: every plan for a new
+ * claim would have the line, and few are bought from a criminal faction. */
 export function mayBeCriminal(factions: readonly SystemFaction[]): boolean {
   const criminals = factions
     .filter(({ government }) => governmentInGame(government) === 'Criminal')
     .map(({ name }) => name);
   const ruler = factions.find(({ controlling }) => controlling);
   return (
-    !ruler ||
-    criminals.includes(ruler.name) ||
+    (ruler !== undefined && criminals.includes(ruler.name)) ||
     conflicts(factions).some(
       ({ forControl, between }) =>
         forControl && between.some((name) => criminals.includes(name)),

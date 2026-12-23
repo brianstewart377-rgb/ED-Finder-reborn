@@ -26,11 +26,11 @@ it('is not where one only lives there', () => {
     expect(mayBeCriminal(factionsOf(name))).toBe(false);
 });
 
-it('is where one fights for control, and where nobody lives yet', () => {
+it('is where one fights for control, and not where nobody lives yet', () => {
   const war = factionsOf('HR 5295');
   // The same war, seen after the other side had taken over.
   for (const one of war)
     one.controlling = one.name === 'Constitution Party of Daii';
   expect(mayBeCriminal(war)).toBe(true);
-  expect(mayBeCriminal([])).toBe(true);
+  expect(mayBeCriminal([])).toBe(false);
 });
