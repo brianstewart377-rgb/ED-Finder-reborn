@@ -219,7 +219,7 @@ class Worker:
             return
         dropped = 1 if len(self.buffer) == self.buffer.maxlen else 0
         self.buffer.append(sighting)
-        self.metrics.accepted()
+        self.metrics.accepted(sighting.unsaid)
         self.metrics.buffer_state(len(self.buffer), dropped)
 
     # -- flushing ----------------------------------------------------------
@@ -258,7 +258,8 @@ class Worker:
                     f'{consecutive} consecutive flush failures') from exc
             return False
         self.metrics.buffer_state(len(self.buffer))
-        self.metrics.flush_success(result.inserted, result.unchanged, result.stale)
+        self.metrics.flush_success(result.inserted, result.unchanged, result.stale,
+                                   result.incomplete, result.economies_not_taken)
         log.debug('flushed %d sightings: %s', len(batch), result)
         return True
 

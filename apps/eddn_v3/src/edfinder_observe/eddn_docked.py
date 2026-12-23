@@ -5,7 +5,15 @@ Pure functions, no I/O. Every outcome other than a sighting is a bounded
 
 * ``Filtered`` -- a well-formed message we do not want (other schema, other
   event, fleet carrier, Legacy galaxy);
-* ``SightingRejected`` -- a message that failed validation.
+* ``SightingRejected`` -- a message that failed validation: it does not say,
+  in a form that can be trusted, which station it was, what kind, or when.
+
+Everything else is lost one field at a time. The economies, services or pads
+that a message does not give, or gives in an odd form, are ``unsaid``, and the
+rest of the docking is kept; an odd distance, system name or header value is
+left empty. Until 23 December 2026 one odd value refused the whole docking, and
+the economies were odd for two dockings in five: any share over 1, which half
+the stations players dock at have.
 
 Privacy: the EDDN header is reduced to an explicit allowlist the moment a
 frame is decoded. ``uploaderID`` is never looked up, copied, stored or logged,
@@ -16,10 +24,21 @@ from __future__ import annotations
 import json
 import re
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 
-from .sightings import SightingRejected, StationSighting, build_sighting
+from .sightings import (
+    MAX_DISTANCE_LS,
+    MAX_TEXT,
+    MAX_TYPE_TEXT,
+    SPARE_FIELDS,
+    SightingRejected,
+    StationSighting,
+    build_sighting,
+    read_economies,
+    read_landing_pads,
+    read_services,
+)
 
 JOURNAL_SCHEMA = 'https://eddn.edcd.io/schemas/journal/1'
 DOCKED_EVENT = 'Docked'
@@ -34,10 +53,6 @@ _CARRIER_TYPES = frozenset({'fleetcarrier', 'drakeclasscarrier', 'squadroncarrie
 
 _ECONOMY_TOKEN = re.compile(r'^\$economy_(?P<name>[^;]{1,120});$')
 _LIVE_GAME_VERSION = re.compile(r'^(?P<major>\d{1,3})\.\d')
-
-
-# Docked fields that feed the state hash and must therefore be present.
-_STATE_KEYS = ('StationType', 'StationEconomies', 'StationServices', 'LandingPads')
 
 
 class Filtered(Exception):
@@ -145,6 +160,43 @@ def economy_name(token: object) -> object:
     return token
 
 
+def _economies(raw: object) -> list[tuple[object, object]]:
+    if not isinstance(raw, list) or not all(isinstance(item, dict) for item in raw):
+        raise SightingRejected('invalid_economies')
+    return [(economy_name(item.get('Name')), item.get('Proportion')) for item in raw]
+
+
+def _services(raw: object) -> list[object]:
+    if not isinstance(raw, list):
+        raise SightingRejected('invalid_services')
+    return raw
+
+
+def _can_be_read(read: Callable[[object], object], raw: object) -> bool:
+    try:
+        read(raw)
+    except SightingRejected:
+        return False
+    return True
+
+
+def _text_or_none(value: object, limit: int = MAX_TEXT) -> str | None:
+    """Text worth keeping beside a docking, or None: never a reason to refuse it."""
+    if not isinstance(value, str) or len(value.strip()) > limit:
+        return None
+    text = value.strip()
+    if any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF for ch in text):
+        return None
+    return text or None
+
+
+def _distance_or_none(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    # A comparison with NaN is false, so that is None as well.
+    return float(value) if 0.0 <= value <= MAX_DISTANCE_LS else None
+
+
 def normalise_docked(
     frame: Mapping[str, object],
     *,
@@ -172,46 +224,41 @@ def normalise_docked(
         header, message, received_at=received_at, max_event_age=max_event_age,
         max_clock_skew=max_clock_skew)
 
-    # Every hashed state field must be present. A missing list is unknown, not
-    # empty: treating it as empty would record a spurious removal and then a
-    # spurious restoration. Present-but-empty lists are real state.
-    if any(message.get(key) is None for key in _STATE_KEYS):
-        raise SightingRejected('incomplete_state')
-    # A blank StationType is unknown too; it must not canonicalise to None and
-    # be recorded as a real removal of a previously known type.
+    # A type that is missing or blank is unknown: it could be a carrier's, and
+    # must not be recorded as the removal of a known type.
     station_type = message.get('StationType')
-    if isinstance(station_type, str) and not station_type.strip():
+    if station_type is None or isinstance(station_type, str) and not station_type.strip():
         raise SightingRejected('incomplete_state')
 
-    raw_economies = message.get('StationEconomies')
-    if not isinstance(raw_economies, list):
-        raise SightingRejected('invalid_economies')
-    economies = []
-    for item in raw_economies:
-        if not isinstance(item, dict):
-            raise SightingRejected('invalid_economies')
-        economies.append((economy_name(item.get('Name')), item.get('Proportion')))
-
-    services = message.get('StationServices')
-    if not isinstance(services, list):
-        raise SightingRejected('invalid_services')
+    # What is missing is unknown, not empty: treating it as empty would record a
+    # spurious removal and then a spurious restoration. Present-but-empty lists
+    # are real state.
+    raw = {'economies': message.get('StationEconomies'), 'services': message.get('StationServices'),
+           'landing_pads': message.get('LandingPads')}
+    unsaid = [field for field, read in (
+        ('economies', lambda value: read_economies(_economies(value))),
+        ('services', lambda value: read_services(_services(value))),
+        ('landing_pads', read_landing_pads)) if not _can_be_read(read, raw[field])]
+    if len(unsaid) == len(SPARE_FIELDS):
+        raise SightingRejected('incomplete_state')
 
     return build_sighting(
         source='eddn',
         market_id=message.get('MarketID'),
         system_id64=message.get('SystemAddress'),
-        system_name=message.get('StarSystem'),
+        system_name=_text_or_none(message.get('StarSystem')),
         station_name=message.get('StationName'),
         station_type=message.get('StationType'),
-        economies=economies,
-        services=services,
-        landing_pads=message.get('LandingPads'),
-        distance_ls=message.get('DistFromStarLS'),
+        economies=() if 'economies' in unsaid else _economies(raw['economies']),
+        services=() if 'services' in unsaid else _services(raw['services']),
+        landing_pads=None if 'landing_pads' in unsaid else raw['landing_pads'],
+        distance_ls=_distance_or_none(message.get('DistFromStarLS')),
         source_record_ts=event_ts,
         observed_at=received_at,
         gateway_ts=gateway_ts,
-        software_name=header.get('softwareName'),
-        software_version=header.get('softwareVersion'),
-        game_version=game_version,
-        game_build=header.get('gamebuild'),
+        software_name=_text_or_none(header.get('softwareName')),
+        software_version=_text_or_none(header.get('softwareVersion')),
+        game_version=_text_or_none(game_version, MAX_TYPE_TEXT),
+        game_build=_text_or_none(header.get('gamebuild'), MAX_TYPE_TEXT),
+        unsaid=unsaid,
     )

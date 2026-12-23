@@ -134,17 +134,36 @@ def test_missing_informational_fields_are_allowed_and_empty_lists_are_real_state
     assert s.distance_ls is None and s.system_name is None
 
 
-@pytest.mark.parametrize('key', ['StationType', 'StationEconomies', 'StationServices', 'LandingPads'])
-@pytest.mark.parametrize('how', ['missing', 'null'])
-def test_frames_missing_a_hashed_state_field_are_rejected_not_treated_as_empty(key, how):
+def without(*keys, how='missing') -> dict:
     frame = docked_frame()
-    if how == 'missing':
-        del frame['message'][key]
-    else:
-        frame['message'][key] = None
-    with pytest.raises(SightingRejected) as exc:
-        normalise(frame)
-    assert exc.value.reason == 'incomplete_state'
+    for key in keys:
+        if how == 'missing':
+            del frame['message'][key]
+        else:
+            frame['message'][key] = None
+    return frame
+
+
+# Each state field a docking can be kept without: its name in the message, and here.
+SPARE = {'StationEconomies': 'economies', 'StationServices': 'services', 'LandingPads': 'landing_pads'}
+
+
+@pytest.mark.parametrize('key', SPARE)
+@pytest.mark.parametrize('how', ['missing', 'null'])
+def test_a_missing_state_field_is_unsaid_not_empty_and_the_rest_is_kept(key, how):
+    s, whole = normalise(without(key, how=how)), normalise(docked_frame())
+    assert s.unsaid == {SPARE[key]} and whole.unsaid == frozenset()
+    for field in SPARE.values():
+        assert getattr(s, field) == (getattr(whole, field) if field != SPARE[key] else
+                                     None if field == 'landing_pads' else ())
+
+
+@pytest.mark.parametrize('how', ['missing', 'null'])
+def test_a_docking_that_says_nothing_of_the_station_or_not_its_type_is_refused(how):
+    for keys in (('StationType',), tuple(SPARE)):
+        with pytest.raises(SightingRejected) as exc:
+            normalise(without(*keys, how=how))
+        assert exc.value.reason == 'incomplete_state'
 
 
 @pytest.mark.parametrize('blank', ['', '   ', '\t'])
@@ -159,17 +178,32 @@ def test_blank_station_type_is_rejected_and_counted_not_recorded_as_a_removal(bl
     assert written == [] and not worker.buffer
     assert worker.metrics.rejected_total['incomplete_state'] == 1
     assert 'edfinder_eddn_v3_messages_rejected_total{reason="incomplete_state"} 1' in worker.metrics.render()
+    assert worker.metrics.stations() == 'stations: 0 dockings read and 1 refused since the start.'
+
+
+def test_what_was_lost_is_counted_and_the_health_page_says_how_the_stations_are():
+    worker = _worker(writer=lambda b: WriteResult(len(b), 0, 0, incomplete=2, economies_not_taken=1))
+    for frame in (docked_frame(), without('LandingPads'), without('StationType')):
+        worker.handle(compress(frame))
+    assert worker.metrics.fields_unsaid_total == {'economies': 0, 'services': 0, 'landing_pads': 1}
+    worker.drain()
+    told = worker.metrics.render()
+    assert 'edfinder_eddn_v3_fields_unsaid_total{field="landing_pads"} 1' in told
+    assert 'edfinder_eddn_v3_economies_not_taken_total 1' in told
+    assert 'edfinder_eddn_v3_rows_incomplete_total 2' in told
+    said = worker.metrics.stations()
+    assert said == ('stations: 2 dockings read and 1 refused since the start. '
+                    'Shares over 100% are left out: waiting for migration 052.')
+    # Once a batch has gone in whole, it no longer waits.
+    worker.metrics.flush_success(1, 0, 0)
+    assert 'waiting' not in worker.metrics.stations()
 
 
 @pytest.mark.parametrize(('mutate', 'reason'), [
     (lambda f: f['message'].update({'StationName': 'Port \ud800'}), 'invalid_station_name'),
-    (lambda f: f['message'].update({'StarSystem': '\udfff'}), 'invalid_system_name'),
-    (lambda f: f['message'].update({'StationServices': ['dock', '\ud83d']}), 'invalid_services'),
-    (lambda f: f['message'].update({'StationEconomies': [{'Name': '\ud800', 'Proportion': 1.0}]}),
-     'invalid_economies'),
-    (lambda f: f['header'].update({'softwareName': 'EDMC \udc00'}), 'invalid_header'),
+    (lambda f: f['message'].update({'StationType': 'Orbis \ud800'}), 'invalid_station_type'),
 ])
-def test_lone_surrogates_are_rejected_during_normalisation(mutate, reason):
+def test_lone_surrogates_in_what_names_the_station_are_rejected(mutate, reason):
     frame = docked_frame()
     mutate(frame)
     # Through the real wire path: json.dumps escapes the surrogate, json.loads restores it.
@@ -177,6 +211,52 @@ def test_lone_surrogates_are_rejected_during_normalisation(mutate, reason):
     with pytest.raises(SightingRejected) as exc:
         normalise(decoded)
     assert exc.value.reason == reason
+
+
+@pytest.mark.parametrize(('where', 'odd', 'lost'), [
+    ('message', {'StationEconomies': [{'Name': '\ud800', 'Proportion': 1.0}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': f'E{i}', 'Proportion': 0.1} for i in range(17)]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': 'A', 'Proportion': 100.01}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': 'A', 'Proportion': -0.1}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': 'A', 'Proportion': math.nan}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': 'A', 'Proportion': math.inf}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': 'A', 'Proportion': '0.5'}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Name': 'A', 'Proportion': True}]}, 'economies'),
+    ('message', {'StationEconomies': [{'Proportion': 0.5}]}, 'economies'),
+    ('message', {'StationEconomies': ['Refinery']}, 'economies'),
+    ('message', {'StationEconomies': {'A': 1}}, 'economies'),
+    ('message', {'StationServices': ['dock', '\ud83d']}, 'services'),
+    ('message', {'StationServices': [f's{i}' for i in range(129)]}, 'services'),
+    ('message', {'StationServices': ['x' * 129]}, 'services'),
+    ('message', {'StationServices': [None]}, 'services'),
+    ('message', {'StationServices': 'dock'}, 'services'),
+    ('message', {'LandingPads': {'Small': 256, 'Medium': 1, 'Large': 1}}, 'landing_pads'),
+    ('message', {'LandingPads': {'Huge': 1}}, 'landing_pads'),
+    ('message', {'LandingPads': {'Small': 1.5, 'Medium': 1, 'Large': 1}}, 'landing_pads'),
+    ('message', {'LandingPads': {}}, 'landing_pads'),
+    ('message', {'LandingPads': {'Small': 4, 'Medium': 8}}, 'landing_pads'),
+    ('message', {'DistFromStarLS': -1}, 'distance_ls'),
+    ('message', {'DistFromStarLS': math.inf}, 'distance_ls'),
+    ('message', {'DistFromStarLS': math.nan}, 'distance_ls'),
+    ('message', {'DistFromStarLS': 'far'}, 'distance_ls'),
+    ('message', {'StarSystem': '\udfff'}, 'system_name'),
+    ('message', {'StarSystem': 'x' * 129}, 'system_name'),
+    ('header', {'softwareName': 'EDMC \udc00'}, 'software_name'),
+    ('header', {'softwareVersion': 5}, 'software_version'),
+    ('header', {'gamebuild': 'r' * 65}, 'game_build'),
+])
+def test_one_odd_value_costs_a_docking_that_one_field_and_nothing_else(where, odd, lost):
+    """Until 23 December 2026 any of these refused the whole docking."""
+    frame = docked_frame()
+    frame[where].update(odd)
+    s = normalise(decode_frame(compress(frame), max_bytes=262_144))
+    whole = normalise(docked_frame())
+    for field in ('economies', 'services', 'landing_pads', 'distance_ls', 'system_name', 'software_name',
+                  'software_version', 'game_build', 'market_id', 'station_name', 'station_type'):
+        if field != lost:
+            assert getattr(s, field) == getattr(whole, field), field
+    assert not getattr(s, lost)
+    assert s.unsaid == ({lost} if lost in SPARE.values() else frozenset())
 
 
 def test_future_source_times_are_rejected_for_every_source():
@@ -233,29 +313,6 @@ def test_capi_live_game_version_is_accepted():
     (lambda m: m.update({'StationName': 'x' * 129}), 'invalid_station_name'),
     (lambda m: m.update({'StationName': 'tab\tname'}), 'invalid_station_name'),
     (lambda m: m.update({'StationType': 'x' * 65}), 'invalid_station_type'),
-    (lambda m: m.update({'StationEconomies': [{'Name': f'E{i}', 'Proportion': 0.1}
-                                              for i in range(9)]}), 'invalid_economies'),
-    (lambda m: m.update({'StationEconomies': [{'Name': 'A', 'Proportion': 1.5}]}),
-     'invalid_economies'),
-    (lambda m: m.update({'StationEconomies': [{'Name': 'A', 'Proportion': -0.1}]}),
-     'invalid_economies'),
-    (lambda m: m.update({'StationEconomies': [{'Name': 'A', 'Proportion': math.nan}]}),
-     'invalid_economies'),
-    (lambda m: m.update({'StationEconomies': [{'Name': 'A', 'Proportion': '0.5'}]}),
-     'invalid_economies'),
-    (lambda m: m.update({'StationEconomies': [{'Name': 'A', 'Proportion': 0.5},
-                                              {'Name': 'A', 'Proportion': 0.5}]}),
-     'invalid_economies'),
-    (lambda m: m.update({'StationEconomies': {'A': 1}}), 'invalid_economies'),
-    (lambda m: m.update({'StationServices': [f's{i}' for i in range(129)]}), 'invalid_services'),
-    (lambda m: m.update({'StationServices': ['x' * 129]}), 'invalid_services'),
-    (lambda m: m.update({'StationServices': [None]}), 'invalid_services'),
-    (lambda m: m.update({'StationServices': 'dock'}), 'invalid_services'),
-    (lambda m: m.update({'LandingPads': {'Small': 256}}), 'invalid_landing_pads'),
-    (lambda m: m.update({'LandingPads': {'Huge': 1}}), 'invalid_landing_pads'),
-    (lambda m: m.update({'LandingPads': {'Small': 1.5}}), 'invalid_landing_pads'),
-    (lambda m: m.update({'DistFromStarLS': -1}), 'invalid_distance'),
-    (lambda m: m.update({'DistFromStarLS': math.inf}), 'invalid_distance'),
     (lambda m: m.update({'timestamp': '2026-10-19T12:00:00Z'}), 'invalid_timestamp'),
     (lambda m: m.update({'timestamp': '2026-10-21T12:30:00Z'}), 'invalid_timestamp'),
     (lambda m: m.update({'timestamp': '2026-10-21T12:00:00'}), 'invalid_timestamp'),
@@ -363,16 +420,53 @@ def test_negative_zero_proportion_hashes_like_zero():
                           {'Name': '$economy_Refinery;', 'Proportion': 0.0}])))
 
 
-@pytest.mark.parametrize('pads', [
-    {}, {'Small': 4}, {'Small': 4, 'Medium': 8}, {'Medium': 8, 'Large': 2},
-])
-def test_partial_landing_pad_snapshot_is_rejected_and_counted(pads):
-    with pytest.raises(SightingRejected) as exc:
-        normalise(docked_frame(LandingPads=pads))
-    assert exc.value.reason == 'incomplete_state'
-    worker = _worker(writer=lambda b: WriteResult(len(b), 0, 0))
-    worker.handle(compress(docked_frame(LandingPads=pads)))
-    assert not worker.buffer and worker.metrics.rejected_total['incomplete_state'] == 1
+def test_a_source_that_builds_a_sighting_itself_is_still_held_to_each_field():
+    for odd, reason in (({'economies': [('A', 101)]}, 'invalid_economies'), ({'services': [None]}, 'invalid_services'),
+                        ({'landing_pads': {'Small': 4}}, 'incomplete_state'), ({'distance_ls': -1}, 'invalid_distance')):
+        with pytest.raises(SightingRejected, match=reason):
+            _sighting(**odd)
+    with pytest.raises(ValueError):
+        _sighting(unsaid=['station_type'])
+
+
+# -- real dockings the listener refused until 23 December 2026 -------------
+
+REAL = {line['why']: line for line in map(json.loads, (
+    ROOT / 'tests/fixtures/eddn_dockings/dockings.jsonl').read_text(encoding='utf-8').splitlines())}
+
+
+def real(why: str):
+    frame = REAL[why]
+    return normalise_docked(frame, received_at=eddn_docked.parse_timestamp(frame['header']['gatewayTimestamp']),
+                            **WINDOW)
+
+
+@pytest.mark.parametrize('why', REAL)
+def test_real_dockings_are_kept_with_every_share_as_the_game_wrote_it(why):
+    message, s = REAL[why]['message'], real(why)
+    wrote = sorted((e['Name'][len('$economy_'):-1], float(e['Proportion']))
+                   for e in message.get('StationEconomies', []))
+    assert [(e.name, e.proportion) for e in s.economies] == wrote
+    assert s.services == tuple(sorted(set(message['StationServices'])))
+    pads = message.get('LandingPads')
+    assert s.landing_pads == (pads and tuple(sorted((size.lower(), count) for size, count in pads.items())))
+    assert s.unsaid == {'no_pads': {'landing_pads'}, 'no_economies': {'economies'}}.get(why, frozenset())
+
+
+def test_what_the_real_dockings_are():
+    top = {why: max((e.proportion for e in real(why).economies), default=None) for why in REAL}
+    assert top['over_one_in_orbit'] == 3.75 and top['over_one_on_the_ground'] == 1.2
+    # 999% is the most the game writes: seen for four economies, and nothing above it.
+    assert top['largest_share'] == 9.99
+    assert len(real('nine_economies').economies) == 9
+    assert [(e.name, e.proportion) for e in real('named_twice_level').economies] == [('Agri', 1.0)] * 2
+    assert [e.proportion for e in real('named_twice_parts').economies] == [0.2, 0.8]
+
+
+def test_the_states_kept_before_hash_as_they_did():
+    """Or every station would get a new row for no change."""
+    assert state_sha256(normalise(docked_frame())).hex() == (
+        'ebf693854e4d1908083460254a1153eb20574ca7dfe021d70b34cdc3838db71d')
 
 
 def test_source_specific_fields_are_enforced():
@@ -985,6 +1079,9 @@ def test_metrics_http_endpoints():
         assert 'edfinder_eddn_v3_consecutive_flush_failures 0' in body
         with urllib.request.urlopen(f'http://127.0.0.1:{port}/healthz', timeout=5) as response:
             assert response.status == 200
+            lines = response.read().decode().splitlines()
+        # deploy/eddn_check.py finds the line about planets by how it starts.
+        assert [line.split(':')[0] for line in lines] == ['ok', 'planets', 'stations']
         metrics.flush_failure(10)
         with pytest.raises(urllib.error.HTTPError) as exc:
             urllib.request.urlopen(f'http://127.0.0.1:{port}/healthz', timeout=5)
