@@ -21,7 +21,7 @@ function port(view: 'now' | 'after_plan', siteId: string) {
   return answer.economies[view].find((entry) => entry.site_id === siteId)!;
 }
 
-// Messages are the engine's own (apps/api/src/cpe/economy.py).
+// Messages are the engine's own (apps/api/src/edfinder_api/cpe/economy.py).
 function note(
   code: string,
   message: string,

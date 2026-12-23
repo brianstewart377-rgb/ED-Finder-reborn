@@ -33,6 +33,31 @@ ignore = ["E701", "E702"]
 # fixtures are shared, not a mistake.
 "tests/test_*.py" = ["F811"]
 
+# The type checker, for the API and the nightly work: python -m ty check
+# It is here for the mistakes that otherwise wait for the one test, or the one
+# member, that comes by: a name, an import or an attribute that is not there, an
+# argument that is missing or unknown. The rules switched off are the ones about
+# exact types. They had 300 remarks when it came in (23 December 2026), nearly
+# all of them about values the code knows to be there.
+[tool.ty.src]
+include = ["apps/api/src", "apps/importer/src/spansh_delta", "shared_contracts"]
+
+[tool.ty.environment]
+python-version = "3.14"
+extra-paths = ["apps/api/src", "apps/importer/src", "."]
+
+[tool.ty.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+invalid-explicit-return = "ignore"
+invalid-type-form = "ignore"
+missing-union-attribute = "ignore"
+no-matching-overload = "ignore"
+not-iterable = "ignore"
+not-subscriptable = "ignore"
+unsupported-operator = "ignore"
+deprecated = "ignore"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

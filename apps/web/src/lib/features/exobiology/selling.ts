@@ -1,5 +1,5 @@
 // Where to sell what a member carries, in words. The places come from the site
-// (apps/api/src/exobiology/to_sell.py); nothing is worked out again here.
+// (apps/api/src/edfinder_api/exobiology/to_sell.py); nothing is worked out again here.
 import type {
   ExobiologyHolding,
   ExobiologySellingPlaces,

@@ -92,7 +92,7 @@ checksums and extraction details are in the folder's `README.md`.
 
 ## CRE rulebook
 
-`apps/api/src/cpe/data/rulebook.json` is the repository owner's colonisation
+`apps/api/src/edfinder_api/cpe/data/rulebook.json` is the repository owner's colonisation
 rulebook, copied from the Colonisation Research Engine release
 `cre-knowledge-v0.5.0`. On 22 November 2026 one rule condition was added here
 by the owner's decision, and its release tag became
@@ -114,7 +114,7 @@ its entry in `assets/PROVENANCE.json`.
 
 ## The guide's table of economy compatibilities, on Find's cards
 
-`apps/api/src/find_card.py` holds, as data, the "Summary table of
+`apps/api/src/edfinder_api/find_card.py` holds, as data, the "Summary table of
 compatibilities" from page 72 of the **Elite Dangerous Colonization Mega Guide**
 version 2.3.0 (CMDR Mechan and contributing CMDRs,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); see the section
@@ -277,13 +277,13 @@ as stated in EDDI's `LICENSE.md`. Copyright EDDI's contributors.
 
 ## EDDI's prices of species, and its sum for scans
 
-`apps/api/src/exobiology/species_prices.json`, what each species pays, was made from
+`apps/api/src/edfinder_api/exobiology/species_prices.json`, what each species pays, was made from
 EDDI's `DataDefinitions/OrganicSpecies.cs` and
 `DataDefinitions/Properties/OrganicSpecies.resx`, and the figures in
-`apps/api/src/exobiology/scan_values.json`, roughly what a scan pays, from its
+`apps/api/src/edfinder_api/exobiology/scan_values.json`, roughly what a scan pays, from its
 `DataDefinitions/Body.cs`, all at commit
 `1b927c6d9e15120749ce0347483c5e3c74f480a5`. The sum in
-`apps/api/src/exobiology/my_samples.py` follows the one there. EDDI gives the credit
+`apps/api/src/edfinder_api/exobiology/my_samples.py` follows the one there. EDDI gives the credit
 for it to MattG's thread on Frontier's forum.
 
 License: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0),
@@ -340,11 +340,11 @@ Three things in ED-Finder are made from **Colonization Construction v3**, a
 spreadsheet by DaftMav, released through the Frontier Forums
 ([the post for version 3.4](https://forums.frontier.co.uk/threads/v3-of-the-colonization-construction-spreadsheet-is-now-available.635762/post-10831804)):
 
-- `apps/api/src/domain/facility_catalogue_v1.json`, Plan's catalogue of
+- `apps/api/src/edfinder_api/domain/facility_catalogue_v1.json`, Plan's catalogue of
   facilities, from the sheet's Stats tab;
 - the layout names in `apps/web/src/lib/features/plan/raven-import.ts`, from
   its Lists tab;
-- `apps/api/src/cpe/data/cargo.json`, what each facility takes to build, from
+- `apps/api/src/edfinder_api/cpe/data/cargo.json`, what each facility takes to build, from
   the Commodities tab of version 3.4, read on 8 December 2026.
 
 The sheet states no licence. Its data is used with the author's permission,
@@ -354,7 +354,7 @@ are held within ED-Finder's Frontier noncommercial fan-project posture.
 
 ## Spansh's station search
 
-`apps/api/src/cpe/data/goods.json`, which economy each building good comes with,
+`apps/api/src/edfinder_api/cpe/data/goods.json`, which economy each building good comes with,
 is counted from the public station search of [Spansh](https://spansh.co.uk), read
 on 22 December 2026 (`docs/development/what-ports-sell.md`). Only the counts are
 kept, and `tests/fixtures/ports_and_goods/ports.json` has the figures of fifty of
@@ -363,7 +363,7 @@ those ports, with no name of any.
 ## Elite Dangerous region map
 
 Which of the galaxy's 42 regions a system is in
-(`apps/api/src/exobiology/regions.json`, read by `regions.py` beside it) is the
+(`apps/api/src/edfinder_api/exobiology/regions.json`, read by `regions.py` beside it) is the
 table of
 [klightspeed/EliteDangerousRegionMap](https://github.com/klightspeed/EliteDangerousRegionMap)
 at commit `6c1191a58e1e593966f44f16235ab39d1ad24d84` (`RegionMapData.json`),

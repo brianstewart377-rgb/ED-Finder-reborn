@@ -1,5 +1,5 @@
 // What a port sells, of the 55 goods construction sites ask for: the words and
-// the sorting. What is sold is Plan's own answer (apps/api/src/cpe/goods.py);
+// the sorting. What is sold is Plan's own answer (apps/api/src/edfinder_api/cpe/goods.py);
 // nothing here works that out.
 import type {
   EconomyV1,

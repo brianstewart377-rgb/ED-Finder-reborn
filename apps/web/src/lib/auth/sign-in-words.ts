@@ -1,6 +1,6 @@
 // What the sign-in page says, for each thing that can have stopped a sign-in.
 // The API sends the browser there with one of these short words
-// (apps/api/src/sign_in_page.py); a test keeps the two lists the same.
+// (apps/api/src/edfinder_api/sign_in_page.py); a test keeps the two lists the same.
 
 export interface SignInWords {
   title: string;

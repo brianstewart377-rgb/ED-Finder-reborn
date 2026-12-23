@@ -1040,7 +1040,7 @@ show a numerical indicator of how many ground slots the body has" and
   colour, and the kind is written under the planet's name.
 - **Ground slots.** The game publishes no slot counts. The owner: "We use an
   algorithm to predict surface slots". That is the builder's rule
-  (`validated-slot-v1`, `apps/api/src/ingest/slot_prediction.py`); the page
+  (`validated-slot-v1`, `apps/api/src/edfinder_api/ingest/slot_prediction.py`); the page
   reads its answer from `GET /api/v1/plan/systems/<id>/bodies`. The owner
   recalls it as about 99.6 % accurate; neither repo records a figure, and
   the code's own note reads "only 2 true mismatches" against its evidence.
@@ -1140,7 +1140,7 @@ show a numerical indicator of how many ground slots the body has" and
 EDDN is a live feed. What the new repo holds:
 
 - The nightly jobs on the Pi take Spansh's files, not EDDN.
-- A listener built into the API (`apps/api/src/ingest/eddn_client.py`) takes
+- A listener built into the API (`apps/api/src/edfinder_api/ingest/eddn_client.py`) takes
   body scans from EDDN. The Pi's `deploy/compose.yml` switches it off: no
   background writer starts with the API until it is wanted.
 - The old listener that took everything (`apps/eddn`) is not in this repo.
@@ -1177,10 +1177,10 @@ EDDN.
 "do we have any plans on what to do with anything in CPE or CRE?" What this
 repo holds, and what is on record:
 
-- CRE here is one pinned file, `apps/api/src/cpe/data/rulebook.json`:
+- CRE here is one pinned file, `apps/api/src/edfinder_api/cpe/data/rulebook.json`:
   version 0.5.0, 29 rules, each with its sources. Scoring and the builder
   read it.
-- CPE here is the builder's rules engine, `apps/api/src/cpe` (about 1,000
+- CPE here is the builder's rules engine, `apps/api/src/edfinder_api/cpe` (about 1,000
   lines), behind the Plan page.
 - The plan of 8 November keeps both as they are; none of its phases changes
   them. Decided on 21 October: the rulebook changes only when the owner
@@ -1451,7 +1451,7 @@ Radeon RX 6800 XT, in Chrome, drawing with WebGPU, against the server:
   class of every system in the box (55,775 in one box near Sol) and only
   then cut to the 5,001 it returns. Timed by itself on the Pi: 4.5 s. With
   the cut first: 1.3 s, and the same rows. Both star queries now cut first:
-  the close-up boxes and the wide-view sample (`apps/api/src/routers/map.py`,
+  the close-up boxes and the wide-view sample (`apps/api/src/edfinder_api/routers/map.py`,
   `tests/test_map_star_queries.py`). No change to the database.
   Still open: stopping a query when the page has dropped the request.
 - (13 Nov) After that change, recorded again on the Pi: no star box went

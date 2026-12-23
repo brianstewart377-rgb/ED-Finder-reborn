@@ -39,7 +39,7 @@ try:
     import edfinder_api.find_status as _find_status
     _STATUS_AVAILABLE = True
 except ImportError:
-    _find_status = None  # type: ignore
+    _find_status = None
     _STATUS_AVAILABLE = False
 
 

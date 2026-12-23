@@ -4,7 +4,7 @@
 //
 // So every request says whose page it comes from (client.ts), and the site
 // refuses one that comes from another member's page than the one signed in
-// (apps/api/src/auth.py). The tab then asks who is signed in now.
+// (apps/api/src/edfinder_api/auth.py). The tab then asks who is signed in now.
 
 /** The header both ways: whose page asks, and that somebody else is signed in. */
 export const SHOWN_FOR = 'X-Signed-In-As';

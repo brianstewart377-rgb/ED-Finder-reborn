@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOLVER = ROOT / "apps" / "api" / "src" / "layout_solver"
+SOLVER = ROOT / "apps" / "api" / "src" / "edfinder_api" / "layout_solver"
 # The one file that knows HiGHS.
 HIGHS_FILE = "highs.py"
 

@@ -12,7 +12,7 @@ export type Point = Readonly<{ x: number; y: number; z: number }>;
 export type Leg = Readonly<{ jumps: number; ly: number }>;
 
 /** The way between two systems: the fewest jumps, in a straight line, as the
- * site counts them (apps/api/src/exobiology/ranking.py). */
+ * site counts them (apps/api/src/edfinder_api/exobiology/ranking.py). */
 export function leg(from: Point, to: Point, rangeLy: number): Leg {
   const ly = Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
   return { jumps: ly > 0 ? Math.ceil(ly / rangeLy - 1e-9) : 0, ly };

@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanBodiesV1, PlanFacilityV1 } from '$lib/api';
 import { parseId64 } from '$lib/domain/id64';
-import catalogue from '../../../../../api/src/domain/facility_catalogue_v1.json';
+import catalogue from '../../../../../api/src/edfinder_api/domain/facility_catalogue_v1.json';
 import real from './__fixtures__/plan-propose-real.json';
 import ravenReal from './__fixtures__/raven-system-real.json';
 import seen from './__fixtures__/raven-build-types-seen.json';

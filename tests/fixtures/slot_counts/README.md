@@ -31,4 +31,4 @@ and more for 29, where the sheet lists only part of the system (under half of
 it in 23). It never holds fewer.
 
 `tests/test_find_room.py` checks the orbital-slot range on Find's card
-(`apps/api/src/find_room.py`) against the 341.
+(`apps/api/src/edfinder_api/find_room.py`) against the 341.

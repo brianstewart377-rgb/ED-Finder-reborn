@@ -9,7 +9,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CPE = ROOT / 'apps' / 'api' / 'src' / 'cpe'
+CPE = ROOT / 'apps' / 'api' / 'src' / 'edfinder_api' / 'cpe'
 ALLOWED_MODULES = {'edfinder_api.domain.facilities', 'edfinder_api.mechanics.cp_rules'}
 FORBIDDEN_TEXT = ('asyncpg', 'fastapi', 'optimiser', 'simulation', 'routers')
 

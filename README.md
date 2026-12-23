@@ -421,7 +421,7 @@ are still written and Find says that the switch is not ready. Without migration
 `054` it does neither and says so.
 
 The API reads the table for `POST /api/find/economy`
-(`apps/api/src/find_economy.py`; build step 5): the systems within a distance
+(`apps/api/src/edfinder_api/find_economy.py`; build step 5): the systems within a distance
 of a point (250 ly at most), in order for one economy (strongest or purest)
 or for a pair. It takes the systems of the cells the sphere touches that pass
 the body-count filters (the counts are on the facts row), sorts them, then
@@ -443,7 +443,7 @@ With `"claimable": true` it lists only what can be claimed now: near a point as
 one more rule for each system (a seller within 15 ly, no signals that the game
 refuses), across the band from the second set of lists. The answer says when
 that was worked out (`claimable.worked_out_at`). What has been taken since is
-left out too: the live feed says so at once (`apps/api/src/feed_news.py`).
+left out too: the live feed says so at once (`apps/api/src/edfinder_api/feed_news.py`).
 
 One rule for changes here, learnt on 25 November 2026 (the story is in
 `docs/pi-move.md`, under migration `033`): nothing is done to millions of rows
@@ -453,7 +453,7 @@ name, and the nightly fill writes the rows again in its small steps.
 ## Plan proposes builds: the layout solver
 
 You say what market each port should have, and Plan proposes which
-facilities to build on which body (`apps/api/src/layout_solver`; where it
+facilities to build on which body (`apps/api/src/edfinder_api/layout_solver`; where it
 stands is in [`docs/roadmap.md`](docs/roadmap.md)). It gives a range of
 layouts, from the cheapest that gives every port its market to the
 strongest, and Plan's own check confirms every one before it is given. A
@@ -461,7 +461,7 @@ layout that saves under 1% of the cargo of the next stronger one is left out
 as no real choice, and the answer says how many were.
 
 This is the one thing the site works out when it is asked, so it is fenced
-in (`apps/api/src/routers/plan_propose.py`): only a signed-in member may ask;
+in (`apps/api/src/edfinder_api/routers/plan_propose.py`): only a signed-in member may ask;
 one range is worked out at a time, and a second asker is told to try again;
 the whole range has `PLAN_SOLVER_SECONDS` seconds (20 unless set) on one
 processor thread, and gives the layouts it has when they are up; and the
@@ -890,15 +890,16 @@ export UV_PROJECT_ENVIRONMENT="$HOME/edfinder-python"
 python -m pip install uv==0.11.33
 python -m uv sync --project apps/api --frozen --group test --no-install-project
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m ruff check .
+"$UV_PROJECT_ENVIRONMENT/bin/python" -m ty check
 "$UV_PROJECT_ENVIRONMENT/bin/python" -m pytest -q tests
 ```
 
 It installs the very versions the API image holds (`apps/api/uv.lock`).
 
-The fourth line is the linter (settings in `pyproject.toml`). CI runs it
-before the tests. Among other things it refuses an error that is caught and
-then dropped without a word (`except: pass`): one that is meant has to say
-why, beside it.
+The fourth line is the linter. Among other things it refuses an error that is
+caught and then dropped without a word (`except: pass`): one that is meant has
+to say why, beside it. The fifth finds names, imports and arguments that are
+not there. CI runs both before the tests; their settings are in `pyproject.toml`.
 
 The database tests need `SYSTEM_STATE_TEST_DSN` pointing at a throwaway
 PostgreSQL database whose name ends in `_test`. CI runs them on PostgreSQL 18.

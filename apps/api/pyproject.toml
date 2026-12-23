@@ -24,7 +24,7 @@ dependencies = [
 # validation cannot accidentally exercise a separately resolved graph.
 # (Psycopg 3 and ijson are runtime dependencies: the nightly galaxy update,
 # python -m spansh_delta.apply, runs from the API image. HiGHS, with the NumPy
-# it needs, is Plan's layout solver: apps/api/src/layout_solver.)
+# it needs, is Plan's layout solver: apps/api/src/edfinder_api/layout_solver.)
 [dependency-groups]
 # pyzmq is for the tests of the EDDN listener (apps/eddn_v3), which has a lock
 # file of its own: the same version as there.
@@ -34,6 +34,7 @@ test = [
   "pytest==9.1.1",
   "pyzmq==27.2.0",
   "ruff==0.16.5",
+  "ty==1.4.0",
 ]
 
 [tool.uv]

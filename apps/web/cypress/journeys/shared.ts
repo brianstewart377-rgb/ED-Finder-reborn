@@ -60,7 +60,7 @@ export function aSignedOutVisitor(): void {
 /**
  * Whether systems can be claimed, and from where: worked out on 23 December
  * 2026 from Spansh's records of the systems Find's answers name, by the rule
- * the site has (apps/api/src/can_claim.py). A system that is not among them is
+ * the site has (apps/api/src/edfinder_api/can_claim.py). A system that is not among them is
  * left out of the answer, as the site leaves out one it does not have.
  */
 export function claimsAnswer(): void {
@@ -249,7 +249,7 @@ export const AN_HOUR_AFTER = Date.UTC(2026, 11, 15, 0, 20, 40);
 /** What every facility takes, from the site's own file, as its address sends
  * it (tests/test_plan_cargo.py). */
 export function theCargoFigures(): void {
-  cy.readFile('../api/src/cpe/data/cargo.json').then(
+  cy.readFile('../api/src/edfinder_api/cpe/data/cargo.json').then(
     ({
       goods,
       facilities,

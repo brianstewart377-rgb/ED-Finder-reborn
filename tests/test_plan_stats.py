@@ -1,4 +1,4 @@
-"""Plan's system stats (apps/api/src/cpe/stats.py): what a plan's builds add to
+"""Plan's system stats (apps/api/src/edfinder_api/cpe/stats.py): what a plan's builds add to
 the system's security, tech level, wealth, standard of living and development
 level, from the Stats tab of DaftMav's "Colonization Construction" sheet as the
 bundled catalogue holds it. And the catalogue's other fields the Plan page is
@@ -170,7 +170,7 @@ def test_the_plain_sums_do_not_weight_the_first_starport():
 def weighted_by_hand(sites: tuple[Site, ...], statuses: set[str]) -> tuple[float, ...]:
     """The weighted sum worked out apart from the engine: the sheet's cells,
     and the percentages as the rulebook's file has them."""
-    book = json.loads((ROOT / 'apps/api/src/cpe/data/rulebook.json').read_text(encoding='utf-8'))
+    book = json.loads((ROOT / 'apps/api/src/edfinder_api/cpe/data/rulebook.json').read_text(encoding='utf-8'))
     (value,) = [item['value'] for item in book['rules'] if item['id'] == 'RB-0030']
     totals = [Decimal(0)] * len(STATS)
     counted = [site for site in sites if site.status in statuses]

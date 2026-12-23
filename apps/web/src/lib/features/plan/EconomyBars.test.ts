@@ -198,7 +198,7 @@ describe('port economy bars', () => {
 
   it('shows each "not known" note once with a count, folded away, and keeps other notes listed', () => {
     const data = fixture();
-    // The engine's own wording (apps/api/src/cpe/economy.py), once per body.
+    // The engine's own wording (apps/api/src/edfinder_api/cpe/economy.py), once per body.
     const volcanism = 'Volcanism is unknown; no volcanism modifier applied.';
     const tidal = 'Tidal lock is unknown; treated as false.';
     data.evaluation.economies.notes = [

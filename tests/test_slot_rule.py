@@ -1,4 +1,4 @@
-"""The ground-slot rule is Raven Colonial's (apps/api/src/ingest/slot_prediction.py).
+"""The ground-slot rule is Raven Colonial's (apps/api/src/edfinder_api/ingest/slot_prediction.py).
 
 Checked three ways:
 

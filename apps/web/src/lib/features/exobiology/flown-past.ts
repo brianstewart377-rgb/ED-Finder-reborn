@@ -1,6 +1,6 @@
 // "Flown past", in words: planets in the member's own journals with life they
 // never sampled. The planets and their worth come from the site
-// (apps/api/src/exobiology/flown_past.py), as those of the target list do.
+// (apps/api/src/edfinder_api/exobiology/flown_past.py), as those of the target list do.
 import type {
   ExobiologyFlownPast,
   ExobiologyPassed,

@@ -3,7 +3,7 @@
 The code review of 15 November 2026 found that nothing tested the watchlist,
 though people use it and its key is the only thing that keeps one person's
 list from another's ("the sync_key IS the credential",
-apps/api/src/routers/watchlist.py). These tests go through the routes
+apps/api/src/edfinder_api/routers/watchlist.py). These tests go through the routes
 themselves, rate limiter and all, against real PostgreSQL 18 with the real
 migrations and the systems of the retained cohort
 (tests/fixtures/ratings_v4_sources).

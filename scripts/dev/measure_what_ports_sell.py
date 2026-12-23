@@ -10,7 +10,7 @@ with a pause between them, and keeps each port's figures: its kind, its
 economies, and what is in stock and asked for. No name of a station, system,
 faction or commander is kept, and the file stays out of the repository.
 ``check`` makes the table from the ports read first and tries it on the ports
-of the later searches. ``write`` makes ``apps/api/src/cpe/data/goods.json``
+of the later searches. ``write`` makes ``apps/api/src/edfinder_api/cpe/data/goods.json``
 from all of them.
 
 What is said of a port comes from Plan's own engine (cpe/goods.py), so what is
@@ -36,7 +36,7 @@ sys.path.insert(0, str(ROOT / "apps/api/src"))
 
 from edfinder_api.cpe.goods import NEVER, SURE, USE_BANDS, goods_from, port_goods  # noqa: E402
 
-OUT = ROOT / "apps/api/src/cpe/data/goods.json"
+OUT = ROOT / "apps/api/src/edfinder_api/cpe/data/goods.json"
 GOODS = ROOT / "apps/importer/src/spansh_delta"
 SEARCH = "https://spansh.co.uk/api/stations/search"
 PAUSE_SECONDS = 20

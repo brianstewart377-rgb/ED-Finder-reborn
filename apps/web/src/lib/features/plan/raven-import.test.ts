@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalogue from '../../../../../api/src/domain/facility_catalogue_v1.json';
+import catalogue from '../../../../../api/src/edfinder_api/domain/facility_catalogue_v1.json';
 import realData from './__fixtures__/raven-build-types-seen.json';
 import sample from './__fixtures__/raven-layout-sample.json';
 import { isPlannerSite } from './model';

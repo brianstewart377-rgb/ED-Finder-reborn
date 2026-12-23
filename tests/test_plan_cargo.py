@@ -1,4 +1,4 @@
-"""Plan's cargo figures (apps/api/src/cpe/cargo.py): what each facility takes
+"""Plan's cargo figures (apps/api/src/edfinder_api/cpe/cargo.py): what each facility takes
 to build, from the Commodities tab of DaftMav's "Colonization Construction"
 sheet, version 3.4.
 
@@ -36,7 +36,7 @@ from edfinder_api.cpe.catalogue import planner_facilities  # noqa: E402
 from edfinder_api.domain import facilities  # noqa: E402
 from edfinder_api.routers import plan as plan_route  # noqa: E402
 
-FILE = ROOT / 'apps' / 'api' / 'src' / 'cpe' / 'data' / 'cargo.json'
+FILE = ROOT / 'apps' / 'api' / 'src' / 'edfinder_api' / 'cpe' / 'data' / 'cargo.json'
 # The 55 goods Haul counts as construction goods. That list was made from
 # another source (BGS-Tally: THIRD_PARTY_NOTICES.md), not from the sheet.
 CONSTRUCTION_GOODS = ROOT / 'apps' / 'importer' / 'src' / 'spansh_delta' / 'construction_goods.txt'

@@ -1,6 +1,6 @@
 // "Can I claim it, and from where?" in words, for every page that shows a
 // system: one short line, and what stands behind it, a sentence each. The
-// facts are the site's (apps/api/src/can_claim.py). Whoever claimed a system
+// facts are the site's (apps/api/src/edfinder_api/can_claim.py). Whoever claimed a system
 // is never said.
 import type { ClaimSeller, SystemClaimState } from '$lib/api/client';
 import { ago } from '$lib/features/haul/carrier-link';

@@ -22,7 +22,7 @@ from edfinder_api.cpe.explain import explain_rule  # noqa: E402
 def test_runtime_rulebook_matches_its_asset_record():
     # The old repo kept a pin file and a second copy under docs/; this repo
     # keeps the pin in the rulebook's entry in assets/PROVENANCE.json.
-    path = 'apps/api/src/cpe/data/rulebook.json'
+    path = 'apps/api/src/edfinder_api/cpe/data/rulebook.json'
     provenance = json.loads((ROOT / 'assets' / 'PROVENANCE.json').read_text(encoding='utf-8'))
     (entry,) = [item for item in provenance['entries'] if item['filename'] == path]
     runtime = (ROOT / path).read_bytes()
@@ -49,7 +49,7 @@ def _plain(value):
 
 def test_rules_preserve_values_status_and_first_source_citations():
     data = json.loads(
-        (ROOT / 'apps' / 'api' / 'src' / 'cpe' / 'data' / 'rulebook.json').read_text(
+        (ROOT / 'apps' / 'api' / 'src' / 'edfinder_api' / 'cpe' / 'data' / 'rulebook.json').read_text(
             encoding='utf-8',
         )
     )

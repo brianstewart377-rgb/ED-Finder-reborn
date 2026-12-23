@@ -1,5 +1,5 @@
 // The words and the shapes of "My samples". Every sum comes from the site
-// (apps/api/src/exobiology/my_samples.py); the only one made here is that of
+// (apps/api/src/edfinder_api/exobiology/my_samples.py); the only one made here is that of
 // the months the chart shows.
 import type {
   ExobiologyHolding,

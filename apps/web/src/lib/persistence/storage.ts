@@ -531,7 +531,7 @@ export interface SnapshotDistanceReference extends JsonRecord {
   name: string;
 }
 
-/** Sol's canonical id64 (`apps/api/src/helpers.py` `SOL_ID64`). */
+/** Sol's canonical id64 (`apps/api/src/edfinder_api/helpers.py` `SOL_ID64`). */
 export const SNAPSHOT_SOL_ID64: Id64 = parseId64('10477373803');
 
 /**
