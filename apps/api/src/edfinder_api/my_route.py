@@ -1,22 +1,26 @@
-"""The stops a member has sent to EDMC (``v3_private.route``, migration 056).
+"""The stops a member has sent to EDMC, a list for each of their commanders
+(``v3_private.commander_route``, migration 060).
 
 An ordered list of stops with a kind, and how many of them are behind the
-member. Two kinds: "buying", the stations of Haul's "Where to buy", and "trip",
+commander. Two kinds: "buying", the stations of Haul's "Where to buy", and "trip",
 the systems of a trip that was planned (edfinder_api/trips_ahead.py). Sending one
-takes the place of the other: there is one next stop at a time.
+takes the place of the other: a commander has one next stop at a time.
 
-One a member, by the account and not the commander: Haul counts builds, carriers
-and what is left to buy by the account, and the page that sends the stops does
-not know which commander will fly them.
+Whose a list is: the commander's the page sent it to. A list can be nobody's in
+particular, from a build that kept one for an account (``v3_private.route``,
+migration 056) or an account without a commander. It becomes that of the first
+commander whose plugin asks, and goes when the member sends new ones.
 
 The page and the plugin both move on, and either may be behind the other. So a
 move says where it was made from, and is taken only when that is still so;
 otherwise the caller is given what is there now.
 
-Until migration 056 has been applied the table is missing; ``ready`` says so.
+Until migration 060 has been applied there is one list for an account, in 056's
+table; before that one there is none. ``kept`` says which.
 """
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Container
 from datetime import datetime
 import json
 from typing import Annotated, Any, Literal, NamedTuple, Optional
@@ -24,7 +28,11 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError, model_validator
 
+# One list for an account, before migration 060.
 TABLE = "v3_private.route"
+EACH_TABLE = "v3_private.commander_route"
+# A list of which it is not said whose it is.
+NOBODY = ""
 BUYING, TRIP = "buying", "trip"
 STOPS_MAX = 100
 GOODS_MAX = 80
@@ -32,6 +40,8 @@ GOODS_MAX = 80
 # A name as the galaxy's tables and the game have them: one line, no control characters.
 Name = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")]
 Words = Annotated[str, StringConstraints(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")]
+# A commander, by the journal's FID.
+Fid = Annotated[str, StringConstraints(pattern=r"^F[1-9][0-9]{0,19}$")]
 SystemNumber = Annotated[str, StringConstraints(pattern=r"^[1-9][0-9]{0,18}$")]
 
 
@@ -77,6 +87,8 @@ class RouteToSend(BaseModel):
     stops: Stops
     # How many are behind the member already: a trip that was changed on the way is sent again.
     done: int = Field(default=0, ge=0, le=STOPS_MAX)
+    # Which of their commanders flies them. Not needed with one.
+    commander: Optional[Fid] = None
 
     @model_validator(mode="after")
     def _of_its_kind(self) -> RouteToSend:
@@ -91,6 +103,8 @@ class MyRoute(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     route_id: uuid.UUID
+    # Whose it is; none while that is not said.
+    commander: Optional[str] = None
     kind: Literal["buying", "trip"]
     stops: list[RouteStop]
     # How many are behind the member: also the place in the list of the next one.
@@ -108,14 +122,24 @@ class RouteMove(BaseModel):
     done: int = Field(ge=0, le=STOPS_MAX)
 
 
-class Moved(NamedTuple):
-    moved: bool
-    now: Optional[MyRoute]
+class Kept(NamedTuple):
+    """Where the lists of a member are."""
+
+    # For each commander (060), or one for the account (056).
+    each: bool
+    # Whether 056's table is there too, with what an earlier build has written.
+    one: bool
+
+    @property
+    def table(self) -> str:
+        return EACH_TABLE if self.each else TABLE
 
 
-async def ready(conn: Any) -> bool:
-    """Whether migration 056 has made the table."""
-    return bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", TABLE))
+async def kept(conn: Any) -> Optional[Kept]:
+    """None where the site has no place for them yet."""
+    row = await conn.fetchrow("SELECT to_regclass($1) IS NOT NULL AS each, to_regclass($2) IS NOT NULL AS one",
+                              EACH_TABLE, TABLE)
+    return Kept(row["each"], row["one"]) if row["each"] or row["one"] else None
 
 
 def _route(row: Any) -> Optional[MyRoute]:
@@ -124,45 +148,109 @@ def _route(row: Any) -> Optional[MyRoute]:
         return None
     stops = row["stops"]
     try:
-        return MyRoute(route_id=row["route_id"], kind=row["kind"], done=row["stops_done"], sent_at=row["sent_at"],
+        return MyRoute(route_id=row["route_id"], commander=row["journal_fid"] or None, kind=row["kind"],
+                       done=row["stops_done"], sent_at=row["sent_at"],
                        stops=_STOPS.validate_python(json.loads(stops) if isinstance(stops, str) else stops))
     except ValidationError:
         return None
 
 
-async def load(conn: Any, account_id: uuid.UUID) -> Optional[MyRoute]:
-    return _route(await conn.fetchrow(
-        "SELECT route_id, kind, stops, stops_done, sent_at FROM v3_private.route WHERE owner_account_id = $1",
-        account_id))
-
-
-async def send(conn: Any, account_id: uuid.UUID, route: RouteToSend) -> Optional[MyRoute]:
-    """Keep these stops, in the place of any sent before."""
-    return _route(await conn.fetchrow(
+async def _take_over(conn: Any, account_id: uuid.UUID) -> None:
+    """What an earlier build has kept for the account."""
+    await conn.execute(
         """
-        INSERT INTO v3_private.route AS kept (owner_account_id, route_id, kind, stops, stops_done)
-        VALUES ($1, $2, $3, $4::jsonb, $5)
-        ON CONFLICT (owner_account_id) DO UPDATE
+        WITH before AS (DELETE FROM v3_private.route WHERE owner_account_id = $1 RETURNING *)
+        INSERT INTO v3_private.commander_route AS kept
+               (owner_account_id, journal_fid, route_id, kind, stops, stops_done, sent_at)
+        SELECT owner_account_id, $2, route_id, kind, stops, stops_done, sent_at FROM before
+        ON CONFLICT (owner_account_id, journal_fid) DO UPDATE
            SET route_id = excluded.route_id, kind = excluded.kind, stops = excluded.stops,
-               stops_done = excluded.stops_done,
-               sent_at = excluded.sent_at
-        RETURNING route_id, kind, stops, stops_done, sent_at
-        """,
-        account_id, uuid.uuid4(), route.kind, [stop.model_dump(exclude_defaults=True) for stop in route.stops],
-        route.done))
+               stops_done = excluded.stops_done, sent_at = excluded.sent_at
+        """, account_id, NOBODY)
 
 
-async def move(conn: Any, account_id: uuid.UUID, asked: RouteMove) -> Moved:
-    row = await conn.fetchrow(
+async def load(conn: Any, where: Kept, account_id: uuid.UUID) -> list[MyRoute]:
+    """The member's lists, the one sent last first."""
+    if where.each and where.one:
+        await _take_over(conn, account_id)
+    whose = "journal_fid" if where.each else "'' AS journal_fid"
+    rows = await conn.fetch(
+        f"SELECT {whose}, route_id, kind, stops, stops_done, sent_at FROM {where.table} "
+        "WHERE owner_account_id = $1 ORDER BY sent_at DESC, route_id", account_id)
+    return [route for row in rows if (route := _route(row)) is not None]
+
+
+async def of_commander(conn: Any, where: Kept, account_id: uuid.UUID, fid: Optional[str],
+                       theirs: Callable[[], Awaitable[Container[str]]]) -> Optional[MyRoute]:
+    """What a commander's plugin is to show. One that does not say who is flying
+    (before 0.11.0) gets the list sent last. ``theirs`` gives the member's own
+    commanders: only one of those takes a list that is nobody's yet."""
+    lists = await load(conn, where, account_id)
+    if fid is None or not where.each:
+        return lists[0] if lists else None
+    own = next((one for one in lists if one.commander == fid), None)
+    free = next((one for one in lists if one.commander is None), None)
+    if own is not None or free is None or fid not in await theirs():
+        return own
+    return _route(await conn.fetchrow(
         """
-        UPDATE v3_private.route SET stops_done = $4::integer
+        UPDATE v3_private.commander_route SET journal_fid = $3
+         WHERE owner_account_id = $1 AND journal_fid = $2
+           AND NOT EXISTS (SELECT 1 FROM v3_private.commander_route own
+                            WHERE own.owner_account_id = $1 AND own.journal_fid = $3)
+        RETURNING journal_fid, route_id, kind, stops, stops_done, sent_at
+        """, account_id, NOBODY, fid))
+
+
+async def send(conn: Any, where: Kept, account_id: uuid.UUID, route: RouteToSend, fid: str = NOBODY) -> None:
+    """Keep these stops for this commander, in the place of any sent to them
+    before, and of a list that is nobody's. Call it in a transaction."""
+    told = (uuid.uuid4(), route.kind, [stop.model_dump(exclude_defaults=True) for stop in route.stops], route.done)
+    if not where.each:
+        await conn.execute(
+            """
+            INSERT INTO v3_private.route (owner_account_id, route_id, kind, stops, stops_done)
+            VALUES ($1, $2, $3, $4::jsonb, $5)
+            ON CONFLICT (owner_account_id) DO UPDATE
+               SET route_id = excluded.route_id, kind = excluded.kind, stops = excluded.stops,
+                   stops_done = excluded.stops_done, sent_at = excluded.sent_at
+            """, account_id, *told)
+        return
+    if where.one:
+        await conn.execute("DELETE FROM v3_private.route WHERE owner_account_id = $1", account_id)
+    await conn.execute("DELETE FROM v3_private.commander_route WHERE owner_account_id = $1 AND journal_fid = ANY($2::text[])",
+                       account_id, [NOBODY, fid])
+    await conn.execute(
+        "INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops, stops_done) "
+        "VALUES ($1, $2, $3, $4, $5::jsonb, $6)", account_id, fid, *told)
+
+
+async def move(conn: Any, where: Kept, account_id: uuid.UUID, asked: RouteMove) -> bool:
+    if where.each and where.one:
+        await _take_over(conn, account_id)
+    return await conn.fetchval(
+        f"""
+        UPDATE {where.table} SET stops_done = $4::integer
          WHERE owner_account_id = $1 AND route_id = $2 AND stops_done = $3::integer
            AND $4::integer <= jsonb_array_length(stops)
-        RETURNING route_id, kind, stops, stops_done, sent_at
-        """,
-        account_id, asked.route_id, asked.was, asked.done)
-    return Moved(True, _route(row)) if row is not None else Moved(False, await load(conn, account_id))
+        RETURNING true
+        """, account_id, asked.route_id, asked.was, asked.done) is True
 
 
-async def take_off(conn: Any, account_id: uuid.UUID) -> None:
-    await conn.execute("DELETE FROM v3_private.route WHERE owner_account_id = $1", account_id)
+async def take_off(conn: Any, where: Kept, account_id: uuid.UUID, route_id: uuid.UUID) -> None:
+    if where.each and where.one:
+        await _take_over(conn, account_id)
+    await conn.execute(f"DELETE FROM {where.table} WHERE owner_account_id = $1 AND route_id = $2", account_id, route_id)
+
+
+async def seen(conn: Any, account_id: uuid.UUID) -> dict[str, datetime]:
+    """When each of the member's commanders last flew, as far as the plugin has
+    said: with each start of the game what the ship holds, and where they are."""
+    return {row["journal_fid"]: row["at"] for row in await conn.fetch(
+        """
+        SELECT journal_fid, max(at) AS at
+          FROM (SELECT journal_fid, hold_size_at AS at FROM v3_private.haul_commander_ship WHERE owner_account_id = $1
+                UNION ALL
+                SELECT journal_fid, seen_at FROM v3_private.commander_position WHERE owner_account_id = $1) said
+         GROUP BY journal_fid
+        """, account_id)}

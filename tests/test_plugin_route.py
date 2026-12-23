@@ -500,6 +500,147 @@ def test_it_runs_and_stops_with_edmc(pilot):
     assert not pilot.route.thread.is_alive()
 
 
+# -- two commanders ----------------------------------------------------------------------------
+
+ONE, TWO = "F1000061", "F1000062"
+
+
+class EachTheirOwn(Site):
+    """The site from 060 on: a list for each commander, and the last one for who does not say."""
+
+    def __init__(self):
+        super().__init__()
+        self.lists = {}
+
+    def post(self, url, body, key):
+        fid = body.get("fid")
+        whose = next((one for one, held in self.lists.items()
+                      if body.get("move") and held["route_id"] == body["move"]["route_id"]), fid)
+        self.now = self.lists.get(whose)
+        status, answer = super().post(url, {name: value for name, value in body.items() if name != "fid"}, key)
+        self.asked[-1] = body
+        if whose in self.lists:
+            self.lists[whose] = self.now
+        shown = self.lists.get(fid) if fid else next(reversed(self.lists.values()), None)
+        return status, {**answer, "route": json.loads(json.dumps(shown))}
+
+    def send_to(self, fid, stops=STOPS, kind="buying"):
+        self.lists.pop(fid, None)
+        self.send(stops)
+        self.lists[fid] = {**self.now, "kind": kind, "commander": fid}
+
+
+@pytest.fixture
+def both():
+    one = Pilot()
+    one.site = EachTheirOwn()
+    one.route.ask = one.site.post
+    one.site.send_to(TWO, STOPS[1:])
+    one.site.send_to(ONE)
+    one.line("LoadGame", FID=ONE)
+    one.later(0)
+    return one
+
+
+def test_it_says_who_is_flying_and_shows_theirs(both):
+    assert both.site.asked == [{"fid": ONE}] and both.lines()[0].startswith("Next stop 1 of 3")
+    both.line("LoadGame", FID=TWO)
+    # Not the first one's meanwhile, and not only at the next minute.
+    assert both.lines() == []
+    both.later(0)
+    assert both.site.asked[-1] == {"fid": TWO} and both.lines()[0].startswith("Next stop 1 of 2")
+    # EDMC names the commander with each line; the same one asks for nothing more.
+    asked = len(both.site.asked)
+    both.line("Music", {"FID": TWO})
+    both.later(0)
+    assert len(both.site.asked) == asked
+
+
+def test_what_the_first_one_did_is_told_and_kept_when_the_second_enters_the_game(both):
+    main, other = {"FID": ONE}, {"FID": TWO}
+    both.line("Docked", main, MarketID=FIRST)
+    good = STOPS[0]["goods"][0]
+    both.line("MarketBuy", main, MarketID=FIRST, Type=good["symbol"], Count=5)
+    both.later(0)
+    both.line("LoadGame", FID=TWO)
+    both.later(0)
+    # The second one buys for a list of their own.
+    both.line("Docked", other, MarketID=SECOND)
+    both.line("MarketBuy", other, MarketID=SECOND, Type=STOPS[1]["goods"][0]["symbol"], Count=1)
+    both.line("LoadGame", FID=ONE)
+    both.later(0)
+    assert both.lines()[0].startswith("Next stop 1 of 3") and left_of(both, 5)
+    # Next, and the other commander before the site could be told.
+    both.route.next()
+    both.line("LoadGame", FID=TWO)
+    assert both.later(0) == 0.0 and both.site.asked[-1]["move"]["done"] == 1
+    assert both.site.lists[ONE]["done"] == 1 and both.site.lists[TWO]["done"] == 0
+    both.later(0)
+    assert both.lines()[0].startswith("Next stop 1 of 2") and both.route.bought == {STOPS[1]["goods"][0]["symbol"]: 1}
+
+
+def test_a_move_that_could_not_be_told_waits_and_is_not_put_on_the_other_ones_list(both):
+    both.route.next()
+    both.line("LoadGame", FID=TWO)
+    both.site.answers = [OSError("away")]
+    both.route.ask = lambda *asked: Site.post(both.site, *asked)
+    assert both.later(0) == 60
+    both.route.ask = both.site.post
+    assert both.later() == 0.0 and both.site.lists[ONE]["done"] == 1
+    both.later(0)
+    assert both.place() == 0 and both.site.lists[TWO]["done"] == 0
+
+
+def test_an_answer_for_the_one_who_has_just_left_is_not_the_others(both):
+    real = both.site.post
+
+    def meanwhile(url, body, key):
+        answer = real(url, body, key)
+        if body["fid"] == ONE:
+            both.line("LoadGame", FID=TWO)
+        return answer
+    both.route.ask = meanwhile
+    assert both.later() == 0.0 and both.lines() == []
+    both.later(0)
+    assert both.lines()[0].startswith("Next stop 1 of 2")
+
+
+def test_an_older_site_has_one_list_for_both_of_them():
+    pilot = Pilot()
+    pilot.site.send()
+    answered = pilot.site.post
+    pilot.route.ask = lambda url, body, key: answered(url, {k: v for k, v in body.items() if k != "fid"}, key)
+    pilot.line("LoadGame", FID=ONE)
+    pilot.later(0)
+    pilot.route.next()
+    pilot.line("LoadGame", FID=TWO)
+    assert pilot.place() == 1
+    pilot.later(0)
+    assert pilot.place() == 1 and pilot.site.now["done"] == 1
+
+
+def test_what_an_older_plugin_kept_is_read_and_no_more_than_some_lists_are_kept(pilot):
+    good = STOPS[0]["goods"][0]["symbol"]
+    pilot.config.set(route.BOUGHT_SETTING, json.dumps(
+        {"route": pilot.site.now["route_id"], "stops": [[0, {good: 5}, 5]]}))
+    again = Pilot(pilot.config)
+    again.site.now = pilot.site.now
+    again.later(0)
+    assert left_of(again, 5)
+    for number in range(route.LISTS_KEPT + 3):
+        again.route._keep("list %d" % number, [[0, {good: 1}, 1]])
+    kept = json.loads(pilot.config.get_str(route.BOUGHT_SETTING))
+    assert len(kept) == route.LISTS_KEPT and list(kept)[-1] == "list %d" % (route.LISTS_KEPT + 2)
+    # One that is taken off, or that new stops take the place of, is forgotten.
+    pilot.dock(FIRST)
+    pilot.buy(0, tonnes=5)
+    before = pilot.route.route.id
+    assert before in pilot.route._all_bought()
+    pilot.site.send()
+    pilot.later()
+    assert before not in pilot.route._all_bought()
+
+
 # -- a trip -------------------------------------------------------------------------------------
 
 SOL, ACHENAR, FAR = 10477373803, 164098653, 5
@@ -698,6 +839,7 @@ def test_a_window_that_fails_and_a_broken_config_go_no_further(monkeypatch):
 def test_the_settings_and_the_guide_say_what_is_sent():
     guide = " ".join((plugin.Path(plugin.__file__).parent / "README.md").read_text(encoding="utf-8").split())
     assert route.ADDRESS == PLUGIN and MIGRATION.exists()
-    assert "stops from the Haul page, or a trip, which of them is next" in plugin.ALWAYS_SENT
+    for said in ("stops from the Haul page, or a trip, it says which of them is next", "Once a minute it asks"):
+        assert said in plugin.ALWAYS_SENT, said
     for said in ("Send to EDMC", "which stop is next, when you leave one", "once a minute while the game runs", route.COPY, "Take it off"):
         assert said in guide, said

@@ -172,6 +172,13 @@ ROWS: list[tuple[str, str, tuple]] = [
      (ONE, UUID(int=0xCB), json.dumps([{"system_id64": str(SOL), "system": "Sol", "market_id": MARKET, "station": AWKWARD,
                                         "arrival_ls": 505, "goods": [{"symbol": "steel", "name": "Steel", "tonnes": 784}]}]),
       WHEN)),
+    # One commander has stops to buy at; of the other's trip it is not said yet whose it is.
+    ("v3_private.commander_route",
+     "INSERT INTO v3_private.commander_route (owner_account_id, journal_fid, route_id, kind, stops, stops_done, sent_at) "
+     "VALUES (%s, %s, %s, 'buying', %s, 0, %s), (%s, '', %s, 'trip', %s, 1, %s)",
+     (ONE, FIDS[ONE], UUID(int=0xCD), json.dumps([{"system_id64": str(SOL), "system": "Sol", "market_id": MARKET, "station": AWKWARD,
+                                                "goods": [{"symbol": "steel", "name": "Steel", "tonnes": 784}]}]), WHEN,
+      TWO, UUID(int=0xCE), json.dumps([{"system_id64": str(SOL), "system": "Sol"}]), WHEN)),
     ("v3_private.trip_ahead",
      "INSERT INTO v3_private.trip_ahead (trip_id, owner_account_id, name, stops, ends_there, version, changed_at) "
      "VALUES (%s, %s, 'Out and back', %s, true, 7, %s)",

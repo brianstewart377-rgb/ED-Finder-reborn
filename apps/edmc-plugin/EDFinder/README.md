@@ -97,12 +97,15 @@ clipboard, to paste into the game's galaxy map.
   one after another, and it moves on when you have been in a system and jumped out.
   There is one list at a time: a trip takes the place of the stops to buy at, and the
   other way round.
+- **With two commanders** each has a list of their own. ED-Finder's page asks whom
+  you send the stops to, and EDMC shows those of the commander who is flying.
 - **Next** and **Back** move it by hand. ED-Finder's page shows the same place, and
   **Take it off** there takes it away.
-- **What is sent:** nothing until you press the button on the page. After that, only
-  which stop is next. What you buy is counted on your PC and stays there.
+- **What is sent:** the Frontier ID of the commander who is flying, to ask for their
+  stops, and once there are some, which stop is next. What you buy is counted on your
+  PC and stays there.
 - **When it asks:** once a minute while the game runs, and every five minutes
-  otherwise, with your key and nothing else.
+  otherwise, with your key.
 
 ## Has anyone walked here?
 
@@ -272,7 +275,8 @@ account, and show whose each colony is if you play two. Every line has its time.
 | You buy at a market | That you did, and nothing else |
 | You buy a fleet carrier | That you did, and nothing else |
 
-And if you have sent stops from the Haul page, or a trip: which stop is next, when you leave
+And once a minute: the Frontier ID of the commander who is flying, to ask for their stops.
+If you have sent stops from the Haul page, or a trip: which stop is next, when you leave
 one or press **Next** or **Back**.
 
 **Never sent:** your credits and loans, your carrier's bank balance, prices and

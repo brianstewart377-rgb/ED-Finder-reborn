@@ -65,8 +65,9 @@ It asks the site for the builds you chose there, with your commander's Frontier
 ID; what is in your ship stays on this PC.
 
 And once a minute while the game runs, every five minutes otherwise: whether you
-have sent stops from the Haul page or a trip from the Map page (route.py). It is asked with your key and
-nothing else. When you leave a stop, or press Next or Back, the site is told
+have sent stops from the Haul page or a trip from the Map page (route.py). It is
+asked with your key and the Frontier ID of the commander who is flying, since each
+has stops of their own, and nothing else. When you leave a stop, or press Next or Back, the site is told
 which stop is next, so that the page shows the same; not what you bought there.
 
 The reading and the sending happen on background threads, as EDMC's rules
@@ -93,7 +94,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 PLUGIN_NAME = "ED-Finder"
 DEFAULT_SITE = "https://ed-finder.app"
 ADDRESS = "/api/v1/plugin/events"
@@ -2365,9 +2366,9 @@ ALWAYS_SENT = (
     "Sent as you play, with the time and your commander's Frontier ID: the stations you dock at and their systems; a "
     "construction site's list of goods; the systems you claim and give up; your ship's cargo space; your fleet carrier's number, "
     "call sign, cargo, free space and fuel, and the goods you move to or from it. And that you started the game, bought "
-    "something at a market or bought a carrier: only that, not what or for how much. If you have sent stops from the "
-    "Haul page, or a trip, which of them is next. Your credits and your carrier's "
-    "bank balance are never sent.")
+    "something at a market or bought a carrier: only that, not what or for how much. Once a minute it asks whether there "
+    "are stops for you, also with that ID, and if you have sent stops from the Haul page, or a trip, it says which of "
+    "them is next. Your credits and your carrier's bank balance are never sent.")
 TELL_PLACE = "Tell ED-Finder which system I'm in"
 TELL_PLACE_MEANS = (
     "After each jump, sends the system and the time, for every commander you play on this PC, so that "

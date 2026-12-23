@@ -18,6 +18,10 @@ Only their own ship arrives and leaves: a taxi, another's ship and another
 commander of theirs move nothing. EDMC and the game may be closed at a stop: what
 was bought there is kept, and whether it was on this visit.
 
+Each commander has stops of their own. ED-Finder is told who is flying, and with
+another commander in the game their stops are shown; what was bought for the
+first one's is kept for when they are back.
+
 A stop of a trip is a system: it moves on when they have arrived in it and jumped
 out again. Waking up elsewhere after the ship was lost is no jump.
 
@@ -35,6 +39,7 @@ import functools
 import json
 import logging
 import os
+import re
 import threading
 import time
 from typing import Any, Callable, Optional
@@ -53,6 +58,10 @@ LOOK_EVERY_MS = 500
 LONG_FLIGHT_LS = 10_000
 GOODS_SAID = 6
 BUYING, TRIP = "buying", "trip"
+# A commander, as ED-Finder takes one.
+FID = re.compile(r"F[1-9][0-9]{0,19}\Z")
+# For how many lists it is kept what was bought: one for each commander, and some.
+LISTS_KEPT = 8
 COPY, COPIED, NEXT, BACK = "Copy name", "Copied", "Next", "Back"
 
 plugin_name = os.path.basename(os.path.dirname(os.path.abspath(__file__)))
@@ -129,6 +138,8 @@ class Stops:
         if told["kind"] not in (BUYING, TRIP):
             raise ValueError("a kind of stop this plugin does not know")
         self.id = str(told["route_id"])
+        # Whose it is; None from an ED-Finder that has one list for all of them.
+        self.commander = told.get("commander")
         self.stops = [Stop(one, told["kind"]) for one in told["stops"]]
         self.done = int(told["done"])
         if not self.stops or not 0 <= self.done <= len(self.stops):
@@ -182,8 +193,10 @@ class Route:
         # The number of the system it is in, for a trip.
         self.system: Optional[int] = None
         self.here = False
-        # Whose ship that is.
+        # Whose ship that is, and whose stops are asked for.
         self.pilot: Any = None
+        # Moves of another commander's list that ED-Finder has not been told of.
+        self.owed: "list[dict]" = []
         self.visit = 0
         self.bought: "dict[str, int]" = {}
         # The stop that was next before this one: its place in the list, what was bought
@@ -242,6 +255,20 @@ class Route:
             self.dock = self.system = None
             self._see_where()
         self.pilot = pilot
+        route = self.route
+        if route is not None and route.commander not in (None, pilot):
+            if route.done != self.known:
+                self.owed.append(self._moving(route))
+            self.route, self.known, self.finished, self.here = None, 0, False, False
+            self.bought, self.visit, self.left = {}, 0, None
+            self._changed()
+        # Theirs are asked for at once.
+        if self.failures == 0:
+            self.not_before = 0.0
+        self.wake.set()
+
+    def _moving(self, route: Stops) -> dict:
+        return {"route_id": route.id, "was": self.known, "done": route.done}
 
     def _arrived(self, system: Optional[int], on_foot: bool = False) -> None:
         """In a system: one of a trip's stops, or away from one."""
@@ -390,20 +417,35 @@ class Route:
             self.left = None
         self._keep_bought()
 
+    def _all_bought(self) -> dict:
+        """For each list, by its number."""
+        try:
+            kept = json.loads(self.config().get_str(BOUGHT_SETTING) or "{}")
+            # As 0.10.0 has written it, which knew one list.
+            return {kept["route"]: kept["stops"]} if "route" in kept else dict(kept)
+        except (ValueError, TypeError, KeyError):
+            return {}  # not by this plugin
+
     def _keep_bought(self) -> None:
-        stops = [] if self.route is None else [
-            one for one in ((self.route.done, self.bought, self.visit), self.left) if one is not None and one[1]]
-        self.config().set(BOUGHT_SETTING, "" if self.route is None or not stops else json.dumps(
-            {"route": self.route.id, "stops": stops}, separators=(",", ":")))
+        if self.route is not None:
+            self._keep(self.route.id, [one for one in ((self.route.done, self.bought, self.visit), self.left)
+                                       if one is not None and one[1]])
+
+    def _keep(self, route_id: str, stops: list) -> None:
+        """The newest last. Without stops it is forgotten."""
+        kept = {one: held for one, held in self._all_bought().items() if one != route_id}
+        if stops:
+            kept[route_id] = stops
+        newest = dict(list(kept.items())[-LISTS_KEPT:])
+        self.config().set(BOUGHT_SETTING, json.dumps(newest, separators=(",", ":")) if newest else "")
 
     def _read_bought(self) -> None:
         self.bought, self.visit, self.left = {}, 0, None
         route = self.route
+        if route is None:
+            return
         try:
-            kept = json.loads(self.config().get_str(BOUGHT_SETTING) or "")
-            if route is None or kept["route"] != route.id:
-                return
-            for done, held, visit in kept["stops"]:
+            for done, held, visit in self._all_bought().get(route.id, ()):
                 goods = {str(symbol): count for symbol, count in
                          ((one, whole(tonnes)) for one, tonnes in held.items()) if count is not None}
                 if done == route.done:
@@ -427,15 +469,17 @@ class Route:
             # The plugin's own line in the window says so already.
             return self._later(GAME_EVERY_SECONDS)
         with self.lock:
-            route, moving = self.route, None
+            route, pilot, owed = self.route, self.pilot, self.owed[0] if self.owed else None
             asked = route.done if route is not None else 0
-            if route is not None and asked != self.known:
-                moving = {"route_id": route.id, "was": self.known, "done": asked}
+            moving = owed or (self._moving(route) if route is not None and asked != self.known else None)
+        body: dict = {"move": moving} if moving else {}
+        if isinstance(pilot, str) and FID.match(pilot):
+            body["fid"] = pilot
         try:
-            answer = self.ask(site.rstrip("/") + ADDRESS, {"move": moving} if moving else {}, key)
+            answer = self.ask(site.rstrip("/") + ADDRESS, body, key)
             status, more = answer if isinstance(answer, tuple) else (answer, None)
-            if status == 200:
-                self._take(more["route"], asked)
+            if status == 200 and owed is None:
+                self._take(more["route"], asked, pilot)
         except Exception as failure:  # noqa: BLE001 - any failure means "try later"
             logger.info("ED-Finder: asking for the stops failed: %s", failure)
             return self._failed()
@@ -449,7 +493,10 @@ class Route:
             return self._failed(more if isinstance(more, int) else 0)
         self.failures = 0
         with self.lock:
-            again = self.route is not None and self.route.done != self.known
+            if owed is not None:
+                self.owed.remove(owed)
+            again = owed is not None or self.pilot != pilot or (
+                self.route is not None and self.route.done != self.known)
         return 0.0 if again else self._later(GAME_EVERY_SECONDS if self.running() else IDLE_EVERY_SECONDS)
 
     def _later(self, seconds: float) -> float:
@@ -461,16 +508,19 @@ class Route:
         wait = AGAIN_SECONDS[min(self.failures, len(AGAIN_SECONDS)) - 1]
         return self._later(max(float(wait), min(float(at_least), float(WAIT_MOST_SECONDS))))
 
-    def _take(self, told: Any, asked: int) -> None:
-        """What ED-Finder says is there. ``asked``: the place in the list when it was asked."""
+    def _take(self, told: Any, asked: int, pilot: Any) -> None:
+        """What ED-Finder says is there. ``asked``: the place in the list when it was asked, and
+        ``pilot`` who was flying."""
         found = Stops(told) if told is not None else None
         with self.lock:
+            if pilot != self.pilot:
+                return  # somebody else is by now, and theirs is asked for next
             before = self.route
             if found is None:
                 if before is not None:
                     self.route, self.known, self.finished = None, 0, False
                     self.bought, self.visit, self.left = {}, 0, None
-                    self._keep_bought()
+                    self._keep(before.id, [])
                     self._see_where()
                     self._changed()
                 return
@@ -482,6 +532,8 @@ class Route:
             if before is not None and before.id == found.id:
                 self._turn_to(before, found.done)
             else:
+                if before is not None:
+                    self._keep(before.id, [])
                 self.route = found
                 self._read_bought()
             self._see_where()

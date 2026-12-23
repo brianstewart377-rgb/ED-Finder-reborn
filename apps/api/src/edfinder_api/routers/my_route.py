@@ -1,37 +1,44 @@
 """The stops a member has sent to EDMC, for the page (``/api/v1/route``) and for
 the plugin (``POST /api/v1/plugin/route``). See edfinder_api/my_route.py.
 
-- ``GET``: the stops, and how many are behind them.
-- ``PUT``: send these, in the place of any sent before.
+- ``GET``: the stops of each of their commanders, and how many are behind them.
+- ``PUT``: send these to a commander, in the place of any sent to them before.
 - ``POST /move``: on to the next, or back.
-- ``DELETE``: take them off.
+- ``DELETE``: take a list off.
 
-The plugin signs in with the member's key and has one address: it asks for the
-stops, or moves on and is told what is there now. Only the member's own, always.
-Nothing is here unless they pressed "Send to EDMC".
+Each answers what is there then. The plugin signs in with the member's key and
+has one address: it says who is flying, asks for their stops, or moves on and is
+told what is there now. Only the member's own, always. Nothing is here unless
+they pressed "Send to EDMC".
 """
 from __future__ import annotations
 
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Any, Optional
+import uuid
 
 import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from edfinder_api import my_route
 from edfinder_api.auth import AuthenticatedUser, get_request_user, require_same_origin
 from edfinder_api.config import limiter
 from edfinder_api.deps import get_pool
 from edfinder_api.haul import keys
-from edfinder_api.my_route import MyRoute, RouteMove, RouteToSend
+from edfinder_api.journal.commanders import verified_commanders
+from edfinder_api.my_route import Fid, Kept, MyRoute, RouteMove, RouteToSend
+from edfinder_api.routers.haul import HaulCommander
 from edfinder_api.routers.plugin_events import key_from
 
 router = APIRouter(tags=["route"])
 
 NOT_READY = "Sending stops to EDMC is not ready on this site yet."
+NOT_YOURS = "That is not one of your commanders."
 PRIVATE = {"Cache-Control": "private, no-store"}
 # A site without the table is asked again after this long, in seconds.
 LATER = {"Retry-After": "3600"}
+LONG_AGO = datetime(2014, 12, 16, tzinfo=timezone.utc)
 
 
 class RouteAnswer(BaseModel):
@@ -39,7 +46,11 @@ class RouteAnswer(BaseModel):
 
     # False until the site's database has a place for it.
     ready: bool
-    route: Optional[MyRoute] = None
+    # One at most for each commander, the one sent last first.
+    routes: list[MyRoute] = Field(default_factory=list)
+    # Whom stops can be sent to, the one who flew last first. None before the
+    # site keeps a list for each.
+    commanders: list[HaulCommander] = Field(default_factory=list)
 
 
 class RouteMoved(BaseModel):
@@ -47,13 +58,15 @@ class RouteMoved(BaseModel):
 
     # False: it was somewhere else by then, or other stops have been sent, and nothing was moved.
     moved: bool
-    # What is there now.
+    # What is there now for the commander who is flying.
     route: Optional[MyRoute] = None
 
 
 class PluginRouteAsked(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    # The commander who is flying. A plugin before 0.11.0 does not say it.
+    fid: Optional[Fid] = None
     # Empty: only say what is there.
     move: Optional[RouteMove] = None
 
@@ -67,14 +80,31 @@ async def _member(request: Request, changes: bool = False) -> AuthenticatedUser:
     return user
 
 
+async def _place(conn: Any) -> Kept:
+    where = await my_route.kept(conn)
+    if where is None:
+        raise HTTPException(503, NOT_READY, headers=LATER)
+    return where
+
+
+async def _now(conn: Any, where: Kept, account_id: uuid.UUID) -> RouteAnswer:
+    routes = await my_route.load(conn, where, account_id)
+    if not where.each:
+        return RouteAnswer(ready=True, routes=routes)
+    linked, seen = await verified_commanders(conn, account_id), await my_route.seen(conn, account_id)
+    linked.sort(key=lambda one: one["commander_name"].casefold())
+    linked.sort(key=lambda one: seen.get(one["journal_fid"], LONG_AGO), reverse=True)
+    return RouteAnswer(ready=True, routes=routes, commanders=[
+        HaulCommander(journal_fid=one["journal_fid"], commander_name=one["commander_name"]) for one in linked])
+
+
 @router.get("/api/v1/route", response_model=RouteAnswer, operation_id="getMyRoute")
 async def get_my_route(request: Request, response: Response, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request)
     response.headers.update(PRIVATE)
     async with pool.acquire() as conn:
-        if not await my_route.ready(conn):
-            return RouteAnswer(ready=False)
-        return RouteAnswer(ready=True, route=await my_route.load(conn, user.account_id))
+        where = await my_route.kept(conn)
+        return RouteAnswer(ready=False) if where is None else await _now(conn, where, user.account_id)
 
 
 @router.put("/api/v1/route", response_model=RouteAnswer, operation_id="sendMyRoute")
@@ -82,31 +112,34 @@ async def get_my_route(request: Request, response: Response, pool: asyncpg.Pool 
 async def send_my_route(request: Request, body: RouteToSend, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
-        if not await my_route.ready(conn):
-            raise HTTPException(503, NOT_READY)
-        return RouteAnswer(ready=True, route=await my_route.send(conn, user.account_id, body))
+        where = await _place(conn)
+        theirs = [one["journal_fid"] for one in await verified_commanders(conn, user.account_id)]
+        if body.commander is not None and body.commander not in theirs:
+            raise HTTPException(422, NOT_YOURS)
+        whose = body.commander or (theirs[0] if len(theirs) == 1 else my_route.NOBODY)
+        async with conn.transaction():
+            await my_route.send(conn, where, user.account_id, body, whose)
+        return await _now(conn, where, user.account_id)
 
 
-@router.post("/api/v1/route/move", response_model=RouteMoved, operation_id="moveMyRoute")
+@router.post("/api/v1/route/move", response_model=RouteAnswer, operation_id="moveMyRoute")
 @limiter.limit("60/minute")
-async def move_my_route(request: Request, body: RouteMove, pool: asyncpg.Pool = Depends(get_pool)) -> RouteMoved:
+async def move_my_route(request: Request, body: RouteMove, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
-        if not await my_route.ready(conn):
-            raise HTTPException(503, NOT_READY)
-        moved, now = await my_route.move(conn, user.account_id, body)
-    return RouteMoved(moved=moved, route=now)
+        where = await _place(conn)
+        await my_route.move(conn, where, user.account_id, body)
+        return await _now(conn, where, user.account_id)
 
 
-@router.delete("/api/v1/route", response_model=RouteAnswer, operation_id="takeOffMyRoute")
+@router.delete("/api/v1/route/{route_id}", response_model=RouteAnswer, operation_id="takeOffMyRoute")
 @limiter.limit("30/minute")
-async def take_off_my_route(request: Request, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
+async def take_off_my_route(request: Request, route_id: uuid.UUID, pool: asyncpg.Pool = Depends(get_pool)) -> RouteAnswer:
     user = await _member(request, changes=True)
     async with pool.acquire() as conn:
-        if not await my_route.ready(conn):
-            raise HTTPException(503, NOT_READY)
-        await my_route.take_off(conn, user.account_id)
-    return RouteAnswer(ready=True)
+        where = await _place(conn)
+        await my_route.take_off(conn, where, user.account_id, route_id)
+        return await _now(conn, where, user.account_id)
 
 
 @router.post("/api/v1/plugin/route", response_model=RouteMoved, operation_id="askPluginRoute")
@@ -119,12 +152,14 @@ async def ask_plugin_route(
     if secret is None:
         raise HTTPException(401, "A plugin key is needed", headers={"WWW-Authenticate": "Bearer"})
     async with pool.acquire() as conn:
-        if not (await keys.ready(conn) and await my_route.ready(conn)):
+        if not await keys.ready(conn):
             raise HTTPException(503, NOT_READY, headers=LATER)
+        where = await _place(conn)
         account = await keys.account_for_key(conn, secret)
         if account is None:
             raise HTTPException(401, "This plugin key is not accepted", headers={"WWW-Authenticate": "Bearer"})
-        if body.move is None:
-            return RouteMoved(moved=False, route=await my_route.load(conn, account))
-        moved, now = await my_route.move(conn, account, body.move)
-    return RouteMoved(moved=moved, route=now)
+
+        async def theirs() -> list[str]:
+            return [one["journal_fid"] for one in await verified_commanders(conn, account)]
+        moved = body.move is not None and await my_route.move(conn, where, account, body.move)
+        return RouteMoved(moved=moved, route=await my_route.of_commander(conn, where, account, body.fid, theirs))
