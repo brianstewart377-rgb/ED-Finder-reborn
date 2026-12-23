@@ -693,14 +693,14 @@
     commitSelection(system.id64);
   }
 
-  /** "M (Red dwarf) Star · 42.94 LY from Sol": what a result is and where. */
+  /** "M (Red dwarf) Star · 42.94 ly from Sol": what a result is and where. */
   function resultWhere(system: ExploreSystem): string {
     const reference = system.distance_reference;
     const from = reference?.kind === 'sol' ? 'Sol' : (reference?.name ?? null);
     return [
       system.main_star_type ? starClassLabel(system.main_star_type) : null,
       system.distance != null
-        ? `${system.distance.toFixed(2)} LY${from ? ` from ${from}` : ''}`
+        ? `${system.distance.toFixed(2)} ly${from ? ` from ${from}` : ''}`
         : null,
     ]
       .filter((part) => part !== null)
@@ -856,7 +856,7 @@
             <div class="distance">
               <Term
                 label="Within"
-                help={`How far to look from the system you chose: up to ${ECONOMY_SEARCH_RADIUS_CAP_LY} LY. With none chosen, Find looks everywhere in reach.`}
+                help={`How far to look from the system you chose: up to ${ECONOMY_SEARCH_RADIUS_CAP_LY} ly. With none chosen, Find looks everywhere in reach.`}
               />
               <select
                 id="search-radius"
@@ -874,7 +874,7 @@
                     value={option}
                     disabled={!radiusDisabled &&
                       option > ECONOMY_SEARCH_RADIUS_CAP_LY}
-                    >{figure(option)} LY</option
+                    >{figure(option)} ly</option
                   >
                 {/each}
               </select>
@@ -897,7 +897,7 @@
                   commitReach(Number(event.currentTarget.value))}
               >
                 {#each REACH_OPTIONS as option (option)}
-                  <option value={option}>{figure(option)} LY</option>
+                  <option value={option}>{figure(option)} ly</option>
                 {/each}
               </select>
             </div>
@@ -915,7 +915,7 @@
               Only what I can claim now
             </label>
             <small id="search-claimable-note"
-              >Within {CLAIM_REACH_LY} LY of a place that sells claims.</small
+              >Within {CLAIM_REACH_LY} ly of a place that sells claims.</small
             >
           </div>
           <BodyFilters
@@ -1044,7 +1044,7 @@
             {#if viewState.claimable}
               {#if anchor && effectiveRadius < ECONOMY_SEARCH_RADIUS_CAP_LY}
                 <Key onclick={() => commitRadius(ECONOMY_SEARCH_RADIUS_CAP_LY)}
-                  >Look up to {ECONOMY_SEARCH_RADIUS_CAP_LY} LY away</Key
+                  >Look up to {ECONOMY_SEARCH_RADIUS_CAP_LY} ly away</Key
                 >
               {/if}
               <Key onclick={() => commitClaimable(false)}

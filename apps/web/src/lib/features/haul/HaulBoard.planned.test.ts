@@ -148,6 +148,19 @@ describe('planned builds on the Haul page', () => {
     expect(screen.getByTestId('haul-all')).toHaveTextContent('2 of 2 builds ·');
   });
 
+  it('is not offered to be shared: only a site of the game can be', async () => {
+    vi.mocked(api.getHaul).mockResolvedValue({
+      ...answer,
+      sharing_ready: true,
+    });
+    render(HaulBoard, { system: BUILT_IN });
+    await fireEvent.click(await step(NEXT.site_id));
+    expect(screen.getByTestId('haul-now')).toHaveTextContent('Planned, an');
+    expect(screen.queryByTestId('haul-share-open')).toBeNull();
+    await fireEvent.click(screen.getByTestId(`haul-build-${FIRST.market_id}`));
+    expect(screen.getByTestId('haul-share-open')).toBeInTheDocument();
+  });
+
   it('count in the goods once ticked, with the carriers counted once, and stay ticked', async () => {
     const { unmount } = render(HaulBoard, { system: BUILT_IN });
     await fireEvent.click(await tick(NEXT.site_id));
@@ -290,7 +303,8 @@ describe('Haul opened from the plan of a system with no builds', () => {
   it("says so, and shows that system's planned builds, the next one first", async () => {
     render(HaulBoard, { system: PLAN_SYSTEM });
     const notice = await screen.findByTestId('haul-none-here');
-    expect(notice).toHaveTextContent(/^No builds in .+ yet\./u);
+    // Its plan has twenty finished builds, whether or not Haul read any.
+    expect(notice).toHaveTextContent(/^Nothing is being built in .+ now\./u);
     expect(screen.getByTestId('haul-system-select')).toHaveValue(PLAN_SYSTEM);
     expect(await step(NEXT.site_id)).toHaveAttribute('aria-pressed', 'true');
     expect(leftTotal()).toBe(tonnes(NEXT.tonnes));
@@ -339,6 +353,13 @@ describe('Haul opened from the plan of a system with no builds', () => {
         'Nothing is being built in Sol now.',
       ),
     );
+    // The list and the choice of system say the same.
+    expect(screen.getByTestId('haul-system-10477373803')).toHaveTextContent(
+      'Nothing being built now',
+    );
+    expect(screen.getByTestId('haul-system-select')).toHaveTextContent(
+      'Sol, nothing being built now',
+    );
   });
 
   it('opens on where the member docked last when no system is asked for', async () => {
@@ -351,7 +372,7 @@ describe('Haul opened from the plan of a system with no builds', () => {
         within(screen.getByTestId('haul-system-select'))
           .getAllByRole('option')
           .at(-1),
-      ).toHaveTextContent(', no builds yet'),
+      ).toHaveTextContent(', nothing being built now'),
     );
   });
 

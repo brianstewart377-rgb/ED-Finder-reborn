@@ -72,7 +72,7 @@
     </p>
   {/if}
   <a class="open-explore" href={resolve(findHome())}
-    >Or open Find without a reference system</a
+    >Or open Find without a system</a
   >
 </form>
 

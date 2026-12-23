@@ -147,7 +147,7 @@ describe('the ones to look at first', () => {
     const nearest = Math.min(...near.results.map((row) => row.distance!));
     expect(first).toMatchObject({
       what: 'Nearest to Sol',
-      figure: `${nearest.toFixed(1)} LY`,
+      figure: `${nearest.toFixed(1)} ly`,
     });
   });
 

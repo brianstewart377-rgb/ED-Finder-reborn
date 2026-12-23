@@ -336,7 +336,7 @@ function economyRows(
           numeric(
             distanceReferenceLabel(entries[0])!,
             snapshotDistance,
-            (value) => (value === null ? UNKNOWN : `${value.toFixed(2)} LY`),
+            (value) => (value === null ? UNKNOWN : `${value.toFixed(2)} ly`),
             false,
           ),
         ]
@@ -365,7 +365,7 @@ export function compareCsv(
   return [
     ['Metric', ...entries.map((entry) => entry.name)],
     ...buildCompareRows(entries, options).map((row) => [
-      row.label.startsWith('Distance from ') ? `${row.label} LY` : row.label,
+      row.label.startsWith('Distance from ') ? `${row.label} ly` : row.label,
       ...row.cells.map((cell) => cell.csvValue),
     ]),
   ]

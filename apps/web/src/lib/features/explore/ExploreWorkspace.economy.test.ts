@@ -251,7 +251,7 @@ describe('Find by economy on the Explore page', () => {
     // The list is as deep as the answer says, and the page says so.
     expect(
       screen.getByText(
-        'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+        'Up to 250 ly from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
       ),
     ).toBeInTheDocument();
     expect(
@@ -296,10 +296,10 @@ describe('Find by economy on the Explore page', () => {
     // The rows' distances are from the system searched near.
     expect(vi.mocked(api.findByEconomy).mock.calls[0][2]).toEqual(SOL);
     expect(
-      screen.getByText('Within 250 LY of Sol · strongest Refinery body first'),
+      screen.getByText('Within 250 ly of Sol · strongest Refinery body first'),
     ).toBeInTheDocument();
     expect(rows()[0]).toHaveTextContent(
-      'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 LY',
+      'Col 285 Sector GD-F b26-1 M (Red dwarf) Star 222.38 ly',
     );
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
       'Refinery up to 9.8 at Col 285 Sector GD-F b26-1 2, also Industrial 1.4',
@@ -313,7 +313,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       await screen.findByText(
-        'Within 250 LY of Sol · Refinery ports with the fewest third economies first',
+        'Within 250 ly of Sol · Refinery ports with the fewest third economies first',
       ),
     ).toBeInTheDocument();
     await waitFor(() =>
@@ -387,7 +387,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       screen.getByText(
-        'Within 250 LY of Sol · best body for Industrial + Refinery first',
+        'Within 250 ly of Sol · best body for Industrial + Refinery first',
       ),
     ).toBeInTheDocument();
     // A pair has one order of its own: no Strongest or Purest.
@@ -518,7 +518,7 @@ describe('Find by economy on the Explore page', () => {
       await waitFor(() => expect(rows()).toHaveLength(10));
       expect(theSwitch()).not.toBeChecked();
       expect(theSwitch()).toHaveAccessibleDescription(
-        'Within 15 LY of a place that sells claims.',
+        'Within 15 ly of a place that sells claims.',
       );
       expect(asked()).toEqual([RECORDED['refinery-band']]);
       expect(document.querySelector('[data-claimable-age]')).toBeNull();
@@ -627,14 +627,14 @@ describe('Find by economy on the Explore page', () => {
       );
       expect(
         await screen.findByText(
-          'No system within 100 LY of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
+          'No system within 100 ly of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
         ),
       ).toBeVisible();
       expect(
         screen.getByRole('button', { name: 'See what can be claimed later' }),
       ).toBeEnabled();
       await fireEvent.click(
-        screen.getByRole('button', { name: 'Look up to 250 LY away' }),
+        screen.getByRole('button', { name: 'Look up to 250 ly away' }),
       );
       await waitFor(() => expect(rows()).toHaveLength(10));
       expect(asked().at(-1)).toEqual({
@@ -803,13 +803,13 @@ describe('Find by economy on the Explore page', () => {
     ).toEqual(['explore-saved-systems']);
   });
 
-  it('looks no further than 250 LY from a system, whatever radius was kept', async () => {
+  it('looks no further than 250 ly from a system, whatever radius was kept', async () => {
     open(`page_size=10&by=economy&economy=Refinery&${NEAR_SOL}&radius=1000`, {
       anchor: SOL_ANCHOR,
     });
     await screen.findByRole('heading', { name: 'Refinery near Sol' });
     await waitFor(() => expect(rows()).toHaveLength(10));
-    // The search is the 250 LY one; the address keeps the member's radius
+    // The search is the 250 ly one; the address keeps the member's radius
     // for the old Find.
     expect(asked()).toEqual([RECORDED['refinery-near-sol']]);
     expect(address()).toContain('radius=1000');
@@ -832,7 +832,7 @@ describe('Find by economy on the Explore page', () => {
     expect(asked()).toEqual([RECORDED['none-band']]);
     expect(
       screen.getByText(
-        'Up to 250 LY from inhabited space · the 20,000 systems with the most ground slots',
+        'Up to 250 ly from inhabited space · the 20,000 systems with the most ground slots',
       ),
     ).toBeInTheDocument();
     expect(await guideIntro()).toContain(
@@ -969,7 +969,7 @@ describe('Find by economy on the Explore page', () => {
     );
     expect(
       await screen.findByText(
-        'No system within 250 LY of Sol both suits Refinery and passes your body filters. Find lists only systems that are free to claim and within 250 LY of inhabited space.',
+        'No system within 250 ly of Sol both suits Refinery and passes your body filters. Find lists only systems that are free to claim and within 250 ly of inhabited space.',
       ),
     ).toBeInTheDocument();
     expect(asked()).toEqual([NOTHING_FOUND.request]);
@@ -1049,10 +1049,10 @@ describe('Find by economy on the Explore page', () => {
     await waitFor(() => expect(rows()).toHaveLength(10));
     expect(asked()).toEqual([RECORDED['none-near-sol']]);
     expect(
-      screen.getByText('Within 250 LY of Sol · nearest first'),
+      screen.getByText('Within 250 ly of Sol · nearest first'),
     ).toBeInTheDocument();
     expect(rows()[0]).toHaveTextContent(
-      "Teegarden's star M (Red dwarf) Star 12.43 LY",
+      "Teegarden's star M (Red dwarf) Star 12.43 ly",
     );
     expect(said(rows()[0].querySelector('[data-economy-summary]'))).toBe(
       "High Tech or Tourism up to 6.0 at Teegarden's star 2",

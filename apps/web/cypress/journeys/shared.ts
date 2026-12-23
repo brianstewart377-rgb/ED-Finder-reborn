@@ -147,8 +147,8 @@ export function findByEconomyAnswers(): void {
     );
     for (const [file, search] of recorded) {
       // The whole request, as the page has to send it for that answer: ten
-      // to a page from the first, within 250 LY of inhabited space and, near
-      // a system, within 250 LY of Sol.
+      // to a page from the first, within 250 ly of inhabited space and, near
+      // a system, within 250 ly of Sol.
       const whole =
         search.scope === 'near'
           ? { ...search, reference_coords: AT_SOL, radius_ly: 250 }

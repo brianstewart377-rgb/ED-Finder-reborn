@@ -828,19 +828,19 @@ describe('the search, in words', () => {
         depth: null,
         filtered: true,
       }),
-    ).toBe('Within 250 LY of Sol · strongest Refinery body first');
+    ).toBe('Within 250 ly of Sol · strongest Refinery body first');
     // Across the band, the list's depth is said once an answer has given it.
     expect(scopeWords({ ...refinery, ...band, depth: null })).toBe(
-      'Up to 250 LY from inhabited space · strongest Refinery body first',
+      'Up to 250 ly from inhabited space · strongest Refinery body first',
     );
     expect(scopeWords({ ...refinery, ...band })).toBe(
-      'Up to 250 LY from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from inhabited space · the best 20,000 for Refinery · strongest Refinery body first',
     );
     // Body filters thin the list after it is read: said, where they are on.
     expect(
       scopeWords({ ...refinery, ...band, reach: 500, filtered: true }),
     ).toBe(
-      'Up to 500 LY from inhabited space · the best 20,000 for Refinery, then your body filters · strongest Refinery body first',
+      'Up to 500 ly from inhabited space · the best 20,000 for Refinery, then your body filters · strongest Refinery body first',
     );
     expect(
       scopeWords({
@@ -850,7 +850,7 @@ describe('the search, in words', () => {
         filtered: true,
       }),
     ).toBe(
-      'Up to 250 LY from inhabited space · the 20,000 systems with the most ground slots, then your body filters',
+      'Up to 250 ly from inhabited space · the 20,000 systems with the most ground slots, then your body filters',
     );
     expect(
       scopeWords({
@@ -861,7 +861,7 @@ describe('the search, in words', () => {
         depth: null,
         filtered: false,
       }),
-    ).toBe('Within 250 LY of Sol · nearest first');
+    ).toBe('Within 250 ly of Sol · nearest first');
     // The recorded answers across the band all read a list 20,000 deep.
     for (const answer of answers)
       if (answer.economy.scope === 'band')
@@ -871,7 +871,7 @@ describe('the search, in words', () => {
   it('says why a search found nothing, and blames the filters only where they are on', () => {
     const near = { name: 'Sol', radius: 250 };
     const rest =
-      ' Find lists only systems that are free to claim and within 250 LY of inhabited space.';
+      ' Find lists only systems that are free to claim and within 250 ly of inhabited space.';
     expect(
       emptyWords({
         economies: ['Refinery'],
@@ -879,19 +879,19 @@ describe('the search, in words', () => {
         reach: 250,
         filtered: false,
       }),
-    ).toBe(`No system within 250 LY of Sol suits Refinery.${rest}`);
+    ).toBe(`No system within 250 ly of Sol suits Refinery.${rest}`);
     // With filters on, it is not said that nothing suits the economy.
     expect(
       emptyWords({ economies: ['Refinery'], near, reach: 250, filtered: true }),
     ).toBe(
-      `No system within 250 LY of Sol both suits Refinery and passes your body filters.${rest}`,
+      `No system within 250 ly of Sol both suits Refinery and passes your body filters.${rest}`,
     );
     expect(
       emptyWords({ economies: [], near, reach: 250, filtered: false }),
-    ).toBe(`No system within 250 LY of Sol can be listed.${rest}`);
+    ).toBe(`No system within 250 ly of Sol can be listed.${rest}`);
     expect(
       emptyWords({ economies: [], near, reach: 250, filtered: true }),
-    ).toBe(`No system within 250 LY of Sol passes your body filters.${rest}`);
+    ).toBe(`No system within 250 ly of Sol passes your body filters.${rest}`);
     expect(
       emptyWords({
         economies: ['HighTech', 'Tourism'],
@@ -900,7 +900,7 @@ describe('the search, in words', () => {
         filtered: true,
       }),
     ).toBe(
-      'None of the best systems for High Tech + Tourism passes your body filters. Find lists only systems that are free to claim and within 500 LY of inhabited space.',
+      'None of the best systems for High Tech + Tourism passes your body filters. Find lists only systems that are free to claim and within 500 ly of inhabited space.',
     );
     expect(
       emptyWords({ economies: [], near: null, reach: 250, filtered: true }),
@@ -929,7 +929,7 @@ describe('the search, in words', () => {
         filtered: false,
       }),
     ).toBe(
-      'Within 100 LY of Sol · only what can be claimed now · strongest Refinery body first',
+      'Within 100 ly of Sol · only what can be claimed now · strongest Refinery body first',
     );
     expect(
       scopeWords({
@@ -940,13 +940,13 @@ describe('the search, in words', () => {
         filtered: false,
       }),
     ).toBe(
-      'Up to 250 LY from inhabited space · only what can be claimed now · the best 20,000 for Refinery · strongest Refinery body first',
+      'Up to 250 ly from inhabited space · only what can be claimed now · the best 20,000 for Refinery · strongest Refinery body first',
     );
     expect(emptyWords({ ...refinery, ...sol(100), filtered: false })).toBe(
-      'No system within 100 LY of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
+      'No system within 100 ly of Sol suits Refinery and can be claimed now. Look further away, or see what can be claimed later.',
     );
     expect(emptyWords({ ...refinery, ...sol(250), filtered: true })).toBe(
-      'No system within 250 LY of Sol suits Refinery, passes your body filters and can be claimed now. Search near another system, or see what can be claimed later.',
+      'No system within 250 ly of Sol suits Refinery, passes your body filters and can be claimed now. Search near another system, or see what can be claimed later.',
     );
     expect(emptyWords({ ...refinery, near: null, filtered: true })).toBe(
       'None of the best systems for Refinery passes your body filters and can be claimed now. Ask less of the bodies, or see what can be claimed later.',

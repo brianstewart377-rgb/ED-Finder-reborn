@@ -284,7 +284,7 @@
           <caption class="sr-only">Pinned systems</caption>
           <thead
             ><tr
-              ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
+              ><th scope="col">System</th><th scope="col">Coords (ly)</th><th
                 scope="col">Saved distance</th
               ><th scope="col"
                 ><Term
@@ -319,7 +319,7 @@
                 >
                 <td>
                   {snapshotDistance(entry) !== null
-                    ? `${snapshotDistance(entry)?.toFixed(2)} LY`
+                    ? `${snapshotDistance(entry)?.toFixed(2)} ly`
                     : 'Unknown'}
                   <span class="detail-line"
                     >{distanceReferenceLabel(entry) ??
@@ -456,7 +456,7 @@
           <caption class="sr-only">Watched systems</caption>
           <thead
             ><tr
-              ><th scope="col">System</th><th scope="col">Coords (LY)</th><th
+              ><th scope="col">System</th><th scope="col">Coords (ly)</th><th
                 scope="col">Population</th
               ><th scope="col">Added</th><th scope="col">Actions</th></tr
             ></thead

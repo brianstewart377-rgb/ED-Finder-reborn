@@ -99,7 +99,7 @@
       <span class="where">
         {#if starWords}<span>{starWords}</span>{/if}
         {#if system.distance != null}
-          <span class="distance">{`${system.distance.toFixed(2)} LY`}</span>
+          <span class="distance">{`${system.distance.toFixed(2)} ly`}</span>
         {/if}
         {#if been}
           <span data-been-here title={been}

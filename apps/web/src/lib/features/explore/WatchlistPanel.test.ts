@@ -190,13 +190,13 @@ describe('saved systems panel', () => {
         .map((header) => header.textContent),
     ).toEqual([
       'System',
-      'Coords (LY)',
+      'Coords (ly)',
       'Saved distance',
       'Captured at',
       'Links',
       'Actions',
     ]);
-    expect(within(table).getByText('0.00 LY')).toBeInTheDocument();
+    expect(within(table).getByText('0.00 ly')).toBeInTheDocument();
     expect(within(table).getByText('Distance from Sol')).toBeInTheDocument();
     // The pin was saved with a score, a tier and colony types. None is shown.
     expect(table).not.toHaveTextContent(
@@ -237,7 +237,7 @@ describe('saved systems panel', () => {
       '2026-09-01T12:00:00.000Z',
     );
     expect(within(table).getByText('Reference unknown')).toBeInTheDocument();
-    expect(within(table).queryByText('0.00 LY')).not.toBeInTheDocument();
+    expect(within(table).queryByText('0.00 ly')).not.toBeInTheDocument();
     expect(table).not.toHaveTextContent(/score|99|refinery industrial/i);
     expect(JSON.parse(localStorage.getItem(PERSISTENCE_KEYS.pins)!)).toEqual([
       legacy,
@@ -350,7 +350,7 @@ describe('saved systems panel', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
-    ).toEqual(['System', 'Coords (LY)', 'Population', 'Added', 'Actions']);
+    ).toEqual(['System', 'Coords (ly)', 'Population', 'Added', 'Actions']);
     expect(within(table).getByText('1,200')).toBeInTheDocument();
     // The old Find's score and colony types, where a watchlist answer still
     // carries them, are not shown.

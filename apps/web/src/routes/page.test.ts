@@ -52,7 +52,7 @@ const frontierCredit =
 
 const renderPage = () => render(TestShell);
 const referenceInput = () =>
-  screen.getByRole('combobox', { name: 'Reference system' });
+  screen.getByRole('combobox', { name: 'System name' });
 const findForm = () => screen.getByRole('form', { name: 'Find a system' });
 
 async function chooseReferenceSystem() {
@@ -116,9 +116,7 @@ describe('ED-Finder V3 home and shell', () => {
     renderPage();
     const form = findForm();
     expect(form).toHaveAttribute('method', 'get');
-    expect(within(form).getByLabelText('Reference system')).toBe(
-      referenceInput(),
-    );
+    expect(within(form).getByLabelText('System name')).toBe(referenceInput());
     expect(
       within(form).getByRole('button', { name: 'Find a system' }),
     ).toHaveAttribute('type', 'submit');
@@ -132,7 +130,7 @@ describe('ED-Finder V3 home and shell', () => {
     ).toHaveAttribute('href', '/find?by=economy');
     expect(
       screen.getByRole('link', {
-        name: 'Or open Find without a reference system',
+        name: 'Or open Find without a system',
       }),
     ).toHaveAttribute('href', '/find?by=economy');
   });

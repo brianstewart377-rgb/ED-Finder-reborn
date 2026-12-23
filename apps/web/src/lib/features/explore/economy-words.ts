@@ -684,8 +684,8 @@ export function scopeWords(asked: {
   const order = orderWords(asked);
   const only = asked.claimable ? ' · only what can be claimed now' : '';
   if (asked.near)
-    return `Within ${figure(asked.near.radius)} LY of ${asked.near.name}${only} · ${order}`;
-  const reach = `Up to ${figure(asked.reach)} LY from inhabited space${only}`;
+    return `Within ${figure(asked.near.radius)} ly of ${asked.near.name}${only} · ${order}`;
+  const reach = `Up to ${figure(asked.reach)} ly from inhabited space${only}`;
   if (asked.depth === null) return `${reach} · ${order}`;
   const filters = asked.filtered ? ', then your body filters' : '';
   return asked.economies.length
@@ -756,7 +756,7 @@ export function emptyWords(asked: {
 }): string {
   const named = economiesLabel(asked.economies);
   const where = asked.near
-    ? `No system within ${figure(asked.near.radius)} LY of ${asked.near.name}`
+    ? `No system within ${figure(asked.near.radius)} ly of ${asked.near.name}`
     : named
       ? `None of the best systems for ${named}`
       : 'None of the systems with the most ground slots';
@@ -784,7 +784,7 @@ export function emptyWords(asked: {
       : 'See what can be claimed later.';
     return `${where} ${inWords(all, 'and')}. ${advice}`;
   }
-  return `${where} ${found}. Find lists only systems that are free to claim and within ${figure(asked.reach)} LY of inhabited space.`;
+  return `${where} ${found}. Find lists only systems that are free to claim and within ${figure(asked.reach)} ly of inhabited space.`;
 }
 
 /**
