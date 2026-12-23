@@ -16,7 +16,7 @@
   import SystemTile from '$lib/features/explore/SystemTile.svelte';
   import Term from '$lib/features/explore/Term.svelte';
   import { mapHref } from '$lib/features/map/map-href';
-  import { exobiology } from '$lib/persistence/stores';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
   import ChanceDial from './ChanceDial.svelte';
   import {
     bonusChip,
@@ -36,6 +36,7 @@
     totalPassed,
     type PassedOrder,
   } from './flown-past';
+  import { markedPlanets, planetMarks } from './planet-marks';
 
   let answer = $state.raw<ExobiologyFlownPast | null>(null);
   let failed = $state(false);
@@ -43,7 +44,8 @@
   let now = $state.raw(new Date());
   const asking = new AbortController();
 
-  const marks = $derived($exobiology.value.marks);
+  lookWhileOpen(planetMarks);
+  const marks = $derived($markedPlanets);
   let chosen = $state<PassedOrder>('near');
   const order = $derived(answer && placeKnown(answer) ? chosen : 'best');
   const planets = $derived(answer ? inOrder(answer, order) : []);
@@ -55,10 +57,7 @@
   const note = $derived(answer && leftOut(answer, order, marked));
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
 
-  onMount(() => {
-    exobiology.hydrate();
-    void ask();
-  });
+  onMount(() => void ask());
   onDestroy(() => asking.abort());
 
   async function ask(): Promise<void> {

@@ -55,6 +55,7 @@ export function aSignedOutVisitor(): void {
     },
   );
   claimsAnswer();
+  marksStayInTheBrowser();
 }
 
 /**
@@ -214,6 +215,34 @@ export function aMembersNotes(kept: KeptNote[] = []): KeptNote[] {
   return kept;
 }
 
+/** A site that cannot keep on an account what a member marks: Done and Skip,
+ * and Haul's ticks, stay in the browser. The journeys that are not about the
+ * account have this. */
+export function marksStayInTheBrowser(): void {
+  cy.intercept('/api/v1/marks?*', { ready: false, marks: {} });
+}
+
+type KeptMarks = Record<string, Record<string, string>>;
+/** What a member has marked, kept for as long as the journey runs, as the site
+ * keeps it. */
+export function aMembersMarks(kept: KeptMarks = {}): KeptMarks {
+  cy.intercept('GET', '/api/v1/marks?*', (request) => {
+    request.reply({ ready: true, marks: kept });
+  });
+  cy.intercept('POST', '/api/v1/marks?*', (request) => {
+    const { changes } = request.body as {
+      changes: { kind: string; thing: string; mark: string | null }[];
+    };
+    for (const { kind, thing, mark } of changes) {
+      const things = (kept[kind] ??= {});
+      if (mark === null) delete things[thing];
+      else things[thing] = mark;
+    }
+    request.reply({ ready: true, marks: kept });
+  }).as('marked');
+  return kept;
+}
+
 /** A site that cannot keep plans on an account yet: they stay in the browser,
  * as a visitor's do. The journeys that are not about the account have this. */
 export function plansStayInTheBrowser(): void {
@@ -329,6 +358,7 @@ export function aMemberOpensThePlan(
     });
   });
   claimsAnswer();
+  marksStayInTheBrowser();
   theSystemsPageAnswers();
   cy.intercept('GET', '/api/v1/plan/catalogue', {
     fixture: 'journeys/plan-catalogue.json',

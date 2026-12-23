@@ -29,6 +29,7 @@
     now,
     mark,
     onmark,
+    skipMeans,
     onclose,
   }: {
     target: ExobiologyTarget;
@@ -38,6 +39,8 @@
     now: Date;
     mark: ExobiologyMark | null;
     onmark: (as: ExobiologyMark | null) => void;
+    /** What Skip does, in a few words. */
+    skipMeans: string;
     onclose: () => void;
   } = $props();
 
@@ -209,7 +212,7 @@
       <Key onclick={() => onmark(null)}>Put back on the list</Key>
     {:else}
       <Key kind="main" onclick={() => onmark('done')}>Done</Key>
-      <Key onclick={() => onmark('skip')}>Skip</Key>
+      <Key title={skipMeans} onclick={() => onmark('skip')}>Skip</Key>
     {/if}
   </div>
 </SidePanel>

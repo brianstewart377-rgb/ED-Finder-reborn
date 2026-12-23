@@ -1,4 +1,5 @@
 import {
+  aMembersMarks,
   aMembersNotes,
   aSignedOutVisitor,
   nothingScrollsSideways,
@@ -18,8 +19,12 @@ import {
 // another place than the one asked for.
 // ---------------------------------------------------------------------------
 
-function aMemberOnExobiology(seen: Record<string, unknown> = {}): void {
+function aMemberOnExobiology(
+  seen: Record<string, unknown> = {},
+  marks: () => void = () => {},
+): void {
   aSignedOutVisitor();
+  marks();
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/haul/session-member.json',
   });
@@ -270,6 +275,53 @@ describe('What a member does on the Exobiology page', () => {
     cy.contains('[role=tab]', 'Targets').click();
     cy.get('[data-testid=exo-row]').should('have.length', 15);
     cy.get('@targets.all').should('have.length', 1);
+  });
+
+  it('is given the same next target on their phone as on their PC', () => {
+    cy.viewport(1568, 900);
+    const seen = {
+      seen_at: new Date(Date.now() - 3_600_000).toISOString(),
+      source: 'plugin',
+      longest_jump: { ly: 30, at: new Date().toISOString() },
+    };
+    const kept: Record<string, Record<string, string>> = {};
+    aMemberOnExobiology(seen, () => aMembersMarks(kept));
+    cy.get('[data-testid=exo-next]')
+      .should('contain.text', 'NGC 3324 Sector YU-P d5-18')
+      .contains('button', 'Skip')
+      .should(
+        'have.attr',
+        'title',
+        'Off the list for all your commanders, until you put it back',
+      )
+      .click();
+    cy.wait('@marked');
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'NGC 3324 Sector WU-F c11-1',
+    );
+    // Another browser: it holds nothing of its own.
+    cy.clearLocalStorage();
+    cy.viewport(390, 844);
+    visit('/exobiology');
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'NGC 3324 Sector WU-F c11-1',
+    );
+    cy.contains('label', 'Show the 2 you marked').click();
+    cy.contains('button', 'Put back').click();
+    cy.wait('@marked').then(() => expect(kept).to.deep.equal({ planet: {} }));
+    // The account is out of reach: what is marked stays, and the page says so.
+    cy.intercept('/api/v1/marks?*', { statusCode: 503, body: {} });
+    cy.get('[data-testid=exo-next]').contains('button', 'Skip').click();
+    cy.get('[data-testid=marks-unreachable]').should('be.visible');
+    cy.get('[data-testid=exo-next]').should(
+      'contain.text',
+      'NGC 3324 Sector WU-F c11-1',
+    );
+    cy.injectAxe();
+    cy.checkA11y();
+    nothingScrollsSideways();
   });
 
   it('fits a phone, list and panel', () => {

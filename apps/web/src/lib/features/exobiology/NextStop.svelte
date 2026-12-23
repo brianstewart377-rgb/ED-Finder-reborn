@@ -33,6 +33,7 @@
     onmark,
     onundo,
     onwhy,
+    skipMeans,
   }: {
     stop: ExobiologyStop | null;
     /** How far it is, and from where. */
@@ -47,6 +48,8 @@
     onundo: (planets: readonly ExobiologyTarget[]) => void;
     /** Asks for the panel about a planet. */
     onwhy: (planet: ExobiologyTarget) => void;
+    /** What Skip does, in a few words. */
+    skipMeans: string;
   } = $props();
 
   const LINES = 3;
@@ -150,7 +153,7 @@
             Done
           {/if}
         </Key>
-        <Key onclick={skip}>Skip</Key>
+        <Key title={skipMeans} onclick={skip}>Skip</Key>
         {#if planets.length > 0}
           <Key onclick={() => onwhy(planets[0])}>Why this one?</Key>
         {/if}

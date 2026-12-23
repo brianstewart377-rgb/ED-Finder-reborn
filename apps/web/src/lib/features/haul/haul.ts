@@ -521,8 +521,8 @@ export function saveSystemKey(
   }
 }
 
-/** The ticks kept in this browser; empty when none, or when what is kept
- * cannot be read. */
+/** The ticks kept in this browser until the member's account has them
+ * (build-marks.ts); empty when none, or when what is kept cannot be read. */
 export function loadChoices(
   storage: Pick<Storage, 'getItem'> | null | undefined,
 ): CountChoices {

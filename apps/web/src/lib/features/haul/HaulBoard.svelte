@@ -45,7 +45,17 @@
   import FirstPortClock from '$lib/features/build/FirstPortClock.svelte';
   import { commanderShown } from '$lib/persistence/stores';
   import Term from '$lib/features/explore/Term.svelte';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
+  import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import BringForm from './BringForm.svelte';
+  import {
+    buildChoices,
+    buildMarks,
+    buildsPutBack,
+    countBuilds,
+    putBuildsBack,
+    ticksInWords,
+  } from './build-marks';
   import BuildPace from './BuildPace.svelte';
   import CarrierFitPanel from './CarrierFitPanel.svelte';
   import { carrierState } from './carrier-link';
@@ -63,12 +73,7 @@
     type PlannedBuild,
   } from './planned';
   import { createPlannedBuilds } from './planned-builds.svelte';
-  import {
-    isEveryBuild,
-    loadPutBack,
-    savePutBack,
-    withPutBack,
-  } from './put-back';
+  import { isEveryBuild, withPutBack } from './put-back';
   import RemoveBuild from './RemoveBuild.svelte';
   import ShareBuild from './ShareBuild.svelte';
   import SharedWithMe from './SharedWithMe.svelte';
@@ -95,11 +100,9 @@
     holdLine,
     isHauler,
     isStale,
-    loadChoices,
     loadSystemKey,
     percentDone,
     pluginLine,
-    saveChoices,
     saveSystemKey,
     shareDelivered,
     showsCarrier,
@@ -149,7 +152,7 @@
   const storage = typeof localStorage === 'undefined' ? null : localStorage;
   let given = $state.raw<HaulAnswer | null>(null);
   // The finished builds the member has put back in the list.
-  let putBack = $state.raw(loadPutBack(storage));
+  const putBack = $derived($buildsPutBack);
   const answer = $derived(given && withPutBack(given, putBack));
   let loading = $state(false);
   // True from a tick (or showing other sites) until the site has added the
@@ -163,8 +166,11 @@
   let chosen = $state<number | 'all' | 'planned'>('all');
   let wasAuthenticated = false;
   let generation = 0;
-  // What the member has ticked or unticked, kept in this browser.
-  let choices = $state<CountChoices>(loadChoices(storage));
+  // What the member has ticked or unticked, kept on their account. The last
+  // total was asked for with these.
+  lookWhileOpen(buildMarks);
+  const choices = $derived<CountChoices>($buildChoices);
+  let addedWith = '';
   // When the builds were read from the site, for "not read for a fortnight".
   let now = $state(new Date());
   // The side panel that is open, if any. Where to buy is about the build being
@@ -545,6 +551,8 @@
       loading = true;
       problem = null;
     }
+    // What was ticked on another device since, asked for beside the rest.
+    const ticks = buildMarks.look();
     try {
       // Every open build is listed, but the total adds up only those that
       // count. They are nearly always the ones that counted last time, so
@@ -557,7 +565,9 @@
       ];
       const asked = isEveryBuild(last, { builds: every }) ? undefined : last;
       let next = await (asked ? getHaul(undefined, asked) : getHaul());
+      await ticks;
       if (mine !== generation) return;
+      addedWith = ticksInWords(choices, putBack);
       const when = new Date();
       // Asked again only where that was not it: at the first look, or when the
       // list of builds, or how old one's reading is, has changed. A finished
@@ -582,7 +592,12 @@
       const still = putBack.filter((id) =>
         next.finished?.some((build) => build.market_id === id),
       );
-      if (still.length < putBack.length) keepPutBack(still);
+      if (still.length < putBack.length)
+        void putBuildsBack(
+          putBack.filter((id) => !still.includes(id)),
+          false,
+        );
+      addedWith = ticksInWords(choices, putBack);
       notReady = false;
       if (
         typeof chosen === 'number' &&
@@ -649,11 +664,8 @@
   /** Ticks or unticks builds (one, or all of a system's), keeps the choice,
    * and adds up again once. */
   async function count(marketIds: number[], on: boolean): Promise<void> {
-    choices = {
-      ...choices,
-      ...Object.fromEntries(marketIds.map((id) => [String(id), on])),
-    };
-    saveChoices(storage, choices);
+    void countBuilds(marketIds, on);
+    addedWith = ticksInWords(choices, putBack);
     const mine = ++generation;
     adding = true;
     try {
@@ -672,14 +684,18 @@
     }
   }
 
-  function keepPutBack(ids: number[]): void {
-    putBack = ids;
-    savePutBack(storage, ids);
-  }
+  // Ticked on another device, or in another tab: what is on the page is not
+  // the total of that.
+  $effect(() => {
+    const ticks = ticksInWords(choices, putBack);
+    untrack(() => {
+      if (given && ticks !== addedWith) void refresh(true);
+    });
+  });
 
   /** Lists builds again that were taken for finished, and opens the first. */
   function bringBack(marketIds: number[]): void {
-    keepPutBack([...new Set([...putBack, ...marketIds])]);
+    void putBuildsBack(marketIds, true);
     void count(marketIds, true);
     const group = everyGroup.find((one) =>
       one.builds.some((build) => build.market_id === marketIds[0]),
@@ -909,6 +925,7 @@
   {#if problem}
     <p role="alert" data-testid="haul-problem">{problem}</p>
   {/if}
+  <MarksUnreachable marks={buildMarks} what="Your ticks" />
   {#if builds.length + shared.length === 0}
     <section class="identity-panel" data-testid="haul-empty">
       {#if answer?.claims_known}

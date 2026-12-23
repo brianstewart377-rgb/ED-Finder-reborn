@@ -24,8 +24,13 @@
     nextTargets,
   } from '$lib/features/exobiology/next-targets';
   import { ago } from '$lib/features/haul/carrier-link';
-  import { countedIds, loadChoices } from '$lib/features/haul/haul';
-  import { exobiology } from '$lib/persistence/stores';
+  import {
+    planetMarks,
+    markedPlanets,
+  } from '$lib/features/exobiology/planet-marks';
+  import { buildChoices, buildMarks } from '$lib/features/haul/build-marks';
+  import { countedIds } from '$lib/features/haul/haul';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
   import BuildNow from './BuildNow.svelte';
   import CarriersNow from './CarriersNow.svelte';
   import ClaimsNow from './ClaimsNow.svelte';
@@ -67,10 +72,9 @@
     retry: false,
   }));
 
-  exobiology.hydrate();
-  const choices = loadChoices(
-    typeof localStorage === 'undefined' ? null : localStorage,
-  );
+  // What was marked or ticked, here or on another device.
+  lookWhileOpen(planetMarks, buildMarks);
+  const choices = $derived($buildChoices);
   let now = $state.raw(new Date());
   onMount(() => {
     const timer = setInterval(() => (now = new Date()), 20_000);
@@ -95,7 +99,7 @@
   );
   const unsold = $derived(unsoldOf(journals.data));
   const kept = $derived($nextTargets.value);
-  const target = $derived(nextTarget(kept, $exobiology.value.marks, now));
+  const target = $derived(nextTarget(kept, $markedPlanets, now));
 
   const waiting = $derived(
     builds.isPending || carriers.isPending || journals.isPending,

@@ -16,6 +16,7 @@ import type {
   HaulSharing,
 } from '$lib/api/client';
 import { auth, type AuthState } from '$lib/auth/auth';
+import { theAccount } from '$lib/marks/__fixtures__/the-account';
 import { commanderShown } from '$lib/persistence/stores';
 import HaulBoard from './HaulBoardTestHost.svelte';
 import { togetherTable } from './haul';
@@ -29,7 +30,8 @@ import {
 } from './sharing';
 import journey from '../../../../cypress/fixtures/journeys/haul/haul.json';
 
-vi.mock('$lib/api/client', () => ({
+vi.mock('$lib/api/client', async () => ({
+  ...(await import('$lib/marks/__fixtures__/the-account')).marksApi,
   getHaul: vi.fn(),
   getHaulCarriers: vi.fn(),
   getHaulPace: vi.fn(),
@@ -105,6 +107,7 @@ const refused = (status: number, detail: string): ApiError =>
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
+  theAccount.clear();
   commanderShown.hydrate();
   vi.mocked(api.getPluginKeys).mockResolvedValue([]);
   vi.mocked(api.getHaulCarriers).mockResolvedValue({

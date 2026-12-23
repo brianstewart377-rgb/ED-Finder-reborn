@@ -28,9 +28,10 @@
   import { createMyNotes } from '$lib/features/notes/my-notes.svelte';
   import NoteMark from '$lib/features/notes/NoteMark.svelte';
   import ReferenceSystemCombobox from '$lib/features/home/ReferenceSystemCombobox.svelte';
-  import type { ExobiologyMark } from '$lib/persistence/storage';
   import { exobiology } from '$lib/persistence/stores';
   import { mapHref } from '$lib/features/map/map-href';
+  import { lookWhileOpen } from '$lib/marks/account-marks';
+  import MarksUnreachable from '$lib/marks/MarksUnreachable.svelte';
   import ChanceDial from './ChanceDial.svelte';
   import {
     bonusChip,
@@ -77,6 +78,7 @@
   } from './last-search';
   import { keepNextTargets } from './next-targets';
   import NextStop from './NextStop.svelte';
+  import { markedPlanets, markPlanets, planetMarks } from './planet-marks';
   import TargetPanel from './TargetPanel.svelte';
 
   let {
@@ -123,7 +125,8 @@
   let asking: AbortController | null = null;
   let welcomed = false;
 
-  const marks = $derived($exobiology.value.marks);
+  lookWhileOpen(planetMarks);
+  const marks = $derived($markedPlanets);
   /** Its place in the good order, or after all of that. */
   const placeInOrder = (stop: ExobiologyStop): number => {
     const at = order?.systems.indexOf(stop.system.id64) ?? -1;
@@ -173,6 +176,13 @@
   const lead = $derived(leadingStops(waiting));
   let list = $state<HTMLUListElement>();
   const account = $derived($auth.user?.account_id);
+  // Everything here is for the member and not for one commander, what they have
+  // sampled too.
+  const skipMeans = $derived(
+    ($auth.user?.commander_names?.length ?? 0) > 1
+      ? 'Off the list for all your commanders, until you put it back'
+      : 'Off the list until you put it back',
+  );
   const suggested = $derived(longestJump ? String(longestJump.ly) : null);
   const canOrder = $derived(
     waiting.length >= LEAST_IN_ORDER &&
@@ -386,29 +396,6 @@
   }
 
   const TONES = { good: 'good', fair: 'plain', poor: 'quiet' } as const;
-
-  /** Marks planets, or takes their marks off. */
-  function mark(
-    targets: readonly ExobiologyTarget[],
-    as: ExobiologyMark | null,
-  ): void {
-    // Read again first: another tab may have marked something.
-    const kept = exobiology.read().value;
-    const these = new Set(targets.map((target) => target.body_id));
-    const others = Object.fromEntries(
-      Object.entries(kept.marks).filter(([body]) => !these.has(body)),
-    );
-    exobiology.set({
-      ...kept,
-      marks:
-        as === null
-          ? others
-          : {
-              ...others,
-              ...Object.fromEntries([...these].map((body) => [body, as])),
-            },
-    });
-  }
 </script>
 
 {#if $auth.loading}
@@ -547,6 +534,7 @@
         </p>
       </Panel>
     {:else}
+      <MarksUnreachable marks={planetMarks} what="Done and Skip" />
       <div class="summary">
         <h2 data-testid="exo-total">
           {answer.total === 0
@@ -575,8 +563,9 @@
             planets={waiting[0]?.open ?? []}
             after={waiting[1]?.stop ?? null}
             note={waiting[0] && myNotes.of(waiting[0].stop.system.id64)}
-            onmark={mark}
-            onundo={(planets) => mark(planets, null)}
+            onmark={markPlanets}
+            onundo={(planets) => markPlanets(planets, null)}
+            {skipMeans}
             onwhy={(target) => (opened = { stop: waiting[0].stop, target })}
           />{/if}
       {/key}
@@ -700,17 +689,19 @@
                     {#if unsampled(stop).length > 0}
                       <Key
                         aria-label={`Put ${stop.system.name} back on the list`}
-                        onclick={() => mark(stop.targets, null)}>Put back</Key
+                        onclick={() => markPlanets(stop.targets, null)}
+                        >Put back</Key
                       >
                     {/if}
                   {:else}
                     <Key
                       aria-label={`Done with ${stop.system.name}`}
-                      onclick={() => mark(open, 'done')}>Done</Key
+                      onclick={() => markPlanets(open, 'done')}>Done</Key
                     >
                     <Key
                       aria-label={`Skip ${stop.system.name}`}
-                      onclick={() => mark(open, 'skip')}>Skip</Key
+                      title={skipMeans}
+                      onclick={() => markPlanets(open, 'skip')}>Skip</Key
                     >
                   {/if}
                 {/snippet}
@@ -745,8 +736,9 @@
       {now}
       start={answer.start.name}
       mark={marks[target.body_id] ?? null}
+      {skipMeans}
       onmark={(as) => {
-        mark([target], as);
+        markPlanets([target], as);
         opened = null;
       }}
       onclose={() => (opened = null)}

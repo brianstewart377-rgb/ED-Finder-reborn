@@ -4,6 +4,7 @@ import {
   AN_HOUR_AFTER,
   claimsAnswer,
   LP_634_1,
+  marksStayInTheBrowser,
   noPaceYet,
   noStopsSent,
   nothingScrollsSideways,
@@ -39,6 +40,7 @@ function aMemberOpensHaul(): void {
     });
   });
   claimsAnswer();
+  marksStayInTheBrowser();
   cy.intercept('GET', '/api/v1/auth/session', {
     fixture: 'journeys/haul/session-member.json',
   });
