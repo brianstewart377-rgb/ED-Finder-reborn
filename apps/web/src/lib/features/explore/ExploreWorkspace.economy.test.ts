@@ -44,7 +44,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => {
     ...original,
     autocompleteSystems: vi.fn(),
     findByEconomy: vi.fn(),
-    getSystem: vi.fn(),
+    getSystemPlace: vi.fn(),
     getSystemSummary: vi.fn(),
     getCatalogueViewportSystems: vi.fn(),
     getCommanderTravelHeatmap: vi.fn(),
@@ -327,7 +327,7 @@ describe('Find by economy on the Explore page', () => {
       'true',
     );
     // The system searched near came with the visit: it is never looked up.
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('searches near a system chosen while results are on screen, without looking it up', async () => {
@@ -360,7 +360,7 @@ describe('Find by economy on the Explore page', () => {
     );
     await waitFor(() => expect(rows()).toHaveLength(10));
     // Where Sol is came with the suggestion: nothing more is asked about it.
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('pairs a second economy with the first: one body for both', async () => {
@@ -1011,7 +1011,7 @@ describe('Find by economy on the Explore page', () => {
   });
 
   it('goes on across the band when the system searched near cannot be found', async () => {
-    vi.mocked(api.getSystem).mockRejectedValue(
+    vi.mocked(api.getSystemPlace).mockRejectedValue(
       new api.ApiError(404, '/api/v1/systems/42', { detail: 'Not found' }),
     );
     open('page_size=10&by=economy&economy=Refinery&near=42');

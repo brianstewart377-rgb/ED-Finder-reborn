@@ -15,6 +15,7 @@ import {
   getCommanderTravelHeatmap,
   getCommanderJournalSummary,
   getSystem,
+  getSystemPlace,
   startFrontierLink,
   unlinkAuthIdentity,
 } from './client';
@@ -115,6 +116,47 @@ describe('getSystem F4 canonical origin guard', () => {
     serveSystem(id64, 'Known position', coords);
 
     await expect(getSystem(id64)).resolves.toMatchObject({ id64, ...coords });
+  });
+
+  it.each([
+    ['42', 'Nowhere yet', { x: 0, y: 0, z: 0 }],
+    ['9007199254740993', 'Lossless', { x: 1.5, y: -2, z: 0 }],
+    ['10477373803', 'Sol', { x: 0, y: 0, z: 0 }],
+  ])(
+    'places system %s as getSystem does, with one request in place of six',
+    async (rawId, name, coords) => {
+      const id64 = parseId64(rawId);
+      serveSystem(id64, name, coords);
+      const whole = await getSystem(id64);
+      expect(fetch).toHaveBeenCalledTimes(6);
+      vi.mocked(fetch).mockClear();
+
+      const place = await getSystemPlace(id64);
+      expect(place).toEqual({
+        id64: whole.id64,
+        name: whole.name,
+        x: whole.x,
+        y: whole.y,
+        z: whole.z,
+      });
+      expect(place.id64).toBe(id64);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('says that a system is unknown as getSystem does', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      new URL((input as Request).url).pathname === '/api/v1/generation'
+        ? jsonResponse({ generation_id: 'one', publication_sequence: '1' })
+        : jsonResponse({ detail: 'V3 system 42 not found' }, { status: 404 }),
+    );
+    const whole = await getSystem(parseId64('42')).catch((error) => error);
+    const place = await getSystemPlace(parseId64('42')).catch((error) => error);
+    expect(place).toBeInstanceOf(ApiError);
+    expect([place.status, place.message]).toEqual([
+      whole.status,
+      whole.message,
+    ]);
   });
 });
 

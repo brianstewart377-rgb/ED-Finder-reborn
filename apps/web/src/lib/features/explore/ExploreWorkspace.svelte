@@ -7,7 +7,7 @@
   import { MapPin } from '@lucide/svelte';
   import {
     ApiError,
-    getSystem,
+    getSystemPlace,
     type AutocompleteSystem,
     type EconomyName,
     type EconomySystem,
@@ -117,7 +117,7 @@
       queryKey: [...queryKeys.all, 'explore', 'selected-point', id64],
       queryFn: ({ signal }: { signal: AbortSignal }) => {
         if (!id64) throw new Error('No search anchor');
-        return getSystem(id64, signal);
+        return getSystemPlace(id64, signal);
       },
       enabled: id64 !== null && viewState.historyAnchor?.id64 !== id64,
       retry: 0,

@@ -29,7 +29,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   autocompleteSystems: vi.fn(),
   findByEconomy: vi.fn(),
   getCanClaim: vi.fn(async () => []),
-  getSystem: vi.fn(),
+  getSystemPlace: vi.fn(),
   getSystemSummary: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getCommanderTravelHeatmap: vi.fn(),
@@ -139,7 +139,7 @@ describe('Explore load and interaction work budget', () => {
         finder: vi.mocked(api.findByEconomy).mock.calls.length,
         claims: vi.mocked(api.getCanClaim).mock.calls.length,
         stars: vi.mocked(api.getCatalogueViewportSystems).mock.calls.length,
-        selected: vi.mocked(api.getSystem).mock.calls.length,
+        selected: vi.mocked(api.getSystemPlace).mock.calls.length,
         summary: vi.mocked(api.getSystemSummary).mock.calls.length,
         autocomplete: vi.mocked(api.autocompleteSystems).mock.calls.length,
         travel: vi.mocked(api.getCommanderTravelHeatmap).mock.calls.length,
@@ -290,6 +290,6 @@ describe('Explore load and interaction work budget', () => {
     mounted.unmount();
     await settle();
     expect(work()).toEqual({ activeQueries: 0, api: left.api });
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   }, 30_000);
 });

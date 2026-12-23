@@ -79,7 +79,7 @@ vi.mock('$lib/api/client', async (loadOriginal) => ({
   ...(await loadOriginal<typeof import('$lib/api/client')>()),
   autocompleteSystems: vi.fn(),
   findByEconomy: vi.fn(),
-  getSystem: vi.fn(),
+  getSystemPlace: vi.fn(),
   getSystemSummary: vi.fn(),
   getCatalogueViewportSystems: vi.fn(),
   getCommanderTravelHeatmap: vi.fn(),
@@ -245,7 +245,7 @@ beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());
   vi.mocked(api.findByEconomy).mockResolvedValue(ANSWER);
   vi.mocked(api.autocompleteSystems).mockResolvedValue({ results: [] });
-  vi.mocked(api.getSystem).mockResolvedValue(detail(SOL));
+  vi.mocked(api.getSystemPlace).mockResolvedValue(detail(SOL));
   vi.mocked(api.getSystemSummary).mockResolvedValue({
     name: 'Sol',
     loadedBodyCount: 40,
@@ -335,7 +335,7 @@ describe('Find’s results on the map, and back', () => {
     );
     expect(tools()).toHaveTextContent('10 systems · Refinery near Sol');
     // Where it is came with it.
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
   });
 
@@ -364,7 +364,7 @@ describe('Find’s results on the map, and back', () => {
     const map = await theMap();
     await waitFor(() => expect(map.getSelection()?.id64).toBe(THIRD.id64));
     await card(THIRD.name!);
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('shows them all in one view, with none picked', async () => {
@@ -418,7 +418,7 @@ describe('Find’s results on the map, and back', () => {
     );
     await tick();
     expect(api.findByEconomy).toHaveBeenCalledTimes(1);
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('the browser’s own Back brings the same list back', async () => {
@@ -518,7 +518,7 @@ describe('the Map tab by itself', () => {
     expect(tools()).toHaveTextContent('Search in Find first');
     expect(screen.queryByRole('link', { name: 'Back to results' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'All results' })).toBeNull();
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
   });
 
@@ -554,7 +554,7 @@ describe('the Map tab by itself', () => {
     ['no place', null, null, null],
     ['the place our data gives for "not known"', 0, 0, 0],
   ])('never draws a system with %s', async (_what, x, y, z) => {
-    vi.mocked(api.getSystem).mockResolvedValue(
+    vi.mocked(api.getSystemPlace).mockResolvedValue(
       detail({ id64: '42', name: 'Nowhere', x, y, z }),
     );
     open('/map?system=42');
@@ -574,7 +574,7 @@ describe('the Map tab by itself', () => {
       open(`/map${search}`);
       const map = await theMap();
       expect(map.flights).toHaveLength(0);
-      expect(api.getSystem).not.toHaveBeenCalled();
+      expect(api.getSystemPlace).not.toHaveBeenCalled();
     },
   );
 
@@ -590,7 +590,7 @@ describe('the Map tab by itself', () => {
     await waitFor(() => expect(map.getSelection()?.name).toBe('Sol'));
     expect(address()).toBe(`/map?system=${SOL.id64}`);
     expect(map.flights).toHaveLength(1);
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('opens where it was left when the visitor comes back to the same system', async () => {
@@ -733,7 +733,7 @@ describe('the card of a system pressed on the map', () => {
 
   it('Find near here searches there without looking the system up', async () => {
     const { shown } = await pressAlpha();
-    vi.mocked(api.getSystem).mockClear();
+    vi.mocked(api.getSystemPlace).mockClear();
     await fireEvent.click(
       within(shown).getByRole('link', { name: 'Find near here' }),
     );
@@ -742,7 +742,7 @@ describe('the card of a system pressed on the map', () => {
       scope: 'near',
       reference_coords: { x: ALPHA.x, y: ALPHA.y, z: ALPHA.z },
     });
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
   });
 
   it('shows the stars around it when asked, and it is then the chosen one', async () => {
@@ -1788,7 +1788,7 @@ describe('Where to buy on the map', () => {
     expect(shown).toHaveTextContent('Fruit and Vegetables 51 t');
     expect(shown).toHaveTextContent(/ ly from Sol/u);
     expect(address()).toBe(`/map?buy=${SITE}`);
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
     expect(api.getCatalogueViewportSystems).not.toHaveBeenCalled();
   });
 
@@ -1989,7 +1989,7 @@ describe('Exobiology’s targets on the map', () => {
     expect(await card(first.system.name)).toHaveTextContent(
       'Exobiology · Stratum Tectonicas · Stop 1',
     );
-    expect(api.getSystem).not.toHaveBeenCalled();
+    expect(api.getSystemPlace).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'All targets' }));
     expect(address()).toBe('/map?buy=targets');
   });

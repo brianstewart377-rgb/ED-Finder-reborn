@@ -4,7 +4,7 @@
 //
 // The page creates this once and reads what it needs through it. The page's
 // own values are passed in as functions so that they stay live.
-import { getCatalogueViewportSystems, getSystem } from '$lib/api/client';
+import { getCatalogueViewportSystems, getSystemPlace } from '$lib/api/client';
 import { queryKeys } from '$lib/api/query';
 import type { Id64 } from '$lib/domain/id64';
 import {
@@ -31,7 +31,7 @@ export function createChosenSystem(source: {
     queryKey: [...queryKeys.all, 'explore', 'selected-point', id],
     queryFn: ({ signal }: { signal: AbortSignal }) => {
       if (!id) throw new Error('No system is chosen');
-      return getSystem(id, signal);
+      return getSystemPlace(id, signal);
     },
     enabled: id !== null && known === null,
     retry: 0,
