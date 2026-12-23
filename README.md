@@ -469,6 +469,13 @@ quiet during the game's weekly maintenance, so one failed run then is
 expected, and the next healthy one clears it. To look without changing
 anything: `sudo python3 /opt/edfinder/eddn_check.py --look`.
 
+It also fails, and so sends an email, when the site does not answer (on the
+machine itself, or from outside through Cloudflare), when the API does not,
+when a drive has under a tenth of its room free, and when the Pi is at 80 C or
+more. The site gets three tries over a minute, so a new build going live is no
+trouble. Each trouble is told once, and once more when it is over: what was
+wrong at the last look is kept in `/var/lib/edfinder/eddn-check.json`.
+
 The same half-hourly run asks systemd whether any of ED-Finder's timers has
 stopped. A timer that cannot start its job is marked failed and never goes
 off again until it is restarted; its job simply does not run, so nothing

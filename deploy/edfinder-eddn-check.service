@@ -3,7 +3,9 @@
 # stops, but not one that is still running and unwell, and the sightings the
 # listener misses cannot be gathered afterwards. A few seconds. Started every
 # half hour by edfinder-eddn-check.timer. The same run says whether any of
-# ED-Finder's timers has stopped (marked failed by systemd), and fails if so.
+# ED-Finder's timers has stopped (marked failed by systemd), whether the site
+# and the API answer, and whether a drive is nearly full or the Pi too hot, and
+# fails if so.
 #
 # By hand, changing nothing:
 #     sudo python3 /opt/edfinder/eddn_check.py --look
