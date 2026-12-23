@@ -78,6 +78,13 @@ class PlanetMessages(Protocol):
     def offer(self, frame: Mapping[str, object], received_at: datetime) -> None: ...
 
 
+class Approaches(Protocol):
+    """Takes the messages that a ship came near a station on the ground
+    (station_seen). It must return at once and never raise."""
+
+    def offer(self, frame: Mapping[str, object], received_at: datetime) -> None: ...
+
+
 class LastSeen(Protocol):
     """Told of each batch once it is saved (station_seen). It must never raise."""
 
@@ -189,11 +196,13 @@ class Worker:
         wall_clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         wait: Callable[[float], bool] | None = None,
         planets: PlanetMessages | None = None,
+        approaches: Approaches | None = None,
     ):
         self.config = config
         self._factory = subscriber_factory
         self._writer = writer
         self._planets = planets
+        self._approaches = approaches
         self.metrics = metrics
         self.stop_event = stop_event or threading.Event()
         self._clock = clock
@@ -221,6 +230,8 @@ class Worker:
             if self._planets is not None and exc.reason in ('schema', 'event'):
                 # Not a docking. It may be about a planet, which is saved apart.
                 self._planets.offer(frame, self._wall())
+            if self._approaches is not None and exc.reason == 'schema':
+                self._approaches.offer(frame, self._wall())
             return
         except SightingRejected as exc:
             self.metrics.rejected(exc.reason)
