@@ -20,6 +20,7 @@ import { resolvePlanLocations } from './locations';
 import { MAX_SITES, type PlannerModel, type PlannerSite } from './model';
 import { askedFor } from './new-site';
 import {
+  bodiesForAll,
   bodyOf,
   countWords,
   facilityOf,
@@ -49,6 +50,8 @@ const rowsOf = (model = empty, joined = {}, all = builds): StandingRow[] =>
   });
 const body = (short: string) =>
   locations.find((one) => one.name.endsWith(` b2-2 ${short}`))!.body_ref;
+const nameOf = (short: string) =>
+  locations.find((one) => one.name.endsWith(` b2-2 ${short}`))!.name;
 const step = (id: string, facility_id: string, more = {}): PlannerSite => ({
   schema: 'cpe_site_v1',
   site_id: id,
@@ -125,17 +128,67 @@ describe('which body it is at', () => {
     );
   });
 
-  it('is asked for one in orbit, those about as far from the star first', () => {
-    const { known, likely, others } = bodyOf(
+  it('is asked for one in orbit, those that ever are as far from the star first', () => {
+    const { known, likely, others, guess } = bodyOf(
       named('Test Port 1'),
       FACILITIES.find((one) => one.id === 'coriolis_station'),
       locations,
     );
     expect(known).toBeNull();
-    // The real plan has it at 7; 8 is as far away, and nothing else is.
-    expect(likely).toEqual([body('7'), body('8')]);
+    // The real plan has it at 7. 7 and 8 go round each other, and nothing
+    // else ever is that far.
+    expect(likely).toEqual([body('8'), body('7')]);
+    expect(guess).toBeUndefined();
     expect(others).toContain(body('9'));
     expect(others).not.toContain(body('7'));
+  });
+
+  it('is chosen to start with, as likely and no more, where only one is left', () => {
+    const at = bodyOf(named('Test Site 9'), undefined, locations);
+    expect([at.known, at.guess]).toEqual([null, body('4')]);
+    expect(at.others).toContain(body('7'));
+    const [row] = rowsOf(empty, {}, [named('Test Site 9')]);
+    expect(startOf(row).body).toBe(body('4'));
+    expect(isAsked(row)).toBe(false);
+    // Two are left, and only on one of them can a ship land.
+    const both = bodyOf(
+      { ...named('Test Site 6'), likely: ['3', '7'].map(nameOf) },
+      undefined,
+      locations,
+    );
+    expect(both.guess).toBe(body('3'));
+  });
+
+  it('is asked for an asteroid base, whose belt or ring no distance tells', () => {
+    const base = { ...named('Test Site 9'), kind: 'AsteroidBase', asked: {} };
+    const at = bodyOf(
+      base,
+      FACILITIES.find((one) => one.id === 'asteroid_base'),
+      locations,
+    );
+    expect([at.known, at.guess]).toEqual([null, undefined]);
+  });
+
+  it('goes by the distance alone where the site has not worked it out', () => {
+    const { likely } = bodyOf(
+      { ...named('Test Port 1'), likely: [] },
+      undefined,
+      locations,
+    );
+    expect(likely).toEqual([body('7'), body('8')]);
+  });
+
+  it('is said once for several, of the bodies that all of them can be at', () => {
+    const at = (name: string) => bodyOf(named(name), undefined, locations);
+    const moons = bodiesForAll([at('Test Site 13'), at('Test Site 18')]);
+    expect(moons.likely).toHaveLength(7);
+    expect(moons.likely).toContain(body('10 a'));
+    const mixed = bodiesForAll([at('Test Port 1'), at('Test Site 6')]);
+    // One of them is on the ground, and the other's two are gas giants.
+    expect(mixed.likely).toEqual([]);
+    expect(mixed.others).toContain(body('14 b'));
+    expect(mixed.others).not.toContain(body('7'));
+    expect(bodiesForAll([])).toMatchObject({ likely: [], others: [] });
   });
 
   it('offers only ground a ship can land on for one on the ground', () => {
@@ -168,7 +221,10 @@ describe('an empty plan', () => {
   it('gets every build once: the first port first, the finished ones in order, then those being built', () => {
     const rows = rowsOf();
     expect(rows).toHaveLength(builds.length);
-    expect(rows.every(isAsked)).toBe(true);
+    // The journals said the hub's body, and one is alone on its distance.
+    expect(
+      rows.filter((row) => !isAsked(row)).map((row) => row.build.name),
+    ).toEqual(['Test Site 9', 'Test Site 10']);
     expect(rows[0].facility.likely).toContain('orbital_outpost_industrial');
     const { model, links, added, matched } = putIn(
       empty,
